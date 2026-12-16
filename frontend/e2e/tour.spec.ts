@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page, TestInfo } from '@playwright/test';
-import { openSeeded } from './seed';
+import { openSeeded, pane, planStretch } from './seed';
 import type { Seed } from './seed';
 import { phoneView, showNow, waitingSheet } from './today';
 
@@ -226,10 +226,11 @@ test('the planning flows of a lived-in week render cleanly', async ({ page }, in
   await page.clock.install({ time: NOW });
   await openSeeded(page, week);
 
-  // Next week's planning: from Week's next week, and on phone from the Plan tab's Next week card.
+  // Next week's planning: from Week's next week, and on phone from Today's menu.
   if (phone) {
-    await tab(page, phone, 'Plan');
-    await page.getByRole('region', { name: 'Next week' }).getByRole('button', { name: /^Plan next week|^Start planning/ }).click();
+    await tab(page, phone, 'Today');
+    await page.getByRole('button', { name: 'View and week' }).click();
+    await page.getByRole('menuitem', { name: 'Plan next week' }).click();
   } else {
     await tab(page, phone, 'Week');
     await page.getByRole('button', { name: 'Next week' }).first().click();
@@ -243,9 +244,9 @@ test('the planning flows of a lived-in week render cleanly', async ({ page }, in
   }
   await page.getByRole('button', { name: 'Save and exit' }).click();
 
-  // The stretch's planning, from its cadence card: on phone the week cards above it have their own Start planning.
+  // The stretch's planning, from its card or More for Plan.
   await tab(page, phone, 'Plan');
-  await page.getByRole('region', { name: 'Planning cadence' }).getByRole('button', { name: /planning|Plan now|Plan (the next|your first) stretch/ }).first().click();
+  await planStretch(page, pane(page, 'Plan'));
   const planSteps = page.getByRole('navigation', { name: /steps/ });
   await expect(planSteps).toBeVisible();
   for (const step of ['Goals', 'Practices', 'Projects', 'Inbox', 'Finish']) {

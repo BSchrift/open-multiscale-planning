@@ -43,6 +43,11 @@ test('answers the overdue question and adds and edits tasks on a project', async
   await openProject(page, phone);
 
   const fix = page.getByRole('group', { name: 'Make a starter was due Oct 25' });
+  // The page starts with its tasks, under milestone headings; the timeline and the question follow them.
+  await expect(page.getByRole('heading', { level: 2, name: 'Milestone: Make a starter, 1 of 2 done, due Oct 25' })).toBeInViewport();
+  const top = async (name: string | RegExp, role: 'group' | 'img' = 'group') => (await page.getByRole(role, { name }).boundingBox())!.y;
+  expect(await top('Project end, due Dec 15')).toBeLessThan(await top(/Project end, due Dec 15/, 'img'));
+  expect(await top('Project end, due Dec 15')).toBeLessThan(await top('Make a starter was due Oct 25'));
   await expect(fix).toContainText('1 of 2 tasks done, 2h left.');
   await fix.getByRole('button', { name: 'Update date' }).click();
   await expect(fix).toContainText('Project goes from Overdue to Behind.');

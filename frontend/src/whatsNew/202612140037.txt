@@ -1,0 +1,1 @@
+A project's page starts with its tasks, under each milestone, with the timeline below them.

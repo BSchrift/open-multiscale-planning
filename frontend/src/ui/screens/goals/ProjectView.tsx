@@ -1,6 +1,6 @@
-// A project: its status, pace or timeline, the overdue question, the latest change with Undo, milestones as
-// collapsible groups of tasks, and Project settings in a dialog. The same body opens inline on desktop and as a page
-// on phone.
+// A project: its status, then milestones as collapsible groups of tasks, then its pace or timeline, the overdue
+// question and the latest change with Undo, and Project settings in a dialog. The same body opens inline on desktop
+// and as a page on phone.
 
 import { useId, useRef, useState } from 'react';
 import type { FormEvent, PointerEvent as ReactPointerEvent } from 'react';
@@ -303,6 +303,85 @@ export function ProjectBody(props: {
         )}
       </div>
 
+      <div className="stack8 groups">
+        {milestones.map((m) => {
+          const late = st.late?.id === m.id;
+          const meta = milestoneMeta(m);
+          const own = plan.tasks.filter((t) => t.milestone_id === m.id);
+          return (
+            <div key={m.id} className={`msgroup${dropOn(m.id)}`} role="group" aria-label={`Milestone: ${m.title}`} data-drop={m.dropped_at ? undefined : m.id}>
+              <div className="mshead editrow">
+                {foldButton(m.id, m.title)}
+                {/* Milestone names are headings, so a screen reader can move between the groups. */}
+                {m.dropped_at ? (
+                  <h2 className="msname" aria-label={`Milestone: ${m.title}, ${meta}`}>
+                    <div className="rowstatic taskstatic grow">
+                      <span className="grow strong small done">
+                        <MilestoneDiamond />
+                        Milestone: {m.title}
+                      </span>
+                      <span className="small quiet">{meta}</span>
+                    </div>
+                  </h2>
+                ) : (
+                  <h2 className="msname" aria-label={`Milestone: ${m.title}, ${meta}`}>
+                    <button className="rowbtn" type="button" aria-label={`Edit milestone ${m.title}, ${meta}`} onClick={() => setEditing({ kind: 'milestone', id: m.id })}>
+                      <span className="grow strong small">
+                        <MilestoneDiamond state={diamondFor(plan, m, ctx)} />
+                        <span className={late ? 'latetext' : undefined}>Milestone: {m.title}</span>
+                      </span>
+                      <span className="small quiet">{meta}</span>
+                      <span className="editcue" aria-hidden="true">
+                        Edit
+                      </span>
+                    </button>
+                  </h2>
+                )}
+                {editing?.kind === 'milestone' && editing.id === m.id && <MilestoneEditor plan={plan} ctx={ctx} milestoneId={m.id} onClose={close} />}
+              </div>
+              {isOpen(m.id) && (
+                <div className="mstasks">
+                  {taskRows(own, !!m.dropped_at, m.title)}
+                  {!m.dropped_at && addTaskButton(m.id, m)}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {/* The implicit Project end: the project's end, always last, holding the tasks with no milestone. */}
+        <div className={`msgroup${dropOn(LOOSE)}`} role="group" aria-label={`Project end, due ${formatDate(plan.project.end)}`} data-drop={LOOSE}>
+          <div className="mshead">
+            {foldButton(LOOSE, 'Project end')}
+            <h2 className="msname" aria-label={`Project end, due ${formatDate(plan.project.end)}`}>
+              <div className="rowstatic taskstatic grow">
+                <span className="grow strong small">
+                  <MilestoneDiamond state={doneDiamond(plan, ctx)} />
+                  Project end
+                </span>
+                <span className="small quiet">due {formatDate(plan.project.end)}</span>
+              </div>
+            </h2>
+          </div>
+          {isOpen(LOOSE) && <div className="mstasks">{taskRows(loose, false, 'Project end')}</div>}
+        </div>
+        {drag && (
+          <div className="taskghost" style={{ top: drag.y }} aria-hidden="true">
+            {drag.title}
+          </div>
+        )}
+      </div>
+
+      <div className="row">
+        {addTaskButton('project', null)}
+        <div className="editrow addrow">
+          <Button variant={layout === 'phone' ? 'quiet' : 'secondary'} size="compact" type="button" onClick={() => setEditing({ kind: 'addMilestone' })}>
+            {plus('Milestone')}
+          </Button>
+          {editing?.kind === 'addMilestone' && <MilestoneEditor plan={plan} ctx={ctx} onClose={close} />}
+        </div>
+      </div>
+
+      {/* The tasks come first; the timeline and the questions about the project follow them. */}
       <ProjectProgress plan={plan} ctx={ctx} st={st} />
 
       <OverdueFix plan={plan} ctx={ctx} />
@@ -323,77 +402,6 @@ export function ProjectBody(props: {
           <CloseProject plan={plan} ctx={ctx} {...(props.onClosed ? { onClosed: props.onClosed } : {})} />
         </div>
       )}
-
-      <div className="stack8 groups">
-        {milestones.map((m) => {
-          const late = st.late?.id === m.id;
-          const meta = milestoneMeta(m);
-          const own = plan.tasks.filter((t) => t.milestone_id === m.id);
-          return (
-            <div key={m.id} className={`msgroup${dropOn(m.id)}`} role="group" aria-label={`Milestone: ${m.title}`} data-drop={m.dropped_at ? undefined : m.id}>
-              <div className="mshead editrow">
-                {foldButton(m.id, m.title)}
-                {m.dropped_at ? (
-                  <div className="rowstatic taskstatic grow">
-                    <span className="grow strong small done">
-                      <MilestoneDiamond />
-                      Milestone: {m.title}
-                    </span>
-                    <span className="small quiet">{meta}</span>
-                  </div>
-                ) : (
-                  <button className="rowbtn" type="button" aria-label={`Edit milestone ${m.title}, ${meta}`} onClick={() => setEditing({ kind: 'milestone', id: m.id })}>
-                    <span className="grow strong small">
-                      <MilestoneDiamond state={diamondFor(plan, m, ctx)} />
-                      <span className={late ? 'latetext' : undefined}>Milestone: {m.title}</span>
-                    </span>
-                    <span className="small quiet">{meta}</span>
-                    <span className="editcue" aria-hidden="true">
-                      Edit
-                    </span>
-                  </button>
-                )}
-                {editing?.kind === 'milestone' && editing.id === m.id && <MilestoneEditor plan={plan} ctx={ctx} milestoneId={m.id} onClose={close} />}
-              </div>
-              {isOpen(m.id) && (
-                <div className="mstasks">
-                  {taskRows(own, !!m.dropped_at, m.title)}
-                  {!m.dropped_at && addTaskButton(m.id, m)}
-                </div>
-              )}
-            </div>
-          );
-        })}
-        {/* The implicit Project end: the project's end, always last, holding the tasks with no milestone. */}
-        <div className={`msgroup${dropOn(LOOSE)}`} role="group" aria-label={`Project end, due ${formatDate(plan.project.end)}`} data-drop={LOOSE}>
-          <div className="mshead">
-            {foldButton(LOOSE, 'Project end')}
-            <div className="rowstatic taskstatic grow">
-              <span className="grow strong small">
-                <MilestoneDiamond state={doneDiamond(plan, ctx)} />
-                Project end
-              </span>
-              <span className="small quiet">due {formatDate(plan.project.end)}</span>
-            </div>
-          </div>
-          {isOpen(LOOSE) && <div className="mstasks">{taskRows(loose, false, 'Project end')}</div>}
-        </div>
-        {drag && (
-          <div className="taskghost" style={{ top: drag.y }} aria-hidden="true">
-            {drag.title}
-          </div>
-        )}
-      </div>
-
-      <div className="row">
-        {addTaskButton('project', null)}
-        <div className="editrow addrow">
-          <Button variant={layout === 'phone' ? 'quiet' : 'secondary'} size="compact" type="button" onClick={() => setEditing({ kind: 'addMilestone' })}>
-            {plus('Milestone')}
-          </Button>
-          {editing?.kind === 'addMilestone' && <MilestoneEditor plan={plan} ctx={ctx} onClose={close} />}
-        </div>
-      </div>
 
       <HomeNotes home={{ type: 'project', id: plan.project.id }} filter={filter} />
 

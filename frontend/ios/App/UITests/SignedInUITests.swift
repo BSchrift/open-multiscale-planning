@@ -173,9 +173,10 @@ final class SignedInUITests: XCTestCase {
 
         // Deleted here, deleted there, so a deployment's test user keeps nothing live.
         // Only this run's item: a deployment's Inbox can hold what other suites left.
-        openInbox(app, until: app.webButton("Process \(title)"))
-        // The item's › opens Process on it; its name opens its popup.
-        app.tapWeb("Process \(title)")
+        openInbox(app, until: app.webButton(title))
+        // The row opens the item's popup, whose Process opens Process on that item first.
+        app.tapWeb(title, until: app.webButton("Process"))
+        app.tapWeb("Process", until: app.webElement(startingWith: "More for \(title)"))
         // Delete waits in More, a sheet on phone, which WebKit may not call a button since it opens a dialog.
         app.tapWeb(anyStartingWith: "More for \(title)")
         app.tapWeb("Delete…")

@@ -517,13 +517,96 @@ func TestDeadlineAndTimeRangeLimits(t *testing.T) {
 	}
 }
 
+// A task's Later mark: the day it was set and the day it comes back, each none or a calendar day. Released apps never
+// send them.
+func TestLaterLimits(t *testing.T) {
+	send := func(recordType, name, value string) error {
+		_, err := ParseRequest([]byte(change(recordType, "a", field(name, value, goodClock))), testNow)
+		return err
+	}
+	for _, name := range []string{"later_on", "later_until"} {
+		for _, value := range []string{`"2026-12-09"`, `"2027-02-28"`, "null"} {
+			if err := send("task", name, value); err != nil {
+				t.Errorf("%s %s: %v", name, value, err)
+			}
+		}
+	}
+	for name, c := range map[string]struct{ field, value string }{
+		"a time":          {"later_on", `"2026-12-09T10:00:00Z"`},
+		"no such day":     {"later_until", `"2027-02-30"`},
+		"a month":         {"later_until", `"2027-01"`},
+		"text":            {"later_on", `"next week"`},
+		"empty":           {"later_until", `""`},
+		"a number":        {"later_on", "20261209"},
+		"true":            {"later_until", "true"},
+		"a list of a day": {"later_on", `["2026-12-09"]`},
+	} {
+		var rejection *Rejection
+		if err := send("task", c.field, c.value); !errors.As(err, &rejection) || rejection.Code != "invalid_later" || rejection.Status != 400 {
+			t.Errorf("%s: got %v, want invalid_later", name, err)
+		}
+	}
+	// Only tasks have them, so the names mean nothing on other types yet.
+	for _, recordType := range []string{"memo", "project", "a_type_no_app_has_yet"} {
+		for _, name := range []string{"later_on", "later_until"} {
+			if err := send(recordType, name, `"x"`); err != nil {
+				t.Errorf("%s on a %s: %v", name, recordType, err)
+			}
+		}
+	}
+}
+
+// The days Shift days keeps free on a week plan: none, or a list of at most seven dates, each a real day written as the
+// apps write a date. Released apps never send them.
+func TestKeptFreeDaysLimits(t *testing.T) {
+	send := func(recordType, value string) error {
+		_, err := ParseRequest([]byte(change(recordType, "week:2026-11-16", field("kept_free_days", value, goodClock))), testNow)
+		return err
+	}
+	for name, value := range map[string]string{
+		"none":                 `null`,
+		"an empty list":        `[]`,
+		"two as the apps keep": `["2026-11-17","2026-11-18"]`,
+		"a whole week":         `["2026-11-16","2026-11-17","2026-11-18","2026-11-19","2026-11-20","2026-11-21","2026-11-22"]`,
+		"a leap day":           `["2028-02-29"]`,
+	} {
+		if err := send("week_plan", value); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, value := range map[string]string{
+		"a date as text":      `"2026-11-17"`,
+		"a number":            `1`,
+		"a map":               `{"2026-11-17":true}`,
+		"eight":               `["2026-11-16","2026-11-17","2026-11-18","2026-11-19","2026-11-20","2026-11-21","2026-11-22","2026-11-23"]`,
+		"an instant":          `["2026-11-17T09:00:00Z"]`,
+		"a day that isn't":    `["2026-02-30"]`,
+		"a short year":        `["26-11-17"]`,
+		"an empty one":        `[""]`,
+		"one that isn't text": `[20261117]`,
+		"a null one":          `["2026-11-17",null]`,
+	} {
+		var rejection *Rejection
+		if err := send("week_plan", value); !errors.As(err, &rejection) || rejection.Code != "invalid_kept_free_days" || rejection.Status != 400 {
+			t.Errorf("%s: got %v, want invalid_kept_free_days", name, err)
+		}
+	}
+	// Only week plans keep days free, so the name means nothing on other types yet.
+	for _, recordType := range []string{"task", "week_pick", "a_type_no_app_has_yet"} {
+		if err := send(recordType, `1`); err != nil {
+			t.Errorf("kept_free_days on a %s: %v", recordType, err)
+		}
+	}
+}
+
 // refusalCodes are every code ParseRequest returns. The API puts the code in the response and the log line, and the
 // apps branch on it, so a new one is a change to the protocol.
 var refusalCodes = map[string]bool{
 	"invalid_json": true, "invalid_snapshot": true, "invalid_cursor": true, "too_many_changes": true, "unknown_type": true,
 	"invalid_id": true, "invalid_field": true, "invalid_clock": true, "clock_ahead": true, "invalid_value": true,
 	"notes_too_long": true, "memo_too_long": true, "invalid_tags": true, "invalid_tag_colours": true,
-	"invalid_link_offers": true, "invalid_deadline": true, "invalid_between": true, "record_too_large": true,
+	"invalid_link_offers": true, "invalid_deadline": true, "invalid_between": true, "invalid_later": true,
+	"invalid_kept_free_days": true, "record_too_large": true,
 }
 
 func FuzzParseRequest(f *testing.F) {
@@ -538,6 +621,7 @@ func FuzzParseRequest(f *testing.F) {
 		`{"changes":[{"type":"task","id":"t","fields":{"notes":{"v":"\u202e 🌲\u0000\u2028","c":"` + goodClock + `"},"tags":{"v":["a","b"],"c":"` + goodClock + `"},"link_offers_answered":{"v":["x!"],"c":"` + goodClock + `"},"deadline":{"v":true,"c":"` + goodClock + `"},"between_from":{"v":0,"c":"` + goodClock + `"},"between_to":{"v":1440,"c":"` + goodClock + `"}}}]}`,
 		`{"changes":[{"type":"memo","id":"m","fields":{"title":{"v":"T","c":"` + goodClock + `"},"body":{"v":"B","c":"` + goodClock + `"},"tags":{"v":[],"c":"` + goodClock + `"}}}]}`,
 		`{"changes":[{"type":"settings","id":"s","fields":{"tag_colours":{"v":{"work":"blue","__proto__":"red"},"c":"` + goodClock + `"}}}]}`,
+		`{"changes":[{"type":"week_plan","id":"week:2026-11-16","fields":{"kept_free_days":{"v":["2026-11-17","2026-11-18"],"c":"` + goodClock + `"}}}]}`,
 		`{}`, `{} `, "\ufeff{}", `{"CURSOR":1}`, `{"snapshot":3,"expiry_reset":true}`,
 		change("task", "a", field("notes", `"\ud800"`, goodClock)),
 		change("task", "a", field("notes", "\"\xff\"", goodClock)),

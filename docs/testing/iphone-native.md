@@ -1,8 +1,8 @@
 # The iPhone tests and the browser's phone tests
 
-A pull request runs CI's iPhone tests only when its changes reach the iPhone's native code
-([When the iPhone tests run](../testing.md#when-the-iphone-tests-run)). Otherwise the browser e2e's phone project stands
-in for them. This page maps each XCUITest in `frontend/ios/App/UITests/` to the browser tests that walk the same flow on
+A pull request runs CI's iPhone tests only when it changes the iPhone's native code, its app shell or what runs its
+tests ([When the iPhone tests run](../testing.md#when-the-iphone-tests-run)). Otherwise the browser e2e's phone project
+stands in for them, and main runs the iPhone tests after the merge. This page maps each XCUITest in `frontend/ios/App/UITests/` to the browser tests that walk the same flow on
 phone, and says what only the iPhone checks. `infrastructure/test/ci-changes.test.ts` fails when an iPhone test isn't
 named here, so update this page in the same change as the tests.
 
@@ -22,8 +22,8 @@ What the browser's phone tests can't stand in for:
 - **What only the app has:** the SQLite plugin, the keychain, notifications and their actions, the URL scheme and the
   widgets' links, the share extension, the App Group, haptics, MetricKit and background refresh. The browser build has
   none of them, so where a row says none, a change to the web side of that flow, such as how a notification's answer or
-  a widget's link is handled, is checked only by the iPhone tests. Those files are in the native boundary; a change
-  elsewhere in such a flow gets the `ios` label.
+  a widget's link is handled, is checked only by the iPhone tests. A pull request that changes such a flow gets the
+  `ios` label.
 
 ### CaptureUITests
 
@@ -33,8 +33,12 @@ What the browser's phone tests can't stand in for:
 | `testSaveAsNoteFromProcessThenFindItInNotesUnderMore` | `e2e/notes-list.spec.ts` "an Inbox item saved as a note…" | It puts the real software keyboard away with its Done so the place sheet grows and Save as a note… sits whole in the list, which a browser with no keyboard never has to do. |
 | `testCaptureAtTheLargestTextKeepsSaveAboveTheKeyboard` | `e2e/large-text.spec.ts` "at the largest text with the keyboard up…"; `e2e/large-text.spec.ts` "at ${width}pt wide, Capture's list…" | It sets the system text size to its largest and measures Save against the real keyboard and its Previous, Next and Done bar while WebKit pans the page itself, where the browser test sets text size, keyboard height and pan by script. |
 | `testCaptureSitsAboveTheKeyboardOpenedByItsLinkWithTheAppClosedAndFromThePlusButton` | `e2e/inbox.spec.ts` "phone at ${width}×${height}: the Capture sheet rises…"; `e2e/inbox.spec.ts` "captures to the Inbox from the button…"; `e2e/sheet-keyboard.spec.ts` "Add practice and Capture…" | It cold-launches the closed app through the multiscale://capture URL scheme and checks the field and Save clear the real software keyboard, where the browser tests only set the CSS variables keyboard.ts would set. |
+| `testCaptureWithADayAndTimeAtTheLargestTextKeepsSaveAtTheFoot` | `e2e/capture-time.spec.ts` "a day and time typed in the name is offered…"; `e2e/capture-time.spec.ts` "phone at the largest text: the clash wraps…" | It sets the system text size to its largest, puts the real keyboard away with its bar's Done, takes the offer, and checks Save is hittable and whole on the real screen at the sheet's foot, where the browser test sets 53pt body text with a CSS override in a 390×844 viewport with no home indicator. |
+| `testCaptureWithBetweenTwoTimesSavesARangeWithNoBlock` | `e2e/capture-time.spec.ts` "Time opens on Starts at, and Between two times…"; `e2e/capture-time.spec.ts` "a day and time typed in the name is offered…" | Time's select opens as iOS's own menu, and Between two times is picked there by a real tap once the real keyboard goes by its bar's Done, where the browser test picks it with a script's selectOption. |
+| `testCaptureOffersADeadlineFoundInTheNameAndSavesIt` | `e2e/capture-time.spec.ts` "a deadline typed in the name is offered…" | Nothing native beyond real taps in WKWebView once the real keyboard goes by its bar's Done; the browser test alone checks the date the offer takes and the name it leaves. |
 | `testCaptureSpringsBackFromAShortDragAndClosesWhenDraggedDownByItsTop` | `e2e/inbox.spec.ts` "phone: the Capture sheet drags down…" (the real-finger test "the Capture sheet follows a finger…" skips on phone and runs on desktop Chromium only) | A real finger drag on the sheet's top in WKWebView, where WebKit could take it as a scroll, and the software keyboard staying up after a short drag, where the phone browser test sends made-up pointer events. |
 | `testProcessNewPracticeFormKeepsItsButtonInReachAboveTheKeyboard` | `e2e/sheet-keyboard.spec.ts` "Process's forms for a new…"; `e2e/inbox.spec.ts` "phone: the form for a new home…"; `e2e/journeys/capture-and-process.spec.ts` "capture, process each item…" | It measures Make it a practice against the real keyboard and its bar and taps it with the keyboard still up, where the browser tests draw a stand-in keyboard by script. |
+| `testCaptureTakesALinkWithTheKeyboardUp` | `e2e/link-offers.spec.ts` "Capture takes an address, saves the link…" | A real tap on Add this link keeps the real software keyboard up and the name in focus, and the keyboard's Return then saves, where the browser has no keyboard to lose and presses Enter by script. |
 
 ### OfflineUITests
 
@@ -86,6 +90,7 @@ OfflineUITests.swift also extends SignedInUITests with three sync tests, the las
 | iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
 | --- | --- | --- |
 | `testLaunchesCaptureScreensAndResumeOnAYearOfHistory` | `e2e/perf-marks.spec.ts` "each action makes one…"; `e2e/perf-seeds.spec.ts` "a year of history…" | The iOS timings of cold launches, captures, screen changes and Home Screen resumes over a year of history in the SQLite plugin, run only by scripts/test-perf-ios.sh, where the browser tests check only that each mark is made once and the seed is whole. |
+| `testBatteryBusyMinuteThenIdleSoak` | none | The app's CPU time, bytes sent, syncs and timers over battery's busy minute and an idle soak on the Home Screen, on a year of history in the SQLite plugin, run only by scripts/test-perf-ios.sh, report only; the browser's busy minute, perf/web.spec.ts "busy: the busy minute", runs in its own config. |
 
 ### SeedTimeTests
 
@@ -113,6 +118,7 @@ OfflineUITests.swift also extends SignedInUITests with three sync tests, the las
 | `testAtAnAccessibilityTextSizeTodaysDayIsAListThatFitsTheScreen` | `e2e/today-list.spec.ts` "at the accessibility text sizes the day…"; `e2e/today-list.spec.ts` "at the accessibility text sizes, in the evening…" | The system text-size setting (AccessibilityM) reaches the web view and turns the day into a list, where the browser tests set the text size with a CSS override. |
 | `testTodaysListIsPinnedUnderTheDayRowAndTicksInPlace` | `e2e/day-list.spec.ts` "For today is pinned under the day row…"; `e2e/day-list.spec.ts` "a tick marks a row done with Undo…"; `e2e/week-band.spec.ts` "each day from today on counts its list…" | The list stays pinned while a finger drag scrolls the day natively, and its 44pt targets are measured in the iOS accessibility tree. |
 | `testAtTheLargestTextTodaysListOpensFolded` | `e2e/day-list.spec.ts` "at the largest text it isn't pinned…" | The system's largest text size (AccessibilityXXXL) reaches the web view, where the browser test sets 53pt body text with a CSS override. |
+| `testWhatsLeftFromLastWeekIsOneRowThatOpensPlanning` | `e2e/day-list.spec.ts` "is one row of the list, counted in its heading…"; `e2e/day-list.spec.ts` "at the largest text the row fits the screen…" | The row's 44pt height measured in the iOS accessibility tree, and a real tap in WKWebView that opens planning. What planning then shows, Pick tasks with the task under Needs a new time, only the browser test checks. |
 | `testABlocksNotificationActionAnswersItInToday` | none | The block's end notification, its buttons (Mark done, never a bare Done) and its Not done answer reaching Today; the browser build has no notifications, and today-prompts.spec.ts answers Not done only inside the app. |
 | `testABlocksNotificationMarkDoneMarksItDoneWithAnUndoToast` | none | Mark done on the end notification marks the task done without opening the app, then the next open shows the Undo toast; the browser's nearest test, today.spec.ts "the Now card: Start counts down…", marks done only inside the app. |
 | `testACheckInWithNothingAfterItThatDayOffersNoTradeAndYesStartedStartsIt` | none | The start check-in notification's buttons, without Do next block instead when nothing follows, and Yes, started reaching Today; the browser covers only the in-app question, in today-prompts.spec.ts "a block not started a few minutes in…". |
@@ -132,6 +138,9 @@ OfflineUITests.swift also extends SignedInUITests with three sync tests, the las
 | `testSearchTimingsOnTheFiveYearHistory` | none | Search's list and an FTS5 index timed on the plugin's SQLite with a five-year history, report only. |
 | `testQueryPlansOnThePluginsSQLite` | none | The query plans, and the SQLite version, on the plugin's own SQLite build. |
 | `testSignInLinkReturnsThroughTheURLSchemeAndClosesTheBrowser` | none | The sign-in browser sheet, and a multiscale:// callback through the URL scheme that returns to the app and closes the sheet. |
+| `testAFileToSaveGoesToTheShareSheetByItsName` | `e2e/settings.spec.ts` "Export diagnostic log downloads a file…" | The iOS share sheet, opened through the app's plugin because the web view can't download a file, offering the file by the name the app gave it and Save to Files, then closing. What the file holds only the browser test checks. |
+| `testTheAppsPageCarriesItsContentSecurityPolicy` | none | The page the app's router serves for / is ios.html, with the content security policy as a meta tag, since nothing on the phone sends it as a header; frontend/scripts/vite-config.test.ts checks only that the build writes that page. |
+| `testOnlyWebAndMailLinksLeaveTheApp` | none | A maps: link and a maps: window from the page open nothing, and a web link after them still reaches Safari, through the app's own check in front of Capacitor's navigation delegate; the browser build has no other apps to hand a link to. |
 | `testCaptureLinkIsNotTreatedAsSignIn` | none | A multiscale://capture link through the URL scheme reaches the page as Capture, not as a sign-in callback. |
 | `testBackgroundThenForegroundIsReported` | `e2e/today-strip.spec.ts` "back on Today after half an hour away…" | iOS sends the app to the Home Screen and back, and the page hears it through the Capacitor App plugin's resume event, where the browser test fakes visibilitychange. |
 | `testShareExtensionQueuesForTheApp` | none | A page shared from Safari through the share extension into the App Group queue, read by the app once; the test skips on iOS 26 and runs on iOS 18. |

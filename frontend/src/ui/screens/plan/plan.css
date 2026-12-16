@@ -501,3 +501,31 @@
   flex-wrap: wrap;
   row-gap: 0;
 }
+
+/* One offs' Later tasks after the goals: one off work, so in its purple, with the backlog's thin solid edge. */
+[data-layout] .planflow .projblock.ev-later {
+  border: 1px solid var(--oneoff);
+  background: var(--oneoff-tint);
+  color: var(--oneoff-ink);
+}
+
+[data-layout] .planflow .projblock.ev-later:hover {
+  border-color: var(--oneoff-ink);
+}
+
+/* A Later row and the sheet's heading: the name keeps room to read, and once the buttons leave too little, as at the
+   larger text sizes, they go under it, kept together on one line. */
+[data-layout] .laterrow,
+[data-layout] .laterhead {
+  flex-wrap: wrap;
+}
+
+[data-layout] .laterrow > .grow {
+  flex: 1 1 9em;
+  min-width: 0;
+}
+
+[data-layout] .laterrowbtns {
+  flex: none;
+  flex-wrap: nowrap;
+}

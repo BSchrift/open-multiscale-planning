@@ -77,6 +77,8 @@ test('renames a tag, then Undo; merges one into another; deletes one, then Undo'
   await expect(page.getByText('Deleted #town from 2 tasks.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
   await expect.poll(async () => (await readRecord(page, 'task', 'i3'))?.tags).toEqual(['errands']);
+  // Pressed a moment after focus moved there: Undo ignores a second press of the key that deleted it, made at once.
+  await page.clock.setFixedTime(NOW.getTime() + 600);
   await page.keyboard.press('Enter');
   await expect(settings(page).getByRole('button', { name: 'Rename tag town' })).toBeFocused();
   await expect.poll(async () => (await readRecord(page, 'task', 'i3'))?.tags).toEqual(['errands', 'town']);

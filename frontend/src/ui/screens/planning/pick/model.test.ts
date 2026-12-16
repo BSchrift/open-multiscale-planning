@@ -377,8 +377,8 @@ describe("Pick: Does it fit and the week's shape", () => {
       await w.create('practice', { title: 'Morning run', target_min: 30, per: 'day', days: [2, 3, 4], preferred_times: [7 * 60], state: 'active' }, 'run');
       await w.create('away_period', { start: '2026-11-19', end: '2026-11-20' });
     });
-    expect(weekFit(await loadFit(db, clock, WEEK), clock).repeating).toBe(30);
-    expect(weekModel(await loadPlanning(db, clock, WEEK), clock).repeating).toBe(30);
+    expect(weekFit(await loadFit(db, clock, WEEK), clock).numbers.planned.practice).toBe(30);
+    expect(weekModel(await loadPlanning(db, clock, WEEK), clock).numbers.planned.practice).toBe(30);
   });
 });
 
@@ -443,7 +443,7 @@ describe('Pick: rows hold still while you stay on the step', () => {
     await w.create('task', { kind: 'one_off', title: 'Water the plants', estimate_min: 15, schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-11-17' }, next_due: '2026-11-17' }, 'o1');
     await w.create('task', { kind: 'one_off', title: 'Paint the fence', estimate_min: 90, schedule: { type: 'once' } }, 'o2');
     await w.create('objective', { title: 'Stay fit', state: 'active', order: 1 }, 'fit');
-    await w.create('project', { objective_id: 'fit', title: 'Stay fit, Backlog', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'backlog:fit');
+    await w.create('project', { objective_id: 'fit', title: 'Stay fit, No project', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'backlog:fit');
     await task(w, 'f1', 'backlog:fit', null, 'Get a bike fit', 60);
   }
 

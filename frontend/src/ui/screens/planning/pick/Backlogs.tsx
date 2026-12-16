@@ -4,15 +4,16 @@
 
 import { Rows } from './Cards';
 import type { ListProps } from './Cards';
+import { LaterGroup } from './LaterGroup';
 import { Icon } from '../../../components/ds/Icon';
 
 export function BacklogsSection(props: ListProps) {
   const { view, out } = props;
   if (!view.backlogs.length) return null;
   return (
-    <section className="pproj bl" aria-label="Backlogs">
+    <section className="pproj bl" aria-label="No project">
       <h3 className="pph">
-        <span className="pn">Backlogs</span>
+        <span className="pn">No project</span>
         <span className="ppr small">For a goal, not part of a project</span>
       </h3>
       {view.backlogs.map((b) => {
@@ -27,6 +28,7 @@ export function BacklogsSection(props: ListProps) {
               <span className="small quiet">{b.counts}</span>
             </button>
             {open && <Rows {...props} rows={b.rows} />}
+            {open && b.later.length > 0 && <LaterGroup {...props} fold={b.goalId} rows={b.later} open={b.later.filter((r) => !r.done).length} counts={b.laterCounts} />}
           </div>
         );
       })}

@@ -152,6 +152,23 @@ test('Undo steps back over each card in turn, a skip as well as an add, until th
   expect(errors).toEqual([]);
 });
 
+test('"note" in Where it goes lights Save as a note, and Enter or a tap goes on to Attach note to', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const errors = await open(page, phone);
+  await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
+  if (phone) await card(page).getByRole('button', { name: /^Where it goes/ }).click();
+  const field = page.getByRole('combobox', { name: 'Where it goes' });
+  await field.click();
+  await field.fill('note');
+  const lit = page.getByRole('option', { selected: true });
+  await expect(lit).toHaveAccessibleName('Save as a note…');
+  if (phone) await lit.click();
+  else await field.press('Enter');
+  const attach = phone ? page.getByRole('dialog', { name: 'Attach note to' }) : card(page).getByRole('group', { name: 'Attach note to' });
+  await expect(attach.getByRole('combobox', { name: 'Attach note to' })).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
 test('picking a place in Add to only chooses it: the item stays until Add to adds it there', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
@@ -232,7 +249,7 @@ test('This week is off again on each new card, and the item it adds waits in the
     lane = (await waitingSheet(page)).getByRole('region', { name: 'Waiting for today' });
   } else await nav(page).getByRole('button', { name: 'Week' }).click();
   // With no estimate, an item added to a project counts as an hour.
-  await expect(lane.getByRole('button', { name: /^Call the bank, Project, 1h\b/ })).toBeVisible();
+  await expect(lane.getByRole('button', { name: /^Call the bank, 1h, Project\b/ })).toBeVisible();
   await expect(lane.getByRole('button', { name: /^Fix the gate,/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -556,7 +573,7 @@ test('Time under the name and Add details send a task with its time straight to 
   const capture = await openCapture(page, phone);
   await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Return the books');
   // Time shows before Add details, one Tab from the name on desktop.
-  const slider = capture.getByRole('slider', { name: 'Time' });
+  const slider = capture.getByRole('slider', { name: 'Estimate' });
   await expect(slider).toHaveAttribute('aria-valuetext', 'No estimate');
   if (phone) await slider.focus();
   else await page.keyboard.press('Tab');
@@ -569,7 +586,7 @@ test('Time under the name and Add details send a task with its time straight to 
   await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', '1h');
   await capture.getByRole('button', { name: 'Add details' }).click();
-  await expect(capture.getByRole('slider', { name: 'Time' })).toHaveCount(1);
+  await expect(capture.getByRole('slider', { name: 'Estimate' })).toHaveCount(1);
   await capture.getByLabel('Send to').selectOption({ label: 'One offs' });
   const field = capture.getByRole('combobox', { name: 'Capture to One offs' });
   await expect(field).toHaveValue('Return the books');
@@ -644,7 +661,7 @@ test('phone: the decision is pinned in a thumb bar, whole on a tall phone and on
   test.skip(info.project.name !== 'phone', "The thumb bar is the phone's.");
   const errors = await open(page, true);
   const thumb = card(page).locator('.pxthumb');
-  const field = card(page).getByRole('button', { name: 'Where it goes', exact: true });
+  const field = card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true });
   const go = card(page).getByRole('button', { name: 'Choose where it goes' });
   const bottom = ['Undo and go back', 'Skip', 'Mark done', 'More for Call the bank'].map((name) => card(page).getByRole('button', { name, exact: true }));
   /** Everything pinned is in view and in reach, and the bar doesn't cover the card's title. */
@@ -679,7 +696,7 @@ test('phone: the decision is pinned in a thumb bar, whole on a tall phone and on
   await page.setViewportSize({ width: 390, height: 844 });
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
   await expect(title(page, 'Call the bank')).toBeVisible();
-  await expect(thumb.getByRole('button', { name: 'Where it goes', exact: true })).toBeVisible();
+  await expect(thumb.getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true })).toBeVisible();
   await expect(thumb.getByRole('group', { name: 'Add to a week' })).toBeVisible();
   await pinnedInView();
   await page.screenshot({ path: info.outputPath('process-phone-full.png') });
@@ -702,8 +719,8 @@ test('phone: the decision is pinned in a thumb bar, whole on a tall phone and on
     if (body !== 17) await textSize(page, body);
     await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
     await expect(title(page, 'Call the bank')).toBeVisible();
-    await expect(thumb.getByRole('button', { name: 'Where it goes', exact: true })).toHaveCount(0);
-    await expect(card(page).locator('.pxscroll').getByRole('button', { name: 'Where it goes', exact: true })).toBeAttached();
+    await expect(thumb.getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true })).toHaveCount(0);
+    await expect(card(page).locator('.pxscroll').getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true })).toBeAttached();
     if (body !== 17) await followsCard();
     else await pinnedInView();
     await page.screenshot({ path: info.outputPath(`process-phone-compact-${size.width}x${size.height}-${body}.png`) });

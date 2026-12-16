@@ -1,6 +1,6 @@
 // Decides when to sync: at launch, on returning to the foreground, on coming back online, 2 seconds after an edit (or
-// 10 seconds after the first edit it hasn't sent, while edits keep coming), every 5 minutes while open, and every 5
-// seconds for 2 minutes after Google's consent page opens. The result goes in the meta table, so Settings reads it with syncStatus like any other query, and it survives a restart. A failed sync changes nothing but that status: the outbox keeps everything for next time.
+// 10 seconds after the first edit it hasn't sent, while edits keep coming), every 5 minutes while open, every 5 seconds
+// for 2 minutes after Google's consent page opens, and when a rate limit that held it ends. The result goes in the meta table, so Settings reads it with syncStatus like any other query, and it survives a restart. A failed sync changes nothing but that status: the outbox keeps everything for next time.
 //
 // There's no paused state to manage. Once a sign-in has expired the tokens are gone, so each trigger fails at once
 // without any network traffic, and the next sync after signing in again carries on from the outbox.
@@ -25,16 +25,15 @@ import type { Clock } from './clock';
 import { nowInstant } from './dates';
 import { getMeta, META, refreshStatistics, setMeta } from './db';
 import type { Db } from './db';
-import { backfillExpiry, expireLocal } from './expiry';
+import { backfillExpiry, expireLocal, trimLists } from './expiry';
 import { createFiles } from './files';
 import { perf } from './perf';
 import type { FileBytes, FilesApi } from './files';
 import { CALENDAR_ID, getRecord, listRecords, rebaseClocks } from './records';
 import type { Diagnostics, Energy } from './telemetry';
-import { apiPost, apiRequest, createHttpSend, runSync, SyncError } from './sync';
+import { apiPost, apiRequest, createHttpSend, createRateLimit, runSync, SyncError } from './sync';
 import type { FetchFn, SyncErrorCode, SyncSend } from './sync';
 import { pruneTagColours } from './tags';
-import type { Reminder } from './types';
 import type { Updater } from './updates';
 
 const EDIT_DELAY_MS = 2000;
@@ -103,6 +102,8 @@ export function createSyncRunner(deps: {
     clearTimeout(editMaxTimer);
     editMaxTimer = undefined;
   };
+  // The sync when a rate limit ends, which says when (sync.ts), so the outbox goes then rather than at the next trigger.
+  let limitTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Expiry never stops a sync: what it misses now, it does next time. */
   const expire = (work: () => Promise<unknown>) => work().catch((err: unknown) => console.error('Expiry failed', err));
@@ -140,6 +141,10 @@ export function createSyncRunner(deps: {
       // An unexpected failure reaches the diagnostic log through the console, with its stack (watchErrors).
       if (err instanceof SyncError) log.add('warn', 'sync', `Sync failed: ${err.code}`);
       else console.error('Sync failed', err);
+      if (err instanceof SyncError && err.retryAt !== null && cleanup) {
+        clearTimeout(limitTimer);
+        limitTimer = setTimeout(() => void syncNow(), err.retryAt - clock.now());
+      }
       let code = err instanceof SyncError ? err.code : 'error';
       if (code === 'account_deleted' && deps.onAccountDeleted) {
         const erased = await deps.onAccountDeleted((err as SyncError).account).catch((e: unknown) => (console.error('Erasing a deleted account failed', e), true));
@@ -164,6 +169,8 @@ export function createSyncRunner(deps: {
     await expire(removeExpired);
     // After that pass, and only after a pull that reached the end, which could have brought an item with the tag.
     await expire(() => pruneTagColours(db, clock));
+    // Likewise: a trim writes the list as this device holds it.
+    await expire(() => trimLists(db, clock));
     await deps.afterSync?.().catch((err: unknown) => console.error('After sync failed', err));
   }
 
@@ -212,6 +219,7 @@ export function createSyncRunner(deps: {
       const stopWake = deps.onWake?.(() => void syncNow()) ?? (() => {});
       cleanup = () => {
         clearEditTimers();
+        clearTimeout(limitTimer);
         clearInterval(period);
         stopForeground();
         stopOnline();
@@ -227,6 +235,17 @@ export function createSyncRunner(deps: {
 }
 
 export type AppSync = ReturnType<typeof startAppSync>;
+
+/**
+ * A Google consent the API's callback sent back to the app, for it to finish signed in, or null for any other link. It
+ * comes to the address sign-in does, so its code and state have names of their own.
+ */
+export function calendarConsent(url: string, redirectUri: string): { code: string; state: string } | null {
+  if (!url.startsWith(`${redirectUri}?`)) return null;
+  const query = new URLSearchParams(url.slice(redirectUri.length + 1).split('#')[0]);
+  if (!query.has('calendar_code') && !query.has('calendar_state')) return null;
+  return { code: query.get('calendar_code') ?? '', state: query.get('calendar_state') ?? '' };
+}
 
 /** A PUT of a file to a granted link, by fetch, reporting it all sent at the end. */
 const fetchPut =
@@ -261,7 +280,7 @@ export function startAppSync(
     signInRedirectUri: string;
     onDeepLink(listener: (url: string) => void): () => void;
     onWake?(listener: () => void): () => void;
-    notifications: { replaceAll(reminders: readonly Reminder[]): Promise<void> };
+    notifications: { clear(): Promise<void> };
     shareImport?: { peek(): Promise<{ id: string }[]>; remove(ids: string[]): Promise<void> };
     widgets?: { clear(): Promise<void> };
     files: FileBytes & { clear(): Promise<void> };
@@ -320,7 +339,8 @@ export function startAppSync(
       return res.ok && ((await res.json().catch(() => null)) as { deleted?: unknown } | null)?.deleted === true;
     },
   });
-  const api = { apiUrl: config.apiUrl, auth, fetch: fetchFn, headers: named };
+  const limit = createRateLimit(clock);
+  const api = { apiUrl: config.apiUrl, auth, fetch: fetchFn, headers: named, limit };
   // What telemetry's app.sync.count takes each minute.
   let synced = { count: 0, bytes: 0 };
   const httpSend = createHttpSend(api, (bytes) => {
@@ -374,9 +394,8 @@ export function startAppSync(
     const share = platform.shareImport;
     if (share) await share.remove((await share.peek()).map((item) => item.id));
     await platform.widgets?.clear();
-    // shortcut: notifications already showing stay in Notification Center until dismissed, and do nothing when
-    // tapped; remove delivered ones too if that matters.
-    await platform.notifications.replaceAll([]);
+    // Those already showing too: they name tasks.
+    await platform.notifications.clear();
   };
   /**
    * A deleted account: signed out, and nothing of it left here. Only the account this device's data belongs to is erased;
@@ -409,8 +428,8 @@ export function startAppSync(
     onWake: platform.onWake,
     onAccountDeleted: eraseDeleted,
   });
-  const calendarPost = async (path: string) => {
-    const res = await apiPost(api, path);
+  const calendarPost = async (path: string, body?: unknown) => {
+    const res = await apiPost(api, path, body);
     if (!res.ok) throw new SyncError('error');
     return res;
   };
@@ -422,6 +441,8 @@ export function startAppSync(
   // One an app closed during would otherwise show as under way for good.
   void signingIn(false);
   const stopLinks = platform.onDeepLink((url) => {
+    const consent = calendarConsent(url, platform.signInRedirectUri);
+    if (consent) return void finishCalendar(consent);
     // A callback with a code is under way until its first sync lands, which brings the account's data.
     const callback = url.startsWith(`${platform.signInRedirectUri}?`);
     void (async () => {
@@ -436,6 +457,25 @@ export function startAppSync(
       }
     })();
   });
+  const calendarConnects = new Set<(outcome: string) => void>();
+  // Signed in, so the connection is stored only for the person who started the consent. Then it, and the calendars
+  // Google has, arrive by sync.
+  const finishCalendar = async (consent: { code: string; state: string }) => {
+    let outcome = 'connected';
+    try {
+      const res = await apiPost(api, '/calendar/finish', consent);
+      if (!res.ok) {
+        const error = ((await res.json().catch(() => null)) as { error?: unknown } | null)?.error;
+        outcome = typeof error === 'string' ? error : 'calendar_failed';
+      }
+    } catch (err) {
+      outcome = err instanceof SyncError ? err.code : 'calendar_failed';
+    }
+    calendarConnects.forEach((listener) => listener(outcome));
+    if (outcome !== 'connected') return clearInterval(connectPoll);
+    await runner.syncNow();
+    pollForConnection();
+  };
   // The connection, then the calendars Google has, arrive by sync, so look often while the person is on Google's page.
   let connectPoll: ReturnType<typeof setInterval> | undefined;
   const pollForConnection = () => {
@@ -458,7 +498,12 @@ export function startAppSync(
         if (stopped) return;
         const started = await startTelemetry({
           url: `${config.apiUrl}/v1/logs`,
-          headers: async () => ({ ...(await named()), authorization: `Bearer ${await auth.accessToken()}` }),
+          // A batch sent while the rate limit holds requests is dropped: the exporter sends nothing, and never retries,
+          // when this throws. Its own 429s it waits out within the send, or drops the batch.
+          headers: async () => {
+            if (limit.heldUntil() !== null) throw new SyncError('error');
+            return { ...(await named()), authorization: `Bearer ${await auth.accessToken()}` };
+          },
           now: () => clock.now(),
           resource: {
             'service.name': 'multiscale-app',
@@ -562,13 +607,24 @@ export function startAppSync(
     },
     /** Attachments' uploads and downloads, through the API. */
     files,
-    /** Opens Google's consent page in the browser. The connection arrives in the calendar record by sync. */
+    /**
+     * Opens Google's consent page in the browser, which comes back to the app where sign-in does, to finish it signed in.
+     * The connection arrives in the calendar record by sync.
+     */
     async connectCalendar(): Promise<void> {
-      const body = (await (await calendarPost('/calendar/connect')).json().catch(() => null)) as { url?: unknown } | null;
+      const body = (await (await calendarPost('/calendar/connect', { return: platform.signInRedirectUri })).json().catch(() => null)) as { url?: unknown } | null;
       // Only a web page: a link to another app's scheme from a bad response must not be opened.
       if (typeof body?.url !== 'string' || !/^https?:\/\//.test(body.url)) throw new SyncError('error');
       await platform.openExternal(body.url);
       pollForConnection();
+    },
+    /**
+     * Calls back with what finishing a consent came to: 'connected', or the code for why not, such as the server's
+     * google_account_taken or offline. Returns what stops it.
+     */
+    onCalendarConnect(listener: (outcome: string) => void): () => void {
+      calendarConnects.add(listener);
+      return () => void calendarConnects.delete(listener);
     },
     /** Ends the Google connection, then syncs to bring back the calendar record that says so. Throws SyncError. */
     async disconnectCalendar(): Promise<void> {

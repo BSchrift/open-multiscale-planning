@@ -34,7 +34,8 @@ export async function loadToday(sql: Sql, clock: Clock) {
   return {
     date,
     recent,
-    blocks: recent.filter((b) => b.start >= day.from_utc),
+    // Today's, and one running past midnight into it, which the timeline clips to the day, as Week draws it on both.
+    blocks: recent.filter((b) => b.end > day.from_utc),
     // Blocks still to come, which keep a task off the day's lists (core/dayList.ts).
     ahead: await blocksInRange(sql, { from_utc: day.to_utc, to_utc: FAR_AHEAD }),
     settings: await getSettings(sql),
@@ -49,6 +50,8 @@ export async function loadToday(sql: Sql, clock: Clock) {
     away: await listRecords(sql, 'away_period'),
     completions: await completionsSince(sql, { since: day.from_utc }),
     planned: plans.some((p) => p.week_start === thisWeek(clock) && !!p.finished_at),
+    // Kept free by Shift days: Today says so, with a chip that releases it.
+    kept: keptOn(plans.find((p) => p.week_start === thisWeek(clock)), date),
     events: busyEvents(calendar, sources).filter((e) => instantMs(e.start) < to && from < instantMs(e.end)),
     // For the timeline's suggested time and its notes on a moved block.
     calendar: calendar ?? null,
@@ -109,7 +112,10 @@ async function stretchPlanning(sql: Sql, date: string) {
 export type TodayData = Awaited<ReturnType<typeof loadToday>>;
 
 /** What a day's timeline reads: today's, from loadToday, or another day of a week, from dayOfWeek. */
-export type DayData = Pick<TodayData, 'date' | 'blocks' | 'events' | 'tasks' | 'projects' | 'objectives' | 'practices' | 'settings' | 'sources' | 'calendar' | 'away' | 'planned'>;
+export type DayData = Pick<TodayData, 'date' | 'blocks' | 'events' | 'tasks' | 'projects' | 'objectives' | 'practices' | 'settings' | 'sources' | 'calendar' | 'away' | 'planned' | 'kept'>;
+
+/** Whether a week plan keeps the day free. Only a list counts, whatever another device sent. */
+const keptOn = (plan: WeekPlan | undefined, date: LocalDate) => !!plan && !plan.deleted_at && Array.isArray(plan.kept_free_days) && plan.kept_free_days.includes(date);
 
 /** A day of a week Week's query read, for the phone's Today to draw any day of the week as it draws today. */
 export function dayOfWeek(week: WeekData, date: LocalDate, zone: string): DayData {
@@ -118,7 +124,7 @@ export function dayOfWeek(week: WeekData, date: LocalDate, zone: string): DayDat
   const { records } = week;
   return {
     date,
-    blocks: week.blocks.filter((b) => b.start >= day.from_utc && b.start < day.to_utc),
+    blocks: week.blocks.filter((b) => b.start < day.to_utc && b.end > day.from_utc),
     events: busyEvents(week.calendar ?? undefined, week.sources).filter((e) => instantMs(e.start) < to && from < instantMs(e.end)),
     tasks: records.tasks,
     projects: records.projects,
@@ -129,5 +135,6 @@ export function dayOfWeek(week: WeekData, date: LocalDate, zone: string): DayDat
     calendar: week.calendar,
     away: records.away,
     planned: week.weekPlans.some((p) => p.week_start === week.week && !!p.finished_at),
+    kept: keptOn(week.weekPlans.find((p) => p.week_start === week.week), date),
   };
 }

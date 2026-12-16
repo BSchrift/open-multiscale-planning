@@ -1,21 +1,23 @@
 // On phone, the Plan page opens with this week's and next week's cards, the jobs Week's tab had that aren't the day's:
-// what's planned, editing the plan on Today, scheduling one at a time, the week's analytics and resetting it, and
-// planning next week. Today draws the week itself, over its day.
+// what's planned, changing the plan in planning on Schedule (scheduling one at a time before it's planned), the week's
+// analytics and resetting it, and planning next week. Today draws the week itself, over its day.
 
 import { useMemo } from 'react';
 import { addDays, addWeeks, formatDate, formatMinutes, weekStart } from '../../../core/dates';
+import { KIND_LABELS, numbersWords } from '../../../core/weekNumbers';
 import { weekGate } from '../../../core/planning';
 import { useNav } from '../../app/nav';
 import { useApp, useQuery, useToday } from '../../app/store';
 import { usePlanningActions } from '../../components/planning/usePlanning';
-import { weekFree } from '../../components/week/DayStrip';
 import { Button } from '../../components/ds/Button';
 import { loadWeek, weekModel } from '../week/data';
 import type { WeekData, WeekModel } from '../week/data';
 import { ResetWeek } from '../week/reset';
 
 const label = (week: string) => `${formatDate(week)} to ${formatDate(addDays(week, 6))}`;
-const kinds = (m: WeekModel) => `${formatMinutes(m.planned.project)} projects, ${formatMinutes(m.planned.practice)} practices, ${formatMinutes(m.planned.one_off)} one offs.`;
+const kinds = (m: WeekModel) => `${KIND_LABELS.map(({ kind, label }) => `${label} ${formatMinutes(m.numbers.planned[kind])}`).join(', ')}.`;
+/** "15h 45m planned, 74h 15m free of 98h", as every screen says it. */
+const time = (m: WeekModel) => Object.values(numbersWords(m.numbers)).join(', ');
 const isPlanned = (data: WeekData) => data.weekPlans.some((p) => p.week_start === data.week && !!p.finished_at);
 
 export function WeekCards() {
@@ -62,16 +64,20 @@ function ThisWeek(props: { data: WeekData; model: WeekModel }) {
       ) : (
         <>
           <p>
-            {formatMinutes(model.planned.total)} planned, {formatMinutes(weekFree(data.week, model.ctx))} free{waiting ? `, ${waiting} to schedule` : ''}.
+            {time(model)}{waiting ? `, ${waiting} to schedule` : ''}.
           </p>
           <p className="small quiet">{kinds(model)}</p>
-          <Button type="button" onClick={() => nav.go('week', { edit: 'this' })}>
-            Edit this week's plan
-          </Button>
-          {cards && (
+          {/* Both open planning on Schedule; once planned, it's changing the plan. */}
+          {isPlanned(data) ? (
             <Button type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
-              Schedule one at a time
+              Change this week's plan
             </Button>
+          ) : (
+            cards && (
+              <Button type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
+                Schedule one at a time
+              </Button>
+            )
           )}
         </>
       )}
@@ -104,7 +110,7 @@ function NextWeek(props: { data: WeekData; model: WeekModel }) {
       <Head title="Next week" week={data.week} />
       {planned ? (
         <p>
-          {formatMinutes(model.planned.total)} planned, {formatMinutes(weekFree(data.week, model.ctx))} free.
+          {time(model)}.
         </p>
       ) : (
         <NotPlanned onStart={() => void act.start(data.week)} pending={act.pending} />

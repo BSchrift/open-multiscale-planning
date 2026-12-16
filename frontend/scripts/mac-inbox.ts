@@ -916,7 +916,10 @@ export async function buildConfig(dir: string): Promise<Record<string, string>> 
   const { loadBundleId, readOutputs } = await import('../src/core/appConfig.ts');
   const { releaseKeyIn } = await import('./sign-release.mjs');
   const read = (path: string) => (existsSync(path) ? readFileSync(path, 'utf8') : null);
-  const files: Record<string, string> = {};
+  // The site's domain, which the privacy link names, and none of control.yaml's accounts.
+  const control = read(join(dir, 'control.yaml'));
+  const domain = control === null ? undefined : (parseYaml(control) as { dns?: { domain?: unknown } } | null)?.dns?.domain;
+  const files: Record<string, string> = { 'control.yaml': JSON.stringify(domain === undefined ? {} : { dns: { domain } }) };
   for (const env of ENVS) {
     const outputs = readOutputs(env, read, dir);
     files[`${env}.outputs.json`] = JSON.stringify(Object.fromEntries(BUILD_OUTPUTS.filter((key) => outputs[key] !== undefined).map((key) => [key, outputs[key]])));
@@ -924,7 +927,7 @@ export async function buildConfig(dir: string): Promise<Record<string, string>> 
     // JSON is YAML too.
     files[`${env}.yaml`] = JSON.stringify(bundleId ? { app: { bundleId } } : {});
     const key = releaseKeyIn(dir, env);
-    if (!key) throw new Error(`${dir} has no ${env}.release-key.pem. Release ${env} from the Mac once first.`);
+    if (!key) throw new Error(`${dir} has no ${env}.release-key.pem. Make one with node scripts/release-files.ts key (docs/releasing.md, The release keys).`);
     files[`${env}.release-key.pub`] = key;
   }
   return files;
@@ -933,7 +936,7 @@ export async function buildConfig(dir: string): Promise<Record<string, string>> 
 /** Writes MAC_BUILD_CONFIG's files, only those, and the values to hide from a public run's log. */
 export function unpackConfig(encoded: string, dir: string): string[] {
   const files = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8')) as Record<string, string>;
-  const allowed = ENVS.flatMap((env) => [`${env}.outputs.json`, `${env}.yaml`, `${env}.release-key.pub`]);
+  const allowed = ['control.yaml', ...ENVS.flatMap((env) => [`${env}.outputs.json`, `${env}.yaml`, `${env}.release-key.pub`])];
   const missing = allowed.filter((name) => typeof files[name] !== 'string');
   if (missing.length > 0) throw new Error(`MAC_BUILD_CONFIG lacks ${missing.join(', ')}. Make it again: docs/releasing.md.`);
   mkdirSync(dir, { recursive: true });

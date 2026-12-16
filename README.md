@@ -25,7 +25,7 @@ History is kept for a set time: time blocks and week plans for 2 years, finished
 
 ## Run it locally
 
-Needs Node 25, Go 1.25 and Docker. No AWS.
+Needs Node 26, Go 1.26 and Docker. No AWS.
 
 ```sh
 cd frontend && npm ci && cd ..
@@ -69,7 +69,7 @@ make test-ios ENV=staging
 make test-history ENV=staging                       # as a user of its own, holding the five-year account
 ```
 
-`make test-deployed` runs, one after another, the deployed web app as people get it (the production build from its host, its security policy, its data on OPFS, the hosted sign-in, and a journey from Capture to the calendar), two browsers syncing, the integration suite, the smoke check, the iPhone test and, on staging, prod's web bundle and this checkout's syncing through it. On staging it then runs the retention suite and the history-scale test, which only reports its numbers, so a missed budget never fails a release. It names any that failed. `SKIP_IOS=1` leaves out the iPhone tests, much the slowest, and `SKIP_HISTORY=1` the history-scale test. `make release` runs it after every release.
+`make test-deployed` runs, one after another, the deployed web app as people get it (the production build from its host, its security policy, its data on OPFS, the hosted sign-in, and a journey from Capture to the calendar), two browsers syncing, the integration suite, the smoke check, the iPhone test and, on staging, prod's web bundle and this checkout's syncing through it. On staging it then runs the retention suite and the history-scale test, which only reports its numbers, so a missed budget never fails a release. It names any that failed. `SKIP_IOS=1` leaves out the iPhone tests, much the slowest, and `SKIP_HISTORY=1` the history-scale test.
 
 These read your config folder, `$MULTISCALE_CONFIG_DIR` or else `config/`: `<env>.yaml`, and the `<env>.outputs.json` that `make deploy` writes. Test-user passwords come from SSM in that environment's account. [docs/setup.md](docs/setup.md) covers creating them.
 
@@ -112,6 +112,10 @@ for new failures, run `go test ./internal/sync -run '^$' -fuzz '^FuzzX$' -fuzzti
 Each night, the Fuzz nightly workflow runs every Go target for a minute and every TypeScript property 50 times over from
 a new seed, which it prints first. It's report-only: a failure emails, and the input it found comes back as a
 regression example through a pull request.
+
+The Go advisories workflow runs govulncheck over both Go modules on each PR that changes Go code or its modules, and
+every night, with the toolchain `go.mod` names. A failure names the module or the Go release with the fix: update it
+through a pull request. Locally, run `go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...` in `config` and `backend`.
 
 ## Deploying
 

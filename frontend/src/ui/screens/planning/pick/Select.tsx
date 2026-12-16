@@ -48,7 +48,7 @@ export function SelectBar(props: PickProps & { rows: readonly PickTask[]; sel: R
   const toDrop = chosen.filter((r) => r.c.picked);
   const adds = toAdd.reduce((sum, r) => sum + r.adds, 0);
   const count = `${chosen.length} selected · ${formatMinutes(chosen.reduce((sum, r) => sum + minutesOf(r), 0))}`;
-  useFit(adds ? { minutes: adds, text: `+${formatMinutes(adds)} if added: ${formatMinutes(model.use.used + adds)} of ${formatMinutes(model.open)}` } : null);
+  useFit(adds ? { minutes: adds, text: `+${formatMinutes(adds)} if added: ${formatMinutes(model.use.used + adds)} planned` } : null);
   // The count is said once it settles, not at every tick.
   const [spoken, setSpoken] = useState('');
   useEffect(() => {

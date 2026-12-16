@@ -166,8 +166,8 @@ describe('the week grid', () => {
     it('says how it went to a screen reader', () => {
       draw({ blocks });
       expect(screen.getByRole('button', { name: 'Write the report, Tue Nov 3, 9am to 10am, Project. Done.' })).toBeVisible();
-      expect(screen.getByRole('button', { name: 'Read the notes, Tue Nov 3, 10am to 11am, Project. Not done.' })).toBeVisible();
-      expect(screen.getByRole('button', { name: 'Email the editor, Tue Nov 3, 11am to 12pm, Project. Partly.' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Not done, Read the notes, Tue Nov 3, 10am to 11am, Project.' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Partly, Email the editor, Tue Nov 3, 11am to 12pm, Project.' })).toBeVisible();
       expect(screen.getByRole('button', { name: 'File the receipts, Tue Nov 3, 12pm to 1pm, Project.' })).toBeVisible();
     });
   });

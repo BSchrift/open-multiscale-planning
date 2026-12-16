@@ -53,6 +53,8 @@ const (
 	maxNumDigits  = 38
 	// A task's time range is in minutes after midnight, so its end may be the day's end.
 	minutesPerDay = 24 * 60
+	// A week plan keeps at most its own week's days free.
+	daysPerWeek = 7
 )
 
 var (
@@ -169,6 +171,12 @@ func validateChange(change Change, latestClock int64) error {
 		return err
 	}
 	if err := validateDayFields(change); err != nil {
+		return err
+	}
+	if err := validateLater(change); err != nil {
+		return err
+	}
+	if err := validateKeptFreeDays(change); err != nil {
 		return err
 	}
 	if recordBytes(change.Fields) > MaxRecordBytes {
@@ -304,6 +312,46 @@ func validateDayFields(change Change) error {
 		minutes, err := strconv.ParseInt(string(number), 10, 64)
 		if !isNumber || err != nil || minutes < 0 || minutes > minutesPerDay {
 			return rejected("invalid_between")
+		}
+	}
+	return nil
+}
+
+// validateLater checks a task's Later mark: the day it was set and the day it comes back, each none or a calendar day
+// as the apps write one, YYYY-MM-DD.
+func validateLater(change Change) error {
+	if change.Type != "task" {
+		return nil
+	}
+	for _, name := range []string{"later_on", "later_until"} {
+		field, ok := change.Fields[name]
+		if !ok || field.V == nil {
+			continue
+		}
+		day, isText := field.V.(string)
+		if _, err := time.Parse(time.DateOnly, day); !isText || err != nil {
+			return rejected("invalid_later")
+		}
+	}
+	return nil
+}
+
+// validateKeptFreeDays checks the days Shift days keeps free on a week plan: none, or a list of at most a week's dates,
+// each a real day written YYYY-MM-DD, as the apps write a date.
+func validateKeptFreeDays(change Change) error {
+	field, ok := change.Fields["kept_free_days"]
+	if change.Type != "week_plan" || !ok || field.V == nil {
+		return nil
+	}
+	days, isList := field.V.([]any)
+	if !isList || len(days) > daysPerWeek {
+		return rejected("invalid_kept_free_days")
+	}
+	for _, day := range days {
+		// time.Parse takes exactly YYYY-MM-DD, a day that exists, and nothing around it.
+		text, isText := day.(string)
+		if _, err := time.Parse(time.DateOnly, text); !isText || err != nil {
+			return rejected("invalid_kept_free_days")
 		}
 	}
 	return nil

@@ -5,7 +5,6 @@
 // from the tested build, with nothing installed. That step passes the key in RELEASE_KEY, and the MacApp step's record
 // of the Mac app that runs the build, when it has one (scripts/mac-inbox.ts appRecord):
 //   RELEASE_KEY=<key's PEM> node sign-release.mjs <dist> <out> [<app record>]
-// On a Mac, scripts/release-files.ts packs with the same code.
 
 import { createHash, createPrivateKey, createPublicKey, sign } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';

@@ -26,12 +26,13 @@ extension XCUIApplication {
     func webText(_ text: String) -> XCUIElement { page.staticTexts[text] }
     /// Any kind of element, for controls whose type differs between iOS versions, such as a checkbox or a select.
     func webElement(_ label: String) -> XCUIElement { page.descendants(matching: .any)[label] }
-    /// Capture's field, which is also a search of your tasks: a combobox, which WebKit may give iOS as a text field, a
-    /// combo box or a search field. Never the label above it, which is static text.
-    var captureField: XCUIElement {
+    /// A field that's also a search of your tasks, as Capture's and an add form's Title are: a combobox, which WebKit may
+    /// give iOS as a text field, a combo box or a search field. Never the label above it, which is static text.
+    func searchField(_ label: String) -> XCUIElement {
         let types = [XCUIElement.ElementType.textField, .comboBox, .searchField].map(\.rawValue)
-        return page.descendants(matching: .any).matching(NSPredicate(format: "label == 'Capture to Inbox' AND elementType IN %@", types)).firstMatch
+        return page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", label, types)).firstMatch
     }
+    var captureField: XCUIElement { searchField("Capture to Inbox") }
     /// For labels that go on with a count or a time.
     func webButton(startingWith prefix: String) -> XCUIElement {
         page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
@@ -61,6 +62,18 @@ extension XCUIApplication {
     /// Any kind of element by the start of its label, such as a row that opens a popup, which iOS calls a pop-up button.
     func webElement(startingWith prefix: String) -> XCUIElement {
         page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+    }
+    /// Picks an option of a select by its label, never the label's own text: the select opens as a menu of the app's own
+    /// options, whatever element type this iOS gives its items. What the choice does is the caller's to check: on CI's
+    /// Simulator the select's value reads empty, whatever it shows.
+    func choose(_ option: String, in label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let select = page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND NOT (elementType IN %@)", label, [XCUIElement.ElementType.staticText.rawValue])).firstMatch
+        MultiscaleUITests.exists(select, file: file, line: line)
+        select.tap()
+        let types = [XCUIElement.ElementType.button, .menuItem, .cell].map(\.rawValue)
+        let item = descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", option, types)).firstMatch
+        MultiscaleUITests.exists(item, file: file, line: line)
+        item.tap()
     }
     /// Taps a control that opens a screen which isn't a tab, such as planning's flow, then waits for the app's word that
     /// it shows it, without reading the page, as show(tab:) does; a tap lost, with the control still there, goes again.
@@ -187,8 +200,9 @@ func exists(_ element: XCUIElement, timeout: TimeInterval = patience, in owner: 
  * runs its clock from the next 10am (BridgeViewController.swift), where the seed's blocks and the test fit in the day
  * at any hour, or from the next `clockAt`, for a test of another time of day. A test that needs the `realClock` has it,
  * and waits out the last minutes of a day instead. An `offline` app starts with no network (`offlineFlag`). A test
- * that taps a toast's Undo has `toastsStay`, so each toast stays until a tap: on CI's Simulator, finding and tapping
- * Undo has taken longer than the five seconds a toast stays by itself. The first launch in a run allows notifications
+ * that taps a toast's Undo, or reads Process's green check, has `toastsStay`, so each toast and the check stay until a
+ * tap: on CI's Simulator, finding and tapping Undo has taken longer than the five seconds a toast stays by itself, and
+ * the first look for the check came after its 1.4 seconds. The first launch in a run allows notifications
  * on the test page, so no test's app asks (`allowNotifications(on:)`), and a seeded app is returned once Today is drawn
  * (`launchToToday()`).
  */

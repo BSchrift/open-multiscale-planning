@@ -4,21 +4,18 @@
 import { placeBlock } from '../../../core/blocks';
 import { addWeeks, formatDate, formatTimeOfDay, formatWeekday, thisWeek, weekRange } from '../../../core/dates';
 import { gatherPlans, taskDue, taskWork } from '../../../core/plan';
-import type { PlanChange } from '../../../core/plan';
 import { blocksInRange } from '../../../core/queries';
 import { dropWork, keepWork } from '../../../core/queue';
 import type { QueueItem } from '../../../core/queue';
-import { recorded } from '../../../core/undo';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
-import type { Writer } from '../../../core/records';
 import { offers, slotContext, slotInstants } from '../../../core/slots';
 import type { Offer, SlotContext, Work } from '../../../core/slots';
 import type { LocalDate } from '../../../core/types';
 import { useNav } from '../../app/nav';
-import { useApp, useMutation, useQuery } from '../../app/store';
+import { useApp, useQuery } from '../../app/store';
 import { Sheet } from '../../components/Sheet';
 import { TaskName } from '../../components/task/TaskName';
-import { useToast } from '../../components/Toast';
+import { useUndoable } from '../../components/useUndoable';
 import { Button } from '../../components/ds/Button';
 
 const INTRO = "Planned work that didn't get done.";
@@ -38,8 +35,7 @@ function QueueRow(props: { item: QueueItem; offer: Offer | undefined }) {
   const { item, offer } = props;
   const { clock, layout } = useApp();
   const nav = useNav();
-  const toast = useToast();
-  const write = useMutation(async (w, fn: (w: Writer) => Promise<PlanChange>) => recorded(w.sql, await fn(w)));
+  const { pending, withUndo } = useUndoable();
   const phone = layout === 'phone';
   const subject = { type: 'task' as const, id: item.id };
   const label = offer && `${formatWeekday(offer.date)} ${formatDate(offer.date)}, ${formatTimeOfDay(offer.start)}`;
@@ -47,19 +43,12 @@ function QueueRow(props: { item: QueueItem; offer: Offer | undefined }) {
   // As placing on Week: an estimate the time no longer fits goes up, and Undo takes both back.
   const place = async () => {
     if (!offer) return;
-    const done = await write.run((w) => placeBlock(w, item.id, slotInstants(offer, clock.zone()), clock));
-    if (done) toast.show(`Placed ${item.title}, ${label}`, { step: { name: 'Place', subject, ...done }, focusUndo: true });
+    await withUndo((w) => placeBlock(w, item.id, slotInstants(offer, clock.zone()), clock), `Placed ${item.title}, ${label}`, { name: 'Place', subject }, { focusUndo: true });
   };
-  const drop = async () => {
-    const done = await write.run((w) => dropWork(w, item, clock));
-    if (done) toast.show(`Dropped ${item.title}.`, { step: { name: 'Drop', subject, ...done }, focusUndo: true });
-  };
-  const keep = async () => {
-    const done = await write.run((w) => keepWork(w, item, clock));
-    if (done) toast.show(`Kept ${item.title}.`, { step: { name: 'Keep', subject, ...done }, focusUndo: true });
-  };
+  const drop = () => withUndo((w) => dropWork(w, item, clock), `Dropped ${item.title}.`, { name: 'Drop', subject }, { focusUndo: true });
+  const keep = () => withUndo((w) => keepWork(w, item, clock), `Kept ${item.title}.`, { name: 'Keep', subject }, { focusUndo: true });
   const dropButton = (
-    <Button size="compact" type="button" aria-label={`Drop ${item.title}`} disabled={write.pending} onClick={() => void drop()}>
+    <Button size="compact" type="button" aria-label={`Drop ${item.title}`} disabled={pending} onClick={() => void drop()}>
       Drop
     </Button>
   );
@@ -75,7 +64,7 @@ function QueueRow(props: { item: QueueItem; offer: Offer | undefined }) {
       {item.stale ? (
         <div className="row">
           <span className="small">Still want this?</span>
-          <Button variant="primary" size="compact" type="button" aria-label={`Keep ${item.title}`} disabled={write.pending} onClick={() => void keep()}>
+          <Button variant="primary" size="compact" type="button" aria-label={`Keep ${item.title}`} disabled={pending} onClick={() => void keep()}>
             Keep
           </Button>
           {dropButton}
@@ -83,7 +72,7 @@ function QueueRow(props: { item: QueueItem; offer: Offer | undefined }) {
       ) : (
         <div className="row">
           {offer && (
-            <Button variant="primary" size="compact" className={phone ? ' grow' : ''} type="button" aria-label={`Place ${item.title}, ${label}`} disabled={write.pending} onClick={() => void place()}>
+            <Button variant="primary" size="compact" className={phone ? ' grow' : ''} type="button" aria-label={`Place ${item.title}, ${label}`} disabled={pending} onClick={() => void place()}>
               {label}
             </Button>
           )}
@@ -104,11 +93,12 @@ export function QueueRows(props: { items: readonly QueueItem[] }) {
   const { items } = props;
   const slots = useQuery(async (sql, clock) => {
     const settings = await getSettings(sql);
-    const [projects, milestones, tasks, away] = await Promise.all([
+    const [projects, milestones, tasks, away, weekPlans] = await Promise.all([
       listRecords(sql, 'project'),
       listRecords(sql, 'milestone'),
       listRecords(sql, 'task'),
       listRecords(sql, 'away_period'),
+      listRecords(sql, 'week_plan'),
     ]);
     const plans = gatherPlans(projects, milestones, tasks);
     const workOf: WorkOf = (item, week) => {
@@ -123,7 +113,8 @@ export function QueueRows(props: { items: readonly QueueItem[] }) {
     const out: SlotContext[] = [];
     for (const week of weeks) {
       const blocks = await blocksInRange(sql, weekRange(week, clock.zone()));
-      out.push(slotContext({ week, availability: settings.availability, avoided: settings.avoided_slots, sources, calendar, blocks, clock }));
+      const keptFree = weekPlans.find((p) => p.week_start === week)?.kept_free_days;
+      out.push(slotContext({ week, availability: settings.availability, avoided: settings.avoided_slots, sources, calendar, blocks, clock, keptFree }));
     }
     return { contexts: out, workOf };
   }, []).data;

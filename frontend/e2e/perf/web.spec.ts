@@ -11,7 +11,7 @@ import { test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
 import type { Platform } from '../../../config/perf';
 import { signIn } from '../api';
-import { batteryData, busyMinute, DATA_SCENARIOS, kb, launchSynced, standInApi } from './battery';
+import { BATTERY_ZONE, batteryData, busyMinute, DATA_SCENARIOS, kb, launchSynced, standInApi } from './battery';
 import { capture, CPU, heapMb, interleave, LAUNCHES, openLaunched, purgeFileCache, Results, scenarioData, SCENARIOS, screens, settled, slowCpu, targets } from './harness';
 
 test.describe.configure({ timeout: 3_600_000 });
@@ -104,7 +104,7 @@ if (SCENARIOS.includes('busy')) {
     const phone = platform === 'web-phone';
     const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = info.project.use;
     const target = targets().find((t) => t.name === 'this') ?? targets()[0]!;
-    const context = await browser.newContext({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL: target.url });
+    const context = await browser.newContext({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL: target.url, timezoneId: BATTERY_ZONE });
     const api = await standInApi(context, target.url);
     const page = await context.newPage();
     await openLaunched(page, batteryData());

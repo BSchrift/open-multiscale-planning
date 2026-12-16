@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { openSeeded, settled } from './seed';
 import type { Seed } from './seed';
-import { openStrip, phoneView, todayRead } from './today';
+import { openBlock as openPopup, openStrip, todayRead } from './today';
 
 test.use({ timezoneId: 'America/Chicago', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -92,8 +92,10 @@ test('pinching out draws the day taller around the time under the fingers, up to
   await page.reload();
   const again = await openBlock(page);
   await expect.poll(async () => (await middle(again)).height).toBeCloseTo(3 * 72 - 1, 0);
-  // Editing the week draws the same hours: 17 of them, three times 72pt each.
-  await phoneView(page, "Edit this week's plan");
+  // A block moved by hand is placed on the same hours: 17 of them, three times 72pt each.
+  await openPopup(page, again, true);
+  await page.getByRole('dialog', { name: 'Paint the fence' }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   await expect.poll(async () => (await page.locator('.day.dragday').boundingBox())!.height).toBeCloseTo(17 * 216, 0);
 });
 

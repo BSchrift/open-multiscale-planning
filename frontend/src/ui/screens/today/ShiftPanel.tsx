@@ -3,7 +3,7 @@
 
 import { useRef } from 'react';
 import type { RefObject } from 'react';
-import { formatTimeOfDay } from '../../../core/dates';
+import { formatTimeOfDay, thisWeek } from '../../../core/dates';
 import { applyShift, conflictKey, shiftRestOfToday } from '../../../core/queue';
 import type { ShiftPlan } from '../../../core/queue';
 import { recorded } from '../../../core/undo';
@@ -89,7 +89,7 @@ export function ShiftPanel(props: { plan: ShiftPlan; connected: boolean; onClose
         <Button variant="primary" className={phone ? ' grow' : ''} type="button" disabled={write.pending} onClick={() => void apply()}>
           Apply
         </Button>
-        <Button type="button" onClick={() => nav.go('week', { edit: 'this' })}>
+        <Button type="button" onClick={() => nav.openFlow('planning', { week: thisWeek(clock), step: 'schedule' })}>
           Edit
         </Button>
         <Button type="button" onClick={onClose}>

@@ -201,7 +201,7 @@ test('a pause running to the end asks the end question, whose Resume runs into t
   expect(errors).toEqual([]);
 });
 
-test('a finished block asks how it went; Partly sets the time left and it waits in Needs a new time', async ({ page }, info) => {
+test('a finished block asks how it went; Partly sets the time left and it waits in To schedule', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, report, block('b1', 't1', '12:00', '13:00')]);
   // On phone the block asks on itself, raised on the day.
@@ -236,17 +236,17 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
     await expect(left).toHaveAttribute('aria-valuetext', text);
   }
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Added to Needs a new time. No need to decide now.')).toBeVisible();
+  await expect(page.getByText('Added to To schedule.')).toBeVisible();
 
-  // The answer's own alert: until the screen reads the saved answer back, the block still shows as missed, with a
-  // Review of its own. On phone it waits in the sheet behind the waiting row.
-  if (!phone) await page.getByRole('status').filter({ hasText: 'Needs a new time' }).getByRole('button', { name: 'Review' }).click();
-  const queue = phone ? (await waitingSheet(page)).getByRole('region', { name: 'Needs a new time' }) : page.getByRole('region', { name: 'Needs a new time' });
-  await expect(queue.getByText('Partly done today, 1h 30m left')).toBeVisible();
-  await expect(queue.getByRole('button', { name: /^Place Write the report, / })).toBeVisible();
-  if (phone) await expect(queue.getByRole('button', { name: 'Place on calendar' })).toBeVisible();
+  // It waits in To schedule, saying why: on phone in the sheet behind the waiting row. Opened, it offers times.
+  const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });
+  const card = lane.getByRole('button', { name: 'Write the report, Partly done today, 1h 30m left, Project, to schedule' });
+  await card.click();
+  const actions = phone ? page.getByRole('dialog', { name: 'Write the report' }) : page.getByRole('group', { name: 'Write the report' });
+  await expect(actions.getByRole('group', { name: 'Suggested times for Write the report' }).getByRole('button').first()).toBeVisible();
+  await expect(actions.getByRole('button', { name: 'Drop', exact: true })).toBeVisible();
   // The task's name opens its popup, a whole tap target on phone.
-  const name = queue.getByRole('button', { name: 'Write the report', exact: true });
+  const name = actions.getByRole('button', { name: 'Write the report', exact: true });
   if (phone) await expectTapTarget(name);
   await name.click();
   await expect(page.getByRole('dialog', { name: 'Write the report' }).getByRole('button', { name: 'Delete task' })).toBeVisible();

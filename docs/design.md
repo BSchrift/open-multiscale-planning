@@ -307,7 +307,7 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Let a day kept free take work again | **Stop keeping {day} free** | | Stopped keeping {day} free. | a day kept free |
 | Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, project or one off |
 | Not this time; it carries on | **Skip**, **Skip for now** | Skipped | Skipped {name} on {day}. | a day of a repeating task, a practice or aim this week, a step, a prompt |
-| Yes to Still want this? | **Keep** | | Kept {name}. | work in Needs a new time, an untouched task with no project |
+| Yes to Still want this? | **Keep** | | Kept {name}. | work that didn't get done in To schedule or Needs a new time, an untouched task with no project |
 | Put it in this week | **Add to this week** | | Added {name} to this week, {time}. | a task |
 | Leave without saving | **Cancel** | | | forms and questions |
 | Leave a view | **Close** | | | popups, sheets and editors |

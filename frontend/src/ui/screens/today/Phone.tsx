@@ -41,7 +41,6 @@ import type { TodayData } from './data';
 import { DayTimeline, PHONE_ZOOM, ZOOM } from './DayTimeline';
 import type { PhoneDay } from './DayTimeline';
 import { spoken } from './NowCard';
-import { QueueRows } from './QueuePanel';
 import { minutesWords } from './Raised';
 import { defaultSelection, openMinute, raiseOf } from './selection';
 import { ShiftPanel, useConflict } from './ShiftPanel';
@@ -542,8 +541,9 @@ function SelectedHeading(props: { block: TodayData['blocks'][number] | undefined
 }
 
 /**
- * What's waiting for a time, in one sheet from the strip's footer: missed blocks from earlier days to check in on, work
- * that needs a new time, the week's work with no time yet, the day shown's first, and connecting Google Calendar.
+ * What's waiting for a time, in one sheet from the strip's footer: missed blocks from earlier days to check in on, the
+ * week's work with no time yet, work that didn't get done first and the day shown's first, and connecting Google
+ * Calendar.
  */
 function WaitingSheet(props: {
   data: TodayData;
@@ -611,14 +611,6 @@ function WaitingSheet(props: {
           </Button>
         </div>
       )}
-      {data.queue.length > 0 && (
-        <section className="stack8" aria-label="Needs a new time">
-          <h3 className="tdsh">Needs a new time</h3>
-          <div className="card">
-            <QueueRows items={data.queue} />
-          </div>
-        </section>
-      )}
       {/* The week's cards by the first day each can go on, the day shown first. Only its cards drag onto it. */}
       {lane && all.length > 0 && lane.days[0]?.date !== props.day && <p className="small quiet">Nothing is waiting for {daySaid(props.day)}.</p>}
       {lane?.days.map((g) => {
@@ -669,7 +661,8 @@ function WaitingSheet(props: {
         );
       })}
       <div className="row">
-        {all.length > 0 && lane && (
+        {/* Schedule places the week's picks and practices, not work that didn't get done. */}
+        {all.some((x) => !x.carried) && lane && (
           <Button type="button" onClick={() => nav.openFlow('planning', { week: lane.week, step: 'schedule' })}>
             Schedule one at a time
           </Button>

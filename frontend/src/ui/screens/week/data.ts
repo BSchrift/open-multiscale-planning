@@ -122,6 +122,11 @@ export interface LaneItem {
   picked: boolean;
   /** Up to three suggested times, best first. */
   offers: Slot[];
+  /**
+   * Work that didn't get done, as core/queue.ts finds it: its card says why, Drop gives it up, and passed over at the last
+   * planning it asks Keep or Drop first. Its offers are this week's, or next week's first open time.
+   */
+  carried?: QueueItem;
 }
 
 /** What can be put on the calendar: a task, or a practice's session. */
@@ -315,6 +320,24 @@ export function weekModel(d: WeekData, device: Clock) {
   // What To schedule shows: the work with no day. A task with a day, or a one off dated in the week, is on its day's band.
   const undated = unscheduled.filter((x) => !x.dates || !x.task);
   const cards = undated.filter((x) => !listed(x.task));
+  // Work that didn't get done leads this week's To schedule, a card for each task not already there. Needs a new time
+  // has left out what's back on a day's list (backOnList), but a repeat's earlier missed time waits here. When no time
+  // fits it this week, it's offered next week's first open time, off the days Shift days kept free there.
+  const nextWeek = () => {
+    const next = addWeeks(week, 1);
+    const keptFree = d.weekPlans.find((p) => p.week_start === next)?.kept_free_days;
+    return slotContext({ week: next, availability: settings.availability, avoided: settings.avoided_slots, sources, calendar, blocks: d.ahead, clock, away: records.away, keptFree });
+  };
+  const leftover: LaneItem[] =
+    week !== current
+      ? []
+      : [...new Map(queue.map((q) => [q.id, q])).values()]
+          .filter((q) => taskOf.has(q.id) && !cards.some((x) => x.id === q.id))
+          .map((q) => {
+            const item = taskItem(taskOf.get(q.id)!, q.minutes, null);
+            const offered = item.offers.length ? item.offers : offers(item.length, item.work, nextWeek()).slice(0, 1);
+            return { ...item, line: carriedLine(q), offers: offered, carried: q };
+          });
   const pushback = pushbackLately(d.weekPlans, records, clock);
 
   return {
@@ -327,12 +350,12 @@ export function weekModel(d: WeekData, device: Clock) {
     /** The list to add from, in the phone's drawer: addGroups but the tasks with a day, other than the one being placed. */
     addList,
     /** Everything waiting for a time this week, a task with a day too, for Choose a time to find. */
-    unscheduled: [...planning, ...unscheduled],
-    /** To schedule's cards: planning's, then the week's work with no day. */
-    cards: [...planning, ...cards],
+    unscheduled: [...planning, ...leftover, ...unscheduled],
+    /** To schedule's cards: planning's, then work that didn't get done, then the week's work with no day. */
+    cards: [...planning, ...leftover, ...cards],
     /** To schedule's cards on Today: the week's cards but planning's. */
-    waiting: cards,
-    toSchedule: toSchedule(cards, queue),
+    waiting: [...leftover, ...cards],
+    toSchedule: toSchedule([...leftover, ...cards], queue),
     /** Each day's band of tasks given that day with no time. */
     days,
     /** A task as To schedule shows it, with its suggested times: its own card there, or one for all its time left. */
@@ -352,6 +375,10 @@ export function weekModel(d: WeekData, device: Clock) {
 }
 
 export type WeekModel = ReturnType<typeof weekModel>;
+
+/** A card's line for work that didn't get done: '1h · Not done Nov 1', 'Partly done today, 30m left', '1h · Still want this?'. */
+const carriedLine = (q: QueueItem) =>
+  q.stale ? `${formatMinutes(q.minutes)} · Still want this?` : q.result === 'partly' ? q.reason : `${formatMinutes(q.minutes)} · ${q.reason}`;
 
 /**
  * To schedule's count and time, as Today's strip footer, its sheet and the Plan page's This week say them: the week's

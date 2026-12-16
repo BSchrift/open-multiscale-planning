@@ -108,10 +108,10 @@ describe('Plan page', () => {
       expect(screen.queryByText('Plan the next stretch.')).toBeNull();
 
       const projects = screen.getByRole('region', { name: 'Projects in this stretch' });
-      const rows = within(projects).getAllByRole('button', { name: /tasks?$/ });
+      const rows = within(projects).getAllByRole('button', { name: /^[^,]+, \d+ tasks?\. / });
       expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual([
-        'Bake a sourdough loaf, Overdue. Make a starter, 8 days late. Runs past Dec 31. 3 tasks',
-        'Train for the race, Past end date. End date Oct 20 · 3h left. Ended Tue Oct 20. 1 task',
+        'Bake a sourdough loaf, 3 tasks. Overdue. Make a starter, 8 days late. Runs past Dec 31',
+        'Train for the race, 1 task. Past end date. End date Oct 20 · 3h left. Ended Tue Oct 20',
       ]);
       expect(rows[0]).toHaveTextContent('3 tasks');
       // The timeline says nothing to a screen reader: each row's name has its words.
@@ -297,7 +297,7 @@ describe('Plan page', () => {
 
   it('on phone, a project row opens its page on Plan, starting with its tasks', async () => {
     const t = await page('phone');
-    await userEvent.click(await screen.findByRole('button', { name: /^Bake a sourdough loaf, Overdue/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Bake a sourdough loaf, 3 tasks\. Overdue/ }));
     expect(t.nav().route).toMatchObject({ area: 'plan', params: { project: 'p1' } });
     // On Plan's own stack, over the Plan page, which Back returns to.
     expect(t.nav().stacks.plan?.map((r) => r.params)).toEqual([{}, { project: 'p1' }]);
@@ -309,7 +309,7 @@ describe('Plan page', () => {
 
   it('on desktop, a project row opens the project in place, starting with its tasks', async () => {
     await page('desktop');
-    const row = await screen.findByRole('button', { name: /^Bake a sourdough loaf, Overdue/ });
+    const row = await screen.findByRole('button', { name: /^Bake a sourdough loaf, 3 tasks\. Overdue/ });
     expect(row).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(row);
     expect(row).toHaveAttribute('aria-expanded', 'true');
@@ -348,7 +348,7 @@ describe('This week on Plan', () => {
       await page(layout, { seed: week });
       const projects = await screen.findByRole('region', { name: 'Projects in this stretch' });
       expect(within(projects).getByRole('button', { name: /^Bake a sourdough loaf, / })).toHaveAccessibleName(
-        'Bake a sourdough loaf, Overdue. Make a starter, 8 days late. Runs past Dec 31. 2h of 4h this week · 1h more planned. 3 tasks',
+        'Bake a sourdough loaf, 3 tasks. Overdue. Make a starter, 8 days late. 2h of 4h this week · 1h more planned. Runs past Dec 31',
       );
       expect(projects).toHaveTextContent('2h of 4h this week · 1h more planned');
       // A project with no aim has no week line.
@@ -364,7 +364,7 @@ describe('This week on Plan', () => {
   it('on phone, a This week row says the week, what is due and what was missed, and opens Today with To schedule', async () => {
     const t = await page('phone', { seed: week });
     const row = await screen.findByRole('button', { name: /^This week, / });
-    expect(row).toHaveAccessibleName('This week, Nov 2 to 8, Planned. Due: Bake a test loaf, Fri Nov 6. 1 missed block. Opens Today with To schedule');
+    expect(row).toHaveAccessibleName('This week, Nov 2 to 8, Planned. Due: Bake a test loaf, Fri Nov 6. 1 missed block. Today, with To schedule');
     expect(row).toHaveTextContent('Nov 2 to 8 · Planned');
     expect(row).toHaveTextContent('Due: Bake a test loaf, Fri Nov 6');
     expect(row).toHaveTextContent('1 missed block');
@@ -379,12 +379,12 @@ describe('This week on Plan', () => {
   it('on phone, with nothing missed the row opens Today, and says what is due or that nothing is', async () => {
     const t = await page('phone', { seed: quiet });
     const row = await screen.findByRole('button', { name: /^This week, / });
-    expect(row).toHaveAccessibleName('This week, Nov 2 to 8, Not planned. Due: Bake a test loaf, Fri Nov 6, and 1 more. Opens Today');
+    expect(row).toHaveAccessibleName('This week, Nov 2 to 8, Not planned. Due: Bake a test loaf, Fri Nov 6, and 1 more. Today');
     await userEvent.click(row);
     expect(t.nav().route).toMatchObject({ area: 'today', params: {} });
     cleanup();
     await page('phone');
-    expect(await screen.findByRole('button', { name: /^This week, / })).toHaveAccessibleName('This week, Nov 2 to 8, Not planned. Nothing due. Opens Today');
+    expect(await screen.findByRole('button', { name: /^This week, / })).toHaveAccessibleName('This week, Nov 2 to 8, Not planned. Nothing due. Today');
   });
 
   it('on desktop, This week is a card beside the stretch, with Open Week and the missed count as its own link', async () => {

@@ -81,7 +81,7 @@ test("This week's missed blocks open Today's To schedule, where they wait to be 
   if (!phone) await page.getByRole('dialog', { name: '2 missed blocks' }).getByRole('button', { name: 'Later' }).click();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   if (phone) {
-    await page.getByRole('button', { name: /^This week, .* 2 missed blocks\. Opens Today with To schedule$/ }).click();
+    await page.getByRole('button', { name: /^This week, .* 2 missed blocks\. Today, with To schedule$/ }).click();
     await expect(page.getByRole('dialog', { name: 'To schedule' }).getByText('Check in on 2 missed blocks')).toBeVisible();
     return;
   }

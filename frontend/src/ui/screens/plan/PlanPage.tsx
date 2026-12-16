@@ -196,7 +196,8 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
         const { project } = row.plan;
         const isOpen = open === project.id;
         const aim = wk?.aims[project.id];
-        const name = `${project.title}, ${row.st.pill}. ${row.next.text}. ${row.span}. ${aim ? `${aim.text}. ` : ''}${plural(row.tasks, 'task')}`;
+        // The words shown, in their order, then what only the timeline shows (WCAG 2.5.3 Label in Name).
+        const name = `${project.title}, ${plural(row.tasks, 'task')}. ${row.st.pill}. ${row.next.text}. ${aim ? `${aim.text}. ` : ''}${row.span}`;
         return (
           <div key={project.id} className="strowwrap">
             <button
@@ -208,19 +209,19 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
             >
               <span className="stname">
                 <span className="stline">
-                  <span className="strong grow">{project.title}</span>
+                  <span className="strong grow">{project.title}</span>{' '}
                   <span className="sttasks">
                     {plural(row.tasks, 'task')}
                     <Icon name={!phone && isOpen ? 'chevron-down' : 'chevron-right'} size={16} />
                   </span>
-                </span>
+                </span>{' '}
                 <span className="stnext">
-                  <Pill tone={row.st.tone}>{row.st.pill}</Pill>
+                  <Pill tone={row.st.tone}>{row.st.pill}</Pill>{' '}
                   <span className={row.next.late ? 'latetext' : undefined}>{row.next.text}</span>
-                </span>
+                </span>{' '}
                 {phone && aim && <span className="stweekline">{aim.text}</span>}
-              </span>
-              <Track row={row} st={st} on={on} week={week} />
+              </span>{' '}
+              <Track row={row} st={st} on={on} week={week} />{' '}
               {aims && (
                 <span className="stweekcol">
                   {aim && (
@@ -261,7 +262,7 @@ function OneOffsAndPractices(props: { data: PlanData; st: Stretch; wk: WeekOnPla
     <button key={key} type="button" className="stitem" aria-label={`${name}, ${meta}`} onClick={onClick}>
       <i className={`stdot ${dot}`} aria-hidden="true" />
       <span className="stitemtext">
-        <span className="grow">{name}</span>
+        <span className="grow">{name}</span>{' '}
         <span className="small quiet">{meta}</span>
       </span>
       <Icon name="chevron-right" size={16} />
@@ -295,18 +296,19 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
   const meta = `${wk.range} · ${wk.planned ? 'Planned' : 'Not planned'}`;
   const missed = wk.missed ? plural(wk.missed, 'missed block') : '';
   const toToday = () => nav.go('today', wk.missed ? { open: 'to-schedule' } : {});
+  // Each ends in a space, not drawn at the end of its line, so the row's words read apart (WCAG 2.5.3 Label in Name).
   const due = wk.due ? (
     <span className="stdue">
       {'Due: '}
       <MilestoneDiamond state={{ on: true }} />
-      {wk.due}
+      {`${wk.due} `}
     </span>
   ) : (
-    <span className="stdue">Nothing due</span>
+    <span className="stdue">Nothing due </span>
   );
   const head = (
     <span>
-      <span className="strong">This week</span> <span className="quiet">{meta}</span>
+      <span className="strong">This week</span> <span className="quiet">{meta}</span>{' '}
     </span>
   );
   if (phone) {
@@ -314,7 +316,8 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
       <button
         type="button"
         className="card stweekrow"
-        aria-label={`This week, ${wk.range}, ${wk.planned ? 'Planned' : 'Not planned'}. ${wk.due ? `Due: ${wk.due}` : 'Nothing due'}.${missed ? ` ${missed}.` : ''} Opens Today${wk.missed ? ' with To schedule' : ''}`}
+        // The words shown, in their order (WCAG 2.5.3 Label in Name).
+        aria-label={`This week, ${wk.range}, ${wk.planned ? 'Planned' : 'Not planned'}. ${wk.due ? `Due: ${wk.due}` : 'Nothing due'}.${missed ? ` ${missed}.` : ''} Today${wk.missed ? ', with To schedule' : ''}`}
         onClick={toToday}
       >
         <span className="stweektext">
@@ -326,7 +329,7 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
               {missed}
             </span>
           )}
-        </span>
+        </span>{' '}
         <span className="stgo">
           Today
           <Icon name="chevron-right" size={16} />

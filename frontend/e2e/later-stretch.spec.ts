@@ -3,7 +3,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, readRecord, seed } from './seed';
+import { expectTapTarget, openSeeded, planStretch, readRecord, seed } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -33,7 +33,7 @@ async function openGoalsStep(page: Page) {
     later('fence', 'Fix the fence', 120, '2026-10-20', '2027-03-01'),
   ]);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
-  await page.getByRole('button', { name: 'Plan now' }).click();
+  await planStretch(page);
   await expect(page.getByRole('heading', { name: /Goals\. Are these still your goals\?/ })).toBeFocused();
 }
 

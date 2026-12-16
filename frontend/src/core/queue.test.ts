@@ -17,6 +17,7 @@ import {
   missedAfterGap,
   queueItems,
   shiftRestOfToday,
+  sincePlanned,
   welcomeOptions,
 } from './queue';
 import { DEFAULT_SETTINGS, getRecord, listRecords, outcomeId, transact } from './records';
@@ -603,5 +604,29 @@ describe('Next up', () => {
     const met: Milestone[] = [{ ...milestones[0]!, met_at: '2026-11-01T00:00:00Z' }, milestones[1]!];
     const tasks = [task('a', { project_id: 'p1', milestone_id: 'm1' }), task('b', { project_id: 'p2', milestone_id: 'm2' })];
     expect(welcomeOptions(tasks, met, projects, clock).map((t) => t.id)).toEqual(['b', 'a']);
+  });
+});
+
+describe('Since you planned', () => {
+  const finished = '2026-11-02T14:00:00Z';
+  const plan = (fields: Partial<WeekPlan> = {}) => ({ week_start: '2026-11-02', finished_at: finished, ...fields }) as WeekPlan;
+  // A version 7 id made at that time, as newId makes them.
+  const madeAt = (iso: string) => {
+    const hex = Date.parse(iso).toString(16).padStart(12, '0');
+    return `${hex.slice(0, 8)}-${hex.slice(8)}-7000-8000-000000000000`;
+  };
+
+  it('counts the Inbox items made after the plan was finished, by the time their ids carry, oldest first', () => {
+    const before = madeAt('2026-11-02T13:59:00Z');
+    const after = [madeAt('2026-11-02T14:05:00Z'), madeAt('2026-11-03T09:00:00Z')];
+    // An id from before ids carried their time says nothing, so it isn't new.
+    const since = sincePlanned(plan(), 2, [after[1]!, before, 'i-old', after[0]!]);
+    expect(since).toEqual({ at: finished, missed: 2, inbox: [after[0], after[1]] });
+  });
+
+  it("is null for a week that wasn't planned through planning, or whose plan was reset", () => {
+    expect(sincePlanned(null, 2, [])).toBeNull();
+    expect(sincePlanned(plan({ finished_at: null }), 2, [])).toBeNull();
+    expect(sincePlanned(plan({ deleted_at: '2026-11-03T00:00:00Z' }), 2, [])).toBeNull();
   });
 });

@@ -5,7 +5,7 @@ import { addWeeks, dayRange, instantMs, thisWeek, toInstant, today } from '../..
 import { cardWeek, loadTaskPlanning, loadWeekPlanning, planCard, planningId, stretchPlanningDue } from '../../../core/planning';
 import type { PlanCardInput } from '../../../core/planning';
 import type { Sql } from '../../../core/db';
-import { activeMilestones, blocksInRange, completionsSince, inboxCount, needsNewTime, shownTasks, todayPlans, weekPicks } from '../../../core/queries';
+import { activeMilestones, blocksInRange, completionsSince, inboxCount, inboxIds, needsNewTime, shownTasks, todayPlans, weekPicks } from '../../../core/queries';
 import type { QueueRow } from '../../../core/queries';
 import { busyEvents, queueItems } from '../../../core/queue';
 import { backOnList } from '../../../core/dayList';
@@ -61,6 +61,8 @@ export async function loadToday(sql: Sql, clock: Clock) {
     queue: waitingQueue(await needsNewTime(sql), plans, picks, tasks, clock),
     picks,
     inbox: await inboxCount(sql),
+    // Which say when each was made: what's new since the week was planned.
+    inboxIds: await inboxIds(sql),
     // This week's planning, for the prompt to plan it, and next week's, for its row.
     planning: {
       this: await loadWeekPlanning(sql, thisWeek(clock)),

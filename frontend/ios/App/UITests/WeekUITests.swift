@@ -145,14 +145,11 @@ private func openPopup(of block: XCUIElement, until effect: XCUIElement, in app:
     app.tap(details, until: effect, file: file, line: line)
 }
 
-/// The Today button beside the day's title, there while another day or week is shown. The tab of that name comes after it.
-private func todayButton(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-    let named = app.page.buttons.matching(NSPredicate(format: "label == 'Today'"))
-    let both = NSPredicate { _, _ in named.count == 2 }
-    XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: both, object: nil)], timeout: patience), .completed,
-                   "Today's title has no Today button. On screen:\n\(app.debugDescription)", file: file, line: line)
-    return named.element(boundBy: 0)
-}
+/**
+ * The Today button beside the day's title, there while another day or week is shown. The tab of that name is outside
+ * Today's region, in the tab bar, and the tree's order doesn't keep the title's first, so the button is found in the region.
+ */
+private func todayButton(_ app: XCUIApplication) -> XCUIElement { app.labeled("Today, region").buttons["Today"] }
 
 /**
  * Scrolls Today's page, by the margin left of the day where nothing is held, until an element is in reach: below the top

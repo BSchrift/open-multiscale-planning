@@ -639,6 +639,9 @@ test('the menu bar is the app menu, Edit, View and Window, with no reload or dev
 test('Edit › Undo undoes typing in a text field, and outside one the newest change', async () => {
   const { app: running, page } = await launch();
   await pastSetup(page);
+  // Today drawn with its data before typing: Chromium ends a field's undo step when anything leaves the page, as Today's
+  // empty placeholder does once its data arrives, and Undo then took back only what was typed after it.
+  await expect(page.getByRole('region', { name: 'Today' }).getByRole('heading', { name: 'Today' })).toBeVisible();
   // As chosen from the menu, or by ⌘Z where the page leaves it alone, which names the window in front.
   const undo = () => running.evaluate(({ BrowserWindow, Menu }) => void Menu.getApplicationMenu()!.getMenuItemById('undo')!.click(undefined, BrowserWindow.fromId(1)));
   const items = () => page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.all("SELECT title FROM task WHERE kind = 'inbox' AND deleted_at IS NULL", []));
@@ -651,6 +654,9 @@ test('Edit › Undo undoes typing in a text field, and outside one the newest ch
   await field.pressSequentially('Return the books');
   await page.keyboard.press('Enter');
   await expect.poll(items).toEqual([{ title: 'Return the books' }]);
+  // Capture says it saved once the save is done, and only then does closing it hand the save to the app's toast. The
+  // row is in the database a moment before that, so Escape as soon as it's there could close Capture with no toast.
+  await expect(page.getByRole('dialog', { name: 'Capture' }).getByRole('status')).toContainText('Saved to Inbox');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
   // Capture's toast, which puts the save in the undo history as Capture goes. Undo before it, on a slow runner, found

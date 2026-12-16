@@ -752,7 +752,7 @@ AWS:
 | `ASC_API_KEY` | Secret | The App Store Connect API key that notarizes, the `.p8` file's contents |
 | `ASC_KEY_ID` | Secret or variable | That key's id |
 | `ASC_ISSUER_ID` | Secret or variable | Its issuer id |
-| `MAC_BUILD_CONFIG` | Secret | What the Mac build reads from the config folder: each environment's backend addresses, attachment hosts, sign-in client, bundle id and release key's public half |
+| `MAC_BUILD_CONFIG` | Secret | What the Mac build reads from the config folder: each environment's backend addresses, attachment hosts, sign-in client, bundle id and release key's public half, and control.yaml's domain, which the privacy link names |
 | `STAGING_TEST_TARGET` | Secret | Staging's API, test client and test user, password included, as `ENV=staging node frontend/scripts/test-target.mjs` prints it, for the nightly iPhone tests against staging (`ios-staging.yml`). Set it again if the test user's password in SSM changes |
 | `AWS_INBOX_ROLE_ARN` | Secret or variable | The inbox role's ARN, from the pipeline stack's outputs |
 | `AWS_INBOX_BUCKET` | Variable | The inbox bucket's name, from the same |
@@ -830,8 +830,9 @@ with `MULTISCALE_CONFIG_DIR` set and signed in to `gh` as the owner.
    gh secret set ASC_ISSUER_ID --env release --repo "$repo" <"$MULTISCALE_CONFIG_DIR/asc-issuer-id"
    ```
 
-6. **The build's config.** Again whenever a backend address, the sign-in client, the bundle id or a release key
-   changes, and when attachments are turned on, which adds their hosts. Until then the check fails, saying the build's settings differ:
+6. **The build's config.** Again whenever a backend address, the sign-in client, the bundle id, a release key or the
+   domain changes, and when attachments are turned on, which adds their hosts. Until then the check fails, saying the
+   build's settings differ, or for the domain, that app.asar holds assets the pipeline's build doesn't:
 
    ```sh
    (cd frontend && node scripts/mac-inbox.ts build-config "$MULTISCALE_CONFIG_DIR") | gh secret set MAC_BUILD_CONFIG --env release --repo "$repo"

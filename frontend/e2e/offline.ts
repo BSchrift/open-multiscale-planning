@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import type { BrowserContext, Page, Request } from '@playwright/test';
 import initSqlJs from 'sql.js';
-import { settled } from './seed';
+import { savedFile, settled } from './seed';
 import type { SqlJsStatic } from 'sql.js';
 import { SAVED_TIMEOUT_MS } from './seed';
 
@@ -63,22 +63,11 @@ let sqlJs: Promise<SqlJsStatic> | undefined;
 
 type Fields = Record<string, unknown>;
 
-/**
- * Records of a type as the database file the browser keeps in IndexedDB has them, which is what a reload reads on phone.
- * Phone WebKit keeps the database in memory and saves it there whole 200ms after a change, so a reload any sooner loses
- * the change; desktop Chromium's OPFS file is on disk as each change commits, and copied there 2 seconds after the last.
- */
+/** Records of a type as the database file the browser keeps has them, which is what a reload reads. */
 async function savedRecords(page: Page, type: string): Promise<Fields[]> {
-  const base64 = await page.evaluate(async (url) => {
-    const { get, FILE } = (await import(url)) as { get(key: string): Promise<Uint8Array | undefined>; FILE: string };
-    const bytes = await get(FILE);
-    if (!bytes) return null;
-    let text = '';
-    for (const byte of bytes) text += String.fromCharCode(byte);
-    return btoa(text);
-  }, '/src/platform/web-file.ts');
-  if (!base64) return [];
-  const db = new (await (sqlJs ??= initSqlJs())).Database(Buffer.from(base64, 'base64'));
+  const bytes = await savedFile(page);
+  if (!bytes) return [];
+  const db = new (await (sqlJs ??= initSqlJs())).Database(bytes);
   try {
     const rows = db.exec('SELECT id, data FROM records WHERE type = ?', [type])[0]?.values ?? [];
     return rows.map(([id, data]) => ({ ...(JSON.parse(String(data)) as Fields), id }));

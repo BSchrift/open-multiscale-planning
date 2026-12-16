@@ -1,7 +1,8 @@
 // The one card that asks to plan a week, on Today and desktop Week (core/planning.ts planCard): the week's name, what
 // waits for it, Start planning, Choose a time before the week starts, and Skip for now, saved on the week's plan for
-// every device with Undo, which leaves one line with Start planning. Once planning is set for later, the line that says
-// when, with Start now. At the largest text, Start planning comes straight after the name.
+// every device with Undo, which leaves one line with Start planning. After time away, Start planning marks the missed
+// blocks Missed. Once planning is set for later, the line that says when, with Start now. At the largest text, Start
+// planning comes straight after the name.
 
 import { useEffect, useId, useState } from 'react';
 import { formatTime, formatWeekday, localDate } from '../../../core/dates';
@@ -39,7 +40,7 @@ export function PlanCard(props: { card: Card }) {
   const begun = !!(p.plan?.planning_started_at || p.plan?.planning_min);
   const minutes = planning && (begun ? timeLeft(planning.estimate.minutes, p.plan?.planning_min ?? 0) : planning.estimate.minutes);
   const start = (
-    <Button variant={card.state === 'card' ? 'primary' : 'quiet'} type="button" disabled={!minutes} onClick={() => minutes && void act.start(week, minutes)}>
+    <Button variant={card.state === 'card' ? 'primary' : 'quiet'} type="button" disabled={!minutes} onClick={() => minutes && void act.start(week, minutes, card.gap)}>
       Start planning
     </Button>
   );

@@ -9,10 +9,10 @@ import { answerBlock, answerBlocks, extendBlock, resumeBlock, startBlock, swapBl
 import type { Clock } from '../../core/clock';
 import { addWeeks, dayRange, instantMs, localDate, thisWeek, today, weekStart } from '../../core/dates';
 import { perf } from '../../core/perf';
-import { loadWeekPlanning, planningReminder, planningWeekOf } from '../../core/planning';
-import { blockRow, blocksInRange, inboxCount } from '../../core/queries';
+import { planCard, planningReminder, planningWeekOf } from '../../core/planning';
+import { blockRow, blocksInRange } from '../../core/queries';
 import type { BlockRow } from '../../core/queries';
-import { CALENDAR_ID, getRecord, getSettings, listRecords, outcomeId } from '../../core/records';
+import { CALENDAR_ID, getRecord, listRecords, outcomeId } from '../../core/records';
 import { blockToTrade, REMINDER_ACTION, reminderRange, remindersToSchedule, snoozeUntil } from '../../core/reminders';
 import type { Instant, Reminder, TimeBlock } from '../../core/types';
 import { recorded } from '../../core/undo';
@@ -20,6 +20,7 @@ import type { Recorded } from '../../core/undo';
 import type { ReminderResponse } from '../../platform/types';
 import { requestPlanningTimes } from '../components/planning/usePlanning';
 import { useToast } from '../components/Toast';
+import { loadPlanCard } from '../screens/today/data';
 import { useHeadsUp } from './headsUp';
 import { useNav } from './nav';
 import { requestShowBlock } from './showBlock';
@@ -144,17 +145,21 @@ export function useReminders(): void {
   useEffect(() => platform.onWake?.(() => setWake((n) => n + 1)), [platform]);
 
   const { data } = useQuery(
-    async (sql, c) => ({
-      blocks: await blocksInRange(sql, reminderRange(c)),
-      settings: await getSettings(sql),
-      away: await listRecords(sql, 'away_period'),
-      inbox: await inboxCount(sql),
-      // For the weekly reminder while next week's planning has no time.
-      plans: await listRecords(sql, 'week_plan'),
-      calendar: (await getRecord(sql, 'calendar', CALENDAR_ID)) ?? null,
-      sources: await listRecords(sql, 'calendar_source'),
-      next: await loadWeekPlanning(sql, addWeeks(thisWeek(c), 1)),
-    }),
+    async (sql, c) => {
+      // For the weekly reminder while next week's planning has no time: what its card to plan reads, for its counts line.
+      const card = await loadPlanCard(sql, c, addWeeks(thisWeek(c), 1));
+      return {
+        blocks: await blocksInRange(sql, reminderRange(c)),
+        settings: card.settings,
+        away: card.away,
+        inbox: card.inbox,
+        plans: await listRecords(sql, 'week_plan'),
+        calendar: (await getRecord(sql, 'calendar', CALENDAR_ID)) ?? null,
+        sources: await listRecords(sql, 'calendar_source'),
+        next: card.planning,
+        counts: planCard(card, c)?.counts ?? [],
+      };
+    },
     [wake],
   );
 

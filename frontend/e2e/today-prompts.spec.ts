@@ -136,7 +136,7 @@ test('Stop for now asks how much is left, ends the block with that, and Undo bri
   const save = prompt.getByRole('button', { name: 'Save' });
   if (phone) for (const button of [save, prompt.getByRole('button', { name: 'Not done' })]) await expectTapTarget(button);
   await save.click();
-  await expect(page.getByText('Stopped after 22m. Added to Needs a new time. No need to decide now.')).toBeVisible();
+  await expect(page.getByText('Stopped after 22m. Added to To schedule.')).toBeVisible();
   if (!phone) await expect(now.getByText('Nothing else planned today.')).toBeVisible();
   await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Partly, Write the report, 1:38pm to 2:38pm, Project\./ })).toBeVisible();
 
@@ -184,7 +184,7 @@ test('Start now on another block stops the one counting, Undo puts both back, an
   // 3h estimated, 22m spent.
   await expect(page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h 38m');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Added to Needs a new time. No need to decide now.')).toBeVisible();
+  await expect(page.getByText('Added to To schedule.')).toBeVisible();
   if (phone) await expect(page.getByRole('slider', { name: /^Now, Paint the fence, 2pm to 3pm, One off\./ })).toBeVisible();
   else {
     await expect(now.getByRole('heading', { name: 'Paint the fence' })).toBeVisible();
@@ -294,7 +294,7 @@ test('Skip, choose a new time later takes the block off the calendar into To sch
   expect(errors).toEqual([]);
 });
 
-test('a finished block put off with Answer later waits under Review, and Not done sends it to Needs a new time', async ({ page }, info) => {
+test('a finished block put off with Answer later waits under Review, and Not done sends it to To schedule', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, report, block('b1', 't1', '12:00', '13:00')]);
   if (phone) {
@@ -302,11 +302,9 @@ test('a finished block put off with Answer later waits under Review, and Not don
     const card = await askOnBlock(page, /^Write the report, 12pm to 1pm/);
     for (const name of ['Done', 'Partly', 'Not done']) await expectTapTarget(card.getByRole('button', { name, exact: true }));
     await card.getByRole('button', { name: 'Not done', exact: true }).click();
-    await expect(page.getByText('Added to Needs a new time. No need to decide now.')).toBeVisible();
+    await expect(page.getByText('Added to To schedule.')).toBeVisible();
     await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Not done, Write the report, 12pm to 1pm, Project\./ })).toBeVisible();
-    const queue = (await waitingSheet(page)).getByRole('region', { name: 'Needs a new time' });
-    await expect(queue.getByText('Not done today')).toBeVisible();
-    await expect(queue.getByRole('button', { name: /^Place Write the report, / })).toBeVisible();
+    await expect((await waitingSheet(page)).getByRole('button', { name: /^Write the report, .*Not done today, Project, to schedule$/ })).toBeVisible();
     expect(errors).toEqual([]);
     return;
   }
@@ -319,14 +317,11 @@ test('a finished block put off with Answer later waits under Review, and Not don
   await page.getByRole('status').filter({ hasText: 'Check in on 1 missed block' }).getByRole('button', { name: 'Review' }).click();
   await prompt.getByRole('button', { name: 'Not done', exact: true }).click();
   await expect(prompt).toHaveCount(0);
-  await expect(page.getByText('Added to Needs a new time. No need to decide now.')).toBeVisible();
+  await expect(page.getByText('Added to To schedule.')).toBeVisible();
 
   const timeline = page.getByRole('region', { name: "Today's timeline" });
   await expect(timeline.getByRole('button', { name: 'Not done, Write the report, 12pm to 1pm, Project.' })).toBeVisible();
-  await page.getByRole('status').filter({ hasText: 'Needs a new time' }).getByRole('button', { name: 'Review' }).click();
-  const queue = page.getByRole('region', { name: 'Needs a new time' });
-  await expect(queue.getByText('Not done today')).toBeVisible();
-  await expect(queue.getByRole('button', { name: /^Place Write the report, / })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: /^Write the report, .*Not done today, Project, to schedule$/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

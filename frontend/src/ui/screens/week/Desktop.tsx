@@ -26,6 +26,10 @@ import { isTaskBlock, KIND_WORD } from '../../components/blocks/describe';
 import { usePlanningActions } from '../../components/planning/usePlanning';
 import { TimeUse } from '../../components/week/TimeUse';
 import { loadPlanCard } from '../today/data';
+import { SinceLine } from '../../components/planning/SincePlanned';
+import { MissedSheet } from '../../components/blocks/MissedSheet';
+import { missedBlocks } from '../../../core/reminders';
+import { sincePlanned } from '../../../core/queue';
 import { dayName, dragCard, slotRange } from '../../components/weekgrid';
 import { HoldWeekGrid } from '../../components/weekgrid/HoldWeekGrid';
 import type { GridBlock, GridGhost } from '../../components/weekgrid';
@@ -113,6 +117,10 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   const [moreAt, setMoreAt] = useState<{ x: number; y: number } | null>(null);
   const moreBtn = useRef<HTMLButtonElement>(null);
   const [resetAsking, setResetAsking] = useState(false);
+  // What changed since this week was planned ends its summary card; Check in opens the missed blocks here.
+  const missed = isThis ? missedBlocks(data.blocks, data.records.away, clock) : [];
+  const since = isThis ? sincePlanned(data.weekPlans.find((p) => p.week_start === data.week), missed.length, data.inboxIds) : null;
+  const [checking, setChecking] = useState(false);
 
   // Choose another time for planning: its block waits at the time it was given or carried to, on today if that day has
   // gone, beside the week's blocks, which stay put meanwhile. Focus goes to it, so keys move it at once.
@@ -416,7 +424,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
       {offset < 0 && <p className="small quiet">Past weeks can be viewed but not changed.</p>}
 
       {/* A week gone by has no time ahead to count: its analytics say what happened. */}
-      {!placing && offset >= 0 && <TimeUse numbers={model.numbers} alerts={model.alerts} />}
+      {!placing && offset >= 0 && <TimeUse numbers={model.numbers} alerts={model.alerts} foot={since && <SinceLine since={since} onCheckIn={() => setChecking(true)} />} />}
+      {checking && missed.length > 0 && <MissedSheet blocks={missed} onClose={() => setChecking(false)} />}
 
       <div className="planlay">
         <div className="planright" ref={right}>
@@ -485,6 +494,11 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                   setOpenItem(null);
                   void act.takeOut(item, data.week);
                 }}
+                onKeep={() => void act.keep(item.carried!)}
+                onDrop={() => {
+                  setOpenItem(null);
+                  void act.drop(item.carried!, item.task);
+                }}
                 onDone={() => {
                   setOpenItem(null);
                   void act.markDone(item.task!);
@@ -501,7 +515,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                     <span className="strong">To schedule</span>{' '}
                     <span className="quiet">{model.cards.length ? laneCount(model.cards) : 'Everything this week is on the calendar.'}</span>
                   </div>
-                  {model.cards.length > 0 && (
+                  {/* Schedule places the week's picks and practices, not work that didn't get done. */}
+                  {model.cards.some((x) => !x.carried) && (
                     <Button size="compact" type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
                       Schedule one at a time
                     </Button>

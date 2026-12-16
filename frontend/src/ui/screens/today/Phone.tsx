@@ -18,9 +18,11 @@ import { PaneShown, useNav } from '../../app/nav';
 import { useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
+import { sincePlanned } from '../../../core/queue';
 import { Sheet } from '../../components/Sheet';
 import { onTaps } from '../../components/Toast';
 import { PlanCard } from '../../components/planning/PlanCard';
+import { SinceGroup } from '../../components/planning/SincePlanned';
 import { StretchRow } from '../../components/planning/StretchRow';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { Button } from '../../components/ds/Button';
@@ -41,7 +43,6 @@ import type { TodayData } from './data';
 import { DayTimeline, PHONE_ZOOM, ZOOM } from './DayTimeline';
 import type { PhoneDay } from './DayTimeline';
 import { spoken } from './NowCard';
-import { QueueRows } from './QueuePanel';
 import { minutesWords } from './Raised';
 import { defaultSelection, openMinute, raiseOf } from './selection';
 import { ShiftPanel, useConflict } from './ShiftPanel';
@@ -83,7 +84,7 @@ export function firstControl(from: Element | null): HTMLElement | null {
   return null;
 }
 
-export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplanned: boolean; pick: string | null; putAway: PutAway }) {
+export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplanned: boolean; putAway: PutAway }) {
   const { data, unplanned } = props;
   const { clock, sync } = useApp();
   const nav = useNav();
@@ -230,9 +231,10 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   // The page scrolled so where the day opens is at the top of the day under the strip, folded into its slim bar, the
   // morning above, and held there as the page fills in (place.ts). Late in the day the page ends short of that, with the
   // evening in view. With a conflict to settle, or in the evening what got done, the page is at its top instead, since
-  // they're above the strip. Once today is drawn, after any day kept its time of day (DayPager), and only then, never as
-  // data comes in. Given up if another day of this week is showing, as the evening's tomorrow is; another week may be on
-  // its way to today, or today's data on its way at midnight.
+  // they're above the strip. The week's card to plan lands just under the slim bar instead, the day below it. Once today
+  // is drawn, after any day kept its time of day (DayPager), and only then, never as data comes in. Given up if another
+  // day of this week is showing, as the evening's tomorrow is; another week may be on its way to today, or today's data
+  // on its way at midnight.
   const landed = useRef(start === undefined ? -1 : 0);
   useLayoutEffect(() => {
     if (landed.current === landing) return;
@@ -251,6 +253,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
     const tapped = focusAfter.current;
     focusAfter.current = false;
     if (shift || evening) return place.top();
+    if (shownCard?.state === 'card') return place.landOn('.plancard');
     place.land();
     if (!tapped) return;
     (shownDay?.querySelector<HTMLElement>(`[data-block="${selected}"]`) ?? document.querySelector<HTMLElement>('.tdphone .sfslim'))?.focus({ preventScroll: true });
@@ -436,7 +439,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                   </div>
                   <Button variant="icon" icon="close" label="Close" type="button" onClick={() => setPanel(null)} />
                 </div>
-                <NextUp data={data} pick={props.pick} onStarted={() => setPanel(null)} />
+                <NextUp data={data} onStarted={() => setPanel(null)} />
                 <p className="small quiet">Start puts it on the calendar from now, with Undo.</p>
               </Sheet>
             )}
@@ -542,8 +545,10 @@ function SelectedHeading(props: { block: TodayData['blocks'][number] | undefined
 }
 
 /**
- * What's waiting for a time, in one sheet from the strip's footer: missed blocks from earlier days to check in on, work
- * that needs a new time, the week's work with no time yet, the day shown's first, and connecting Google Calendar.
+ * What's waiting for a time, in one sheet from the strip's footer: what changed since the week was planned, with the
+ * missed blocks from earlier days to check in on (or those on their own, on a week placed without planning), the week's
+ * work with no time yet, work that didn't get done first and the day shown's first, and connecting Google
+ * Calendar.
  */
 function WaitingSheet(props: {
   data: TodayData;
@@ -597,28 +602,7 @@ function WaitingSheet(props: {
         </div>
         <Button variant="icon" icon="close" label="Close" type="button" onClick={onClose} />
       </div>
-      {missed && (
-        <div className="attn tdrow">
-          <span>{missed.title}</span>
-          <Button
-            type="button"
-            onClick={() => {
-              onClose();
-              missed.review();
-            }}
-          >
-            Review
-          </Button>
-        </div>
-      )}
-      {data.queue.length > 0 && (
-        <section className="stack8" aria-label="Needs a new time">
-          <h3 className="tdsh">Needs a new time</h3>
-          <div className="card">
-            <QueueRows items={data.queue} />
-          </div>
-        </section>
-      )}
+      <SinceGroup since={sincePlanned(data.planning.this.plan, missed?.count ?? 0, data.inboxIds)} missed={missed} onLeave={onClose} />
       {/* The week's cards by the first day each can go on, the day shown first. Only its cards drag onto it. */}
       {lane && all.length > 0 && lane.days[0]?.date !== props.day && <p className="small quiet">Nothing is waiting for {daySaid(props.day)}.</p>}
       {lane?.days.map((g) => {
@@ -669,7 +653,8 @@ function WaitingSheet(props: {
         );
       })}
       <div className="row">
-        {all.length > 0 && lane && (
+        {/* Schedule places the week's picks and practices, not work that didn't get done. */}
+        {all.some((x) => !x.carried) && lane && (
           <Button type="button" onClick={() => nav.openFlow('planning', { week: lane.week, step: 'schedule' })}>
             Schedule one at a time
           </Button>

@@ -1,11 +1,10 @@
 // Today: the card to plan while the week isn't planned, the block in progress or next, what needs attention, one offs
-// due today and the day's timeline, then a line into Done. After time away it opens on Welcome back. Phone has its own
-// Today, the day's calendar first (Phone.tsx), with the same card above the day.
+// due today and the day's timeline, then a line into Done. Phone has its own Today, the day's calendar first
+// (Phone.tsx), with the same card above the day.
 
 import { useEffect, useState } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import type { RefObject } from 'react';
 import { formatDayLong, instantMs, thisWeek } from '../../../core/dates';
-import { welcomeBack } from '../../../core/queue';
 import { perf } from '../../../core/perf';
 import { useDrawn } from '../../app/drawn';
 import type { ScreenProps } from '../../app/registry';
@@ -13,7 +12,7 @@ import { useApp, useMutation, useNow, useQuery, useStickyState, useToday } from 
 import { PlanCard } from '../../components/planning/PlanCard';
 import { StretchRow } from '../../components/planning/StretchRow';
 import { useFocusLanding } from '../../components/useFocusLanding';
-import { blockAhead, coveredWeek, makeDuePlanningTasks, skipWeek, stretchRow } from '../../../core/planning';
+import { blockAhead, coveredWeek, makeDuePlanningTasks, stretchRow } from '../../../core/planning';
 import { DoneLine } from '../done/DoneLine';
 import { useCalendarCall } from '../settings/useCalendarCall';
 import { loadToday, todayCard } from './data';
@@ -23,12 +22,11 @@ import { NowCard } from './NowCard';
 import { NotesToday } from '../notes/NoteList';
 import { DayListColumn } from './DayListColumn';
 import { beforeThisWeek, dayList } from '../../../core/dayList';
-import { QueuePanel } from './QueuePanel';
 import { ToSchedule } from './ToSchedule';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { usePrompts, usePutAway } from './usePrompts';
 import type { PutAway } from './usePrompts';
-import { NextUp, PickOne, Welcome } from './Views';
+import { NextUp } from './Views';
 import { firstControl, PhoneToday } from './Phone';
 import './today.css';
 import { Button } from '../../components/ds/Button';
@@ -95,18 +93,17 @@ function Head(props: { date: string; title: string }) {
 }
 
 /** Today on desktop; phone has its own (Phone.tsx). */
-function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | null; putAway: PutAway }) {
+function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAway }) {
   const { data, unplanned } = props;
   const { clock, layout, sync } = useApp();
   const land = useFocusLanding();
   const { prompt, missed } = usePrompts(data, props.putAway);
   const { call } = useCalendarCall();
-  const [panel, setPanel] = useState<'shift' | 'queue' | null>(null);
+  const [panel, setPanel] = useState<'shift' | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
 
   const [shift, dismissShift, dismissRef] = useConflict(data);
   const clash = shift && `${shift.conflict.block.title} conflicts with ${'event' in shift.conflict ? shift.conflict.event.title : shift.conflict.running.title}.`;
-  const queued = data.queue.length;
 
   const alerts: Alert[] = [];
   if (shift) {
@@ -117,9 +114,6 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
     alerts.push({ key: 'shift', title: 'Scheduling conflict', text: clash!, warn: true, label: 'Shift rest of today', act: () => setPanel('shift'), dismiss, dismissRef });
   }
   if (missed) alerts.push({ key: 'missed', title: missed.title, label: 'Review', act: missed.review });
-  if (queued) {
-    alerts.push({ key: 'queue', title: 'Needs a new time', text: `${queued} ${queued === 1 ? 'task' : 'tasks'} that didn't get done.`, label: 'Review', act: () => setPanel('queue') });
-  }
   // Connecting needs a sign-in. Skipped, it asks again the next week.
   const week = thisWeek(clock);
   if (sync && data.signedIn && !data.connected && skippedCalendar !== week) {
@@ -153,9 +147,8 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
       {shown && <PlanCard card={shown} />}
       <Alerts alerts={alerts} />
       {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
-      {panel === 'queue' && <QueuePanel items={data.queue} onClose={() => setPanel(null)} />}
       {unplanned && !work ? (
-        <NextUp data={data} pick={props.pick} />
+        <NextUp data={data} />
       ) : (
         <NowCard blocks={data.blocks} layout={layout} />
       )}
@@ -178,7 +171,6 @@ export default function Screen(props: ScreenProps) {
   // its prompts show on every tab (usePrompts.tsx).
   const day = useToday();
   const { data } = useQuery((sql, c) => loadToday(sql, c), [day], { whileHidden: true });
-  const [picking, setPicking] = useState(false);
   const putAway = usePutAway();
   // Whenever this device works out Today, it saves any planning task that's due. It places no time.
   const makeDue = useMutation(({ automatic: w }) => makeDuePlanningTasks(w, clock));
@@ -186,8 +178,6 @@ export default function Screen(props: ScreenProps) {
   useEffect(() => {
     void makeDueRun();
   }, [makeDueRun, day]);
-  const skip = useMutation((w) => skipWeek(w, thisWeek(clock), clock));
-  const [pick, setPick] = useStickyState<{ date: string; id: string } | null>('today.pick', null);
   useDrawn('nav.today', !!data);
   // Where the start KPIs end: Today drawn with its data and taking input.
   const loaded = !!data;
@@ -196,29 +186,6 @@ export default function Screen(props: ScreenProps) {
   }, [loaded]);
   if (!data) return <div className={layout === 'phone' ? 'stack' : 'wrap stack24'} />;
 
-  const welcome = welcomeBack(data.recent, data.away, clock);
-  const frame = (title: string, body: ReactNode) => (
-    <div className={layout === 'phone' ? 'stack' : 'wrap stack24'}>
-      <Head date={data.date} title={title} />
-      {body}
-    </div>
-  );
-
-  if (picking) {
-    return frame(
-      'Pick one thing for today',
-      <PickOne
-        data={data}
-        onPick={(id) => {
-          setPick({ date: data.date, id });
-          void skip.run();
-          setPicking(false);
-        }}
-      />,
-    );
-  }
-  if (welcome) return frame('Welcome back', <Welcome blocks={welcome.blocks} onReturned={() => setPicking(true)} />);
-  const todaysPick = pick?.date === data.date ? pick.id : null;
-  if (layout === 'phone') return <PhoneToday screen={props} data={data} unplanned={!data.planned} pick={todaysPick} putAway={putAway} />;
-  return <TodayView data={data} unplanned={!data.planned} pick={todaysPick} putAway={putAway} />;
+  if (layout === 'phone') return <PhoneToday screen={props} data={data} unplanned={!data.planned} putAway={putAway} />;
+  return <TodayView data={data} unplanned={!data.planned} putAway={putAway} />;
 }

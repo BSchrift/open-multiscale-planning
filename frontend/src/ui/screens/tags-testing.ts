@@ -7,3 +7,5 @@ import type { TagFilter } from '../../core/tags';
 export const filtered = (filter: TagFilter, day = '2026-11-02') => localStorage.setItem('multiscale.tagFilter', JSON.stringify({ ...filter, day }));
 export const pills = (el: Element) => [...el.querySelectorAll('.tagpill')].map((p) => p.textContent);
 export const slotButton = () => screen.getByRole('button', { name: /^Tags, showing/ });
+/** The slot's button once the screen has read its tags, which it does only after its own data is in (useFilterTags). */
+export const findSlotButton = () => screen.findByRole('button', { name: /^Tags, showing/ });

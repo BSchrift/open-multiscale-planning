@@ -72,8 +72,8 @@ test("work that didn't get done is a To schedule card: a suggested time places i
   if (phone) await expect(page.getByRole('button', { name: '2 to schedule' })).toBeVisible();
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });
   await expect(page.getByText("2 tasks that didn't get done.")).toHaveCount(0);
-  const reportCard = lane.getByRole('button', { name: 'Write the report, Project, 1h, Not done today, to schedule' });
-  const notesCard = lane.getByRole('button', { name: 'Read the notes, Project, 1h, Still want this?, to schedule' });
+  const reportCard = lane.getByRole('button', { name: 'Write the report, 1h, Not done today, Project, to schedule' });
+  const notesCard = lane.getByRole('button', { name: 'Read the notes, 1h, Still want this?, Project, to schedule' });
   await expect(reportCard).toBeVisible();
   const actions = (title: string) => (phone ? page.getByRole('dialog', { name: title }) : page.getByRole('group', { name: title }));
 
@@ -88,7 +88,7 @@ test("work that didn't get done is a To schedule card: a suggested time places i
   await expect(page.getByText('Kept Read the notes.')).toBeVisible();
   await expect(asks.getByRole('group', { name: 'Suggested times for Read the notes' })).toBeVisible();
   await asks.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(lane.getByRole('button', { name: 'Read the notes, Project, 1h, Not done Oct 28, to schedule' })).toBeVisible();
+  await expect(lane.getByRole('button', { name: 'Read the notes, 1h, Not done Oct 28, Project, to schedule' })).toBeVisible();
 
   await reportCard.click();
   const offer = actions('Write the report').getByRole('group', { name: 'Suggested times for Write the report' }).getByRole('button').first();
@@ -174,7 +174,7 @@ test("on phone, To schedule's count is the week's, on Today's strip footer as on
   ]);
   // The strip footer counts the week's, whichever day is shown: the pick and the work needing a new time. The one offs
   // with a day are on their days' lists instead.
-  const count = page.getByRole('button', { name: '2 to schedule this week', exact: true });
+  const count = page.getByRole('button', { name: 'This week: 2 to schedule', exact: true });
   await expect(count).toBeVisible();
   await (await openStrip(page)).getByRole('button', { name: /^Wed Nov 4/ }).tap();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wednesday');
@@ -190,8 +190,8 @@ test("on phone, To schedule's count is the week's, on Today's strip footer as on
   await expect
     .poll(() => sheet.getByRole('region').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label'))))
     .toEqual(['Waiting for Wednesday, Nov 4']);
-  await expect(sheet.getByRole('region', { name: 'Waiting for Wednesday, Nov 4' }).getByRole('button', { name: /^Write the report, Project, 1h, Not done today/ })).toBeVisible();
-  await expect(sheet.getByRole('region', { name: 'Waiting for Wednesday, Nov 4' }).getByRole('button', { name: /^Read the notes, Project/ })).toBeVisible();
+  await expect(sheet.getByRole('region', { name: 'Waiting for Wednesday, Nov 4' }).getByRole('button', { name: /^Write the report, 1h, Not done today, Project/ })).toBeVisible();
+  await expect(sheet.getByRole('region', { name: 'Waiting for Wednesday, Nov 4' }).getByRole('button', { name: /^Read the notes, .*, Project/ })).toBeVisible();
   await expect(sheet.getByRole('button', { name: /^(Pay the bill|Call the bank), / })).toHaveCount(0);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });

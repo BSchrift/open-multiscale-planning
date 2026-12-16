@@ -2,22 +2,29 @@
 // its place in Done's look until it has faded, then the ticked rows. Each row ticks with Undo, and focus goes on to the
 // next row's circle, or the one before, or the list's heading, once the ticked row has gone.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { DayListRow } from '../../../core/dayList';
 import type { LocalDate } from '../../../core/types';
 import { useFocusLanding } from '../useFocusLanding';
 import { DayRow } from './DayRow';
+import type { RowActions } from './DayRow';
 import { useDayTick } from './useDayTick';
 
 /** Past a ticked row's fade, two of --dur-slow, for when its animation never ends, as when the list folds meanwhile. */
 const LEAVE_MS = 1000;
 
-export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: RefObject<HTMLElement | null>, head: RefObject<HTMLElement | null>) {
+export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: RefObject<HTMLElement | null>, head: RefObject<HTMLElement | null>, actions?: RowActions) {
   const ticks = useDayTick();
   const land = useFocusLanding();
   // Rows just ticked, by where they were.
   const [leaving, setLeaving] = useState<ReadonlyMap<string, number>>(new Map());
+  // Each fade's timer, cleared when the list goes, so none sets state after.
+  const timers = useRef(new Set<number>());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach((id) => window.clearTimeout(id));
+  }, []);
 
   const open = rows.filter((r) => !r.done);
   const listed = [...open];
@@ -39,7 +46,11 @@ export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: 
     const after = open[open.indexOf(row) + 1] ?? open[open.indexOf(row) - 1];
     land(() => (after ? circle(after.task.title) : head.current));
     setLeaving((m) => new Map(m).set(row.task.id, at));
-    window.setTimeout(() => left(row.task.id), LEAVE_MS);
+    const timer = window.setTimeout(() => {
+      timers.current.delete(timer);
+      left(row.task.id);
+    }, LEAVE_MS);
+    timers.current.add(timer);
     void ticks
       .tick(row, () => {
         left(row.task.id);
@@ -56,6 +67,6 @@ export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: 
     done: rows.filter((r) => r.done && !leaving.has(r.task.id)),
     /** Focuses a row's circle, by its task's title. */
     focus: (title: string) => land(() => circle(title)),
-    draw: (row: DayListRow) => <DayRow key={row.task.id} row={row} today={today} leaving={leaving.has(row.task.id)} onToggle={toggle} onLeft={() => left(row.task.id)} />,
+    draw: (row: DayListRow) => <DayRow key={row.task.id} row={row} today={today} leaving={leaving.has(row.task.id)} onToggle={toggle} onLeft={() => left(row.task.id)} actions={row.done ? undefined : actions} />,
   };
 }

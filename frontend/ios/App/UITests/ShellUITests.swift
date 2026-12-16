@@ -92,7 +92,6 @@ final class ShellUITests: ShellTestCase {
     func testEachTabsPageIsDrawnGoingBetweenTabsAndBackFromTheHomeScreen() {
         // A block already started, so Today draws its day with no question over the tabs.
         let app = launchApp(seed: "Seed soon")
-        allowNotificationsIfAsked()
         for tab in ["Plan", "Goals", "More", "Today", "Plan", "Goals"] {
             app.show(tab: tab)
             pageDrawn(app, tab)
@@ -104,20 +103,5 @@ final class ShellUITests: ShellTestCase {
             app.show(tab: tab)
             pageDrawn(app, tab)
         }
-    }
-
-    /// A select opens as a menu of the app's own options, whatever element type this iOS gives its items.
-    private func choose(_ option: String, in label: String, app: XCUIApplication) {
-        let select = app.webElement(label)
-        exists(select)
-        select.tap()
-        let types = [XCUIElement.ElementType.button, .menuItem, .cell].map(\.rawValue)
-        let item = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", option, types)).firstMatch
-        exists(item)
-        item.tap()
-        // The select shows what's saved, so it goes back to the old value until the save lands, which on CI's Simulator
-        // can take longer than the tap does.
-        let chosen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", option), object: select)
-        XCTAssertEqual(XCTWaiter.wait(for: [chosen], timeout: patience), .completed, "\(label) shows \(select.value ?? "nothing"), not \(option)")
     }
 }

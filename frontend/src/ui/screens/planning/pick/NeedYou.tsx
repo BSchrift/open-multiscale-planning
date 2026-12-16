@@ -11,10 +11,11 @@ import { needWords } from './model';
 import type { NeedItem, PickView } from './model';
 import type { PickProps } from './PickStep';
 import { Button } from '../../../components/ds/Button';
+import { Icon } from '../../../components/ds/Icon';
 
-export function needOf(view: PickView) {
+export function needOf(view: PickView, next?: string) {
   const { questions, newTime, due } = view.needYou;
-  return { words: needWords(view.needYou), names: [...questions, ...newTime, ...due].map((i) => i.title).join(', ') };
+  return { words: needWords(view.needYou, next), names: [...questions, ...newTime, ...due].map((i) => i.title).join(', ') };
 }
 
 /** Where an item is in the list: a task's row, or the question asked on a milestone's line or a project past its end. */
@@ -121,7 +122,8 @@ function NeedDialog(props: PickProps & { phone: boolean; onClose(): void; onGo(i
                   </span>
                   {kind === 'add' && item.row?.adds ? (
                     <button className="tp" type="button" aria-label={`Add ${formatMinutes(item.row.adds)} to this week: ${item.title}, ${item.where}`} onClick={() => props.add(item.row!)}>
-                      + {formatMinutes(item.row.adds)}
+                      <Icon name="plus" size={16} />
+                      {formatMinutes(item.row.adds)}
                     </button>
                   ) : (
                     <button className="link answer" type="button" aria-label={`${kind === 'add' ? 'Go to' : 'Answer:'} ${item.title}`} onClick={() => props.onGo(item, kind === 'answer')}>

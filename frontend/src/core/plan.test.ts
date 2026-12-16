@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from './clock';
-import { openDb } from './db';
 import {
   applyPlanChange,
   autoPickedOneOffs,
@@ -54,7 +53,7 @@ import type { ProjectPlan, WeekInput } from './plan';
 import { context, milestone, NEXT, NOW, reportPlan, task } from './plan-testing';
 import { listRecords, transact } from './records';
 import { status } from './status';
-import { nodeSqliteDriver } from '../platform/node-sqlite';
+import { openTestDb } from '../platform/node-sqlite';
 import type { PlanCadence, PlanStretch, Task, TimeBlock, WeekPick } from './types';
 
 const QUARTERS: PlanCadence = { every: 1, unit: 'quarters' };
@@ -494,6 +493,18 @@ describe('the candidates for a week', () => {
       { ...once('used-up', '2026-11-06'), remaining_min: 0 },
     ];
     expect(autoPickedOneOffs(list, '2026-11-02').map((t) => t.id)).toEqual(['in', 'spans', 'no-time']);
+  });
+
+  it('starts a project task or an Inbox item given a day in the week as picked too', () => {
+    const on = (from: string) => ({ schedule: { type: 'once' as const, from, to: null } });
+    const list = [
+      task('proj', null, 1, on('2026-11-04')),
+      task('inbox', null, 1, { kind: 'inbox', project_id: null, ...on('2026-11-05') }),
+      task('proj-later', null, 1, on('2026-11-12')),
+      task('proj-undated', null, 1),
+      task('planning', null, 1, { kind: 'planning', ...on('2026-11-04') }),
+    ];
+    expect(autoPickedOneOffs(list, '2026-11-02').map((t) => t.id)).toEqual(['proj', 'inbox']);
   });
 
   it('adds a suggestion where a milestone is overdue or due soon, in full', () => {
@@ -1035,7 +1046,7 @@ describe('replanning a project', () => {
 
   it('writes a change and its Undo through records, and can reverse it from what was replaced', async () => {
     const clock = fixedClock(NOW);
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     const p = reportPlan();
     await transact(db, clock, async (w) => {
       const { id: _project, ...project } = p.project;

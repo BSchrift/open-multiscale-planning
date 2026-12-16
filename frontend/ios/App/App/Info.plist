@@ -39,19 +39,23 @@
 	<string>$(MULTISCALE_APP_GROUP)</string>
 	<key>MultiscaleExtensions</key>
 	<string>$(MULTISCALE_EXTENSIONS)</string>
+#ifdef MULTISCALE_LOCAL_NETWORKING
+	<!-- Debug builds only, whose INFOPLIST_PREPROCESSOR_DEFINITIONS name it: tests on the Simulator reach a local stack
+	     over http. Xcode runs this file through the C preprocessor, so its text has no apostrophes. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+#endif
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a photo to attach to a task.</string>
+	<string>Take a photo to attach to a task or note.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose a photo to attach to a task.</string>
+	<string>Choose a photo to attach to a task or note.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

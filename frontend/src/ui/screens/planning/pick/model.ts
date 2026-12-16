@@ -24,9 +24,11 @@ import {
   weekMinutesByTask,
 } from '../../../../core/plan';
 import type { Candidate, ProjectPlan } from '../../../../core/plan';
+import type { DayListRow } from '../../../../core/dayList';
 import { status } from '../../../../core/status';
 import type { ProjectStatus } from '../../../../core/status';
 import { backlogId } from '../../../../core/backlog';
+import { backSince, backWords, isLater } from '../../../../core/later';
 import { hereCounts, matchesFilter, tagsOf } from '../../../../core/tags';
 import type { TagFilter } from '../../../../core/tags';
 import { ONE_OFFS_BUCKET } from '../../../../core/types';
@@ -52,7 +54,22 @@ export interface PickTask {
   done: boolean;
   /** Overdue or due by the Monday after the week: its day, negative when overdue. */
   dueDay?: number;
+  /** Came back from Later on its day this past week: 'Back today', 'Back since Mon', and the words spoken. */
+  back?: { text: string; spoken: string };
 }
+
+/** One offs' groups: This week, the rest, and with Later shown, the Later group, closed at first and counted. */
+export interface OneOffGroup {
+  key: string;
+  head: string;
+  rows: PickTask[];
+  later?: boolean;
+  open?: number;
+  counts?: string;
+}
+
+/** The Later group's key among One offs' groups. */
+export const LATER_GROUP = 'later-mark';
 
 export interface PickGroup {
   key: string;
@@ -137,11 +154,11 @@ function counted(rows: readonly PickTask[]) {
   return { open: open.length, counts: [plural(open.length, 'task'), minutes ? formatMinutes(minutes) : '', none ? `${none} with no estimate` : ''].filter(Boolean).join(', ') };
 }
 
-/** The words for everything that needs you, by Continue: at 0 they say so, so the line is never just missing. */
-export function needWords(need: NeedYou) {
+/** The words for everything that needs you, by Continue: at 0 they say so, so the line is never just missing. next: what Continue says. */
+export function needWords(need: NeedYou, next = 'Continue to scheduling') {
   const { questions: q, newTime: t, due: d } = need;
   const n = q.length + t.length + d.length;
-  if (!n) return { n, line: 'Everything due or overdue is in the week, and nothing is waiting for an answer.', short: 'Everything due or overdue is in the week.', link: '', next: 'Continue to scheduling' };
+  if (!n) return { n, line: 'Everything due or overdue is in the week, and nothing is waiting for an answer.', short: 'Everything due or overdue is in the week.', link: '', next };
   const parts = (words: [number, string][]) => words.filter(([k]) => k > 0).map(([, w]) => w).join(', ');
   return {
     n,
@@ -160,7 +177,7 @@ export function needWords(need: NeedYou) {
       [t.length, `${t.length} ${t.length === 1 ? 'needs' : 'need'} a new time`],
       [d.length, `${d.length} due or overdue`],
     ])}.`,
-    next: `Continue to scheduling, ${n} need you`,
+    next: `${next}, ${n} need you`,
   };
 }
 
@@ -168,7 +185,8 @@ export function needWords(need: NeedYou) {
  * tags: the tag filter. With tags chosen, the lists keep only the tasks that have them, and what's counted from the
  * lists follows; the time planned for each project and for One offs still counts every task, so the week's shape holds.
  */
-export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: TagFilter | null = null) {
+/** later: this device shows Later (core/later.ts), so Later tasks wait in their own closed groups and are never live. */
+export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: TagFilter | null = null, later = false) {
   const { ctx, input, hints, queue } = m;
   // Every task the lists could show, by its tags, for the picker's counts; and those the filter hides.
   const everyTags: string[][] = [];
@@ -181,18 +199,27 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
     return false;
   };
   const on = today(clock);
+  const parked = (t: Task) => later && isLater(t, on);
+  const backOf = (t: Task) => {
+    const since = later ? backSince(t, on) : null;
+    return since ? backWords(since, on) : null;
+  };
   const st = planStretch(d.settings, on);
   // With no cadence there are no stretches to filter by; with one, nothing is filtered until a stretch is planned.
   const stretches = d.settings.plan_cadence ? plannedStretches(d.settings, on) : [];
   const filter = stretches.length > 0;
   const from = stretches[0]?.start ?? '';
   const counts = filter ? stretches : [st];
-  const reasonOf = new Map(queue.map((q) => [q.id, q.reason]));
+  // A missed block says how it went; a task left from before the week says the day it had.
+  const leftReason = (r: DayListRow) => `${r.reason === 'overdue' ? 'Was due' : 'Was for'} ${formatWeekday(r.day)} ${formatDate(r.day)}`;
+  const reasonOf = new Map([...m.left.map((r) => [r.task.id, leftReason(r)] as const), ...queue.map((q) => [q.id, q.reason] as const)]);
 
   const task = (c: Candidate, plan: ProjectPlan | null): PickTask => {
     const hint = hints[c.task.id];
     const reason = reasonOf.get(c.task.id) ?? '';
-    const carried = c.stale ? `Still want this? ${reason}` : c.carried ? `Needs a new time: ${reason}` : '';
+    // A Later task waits for now, whatever an earlier week left of it.
+    const carried = parked(c.task) ? '' : c.stale ? `Still want this? ${reason}` : c.carried ? `Needs a new time: ${reason}` : '';
+    const back = backOf(c.task);
     const oneOff = c.task.kind === 'one_off';
     const due = taskDue(c.task, plan, input.weekStart, ctx);
     const dates = oneOff && !hint ? due.label : '';
@@ -207,6 +234,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
       reason,
       done: !!c.task.done_at,
       ...(due.dueDay != null ? { dueDay: due.dueDay } : {}),
+      ...(back ? { back } : {}),
     };
   };
   // Finished today, so a task marked done here stays in its place, struck through, until the day is over.
@@ -326,14 +354,20 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
   const dueFirst = (c: Candidate) => (taskDue(c.task, null, input.weekStart, ctx).dueDay != null ? 0 : 1);
   const oneOffCands = [...oneOffCandidates(m.oneOffs, input, ctx, true), ...doneToday(m.oneOffs)];
   const oneOffShown = oneOffCands.filter(shows);
-  const oneOffParts = [0, 1].map((part) => inPlace(oneOffShown.filter((c) => dueFirst(c) === part).map((c) => task(c, null)), m.oneOffs));
-  const oneOffRows = oneOffParts.flat();
+  const liveOneOffs = oneOffShown.filter((c) => !parked(c.task));
+  const oneOffParts = [0, 1].map((part) => inPlace(liveOneOffs.filter((c) => dueFirst(c) === part).map((c) => task(c, null)), m.oneOffs));
+  // Those back from Later first among the rest, each part in the tasks' own order.
+  const notPicked = [...oneOffParts[1]!.filter((r) => r.back), ...oneOffParts[1]!.filter((r) => !r.back)];
+  const laterOneOffs = inPlace(oneOffShown.filter((c) => parked(c.task)).map((c) => task(c, null)), m.oneOffs);
+  const oneOffGroups: OneOffGroup[] = [
+    { key: 'week', head: 'This week', rows: oneOffParts[0]! },
+    { key: 'later', head: later ? 'Not picked' : 'Later or no date', rows: notPicked },
+    { key: LATER_GROUP, head: 'Later', rows: laterOneOffs, later: true, ...counted(laterOneOffs) },
+  ].filter((g) => g.rows.length);
+  const oneOffRows = oneOffGroups.flatMap((g) => g.rows);
   const oneOffs = {
     rows: oneOffRows,
-    groups: [
-      { key: 'week', head: 'This week', rows: oneOffParts[0]! },
-      { key: 'later', head: 'Later or no date', rows: oneOffParts[1]! },
-    ].filter((g) => g.rows.length),
+    groups: oneOffGroups,
     aim: aimOf(ONE_OFFS_BUCKET),
     planned: oneOffCands.reduce((sum, c) => sum + inWeek(c), 0),
     count: oneOffRows.filter((r) => r.c.picked).length,
@@ -350,9 +384,16 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
     const at = new Map(plan.tasks.map((t, i) => [t.id, i]));
     const key = (c: Candidate) => (c.carried ? -1 : (at.get(c.task.id) ?? 0));
     const cands = [...projectCandidates(plan, input, ctx, true), ...doneToday(plan.tasks)].sort((a, b) => key(a) - key(b));
-    const rows = cands.filter(shows).map((c) => task(c, null));
+    const shown = cands.filter(shows).map((c) => task(c, null));
+    const rows = shown.filter((r) => !parked(r.c.task));
+    const laterRows = shown.filter((r) => parked(r.c.task));
     const { open, counts } = counted(rows);
-    return open || rows.some((r) => r.done) ? [{ goalId: g.id, goal: g.title, plan, rows, open, counts, planned: cands.reduce((sum, c) => sum + inWeek(c), 0) }] : [];
+    const laterCounts = counted(laterRows);
+    // Its line counts what can be picked now; with only Later tasks open, it says so.
+    const line = open || !laterCounts.open ? counts : `Later, ${laterCounts.counts}`;
+    return open || laterCounts.open || rows.some((r) => r.done)
+      ? [{ goalId: g.id, goal: g.title, plan, rows, later: laterRows, open, counts: line, laterCounts: laterCounts.counts, planned: cands.reduce((sum, c) => sum + inWeek(c), 0) }]
+      : [];
   });
 
   const statuses = m.plans.map((plan) => ({ plan, status: status(plan, ctx) }));
@@ -378,7 +419,8 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
   };
 
   const projectRows = projects.flatMap((p) => p.groups.flatMap((g) => g.rows.map((row) => ({ row, where: p.plan.project.title }))));
-  const allRows = [...projectRows, ...oneOffRows.map((row) => ({ row, where: 'One offs' }))].filter(({ row }) => !row.done);
+  const liveOneOffRows = oneOffGroups.filter((g) => !g.later).flatMap((g) => g.rows);
+  const allRows = [...projectRows, ...liveOneOffRows.map((row) => ({ row, where: 'One offs' }))].filter(({ row }) => !row.done);
   const item = ({ row, where }: { row: PickTask; where: string }, why: string): NeedItem => ({ key: `t:${row.c.task.id}`, title: row.title, where, why, row });
   const dueOn = (day: number) => addDays(input.weekStart, day);
   const needYou: NeedYou = {
@@ -470,10 +512,17 @@ export function holdOrder(now: PickView, was: PickView): PickView {
     return before ? { ...p, groups: heldGroups(p.groups, before.groups) } : p;
   });
   const oneOffGroups = heldGroups(now.oneOffs.groups, was.oneOffs.groups);
-  const backlogs = held(now.backlogs, was.backlogs.map((b) => b.goalId), (b) => b.goalId).map((b) => ({
-    ...b,
-    rows: held(b.rows, was.backlogs.find((x) => x.goalId === b.goalId)?.rows.map(taskKey) ?? [], taskKey),
-  }));
+  // A backlog's live rows and its Later rows are held as two groups, so a Later task picked here stays in its group.
+  const parts = (b: PickView['backlogs'][number]) => [
+    { key: 'live', rows: b.rows },
+    { key: LATER_GROUP, rows: b.later },
+  ];
+  const backlogs = held(now.backlogs, was.backlogs.map((b) => b.goalId), (b) => b.goalId).map((b) => {
+    const before = was.backlogs.find((x) => x.goalId === b.goalId);
+    if (!before) return b;
+    const kept = heldGroups(parts(b), parts(before));
+    return { ...b, rows: kept.find((g) => g.key === 'live')?.rows ?? [], later: kept.find((g) => g.key === LATER_GROUP)?.rows ?? [] };
+  });
   return { ...now, projects, oneOffs: { ...now.oneOffs, groups: oneOffGroups, rows: oneOffGroups.flatMap((g) => g.rows) }, backlogs };
 }
 

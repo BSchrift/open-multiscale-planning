@@ -9,6 +9,7 @@ import { SyncError, syncStatus, unsyncedChanges } from './sync';
 import type { SyncSend } from './sync';
 import { fakeSyncServer } from './sync-testing';
 import { createSyncRunner, startAppSync } from './syncRunner';
+import { createDiagnosticLog, watchErrors } from './diagnosticLog';
 import { perf } from './perf';
 import { memoryLifecycle, memoryWidgets } from '../platform/memory';
 import { openTestDb } from '../platform/node-sqlite';
@@ -144,6 +145,48 @@ describe('when it syncs', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(t.send).toHaveBeenCalledTimes(1);
     expect(t.send.mock.calls[0]![0].changes).toHaveLength(2);
+    t.runner.stop();
+  });
+
+  it('10 seconds after the first edit it has not sent, while edits keep coming less than 2 seconds apart', async () => {
+    const t = await setup();
+    t.runner.start();
+    await flush();
+    t.send.mockClear();
+
+    // An edit a second, as processing the Inbox or dragging the estimate slider makes them.
+    const edit = (n: number) => transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: `Task ${n}` }));
+    await edit(0);
+    for (let n = 1; n < 10; n++) {
+      await vi.advanceTimersByTimeAsync(SECOND);
+      await edit(n);
+    }
+    await vi.advanceTimersByTimeAsync(SECOND - 1);
+    expect(t.send).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.send).toHaveBeenCalledTimes(1);
+    expect(t.send.mock.calls[0]![0].changes).toHaveLength(10);
+
+    // The next 10 seconds start from the first edit after that sync.
+    for (let n = 10; n < 20; n++) {
+      await vi.advanceTimersByTimeAsync(SECOND);
+      await edit(n);
+    }
+    await vi.advanceTimersByTimeAsync(SECOND - 1);
+    expect(t.send).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.send).toHaveBeenCalledTimes(2);
+    expect(t.send.mock.calls[1]![0].changes).toHaveLength(10);
+
+    // Once they stop, the last goes 2 seconds after it, as always.
+    await edit(20);
+    await vi.advanceTimersByTimeAsync(2 * SECOND - 1);
+    expect(t.send).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.send).toHaveBeenCalledTimes(3);
+    expect(t.send.mock.calls[2]![0].changes).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(10 * SECOND);
+    expect(t.send).toHaveBeenCalledTimes(3);
     t.runner.stop();
   });
 
@@ -302,6 +345,70 @@ describe('when it syncs', () => {
   });
 });
 
+describe('after a rate limit', () => {
+  const limitedFor = (ms: number) => new SyncError('error', null, Date.parse(NOW) + ms);
+
+  it('syncs again by itself when the limit ends, keeping the outbox until then', async () => {
+    let limited = true;
+    const t = await setup(async (req) => {
+      if (limited) throw limitedFor(90 * SECOND);
+      return t.server.send(req);
+    });
+    await transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }));
+    t.runner.start();
+    await flush();
+    expect(t.send).toHaveBeenCalledTimes(1);
+    expect((await syncStatus(t.db)).lastError).toBe('error');
+    limited = false;
+    await vi.advanceTimersByTimeAsync(90 * SECOND - 1);
+    expect(t.send).toHaveBeenCalledTimes(1);
+    expect(await outboxCount(t.db)).toBe(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.send).toHaveBeenCalledTimes(2);
+    expect(await outboxCount(t.db)).toBe(0);
+    expect(await syncStatus(t.db)).toEqual({ lastSyncAt: NOW, lastError: null });
+    t.runner.stop();
+  });
+
+  it('a sync that fails again before then waits for the later time only', async () => {
+    const t = await setup(async () => {
+      throw limitedFor(t.send.mock.calls.length === 1 ? 60 * SECOND : 90 * SECOND);
+    });
+    t.runner.start();
+    await flush();
+    t.lifecycle.foreground();
+    await flush();
+    expect(t.send).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(90 * SECOND - 1);
+    expect(t.send).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.send).toHaveBeenCalledTimes(3);
+    t.runner.stop();
+  });
+
+  it('not once stopped', async () => {
+    const t = await setup(async () => {
+      throw limitedFor(90 * SECOND);
+    });
+    t.runner.start();
+    await flush();
+    t.runner.stop();
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    expect(t.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('without a time to wait for, waits for the next edit, return or 5 minutes, as any failure does', async () => {
+    const t = await setup(async () => {
+      throw new SyncError('error');
+    });
+    t.runner.start();
+    await flush();
+    await vi.advanceTimersByTimeAsync(5 * MINUTE - 1);
+    expect(t.send).toHaveBeenCalledTimes(1);
+    t.runner.stop();
+  });
+});
+
 // The sync KPIs in docs/performance.md.
 describe('what it measures', () => {
   const measures = (name: string) => performance.getEntriesByType('measure').filter((m) => m.name === name);
@@ -394,6 +501,25 @@ describe('picked tag colours', () => {
   });
 });
 
+describe('list entries past the scheduling period', () => {
+  afterEach(() => configureRetention(null));
+
+  // Retention: a project's slip log and the pinned stretches lose them though no one writes the record again.
+  it('go after a sync that pulled to the end, and never at launch or after a sync that failed', async () => {
+    const t = await setup();
+    // Written before retention, so the write trimmed nothing.
+    await transact(t.db, t.clock, (w) =>
+      w.create('project', { title: 'Shed', state: 'active', start: '2024-01-01', end: '2027-06-01', slip_log: [{ at: '2024-02-01T00:00:00Z', kind: 'move', text: 'Moved.' }] }, 'shed'),
+    );
+    configureRetention({ scheduling: parsePeriod('P2Y'), closed: parsePeriod('P5Y'), deleted: parsePeriod('P30D') });
+    t.send.mockRejectedValueOnce(new SyncError('offline'));
+    await t.runner.syncNow();
+    expect((await getRecord(t.db, 'project', 'shed'))!.slip_log).toHaveLength(1);
+    await t.runner.syncNow();
+    expect((await getRecord(t.db, 'project', 'shed'))!.slip_log).toEqual([]);
+  });
+});
+
 describe('what Settings shows', () => {
   it('records the last sync time on success and clears any old error', async () => {
     const t = await setup();
@@ -429,6 +555,37 @@ describe('what Settings shows', () => {
     expect((await syncStatus(t.db)).lastError).toBe('error');
     expect(log).toHaveBeenCalled();
     log.mockRestore();
+  });
+});
+
+describe('what the diagnostic log keeps', () => {
+  it('each sync and how it ended: what it brought, or why it failed, with an unexpected failure’s stack', async () => {
+    const db = await openTestDb();
+    const clock = fixedClock(NOW);
+    const server = fakeSyncServer({ now: () => clock.now() });
+    const log = createDiagnosticLog({ store: null, now: () => clock.now() });
+    const send = vi.fn<SyncSend>((req) => server.send(req));
+    const runner = createSyncRunner({ db, clock, lifecycle: memoryLifecycle(), send, log });
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const stop = watchErrors(log, new EventTarget(), console);
+    const c = `${Date.parse(NOW) - MINUTE}-000000-other`;
+    await server.send({ cursor: 0, changes: [{ type: 'task', id: 't1', fields: { kind: { v: 'inbox', c }, title: { v: 'Buy milk', c } } }] });
+    await runner.syncNow();
+    await runner.syncNow();
+    send.mockRejectedValueOnce(new SyncError('offline'));
+    await runner.syncNow();
+    const odd = new TypeError('x is undefined');
+    send.mockRejectedValueOnce(odd);
+    await runner.syncNow();
+    stop();
+    quiet.mockRestore();
+    expect(log.entries().map(({ level, source, message, stack }) => ({ level, source, message, ...(stack ? { stack } : {}) }))).toEqual([
+      { level: 'info', source: 'sync', message: 'Synced, 1 change pulled' },
+      { level: 'info', source: 'sync', message: 'Synced, nothing new' },
+      { level: 'warn', source: 'sync', message: 'Sync failed: offline' },
+      { level: 'error', source: 'console', message: 'Sync failed: TypeError: x is undefined', stack: odd.stack },
+    ]);
+    expect(JSON.stringify(log.entries())).not.toContain('milk');
   });
 });
 
@@ -507,7 +664,7 @@ describe('startAppSync', () => {
       const authorized = (init.headers as Record<string, string>).authorization === `Bearer ${accessToken}`;
       if (!authorized) return new Response('{}', { status: 401 });
       if (url === `${API}/calendar/connect`) return new Response(JSON.stringify({ url: 'https://consent.example.test/?state=s' }));
-      if (url === `${API}/calendar/refresh` || url === `${API}/calendar/disconnect`) return new Response(null, { status: 204 });
+      if (url === `${API}/calendar/refresh` || url === `${API}/calendar/disconnect` || url === `${API}/calendar/finish`) return new Response(null, { status: 204 });
       try {
         return new Response(JSON.stringify(await server.send(JSON.parse(init.body as string))));
       } catch (err) {
@@ -635,23 +792,80 @@ describe('startAppSync', () => {
       const platform = await createTestPlatform();
       const clock = fixedClock(NOW);
       const tokens = { access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600 };
-      const fetchFn = vi.fn(async () => new Response(JSON.stringify(tokens)));
+      // The sign-in's tokens come only once telemetry has started, as in the app, where it starts before anyone signs in.
+      // Left to timing, either could come first, and headers read too soon found no session.
+      let answer!: () => void;
+      const answered = new Promise<void>((resolve) => (answer = resolve));
+      const fetchFn = vi.fn(async (url: string) => {
+        if (url.startsWith(AUTH)) await answered;
+        return new Response(JSON.stringify(tokens));
+      });
       const sync = startAppSync(platform, clock, { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1', release: 512 }, { fetch: fetchFn });
       await sync.signIn();
       const state = new URL(platform.opened.at(-1)!).searchParams.get('state');
       platform.openDeepLink(`${platform.signInRedirectUri}?code=c&state=${state}`);
-      // Telemetry starts with the app, not with the sign-in, so wait for both: the sync that follows the sign-in asks the
-      // API only once its tokens are kept.
-      await vi.waitFor(() => {
-        expect(headers).toBeDefined();
-        expect(fetchFn).toHaveBeenCalledWith(expect.stringContaining(API), expect.anything());
-      });
+      await vi.waitFor(() => expect(headers).toBeDefined());
+      answer();
+      // The sync that follows the sign-in asks the API only once its tokens are kept.
+      await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledWith(expect.stringContaining(API), expect.anything()));
       expect(await headers!()).toEqual({
         authorization: 'Bearer access-1',
         'x-multiscale-build': '512',
         'x-multiscale-device': await getMeta(platform.db, META.deviceId),
       });
       sync.stop();
+    } finally {
+      vi.doUnmock('./telemetry');
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('after a 429 that says how long, sends nothing to the API until then, telemetry neither, and syncs by itself after', async () => {
+    vi.stubGlobal('window', new EventTarget());
+    let headers: (() => Promise<Record<string, string>>) | undefined;
+    vi.doMock('./telemetry', () => ({
+      startTelemetry: async (deps: { headers(): Promise<Record<string, string>> }) => {
+        headers = deps.headers;
+        return { stop: () => undefined };
+      },
+    }));
+    try {
+      const t = await app();
+      await flush();
+      await t.finishSignIn();
+      await vi.waitFor(() => expect(headers).toBeDefined());
+      let limited = true;
+      const original = t.fetchFn.getMockImplementation()!;
+      t.fetchFn.mockImplementation(async (url, init) =>
+        limited && url.startsWith(API) ? new Response('{"error":"rate_limited"}', { status: 429, headers: { 'retry-after': '120' } }) : original(url, init),
+      );
+      const toApi = () => t.fetchFn.mock.calls.filter(([url]) => url.startsWith(API)).length;
+      // The clock keeps pace with the timers, as it does outside tests.
+      const at = (ms: number) => t.clock.set(Date.parse(NOW) + ms);
+      const first = await transact(t.platform.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }));
+      at(2 * SECOND);
+      await vi.advanceTimersByTimeAsync(2 * SECOND);
+      const sent = toApi();
+      expect((await syncStatus(t.platform.db)).lastError).toBe('error');
+      // The edge would take requests again sooner than it said, but none goes before then.
+      limited = false;
+      const second = await transact(t.platform.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Fix the gate' }));
+      at(4 * SECOND);
+      await vi.advanceTimersByTimeAsync(2 * SECOND);
+      await expect(t.sync.refreshCalendar()).rejects.toMatchObject({ code: 'error' });
+      await expect(headers!()).rejects.toThrow();
+      expect(toApi()).toBe(sent);
+      expect((await syncStatus(t.platform.db)).lastError).toBe('error');
+      expect(await outboxCount(t.platform.db)).toBe(4);
+      at(122 * SECOND);
+      await vi.advanceTimersByTimeAsync(118 * SECOND - 1);
+      expect(toApi()).toBe(sent);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(t.server.record(first)!.title!.v).toBe('Call the bank');
+      expect(t.server.record(second)!.title!.v).toBe('Fix the gate');
+      expect((await syncStatus(t.platform.db)).lastError).toBeNull();
+      expect(await headers!()).toMatchObject({ authorization: 'Bearer access-1' });
+      t.sync.stop();
     } finally {
       vi.doUnmock('./telemetry');
       vi.unstubAllGlobals();
@@ -792,11 +1006,55 @@ describe('startAppSync', () => {
     t.sync.stop();
   });
 
-  it('connecting a calendar opens its consent page in the browser', async () => {
+  it('connecting a calendar opens its consent page in the browser, to come back to the app where sign-in does', async () => {
     const t = await app();
     await t.finishSignIn();
     await t.sync.connectCalendar();
     expect(t.platform.opened.at(-1)).toBe('https://consent.example.test/?state=s');
+    const [, init] = t.fetchFn.mock.calls.find(([url]) => url === `${API}/calendar/connect`)!;
+    expect(JSON.parse(init.body as string)).toEqual({ return: t.platform.signInRedirectUri });
+    t.sync.stop();
+  });
+
+  it('finishes a consent the callback sends back, signed in, then syncs and tells the screens it connected', async () => {
+    const t = await app();
+    await t.finishSignIn();
+    const told: string[] = [];
+    t.sync.onCalendarConnect((outcome) => told.push(outcome));
+    await t.sync.connectCalendar();
+    const before = t.server.requests.length;
+    t.platform.openDeepLink(`${t.platform.signInRedirectUri}?calendar_code=google-code&calendar_state=signed-state`);
+    await vi.waitFor(() => expect(told).toEqual(['connected']));
+    const [, init] = t.fetchFn.mock.calls.find(([url]) => url === `${API}/calendar/finish`)!;
+    expect(JSON.parse(init.body as string)).toEqual({ code: 'google-code', state: 'signed-state' });
+    expect((init.headers as Record<string, string>).authorization).toBe('Bearer access-1');
+    await vi.waitFor(() => expect(t.server.requests.length).toBeGreaterThan(before));
+    // Not taken for a sign-in.
+    expect(await syncStatus(t.platform.db)).toEqual({ lastSyncAt: NOW, lastError: null });
+    expect(await getMeta(t.platform.db, META.signingIn)).toBeNull();
+    t.sync.stop();
+  });
+
+  it("tells the screens why a consent wasn't finished, and stops looking for the connection", async () => {
+    const t = await app();
+    await t.finishSignIn();
+    const told: string[] = [];
+    t.sync.onCalendarConnect((outcome) => told.push(outcome));
+    const answers: [Response, string][] = [
+      [new Response(JSON.stringify({ error: 'google_account_taken' }), { status: 409 }), 'google_account_taken'],
+      [new Response(JSON.stringify({ error: 'invalid_state' }), { status: 400 }), 'invalid_state'],
+      [new Response('Bad gateway', { status: 502 }), 'calendar_failed'],
+    ];
+    for (const [answer, outcome] of answers) {
+      await t.sync.connectCalendar();
+      t.fetchFn.mockImplementationOnce(async () => answer);
+      t.platform.openDeepLink(`${t.platform.signInRedirectUri}?calendar_code=c&calendar_state=s`);
+      await vi.waitFor(() => expect(told.at(-1)).toBe(outcome));
+      const before = t.server.requests.length;
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      expect(t.server.requests.length).toBe(before);
+    }
+    expect((await syncStatus(t.platform.db)).lastError).toBeNull();
     t.sync.stop();
   });
 
@@ -1152,6 +1410,7 @@ describe('a deleted account', () => {
     await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Not sent yet' }));
     await platform.files.put('photo-1', new Blob(['a photo']));
     await platform.notifications.replaceAll([{ id: 'r1', block_id: 'b1', at: NOW, title: 'Write', body: '' } as never]);
+    platform.notifications.showing.push({ id: 'r0', block_id: 'b0', at: NOW, title: 'Paint', body: '' } as never);
     const device = await getMeta(db, META.deviceId);
     return { platform, clock, server, state, sync, db, id, shares, requests, forget, device, fetchFn };
   }
@@ -1162,6 +1421,8 @@ describe('a deleted account', () => {
     expect(t.platform.files.kept.size).toBe(0);
     expect(t.shares).toEqual([]);
     expect(await t.platform.notifications.scheduled()).toEqual([]);
+    // And those already showing, which name tasks.
+    expect(t.platform.notifications.showing).toEqual([]);
     // The widgets' snapshot and anything their buttons queued.
     expect(t.platform.widgets.written.at(-1)).toBe('');
     expect(t.platform.widgets.queued.size).toBe(0);

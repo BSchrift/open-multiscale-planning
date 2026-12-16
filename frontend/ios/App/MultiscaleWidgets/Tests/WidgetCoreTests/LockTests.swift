@@ -81,7 +81,7 @@ final class LockTests: XCTestCase {
         XCTAssertEqual(st.rectangular().title.text, "Nothing else planned")
         XCTAssertEqual(st.rectangular().foot, .none)
         XCTAssertEqual(st.rectangularLabel(), "Now and next. Nothing else planned today.")
-        XCTAssertEqual(st.ringLabel, "Nothing else today.")
+        XCTAssertEqual(st.ringLabel(), "Nothing else today.")
     }
 
     func testTwoBlocksToAnswerArePlural() {
@@ -96,21 +96,23 @@ final class LockTests: XCTestCase {
         XCTAssertEqual(now.ring.middle, .countdown)
         XCTAssertEqual(now.ring.fill, now.spentFraction)
         XCTAssertGreaterThan(now.ring.fill, 0.5)
-        XCTAssertEqual(now.ringLabel, "Countdown, ends at 10:30am.")
+        XCTAssertEqual(now.ringLabel(), "Countdown for Write widget spec, ends at 10:30am.")
+        XCTAssertEqual(now.ringLabel(redacted: true), "Countdown for block in progress, ends at 10:30am.")
 
         let paused = state("paused")
         XCTAssertEqual(paused.ring.middle, .paused)
         XCTAssertEqual(paused.ring.fill, paused.spentFraction)
-        XCTAssertEqual(paused.ringLabel, "Countdown, paused. Ends at 10:42am unless you resume.")
+        XCTAssertEqual(paused.ringLabel(), "Countdown for Write widget spec, paused. Ends at 10:42am unless you resume.")
 
         XCTAssertEqual(state("start").ring, WidgetState.LockRing(middle: .notStarted, fill: 0))
-        XCTAssertEqual(state("start").ringLabel, "Countdown, not started.")
+        XCTAssertEqual(state("start").ringLabel(), "Countdown for Write widget spec, not started.")
         XCTAssertEqual(state("next").ring, WidgetState.LockRing(middle: .minutes(12), fill: 0))
-        XCTAssertEqual(state("next").ringLabel, "Next block starts at 11am.")
+        XCTAssertEqual(state("next").ringLabel(), "Next: Call the dentist, starts at 11am.")
+        XCTAssertEqual(state("next").ringLabel(redacted: true), "Next: next block, starts at 11am.")
         for name in ["empty", "finished", "signedout"] { XCTAssertEqual(state(name).ring.middle, .today, name) }
-        XCTAssertEqual(state("empty").ringLabel, "Nothing planned today.")
-        XCTAssertEqual(state("signedout").ringLabel, "Sign in to Multiscale.")
-        XCTAssertEqual(WidgetState(.missing, at: Date()).ringLabel, "Open Multiscale.")
+        XCTAssertEqual(state("empty").ringLabel(), "Nothing planned today.")
+        XCTAssertEqual(state("signedout").ringLabel(), "Sign in to Multiscale.")
+        XCTAssertEqual(WidgetState(.missing, at: Date()).ringLabel(), "Open Multiscale.")
     }
 
     func testTheInboxCircleCountsTheInboxAndWaitingShares() {

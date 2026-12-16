@@ -4,10 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { META, setMeta } from '../../../core/db';
 import { CALENDAR_ID, getRecord, listRecords, outcomeId, setWeekPick, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import type { AppSync } from '../../../core/syncRunner';
-import { holdDown, renderScreen } from '../../app/testing';
+import { fakeSync, holdDown, renderScreen } from '../../app/testing';
 import type { Harness, HarnessOptions } from '../../app/testing';
-import { noFiles } from '../../../core/sync-testing';
 import { ZONE, DAY, at, NOW, task, block, open, dialog, taskPopup, dinner, weekSheet } from './today-testing';
 
 afterEach(cleanup);
@@ -42,11 +40,11 @@ describe('a conflict with the calendar', () => {
     expect(screen.getByText('Quiz night')).toBeVisible();
   });
 
-  it('Edit opens this week ready to change', async () => {
+  it("Edit opens planning on Schedule, to change this week's plan", async () => {
     const t = await open(day);
     await userEvent.click(await screen.findByRole('button', { name: 'Shift rest of today' }));
     await userEvent.click(within(screen.getByRole('region', { name: 'Shift rest of today' })).getByRole('button', { name: 'Edit' }));
-    expect(t.nav().route).toMatchObject({ area: 'week', params: { edit: 'this' } });
+    expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-02', step: 'schedule' } });
   });
 
   it('on phone is a warning with the same repair', async () => {
@@ -132,7 +130,7 @@ describe('work that needs a new time waits in To schedule', () => {
 
   it('is a card on Today saying why, with no Needs a new time alert', async () => {
     await open(missed(at('09:00')));
-    expect(await card()).toHaveAccessibleName('Rake the leaves, Project, 1h, Not done Nov 1, to schedule');
+    expect(await card()).toHaveAccessibleName('Rake the leaves, 1h, Not done Nov 1, Project, to schedule');
     expect(within(await lane()).getByText('1h · Not done Nov 1')).toBeVisible();
     expect(screen.queryByText('Needs a new time')).toBeNull();
     expect(screen.queryByText("1 task that didn't get done.")).toBeNull();
@@ -172,6 +170,16 @@ describe('work that needs a new time waits in To schedule', () => {
     expect(within(times).getAllByRole('button')[0]).toHaveTextContent(/^(Mon|Tue|Wed|Thu) /);
   });
 
+  it('offers no time on a day Shift days kept free', async () => {
+    await open(async (w) => {
+      await missed(at('09:00'))(w);
+      await w.create('week_plan', { week_start: DAY, kept_free_days: ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'] }, weekPlanId(DAY));
+    });
+    const times = within(await opened()).getByRole('group', { name: 'Suggested times for Rake the leaves' });
+    expect(within(times).getAllByRole('button')[0]).toHaveTextContent(/^Fri /);
+    for (const b of within(times).getAllByRole('button')) expect(b).not.toHaveTextContent(/^(Mon|Tue|Wed|Thu) /);
+  });
+
   it("when nothing fits this week, offers next week's first open time", async () => {
     // Sunday at 9:30pm: the day closes at 10pm, too soon for an hour.
     await open(missed(at('09:00')), { now: at('21:30', '2026-11-08') });
@@ -180,9 +188,21 @@ describe('work that needs a new time waits in To schedule', () => {
     expect(within(times).getByRole('button')).toHaveTextContent(/^Mon Nov 9 \S+ to /);
   });
 
+  it("when nothing fits this week, next week's time isn't on a day Shift days kept free there", async () => {
+    await open(
+      async (w) => {
+        await missed(at('09:00'))(w);
+        await w.create('week_plan', { week_start: '2026-11-09', kept_free_days: ['2026-11-09'] }, weekPlanId('2026-11-09'));
+      },
+      { now: at('21:30', '2026-11-08') },
+    );
+    const times = within(await opened()).getByRole('group', { name: 'Suggested times for Rake the leaves' });
+    expect(within(times).getByRole('button')).toHaveTextContent(/^Tue Nov 10 \S+ to /);
+  });
+
   it('asks Still want this? about work passed over at the last planning: Keep, then times; Drop, each with Undo', async () => {
     const t = await open(missed(at('10:00', '2026-11-01')));
-    expect(await card()).toHaveAccessibleName('Rake the leaves, Project, 1h, Still want this?, to schedule');
+    expect(await card()).toHaveAccessibleName('Rake the leaves, 1h, Still want this?, Project, to schedule');
     const panel = await opened();
     expect(within(panel).getByText('Still want this?')).toBeVisible();
     // Asked once: the line above it says why.
@@ -299,6 +319,17 @@ describe('when the week is not planned', () => {
     expect((await listRecords(t.db, 'time_block'))[0]).toMatchObject({ task_id: 't2', start: NOW, started_at: NOW });
   });
 
+  it('leaves a one off set to Later out of Next up', async () => {
+    await unplanned(async (w) => {
+      await work(w);
+      await w.set('task', 't2', { later_on: '2026-10-20', later_until: null });
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
+    const next = await screen.findByRole('region', { name: 'Next up' });
+    expect(within(next).getByText('Write the report')).toBeVisible();
+    expect(within(next).queryByText('Paint the fence')).toBeNull();
+  });
+
   it("Next up's task names open the task's popup", async () => {
     await unplanned(work);
     await userEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
@@ -344,26 +375,6 @@ describe('when the week is not planned', () => {
 });
 
 describe('Google Calendar', () => {
-  const fakeSync = () =>
-    ({
-      signIn: vi.fn(async () => undefined),
-      signOut: vi.fn(async () => undefined),
-      syncNow: vi.fn(async () => undefined),
-      settled: vi.fn(async () => undefined),
-      syncing: () => false,
-      onSyncing: () => () => {},
-      connectCalendar: vi.fn(async () => undefined),
-      refreshCalendar: vi.fn(async () => undefined),
-      disconnectCalendar: vi.fn(async () => undefined),
-      stop: vi.fn(),
-      email: vi.fn(async () => null),
-      eraseAndSignIn: vi.fn(async () => undefined),
-      signedInAt: vi.fn(async (): Promise<number | null> => null),
-      exportData: vi.fn(async () => 'https://files.example.test/export.zip'),
-      deletionTarget: vi.fn(async () => ({ sameAccount: true, email: 'reader@example.com' as string | null })),
-      deleteAccount: vi.fn(async (): Promise<'deleted' | 'sign_in_again' | 'wrong_account'> => 'deleted'),
-      files: noFiles(),
-    }) satisfies AppSync;
   const signIn = (t: Harness) =>
     act(async () => {
       await setMeta(t.db, META.lastSyncAt, NOW);
@@ -438,10 +449,10 @@ describe('To schedule on Today', () => {
     expect(within(await screen.findByRole('region', { name: 'For today' })).getByRole('checkbox', { name: 'Call the bank done' })).toBeVisible();
     // Right above the timeline.
     expect(lane.nextElementSibling?.querySelector('.day, .daywrap')).not.toBeNull();
-    await userEvent.click(within(lane).getByRole('button', { name: /^Write the report, Project, 2h/ }));
+    await userEvent.click(within(lane).getByRole('button', { name: /^Write the report, 2h, Project/ }));
     await userEvent.click(within(screen.getByRole('group', { name: 'Suggested times for Write the report' })).getAllByRole('button')[0]!);
     await waitFor(async () => expect(await live(t, 't1')).toHaveLength(1));
-    await waitFor(() => expect(within(lane).queryByRole('button', { name: /^Write the report, Project/ })).toBeNull());
+    await waitFor(() => expect(within(lane).queryByRole('button', { name: /^Write the report, .*, Project/ })).toBeNull());
   });
 
   it('shows a set-day practice only on its days, and a count on days without one of its sessions', async () => {
@@ -453,7 +464,7 @@ describe('To schedule on Today', () => {
     cleanup();
     await open(days, { now: '2026-11-03T12:00:00Z' });
     const tuesday = await screen.findByRole('region', { name: 'To schedule' });
-    expect(within(tuesday).getByRole('button', { name: 'Morning run, Practice, 30 minutes on Tuesday around 7:30 AM, to schedule' })).toBeVisible();
+    expect(within(tuesday).getByRole('button', { name: 'Morning run, 30m, usually 7:30am, Practice on Tuesday, to schedule' })).toBeVisible();
     cleanup();
     const count = async (w: Writer) => {
       await w.create('practice', { title: 'Climbing', target_min: 120, per: 'week', sessions: 2, preferred_times: [18 * 60], state: 'active' }, 'climb');
@@ -463,7 +474,7 @@ describe('To schedule on Today', () => {
     expect(within(await screen.findByRole('region', { name: 'To schedule' })).queryByRole('button', { name: /^Climbing/ })).toBeNull();
     cleanup();
     await open(count, { now: '2026-11-03T20:00:00Z' });
-    expect(within(await screen.findByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Climbing, Practice, 1 more this week, 1h each, to schedule' })).toBeVisible();
+    expect(within(await screen.findByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Climbing, 1 more this week, 1h each, Practice, to schedule' })).toBeVisible();
   });
 
   it.each(['desktop', 'phone'] as const)("on %s, a practice's suggested times have no numbers, and Choose a time opens its week to place its session by hand", async (layout) => {
@@ -471,8 +482,8 @@ describe('To schedule on Today', () => {
     // Tuesday at 6am, before its 7:30 run.
     const t = await open(run, { layout, now: '2026-11-03T12:00:00Z' });
     // On phone, To schedule is in the sheet behind the strip footer's count, the week's: Tuesday's run and Friday's.
-    if (layout === 'phone') await weekSheet('2 to schedule this week');
-    await userEvent.click(await screen.findByRole('button', { name: 'Morning run, Practice, 30 minutes on Tuesday around 7:30 AM, to schedule' }));
+    if (layout === 'phone') await weekSheet('This week: 2 to schedule');
+    await userEvent.click(await screen.findByRole('button', { name: 'Morning run, 30m, usually 7:30am, Practice on Tuesday, to schedule' }));
     const panel = layout === 'phone' ? await dialog('Morning run') : screen.getByRole('group', { name: 'Morning run' });
     const times = within(within(panel).getByRole('group', { name: 'Suggested times for Morning run' })).getAllByRole('button');
     expect(times[0]).toHaveTextContent(/^Tue 7:30am to 8am$/);
@@ -484,7 +495,7 @@ describe('To schedule on Today', () => {
 
   it('a card dragged onto the day is placed where it is let go', async () => {
     const t = await open(picks);
-    const card = await screen.findByRole('button', { name: /^Write the report, Project/ });
+    const card = await screen.findByRole('button', { name: /^Write the report, .*, Project/ });
     const day = document.querySelector('[data-drop-date="2026-11-02"]')!;
     // The day from 7am to 10pm drawn 450px tall, 30px an hour, so y 330 is 6pm.
     vi.spyOn(day, 'getBoundingClientRect').mockReturnValue({ width: 300, height: 450, top: 0, left: 0, right: 300, bottom: 450, x: 0, y: 0, toJSON: () => ({}) });
@@ -500,7 +511,7 @@ describe('To schedule on Today', () => {
     try {
       const t = await open(picks, { layout: 'phone' });
       const sheet = await weekSheet();
-      const card = within(sheet).getByRole('button', { name: /^Write the report, Project/ });
+      const card = within(sheet).getByRole('button', { name: /^Write the report, .*, Project/ });
       // The phone's day is drawn from 7am, so the 450px it's drawn runs from 7am to 10pm, and y 330 is 6pm.
       const day = document.querySelector('[data-drop-date="2026-11-02"]')!;
       vi.spyOn(day, 'getBoundingClientRect').mockReturnValue({ width: 300, height: 450, top: 0, left: 0, right: 300, bottom: 450, x: 0, y: 0, toJSON: () => ({}) });

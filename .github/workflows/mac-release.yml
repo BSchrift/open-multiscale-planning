@@ -71,7 +71,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 25
+          node-version: 26
       # From the lockfile, running no package's install script. Not cached: nothing another workflow wrote goes in.
       - run: ../scripts/retry.sh "the frontend's packages" npm ci --ignore-scripts --no-audit --no-fund
         working-directory: frontend
@@ -231,7 +231,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 25
+          node-version: 26
       - run: ../scripts/retry.sh "the frontend's packages" npm ci --ignore-scripts --no-audit --no-fund
         working-directory: frontend
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { localToInstant } from '../../../core/dates';
+import { instantAt } from '../../../core/time-testing';
 import { getRecord, outcomeId, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { AREAS } from '../../app/registry';
@@ -22,10 +22,7 @@ afterEach(() => {
 const ZONE = 'America/Chicago';
 const MON = '2026-11-02';
 const WED = '2026-11-04';
-const at = (time: string, date = MON) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + (m ?? 0), ZONE);
-};
+const at = (time: string, date = MON) => instantAt(date, time, ZONE);
 const NOW = at('14:00');
 
 async function piano(w: Writer) {
@@ -111,23 +108,15 @@ describe("a practice's popup", () => {
     expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
   });
 
-  it('opens the same from Week on desktop, and while editing too', async () => {
+  it('opens the same from Week on desktop', async () => {
     await open('week', async (w) => {
       await piano(w);
       await session(w, 'bw', '07:00', '07:30', WED);
     });
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, Wed Nov 4, 7am to 7:30am/ }));
-    let popup = await popupOf('Piano practice');
+    const popup = await popupOf('Piano practice');
     expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
     expect(buttonsIn(sectionOf(popup))).toEqual(['Move…', 'Remove from calendar', 'Change its set times']);
-    await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
-    await userEvent.click(screen.getByRole('button', { name: "Edit this week's plan" }));
-    screen.getByRole('group', { name: /^Piano practice/ }).focus();
-    await userEvent.keyboard('{Enter}');
-    popup = await popupOf('Piano practice');
-    expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
   });
 
   it("opens the same from another day on phone's Today, where the block's section has its length", async () => {
@@ -180,7 +169,7 @@ describe("a practice's popup", () => {
 
   it('opens from its name in To schedule with no block, where its actions are Pause practice, with Undo', async () => {
     const t = await open('today', piano);
-    await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, Practice, .*to schedule$/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, .*, Practice.*, to schedule$/ }));
     await userEvent.click(within(screen.getByRole('group', { name: 'Piano practice' })).getByRole('button', { name: 'Piano practice' }));
     const popup = await popupOf('Piano practice');
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
@@ -275,7 +264,7 @@ describe("a practice's popup", () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, 4pm to 4:30pm/ }));
     await userEvent.click(within(await popupOf('Piano practice')).getByRole('button', { name: 'Drop practice' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Piano practice' })).toBeNull());
-    await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, 1:45pm to 2:30pm/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Now, Piano practice, 1:45pm to 2:30pm/ }));
     const popup = await popupOf('Piano practice');
     expect(within(popup).getByText('Piano practice was dropped. No sessions are planned, and its history stays.')).toBeVisible();
     expect(within(popup).queryByRole('button', { name: 'Drop practice' })).toBeNull();

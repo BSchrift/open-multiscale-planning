@@ -1,5 +1,6 @@
-// Everything one environment runs on AWS. Cost is meant to stay under $1 a month with no one using it, so secrets are SSM
-// SecureString parameters under the AWS-managed key rather than Secrets Manager. The one customer-managed key is for
+// Everything one environment runs on AWS. Cost is meant to stay under $1 a month with no one using it, apart from the
+// API's edge on a domain, about $8 (lib/edge.ts), so secrets are SSM SecureString parameters under the AWS-managed key
+// rather than Secrets Manager. The one customer-managed key is for
 // people's Google tokens, which KMS encrypts for each person: an AWS-managed key can't be called directly.
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -35,14 +36,16 @@ import { LambdaInvoke } from 'aws-cdk-lib/aws-scheduler-targets';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { Queue, QueueEncryption } from 'aws-cdk-lib/aws-sqs';
 import { EmailSubscription } from 'aws-cdk-lib/aws-sns-subscriptions';
-import { Provider } from 'aws-cdk-lib/custom-resources';
+import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId, Provider } from 'aws-cdk-lib/custom-resources';
 import { loadRetention } from '../../config/retention.ts';
 import { secondUser } from './config.ts';
 import type { Config, ControlConfig, EnvName } from './config.ts';
 import { DELEGATION_ROLE_NAME } from './control-stack.ts';
+import { ApiEdge } from './edge.ts';
+import { securityHeaders } from './headers.ts';
 import { PagingLink } from './paging-link.ts';
 import { PERF_NAMESPACE, perfDashboard, serverWidgets } from './perf-dashboard.ts';
-import { PIPELINE_ROLE_NAME, RELEASE_ROLE_NAME } from './pipeline-stack.ts';
+import { PIPELINE_ROLE_NAME, PUBLISH_ROLE_NAME, PUBLISHER_ROLE_NAME, RELEASE_ROLE_NAME } from './pipeline-stack.ts';
 
 export interface MultiscaleStackProps {
   envName: EnvName;
@@ -134,7 +137,7 @@ export class MultiscaleStack extends Stack {
     if (secondUser(config)) {
       const parameter = `${ssmPrefix}/second-test-user-password`;
       const testUserFunction = new LambdaFunction(this, 'TestUserFunction', {
-        runtime: Runtime.NODEJS_24_X,
+        runtime: Runtime.NODEJS_26_X,
         architecture: Architecture.ARM_64,
         code: Code.fromAsset(join(import.meta.dirname, '../test-user')),
         handler: 'index.handler',
@@ -193,6 +196,15 @@ export class MultiscaleStack extends Stack {
       indexName: 'by_seq',
       sortKey: { name: 'seq', type: AttributeType.NUMBER },
       projectionType: ProjectionType.ALL,
+    });
+    // The calendar worker's window: the blocks that end after it starts, from the block_end the store gives each time
+    // block (internal/sync). Keys only, so each block adds a few bytes and a write; the worker reads the blocks it finds
+    // from the table, strongly consistent. Global, as a table takes a local index only when it is made.
+    table.addGlobalSecondaryIndex({
+      indexName: 'by_block_end',
+      partitionKey: { name: 'pk', type: AttributeType.STRING },
+      sortKey: { name: 'block_end', type: AttributeType.NUMBER },
+      projectionType: ProjectionType.KEYS_ONLY,
     });
 
     // People's Google connections: each one's refresh token, encrypted by this key under a context naming them, in the
@@ -255,6 +267,9 @@ export class MultiscaleStack extends Stack {
         allowHeaders: ['authorization', 'content-type', 'x-multiscale-build', 'x-multiscale-device'],
         maxAge: Duration.days(1),
       },
+      // With a zone, requests come only through CloudFront on api.<zone> (ApiEdge, below), so the gateway's own address
+      // goes, and with it the plainest way round the edge.
+      ...(config.dns?.zone ? { disableExecuteApiEndpoint: true } : {}),
     });
     // On the environment's own zone when it has one, so Google's redirect and the apps' address outlive the API's id.
     const apiHost = config.dns?.zone ? `api.${config.dns.zone}` : undefined;
@@ -335,6 +350,8 @@ export class MultiscaleStack extends Stack {
       USER_POOL_CLIENT_IDS: [appClient.userPoolClientId, testClient.userPoolClientId].join(','),
       // The integration suite's users, which no request deletes.
       ...(protectedEmails.length ? { PROTECTED_EMAILS: protectedEmails.join(',') } : {}),
+      // Where a Google consent goes back to, for the app to finish it signed in: the addresses sign-in returns to.
+      APP_RETURN_URLS: signInCallbackUrls.join(','),
       ...google,
     }, undefined, apiMemoryMb);
     const apiAlias = live(apiFunction);
@@ -342,6 +359,7 @@ export class MultiscaleStack extends Stack {
     const integration = new HttpLambdaIntegration('ApiIntegration', apiAlias);
     httpApi.addRoutes({ path: '/sync', methods: [HttpMethod.POST], integration });
     httpApi.addRoutes({ path: '/calendar/connect', methods: [HttpMethod.POST], integration });
+    httpApi.addRoutes({ path: '/calendar/finish', methods: [HttpMethod.POST], integration });
     httpApi.addRoutes({ path: '/calendar/refresh', methods: [HttpMethod.POST], integration });
     httpApi.addRoutes({ path: '/calendar/disconnect', methods: [HttpMethod.POST], integration });
     // OpenTelemetry events from the app, in OTLP/HTTP JSON at OTLP's own path.
@@ -354,7 +372,7 @@ export class MultiscaleStack extends Stack {
     // Export my data, and Delete my account and data.
     httpApi.addRoutes({ path: '/account/export', methods: [HttpMethod.GET, HttpMethod.POST], integration });
     httpApi.addRoutes({ path: '/account/delete', methods: [HttpMethod.POST], integration });
-    // Its signed state proves who it is for: Google's redirect can't carry a token.
+    // Google's redirect can't carry a token, so it only sends the browser back to the app, which finishes signed in.
     httpApi.addRoutes({ path: '/calendar/callback', methods: [HttpMethod.GET], integration, authorizer: new HttpNoneAuthorizer() });
     // Google's push notifications, when a watched calendar changes. Google can't send a token of ours, so the API checks
     // each against the channel the worker stored (internal/gcal/push.go), and turns a forgery away before reading
@@ -362,8 +380,9 @@ export class MultiscaleStack extends Stack {
     // Refresh, or the resync in docs/releasing.md makes up. So its throttle is no lower than the other routes': a flood
     // of forgeries costs no read, and the lower the limit, the less it takes to crowd Google out. Per-route metrics,
     // for its alarms.
-    // shortcut: 50 a second is about 400,000 people's notifications at 10 changes a day each; raise it with them, and
-    // put a per-address limit in front (WAF, through CloudFront) once the stack has one.
+    // With a zone, the edge's limit per address for requests without a token comes first (ApiEdge).
+    // shortcut: 50 a second is about 400,000 people's notifications at 10 changes a day each; raise it, and the edge's
+    // limit per address, which Google's few senders share, with them.
     const notifyRoutes = httpApi.addRoutes({ path: '/calendar/notify', methods: [HttpMethod.POST], integration, authorizer: new HttpNoneAuthorizer() });
     // The stage's settings name the route, which CloudFormation refuses before the route exists.
     stage.node.addDependency(...notifyRoutes);
@@ -380,7 +399,7 @@ export class MultiscaleStack extends Stack {
 
     const dataAccess = new PolicyStatement({
       actions: ['dynamodb:BatchGetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem'],
-      resources: [table.tableArn, `${table.tableArn}/index/by_seq`],
+      resources: [table.tableArn, `${table.tableArn}/index/by_seq`, `${table.tableArn}/index/by_block_end`],
     });
     // Only the Google secrets: the test users' passwords sit beside them, for the integration suite alone. The worker
     // never starts a consent, so it doesn't get the key that signs them. The legacy connection is read and deleted only
@@ -521,14 +540,33 @@ export class MultiscaleStack extends Stack {
     // Raising a mark is an UpdateItem. Cleanup also reads the table and removes what has expired. With attachments, a
     // removed attachment's file goes too: it reads the file# item, then deletes it and takes its bytes off meta#storage
     // in one transaction.
+    // The expiry backfill reads the whole table too, once (below).
     retentionFunction.addToRolePolicy(new PolicyStatement({
       actions: [...new Set([
         'dynamodb:UpdateItem',
-        ...(retention.cleanup ? ['dynamodb:Scan', 'dynamodb:DeleteItem'] : []),
+        'dynamodb:Scan',
+        ...(retention.cleanup ? ['dynamodb:DeleteItem'] : []),
         ...(config.files ? ['dynamodb:GetItem', 'dynamodb:DeleteItem'] : []),
       ])],
       resources: [table.tableArn],
     }));
+    // A record deleted before retention shipped has no TTL attribute, so nothing would ever remove it. The deploy that
+    // creates this resource runs the backfill that gives it one (internal/sync/backfill.go), once per environment: a
+    // later deploy leaves the resource as it is, and so runs nothing. On the function itself, its newest version, not the
+    // alias a canary is still moving. Asynchronous, so the deploy doesn't wait on a scan of the whole table; a failure
+    // shows as the function's errors, and Lambda tries twice more. The backfill is idempotent, so to run it again, bump
+    // the id.
+    new AwsCustomResource(this, 'ExpiryBackfill', {
+      onCreate: {
+        service: 'Lambda',
+        action: 'invoke',
+        parameters: { FunctionName: retentionFunction.functionName, InvocationType: 'Event', Payload: JSON.stringify({ backfill: 'expiry' }) },
+        physicalResourceId: PhysicalResourceId.of('expiry-backfill-1'),
+      },
+      policy: AwsCustomResourcePolicy.fromStatements([new PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [retentionFunction.functionArn] })]),
+      logGroup: functionLogs('ExpiryBackfillLogs'),
+      installLatestAwsSdk: false,
+    });
     if (retention.cleanup) {
       const { days, hours, minutes } = retention.cleanup;
       new Schedule(this, 'CleanupSchedule', {
@@ -617,6 +655,8 @@ export class MultiscaleStack extends Stack {
       return alarm;
     };
 
+    const fns = { api: apiFunction, calendar: calendarFunction, retention: retentionFunction };
+    const sum = (prefix: string) => Object.keys(fns).map((id) => `FILL(${prefix}${id}, 0)`).join(' + ');
     const settings = forEnv(envName).stack;
     const throttleAlarm = anyFailure('DynamoThrottles', "DynamoDB throttled the API's requests", dynamoThrottles);
     // These also roll a new backend version back while it takes traffic. They watch both versions together. Throttles
@@ -625,7 +665,18 @@ export class MultiscaleStack extends Stack {
       anyFailure('Api5xxRate', 'At least 10% of API requests failed with a 5xx', apiErrorRate, 10),
       // Over two periods, since with one user a single slow push is the whole p99.
       anyFailure('ApiLatency', 'API p99 latency was 10 seconds or more for 10 minutes', httpApi.metricLatency({ statistic: 'p99', period: fiveMinutes }), 10_000, 2),
-      anyFailure('LambdaErrors', 'A Lambda crashed or timed out', lambdaErrors),
+      // At least 3 crashes or timeouts of these functions that are also at least 1% of their invocations, in 5 minutes,
+      // so one heavy account's timeout, or one passing SQS or DynamoDB error, rolls nothing back as traffic grows. A new
+      // version failing on its whole share is well over 1%. It also pages (config/env/prod.yaml).
+      anyFailure('LambdaErrorRate', 'At least 3 Lambda crashes or timeouts that were also 1% of invocations, in 5 minutes', new MathExpression({
+        label: 'Lambda errors over the floor and rate',
+        expression: 'IF(errors >= 3 AND 100 * errors / invocations >= 1, 1, 0)',
+        usingMetrics: {
+          errors: new MathExpression({ expression: sum('e'), usingMetrics: Object.fromEntries(Object.entries(fns).map(([id, fn]) => [`e${id}`, fn.metricErrors({ period: fiveMinutes })])), period: fiveMinutes }),
+          invocations: new MathExpression({ expression: sum('i'), usingMetrics: Object.fromEntries(Object.entries(fns).map(([id, fn]) => [`i${id}`, fn.metricInvocations({ period: fiveMinutes })])), period: fiveMinutes }),
+        },
+        period: fiveMinutes,
+      })),
       ...(settings.throttleReleaseAlarm ? [throttleAlarm] : []),
       // While there are fewer than 10 runs in five minutes, any failed run, so a deployment with a few people still rolls
       // back a broken worker. Beyond that, at least three that are also at least 2% of them all: one person's lasting
@@ -646,20 +697,6 @@ export class MultiscaleStack extends Stack {
         namespace: 'AWS/Lambda', metricName: 'Errors', dimensionsMap: { FunctionName: canaryName }, statistic: 'Sum', period: fiveMinutes,
       })),
     ];
-    // What pages for Lambda errors (config/env/prod.yaml), rather than the count above: at least 3 errors that are also
-    // at least 1% of the functions' invocations, in 5 minutes. One heavy account's timeout, or one passing SQS or DynamoDB
-    // error, still emails and can roll a canary back through LambdaErrors, but wakes no one.
-    const fns = { api: apiFunction, calendar: calendarFunction, retention: retentionFunction };
-    const sum = (prefix: string) => Object.keys(fns).map((id) => `FILL(${prefix}${id}, 0)`).join(' + ');
-    anyFailure('LambdaErrorRate', 'At least 3 Lambda crashes or timeouts that were also 1% of invocations, in 5 minutes', new MathExpression({
-      label: 'Lambda errors over the floor and rate',
-      expression: 'IF(errors >= 3 AND 100 * errors / invocations >= 1, 1, 0)',
-      usingMetrics: {
-        errors: new MathExpression({ expression: sum('e'), usingMetrics: Object.fromEntries(Object.entries(fns).map(([id, fn]) => [`e${id}`, fn.metricErrors({ period: fiveMinutes })])), period: fiveMinutes }),
-        invocations: new MathExpression({ expression: sum('i'), usingMetrics: Object.fromEntries(Object.entries(fns).map(([id, fn]) => [`i${id}`, fn.metricInvocations({ period: fiveMinutes })])), period: fiveMinutes }),
-      },
-      period: fiveMinutes,
-    }));
     // On a message arriving, not on one being there, which it is for 14 days.
     anyFailure('CalendarDeadLetterAlarm', "A person's calendar run failed three times without recording why", new MathExpression({
       label: 'Dead letters arrived',
@@ -711,6 +748,17 @@ export class MultiscaleStack extends Stack {
     // The webhook itself never answers a 4xx, so any is the gateway's throttle: a flood crowding Google out, and since
     // Google doesn't retry a 429, notifications lost. A resync makes them up once it stops (docs/releasing.md).
     anyFailure('CalendarNotifyThrottled', 'The gateway turned away push notifications in the last 5 minutes', notifyRoute('4xx'));
+    // The API never answers 429 on /sync, so each is the stage's throttle turning someone's sync away, which the app
+    // shows only as a failed sync. From the access log: the route's own 4xx would count expired sign-ins too. Not a
+    // release alarm: it's traffic, or one client's flood, outgrowing the throttle, not a release's doing.
+    new MetricFilter(this, 'ThrottledSyncsFilter', {
+      logGroup: accessLogs,
+      filterPattern: FilterPattern.all(FilterPattern.stringValue('$.route', '=', 'POST /sync'), FilterPattern.stringValue('$.status', '=', '429')),
+      metricNamespace: namespace,
+      metricName: 'ThrottledSyncs',
+      metricValue: '1',
+    });
+    anyFailure('ThrottledSyncs', "The gateway's throttle turned away syncs in the last 5 minutes. See docs/releasing.md.", custom('ThrottledSyncs'));
     // The worker emits CalendarEventsChanged once per successful run, including runs that change nothing, so the
     // sample count is the number of successes. With push on, a person's half-hourly run that asks Google nothing still
     // counts, so this needs no longer period for them.
@@ -812,7 +860,7 @@ export class MultiscaleStack extends Stack {
     // What the apps report through POST /v1/logs, read with Logs Insights from the API's client_event lines.
     const appEvents = (title: string, view: LogQueryVisualizationType, ...queryLines: string[]) =>
       new LogQueryWidget({ title, width, height: 6, view, logGroupNames: [apiLogs.logGroupName], queryLines: ['filter msg = "client_event"', ...queryLines] });
-    new Dashboard(this, 'Dashboard', {
+    const dashboard = new Dashboard(this, 'Dashboard', {
       dashboardName: id,
       widgets: [
         [
@@ -937,8 +985,9 @@ export class MultiscaleStack extends Stack {
     if (settings.performanceDashboard) perfDashboard(this, `${id}-performance`, accessLogs, [apiLogs, calendarLogs, retentionLogs, canaryLogs]);
 
     // Budgets cover the whole account, so with both environments in one account either one's alert means the total.
+    // Above the API's edge, about $8 a month on its own, so the alert still means something has grown.
     new CfnBudget(this, 'Budget', {
-      budget: { budgetName: id, budgetType: 'COST', timeUnit: 'MONTHLY', budgetLimit: { amount: 5, unit: 'USD' } },
+      budget: { budgetName: id, budgetType: 'COST', timeUnit: 'MONTHLY', budgetLimit: { amount: 15, unit: 'USD' } },
       notificationsWithSubscribers: [{
         notification: { notificationType: 'ACTUAL', comparisonOperator: 'GREATER_THAN', threshold: 100, thresholdType: 'PERCENTAGE' },
         subscribers: [{ subscriptionType: 'EMAIL', address: config.alarmEmail }],
@@ -987,6 +1036,7 @@ export class MultiscaleStack extends Stack {
     let filesUrl: string | undefined;
 
     let releaseBucket: Bucket | undefined;
+    let apiOrigin: string | undefined;
     let zone: PublicHostedZone | undefined;
     let delegation: CrossAccountZoneDelegationRecord | undefined;
 
@@ -1009,13 +1059,39 @@ export class MultiscaleStack extends Stack {
       certificate.node.addDependency(delegation);
       const apiDomain = new DomainName(this, 'ApiDomain', { domainName: apiHost!, certificate });
       new ApiMapping(this, 'ApiMapping', { api: httpApi, domainName: apiDomain, stage });
-      new ARecord(this, 'ApiRecord', {
+      // api.<zone> points at CloudFront (ApiEdge), which sends each request to the gateway on a name of its own,
+      // api-origin.<zone>, with a header from SSM. The API refuses any request the gateway hands it without that header
+      // (cmd/api), so nothing reaches it round the edge, by either name. The gateway's domain for api.<zone> stays, so its
+      // certificate and the validation record CloudFront's certificate for the same name renews by stay as they are.
+      const originHost = `api-origin.${config.dns.zone}`;
+      const originCertificate = new Certificate(this, 'ApiOriginCertificate', { domainName: originHost, validation: CertificateValidation.fromDns(zone) });
+      originCertificate.node.addDependency(delegation);
+      const originDomain = new DomainName(this, 'ApiOriginDomain', { domainName: originHost, certificate: originCertificate });
+      new ApiMapping(this, 'ApiOriginMapping', { api: httpApi, domainName: originDomain, stage });
+      const originRecord = new ARecord(this, 'ApiOriginRecord', {
         zone,
-        recordName: apiHost,
-        target: RecordTarget.fromAlias(new ApiGatewayv2DomainProperties(apiDomain.regionalDomainName, apiDomain.regionalHostedZoneId)),
+        recordName: originHost,
+        target: RecordTarget.fromAlias(new ApiGatewayv2DomainProperties(originDomain.regionalDomainName, originDomain.regionalHostedZoneId)),
       });
+      const originSecretParameter = `${ssmPrefix}/origin-verify`;
+      const edge = new ApiEdge(this, 'ApiEdge', { hostname: apiHost!, zone, delegation, originHost, originSecretParameter, alarmEmail: config.alarmEmail });
+      // CloudFront sends nothing until its origin's name resolves. Not until its mapping too: the mapping waits for the
+      // stage, which waits for the API's alias, which waits for api.<zone> to move (below), a loop CloudFormation refuses.
+      // In an update the mapping is made as the domain is, minutes before CloudFront has deployed.
+      edge.distribution.node.addDependency(originRecord);
+      // The version that refuses direct requests waits for api.<zone> to move, so no request already on its way straight
+      // to the gateway is turned away.
+      const apiRecord = new ARecord(this, 'ApiRecord', { zone, recordName: apiHost, target: RecordTarget.fromAlias(new CloudFrontTarget(edge.distribution)) });
+      apiFunction.addEnvironment('ORIGIN_VERIFY_PARAM', originSecretParameter);
+      apiFunction.addToRolePolicy(new PolicyStatement({
+        actions: ['ssm:GetParameter'],
+        resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: originSecretParameter.slice(1) })],
+      }));
+      apiFunction.node.addDependency(apiRecord);
+      apiOrigin = originHost;
+      dashboard.addWidgets(new GraphWidget({ title: 'Edge blocks (us-east-1)', width, left: edge.blocked }));
 
-      // Releases, built and signed on a Mac by scripts/release.sh: the Mac app's disk image on downloads.<zone>, the feed
+      // Releases, as the release pipeline publishes them: the Mac app's disk image on downloads.<zone>, the feed
       // the apps update from on release.<zone>, and the web app on the zone itself. One private bucket, a folder per host.
       // The apps fetch the feed from their own origins: app:// on the Mac, capacitor:// on iPhone. S3 answers CORS and
       // Origin is in the release host's cache key, so every cached copy suits the request it's served to. CloudFront's
@@ -1039,6 +1115,7 @@ export class MultiscaleStack extends Stack {
           viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
           responseHeadersPolicy: new ResponseHeadersPolicy(this, 'WebHeaders', {
             securityHeadersBehavior: {
+              ...securityHeaders,
               contentSecurityPolicy: {
                 contentSecurityPolicy: [
                   "default-src 'none'",
@@ -1086,11 +1163,14 @@ export class MultiscaleStack extends Stack {
         region: 'us-east-1',
       });
       releaseCertificate.node.addDependency(delegation);
+      // No CORS here: S3 answers it.
+      const releaseHeaders = new ResponseHeadersPolicy(this, 'ReleaseHeaders', { securityHeadersBehavior: securityHeaders });
       for (const [id, host, folder] of [['Downloads', downloadsHost!, 'downloads'], ['Release', releaseHost!, 'release']] as const) {
         const distribution = new Distribution(this, `${id}Distribution`, {
           defaultBehavior: {
             origin: S3BucketOrigin.withOriginAccessControl(releaseBucket, { originPath: `/${folder}` }),
             viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+            responseHeadersPolicy: releaseHeaders,
             ...(folder === 'release' ? { cachePolicy: byOrigin } : {}),
           },
           domainNames: [host],
@@ -1118,7 +1198,7 @@ export class MultiscaleStack extends Stack {
           // runs no script. The API also uploads anything but a JPEG or PNG as an attachment to save.
           responseHeadersPolicy: new ResponseHeadersPolicy(this, 'FilesHeaders', {
             securityHeadersBehavior: {
-              contentTypeOptions: { override: true },
+              ...securityHeaders,
               contentSecurityPolicy: { contentSecurityPolicy: "default-src 'none'; sandbox", override: true },
             },
           }),
@@ -1180,20 +1260,21 @@ export class MultiscaleStack extends Stack {
       alarmAction,
     }) : undefined;
 
-    // What the release pipeline (lib/pipeline-stack.ts) signs in as to test this environment and publish to it: the
-    // deployed suites' reads, and the release bucket. It deploys through CDK's bootstrap roles instead.
+    // What the release pipeline (lib/pipeline-stack.ts) signs in as to test this environment: the deployed suites' reads,
+    // and the release bucket's, to see what each surface serves. The steps that sign in as it install and run npm
+    // packages, so it writes nothing. Only the publishing step, which runs none, writes the release bucket, as the publish
+    // role below. The pipeline deploys through CDK's bootstrap roles instead.
+    // By account and name rather than by the role itself, which IAM would need to exist before this.
+    const pipelineRole = (name: string) => new AccountPrincipal(pipelineAccount).withConditions({
+      ArnEquals: { 'aws:PrincipalArn': `arn:${this.partition}:iam::${pipelineAccount}:role/${name}` },
+    });
     if (pipelineAccount && releaseBucket) {
-      const release = new Role(this, 'ReleaseRole', {
-        roleName: RELEASE_ROLE_NAME,
-        // By account and name rather than by the role itself, which IAM would need to exist before this.
-        assumedBy: new AccountPrincipal(pipelineAccount).withConditions({
-          ArnEquals: { 'aws:PrincipalArn': `arn:${this.partition}:iam::${pipelineAccount}:role/${PIPELINE_ROLE_NAME}` },
-        }),
-      });
-      // The test users' passwords, beside the Google secrets the Lambdas read.
+      const release = new Role(this, 'ReleaseRole', { roleName: RELEASE_ROLE_NAME, assumedBy: pipelineRole(PIPELINE_ROLE_NAME) });
+      // The suites' users' passwords by name, beside the Google secrets the Lambdas read: not every password under the
+      // environment's path, which holds the App Store reviewer's too.
       release.addToPolicy(new PolicyStatement({
         actions: ['ssm:GetParameter'],
-        resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `multiscale/${envName}/*-user-password` })],
+        resources: ['test', 'second-test', 'history'].map((user) => this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `multiscale/${envName}/${user}-user-password` })),
       }));
       // Smoke: that logs and metrics arrive. GetMetricStatistics has no resource to scope it to.
       release.addToPolicy(new PolicyStatement({ actions: ['logs:FilterLogEvents'], resources: [apiLogs.logGroupArn, calendarLogs.logGroupArn] }));
@@ -1207,7 +1288,14 @@ export class MultiscaleStack extends Stack {
       if (paging) release.addToPolicy(new PolicyStatement({ actions: ['cloudwatch:SetAlarmState'], resources: [paging.smoke.alarmArn] }));
       // The outputs the app builds and suites read.
       release.addToPolicy(new PolicyStatement({ actions: ['cloudformation:DescribeStacks'], resources: [this.stackId] }));
-      releaseBucket.grantReadWrite(release);
+      releaseBucket.grantRead(release);
+
+      // What the publishing step signs in as: the outputs, which name the bucket and hosts, and the release bucket, to
+      // upload a version and switch each surface to it. Nothing it does deletes anything, so it may not.
+      const publish = new Role(this, 'PublishRole', { roleName: PUBLISH_ROLE_NAME, assumedBy: pipelineRole(PUBLISHER_ROLE_NAME) });
+      publish.addToPolicy(new PolicyStatement({ actions: ['cloudformation:DescribeStacks'], resources: [this.stackId] }));
+      releaseBucket.grantRead(publish);
+      releaseBucket.grantPut(publish);
     }
 
     // Read by scripts/deploy.sh, scripts/smoke.sh and the setup guide.
@@ -1228,6 +1316,8 @@ export class MultiscaleStack extends Stack {
       AlarmTopicArn: topic.topicArn,
       TableName: table.tableName,
       ...(releaseBucket ? { ReleaseBucket: releaseBucket.bucketName, ReleaseUrl: `https://${releaseHost}`, DownloadsUrl: `https://${downloadsHost}`, WebUrl: webUrl! } : {}),
+      // The gateway's own name behind CloudFront, for the integration suite's check that it refuses requests sent there.
+      ...(apiOrigin ? { ApiOrigin: apiOrigin } : {}),
       // Where the app fetches and uploads files, which its content policy names.
       ...(filesUrl ? { FilesUrl: filesUrl, FilesUploadUrl: filesUploadUrl! } : {}),
       // For the smoke check's test page, which it watches the link's rule deliver.

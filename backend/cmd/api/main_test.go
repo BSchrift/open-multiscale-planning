@@ -202,7 +202,7 @@ func (c *countedSync) Sync(ctx context.Context, sub string, req sync.Request) (s
 
 // signedInRoutes are the routes that need a sub, by method and path.
 var signedInRoutes = map[string]bool{
-	"POST /sync": true, "POST /calendar/connect": true, "POST /calendar/refresh": true, "POST /calendar/disconnect": true,
+	"POST /sync": true, "POST /calendar/connect": true, "POST /calendar/finish": true, "POST /calendar/refresh": true, "POST /calendar/disconnect": true,
 	"POST /v1/logs": true, "POST /files/upload": true, "POST /files/download": true, "GET /files/usage": true,
 	"POST /account/export": true, "GET /account/export": true, "POST /account/delete": true,
 }
@@ -327,4 +327,41 @@ func FuzzAdapter(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestEdgeOnlyRefusesWhatTheGatewayDeliveredWithoutCloudFrontsHeader(t *testing.T) {
+	var reached []events.APIGatewayV2HTTPRequest
+	handle := edgeOnly("the-secret", func(_ context.Context, event events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
+		reached = append(reached, event)
+		return events.APIGatewayV2HTTPResponse{StatusCode: 200}, nil
+	})
+	viaGateway := func(header string) events.APIGatewayV2HTTPRequest {
+		event := gatewayEvent("POST", "/account/status", "", "{}", nil)
+		event.RequestContext.APIID = "abc123"
+		if header != "" {
+			event.Headers[originHeader] = header
+		}
+		return event
+	}
+	for _, header := range []string{"", "a-guess"} {
+		res, err := handle(context.Background(), viaGateway(header))
+		if err != nil || res.StatusCode != 403 || res.Body != `{"error":"direct_request"}` || res.Headers["Content-Type"] != "application/json" {
+			t.Fatalf("header %q: %+v %v", header, res, err)
+		}
+	}
+	if len(reached) != 0 {
+		t.Fatalf("a request round the edge reached the API: %+v", reached)
+	}
+	// Through CloudFront. The routes never see the header, so nothing can log it.
+	if res, err := handle(context.Background(), viaGateway("the-secret")); err != nil || res.StatusCode != 200 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if _, kept := reached[0].Headers[originHeader]; kept || len(reached) != 1 {
+		t.Fatalf("%+v", reached)
+	}
+	// The release canary invokes the function itself, with no gateway to name. Whoever may invoke it can already act as
+	// anyone, so the header would prove nothing.
+	if res, err := handle(context.Background(), gatewayEvent("POST", "/sync", "", "{}", map[string]string{"sub": "release-canary"})); err != nil || res.StatusCode != 200 {
+		t.Fatalf("%+v %v", res, err)
+	}
 }

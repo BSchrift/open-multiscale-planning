@@ -21,7 +21,7 @@ function build(envName: 'staging' | 'prod' = 'staging', backendDist = '/nonexist
   return new MultiscaleStack(new App(), `Multiscale-${envName}`, { envName, config: withConfig, control, backendDist, requireBinaries, canary, alarms, firstDeploy });
 }
 
-type Resource = { Type: string; Properties: Record<string, any>; DeletionPolicy?: string };
+type Resource = { Type: string; Properties: Record<string, any>; DeletionPolicy?: string; DependsOn?: string | string[] };
 let t: Template;
 let all: Record<string, Resource>;
 const ofType = (type: string) => Object.entries(all).filter(([, r]) => r.Type === type);
@@ -44,6 +44,15 @@ const aliasOf = (functionPrefix: string) => {
   const hit = Object.keys(all).find((id) => id.startsWith(`${functionPrefix}Live`) && all[id].Type === 'AWS::Lambda::Alias');
   assert.ok(hit, `no alias for ${functionPrefix}`);
   return hit;
+};
+// Every host tells browsers to use only HTTPS for a year, not to sniff types, and to send only the origin to other sites.
+const assertStandardHeaders = (template: Template, distribution: any) => {
+  const policy = template.findResources('AWS::CloudFront::ResponseHeadersPolicy')[distribution.DefaultCacheBehavior.ResponseHeadersPolicyId?.Ref];
+  assert.ok(policy, `${distribution.Aliases} sends no response headers`);
+  const headers = policy.Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig;
+  assert.deepEqual(headers.StrictTransportSecurity, { AccessControlMaxAgeSec: 31536000, IncludeSubdomains: false, Preload: false, Override: true });
+  assert.deepEqual(headers.ContentTypeOptions, { Override: true });
+  assert.deepEqual(headers.ReferrerPolicy, { ReferrerPolicy: 'strict-origin-when-cross-origin', Override: true });
 };
 
 before(() => {
@@ -118,7 +127,7 @@ describe('the second test user', () => {
     const resources = withSecond('staging', ['googleClient', 'secondUser']);
     const fn = Object.keys(resources).find((id) => id.startsWith('TestUserFunction') && resources[id].Type === 'AWS::Lambda::Function')!;
     assert.ok(fn);
-    assert.equal(resources[fn].Properties.Runtime, 'nodejs24.x');
+    assert.equal(resources[fn].Properties.Runtime, 'nodejs26.x');
     assert.deepEqual(resources[fn].Properties.Architectures, ['arm64']);
     const role = resources[fn].Properties.Role['Fn::GetAtt'][0];
     const statements = ids(resources, 'AWS::IAM::Policy')
@@ -150,19 +159,19 @@ describe('API', () => {
     return hit[1].Properties;
   };
 
-  it('has exactly the fourteen routes, the files ones whether or not the environment stores files', () => {
+  it('has exactly the fifteen routes, the files ones whether or not the environment stores files', () => {
     const keys = ofType('AWS::ApiGatewayV2::Route').map(([, r]) => r.Properties.RouteKey).sort();
     assert.deepEqual(keys, [
       'GET /account/export', 'GET /calendar/callback', 'GET /files/usage', 'POST /account/delete', 'POST /account/export', 'POST /account/status',
-      'POST /calendar/connect', 'POST /calendar/disconnect', 'POST /calendar/notify', 'POST /calendar/refresh', 'POST /files/download', 'POST /files/upload',
-      'POST /sync', 'POST /v1/logs',
+      'POST /calendar/connect', 'POST /calendar/disconnect', 'POST /calendar/finish', 'POST /calendar/notify', 'POST /calendar/refresh',
+      'POST /files/download', 'POST /files/upload', 'POST /sync', 'POST /v1/logs',
     ]);
   });
 
   it("protects every route with the JWT authorizer except Google's callback and notifications and a lapsed token's account status", () => {
     for (const key of [
-      'POST /sync', 'POST /calendar/connect', 'POST /calendar/refresh', 'POST /calendar/disconnect', 'POST /v1/logs', 'POST /files/upload',
-      'POST /files/download', 'GET /files/usage', 'POST /account/export', 'GET /account/export', 'POST /account/delete',
+      'POST /sync', 'POST /calendar/connect', 'POST /calendar/finish', 'POST /calendar/refresh', 'POST /calendar/disconnect', 'POST /v1/logs',
+      'POST /files/upload', 'POST /files/download', 'GET /files/usage', 'POST /account/export', 'GET /account/export', 'POST /account/delete',
     ]) {
       assert.equal(route(key).AuthorizationType, 'JWT', key);
       assert.ok(route(key).AuthorizerId, key);
@@ -223,8 +232,10 @@ describe('API', () => {
 });
 
 describe('Lambdas', () => {
+  // The deploy's one invoke of the expiry backfill is CDK's own custom resource function, apart from these.
+  const goFunctions = () => ofType('AWS::Lambda::Function').filter(([id]) => !id.startsWith('AWS'));
   it('are exactly five arm64 Go functions', () => {
-    const fns = ofType('AWS::Lambda::Function');
+    const fns = goFunctions();
     assert.equal(fns.length, 5);
     for (const [, f] of fns) {
       assert.deepEqual(f.Properties.Architectures, ['arm64']);
@@ -234,7 +245,7 @@ describe('Lambdas', () => {
   });
 
   it('each has its own role', () => {
-    const roles = new Set(ofType('AWS::Lambda::Function').map(([, f]) => f.Properties.Role['Fn::GetAtt'][0]));
+    const roles = new Set(goFunctions().map(([, f]) => f.Properties.Role['Fn::GetAtt'][0]));
     assert.equal(roles.size, 5);
   });
 
@@ -245,9 +256,11 @@ describe('Lambdas', () => {
     assert.equal(env.SSM_PREFIX, '/multiscale/staging');
     // Exactly what the Go code reads: the metric namespace comes from ENV_NAME there, so it isn't passed twice.
     assert.deepEqual(Object.keys(env).sort(), [
-      'ACCOUNT_FUNCTION_NAME', 'API_URL', 'CALENDAR_QUEUE_URL', 'ENV_NAME', 'GOOGLE_TOKEN_KEY', 'SSM_PREFIX', 'TABLE_NAME',
+      'ACCOUNT_FUNCTION_NAME', 'API_URL', 'APP_RETURN_URLS', 'CALENDAR_QUEUE_URL', 'ENV_NAME', 'GOOGLE_TOKEN_KEY', 'SSM_PREFIX', 'TABLE_NAME',
       'USER_POOL_CLIENT_IDS', 'USER_POOL_ID',
     ]);
+    // A Google consent goes back only to where sign-in does.
+    assert.equal(env.APP_RETURN_URLS, 'multiscale://auth/callback');
     // The app's client and the integration suite's, which a lapsed token may be from.
     assert.equal(env.USER_POOL_CLIENT_IDS['Fn::Join'][1].length, 3);
     assert.ok(env.API_URL);
@@ -341,6 +354,18 @@ describe('table', () => {
       DeletionPolicy: 'Retain',
       UpdateReplacePolicy: 'Retain',
     });
+  });
+
+  // The calendar worker reads only the blocks that reach its window: those that end after it starts. Keys only, so a
+  // block costs the index a few bytes; the worker reads the blocks it finds from the table.
+  it('finds time blocks by when they end', () => {
+    const [table] = Object.values(t.findResources('AWS::DynamoDB::Table'));
+    assert.deepEqual(table.Properties.GlobalSecondaryIndexes, [{
+      IndexName: 'by_block_end',
+      KeySchema: [{ AttributeName: 'pk', KeyType: 'HASH' }, { AttributeName: 'block_end', KeyType: 'RANGE' }],
+      Projection: { ProjectionType: 'KEYS_ONLY' },
+    }]);
+    assert.ok(table.Properties.AttributeDefinitions.some((a: { AttributeName: string; AttributeType: string }) => a.AttributeName === 'block_end' && a.AttributeType === 'N'));
   });
 
   it('names the keys DynamoDB throttles, and only those, on staging and prod', () => {
@@ -480,6 +505,22 @@ describe('retention', () => {
     });
   });
 
+  it('runs the expiry backfill once, when the deploy creates it, on the newest version and without waiting for it', () => {
+    for (const env of ['staging', 'prod'] as const) {
+      const resources = Object.values(Template.fromStack(build(env)).toJSON().Resources as Record<string, Resource>);
+      const backfill = resources.filter((r) => r.Type === 'Custom::AWS');
+      assert.equal(backfill.length, 1, env);
+      const create = JSON.stringify(backfill[0].Properties.Create);
+      assert.match(create, /\\"action\\":\\"invoke\\"/);
+      assert.match(create, /\\"InvocationType\\":\\"Event\\"/);
+      assert.match(create, /backfill.*expiry/);
+      assert.match(create, /\\"physicalResourceId\\":\{\\"id\\":\\"expiry-backfill-1\\"\}/);
+      // The function by name, so $LATEST, the version this deploy made, not the alias a canary moves.
+      assert.match(create, /\{"Ref":"RetentionFunction\w+"\}/);
+      assert.equal(backfill[0].Properties.Update, undefined, 'a later deploy runs nothing');
+    }
+  });
+
   it("runs staging's cleanup every 4 minutes, from retention.yaml, and prod has none", () => {
     t.hasResourceProperties('AWS::Scheduler::Schedule', {
       ScheduleExpression: 'rate(4 minutes)',
@@ -492,7 +533,7 @@ describe('retention', () => {
     assert.ok(mapping(prod));
   });
 
-  it('may raise marks, and only on staging read the table and remove from it', () => {
+  it('may raise marks and read the table, and only on staging remove from it', () => {
     const dynamo = policyFor('Retention').flatMap((s) => s.Action).filter((a: string) => a.startsWith('dynamodb:') && !/Stream|Shard|GetRecords/.test(a));
     assert.deepEqual(dynamo.sort(), ['dynamodb:DeleteItem', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
     const prod = Template.fromStack(build('prod')).toJSON().Resources as Record<string, Resource>;
@@ -501,7 +542,7 @@ describe('retention', () => {
       .filter((r) => r.Type === 'AWS::IAM::Policy' && r.Properties.Roles.some((x: any) => x.Ref === role))
       .flatMap((r) => r.Properties.PolicyDocument.Statement.flatMap((st: any) => [st.Action].flat()))
       .filter((a: string) => a.startsWith('dynamodb:') && !/Stream|Shard|GetRecords/.test(a));
-    assert.deepEqual(prodActions, ['dynamodb:UpdateItem']);
+    assert.deepEqual(prodActions.sort(), ['dynamodb:Scan', 'dynamodb:UpdateItem']);
     assert.ok(!actions('Retention').some((a) => a.startsWith('ssm:')));
   });
 });
@@ -526,6 +567,14 @@ describe('least privilege', () => {
       assert.deepEqual(channels.flatMap((s) => s.Action), ['dynamodb:DeleteItem']);
       assert.deepEqual(channels[0].Condition, { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['google#channel', 'google#channels#*'] } });
       for (const s of dynamo) assert.notEqual(s.Resource, '*');
+    });
+
+    it(`${fn} may read the table's two indexes, and no other table's`, () => {
+      const general = policyFor(fn).filter((s) => !s.Condition && s.Action.includes('dynamodb:Query'));
+      assert.equal(general.length, 1);
+      const resources = JSON.stringify(general[0].Resource);
+      for (const index of ['by_seq', 'by_block_end']) assert.match(resources, new RegExp(`/index/${index}"`));
+      assert.doesNotMatch(resources, /index\/\*/);
     });
 
     it(`${fn} may only send to the worker's queue`, () => {
@@ -623,7 +672,7 @@ describe('least privilege', () => {
 describe('the backend canary', () => {
   const functions = ['Api', 'Calendar', 'Retention', 'Account'];
   // Staging's: its test load goes through the API, so a throttle there isn't a release's doing. Prod adds DynamoThrottles.
-  const releaseAlarms = ['Api5xxRate', 'ApiLatency', 'LambdaErrors', 'CalendarFailures', 'RetentionBehind', 'CanaryFailures'];
+  const releaseAlarms = ['Api5xxRate', 'ApiLatency', 'LambdaErrorRate', 'CalendarFailures', 'RetentionBehind', 'CanaryFailures'];
   const prodReleaseAlarms = [...releaseAlarms, 'DynamoThrottles'];
   const resources = (template: Template) => template.toJSON().Resources as Record<string, Resource & { UpdatePolicy?: any }>;
   const groups = (template: Template) => Object.values(resources(template)).filter((r) => r.Type === 'AWS::CodeDeploy::DeploymentGroup');
@@ -842,9 +891,9 @@ describe('the backend canary', () => {
 });
 
 describe('observability', () => {
-  it('sets 30-day retention on all six log groups, and every function uses its own', () => {
+  it('sets 30-day retention on all seven log groups, and every function uses its own', () => {
     const groups = ofType('AWS::Logs::LogGroup');
-    assert.equal(groups.length, 6);
+    assert.equal(groups.length, 7);
     for (const [, g] of groups) assert.equal(g.Properties.RetentionInDays, 30);
     for (const [, f] of ofType('AWS::Lambda::Function')) assert.ok(f.Properties.LoggingConfig.LogGroup);
   });
@@ -870,16 +919,10 @@ describe('observability', () => {
     assert.equal(a.TreatMissingData, 'notBreaching');
   });
 
-  it('Lambda errors alarm covers every function', () => {
-    const body = JSON.stringify(alarm('LambdaErrors').Metrics);
-    for (const fn of ['Api', 'Calendar', 'Retention']) assert.ok(body.includes(logicalId(fn)), fn);
-    // One person's export or deletion says little about a release, so the account function has its own alarm.
-    assert.ok(!body.includes(logicalId('Account')));
-  });
-
-  // What pages: a single timeout or passing SQS error is what the count above catches, and it emails. Paging takes at
-  // least three errors that are also at least 1% of the functions' invocations in five minutes.
-  it('Lambda error rate alarm fires on three errors that are also 1% of invocations, across the same functions', () => {
+  // A single timeout or passing SQS error neither rolls a release back nor pages: at least three errors that are also at
+  // least 1% of the functions' invocations in five minutes do both. No alarm counts single errors.
+  it('Lambda error rate alarm fires on three errors that are also 1% of invocations, across every function but one', () => {
+    assert.ok(!ofType('AWS::CloudWatch::Alarm').some(([id]) => id.startsWith('LambdaErrors')));
     const a = alarm('LambdaErrorRate');
     assert.equal(a.Threshold, 1);
     assert.equal(a.TreatMissingData, 'notBreaching');
@@ -890,8 +933,21 @@ describe('observability', () => {
     assert.ok(!body.includes(logicalId('Account')));
     const names = a.Metrics.filter((m: any) => m.MetricStat).map((m: any) => m.MetricStat.Metric.MetricName).sort();
     assert.deepEqual(names, ['Errors', 'Errors', 'Errors', 'Invocations', 'Invocations', 'Invocations']);
-    // The count still rolls a release back; the rate only decides what pages.
-    const [[id]] = ofType('AWS::CloudWatch::Alarm').filter(([id]) => id.startsWith('LambdaErrorRate'));
+  });
+
+  // The API never answers 429 on /sync, so each is the gateway's throttle turning someone's sync away.
+  it('alarms on the gateway refusing syncs, from the access log, without holding back a release', () => {
+    const [[, filter]] = ofType('AWS::Logs::MetricFilter').filter(([, f]) => f.Properties.MetricTransformations[0].MetricName === 'ThrottledSyncs');
+    assert.equal(filter.Properties.FilterPattern, '{ ($.route = "POST /sync") && ($.status = "429") }');
+    assert.match(filter.Properties.LogGroupName.Ref, /^AccessLogs/);
+    assert.equal(filter.Properties.MetricTransformations[0].MetricNamespace, 'Multiscale/staging');
+    const a = alarm('ThrottledSyncs');
+    assert.equal(a.MetricName, 'ThrottledSyncs');
+    assert.equal(a.Statistic, 'Sum');
+    assert.equal(a.Threshold, 1);
+    assert.equal(a.TreatMissingData, 'notBreaching');
+    assert.ok(a.AlarmActions?.length);
+    const [[id]] = ofType('AWS::CloudWatch::Alarm').filter(([id]) => id.startsWith('ThrottledSyncs'));
     assert.ok(!JSON.stringify(ofType('AWS::CodeDeploy::DeploymentGroup')).includes(id));
   });
 
@@ -1127,9 +1183,9 @@ describe('observability', () => {
     assert.deepEqual([...used].sort(), ['CalendarEventsChanged', 'CalendarLegacyUnmigrated', 'CalendarRateLimited', 'CalendarRevoked', 'CalendarRunFailures', 'CalendarUnreachable', 'SyncConflictRetries', 'SyncRecordsMerged', 'SyncRequestsRejected']);
   });
 
-  it('has a budget that alerts at $5 a month', () => {
+  it('has a budget that alerts at $15 a month, above the API edge alone', () => {
     t.hasResourceProperties('AWS::Budgets::Budget', {
-      Budget: Match.objectLike({ BudgetLimit: { Amount: 5, Unit: 'USD' }, TimeUnit: 'MONTHLY', BudgetType: 'COST' }),
+      Budget: Match.objectLike({ BudgetLimit: { Amount: 15, Unit: 'USD' }, TimeUnit: 'MONTHLY', BudgetType: 'COST' }),
       NotificationsWithSubscribers: [Match.objectLike({
         Notification: Match.objectLike({ NotificationType: 'ACTUAL', Threshold: 100 }),
         Subscribers: [{ SubscriptionType: 'EMAIL', Address: 'alarms@example.com' }],
@@ -1219,7 +1275,8 @@ describe('DNS', () => {
       const z = zoned(envName, zone);
       const host = `api.${zone}`;
       z.hasResourceProperties('AWS::ApiGatewayV2::DomainName', { DomainName: host });
-      z.resourceCountIs('AWS::ApiGatewayV2::ApiMapping', 1);
+      // And api-origin.<zone>, which CloudFront sends to (the API's edge, below).
+      z.resourceCountIs('AWS::ApiGatewayV2::ApiMapping', 2);
       z.hasResourceProperties('AWS::Route53::RecordSet', { Name: `${host}.`, Type: 'A' });
       // Validated over public DNS, so it must wait for the delegation.
       const [cert] = Object.values(z.findResources('AWS::CertificateManager::Certificate', { Properties: { DomainName: host } }));
@@ -1271,7 +1328,10 @@ describe('DNS', () => {
       const policies = z.findResources('AWS::CloudFront::CachePolicy');
       const releasePolicy = policies[byHost(`release.${zone}`).DefaultCacheBehavior.CachePolicyId.Ref];
       assert.deepEqual(releasePolicy.Properties.CachePolicyConfig.ParametersInCacheKeyAndForwardedToOrigin.HeadersConfig, { HeaderBehavior: 'whitelist', Headers: ['Origin'] });
-      for (const host of [`downloads.${zone}`, `release.${zone}`]) assert.equal(byHost(host).DefaultCacheBehavior.ResponseHeadersPolicyId, undefined);
+      const headerPolicies = z.findResources('AWS::CloudFront::ResponseHeadersPolicy');
+      for (const host of [`downloads.${zone}`, `release.${zone}`]) {
+        assert.equal(headerPolicies[byHost(host).DefaultCacheBehavior.ResponseHeadersPolicyId.Ref].Properties.ResponseHeadersPolicyConfig.CorsConfig, undefined);
+      }
       for (const host of [`downloads.${zone}`, `release.${zone}`]) {
         assert.equal(byHost(host).DefaultCacheBehavior.ViewerProtocolPolicy, 'redirect-to-https');
         z.hasResourceProperties('AWS::Route53::RecordSet', { Name: `${host}.`, Type: 'A', AliasTarget: Match.objectLike({}) });
@@ -1309,13 +1369,242 @@ describe('DNS', () => {
       // The zone's own name, which Cognito needs to resolve, is the app.
       z.hasResourceProperties('AWS::Route53::RecordSet', { Name: `${zone}.`, Type: 'A', AliasTarget: Match.objectLike({}) });
       z.hasResourceProperties('AWS::Cognito::UserPoolClient', { ClientName: 'app', CallbackURLs: Match.arrayWith([`https://${zone}/auth/callback`]) });
+      // And a Google consent started there goes back there.
+      z.hasResourceProperties('AWS::Lambda::Function', { Environment: { Variables: Match.objectLike({ APP_RETURN_URLS: `multiscale://auth/callback,https://${zone}/auth/callback` }) } });
       z.hasOutput('WebUrl', { Value: `https://${zone}` });
+    });
+
+    it(`${envName} tells browsers to use HTTPS, not sniff types and send only the origin to other sites, from every host`, () => {
+      const z = zoned(envName, zone);
+      const distributions = Object.values(z.findResources('AWS::CloudFront::Distribution')).map((d) => d.Properties.DistributionConfig);
+      assert.deepEqual(distributions.map((d) => d.Aliases[0]).sort(), [zone, `api.${zone}`, `downloads.${zone}`, `release.${zone}`].sort());
+      for (const d of distributions) assertStandardHeaders(z, d);
     });
   }
 
   it('has no release hosting without a zone', () => {
     t.resourceCountIs('AWS::S3::Bucket', 0);
     t.resourceCountIs('AWS::CloudFront::Distribution', 0);
+  });
+});
+
+describe("the API's edge", () => {
+  const zone = 'staging.example.net';
+  const host = `api.${zone}`;
+  let z: Template;
+  let resources: Record<string, Resource>;
+  before(() => {
+    z = Template.fromStack(build('staging', '/nonexistent', false, { ...config, dns: { zone } }));
+    resources = z.toJSON().Resources;
+  });
+  const distribution = () => {
+    const [[id, d]] = Object.entries(z.findResources('AWS::CloudFront::Distribution')).filter(([, d]) => d.Properties.DistributionConfig.Aliases.includes(host));
+    return { id, config: d.Properties.DistributionConfig };
+  };
+  const acl = () => {
+    const [[id, resource]] = Object.entries(z.findResources('Custom::WebAcl'));
+    return { id, name: resource.Properties.Name as string, settings: JSON.parse(resource.Properties.Acl) };
+  };
+  const functionId = (prefix: string) => {
+    const hit = Object.keys(resources).find((id) => id.startsWith(prefix) && resources[id].Type === 'AWS::Lambda::Function');
+    assert.ok(hit, `no function ${prefix}`);
+    return hit;
+  };
+  const statementsFor = (prefix: string) => {
+    const role = (resources[functionId(prefix)].Properties.Role as any)['Fn::GetAtt'][0];
+    return Object.values(resources)
+      .filter((r) => r.Type === 'AWS::IAM::Policy' && r.Properties.Roles.some((x: any) => x.Ref === role))
+      .flatMap((p) => p.Properties.PolicyDocument.Statement as any[])
+      .map((s): { Action: string[]; Resource: unknown } => ({ ...s, Action: [s.Action].flat() }));
+  };
+  // AwsCustomResource's calls, as JSON in its Create property, joined around the partition where an ARN names it.
+  const text = (v: any): string =>
+    typeof v === 'string' ? v : v['Fn::Join'] ? v['Fn::Join'][1].map(text).join(v['Fn::Join'][0]) : v.Ref === 'AWS::Partition' ? 'aws' : '<token>';
+  const sdkCalls = () => Object.values(z.findResources('Custom::AWS')).map((r) => JSON.parse(text(r.Properties.Create)));
+  const call = (action: string) => {
+    const found = sdkCalls().find((c) => c.action === action);
+    assert.ok(found, `no ${action} call`);
+    return found;
+  };
+
+  it('serves api.<zone> from CloudFront, which caches nothing and passes every header, method and body to the gateway as sent', () => {
+    const { config: d } = distribution();
+    const [origin] = d.Origins;
+    assert.equal(origin.DomainName, `api-origin.${zone}`);
+    assert.equal(origin.CustomOriginConfig.OriginProtocolPolicy, 'https-only');
+    // Managed-CachingDisabled, and Managed-AllViewerExceptHostHeader, which passes Authorization too.
+    assert.equal(d.DefaultCacheBehavior.CachePolicyId, '4135ea2d-6df8-44a3-9df3-4b5a84be39ad');
+    assert.equal(d.DefaultCacheBehavior.OriginRequestPolicyId, 'b689b0a8-53d0-40ab-baf2-68738e2966ac');
+    assert.deepEqual(d.DefaultCacheBehavior.AllowedMethods, ['GET', 'HEAD', 'OPTIONS', 'PUT', 'PATCH', 'POST', 'DELETE']);
+    // The API gzips its own answers.
+    assert.equal(d.DefaultCacheBehavior.Compress, false);
+    assert.equal(d.DefaultCacheBehavior.ViewerProtocolPolicy, 'https-only');
+    // IPv4 only: one IPv6 client holds many addresses, which would each get the per-address limit.
+    assert.equal(d.IPV6Enabled, false);
+    // CloudFront only takes us-east-1 certificates, validated once the zone is delegated.
+    const [cert] = Object.values(z.findResources('AWS::CloudFormation::CustomResource', { Properties: { DomainName: host, Region: 'us-east-1' } }));
+    const [delegation] = Object.keys(z.findResources('Custom::CrossAccountZoneDelegation'));
+    assert.ok(([] as string[]).concat(cert.DependsOn ?? []).includes(delegation));
+    assert.ok(d.ViewerCertificate.AcmCertificateArn);
+  });
+
+  it('reaches the gateway on api-origin.<zone>, a custom domain of its own, which resolves before CloudFront sends to it', () => {
+    const originHost = `api-origin.${zone}`;
+    const [[domain, resource]] = Object.entries(z.findResources('AWS::ApiGatewayV2::DomainName', { Properties: { DomainName: originHost } }));
+    const [cert] = Object.keys(z.findResources('AWS::CertificateManager::Certificate', { Properties: { DomainName: originHost } }));
+    assert.deepEqual(resource.Properties.DomainNameConfigurations[0].CertificateArn, { Ref: cert });
+    const [delegation] = Object.keys(z.findResources('Custom::CrossAccountZoneDelegation'));
+    assert.ok(([] as string[]).concat(resources[cert].DependsOn ?? []).includes(delegation));
+    const [mapping] = Object.keys(z.findResources('AWS::ApiGatewayV2::ApiMapping', { Properties: { DomainName: { Ref: domain } } }));
+    const [record] = Object.keys(z.findResources('AWS::Route53::RecordSet', { Properties: { Name: `${originHost}.`, Type: 'A', AliasTarget: { DNSName: { 'Fn::GetAtt': [domain, 'RegionalDomainName'] } } } }));
+    assert.ok(mapping && record);
+    const { id } = distribution();
+    assert.ok(([] as string[]).concat(resources[id].DependsOn ?? []).includes(record));
+    // The gateway's domain for api.<zone> stays, with its certificate.
+    z.hasResourceProperties('AWS::ApiGatewayV2::DomainName', { DomainName: host });
+  });
+
+  it('moves api.<zone> to CloudFront, keeping the address the apps and Google already use', () => {
+    const { id } = distribution();
+    z.hasResourceProperties('AWS::Route53::RecordSet', {
+      Name: `${host}.`,
+      Type: 'A',
+      AliasTarget: { DNSName: { 'Fn::GetAtt': [id, 'DomainName'] }, HostedZoneId: Match.anyValue() },
+    });
+    z.hasOutput('ApiUrl', { Value: `https://${host}` });
+  });
+
+  it('puts the web ACL on the distribution, made in us-east-1 by a custom resource', () => {
+    const { id, name } = acl();
+    assert.equal(name, 'Multiscale-staging-api');
+    assert.deepEqual(distribution().config.WebACLId, { 'Fn::GetAtt': [id, 'Arn'] });
+    assert.equal(resources[functionId('ApiEdgeAclFunction')].Properties.Runtime, 'nodejs26.x');
+    const handler = statementsFor('ApiEdgeAclFunction');
+    const waf = handler.filter((s) => s.Action.some((a) => a.startsWith('wafv2:')));
+    assert.deepEqual(waf.flatMap((s) => s.Action).sort(), ['wafv2:CreateWebACL', 'wafv2:DeleteWebACL', 'wafv2:GetWebACL', 'wafv2:ListWebACLs', 'wafv2:UpdateWebACL']);
+    // Listing has no resource to scope it to.
+    for (const s of waf.filter((s) => !s.Action.includes('wafv2:ListWebACLs'))) assert.match(JSON.stringify(s.Resource), /:wafv2:us-east-1:111111111111:global\/webacl\/\*/);
+  });
+
+  it('limits each sign-in token to 3,000 requests in 5 minutes, by the Authorization header', () => {
+    const { settings } = acl();
+    assert.deepEqual(settings.DefaultAction, { Allow: {} });
+    const rule = settings.Rules.find((r: any) => r.Name === 'PerSignInToken');
+    assert.deepEqual(rule.Statement, {
+      RateBasedStatement: {
+        Limit: 3000,
+        EvaluationWindowSec: 300,
+        AggregateKeyType: 'CUSTOM_KEYS',
+        CustomKeys: [{ Header: { Name: 'authorization', TextTransformations: [{ Priority: 0, Type: 'NONE' }] } }],
+      },
+    });
+    assert.deepEqual(rule.VisibilityConfig, { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: 'PerSignInToken' });
+  });
+
+  it('limits each address to 1,500 requests in 5 minutes when they carry no Authorization header', () => {
+    const rule = acl().settings.Rules.find((r: any) => r.Name === 'PerAddressWithoutSignIn');
+    assert.deepEqual(rule.Statement, {
+      RateBasedStatement: {
+        Limit: 1500,
+        EvaluationWindowSec: 300,
+        AggregateKeyType: 'IP',
+        ScopeDownStatement: {
+          NotStatement: {
+            Statement: {
+              SizeConstraintStatement: {
+                FieldToMatch: { SingleHeader: { Name: 'authorization' } },
+                ComparisonOperator: 'GT',
+                Size: 0,
+                TextTransformations: [{ Priority: 0, Type: 'NONE' }],
+              },
+            },
+          },
+        },
+      },
+    });
+    assert.deepEqual(rule.VisibilityConfig, { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: 'PerAddressWithoutSignIn' });
+  });
+
+  it('limits each address to 10,000 requests in 5 minutes whatever they carry, so made-up tokens get past neither limit', () => {
+    const { settings } = acl();
+    assert.deepEqual(settings.Rules.map((r: any) => [r.Name, r.Priority]), [['PerSignInToken', 0], ['PerAddressWithoutSignIn', 1], ['PerAddress', 2]]);
+    const rule = settings.Rules.find((r: any) => r.Name === 'PerAddress');
+    assert.deepEqual(rule.Statement, { RateBasedStatement: { Limit: 10000, EvaluationWindowSec: 300, AggregateKeyType: 'IP' } });
+    assert.deepEqual(rule.VisibilityConfig, { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: 'PerAddress' });
+  });
+
+  it("answers every rule with 429 rate_limited and a Retry-After of the rule's window, which the apps' pages can read", () => {
+    const { settings } = acl();
+    for (const rule of settings.Rules) {
+      assert.deepEqual(rule.Action, {
+        Block: {
+          CustomResponse: {
+            ResponseCode: 429,
+            CustomResponseBodyKey: 'rate-limited',
+            ResponseHeaders: [
+              { Name: 'retry-after', Value: String(rule.Statement.RateBasedStatement.EvaluationWindowSec) },
+              { Name: 'access-control-allow-origin', Value: '*' },
+              // Retry-After isn't one of the headers a page may read without being told.
+              { Name: 'access-control-expose-headers', Value: 'retry-after' },
+            ],
+          },
+        },
+      });
+      assert.equal(rule.Statement.RateBasedStatement.EvaluationWindowSec, 300);
+    }
+    assert.deepEqual(settings.CustomResponseBodies, { 'rate-limited': { ContentType: 'APPLICATION_JSON', Content: '{"error":"rate_limited"}' } });
+    assert.deepEqual(settings.VisibilityConfig, { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: 'Multiscale-staging-api' });
+  });
+
+  it('emails alarmEmail from us-east-1, where WAF counts, when the token rule blocks anything', () => {
+    const alarm = call('putMetricAlarm');
+    assert.equal(alarm.region, 'us-east-1');
+    assert.deepEqual(alarm.parameters, {
+      AlarmName: 'Multiscale-staging-edge-token-blocked',
+      AlarmDescription: alarm.parameters.AlarmDescription,
+      Namespace: 'AWS/WAFV2',
+      MetricName: 'BlockedRequests',
+      Dimensions: [{ Name: 'WebACL', Value: 'Multiscale-staging-api' }, { Name: 'Rule', Value: 'PerSignInToken' }],
+      Statistic: 'Sum',
+      Period: 300,
+      EvaluationPeriods: 1,
+      Threshold: 1,
+      ComparisonOperator: 'GreaterThanOrEqualToThreshold',
+      TreatMissingData: 'notBreaching',
+      AlarmActions: [alarm.parameters.AlarmActions[0]],
+    });
+    assert.match(alarm.parameters.AlarmActions[0], /:sns:us-east-1:111111111111:Multiscale-staging-edge-alarms$/);
+    // An alarm can only notify a topic in its own region, so the edge has a topic there.
+    const topic = call('createTopic');
+    assert.deepEqual([topic.region, topic.parameters], ['us-east-1', { Name: 'Multiscale-staging-edge-alarms' }]);
+    const subscription = call('subscribe');
+    assert.deepEqual(subscription.parameters, { TopicArn: alarm.parameters.AlarmActions[0], Protocol: 'email', Endpoint: 'alarms@example.com' });
+    assert.ok(!sdkCalls().some((c) => JSON.stringify(c).includes('events')), 'it does not page');
+  });
+
+  it('turns the gateway\'s own execute-api address off', () => {
+    z.hasResourceProperties('AWS::ApiGatewayV2::Api', { DisableExecuteApiEndpoint: true });
+  });
+
+  it("has the API refuse what reached the gateway without CloudFront's header, which comes from SSM", () => {
+    const parameter = '/multiscale/staging/origin-verify';
+    const [origin] = distribution().config.Origins;
+    assert.deepEqual(origin.OriginCustomHeaders, [{ HeaderName: 'x-origin-verify', HeaderValue: `{{resolve:ssm:${parameter}}}` }]);
+    const api = resources[functionId('ApiFunction')];
+    assert.equal(api.Properties.Environment.Variables.ORIGIN_VERIFY_PARAM, parameter);
+    assert.ok(statementsFor('ApiFunction').some((s) => s.Action.includes('ssm:GetParameter') && JSON.stringify(s.Resource).includes(`:parameter${parameter}`)));
+    // Only after api.<zone> points at CloudFront does a version that refuses direct requests start, so no request on its
+    // way straight to the gateway is turned away.
+    const [record] = Object.keys(z.findResources('AWS::Route53::RecordSet', { Properties: { Name: `${host}.`, Type: 'A' } }));
+    assert.ok(([] as string[]).concat(api.DependsOn ?? []).includes(record));
+    // For the integration suite's check that the gateway refuses a request that skipped CloudFront.
+    z.hasOutput('ApiOrigin', { Value: `api-origin.${zone}` });
+  });
+
+  it('is left out without a zone, where the API keeps its execute-api address', () => {
+    t.resourceCountIs('Custom::WebAcl', 0);
+    t.hasResourceProperties('AWS::ApiGatewayV2::Api', { DisableExecuteApiEndpoint: Match.absent() });
+    assert.equal(all[logicalId('ApiFunction')].Properties.Environment.Variables.ORIGIN_VERIFY_PARAM, undefined);
   });
 });
 
@@ -1343,17 +1632,47 @@ describe('release role', () => {
     assert.deepEqual(statement.Condition, { ArnEquals: { 'aws:PrincipalArn': { 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':iam::333333333333:role/multiscale-pipeline']] } } });
   });
 
-  it("may read the test users' passwords, logs, metrics and outputs, and write the release bucket, and nothing else", () => {
+  const statementsOf = (resources: Record<string, Resource>, roleId: string) => Object.values(resources)
+    .filter((r) => r.Type === 'AWS::IAM::Policy' && r.Properties.Roles.some((x: any) => x.Ref === roleId))
+    .flatMap((p) => p.Properties.PolicyDocument.Statement as any[]);
+
+  it("may read the test users' passwords, logs, metrics, outputs and the release bucket, and write nothing", () => {
     const resources = withPipeline('prod', 'app.example.net');
     const [roleId] = roleOf(resources)!;
-    const statements = Object.values(resources)
-      .filter((r) => r.Type === 'AWS::IAM::Policy' && r.Properties.Roles.some((x: any) => x.Ref === roleId))
-      .flatMap((p) => p.Properties.PolicyDocument.Statement as any[]);
+    const statements = statementsOf(resources, roleId);
     const actionsOf = statements.flatMap((s) => [s.Action].flat()).sort();
     assert.deepEqual(actionsOf.filter((a) => !a.startsWith('s3:')), ['cloudformation:DescribeStacks', 'cloudwatch:GetMetricStatistics', 'logs:FilterLogEvents', 'ssm:GetParameter']);
+    // The suites' users by name, so no other password under the environment's path, such as the App Store reviewer's.
     const ssm = statements.find((s) => s.Action === 'ssm:GetParameter');
-    assert.match(JSON.stringify(ssm.Resource), /parameter\/multiscale\/prod\/\*-user-password"/);
+    const names = [ssm.Resource].flat().map((r: any) => JSON.stringify(r).match(/parameter\/multiscale\/prod\/([\w*-]+)"/)![1]);
+    assert.deepEqual(names, ['test-user-password', 'second-test-user-password', 'history-user-password']);
     assert.ok(!actionsOf.some((a) => a.startsWith('dynamodb:') || a.startsWith('lambda:') || a === '*'));
+    // Reads only: the steps that sign in as it install and run npm packages.
+    const s3 = actionsOf.filter((a) => a.startsWith('s3:'));
+    assert.ok(s3.length > 0 && s3.every((a) => /^s3:(Get|List)/.test(a)), s3.join());
+    const bucket = statements.filter((s) => [s.Action].flat().some((a: string) => a.startsWith('s3:'))).flatMap((s) => [s.Resource].flat());
+    assert.ok(bucket.every((r: any) => JSON.stringify(r).includes('Releases')), JSON.stringify(bucket));
+  });
+
+  const publishOf = (resources: Record<string, Resource>) => Object.entries(resources).find(([, r]) => r.Type === 'AWS::IAM::Role' && r.Properties.RoleName === 'multiscale-publish');
+
+  it("has a publish role beside it, trusted only by the pipeline's publishing step, in the control account", () => {
+    assert.equal(publishOf(all), undefined);
+    assert.equal(publishOf(withPipeline('staging')), undefined);
+    const [, role] = publishOf(withPipeline('prod', 'app.example.net'))!;
+    const [statement] = role.Properties.AssumeRolePolicyDocument.Statement;
+    assert.deepEqual(statement.Principal, { AWS: { 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':iam::333333333333:root']] } });
+    assert.deepEqual(statement.Condition, { ArnEquals: { 'aws:PrincipalArn': { 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':iam::333333333333:role/multiscale-pipeline-publisher']] } } });
+  });
+
+  it("lets the publish role read the stack's outputs and read and write the release bucket, and delete nothing", () => {
+    const resources = withPipeline('prod', 'app.example.net');
+    const [roleId] = publishOf(resources)!;
+    const statements = statementsOf(resources, roleId);
+    const actionsOf = statements.flatMap((s) => [s.Action].flat()).sort();
+    assert.deepEqual(actionsOf.filter((a) => !a.startsWith('s3:')), ['cloudformation:DescribeStacks']);
+    assert.ok(actionsOf.includes('s3:PutObject'));
+    assert.ok(!actionsOf.some((a) => /^s3:(Delete|\*)/.test(a) || a === '*'), actionsOf.join());
     const bucket = statements.filter((s) => [s.Action].flat().some((a: string) => a.startsWith('s3:'))).flatMap((s) => [s.Resource].flat());
     assert.ok(bucket.every((r: any) => JSON.stringify(r).includes('Releases')), JSON.stringify(bucket));
   });
@@ -1538,7 +1857,9 @@ describe('attachments', () => {
 
   it('runs nothing at the edge: no Lambda@Edge, no functions, no WAF, and nothing a file holds can run', () => {
     for (const template of [z, bare]) {
-      for (const d of Object.values(template.findResources('AWS::CloudFront::Distribution')).map((r) => r.Properties.DistributionConfig)) {
+      // Only the API's own distribution has WAF (the API's edge, above).
+      const distributions = Object.values(template.findResources('AWS::CloudFront::Distribution')).map((r) => r.Properties.DistributionConfig);
+      for (const d of distributions.filter((d) => !d.Aliases?.includes(`api.${zone}`))) {
         assert.equal(d.DefaultCacheBehavior.LambdaFunctionAssociations, undefined);
         assert.equal(d.DefaultCacheBehavior.FunctionAssociations, undefined);
         assert.equal(d.WebACLId, undefined);
@@ -1548,6 +1869,7 @@ describe('attachments', () => {
     const headers = zr[distribution.DefaultCacheBehavior.ResponseHeadersPolicyId.Ref].Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig;
     assert.deepEqual(headers.ContentTypeOptions, { Override: true });
     assert.deepEqual(headers.ContentSecurityPolicy, { ContentSecurityPolicy: "default-src 'none'; sandbox", Override: true });
+    assertStandardHeaders(z, distribution);
   });
 
   it('trusts every configured public key, and the API signs with the one signWith names', () => {
@@ -1582,7 +1904,8 @@ describe('attachments', () => {
     const api = policyIn(zr, 'Api');
     const s3 = api.filter((s) => s.Action.some((a: string) => a.startsWith('s3:')));
     assert.deepEqual(s3.map((s) => [s.Action, s.Resource]), [[['s3:PutObject'], underU(bucket)]]);
-    const get = api.filter((s) => s.Action.includes('ssm:GetParameter'));
+    // Beside them, the edge's header (the API's edge, above).
+    const get = api.filter((s) => s.Action.includes('ssm:GetParameter') && !JSON.stringify(s.Resource).includes('/origin-verify'));
     assert.equal(get.length, 2);
     const files = get.find((s) => JSON.stringify(s.Resource).includes('/files/'))!;
     assert.deepEqual(files.Action, ['ssm:GetParameter']);
@@ -1600,7 +1923,7 @@ describe('attachments', () => {
     const dynamo = (statements: any[]) => statements.flatMap((s) => s.Action).filter((a: string) => a.startsWith('dynamodb:') && !/Stream|Shard|GetRecords/.test(a)).sort();
     assert.deepEqual(dynamo(retention), ['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
     const prod = resourcesOf(withFiles('prod', true));
-    assert.deepEqual(dynamo(policyIn(prod, 'Retention')), ['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:UpdateItem']);
+    assert.deepEqual(dynamo(policyIn(prod, 'Retention')), ['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
   });
 
   it('gives no other role any access to the files bucket', () => {

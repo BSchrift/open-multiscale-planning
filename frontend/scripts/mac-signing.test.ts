@@ -61,7 +61,7 @@ describe('notarizeEnv', () => {
   });
 });
 
-describe('the environment release.sh passes to the build', () => {
+describe('the environment mac-app.sh passes to the build', () => {
   const evaluated = (lines: string) =>
     execFileSync('bash', ['-c', 'eval "$1"; printf "%s\\n" "$APPLE_API_KEY" "$APPLE_API_KEY_ID" "$APPLE_API_ISSUER"', 'bash', lines], { encoding: 'utf8' });
 

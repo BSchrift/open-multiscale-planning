@@ -98,6 +98,11 @@
   border-bottom: 1px solid var(--hairline);
 }
 
+/* The first of a list set apart from the rest, such as an add form's place in Belongs to. */
+[data-layout] .pksplit {
+  border-bottom: 1px solid var(--hairline);
+}
+
 [data-layout] .pkhead {
   padding: var(--space-3) var(--space-4) var(--space-1);
   font-size: var(--fs-meta);
@@ -160,4 +165,90 @@
   justify-content: space-between;
   gap: var(--space-2);
   text-align: left;
+}
+
+/* A row's second cell (SearchList's grid), such as Pick's week chip, with a ring while the arrows have it. */
+[data-layout] .pkcell {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+[data-layout] .pkcell2 {
+  flex: none;
+  border-radius: var(--radius-pill);
+}
+
+[data-layout] .pkcell2.lit {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* An add form's Title search (screens/capture/TaskSearch.tsx). On desktop the list drops over the fields from under
+   Title, so nothing in the form moves as matches come and go. */
+[data-layout] .findfield {
+  position: relative;
+}
+
+[data-layout='desktop'] .findfield > .pkopts {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: var(--z-sticky);
+  max-height: min(336px, 50vh);
+  margin-top: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  box-shadow: var(--shadow-2);
+  color: var(--ink);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+[data-layout='desktop'] .popover .findfield > .pkopts {
+  max-height: min(296px, 40vh);
+}
+
+/* On phone the list takes the place of the fields under Title while it shows, as tall as its rows up to a few, and
+   above the keyboard it gives way, down to a row, so Title and the form's buttons stay in view. */
+[data-layout='phone'] .sheet:has(> form > .findfield > .pkopts) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+[data-layout='phone'] .sheet > form:has(> .findfield > .pkopts) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+[data-layout='phone'] form:has(> .findfield > .pkopts) > :not(:first-child, .findfield, :last-child) {
+  display: none;
+}
+
+[data-layout='phone'] form > .findfield:has(> .pkopts) {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+[data-layout='phone'] .findfield > .pkopts {
+  flex: 0 1 auto;
+  min-height: max(56px, calc(2 * var(--lh-label)));
+  max-height: min(40vh, 232pt);
+  max-height: min(40dvh, 232pt);
+  margin: var(--space-1) calc(-1 * var(--space-4)) 0;
+  overflow-y: auto;
+  border-block: 1px solid var(--hairline);
+}
+
+[data-layout='phone'] .findfield .pktitle {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

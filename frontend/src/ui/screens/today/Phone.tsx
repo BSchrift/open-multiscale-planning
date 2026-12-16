@@ -8,10 +8,10 @@
 
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { currentBlock, nextBlock, timeLeftMs } from '../../../core/blocks';
-import { addDays, addWeeks, formatDate, formatMinutes, formatTime, instantMs, localMinutes, thisWeek, today, weekStart } from '../../../core/dates';
+import { addDays, addWeeks, formatDate, formatMinutes, formatTime, instantMs, localDate, localMinutes, thisWeek, today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import type { ScreenProps } from '../../app/registry';
-import { blockAhead, coveredWeek, stretchRow } from '../../../core/planning';
+import { blockAhead, coveredWeek, stretchRow, weekGate, weekRow } from '../../../core/planning';
 import { DRAWN_DAY, GRID, isOpen } from '../../../core/slots';
 import { notesForDay } from '../../../core/queries';
 import { PaneShown, useNav } from '../../app/nav';
@@ -49,10 +49,11 @@ import { ShiftPanel, useConflict } from './ShiftPanel';
 import { ToScheduleActions, useToSchedule } from './ToSchedule';
 import { PlanTodaySheet } from './PlanToday';
 import { useLargeText } from '../../app/largeText';
-import { dayList } from '../../../core/dayList';
+import { beforeThisWeek, dayList } from '../../../core/dayList';
 import { DayListBand } from './DayListBand';
 import { useLanding } from '../week/landing';
 import { useWeekActions } from '../week/useWeekActions';
+import { ShiftDaysSheet } from '../week/shift';
 import { usePrompts } from './usePrompts';
 import type { PutAway } from './usePrompts';
 import { NextUp } from './Views';
@@ -93,7 +94,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const shown = useContext(PaneShown);
   const { prompt, missed } = usePrompts(data, props.putAway, { onItself: true });
   const { call } = useCalendarCall();
-  const [panel, setPanel] = useState<{ kind: 'shift' | 'start' } | { kind: 'waiting' | 'plan'; day: LocalDate; add(): void } | null>(null);
+  const [panel, setPanel] = useState<{ kind: 'shift' | 'start' | 'shiftDays' } | { kind: 'waiting' | 'plan'; day: LocalDate; add(): void } | null>(null);
   const [startUntil, setStartUntil] = useState<string | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
   // At the accessibility text sizes the day is a list, where a row grows with its words and a calendar's fixed hours
@@ -101,6 +102,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const big = useLargeText();
   // Each day's list of tasks with no time, under the day row and counted in the strip.
   const listOf = (date: LocalDate) => dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, date, clock);
+  // What's left from before this week, one row on Today's list.
+  const before = beforeThisWeek(data.tasks, [...data.recent, ...data.ahead], clock);
   const [usual, setUsual] = useStickyState<'calendar' | 'list'>('today.view', 'calendar');
   const [large, setLarge] = useStickyState<'calendar' | 'list'>('today.largeView', 'list');
   const [view, setView] = big ? [large, setLarge] : [usual, setUsual];
@@ -137,6 +140,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const anchorNow = () => {
     const ended = !currentBlock(data.blocks, clock) && !nextBlock(data.blocks, clock);
     const b = data.blocks.find((x) => x.id === chosen) ?? (ended ? data.blocks.at(-1) : undefined);
+    // One under way since before midnight is drawn from midnight, so the day opens there.
+    if (b && localDate(b.start, clock.zone()) < data.date) return 0;
     return openMinute(localMinutes(b ? b.start : clock.now(), clock.zone()), 0);
   };
   const [open, setOpen] = useState(anchorNow);
@@ -203,6 +208,11 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const card = todayCard(data, clock);
   const shownCard = card && !(covered && card.planning.week === data.planning.next.week) ? card : null;
   const stretchShown = !shownCard && !!stretchPlan && stretchRow(stretchPlan, clock);
+  // Shift days, in the strip's footer, waits while this week is still to plan: at its gate, or put aside with next week's
+  // planning not yet due.
+  const gate = weekGate(data.planning.this, clock);
+  const nextDue = gate !== 'set' && !covered && weekRow(data.planning.next, clock);
+  const planThis = unplanned && (gate === 'gate' || (!!data.planning.this.plan?.planning_skipped_at && !nextDue));
   const onGone = (after: Element | null) => land(() => firstControl(after));
 
   // Connecting needs a sign-in. Skipped, it asks again the next week.
@@ -321,7 +331,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
         ),
         above: evening && <DoneLine />,
         // Today's and the days after: a day gone by has Done on it instead.
-        band: (date) => date >= data.date && <DayListBand key={date} rows={listOf(date)} day={date} today={data.date} big={big} />,
+        band: (date) => date >= data.date && <DayListBand key={date} rows={listOf(date)} {...(date === data.date ? { before } : {})} day={date} today={data.date} big={big} />,
         count: (date) => (date >= data.date ? listOf(date).filter((r) => !r.done).length : 0),
         rows: (
           <>
@@ -368,6 +378,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               connect={connect}
               // On today, what's waiting opens Plan today; on another day, or only to connect, the week's To schedule.
               onWaiting={(waiting) => setPanel({ kind: waiting && w.day === data.date ? 'plan' : 'waiting', day: w.day, add: w.add })}
+              // This week, once it's planned or put aside: as in Week's header on desktop.
+              {...(w.offset === 0 && !planThis ? { onShift: () => setPanel({ kind: 'shiftDays' }) } : {})}
             />
           ),
         day: (date, current, weekData, w) =>
@@ -420,6 +432,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                 onClose={() => setPanel(null)}
               />
             )}
+            {panel?.kind === 'shiftDays' && <ShiftDaysSheet week={week} onClose={() => setPanel(null)} />}
             {panel?.kind === 'start' && (
               <Sheet label="Start something" onClose={() => setPanel(null)} tall className="tdsheet">
                 <div className="between">
@@ -475,6 +488,7 @@ function TodayFoot(props: {
   connect: boolean;
   /** Told whether anything waits for a time or a check-in, or it's only Connect Google Calendar. */
   onWaiting(waiting: boolean): void;
+  onShift?(): void;
 }) {
   const { data, missed } = props;
   const { clock } = useApp();
@@ -484,15 +498,22 @@ function TodayFoot(props: {
   const count = waiting ? `${waiting} to schedule` : '';
   const rest = missed ? `${missed.count} missed ${missed.count === 1 ? 'block' : 'blocks'} to check in on` : '';
   const label = [count, rest].filter(Boolean).join(', ') || (props.connect ? 'Connect Google Calendar' : '');
+  const week = weekSaid(weekStart(props.day), thisWeek(clock));
   return (
     <>
+      {props.onShift && (
+        <Button type="button" aria-haspopup="dialog" onClick={props.onShift}>
+          Shift days
+        </Button>
+      )}
       {label && (
         <button
           className="link sfwait"
           type="button"
           aria-haspopup="dialog"
-          // The strip shows which week the count is; heard after the day's heading, the count says so.
-          aria-label={count ? [`${count} ${weekSaid(weekStart(props.day), thisWeek(clock))}`, rest].filter(Boolean).join(', ') : undefined}
+          // The strip shows which week the count is; heard after the day's heading, the count says so first, so the words
+          // shown follow in order (WCAG 2.5.3 Label in Name).
+          aria-label={count ? `${week[0]!.toUpperCase()}${week.slice(1)}: ${label}` : undefined}
           onClick={() => props.onWaiting(!!(count || rest))}
         >
           {label}

@@ -34,7 +34,8 @@ const sessionDay = (item: LaneItem) => {
   return { day, time: practiceTime(item.practice, day) };
 };
 
-/** What a card says to a screen reader after its name: '30 minutes on Friday around 9:30 AM', or its line and dates. */
+/** What a chip on Week's days says to a screen reader after its name: '30 minutes on Friday around 9:30 AM', or its
+ *  line and dates. */
 export function laneWords(item: LaneItem): string {
   const s = sessionDay(item);
   if (s && item.why) return `${sayMinutes(item.length)} on ${DAY_NAMES[s.day]}, ${sayTime(item.why.time)} ${item.why.why}`;
@@ -43,6 +44,24 @@ export function laneWords(item: LaneItem): string {
   const when = datesText(item.dates);
   const why = item.why ? `, ${sayTime(item.why.time)} ${item.why.why}` : '';
   return `${item.line}${when ? `, ${when}` : ''}${why}`;
+}
+
+/**
+ * A card's name: what it shows, in the order shown, then its kind and what its line leaves out, such as 'Piano, 30m,
+ * Practice on Friday, to schedule' or 'Morning run, Thu, 7am is taken, Practice, 30m, to schedule' (WCAG 2.5.3 Label
+ * in Name).
+ */
+function laneName(item: LaneItem): string {
+  const s = sessionDay(item);
+  const when = datesText(item.dates);
+  const warned = item.dates && item.why;
+  const shown = warned ? `${formatWeekday(item.dates!.from)}, ${whySaid(warned, false)}` : item.line.replaceAll(' · ', ', ');
+  const rest = warned
+    ? `, ${s ? formatMinutes(item.length) : [item.line, when].filter(Boolean).join(', ')}`
+    : s
+      ? ` on ${DAY_NAMES[s.day]}`
+      : `${when ? `, ${when}` : ''}${item.why ? `, ${whySaid(item.why, false)}` : ''}`;
+  return `${item.title}, ${shown}, ${KIND_WORD[item.kind]}${rest}, to schedule`;
 }
 
 export function LaneCard(props: {
@@ -67,11 +86,11 @@ export function LaneCard(props: {
       type="button"
       className={`lanecard ${KIND_CLASS[item.kind]}${props.open ? ' on' : ''}`}
       aria-expanded={props.open}
-      aria-label={`${item.title}, ${KIND_WORD[item.kind]}, ${laneWords(item)}, to schedule`}
+      aria-label={laneName(item)}
       onPointerDown={props.draggable ? (e) => dragCard(e, item, props.ctx, { preview: props.onPreview, drop: props.onDrop, haptic: platform.haptic, lift: props.onLift, put: props.onPut, ...(props.onBand ? { band: props.onBand } : {}) }) : undefined}
       onClick={props.onToggle}
     >
-      <span className="strong lanet">{item.title}</span>
+      <span className="strong lanet">{item.title}</span>{' '}
       {item.why && item.dates ? (
         <span className="small quiet lanewarn">
           <Icon name="warning" size={16} />

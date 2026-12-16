@@ -186,7 +186,8 @@ test('plans the week offline, through each step: Inbox, Pick, Schedule and Revie
   }
   await card.getByRole('button', { name: 'Add to Write the report', exact: true }).click();
   await expect(card).toHaveCount(0);
-  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  // That was the last item, so planning moves on to Pick tasks.
+  await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeFocused();
 
   // Pick: a task's time button adds it to the week.
   await page.getByRole('button', { name: 'Add 2h to this week: Write chapter one' }).click();
@@ -246,8 +247,8 @@ test('schedules the week offline: one task by hand, then the rest, with Undo', a
   await startPlanningThenUndo(page);
   await steps(page).getByRole('button', { name: phone ? 'Schedule' : '3. Schedule' }).click();
   // Does it fit reads the week on its own, so it can draw after the step has, as a line above it that moves the step down.
-  // Once it's in, a box measured on the step stays put.
-  await expect(page.getByRole('region', { name: 'Does it fit?' })).toBeVisible();
+  // Once it's in, a box measured on the step stays put. On phone it's the line that opens its sheet.
+  await expect(page.getByRole(phone ? 'button' : 'region', { name: /^Does it fit\?/ })).toBeVisible();
   // Morning stretch's two sessions are at their set times, so they're counted apart: n of the 4 rows placed is 4 - n to place.
   const progress = (n: number) => `${n === 4 ? 'Nothing left' : 4 - n} to place · 2 at their set times`;
   const placed = (n: number) => (phone ? page.getByRole('button', { name: `All picked tasks, ${progress(n)}` }) : page.getByText(progress(n)));
@@ -257,7 +258,7 @@ test('schedules the week offline: one task by hand, then the rest, with Undo', a
   // desktop, one column right and 40px down at 40px an hour.
   let start: string;
   if (phone) {
-    await page.getByRole('group', { name: 'Compare days' }).getByRole('button', { name: /^Tue Nov 3, .*suggested 7:30am$/ }).click();
+    await page.getByRole('group', { name: 'Compare days' }).getByRole('button', { name: /^Tue Nov 3, .*, 7:30am suggested(,|$)/ }).click();
     await page.getByRole('button', { name: 'Move to Tue Nov 3' }).click();
     const handle = page.getByRole('slider', { name: /^Time for Collect the sources/ });
     // Moved to Tuesday's suggested time first: a key pressed before that moves the block from Monday.
@@ -441,11 +442,11 @@ test('adds a goal, a project and a task offline, and finishes a task', async ({ 
   };
   await goals(page, phone);
 
-  if (phone) await page.getByRole('button', { name: '+ New goal' }).click();
+  if (phone) await page.getByRole('button', { name: 'New goal', exact: true }).click();
   await page.getByRole('textbox', { name: 'New goal' }).fill('Write a book');
   await page.getByRole('textbox', { name: 'New goal' }).press('Enter');
   await page.getByRole('button', { name: /^Write a book/ }).click();
-  await page.getByRole('button', { name: phone ? '+ Project' : 'Add project' }).click();
+  await page.getByRole('button', { name: 'Add project' }).click();
   const form = page.getByRole('form', { name: 'Add project' });
   await form.getByLabel('Name').fill('Draft chapters');
   await form.getByLabel('Ends').fill('2027-02-01');

@@ -3,11 +3,10 @@
 
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from '../../../../core/clock';
-import { openDb } from '../../../../core/db';
 import { outcomeId, transact, updateSettings, weekPickId } from '../../../../core/records';
 import { closeTask, tickOneOff } from '../../../../core/tasks';
 import type { Writer } from '../../../../core/records';
-import { nodeSqliteDriver } from '../../../../platform/node-sqlite';
+import { openTestDb } from '../../../../platform/node-sqlite';
 import { loadFit, loadPlanning, weekFit, weekModel } from '../model';
 import { holdOrder, needWords, pickModel } from './model';
 import type { PickView } from './model';
@@ -19,7 +18,7 @@ const WEEK = '2026-11-16';
 
 async function viewOf(seed: (w: Writer) => Promise<void>, now = NOW, week = WEEK, tags: TagFilter | null = null): Promise<PickView> {
   const clock = fixedClock(now, 'America/Chicago');
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, seed);
   const data = await loadPlanning(db, clock, week);
   return pickModel(data, weekModel(data, clock), clock, tags);
@@ -206,6 +205,24 @@ describe('Pick: what this stretch means', () => {
     expect(kept.needYou.newTime).toEqual([]);
   });
 
+  it("joins what's left from before the week to Needs a new time, with its old date, as Today's row says", async () => {
+    const on = (from: string) => ({ schedule: { type: 'once' as const, from }, next_due: from });
+    const v = await viewOf(async (w) => {
+      await w.create('project', { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p');
+      await task(w, 'old', 'p', null, 'Read the chapter 2 notes', 30, on('2026-11-12'));
+      await task(w, 'now', 'p', null, 'Outline chapter 3', 30, on('2026-11-17'));
+      // On the calendar this week, so not left.
+      await task(w, 'placed', 'p', null, 'Draft the summary', 30, on('2026-11-10'));
+      await w.create('time_block', { task_id: 'placed', start: '2026-11-18T15:00:00Z', end: '2026-11-18T15:30:00Z' }, 'b');
+      await w.create('task', { kind: 'one_off', title: 'Pay the gas bill', estimate_min: 10, deadline: true, ...on('2026-11-11') }, 'gas');
+    });
+    const carried = group(v, 'Write the report', /^Needs a new time/);
+    expect(titles(carried.rows)).toEqual(['Read the chapter 2 notes']);
+    expect(carried.rows[0]!.meta).toMatch(/Needs a new time: Was for Thu Nov 12/);
+    expect(titles(v.needYou.newTime)).toEqual(['Read the chapter 2 notes', 'Pay the gas bill']);
+    expect(v.needYou.newTime[1]!.why).toBe('was due Wed Nov 11');
+  });
+
   it('walk case 6: every fold names its milestone and date, and counts tasks and time', async () => {
     const v = await viewOf(sample);
     expect(group(v, 'Kitchen renovation', /^Book the fitters/)).toMatchObject({ head: 'Book the fitters, due Jan 15', folded: true, counts: '1 task, 30m' });
@@ -326,7 +343,7 @@ describe("Pick: Does it fit and the week's shape", () => {
   // A project task with a share and an hour on Tuesday's calendar, and a one off with a 0m share and 30m on Wednesday's.
   async function figures(share: number) {
     const clock = fixedClock(NOW, 'America/Chicago');
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     await transact(db, clock, async (w) => {
       await w.create('project', { title: 'Fix up the bike', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'bike');
       await task(w, 'b1', 'bike', null, 'Replace the chain', 120);
@@ -354,14 +371,14 @@ describe("Pick: Does it fit and the week's shape", () => {
 
   it('counts no practice sessions on days away', async () => {
     const clock = fixedClock(NOW, 'America/Chicago');
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     // Wednesday to Friday, away Thursday and Friday: only Wednesday's half hour is still to place.
     await transact(db, clock, async (w) => {
       await w.create('practice', { title: 'Morning run', target_min: 30, per: 'day', days: [2, 3, 4], preferred_times: [7 * 60], state: 'active' }, 'run');
       await w.create('away_period', { start: '2026-11-19', end: '2026-11-20' });
     });
-    expect(weekFit(await loadFit(db, clock, WEEK), clock).repeating).toBe(30);
-    expect(weekModel(await loadPlanning(db, clock, WEEK), clock).repeating).toBe(30);
+    expect(weekFit(await loadFit(db, clock, WEEK), clock).numbers.planned.practice).toBe(30);
+    expect(weekModel(await loadPlanning(db, clock, WEEK), clock).numbers.planned.practice).toBe(30);
   });
 });
 
@@ -426,14 +443,14 @@ describe('Pick: rows hold still while you stay on the step', () => {
     await w.create('task', { kind: 'one_off', title: 'Water the plants', estimate_min: 15, schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-11-17' }, next_due: '2026-11-17' }, 'o1');
     await w.create('task', { kind: 'one_off', title: 'Paint the fence', estimate_min: 90, schedule: { type: 'once' } }, 'o2');
     await w.create('objective', { title: 'Stay fit', state: 'active', order: 1 }, 'fit');
-    await w.create('project', { objective_id: 'fit', title: 'Stay fit, Backlog', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'backlog:fit');
+    await w.create('project', { objective_id: 'fit', title: 'Stay fit, No project', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'backlog:fit');
     await task(w, 'f1', 'backlog:fit', null, 'Get a bike fit', 60);
   }
 
   /** Pick as the step was entered, and again after a change, from one database. */
   async function enterThen(change: (w: Writer, clock: ReturnType<typeof fixedClock>) => Promise<unknown>) {
     const clock = fixedClock(NOW, 'America/Chicago');
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     await transact(db, clock, moving);
     const view = async () => {
       const data = await loadPlanning(db, clock, WEEK);

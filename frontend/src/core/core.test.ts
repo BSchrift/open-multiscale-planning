@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import initSqlJs from 'sql.js';
@@ -290,6 +291,29 @@ describe('db', () => {
     expect(await db.get(`SELECT ${RELEASED.views.task.join(', ')} FROM task`)).toMatchObject({ id: 't1', kind: 'inbox', title: 'Paint the fence' });
   });
 
+  it('zeroes what it deletes, so a removed value leaves nothing in the file', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'db-'));
+    try {
+      const driver = nodeSqliteDriver(join(dir, 'app.db'));
+      const db = await openDb(driver);
+      await setMeta(db, 'note', 'Paint the fence before the rain');
+      await db.run("DELETE FROM meta WHERE key = 'note'");
+      await driver.close();
+      expect(readFileSync(join(dir, 'app.db')).includes('Paint the fence')).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ['this platform', async () => nodeSqliteDriver()],
+    ['sql.js', async () => sqlJsDriver(new (await initSqlJs()).Database())],
+    ['SQLite Wasm', async () => sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))],
+  ])('turns secure_delete on at open, on %s', async (_, make) => {
+    const db = await openDb(await make());
+    expect(await db.all('PRAGMA secure_delete')).toEqual([{ secure_delete: 1 }]);
+  });
+
   it('keeps every column of the version 4 views', async () => {
     const db = await openTestDb();
     for (const [type, columns] of Object.entries(RELEASED.views)) {
@@ -532,6 +556,25 @@ describe('records', () => {
       [id, 'task', 'title', clocks.title],
     ]);
     expect(await getMeta(db, META.clock)).toBe(clocks.title);
+  });
+
+  it('saves a description and a note with every control dropped and every line break as \\n, by every write', async () => {
+    const db = await openTestDb();
+    // Every C0 character, with CRLF and the two Unicode line breaks: only tab and line breaks are left.
+    const typed = `a${Array.from({ length: 32 }, (_, i) => String.fromCharCode(i)).join('')}\r\nb\rc\u2028d\u2029e`;
+    const saved = 'a\t\n\n\nb\nc\nd\ne';
+    await transact(db, clock, async (w) => {
+      await w.create('task', { kind: 'inbox', title: 'Made', notes: typed }, 'made');
+      await w.create('task', { kind: 'inbox', title: 'Set' }, 'set');
+      await w.set('task', 'set', { notes: typed });
+      await w.create('task', { kind: 'inbox', title: 'Many' }, 'many');
+      await w.setMany([{ type: 'task', id: 'many', fields: { notes: typed } }]);
+      await w.create('memo', { title: 'Note', body: typed, saved_on: '2026-11-07', home: null }, 'memo');
+      await w.create('task', { kind: 'inbox', title: 'Only controls', notes: '\x01\x02' }, 'empty');
+    });
+    for (const id of ['made', 'set', 'many']) expect((await getRecord(db, 'task', id))!.notes).toBe(saved);
+    expect((await getRecord(db, 'memo', 'memo'))!.body).toBe(saved);
+    expect((await getRecord(db, 'task', 'empty'))!.notes).toBeNull();
   });
 
   it('an automatic write creates with the lowest clock, so any device’s write wins, but changes a record already here like any edit', async () => {

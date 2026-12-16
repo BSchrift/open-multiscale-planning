@@ -5,6 +5,7 @@
 // five-year account: a long first sync, a reload in the middle of one, OPFS, the journey, planning and the console.
 // scripts/test-deployed.sh runs it.
 
+import { randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page, Request } from '@playwright/test';
 import { syncNow } from '../seed';
@@ -22,6 +23,9 @@ const CATCH_UP = 180_000;
 // The history project (playwright.config.ts) signs in as staging's history user, whose five-year account
 // (history-seed.setup.ts) is about 33,000 records for a new browser. Fewer than this means it isn't seeded.
 const HISTORY_RECORDS = 25_000;
+// This run's mark in the titles of the checks its journey makes, so its clean-up takes away only those. Hex, so it reads
+// the same in a regular expression.
+const RUN = randomBytes(3).toString('hex');
 const HISTORY_ONLY = 'The history project checks only what a long history changes: sign-in, a reload, OPFS, the journey, planning and the console';
 
 test.describe.configure({ mode: 'serial' });
@@ -273,7 +277,9 @@ test('a second tab is refused while the first holds the database', async ({}, in
 });
 
 // Checks earlier runs left on the shared test user are taken away first, in a test of their own: a run that failed part
-// way can leave many, and clearing them inside the journey spent its time limit before the journey began.
+// way can leave many, and clearing them inside the journey spent its time limit before the journey began. No other run
+// is still using them: on staging, runs take turns with the test users (scripts/staging-lease.sh), and prod's Test and
+// Release steps run one at a time.
 test('clears the checks earlier runs left on the shared test user', async ({}, info) => {
   test.skip(info.project.name === 'phone', 'The journey that leaves them is desktop only');
   test.setTimeout(300_000);
@@ -285,24 +291,25 @@ test('work goes from Capture to this week, onto the calendar by suggestion and b
   // The history project takes it on a long history, where each change takes seconds to read back, as on prod's shared
   // test user.
   test.skip(info.project.name === 'phone', 'The mouse journey is the desktop layout; phone is covered by the local suites');
-  await workJourney(page, `Deployed check ${new Date().toISOString().slice(11, 19)}`);
+  await workJourney(page, `Deployed check ${RUN} ${new Date().toISOString().slice(11, 19)}`);
 });
 
 // The checks the journey left are cleared after it in a test of their own too, so a slow clear-up on prod can't spend
-// the journey's time limit.
+// the journey's time limit. Only this run's, by the mark in their titles.
 test('clears the checks this run left on the shared test user', async ({}, info) => {
   test.skip(info.project.name === 'phone', 'The journey that leaves them is desktop only');
   test.setTimeout(300_000);
-  await clearChecks(page);
+  await clearChecks(page, `Deployed check ${RUN} `);
 });
 
 /**
- * Takes away the checks earlier runs left on the shared test user, as clearLeftChecks has it. It syncs before, to see
- * what earlier runs sent, and after, or the deployment keeps them for the next suite to trip on.
+ * Takes away the checks runs left on the shared test user, as clearLeftChecks has it: every run's, or only those whose
+ * titles start as `only` matches. It syncs before, to see what runs sent, and after, or the deployment keeps them for the
+ * next suite to trip on.
  */
-async function clearChecks(page: Page) {
+async function clearChecks(page: Page, only?: string) {
   await syncNow(page);
-  await clearLeftChecks(page);
+  await clearLeftChecks(page, only);
   await syncNow(page);
 }
 
@@ -331,7 +338,7 @@ test('stretch planning walks Goals, Practices, Projects, the Inbox and Finish, w
     await expect(page.getByRole('heading', { name: heading })).toBeVisible(NETWORK);
     await expect(page.getByRole('region', { name: 'Does it fit?' })).toBeVisible();
   }
-  const add = page.getByRole('button', phone ? { name: 'Add a goal, practice, project or Inbox task' } : { name: '+ Add', exact: true });
+  const add = page.getByRole('button', phone ? { name: 'Add a goal, practice, project or Inbox task' } : { name: /^(\+ Add|Add)$/ });
   await add.click();
   await expect(page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Task to Inbox' })).toBeVisible();
   await page.keyboard.press('Escape');

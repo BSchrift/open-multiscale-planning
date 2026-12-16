@@ -28,10 +28,11 @@ import type { PopFor } from '../../components/blocks/BlockName';
 import { BlockSection } from '../../components/blocks/BlockSection';
 import { WORDS } from '../../components/blocks/MissedSheet';
 import { stageOf, useBlockCommands } from '../../components/blocks/useBlockCommands';
-import { describeBlock, formatRange, isTaskBlock, KIND_WORD, OUTCOME_WORD } from '../../components/blocks/describe';
+import { dayName, describeBlock, formatRange, isTaskBlock, KIND_WORD, OUTCOME_WORD } from '../../components/blocks/describe';
+import { KeptFree } from '../week/shift';
 import type { BlockKind } from '../../components/blocks/describe';
 import { OutcomeTag } from '../../components/blocks/Outcome';
-import { blockClass, BlockMarks, blockState, LOOK } from '../../components/ds/Block';
+import { blockClass, blockLead, BlockMarks, blockState, LOOK } from '../../components/ds/Block';
 import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
 import type { Shortened } from '../../components/editors/SplitAsk';
 import { Menu, nativeMenu } from '../../components/Menu';
@@ -266,7 +267,13 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const hours: number[] = [];
   for (let h = from / 60; h < to / 60; h += hourLabelStep(ph)) hours.push(h);
   const others = (i: Item) => laneOf.get(i.id)?.with ?? [];
-  const alt = (i: Item) => `${i.title}, ${i.time}, ${KIND_WORD[i.kind!]}.${i.note ? ` ${i.note}.` : ''}${overlapNote(others(i))}`;
+  // A block's name holds the words on it in the order they're shown (WCAG 2.5.3 Label in Name): Now, Partly or Not done,
+  // its title, then its time, which an Inbox item's block shows after the word Inbox.
+  const alt = (i: Item) => {
+    const lead = i.block ? blockLead(blockState({ result: i.block.result, ended: ended(i.block), now: i.cur }), i.block.result) : '';
+    const shown = i.kind === 'inbox' ? `${i.title}, Inbox, ${i.time}.` : `${i.title}, ${i.time}, ${KIND_WORD[i.kind!]}.`;
+    return `${lead ? `${lead}, ` : ''}${shown}${i.note && i.note !== lead ? ` ${i.note}.` : ''}${overlapNote(others(i))}`;
+  };
   const overlaps = (i: Item) => items.some((o) => o !== i && !o.block !== !i.block && o.from < i.to && i.from < o.to);
   // The day's time ranges, as rails across their hours with a row at the top; blocks across one keep clear of its rail,
   // and a row whose time a block shares keeps to the rail's side.
@@ -424,16 +431,15 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     });
   };
 
-  // The popup's Move… choices, so both move it alike; Choose a time opens Week ready to edit.
+  // The popup's Move… choices, so both move it alike; Choose a time moves it by hand, on Week on desktop.
   const moveTo = (b: BlockRow): MenuChoice[] => {
     const entries = actions.moveChoices(b, ctx);
     return entries.length ? [{ id: 'move', label: 'Move to', icon: 'calendar', submenu: entries }] : [];
   };
-  const chooseOnWeek = (b?: BlockRow) => {
-    if (pd?.choose && b) {
-      setPop(null);
-      pd.choose(b.id);
-    } else nav.go('week', { edit: 'this' });
+  const chooseOnWeek = (b: BlockRow) => {
+    setPop(null);
+    if (pd?.choose) pd.choose(b.id);
+    else nav.go('week', { move: b.id });
   };
   // What can be done to a block where it is in its day: the popup's own actions, with "Did it" and "Remove from calendar"
   // for a practice. None for a planning block, which has its own flow, nor for another calendar's event.
@@ -589,7 +595,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
       ))}
       <div
         ref={measure}
-        className="day"
+        className={data.kept ? 'day kept' : 'day'}
         style={{ height: y(to), background: `repeating-linear-gradient(to bottom, var(--hairline) 0, var(--hairline) 1px, var(--card) 1px, var(--card) ${ph}px)` }}
         data-drop-date={data.date}
         data-drop-from={from}
@@ -606,7 +612,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         ))}
         {/* Before the blocks, so it passes behind them and never strikes through the one under way. Only its dot is
             drawn in front. */}
-        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} />}
+        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} minutes={nowMin} />}
         {nextTagged && nextUp && nowMin >= from && nowMin <= to && (
           <span className="nowfree" style={{ top: y(nowMin) }}>
             Free until {formatTime(nextUp.start, zone)}
@@ -729,7 +735,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
                 <OutcomeTag result={i.block.result} />
                 {nextTagged === i.id && pd?.selected !== i.id && <span className="nexttag">Next</span>}
                 <span className="blktitle">{phone && lifted ? `${i.time}, ${i.title}` : i.title}</span>
-              </span>
+              </span>{' '}
               {said}
               {resize && !phone && !compact && <span className="evh" aria-hidden="true" onPointerDown={press(i, 'resize')} />}
               {resize && phone && !compact && (
@@ -1015,6 +1021,12 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         </div>
       )}
       {opensAt !== null && <EarlierToAnswer ids={answering} select={pd!.select} />}
+      {data.kept && (
+        <div className="keptline">
+          <span className="quiet">{dayName(data.date)}</span>
+          <KeptFree date={data.date} week={weekStart(data.date)} />
+        </div>
+      )}
       {view === 'calendar' ? calendar : (phoneList ?? <div className="tllist">{list}</div>)}
       {actions.asking}
       {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}

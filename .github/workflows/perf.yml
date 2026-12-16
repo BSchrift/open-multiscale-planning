@@ -1,7 +1,8 @@
 name: Performance
 # The PR check of the performance KPIs (docs/performance.md): each PR's web build timed beside its base's on the same
-# runner, in turns, and one comment on the PR with what changed, updated on each push. Report-only: the perf check fails
-# only when the timing couldn't run. Linux only: the iPhone's run is nightly, or on a PR with the perf-ios label.
+# runner, in turns, and one comment on the PR with what changed, updated on each push. The perf check fails when the
+# timing couldn't run, or when a KPI in config/perf.ts's BLOCKING list is confirmed slower and the slowdown isn't
+# accepted. Linux only: the iPhone's run is nightly, or on a PR with the perf-ios label.
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
@@ -15,8 +16,8 @@ concurrency:
 
 jobs:
   time:
-    # A label other than perf-accepted changes nothing here.
-    if: (github.event.action != 'labeled' && github.event.action != 'unlabeled') || github.event.label.name == 'perf-accepted'
+    # Every label change times again, whichever label: a run that skipped the timing would cancel one still going, and
+    # its skipped check would stand in for a failed one.
     strategy:
       fail-fast: false
       matrix:
@@ -30,14 +31,14 @@ jobs:
     timeout-minutes: 30
     steps:
       # The merge of the PR into its base, so the base commit is the same code without the PR.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       # The checkout belongs to the runner's user, not the container's root, so git would refuse to read it.
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 25
+          node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
@@ -49,7 +50,7 @@ jobs:
           PERF_PLATFORMS: ${{ matrix.platform }}
           PERF_LAUNCHES: "0"
           PERF_CONFIRM: "1"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: perf-${{ matrix.platform }}
@@ -66,26 +67,34 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 25
-      - uses: actions/download-artifact@v4
+          node-version: 26
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: perf-*
           path: results
           merge-multiple: true
       - name: Compare
+        id: compare
         env:
           PERF_INTRO: Web desktop and web phone (4× CPU), one year of data, against the base at ${{ github.event.pull_request.base.sha }} on the same runner.
-          ACCEPTED: ${{ contains(github.event.pull_request.labels.*.name, 'perf-accepted') }}
+          LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'perf-accepted') }}
+          BODY: ${{ github.event.pull_request.body }}
         run: |
           mkdir -p results/raw
-          report=(node frontend/scripts/perf-report.ts results/raw --base base --head this --markdown comment.md)
+          report=(node frontend/scripts/perf-report.ts results/raw --base base --head this --markdown comment.md --blocked blocked.txt)
           [ ! -d results/raw-again ] || report+=(--again results/raw-again)
           [ ! -f results/notes.txt ] || report+=(--notes results/notes.txt)
           "${report[@]}"
-          [ "$ACCEPTED" != true ] || printf '\nAccepted: this PR has the \x60perf-accepted\x60 label.\n' >>comment.md
+          # Accepted takes the label, which only maintainers can add, and a "Performance" heading in the description.
+          if [ "$LABELLED" = true ] && grep -qE '^#{1,6} +Performance[[:space:]]*$' <<<"$BODY"; then
+            echo "accepted=true" >>"$GITHUB_OUTPUT"
+            printf '\nAccepted: this PR has the \x60perf-accepted\x60 label and a Performance section.\n' >>comment.md
+          elif [ "$LABELLED" = true ]; then
+            printf '\nNot accepted yet: the \x60perf-accepted\x60 label needs a "Performance" heading in the description, then the label added again.\n' >>comment.md
+          fi
           cat comment.md >>"$GITHUB_STEP_SUMMARY"
       # One comment per PR, found by its first line. A fork's PR can't comment, so its numbers are in the summary only.
       - name: Comment
@@ -101,4 +110,12 @@ jobs:
       - if: needs.time.result != 'success'
         run: |
           echo "The timing didn't run on every platform: see the time jobs." >&2
+          exit 1
+      - name: Fail on a slower KPI that blocks
+        if: steps.compare.outputs.accepted != 'true'
+        run: |
+          [ -s blocked.txt ] || exit 0
+          echo "Slower, on KPIs that block a merge (KPI, platform, change at p95):" >&2
+          cat blocked.txt >&2
+          echo "To accept it on purpose: a \"Performance\" heading in the description saying why, then the perf-accepted label." >&2
           exit 1

@@ -17,6 +17,7 @@ const native = vi.hoisted(() => {
     shared: [] as { id: string; text: string }[],
     databases: [] as string[],
     appearances: [] as unknown[],
+    sharedFiles: [] as unknown[],
     // undefined: an app built before widgets, with no plugin to answer.
     widgetsEnabled: undefined as boolean | undefined,
     widgetCalls: [] as unknown[][],
@@ -59,6 +60,7 @@ vi.mock('@capacitor/local-notifications', () => ({
       native.timeline.push(pendingIds());
     }),
     removeDeliveredNotificationsById: vi.fn(async () => undefined),
+    removeAllDeliveredNotifications: vi.fn(async () => undefined),
     getPending: vi.fn(async () => {
       native.timeline.push(pendingIds());
       return { notifications: native.pending };
@@ -94,6 +96,8 @@ vi.mock('@capacitor/core', () => ({
         }
       : name === 'MultiscaleAppearance'
       ? { set: async (options: unknown) => void native.appearances.push(options) }
+      : name === 'MultiscaleDiagnostics'
+        ? { shareFile: async (options: unknown) => void native.sharedFiles.push(options) }
       : name === 'MultiscaleWidgets'
         ? {
             status: async () => {
@@ -182,6 +186,7 @@ beforeEach(() => {
   native.shared = [];
   native.databases = [];
   native.appearances = [];
+  native.sharedFiles = [];
   native.widgetsEnabled = undefined;
   native.widgetCalls = [];
   native.widgetQueue = [];
@@ -330,6 +335,21 @@ describe('notifications', () => {
     expect(scheduled.map((n) => (n.extra as { reminder: Reminder }).reminder.id)).toEqual(list.slice(0, 64).map((r) => r.id));
   });
 
+  it('past 64, heads-ups are the first to go, latest first', async () => {
+    const { notifications } = await createCapacitorPlatform();
+    const minute = (i: number) => new Date(Date.parse('2030-01-01T10:00:00Z') + i * 60_000).toISOString();
+    const list = Array.from({ length: 66 }, (_, i) =>
+      i % 2 ? reminder({ id: `h${i}`, kind: 'before_start', at: minute(i), until: minute(i + 5), actions: [] }) : reminder({ id: `r${i}`, at: minute(i) }),
+    );
+    await notifications.replaceAll(list);
+    const scheduled = vi.mocked(LocalNotifications.schedule).mock.calls[0]![0].notifications;
+    const ids = scheduled.map((n) => (n.extra as { reminder: Reminder }).reminder.id);
+    expect(ids).toHaveLength(64);
+    expect(ids).not.toContain('h63');
+    expect(ids).not.toContain('h65');
+    expect(ids).toContain('r64');
+  });
+
   it('does not call schedule with an empty list', async () => {
     const { notifications } = await createCapacitorPlatform();
     await notifications.replaceAll([]);
@@ -350,6 +370,14 @@ describe('notifications', () => {
     await notifications.cancel(['b1:end']);
     expect(LocalNotifications.cancel).toHaveBeenCalledWith({ notifications: [{ id }] });
     expect(LocalNotifications.removeDeliveredNotificationsById).toHaveBeenCalledWith({ ids: [id] });
+  });
+
+  it('clear cancels everything pending and removes every delivered one', async () => {
+    const { notifications } = await createCapacitorPlatform();
+    await notifications.replaceAll([reminder()]);
+    await notifications.clear();
+    expect(native.pending).toEqual([]);
+    expect(LocalNotifications.removeAllDeliveredNotifications).toHaveBeenCalled();
   });
 
   it('reads back what is pending', async () => {
@@ -582,5 +610,14 @@ describe('the duration wheel', () => {
     native.durationWheel = false;
     expect((await createCapacitorPlatform()).pickDuration).toBeUndefined();
     native.durationWheel = true;
+  });
+});
+
+describe('saving a file', () => {
+  it('offers it in the share sheet, by name, and says which database the app runs on', async () => {
+    const platform = await createCapacitorPlatform();
+    await platform.saveFile!('multiscale-diagnostics-2026-11-16.json', '{"file":"multiscale-diagnostic-log"}');
+    expect(native.sharedFiles).toEqual([{ name: 'multiscale-diagnostics-2026-11-16.json', text: '{"file":"multiscale-diagnostic-log"}' }]);
+    expect(platform.database).toBe('@capacitor-community/sqlite');
   });
 });

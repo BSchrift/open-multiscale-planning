@@ -1,0 +1,122 @@
+/* Search (screens/search): Capture's palette (capoverlay, capsheet, capinput, capfoot in desktop.css) and the shared
+   search list (searchlist.css), with only Search's own parts here. */
+
+[data-layout='desktop'] .srsheet {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 18vh - var(--space-4));
+  animation: srin var(--dur-medium) var(--ease);
+}
+
+/* It fades in; with motion allowed it also settles from a little higher. */
+@keyframes srin {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes srin {
+    from {
+      opacity: 0;
+      transform: translateY(calc(-1 * var(--space-2)));
+    }
+  }
+}
+
+[data-layout] .srfield {
+  display: flex;
+  align-items: center;
+  padding-left: var(--space-4);
+}
+
+[data-layout] .srfield > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+
+[data-layout] .srfield .tagfills,
+[data-layout] .srfield > input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+[data-layout] .srinput {
+  padding-left: var(--space-2);
+  font-size: var(--fs-body);
+}
+
+[data-layout] .srchips {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--hairline);
+}
+
+[data-layout] .srresults {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The results scroll as one, not a list inside a list. */
+[data-layout] .srresults .pkopts {
+  max-height: none;
+  overflow: visible;
+}
+
+[data-layout] .srresults .pkopt {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+
+/* A kind's mark sits on the title's line, whatever the text size. */
+[data-layout] .srmark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-sm);
+  height: calc(var(--lh-body) * 1);
+  color: var(--ink-2);
+}
+
+[data-layout] .srmark svg {
+  width: 1em;
+  height: 1em;
+}
+
+[data-layout] .srmeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* Where the match is, when it isn't in the title: one line on desktop. */
+[data-layout] .srctx {
+  overflow: hidden;
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  color: var(--ink-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+[data-layout] .srall {
+  padding-left: calc(var(--space-4) + var(--icon-sm) + var(--space-3));
+  color: var(--accent-text);
+  font-size: var(--fs-meta);
+}
+
+[data-layout] .srnone {
+  margin: 0;
+  padding: var(--space-4);
+  font-size: var(--fs-body);
+}
+
+[data-layout] .srstatus {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

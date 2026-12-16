@@ -5,7 +5,9 @@
 // in thumb reach, and its list opens in a sheet, as does the form for a new home.
 //
 // A goal's backlog takes an item too: B, or A goal's backlog in the list, swaps the picker for the goals on desktop, and
-// opens a sheet of them on phone. K, or Save as a note, asks where the note lives, Attach note to, in one search over
+// opens a sheet of them on phone. With Later on this device, L or Later, after Mark done, sends it to One offs as Later,
+// in the same way: its choices of when it comes back in place of the picker, or a sheet of them (Later.tsx). Not with a
+// project in the picker. K, or Save as a note, asks where the note lives, Attach note to, in one search over
 // goals, projects and practices with On its own first: in place of the picker on desktop, in a sheet on phone. The home
 // picked there only chooses where the item goes, shown in the place field; the filled button, or Enter, saves the note.
 //
@@ -24,7 +26,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import { addWeeks, formatDate, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
-import { fileToBacklog } from '../../../core/backlog';
+import { backlogTitle, fileToBacklog } from '../../../core/backlog';
+import { setLater } from '../../../core/later';
 import { applyPlanChange, dueAfter, effectiveDue, msReached, sortedMilestones } from '../../../core/plan';
 import type { PlanChange, RecordWrite, Stretch } from '../../../core/plan';
 import type { InboxRow } from '../../../core/queries';
@@ -40,6 +43,7 @@ import type { Home, Made } from '../../../core/tasks';
 import type { Fields, LocalDate, Minutes, Task } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { useLargeText } from '../../app/largeText';
+import { useLater } from '../../app/laterSetting';
 import { useProcessKeys } from '../../app/processKeys';
 import type { ScreenProps } from '../../app/registry';
 import { useCutShares } from '../../app/shareImport';
@@ -53,7 +57,7 @@ import { INBOX_CHECK } from '../../components/inbox/InboxClear';
 import { LateWarning, lateText } from '../../components/LateWarning';
 import { Menu, nativeMenu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
-import { emptyDraft, oneOffFields } from '../../components/oneoff';
+import { dayDraft, emptyDraft, oneOffFields } from '../../components/oneoff';
 import { useDialogFocus } from '../../components/useDialogFocus';
 import { useToast } from '../../components/Toast';
 import { BacklogChooser, BacklogSheet } from './BacklogChooser';
@@ -65,13 +69,13 @@ import { Item } from './Item';
 import { AllKeys, capText, keyshortcuts, Legend } from './Keys';
 import type { Editing } from './Item';
 import type { Destination, ProcessData } from './data';
+import { LaterChooser, LaterSheet } from './Later';
 import { leave, LeaveMark } from './Leave';
 import type { Leaving, Look } from './Leave';
 import { homeName, ONE_OFFS, Picker, placeKey, placeName } from './Picker';
 import type { Place } from './Picker';
 import './process.css';
 import { Button } from '../../components/ds/Button';
-import { Switch } from '../../components/ds/Controls';
 import { WeekPills } from '../../components/ds/WeekPills';
 import type { WeekChoice } from '../../components/ds/WeekPills';
 import { nothingTagged, tagsNamed, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
@@ -220,6 +224,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // Choosing a goal's backlog: the goals in place of the picker on desktop, a sheet on phone.
   const [choosing, setChoosing] = useState(false);
   const [lastBacklog, setLastBacklog] = useState('');
+  // Later's choices of when it comes back: in place of the picker on desktop, a sheet on phone.
+  const laterOn = useLater();
+  const [latering, setLatering] = useState(false);
   // Attach note to, Save as note's second step. The home picked there is where the item goes, as a picked place is,
   // shown in the place field and saved by the filled button; until then the item stays as it is, and can still change.
   const [noting, setNoting] = useState(false);
@@ -302,6 +309,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const carriedPlace = !firstRun && s.last !== null && cleared !== item?.id ? placeOf(s.last) : undefined;
   const shown = note ? undefined : picked !== undefined ? picked : s.made ? placeOf(s.made.id) : carriedPlace;
   const carried = !note && picked === undefined && !s.made && carriedPlace !== undefined;
+  // Later sends the item to One offs, so not while a project or a note is chosen for it.
+  const canLater = laterOn && !!item && !note && !shown;
+  useEffect(() => setLatering(false), [item?.id]);
   // What's typed in the place field, which a new practice or goal from P or G is named by.
   const typedRef = useRef('');
   // The milestone picked in the project the picker holds, for this item, else the one suggested.
@@ -570,11 +580,13 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   /** With the week toggle on, the item is added to the week too, in the same change. It waits there for a time you choose. */
   const addToWeek = async (w: Writer, minutes: Minutes, reverse: PlanChange): Promise<PlanChange> => {
     // Next week is the same pick, dated a week later.
-    const week = planning ?? addWeeks(thisWeek(clock), s.week === 'next' ? 1 : 0);
+    const week = addWeeks(planning ?? thisWeek(clock), s.week === 'next' ? 1 : 0);
     await setWeekPick(w, week, item!.id, minutes);
     return { writes: [{ type: 'week_pick', id: weekPickId(week, item!.id), fields: { deleted_at: nowInstant(clock) } }, ...reverse.writes] };
   };
-  const weekWords = planning ? 'and to the plan' : s.week === 'next' ? 'and to next week' : 'and to this week';
+  // Planning a week, the pills are the week planned and the one after, by their dates, as Pick names them.
+  const weekNames = planning ? ([formatWeekRange(planning), formatWeekRange(addWeeks(planning, 1))] as const) : undefined;
+  const weekWords = weekNames ? (s.week === 'next' ? `and to ${weekNames[1]}` : 'and to the plan') : s.week === 'next' ? 'and to next week' : 'and to this week';
   const ctx = { settings: data.settings, clock };
   /** A project's milestones still to reach, by date. */
   const openMilestones = (dest: Destination) => sortedMilestones(dest.plan, ctx).filter((m) => !m.dropped_at && !msReached(dest.plan, m));
@@ -615,7 +627,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       // Fields merge one by one, so each kind clears the other's: another device may have sent this item the other way.
       const fields: Fields<'task'> = dest
         ? { kind: 'project', project_id: dest.plan.project.id, milestone_id, ...projectDates(latest ?? {}), estimate_min: est || null }
-        : oneOffFields({ ...emptyDraft(today), title: latest?.title ?? name, estimate: est, ...(once ? { from: once.from ?? '', to: once.to ?? '', ranged: !!once.to } : {}) }, today);
+        : oneOffFields({ ...emptyDraft(today), ...dayDraft(latest ?? {}), title: latest?.title ?? name, estimate: est, ...(once ? { from: once.from ?? '', to: once.to ?? '', ranged: !!once.to } : {}) }, today);
       const filed = await applyPlanChange(w, { writes: [{ type: 'task', id: item.id, fields }] });
       const reverse = madeMs ? { writes: [...filed.writes, { type: 'milestone' as const, id: madeMs, fields: { deleted_at: nowInstant(clock) } }] } : filed;
       return s.week ? addToWeek(w, minutes, reverse) : reverse;
@@ -624,8 +636,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const added = () => {
       const once = onceOf(latest);
       const where = `${placeName(dest)}${under}${once ? `, for ${onceWhen(once)}` : ''}`;
-      const repeatGoes = dest && latest && isRepeating(latest) ? " Repeats stay with One offs, so it won't repeat." : '';
-      return `Added ${latest?.title ?? name} to ${where}${s.week ? ` ${weekWords}` : ''}.${repeatGoes}${stays}`;
+      return `Added ${latest?.title ?? name} to ${where}${s.week ? ` ${weekWords}` : ''}.`;
     };
     const says = () => {
       const repeatGoes = dest && latest && isRepeating(latest) ? " Repeats stay with One offs, so it won't repeat." : '';
@@ -659,7 +670,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     });
     const says = () =>
       filing
-        ? `Added ${name} to the backlog for ${home.title}${s.week ? ` ${weekWords}` : ''}.${once ? ' Backlog tasks have no date, so its date was cleared.' : ''}${stays}`
+        ? `Added ${name} to ${backlogTitle(home.title)}${s.week ? `, ${weekWords}` : ''}.${once ? ' Tasks with no project have no date, so its date was cleared.' : ''}${stays}`
         : `${homeLine(home, name, goal)}${cameOff()}`;
     const done = await commit(
       run,
@@ -681,7 +692,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           subject: () => ({ type: made!.type, id: made!.id }),
         },
         home: () => ({ made: made!, itemId: item.id, item: name, title: home.title, goal: made!.goal ? goal : null, left: !home.keep }),
-        look: () => (filing ? { look: 'backlog', text: `Backlog for ${home.title}` } : { look: home.keep ? 'kept' : 'home', text: home.title, kind: home.kind }),
+        look: () => (filing ? { look: 'backlog', text: backlogTitle(home.title) } : { look: home.keep ? 'kept' : 'home', text: home.title, kind: home.kind }),
       },
     );
     if (!done || !made) return false;
@@ -703,17 +714,39 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       const filed = await fileToBacklog(w, goalId, [item.id], clock, { estimate_min: est || null });
       return s.week ? addToWeek(w, minutes, filed) : filed;
     };
-    const added = () => `Added ${name} to the backlog for ${goal.title}${s.week ? ` ${weekWords}` : ''}.`;
-    const says = () => `${added()}${once ? ' Backlog tasks have no date, so its date was cleared.' : ''}${stays}`;
+    const added = () => `Added ${name} to ${backlogTitle(goal.title)}${s.week ? `, ${weekWords}` : ''}.`;
+    const says = () => `${added()}${once ? ' Tasks with no project have no date, so its date was cleared.' : ''}${stays}`;
     setChoosing(false);
     const change = { name: 'Add', words: added };
-    return commit(run, () => ({ sorted: s.sorted + 1 }), says, { change, look: () => ({ look: 'backlog', text: `Backlog for ${goal.title}` }) }).then((done) => {
+    return commit(run, () => ({ sorted: s.sorted + 1 }), says, { change, look: () => ({ look: 'backlog', text: backlogTitle(goal.title) }) }).then((done) => {
       if (done) setLastBacklog(goalId);
       return done;
     });
   };
   const closeChooser = () => {
     setChoosing(false);
+    refocus.current = 'pick';
+  };
+
+  /** Adds the item to One offs as Later, back on `until` or with no date. Later takes off a date it came with, and its block. */
+  const toLater = (until: LocalDate | null) => {
+    if (!item) return;
+    setLatering(false);
+    const run = closing(async (w: Writer): Promise<PlanChange> => {
+      const latest = (await getRecord(w.sql, 'task', item.id)) ?? current;
+      const filed = await applyPlanChange(w, { writes: [{ type: 'task', id: item.id, fields: oneOffFields({ ...emptyDraft(today), title: latest?.title ?? name, estimate: est }, today) }] });
+      const marked = await setLater(w, [item.id], until, clock);
+      return { writes: [...marked.writes, ...filed.writes] };
+    });
+    const added = () => `Added ${name} to Later in One offs.`;
+    // Like a goal's backlog, it leaves the place carried to the next card as it was.
+    void commit(run, () => ({ sorted: s.sorted + 1 }), () => `${added()}${cameOff()}`, {
+      change: { name: 'Later', words: added },
+      look: () => ({ look: 'one_off', text: 'Later, in One offs' }),
+    });
+  };
+  const closeLater = () => {
+    setLatering(false);
     refocus.current = 'pick';
   };
 
@@ -763,13 +796,12 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     if (item) setNoteTo({ itemId: item.id, option });
     closeNoting();
   };
-  const togglePlan = () => setS({ ...s, week: s.week ? null : 'this' });
   // A week key says what it did, for a screen reader whose focus is elsewhere, such as in the place field.
   const [weekSaid, setWeekSaid] = useState('');
   const toggleWeek = (week: 'this' | 'next') => {
     const next = s.week === week ? null : week;
     setS({ ...s, week: next });
-    setWeekSaid(next === 'this' ? 'This week' : next === 'next' ? 'Next week' : 'No week');
+    setWeekSaid(next ? (weekNames?.[next === 'next' ? 1 : 0] ?? (next === 'this' ? 'This week' : 'Next week')) : 'No week');
   };
 
   // More, from its button: macOS's own menu in the Mac app, else the app's Menu below it on desktop, a sheet on phone.
@@ -833,7 +865,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       k: () => setNoting(true),
       ...(tagsReadable ? { t: addTags } : {}),
       ...(data.backlogs.length ? { b: () => setChoosing(true) } : {}),
-      ...(stretch ? {} : planning ? { w: togglePlan } : { w: () => toggleWeek('this'), n: () => toggleWeek('next') }),
+      ...(canLater ? { l: () => setLatering(true) } : {}),
+      ...(stretch ? {} : { w: () => toggleWeek('this'), n: () => toggleWeek('next') }),
       ...(shown ? { m: () => setNaming(true), u: () => setListing(true) } : {}),
     };
     const fn = keys[k];
@@ -846,7 +879,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // item. A button keeps Enter too, as does the place field, whose own Enter adds.
   const onEnter = (event: ReactKeyboardEvent) => {
     if (event.key !== 'Enter' || event.altKey || event.shiftKey || event.metaKey || event.ctrlKey) return;
-    if (form || phone || delAsk || choosing || allKeys || !item) return;
+    if (form || phone || delAsk || choosing || latering || allKeys || !item) return;
     const target = event.target as HTMLElement;
     if (target !== ref.current && (target as HTMLInputElement).type !== 'range') return;
     event.preventDefault();
@@ -860,8 +893,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const at = item ? s.idx - s.from + 1 : total;
   const pos = `${at} of ${total}`;
   const pct = Math.round((at / Math.max(1, total)) * 100);
-  // A switch: its name stays put, and on or off says the rest.
-  const planLabel = planning ? `Add to the plan for ${formatWeekRange(planning)}` : 'Add to this week';
 
   // No button shows a key: the legend and All keys do, and each control names its own for screen readers. A key needs
   // Option or Alt held until Settings makes single keys work, and still in a field.
@@ -872,13 +903,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       {cap(k)}
     </kbd>
   );
-  // Planning a stretch, weekly planning comes next, so the week isn't offered. Planning a week, the switch adds to that
-  // plan; otherwise the pills choose this week or next.
-  const weekToggle = stretch ? null : planning ? (
-    <Switch className="pxweek" checked={!!s.week} onChange={togglePlan} label={planLabel} keys={phone ? undefined : keyshortcuts('W', keysOn)} />
-  ) : (
+  // Planning a stretch, weekly planning comes next, so the week isn't offered. Otherwise the pills choose the week: this
+  // week or next, or planning a week, that week or the one after.
+  const weekToggle = stretch ? null : (
     <>
-      <WeekPills className="pxweek" value={s.week} onChange={(week) => setS({ ...s, week })} keys={phone ? undefined : { this: keyshortcuts('W', keysOn), next: keyshortcuts('N', keysOn) }} />
+      <WeekPills className="pxweek" names={weekNames} value={s.week} onChange={(week) => setS({ ...s, week })} keys={phone ? undefined : { this: keyshortcuts('W', keysOn), next: keyshortcuts('N', keysOn) }} />
       <span className="sr pxweeksaid" aria-live="polite">
         {weekSaid}
       </span>
@@ -909,6 +938,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   );
   const chooser = !phone && choosing && item && (
     <BacklogChooser key={item.id} goals={data.backlogs} dateOff={dateOff} keysOn={keysOn} cap={keycap} onAdd={(id) => void file(id)} onBack={closeChooser} />
+  );
+  const laterChooser = !phone && latering && item && (
+    <LaterChooser key={item.id} settings={data.settings} today={today} dateOff={dateOff} keysOn={keysOn} cap={keycap} onLater={toLater} onBack={closeLater} />
   );
   const homeForm = form && item && (
     <HomeForm
@@ -955,7 +987,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       first={firstRun ? { last: placeOf(lastKey) } : null}
       item={name}
       backlogs={data.backlogs.length > 0}
-      tag={s.week ? { text: planning ? '+ the plan' : s.week === 'next' ? '+ next week' : '+ this week', says: weekWords } : null}
+      later={laterOn}
+      tag={s.week ? { text: weekNames ? (s.week === 'next' ? `+ ${weekNames[1]}` : '+ the plan') : s.week === 'next' ? '+ next week' : '+ this week', says: weekWords } : null}
       fieldRef={pickRef}
       typedRef={typedRef}
       keys={phone ? undefined : { shortcut: (k) => keyshortcuts(k, keysOn), cap }}
@@ -990,7 +1023,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     ? `Save as a note${note.home ? ` on ${note.label}` : ''}`
     : shown === undefined
       ? 'Choose where it goes'
-      : `Add to ${placeName(shown)}${carried ? ' again' : ''}${s.week ? (planning ? ' and the plan' : ` and ${s.week} week`) : ''}`;
+      : `Add to ${placeName(shown)}${carried ? ' again' : ''}${s.week ? (weekNames ? (s.week === 'next' ? ` and ${weekNames[1]}` : ' and the plan') : ` and ${s.week} week`) : ''}`;
   const openPicker = () => {
     pickRef.current?.focus();
     pickRef.current?.click();
@@ -1087,6 +1120,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       Mark done
     </Button>
   );
+  const laterButton = canLater && (
+    <Button size="compact" type="button" {...keyed('L')} onClick={() => setLatering(true)}>
+      Later
+    </Button>
+  );
   const skipButton = (
     <Button size="compact" type="button" {...keyed('S')} onClick={skip}>
       Skip
@@ -1118,8 +1156,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         onKeepGoing={waiting ? () => retarget(null) : undefined}
       />
     ) : null;
-  const weekKeys: [string, string][] = stretch ? [] : planning ? [['W', planLabel]] : [['W', 'This week'], ['N', 'Next week']];
-  const allKeysSheet = allKeys && <AllKeys cap={cap} week={weekKeys} onClose={() => setAllKeys(false)} />;
+  const weekKeys: [string, string][] = stretch ? [] : [['W', weekNames?.[0] ?? 'This week'], ['N', weekNames?.[1] ?? 'Next week']];
+  const allKeysSheet = allKeys && <AllKeys cap={cap} week={weekKeys} later={laterOn} onClose={() => setAllKeys(false)} />;
   const leaveMark = leaving && <LeaveMark key={leaving.n} leaving={leaving} onDone={() => setLeaving((l) => (l?.n === leaving.n ? null : l))} />;
 
   if (phone) {
@@ -1153,16 +1191,19 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
               {delAsk ? (
                 deleteAsk
               ) : (
-                <div className="pxacts">
+                // With Later, its four choices sit two by two.
+                <div className={laterButton ? 'pxacts pxacts4' : 'pxacts'}>
                   {/* Four with icons don't fit a phone's width, so Undo keeps only its icon. */}
                   <Button variant="icon" label="Undo and go back" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" />
                   {skipButton}
                   {markDoneButton}
+                  {laterButton}
                   {moreButton}
                 </div>
               )}
             </div>
             {choosing && <BacklogSheet goals={data.backlogs} dateOff={dateOff} last={lastBacklog} onAdd={(id) => void file(id)} onClose={closeChooser} />}
+            {latering && <LaterSheet settings={data.settings} today={today} dateOff={dateOff} onLater={toLater} onClose={closeLater} />}
             {noting && attachList && (
               <Sheet label="Attach note to" tall className="pksheet" onClose={closeNoting}>
                 <div className="between">
@@ -1204,6 +1245,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         ['↩', note ? 'Save' : shown === undefined ? 'Choose' : 'Add'],
         [cap('S'), 'Skip'],
         [cap('F'), 'Mark done'],
+        ...(canLater ? [[cap('L'), 'Later'] as const] : []),
         [cap('Z'), 'Undo'],
         [cap('H'), 'All keys'],
       ];
@@ -1237,7 +1279,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         {item ? (
           <>
             {itemCard()}
-            {homeForm || chooser || noter || (
+            {homeForm || chooser || noter || laterChooser || (
               <>
                 <h2 className="pxask">Where does it go?</h2>
                 {picker}
@@ -1250,6 +1292,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
                     <div className="row pxchoices">
                       {skipButton}
                       {markDoneButton}
+                      {laterButton}
                       {moreButton}
                     </div>
                   )}

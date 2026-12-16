@@ -17,6 +17,7 @@ import { clockWins, formatClock, isClock, nextClock, observeClock, parseClock } 
 import type { Clock } from './clock';
 import { getMeta, META, setMeta } from './db';
 import type { Db, Sql } from './db';
+import { notesText } from './notes';
 import { activeRetention, expiryDiffers, expiryFor, trimmedLists } from './retention';
 import type { Retention, StoredRecord } from './retention';
 import type {
@@ -87,6 +88,9 @@ export function weekPlanId(weekStart: LocalDate): string {
 export function practiceSessionId(practiceId: string, date: LocalDate): string {
   return `session:${practiceId}:${date}`;
 }
+
+/** A one off's block for the day it's due, so two devices placing it make one, as a practice's session does. */
+export const dueBlockId = (taskId: string, date: LocalDate) => `due:${taskId}:${date}`;
 
 /** The day a practice session is for, from an id practiceSessionId made for it, else null. */
 export function sessionDay(id: string, practiceId: string): LocalDate | null {
@@ -227,7 +231,8 @@ class TxWriter implements Writer {
     if (this.lastClock) await setMeta(this.sql, META.clock, this.lastClock);
   }
 
-  private async write(type: string, id: string, row: StoredRow | undefined, fields: Record<string, unknown>, automatic = false) {
+  private async write(type: string, id: string, row: StoredRow | undefined, given: Record<string, unknown>, automatic = false) {
+    const fields = asSaved(type, given);
     const data = row ? parse(row.data) : Object.create(null);
     const changed = changedFields(data, fields);
     // Own keys, as setMany's, so a field named __proto__ is reported like any other.
@@ -380,7 +385,8 @@ class TxWriter implements Writer {
           })
         ).map((row) => [row.id, row]),
       );
-      for (const { type, id, fields } of chunk) {
+      for (const { type, id, fields: given } of chunk) {
+        const fields = asSaved(type, given);
         const row = stored.get(id);
         if (!row) throw new Error(`No ${type} record ${id}`);
         if (row.type !== type) throw new Error(`Record ${id} is a ${row.type}, not a ${type}`);
@@ -427,6 +433,15 @@ class TxWriter implements Writer {
   async delete(type: RecordType, id: string): Promise<void> {
     await this.set(type, id, { deleted_at: nowInstant(this.clock) } as Fields<typeof type>);
   }
+}
+
+/** A task's description and a note's text, the fields typed or pasted at length, as notesText saves them. */
+const DESCRIPTIONS: Partial<Record<string, string>> = { task: 'notes', memo: 'body' };
+
+function asSaved(type: string, fields: Record<string, unknown>): Record<string, unknown> {
+  const field = DESCRIPTIONS[type];
+  const value = field ? fields[field] : undefined;
+  return typeof value === 'string' ? { ...fields, [field!]: notesText(value) || null } : fields;
 }
 
 /** The fields a write changes on a record as stored. An explicit null is a value, and can override a default or another device's write. */

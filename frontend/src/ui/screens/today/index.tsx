@@ -22,7 +22,7 @@ import { DayTimeline } from './DayTimeline';
 import { NowCard } from './NowCard';
 import { NotesToday } from '../notes/NoteList';
 import { DayListColumn } from './DayListColumn';
-import { dayList } from '../../../core/dayList';
+import { beforeThisWeek, dayList } from '../../../core/dayList';
 import { ToSchedule } from './ToSchedule';
 import { PlanTodayPanel } from './PlanToday';
 import type { Offered } from './PlanToday';
@@ -152,6 +152,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
 
   // The day's tasks with no time, in a column beside the day, where Plan today goes while it's open.
   const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock);
+  const before = beforeThisWeek(data.tasks, [...data.recent, ...data.ahead], clock);
   const planning = panel === 'plan';
   // Like the phone's row, it waits while the card to plan the week is full size.
   const planToday = !planning && shown?.state !== 'card' ? () => setPanel('plan') : undefined;
@@ -161,12 +162,12 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
     </Button>
   );
   return (
-    <div className={`wrap stack24 today${listRows.length || planning ? ' dlgrid' : ''}`}>
+    <div className={`wrap stack24 today${listRows.length || before.length || planning ? ' dlgrid' : ''}`}>
       <Head date={data.date} title="Today" action={planButton} />
       {planning ? (
         <PlanTodayPanel data={data} missed={missed} onClose={() => setPanel(null)} onOffered={setOffered} />
       ) : (
-        <DayListColumn rows={listRows} today={data.date} />
+        <DayListColumn rows={listRows} before={before} today={data.date} />
       )}
       {shown && <PlanCard card={shown} />}
       <Alerts alerts={alerts} />
@@ -191,11 +192,13 @@ export default function Screen(props: ScreenProps) {
   // Re-reads the time often enough for blocks to start and end on screen; the countdown ticks on its own.
   useNow(10_000);
   const { clock, layout } = useApp();
-  const { data } = useQuery((sql, c) => loadToday(sql, c), []);
+  // Keyed on the day, so Today turns over at midnight even with nothing written. Read while another tab shows, since
+  // its prompts show on every tab (usePrompts.tsx).
+  const day = useToday();
+  const { data } = useQuery((sql, c) => loadToday(sql, c), [day], { whileHidden: true });
   const [picking, setPicking] = useState(false);
   const putAway = usePutAway();
   // Whenever this device works out Today, it saves any planning task that's due. It places no time.
-  const day = useToday();
   const makeDue = useMutation(({ automatic: w }) => makeDuePlanningTasks(w, clock));
   const makeDueRun = makeDue.run;
   useEffect(() => {

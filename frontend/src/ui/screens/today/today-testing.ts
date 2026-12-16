@@ -3,7 +3,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
-import { localToInstant } from '../../../core/dates';
+import { instantAt } from '../../../core/time-testing';
 import { weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { EST_STEPS } from '../../components/EstimateSlider';
@@ -14,10 +14,7 @@ import type { HarnessOptions } from '../../app/testing';
 // Monday, Nov 2 in Chicago. The harness clock reads 2pm there.
 export const ZONE = 'America/Chicago';
 export const DAY = '2026-11-02';
-export const at = (time: string, date = DAY) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + (m ?? 0), ZONE);
-};
+export const at = (time: string, date = DAY) => instantAt(date, time, ZONE);
 export const NOW = at('14:00');
 
 export const planned = (w: Writer) => w.create('week_plan', { week_start: DAY, finished_at: at('08:00') }, weekPlanId(DAY));
@@ -43,7 +40,7 @@ export const dialog = (name: string | RegExp) => screen.findByRole('dialog', { n
  * On phone, the week's To schedule sheet from the strip footer's count. On today the count opens Plan today, whose link
  * leads there.
  */
-export async function weekSheet(count: string | RegExp = /^\d+ to schedule/) {
+export async function weekSheet(count: string | RegExp = /^(This|Next) week: \d+ to schedule/) {
   await userEvent.click(await screen.findByRole('button', { name: count }));
   await userEvent.click(await within(await dialog('Plan today')).findByRole('button', { name: 'To schedule this week' }));
   return dialog('To schedule');

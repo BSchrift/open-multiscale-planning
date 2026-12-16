@@ -8,6 +8,7 @@
 // drops what didn't come back unless it made it since it last synced, and sends its outbox after.
 
 import { protocol } from '@multiscale/config';
+import type { Clock } from './clock';
 import { getMeta, META, refreshStatistics, setMeta } from './db';
 import { perf } from './perf';
 import type { Db, Sql } from './db';
@@ -44,6 +45,8 @@ export class SyncError extends Error {
     readonly code: SyncErrorCode,
     /** For account_deleted, the account that was deleted, from the token that found it, when the token said. */
     readonly account: string | null = null,
+    /** For a request a rate limit holds, when it may go again, in epoch milliseconds. */
+    readonly retryAt: number | null = null,
   ) {
     super(code);
     this.name = 'SyncError';
@@ -84,7 +87,7 @@ interface OutboxRow {
  * A value's size in JSON as the server measures it: Go writes U+2028 and U+2029 as 6-byte escapes, where they are 3 bytes
  * in UTF-8.
  */
-const byteLength = (value: unknown) => {
+export const byteLength = (value: unknown) => {
   const json = JSON.stringify(value);
   return new TextEncoder().encode(json).length + 3 * (json.match(/[\u2028\u2029]/g)?.length ?? 0);
 };
@@ -360,7 +363,71 @@ export interface ApiDeps {
   fetch: FetchFn;
   /** What every request names besides its sign-in: this build and this device (syncRunner). */
   headers?: () => Promise<Record<string, string>>;
+  /** The rate limit every request shares, which holds them all after a 429 that says how long. */
+  limit?: RateLimit;
 }
+
+/** The longest a rate limit holds requests, whatever it says: a later time, from a wrong clock or header, holds this long. */
+const MAX_HOLD_MS = 60 * 60_000;
+
+/** A time in a rate limit's header: seconds from now, or an HTTP date. */
+function headerTime(value: string | null | undefined, now: number): number | null {
+  const v = value?.trim();
+  if (!v) return null;
+  if (/^\d+$/.test(v)) return now + Number(v) * 1000;
+  // An HTTP date names its weekday and month; Date.parse alone reads a bare number such as -5 as a year.
+  const at = /[a-z]/i.test(v) ? Date.parse(v) : NaN;
+  return Number.isNaN(at) ? null : at;
+}
+
+/**
+ * When a 429 says to send again, in epoch milliseconds: by Retry-After, else RateLimit-Reset, else the reset RateLimit
+ * names (t, or reset in older drafts), and no more than MAX_HOLD_MS away. Null when none says, or the time has passed.
+ */
+export function retryAt(headers: Headers, now: number): number | null {
+  const reset = /(?:^|[;,\s])(?:t|reset)=(\d+)/.exec(headers.get('ratelimit') ?? '')?.[1];
+  const at = headerTime(headers.get('retry-after'), now) ?? headerTime(headers.get('ratelimit-reset'), now) ?? headerTime(reset, now);
+  return at === null || at <= now ? null : Math.min(at, now + MAX_HOLD_MS);
+}
+
+/** Answers made here for requests a rate limit held, which never reached the server. */
+const heldAnswers = new WeakSet<Response>();
+
+/**
+ * The limit the edge sets on each sign-in token, which counts every request to the API: sync, files, calendar, export,
+ * telemetry. After a 429 that says when to send again, each request until then is answered here with a 429 of its own,
+ * since sending it would only keep the limit going. A 429 that doesn't say, as the gateway's throttle sends, holds
+ * nothing: each caller tries again as it would after any failure.
+ */
+export function createRateLimit(clock: Pick<Clock, 'now'>) {
+  let until = 0;
+  // A clock set back since would otherwise hold requests for as long as it went back.
+  const heldUntil = (): number | null => {
+    const now = clock.now();
+    return now < until && until - now <= MAX_HOLD_MS ? until : null;
+  };
+  return {
+    /** When requests may go again, in epoch milliseconds, or null when they may go now. */
+    heldUntil,
+    /** While held, the 429 a request gets instead of being sent, saying how long is left. Null when it may go. */
+    answer(): Response | null {
+      const held = heldUntil();
+      if (held === null) return null;
+      const res = new Response(JSON.stringify({ error: 'rate_limited' }), {
+        status: 429,
+        headers: { 'content-type': 'application/json', 'retry-after': String(Math.ceil((held - clock.now()) / 1000)) },
+      });
+      heldAnswers.add(res);
+      return res;
+    },
+    /** Holds requests for as long as a 429 says. */
+    observe(res: Response): void {
+      if (res.status === 429) until = Math.max(until, retryAt(res.headers, clock.now()) ?? 0);
+    },
+  };
+}
+
+export type RateLimit = ReturnType<typeof createRateLimit>;
 
 /** Whether the API refused a request because the account was deleted, which no refresh can mend. */
 const accountDeleted = async (res: Response) =>
@@ -373,6 +440,8 @@ export function apiPost(deps: ApiDeps, path: string, body?: unknown): Promise<Re
 
 /** A request to the API signed in, as apiPost makes. */
 export async function apiRequest(deps: ApiDeps, method: 'GET' | 'POST', path: string, body?: unknown): Promise<Response> {
+  const held = deps.limit?.answer();
+  if (held) return held;
   const named = await deps.headers?.();
   const post = async (token: string) => {
     try {
@@ -398,14 +467,15 @@ export async function apiRequest(deps: ApiDeps, method: 'GET' | 'POST', path: st
       throw new SyncError('sign_in_expired');
     }
   }
+  deps.limit?.observe(res);
   return res;
 }
 
 /**
  * The server's codes for one record it refuses, so the request goes again one record at a time and that record is held:
  * one too long, by its text or as a whole once merged with what other devices sent, which this one may not have pulled
- * yet; and one whose tags, picked tag colours, answered link offers, deadline or time range it can't take, which only a
- * changed client sends. And for a request too large as a whole, which no app fills, but whose records each fit alone, so
+ * yet; and one whose tags, picked tag colours, answered link offers, deadline, time range, Later mark or kept-free
+ * days it can't take, which only a changed client sends. And for a request too large as a whole, which no app fills, but whose records each fit alone, so
  * it goes again one at a time like the rest.
  */
 const TOO_LONG: unknown[] = [
@@ -418,11 +488,14 @@ const TOO_LONG: unknown[] = [
   'invalid_link_offers',
   'invalid_deadline',
   'invalid_between',
+  'invalid_later',
+  'invalid_kept_free_days',
 ];
 
 /**
  * The real network behind runSync. A record refused as too long is reported as too_large, which runSync holds. A build
- * the server refuses for the account, with a 426, as update_required.
+ * the server refuses for the account, with a 426, as update_required. A 429 as error, with when the rate limit lets
+ * requests go again, if it says.
  * counted hears of each request the server answered, with the characters it sent and received, about its bytes for
  * JSON: each one wakes the radio, which telemetry's app.sync.count reports.
  */
@@ -430,7 +503,9 @@ export function createHttpSend(deps: ApiDeps, counted?: (bytes: number) => void)
   return async (request) => {
     const res = await apiPost(deps, '/sync', request);
     const text = await res.text().catch(() => '');
-    counted?.(JSON.stringify(request).length + text.length);
+    if (!heldAnswers.has(res)) counted?.(JSON.stringify(request).length + text.length);
+    // Push and pull are one request, so a rate limit holds both, and the sync runner syncs again when it ends.
+    if (res.status === 429) throw new SyncError('error', null, deps.limit?.heldUntil() ?? null);
     if (res.ok) {
       try {
         return JSON.parse(text) as SyncResponse;

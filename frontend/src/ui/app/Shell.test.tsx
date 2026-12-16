@@ -8,6 +8,7 @@ import { setAppearance } from './appearance';
 import { AREAS, DESKTOP_TABS, PHONE_TABS, tabForArea } from './registry';
 import type { AreaId } from './registry';
 import { fakeUpdater, renderApp, renderScreen } from './testing';
+import type { AppSync } from '../../core/syncRunner';
 
 afterEach(cleanup);
 
@@ -39,7 +40,9 @@ describe('shell on desktop', () => {
     await renderApp();
     await showsPane('Today');
     const labels = within(main()).getAllByRole('button').map((b) => b.textContent);
-    expect(labels.slice(2)).toEqual(['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings']);
+    // The brand, Capture and Search come first.
+    expect(labels[2]).toMatch(/^Search/);
+    expect(labels.slice(3)).toEqual(['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings']);
     expect(tab('Today')).toHaveAttribute('aria-current', 'page');
   });
 
@@ -194,9 +197,20 @@ describe('block prompts', () => {
     expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
   });
 
+  // Screens out of sight don't read changes, but Today's prompts show on every tab, so what they ask from is read.
+  it('on desktop, asks when a block made while another tab is showing ends', async () => {
+    const t = await renderApp({ layout: 'desktop' });
+    await showsPane('Today');
+    await userEvent.click(tab('Week'));
+    await showsPane('Week');
+    await act(() => t.write(running));
+    await blockEnds(t);
+    expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
+  });
+
   it("on phone, a block that ends asks on itself on Today's day, with no sheet over another tab", async () => {
     const t = await renderApp({ layout: 'phone', seed: running });
-    await screen.findByRole('button', { name: /^Write the report, 1pm to 2:05pm/ });
+    await screen.findByRole('button', { name: /^Now, Write the report, 1pm to 2:05pm/ });
     await userEvent.click(tab('Goals'));
     await showsPane('Goals');
     await blockEnds(t);
@@ -250,7 +264,7 @@ describe('shell on phone', () => {
   it('has exactly five tabs and a Capture button, and no side navigation', async () => {
     await renderApp({ layout: 'phone' });
     await showsPane('Today');
-    expect(within(main()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Today', 'Plan', 'Inbox', 'Goals', 'More']);
+    expect(within(main()).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Today', 'Plan', 'Inbox', 'Goals', 'More']);
     expect(screen.getByRole('button', { name: 'Capture a task' })).toBeInTheDocument();
   });
 
@@ -515,5 +529,47 @@ describe('registry', () => {
       await waitFor(() => expect(t.container.querySelector(`[data-layout='${layout}']`)?.childElementCount ?? 0).toBeGreaterThan(1));
       cleanup();
     }
+  });
+});
+
+describe('a Google consent finished in the browser', () => {
+  /** Sync as the app has it, and the person coming back from Google with what finishing their consent came to. */
+  function consents() {
+    const listeners = new Set<(outcome: string) => void>();
+    const sync = {
+      syncNow: vi.fn(async () => undefined),
+      onCalendarConnect: (listener: (outcome: string) => void) => {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      },
+    } as unknown as AppSync;
+    return { sync, finish: (outcome: string) => act(() => listeners.forEach((listener) => listener(outcome))) };
+  }
+
+  it('says what it came to on the screen showing, in words that say what to do', async () => {
+    const { sync, finish } = consents();
+    await renderApp({ sync });
+    await showsPane('Today');
+    finish('connected');
+    expect(await screen.findByText('Calendar connected.')).toBeVisible();
+    const said: [string, string][] = [
+      ['google_account_taken', 'Calendar not connected. This Google account is connected to another Multiscale account. Disconnect it there, or connect a different Google account.'],
+      ['google_scopes_missing', 'Calendar not connected. Leave every permission Google asks for ticked, then connect again.'],
+      ['invalid_state', 'Calendar not connected.'],
+      ['calendar_failed', 'Calendar not connected.'],
+      ['offline', "Couldn't reach the server. Try again when you're online."],
+    ];
+    for (const [outcome, words] of said) {
+      finish(outcome);
+      expect(await screen.findByText(words)).toBeVisible();
+    }
+  });
+
+  it('says so at setup too', async () => {
+    const { sync, finish } = consents();
+    await renderApp({ sync, firstRun: true });
+    await screen.findByRole('heading', { level: 1 });
+    finish('google_account_taken');
+    expect(await screen.findByText(/This Google account is connected to another Multiscale account/)).toBeVisible();
   });
 });

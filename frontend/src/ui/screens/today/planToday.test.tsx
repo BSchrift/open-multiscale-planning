@@ -30,7 +30,7 @@ const timeOf = (sheet: HTMLElement, title: string) => within(sheet).getByRole('b
 /** Opens Plan today: on phone from the strip footer's count, on desktop from Today's header. */
 async function plan(layout: 'phone' | 'desktop') {
   if (layout === 'phone') {
-    await userEvent.click(await screen.findByRole('button', { name: /^\d+ to schedule/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^(This|Next) week: \d+ to schedule/ }));
     return dialog('Plan today');
   }
   // Today's header has it, as does To schedule above the day.
@@ -151,8 +151,8 @@ describe('Plan today', () => {
   it("on phone, the footer's row waits while the card to plan the week is full size, and shows once it's skipped", async () => {
     await renderScreen('today', { now: NOW, zone: ZONE, layout: 'phone', seed: morning });
     expect(await screen.findByRole('button', { name: 'Start planning' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /^\d+ to schedule/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(This|Next) week: \d+ to schedule/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
-    expect(await screen.findByRole('button', { name: /^\d+ to schedule/ })).toBeVisible();
+    expect(await screen.findByRole('button', { name: /^(This|Next) week: \d+ to schedule/ })).toBeVisible();
   });
 });

@@ -43,6 +43,7 @@ import { Button, nothingTagged, TagFilter, useTagFilter } from '../../components
 import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
 import { HomeNotes } from '../notes/NoteList';
+import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
 
 type Editing =
@@ -160,7 +161,13 @@ export function ProjectBody(props: {
   if (nextOpen === undefined && firstOpen !== undefined) setNextOpen(firstOpen);
   const isOpen = (key: string) => fold[key] ?? key === nextOpen;
   const close = () => setEditing(null);
-  const plus = (what: string) => (layout === 'phone' ? `+ ${what}` : `Add ${what.toLowerCase()}`);
+  // The same words on phone and desktop, so a screen reader and Voice Control hear the same command on both.
+  const plus = (what: string) => (
+    <>
+      <Icon name="plus" />
+      Add {what.toLowerCase()}
+    </>
+  );
 
   const undo = useMutation((w, p: ProjectPlan) => undoProjectChange(w, p, clock));
   const tick = useMutation(async (w, task: Task, done: boolean) => {
@@ -475,7 +482,7 @@ function ProjectSettings(props: {
         <h2>Project settings</h2>
         <label className="popfield">
           Name
-          <input className="field" {...tie.field(!form.title.trim())} value={form.title} onChange={(event) => edit({ title: event.target.value })} />
+          <input maxLength={MAX_TITLE} className="field" {...tie.field(!form.title.trim())} value={form.title} onChange={(event) => edit({ title: event.target.value })} />
         </label>
         <GoalSelect goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
         <div className="row nowrap">

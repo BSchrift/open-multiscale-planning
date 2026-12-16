@@ -1,17 +1,17 @@
-// Times what Today, Week, Plan your week, the iPhone's widgets, Done, Notes and the tag list read on a device's own database, a tag's rename, Week's figures from it, and Search's list, after the history-scale test's first sync. The iPhone
+// Times what Today, Week, Plan your week, the iPhone's widgets, Done, Notes, the tag list and the stretch review's untouched tasks read on a device's own database, a tag's rename, Week's figures from it, and Search's list, after the history-scale test's first sync. The iPhone
 // check page and the browser and Mac specs (frontend/e2e/history) run it in the app's page, so it goes through the same
 // driver the app does. Never shipped in the app.
 
 import { fixedClock } from '../core/clock';
 import { localDate, weekStart } from '../core/dates';
 import type { Db } from '../core/db';
+import { backlogTouches } from '../core/backlog';
 import { HISTORY } from '../core/history-testing';
 import { loadWidgetData } from '../core/widgetSnapshot';
-import { searchNotes } from '../core/memos';
 import { notesList, SQL, tagList } from '../core/queries';
 import { transact } from '../core/records';
 import type { Writer } from '../core/records';
-import { searchList } from '../core/search';
+import { matcher, searchList } from '../core/search';
 import { retag } from '../core/tags';
 import { loadDoneScreen } from '../ui/screens/done/data';
 import { loadPlanning } from '../ui/screens/planning/model';
@@ -76,7 +76,10 @@ export async function timeHistoryQueries(db: Db, now: () => number = () => perfo
     // A keystroke's work: the list is loaded once, and each one filters it.
     notes_search_ms: await (async () => {
       const notes = await notesList(db);
-      return time(async () => searchNotes(notes, 'émile'));
+      return time(async () => {
+        const m = matcher('émile');
+        return notes.filter((n) => m.test([n.title, n.body], n.tags));
+      });
     })(),
     // Read when something lists tags, such as the filter's picker, never as a screen changes.
     tag_list_ms: await time(() => tagList(db)),
@@ -87,6 +90,8 @@ export async function timeHistoryQueries(db: Db, now: () => number = () => perfo
       const writes = rows.map((r) => ({ type: r.type, id: r.id, fields: { tags: (JSON.parse(r.tags) as unknown[]).map((tag) => (tag === commonest ? 'renamed' : tag)) } }));
       return time(() => rolledBack((w) => w.setMany(writes)));
     })(),
+    // What the stretch review asks Keep or Delete of: open backlog tasks and Later one offs, with their latest picks and blocks.
+    untouched_query_ms: await time(() => backlogTouches(db)),
     records: (await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM records WHERE json_type(data, '$.deleted_at') IS NOT 'text'"))!.n,
     // Which a first sync needn't bring, so the report shows them beside what came down.
     deleted_records: (await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM records WHERE json_type(data, '$.deleted_at') = 'text'"))!.n,

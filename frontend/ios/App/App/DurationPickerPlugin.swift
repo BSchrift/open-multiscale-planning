@@ -221,6 +221,10 @@ final class DurationPickerController: UIViewController, UIPickerViewDataSource, 
         if next > max {
             next = max
             picker.selectRow(max % 60 / 5, inComponent: Self.mins, animated: true)
+            // The wheel turns back by itself, so VoiceOver says why: "99 hours 55 minutes, the most".
+            let h = max / 60, m = max % 60
+            let most = [h > 0 ? "\(h) \(h == 1 ? "hour" : "hours")" : nil, m > 0 ? "\(m) minutes" : nil].compactMap { $0 }.joined(separator: " ")
+            UIAccessibility.post(notification: .announcement, argument: "\(most), the most")
         }
         updateUnits()
         guard next != minutes else { return }

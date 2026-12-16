@@ -103,9 +103,18 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   await page.screenshot({ path: info.outputPath(`pick-${info.project.name}.png`) });
 
   if (phone) {
-    // Does it fit shows This week: the week's shape, then its tasks.
-    await page.getByRole('button', { name: /^Does it fit\? .* Show This week$/ }).click();
-    await expect(page.getByRole('region', { name: 'This week', exact: true })).toBeVisible();
+    // Does it fit opens what it's worked out from, the same words as its line.
+    await page.getByRole('button', { name: /^Does it fit\? .* planned, .*free of / }).click();
+    const sheet = page.getByRole('dialog', { name: 'Does it fit?' });
+    await expect(sheet.getByRole('term')).toHaveText(['Available', 'Events', 'Free', 'Projects', 'Practices', 'One offs']);
+    await page.screenshot({ path: info.outputPath(`fit-sheet-${info.project.name}.png`) });
+    await expectTapTarget(sheet.getByRole('button', { name: 'Close' }));
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toHaveCount(0);
+
+    // Planned: the week's shape, then its tasks.
+    await page.getByRole('button', { name: /^Planned, / }).click();
+    await expect(page.getByRole('region', { name: 'Planned', exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'In this week' }).getByText('Paint the fence', { exact: true })).toBeVisible();
     await expectTapTarget(page.getByRole('button', { name: 'Remove Paint the fence from this week' }));
     await page.getByRole('button', { name: 'Tasks', exact: true }).click();
@@ -119,7 +128,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
 
     await steps(page).getByRole('button', { name: 'Review' }).click();
   } else {
-    const week = page.getByRole('region', { name: 'This week', exact: true });
+    const week = page.getByRole('region', { name: 'Planned', exact: true });
     await expect(week.getByRole('img', { name: 'Weekly aim 4h, 6h planned, reached' })).toBeVisible();
     await page.screenshot({ path: info.outputPath('pick-desktop.png') });
 
@@ -136,8 +145,10 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   await expect(fit).toBeVisible();
 
   // Review: nothing is placed yet, so the aims aren't reached, and finishing is still allowed.
-  await expect(page.getByRole('heading', { name: '2 aims not reached' })).toBeVisible();
-  await expect(page.getByText(/of what you picked isn't scheduled/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Week by day' }).getByRole('button')).toHaveCount(7);
+  await expect(page.getByRole('region', { name: 'Aims' }).getByText('Not reached')).toHaveCount(2);
+  await expect(page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: 'Place now' })).toBeVisible();
+  if (phone) await expectTapTarget(page.getByRole('region', { name: 'Week by day' }).getByRole('button').first());
   await page.screenshot({ path: info.outputPath(`review-${info.project.name}.png`) });
   await page.getByRole('button', { name: 'Finish plan' }).click();
   await expect(steps(page)).toHaveCount(0);
@@ -268,19 +279,19 @@ test('adds a task while picking, from the card or from Add, in this week, with U
     await expect(menu.getByRole('button', { name: 'Task to Inbox' })).toBeVisible();
     await menu.getByRole('button', { name: 'Task in Write the report' }).click();
   } else {
-    await page.getByRole('button', { name: '+ Add', exact: true }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Project' })).toBeVisible();
     await page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Task in Write the report' }).click();
   }
   const form = page.getByRole('form', { name: 'New task in Write the report' });
   await form.getByRole('combobox', { name: 'Milestone' }).selectOption({ label: 'Draft chapters' });
-  await form.getByRole('textbox', { name: 'Title' }).fill('Outline chapter three');
+  await form.getByRole('combobox', { name: 'Title' }).fill('Outline chapter three');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Added Outline chapter three to Draft chapters, 1h in this week.')).toBeVisible();
-  await expect(form.getByRole('textbox', { name: 'Title' })).toHaveValue('');
+  await expect(form.getByRole('combobox', { name: 'Title' })).toHaveValue('');
   await page.screenshot({ path: info.outputPath(`pick-add-${info.project.name}.png`) });
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await form.getByRole('textbox', { name: 'Title' }).fill('Outline chapter four');
+  await form.getByRole('combobox', { name: 'Title' }).fill('Outline chapter four');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Added Outline chapter four to Draft chapters, 1h in this week.')).toBeVisible();
   await form.getByRole('button', { name: 'Close' }).click();
@@ -313,6 +324,10 @@ test('marking tasks done in Pick moves no row, until Pick is entered again', asy
   const order = () => rows.evaluateAll((els) => els.map((el) => el.getAttribute('data-task')));
   await expect(rows).toHaveCount(4);
   expect(await order()).toEqual(['t1', 't2', 'b1', 'o1']);
+  // A tick shows as soon as Mark done saves, before the week is read again; once it is, a done row loses its Suggested
+  // line. Rows are checked, and Pick entered again, only then: entered sooner, Pick holds the order from before the ticks.
+  const suggested = page.locator('.plist li[data-task="t1"], .plist li[data-task="t2"]').getByText('Suggested', { exact: true });
+  await expect(suggested).toHaveCount(2);
   await page.screenshot({ path: info.outputPath(`pick-before-done-${info.project.name}.png`) });
 
   await page.getByRole('checkbox', { name: 'Mark done: Collect the sources' }).click();
@@ -320,12 +335,13 @@ test('marking tasks done in Pick moves no row, until Pick is entered again', asy
   await page.getByRole('checkbox', { name: 'Mark done: Write chapter one' }).click();
   await expect(page.getByText('Write chapter one done.')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Mark done: Write chapter one' })).toBeChecked();
+  await expect(suggested).toHaveCount(0);
   expect(await order()).toEqual(['t1', 't2', 'b1', 'o1']);
   // Off the circle, so its name doesn't cover the row in the screenshot.
   await page.mouse.move(0, 0);
   await page.screenshot({ path: info.outputPath(`pick-after-done-${info.project.name}.png`) });
 
-  await steps(page).getByRole('button', { name: /Schedule$/ }).click();
+  await steps(page).getByRole('button', { name: /^(3\. )?Schedule/ }).click();
   await steps(page).getByRole('button', { name: /^(2\. )?Pick/ }).click();
   await expect.poll(order).toEqual(['b1', 't1', 't2', 'o1']);
 });

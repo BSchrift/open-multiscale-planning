@@ -129,8 +129,11 @@ export async function retag(w: Writer, from: string, to: string | null): Promise
     const before = JSON.parse(row.tags) as unknown[];
     const after: unknown[] = [];
     for (const tag of before) {
-      const next = names.has(tag as string) ? target : tag;
-      if (next === null || (next === target && after.includes(target))) continue;
+      const named = names.has(tag as string);
+      // Only the tag changes: a null a later app stored beside it stays, as every other entry does.
+      if (named && target === null) continue;
+      const next = named ? target : tag;
+      if (target !== null && next === target && after.includes(target)) continue;
       after.push(next);
     }
     done.records.push({ type: row.type, id: row.id, before, after: after.length ? (after as string[]) : null });
@@ -144,7 +147,8 @@ export async function retag(w: Writer, from: string, to: string | null): Promise
   done.colours = await changeTagColours(
     w,
     (colours) => {
-      const picked = [...names].map((name) => colours[name]).find((colour) => colour !== undefined);
+      // Own keys only: a name such as constructor or __proto__ would otherwise read one from Object.prototype.
+      const picked = [...names].map((name) => (Object.hasOwn(colours, name) ? colours[name] : undefined)).find((colour) => colour !== undefined);
       for (const name of names) delete colours[name];
       if (target === null || merge) return;
       delete colours[target];

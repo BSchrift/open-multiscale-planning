@@ -5,6 +5,7 @@
 import { useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { backlogTitle } from '../../../core/backlog';
 import { addDays, addMonths, formatDate, formatMinutes, isDay, today } from '../../../core/dates';
 import { doneDateError, minutesLeft, moveDone } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
@@ -108,7 +109,7 @@ export function CloseQuestion(props: {
           <div className="small">{move.line}</div>
           <label className="row small movecheck">
             <input type="checkbox" checked={move.checked} onChange={(event) => move.onChange(event.target.checked)} />
-            Move them to the backlog for {move.goal}
+            Move them to {backlogTitle(move.goal)}
           </label>
         </>
       )}
@@ -141,7 +142,7 @@ export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClo
   const [changing, setChanging] = useState(false);
   const [moving, setMoving] = useState(false);
   const close = useMutation(async (w, state: 'finished' | 'dropped', moveToBacklog: boolean) =>
-    recorded(w.sql, await closeProject(w, plan.project.id, state, clock, { moveToBacklog })),
+    recorded(w.sql, await closeProject(w, plan.project.id, state, clock, { rest: moveToBacklog ? 'backlog' : 'drop' })),
   );
   const left = status(plan, ctx).leftMin;
   const goalId = plan.project.objective_id ?? '';
@@ -162,7 +163,7 @@ export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClo
     setMoving(false);
     if (!done) return;
     const word = asking === 'finished' ? `Marked ${name} done.` : `Dropped ${name}.`;
-    const said = moved ? `${word} ${open.length} open ${open.length === 1 ? 'task' : 'tasks'} moved to the backlog for ${goal!.title}.` : asking === 'finished' && open.length ? `${word} Open tasks dropped.` : word;
+    const said = moved ? `${word} ${open.length} open ${open.length === 1 ? 'task' : 'tasks'} moved to ${backlogTitle(goal!.title)}.` : asking === 'finished' && open.length ? `${word} Open tasks dropped.` : word;
     toast.show(said, { step: { name: asking === 'finished' ? (props.named ? 'Mark project done' : 'Mark done') : props.named ? 'Drop project' : 'Drop', words: word, subject: { type: 'project', id: plan.project.id }, ...done } });
     props.onClosed?.();
   };

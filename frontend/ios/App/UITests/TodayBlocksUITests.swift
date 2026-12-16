@@ -58,7 +58,7 @@ final class TodayBlocksUITests: ShellTestCase {
         app.tapLabeled("Show as a calendar", until: shape)
     }
 
-    func testSkippingABlockNotStartedTakesItOffTheCalendarUntilUndoAndNotDoneWaitsInNeedsANewTimeToBePlaced() {
+    func testSkippingABlockNotStartedTakesItOffTheCalendarUntilUndoAndNotDoneWaitsInToScheduleToBePlaced() {
         let app = launchApp(seed: "Seed today", toastsStay: true)
 
         // The block that began six minutes ago without a Start asks Have you started in a sheet of its own, whose Skip
@@ -71,22 +71,26 @@ final class TodayBlocksUITests: ShellTestCase {
         app.tapLabeled("Undo", until: block)
 
         // The block that ended half an hour ago asks on itself: a tap selects it with its answers, and Not done sends the
-        // task to Needs a new time.
+        // task to To schedule.
         app.tapWeb(anyStartingWith: "Feed the starter, ", until: app.webButton("Not done"))
-        app.tapWeb("Not done", until: app.webText("Added to Needs a new time. No need to decide now."))
+        app.tapWeb("Not done", until: app.webText("Added to To schedule."))
         // Its name starts with the Not done it shows.
         let answered = app.webElement(startingWith: "Not done, Feed the starter, ")
         exists(answered)
 
-        // Needs a new time waits in the sheet behind the strip footer's count, at the top of the page, and offers the
-        // task's best time in one tap. The sheet hides the toast that says so from the tree, so the row going shows it's
-        // placed, and the count with it once the sheet is closed. The count says first which week it counts.
+        // To schedule waits in the sheet behind the strip footer's count, at the top of the page. The task is a card there
+        // whose name says why, and it opens to its best times, as "Tue 5pm to 6pm", one of which places it at once. The
+        // sheets hide the toast that says so from the tree, so the card going shows it's placed, and the count with it
+        // once the sheet is closed. The count says first which week it counts.
         scrollTodayToTop(app)
         let waiting = app.webElement(startingWith: "This week: 1 to schedule")
-        let place = app.webButton(startingWith: "Place Feed the starter, ")
-        app.tap(waiting, until: place)
-        app.tap(place)
-        gone(place)
+        let card = app.webButton(startingWith: "Feed the starter, 1h, Not done today, ")
+        let best = app.labeled(startingWith: "Suggested times for Feed the starter").descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS ' to '")).firstMatch
+        app.tap(waiting, until: card)
+        app.tap(card, until: best)
+        app.tap(best)
+        gone(card)
         app.tapLabeled("Close")
         gone(waiting)
         exists(answered)
@@ -179,7 +183,7 @@ final class TodayBlocksUITests: ShellTestCase {
         app.tapLabeled("Save 2 answers", until: app.labeled("2 missed blocks"))
 
         // A swipe down from the sheet's top strip, above its heading, puts it away, as Later does, and the footer's row,
-        // which now counts what needs a new time first, brings it back.
+        // which now counts what's to schedule first, brings it back.
         let sheet = app.labeled(startingWith: "2 missed blocks,")
         exists(sheet)
         let strip = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 8))
@@ -202,7 +206,7 @@ final class TodayBlocksUITests: ShellTestCase {
         app.tap(review, until: prompt)
         app.tapWeb("Done")
         gone(prompt)
-        // Nothing's left to check in on, and the one not done and the two partly done wait for a new time. The count says
+        // Nothing's left to check in on, and the one not done and the two partly done wait in To schedule. The count says
         // first which week it counts.
         exists(app.labeled("This week: 3 to schedule"))
     }

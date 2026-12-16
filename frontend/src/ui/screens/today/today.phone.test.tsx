@@ -245,6 +245,11 @@ describe("Today on phone, with the week's strip over the day", () => {
     expect(within(await dialog('To schedule')).getByText('7 · 4h 30m')).toBeVisible();
   });
 
+  it('opened from Plan for what this week missed, Today opens on To schedule', async () => {
+    await open(waiting, { layout: 'phone', params: { open: 'to-schedule' } });
+    expect(within(await dialog('To schedule')).getByRole('heading', { name: 'To schedule' })).toBeVisible();
+  });
+
   it("the footer's sheet lists the week's cards, the day shown first and then the days from today on, each with its date", async () => {
     await open(waiting, { layout: 'phone' });
     await userEvent.click(within(await strip()).getByRole('button', { name: /^Wed Nov 4/ }));

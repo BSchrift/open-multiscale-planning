@@ -95,11 +95,11 @@ function Head(props: { date: string; title: string }) {
 }
 
 /** Today on desktop; phone has its own (Phone.tsx). */
-function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | null; putAway: PutAway }) {
+function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | null; putAway: PutAway; toSchedule: boolean }) {
   const { data, unplanned } = props;
   const { clock, layout, sync } = useApp();
   const land = useFocusLanding();
-  const { prompt, missed } = usePrompts(data, props.putAway);
+  const { prompt, missed } = usePrompts(data, props.putAway, { quiet: props.toSchedule });
   const { call } = useCalendarCall();
   const [panel, setPanel] = useState<'shift' | 'queue' | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
@@ -116,7 +116,6 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
     };
     alerts.push({ key: 'shift', title: 'Scheduling conflict', text: clash!, warn: true, label: 'Shift rest of today', act: () => setPanel('shift'), dismiss, dismissRef });
   }
-  if (missed) alerts.push({ key: 'missed', title: missed.title, label: 'Review', act: missed.review });
   if (queued) {
     alerts.push({ key: 'queue', title: 'Needs a new time', text: `${queued} ${queued === 1 ? 'task' : 'tasks'} that didn't get done.`, label: 'Review', act: () => setPanel('queue') });
   }
@@ -160,7 +159,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
         <NowCard blocks={data.blocks} layout={layout} />
       )}
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
-      <ToSchedule date={data.date} />
+      <ToSchedule date={data.date} missed={missed} landing={props.toSchedule} />
       <NotesToday />
       {(work || !unplanned) && <DayTimeline data={data} events={data.events} />}
       <DoneLine />
@@ -220,5 +219,5 @@ export default function Screen(props: ScreenProps) {
   if (welcome) return frame('Welcome back', <Welcome blocks={welcome.blocks} onReturned={() => setPicking(true)} />);
   const todaysPick = pick?.date === data.date ? pick.id : null;
   if (layout === 'phone') return <PhoneToday screen={props} data={data} unplanned={!data.planned} pick={todaysPick} putAway={putAway} />;
-  return <TodayView data={data} unplanned={!data.planned} pick={todaysPick} putAway={putAway} />;
+  return <TodayView data={data} unplanned={!data.planned} pick={todaysPick} putAway={putAway} toSchedule={props.params.open === 'to-schedule'} />;
 }

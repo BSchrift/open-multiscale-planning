@@ -2,16 +2,16 @@
 // plan on one timeline, then its one offs and practices, and the next stretch's plan once it's planned. Nothing here
 // changes a plan: a project opens on its own page on phone and in place on desktop, where milestones and aims change.
 
-import { useState } from 'react';
-import { addDays, formatMonth } from '../../../core/dates';
+import { useMemo, useState } from 'react';
+import { addDays, formatMonth, thisWeek } from '../../../core/dates';
 import { cadenceLabel, planningOpens } from '../../../core/plan';
 import type { PlanContext, Stretch } from '../../../core/plan';
 import { updateSettings } from '../../../core/records';
 import { colourOf } from '../../../core/tags';
-import type { Fields } from '../../../core/types';
+import type { Fields, LocalDate } from '../../../core/types';
 import { useNav } from '../../app/nav';
 import type { Layout, RouteParams } from '../../app/registry';
-import { useApp, useMutation, useToday } from '../../app/store';
+import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { useOpenPractice } from '../../components/blocks/BlockName';
 import { practiceRule } from '../../components/editors/PracticeSchedule';
 import { Menu } from '../../components/Menu';
@@ -26,10 +26,11 @@ import { usePlanningActions } from '../../components/planning/usePlanning';
 import { useStretchPlanning } from '../../components/planning/useStretchPlanning';
 import { ProjectBody } from '../goals/ProjectView';
 import { CadenceEditor } from './Cadence';
+import { loadPlanWeek } from './data';
 import type { PlanData } from './data';
 import { adoptProgress, beginFlow, readFlow, usePlanFlow, withProgress } from './flowState';
-import { dayDate, firstStretch, oneOffsIn, oneOffWhen, planContext, planGroups, range, stretchCounts, stretchRows, stretchWeek, whereNow } from './model';
-import type { PlanGroup, StretchRow } from './model';
+import { dayDate, firstStretch, oneOffsIn, oneOffWhen, planContext, planGroups, range, stretchCounts, stretchRows, stretchWeek, weekOnPlan, whereNow } from './model';
+import type { PlanGroup, StretchRow, WeekAim, WeekOnPlan } from './model';
 
 export function Diamond(props: { cls: string; phone: boolean }) {
   return props.phone ? (
@@ -75,8 +76,17 @@ function NextPlan(props: { data: PlanData; st: Stretch; phone: boolean }) {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** A row's track: the project's span inside the stretch, its milestones and today's line. The words are the row's. */
-function Track(props: { row: StretchRow; st: Stretch; on: string }) {
+/** This week's column on the stretch's timeline, as percents, or null when the week is outside it. */
+function weekColumn(st: Stretch, week: LocalDate) {
+  const end = addDays(week, 7);
+  if (end <= st.start || week > st.end) return null;
+  const left = axisPercent(st, week < st.start ? st.start : week);
+  return { left, width: axisPercent(st, end > st.end ? addDays(st.end, 1) : end) - left };
+}
+
+/** A row's track: the project's span inside the stretch, its milestones, this week's column and today's line. The
+ * words are the row's. */
+function Track(props: { row: StretchRow; st: Stretch; on: string; week: LocalDate }) {
   const { row, st } = props;
   const { project } = row.plan;
   const pos = (d: string) => axisPercent(st, d);
@@ -84,12 +94,15 @@ function Track(props: { row: StretchRow; st: Stretch; on: string }) {
   const to = project.end < st.end ? project.end : st.end;
   const left = pos(from);
   const cls = `stbar${project.start < st.start ? ' before' : ''}${project.end > st.end ? ' after' : ''}`;
+  const col = weekColumn(st, props.week);
   return (
     <div className="gtrack sttrack" aria-hidden="true">
       {axisMonths(st).map((m) => (
         <i key={m} className="gtick" style={{ left: `${pos(m)}%` }} />
       ))}
       {from <= to && <span className={cls} style={{ left: `${left}%`, width: `${Math.max(0, pos(addDays(to, 1)) - left)}%` }} />}
+      {/* Over the span, which shows through it. */}
+      {col && <i className="stweek" style={{ left: `${col.left}%`, width: `${col.width}%` }} />}
       {row.marks.map((m) => (
         <TimelineDiamond key={m.key} percent={pos(m.date)} state={m.state} />
       ))}
@@ -99,9 +112,15 @@ function Track(props: { row: StretchRow; st: Stretch; on: string }) {
   );
 }
 
-function Axis(props: { st: Stretch }) {
+function Axis(props: { st: Stretch; week: LocalDate }) {
+  const col = weekColumn(props.st, props.week);
   return (
     <div className="staxis" aria-hidden="true">
+      {col && (
+        <b className="staxisweek" style={{ left: `${col.left + col.width / 2}%` }}>
+          This week
+        </b>
+      )}
       {axisMonths(props.st).map((m) => (
         <span key={m} style={{ left: `${axisPercent(props.st, m)}%` }}>
           {formatMonth(m)}
@@ -136,25 +155,48 @@ const Legend = () => (
   </div>
 );
 
+/** An aim's week on desktop: done solid, planned striped, the aim as a tick. Its words are beside it and in the row's name. */
+function AimBar(props: { aim: WeekAim }) {
+  const { aim, done, ahead } = props.aim;
+  const pct = (n: number) => `${(n / Math.max(aim, done + ahead, 1)) * 100}%`;
+  return (
+    <span className="staim" aria-hidden="true">
+      <span className="stdone" style={{ width: pct(done) }} />
+      <span className="stplanned" style={{ left: pct(done), width: pct(ahead) }} />
+      <span className="stmtick" style={{ left: pct(aim) }} />
+    </span>
+  );
+}
+
 /** Every project in the stretch's plan on one timeline. A row opens its project: its page on phone, in place on desktop. */
-function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext; phone: boolean }) {
-  const { data, st, ctx, phone } = props;
+function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext; phone: boolean; wk: WeekOnPlan | null }) {
+  const { data, st, ctx, phone, wk } = props;
   const nav = useNav();
   const on = useToday();
+  const { clock } = useApp();
   const [open, setOpen] = useState<string | null>(null);
   const rows = stretchRows(data, st, ctx);
   const others = data.plans.filter((p) => p.project.state === 'active' || p.project.state === 'paused').length - rows.length;
+  const week = thisWeek(clock);
+  // On desktop, aims this week get a column of their own after the timeline.
+  const aims = !phone && rows.some((r) => wk?.aims[r.plan.project.id]);
   return (
-    <section className="card stproj" aria-label="Projects in this stretch">
+    <section className={`card stproj${aims ? ' staims' : ''}`} aria-label="Projects in this stretch">
       <div className="sthead">
         <h2 className="sttitle">Projects</h2>
-        <Axis st={st} />
+        <Axis st={st} week={week} />
+        {aims && (
+          <span className="sttitle stweekhead" aria-hidden="true">
+            This week
+          </span>
+        )}
       </div>
       {rows.length === 0 && <p className="small quiet">No milestones in this plan.</p>}
       {rows.map((row) => {
         const { project } = row.plan;
         const isOpen = open === project.id;
-        const name = `${project.title}, ${row.st.pill}. ${row.next.text}. ${row.span}. ${plural(row.tasks, 'task')}`;
+        const aim = wk?.aims[project.id];
+        const name = `${project.title}, ${row.st.pill}. ${row.next.text}. ${row.span}. ${aim ? `${aim.text}. ` : ''}${plural(row.tasks, 'task')}`;
         return (
           <div key={project.id} className="strowwrap">
             <button
@@ -176,8 +218,19 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
                   <Pill tone={row.st.tone}>{row.st.pill}</Pill>
                   <span className={row.next.late ? 'latetext' : undefined}>{row.next.text}</span>
                 </span>
+                {phone && aim && <span className="stweekline">{aim.text}</span>}
               </span>
-              <Track row={row} st={st} on={on} />
+              <Track row={row} st={st} on={on} week={week} />
+              {aims && (
+                <span className="stweekcol">
+                  {aim && (
+                    <>
+                      <AimBar aim={aim} />
+                      <span className="small">{aim.text}</span>
+                    </>
+                  )}
+                </span>
+              )}
             </button>
             {isOpen && (
               <div className="stdetail">
@@ -199,7 +252,7 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
 }
 
 /** One offs dated in the stretch, and practices: each opens as it does everywhere. */
-function OneOffsAndPractices(props: { data: PlanData; st: Stretch }) {
+function OneOffsAndPractices(props: { data: PlanData; st: Stretch; wk: WeekOnPlan | null }) {
   const openTask = useOpenTask();
   const openPractice = useOpenPractice();
   const oneOffs = oneOffsIn(props.data.oneOffs, props.st);
@@ -225,10 +278,80 @@ function OneOffsAndPractices(props: { data: PlanData; st: Stretch }) {
       {practices.length > 0 && (
         <section className="card stlist" aria-label="Practices">
           <h2 className="sttitle">Practices</h2>
-          {practices.map((p) => row(p.id, 'pr', p.title, practiceRule(p), () => openPractice({ practice: p.id })))}
+          {practices.map((p) => {
+            const week = props.wk?.practices[p.id];
+            return row(p.id, 'pr', p.title, `${practiceRule(p)}${week ? ` · ${week}` : ''}`, () => openPractice({ practice: p.id }));
+          })}
         </section>
       )}
     </div>
+  );
+}
+
+/** This week under the stretch: a row that opens Today on phone, a card with Open Week beside the stretch on desktop. */
+function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
+  const { wk, phone } = props;
+  const nav = useNav();
+  const meta = `${wk.range} · ${wk.planned ? 'Planned' : 'Not planned'}`;
+  const missed = wk.missed ? plural(wk.missed, 'missed block') : '';
+  const toToday = () => nav.go('today', wk.missed ? { open: 'to-schedule' } : {});
+  const due = wk.due ? (
+    <span className="stdue">
+      {'Due: '}
+      <MilestoneDiamond state={{ on: true }} />
+      {wk.due}
+    </span>
+  ) : (
+    <span className="stdue">Nothing due</span>
+  );
+  const head = (
+    <span>
+      <span className="strong">This week</span> <span className="quiet">{meta}</span>
+    </span>
+  );
+  if (phone) {
+    return (
+      <button
+        type="button"
+        className="card stweekrow"
+        aria-label={`This week, ${wk.range}, ${wk.planned ? 'Planned' : 'Not planned'}. ${wk.due ? `Due: ${wk.due}` : 'Nothing due'}.${missed ? ` ${missed}.` : ''} Opens Today${wk.missed ? ' with To schedule' : ''}`}
+        onClick={toToday}
+      >
+        <span className="stweektext">
+          {head}
+          {due}
+          {missed && (
+            <span className="stmissed">
+              <Icon name="no-answer" size={16} />
+              {missed}
+            </span>
+          )}
+        </span>
+        <span className="stgo">
+          Today
+          <Icon name="chevron-right" size={16} />
+        </span>
+      </button>
+    );
+  }
+  return (
+    <section className="card stweekcard" aria-label="This week">
+      <div className="stweektop">
+        {head}
+        <Button type="button" onClick={() => nav.go('week')}>
+          Open Week
+        </Button>
+      </div>
+      {due}
+      {missed && (
+        <span className="stmissed">
+          <Icon name="no-answer" size={16} />
+          <button type="button" className="link" onClick={toToday}>
+            {missed}
+          </button>
+        </span>
+      )}
+    </section>
   );
 }
 
@@ -249,6 +372,8 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
   const planning = useStretchPlanning();
   const act = usePlanningActions();
   const ctx = planContext(data, clock, false);
+  const pw = useQuery((sql, c) => loadPlanWeek(sql, c), [thisWeek(clock)]).data;
+  const wk = useMemo(() => (pw ? weekOnPlan(pw, data, planContext(data, clock, false)) : null), [pw, data, clock]);
 
   // Planning resumes where it was, here or on another device, or begins at its first step. A plan that's due gets a
   // planning block from now, as every Start does.
@@ -356,7 +481,7 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
   );
 
   return (
-    <div className={`${phone ? 'stack' : 'wrap stack'} planpage`}>
+    <div className={`${phone ? 'stack' : 'wide stack'} planpage`}>
       <div className="plantitle">
         <h1>Plan</h1>
         {entries.length > 0 && (
@@ -391,9 +516,19 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
           }}
         />
       )}
-      {phone ? card : <div className="sttop">{card}</div>}
-      {cur && <StretchProjects data={data} st={cur} ctx={ctx} phone={phone} />}
-      {cur && <OneOffsAndPractices data={data} st={cur} />}
+      {phone ? (
+        <>
+          {card}
+          {wk && <ThisWeek wk={wk} phone />}
+        </>
+      ) : (
+        <div className="sttop">
+          {card}
+          {wk && <ThisWeek wk={wk} phone={false} />}
+        </div>
+      )}
+      {cur && <StretchProjects data={data} st={cur} ctx={ctx} phone={phone} wk={wk} />}
+      {cur && <OneOffsAndPractices data={data} st={cur} wk={wk} />}
       {planned && next.start !== cur?.start && <NextPlan data={data} st={next} phone={phone} />}
     </div>
   );

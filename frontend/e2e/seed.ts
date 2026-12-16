@@ -390,10 +390,15 @@ export async function expectNoSideways(popup: Locator) {
  * one, had a button of its own for each way in.
  */
 export async function planStretch(page: Page, scope: Page | Locator = page, timeout?: number): Promise<void> {
+  await (await wayIntoPlanning(page, scope, timeout)).click();
+}
+
+/** planStretch's way in, unpressed: the card's button, or the menu item with More for Plan open. */
+export async function wayIntoPlanning(page: Page, scope: Page | Locator = page, timeout?: number): Promise<Locator> {
   const button = scope.getByRole('button', { name: /^(Keep planning the stretch|Plan (the next|your first) stretch|Continue planning|Plan now|Plan without a cadence)$/ });
   const more = scope.getByRole('button', { name: 'More for Plan' });
   await expect(button.or(more).first()).toBeVisible(timeout ? { timeout } : {});
-  if (await button.count()) return button.first().click();
+  if (await button.count()) return button.first();
   await more.click();
-  await page.getByRole('menuitem', { name: /^(Plan the next stretch early|Plan without a cadence)$/ }).click();
+  return page.getByRole('menuitem', { name: /^(Plan the next stretch early|Plan without a cadence)$/ });
 }

@@ -1,9 +1,9 @@
 // What waits on Today besides the day's blocks: one offs dated today, Needs a new time, the week's count of what's to
-// schedule, and Welcome back after time away.
+// schedule, and after time away the card to plan's count of what was missed.
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane, readRecord } from './seed';
+import { expectTapTarget, openSeeded, pane, planCard, readRecord } from './seed';
 import { openStrip, waitingSheet } from './today';
 import type { Seed } from './seed';
 
@@ -160,35 +160,27 @@ test("on phone, To schedule's count is the week's, on Today's strip footer as on
   expect(errors).toEqual([]);
 });
 
-test('after a week away Today opens on Welcome back; returning the missed blocks leads to Pick one thing for today, and the pick waits in Next up', async ({ page }, info) => {
+test('after a week away the card to plan counts what was missed, and Start planning marks it Missed, with Undo, so it needs a new time', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const fence: Seed = { type: 'task', id: 't2', fields: { kind: 'one_off', title: 'Paint the fence', estimate_min: 60 } };
   // Two weeks ago, never answered, with nothing answered since.
   const errors = await open(page, [project, report, fence, block('b1', 't1', october(20, '09:00'), october(20, '10:00'))]);
-  await expect(page.getByRole('heading', { name: 'Welcome back', level: 1 })).toBeVisible();
-  await expect(page.getByText('Your plan from before the break has passed.', { exact: true })).toBeVisible();
-  const back = page.getByRole('button', { name: 'Return them and continue' });
-  if (phone) await expectTapTarget(back);
-  await page.screenshot({ path: info.outputPath(`welcome-back-${info.project.name}.png`) });
-  await back.click();
-
-  await expect(page.getByRole('heading', { name: 'Pick one thing for today', level: 1 })).toBeVisible();
-  // One from each project or One offs.
-  const pick = page.getByRole('button', { name: /^Paint the fence/ });
-  await expect(page.getByRole('button', { name: /^Write the report/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Plan the rest of the week instead' })).toBeVisible();
-  if (phone) await expectTapTarget(pick);
-  await pick.click();
-
-  // Picking skips planning this week, and the pick leads Next up: on phone, Start something's in the free time.
-  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
-  if (phone) await page.getByRole('button', { name: 'Start something' }).click();
-  else await expect(page.getByRole('region', { name: / not planned$/ })).toBeVisible();
-  const next = page.getByRole('region', { name: 'Next up' });
-  await expect(next.getByText('Your pick for today')).toBeVisible();
-  await expect(next.getByRole('button', { name: /^Start / }).first()).toHaveAccessibleName('Start Paint the fence');
-  // The missed block went back to its project: it isn't asked about again.
+  const card = planCard(page);
+  await expect(card).toHaveAccessibleName('Plan Nov 2 to 8');
+  await expect(card.getByText('1 missed', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toHaveCount(0);
-  await expect(page.getByRole('dialog', { name: /^Block ended|missed/ })).toHaveCount(0);
+  const start = card.getByRole('button', { name: 'Start planning' });
+  if (phone) await expectTapTarget(start);
+  await page.screenshot({ path: info.outputPath(`after-time-away-${info.project.name}.png`) });
+  await start.click();
+
+  await expect(page.getByRole('navigation', { name: 'Planning steps' })).toBeVisible();
+  await expect(page.getByText('Marked 1 missed.')).toBeVisible();
+  expect(await readRecord(page, 'block_outcome', 'outcome:b1')).toMatchObject({ result: 'not' });
+  // The block stays on the calendar, as missed, and its work needs a new time.
+  expect((await readRecord(page, 'time_block', 'b1'))?.cancelled ?? false).toBe(false);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('Marked 1 missed.')).toHaveCount(0);
+  expect((await readRecord(page, 'block_outcome', 'outcome:b1'))?.deleted_at).toEqual(expect.any(String));
   expect(errors).toEqual([]);
 });

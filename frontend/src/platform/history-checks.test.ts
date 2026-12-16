@@ -80,8 +80,8 @@ describe('the history on a device', () => {
     expect(today.milestones.length).toBeLessThan(whole.milestones.length / 3);
     expect(counted.rows).toBeLessThan(6000);
 
-    // What Today draws from its tasks: the One offs list, Pick one thing and Next up, the timeline's blocks, the queue's
-    // rows, the day's list, and the line under the prompt to plan (gateLine in Views.tsx).
+    // What Today draws from its tasks: the One offs list, Next up, the timeline's blocks, the queue's
+    // rows, the day's list, and the card to plan's counts (planCard).
     const byId = (data: TodayData) => new Map(data.tasks.map((t) => [t.id, t]));
     expect(oneOffRows(today.tasks, today.completions, clock)).toEqual(oneOffRows(all, today.completions, clock));
     expect(welcomeOptions(today.tasks, today.milestones, today.projects, clock)).toEqual(welcomeOptions(all, whole.milestones, whole.projects, clock));

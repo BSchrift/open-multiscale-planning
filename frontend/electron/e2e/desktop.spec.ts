@@ -653,6 +653,9 @@ test('Edit › Undo undoes typing in a text field, and outside one the newest ch
   await expect.poll(items).toEqual([{ title: 'Return the books' }]);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
+  // Capture's toast, which puts the save in the undo history as Capture goes. Undo before it, on a slow runner, found
+  // nothing to undo.
+  await expect(page.locator('.toast')).toContainText('Saved to Inbox');
   await undo();
   await expect.poll(items).toEqual([]);
 });

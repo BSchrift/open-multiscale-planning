@@ -203,6 +203,8 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(current).toContainText('First good loaf');
   await expect(current).toContainText('Share a loaf');
   await tab(page, phone, 'Today');
+  // Today reads the new day before its card names this week: Start planning pressed before then plans the week it named.
+  await expect(pane(page, 'Today').getByRole('heading', { name: 'Plan Jan 4 to 10' })).toBeVisible();
   await startPlanningThenUndo(page);
   await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Schedule/ }).click();
   if (phone) {

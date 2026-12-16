@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { NOW, SAMPLE } from './pick-sample';
-import { expectOnTop, expectTapTarget, openSeeded, startPlanningOnToday } from './seed';
+import { expectOnTop, expectTapTarget, openSeeded, readRecord, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -291,9 +291,15 @@ test("a task's time popover starts with no day, and Add day and Add time give it
   }
   await pop.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Collect the sources, Wed, 2pm to 4pm.')).toBeVisible();
+  // Undo takes the day and time off the task. Read from the database: the popover takes the row as it was when opened, and
+  // opened at once after Undo, on a slow runner, before Pick had read the change back.
   await page.getByRole('button', { name: 'Undo' }).click();
-  await open();
-  await expect(page.getByRole('dialog', { name: 'Collect the sources' }).getByRole('button', { name: 'Add day' })).toBeVisible();
+  await expect
+    .poll(async () => {
+      const t = await readRecord(page, 'task', 'r1');
+      return [t?.schedule, t?.next_due, t?.between_from, t?.between_to].map((v) => v ?? null);
+    })
+    .toEqual([null, null, null, null]);
 });
 
 test('at the largest text the days and times fit the popover', async ({ page }, info) => {

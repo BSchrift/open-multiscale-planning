@@ -934,7 +934,13 @@ test.describe('one device', () => {
     page = await relaunch(page, 'old', errors);
     await everyScreen(page);
     await go(page, 'One offs');
-    await pane(page, 'One offs').getByRole('button', { name: 'Try the ramen place', exact: true }).click();
+    // A bundle before that already shows Later folds them away: on CI, origin/main once Later is on there, as it is now.
+    // Staging's cross-version suite still runs this against prod's.
+    const ramen = pane(page, 'One offs').getByRole('button', { name: 'Try the ramen place', exact: true });
+    const fold = pane(page, 'One offs').getByRole('button', { name: 'Later, 2 tasks' });
+    await expect(ramen.or(fold)).toBeVisible();
+    test.skip(await fold.isVisible(), 'The bundle before already shows Later, so there is no older one to run against.');
+    await ramen.click();
     const popup = page.locator('.sheet.taskpop');
     await popup.getByRole('button', { name: 'Rename Try the ramen place' }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill('Try the new ramen place');

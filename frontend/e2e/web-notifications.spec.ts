@@ -84,11 +84,13 @@ test('with this site allowed, a heads-up comes from the open tab, and clicking i
   await openSeeded(page, records);
   await expect(page.getByText('Write chapter one').first()).toBeVisible();
 
-  // 2:05pm, five minutes before the block, and the tab's next 30-second check.
-  await page.clock.fastForward('04:59');
+  // 2:05pm, five minutes before the block, and the tab's next 30-second check. Held a second before it, as the clock ran
+  // on while the page opened, and on a slow runner that took it past 2:05pm.
+  await page.clock.pauseAt(new Date(NOW.getTime() + 4 * 60_000 + 59_000));
   expect(await shown(page)).toEqual([]);
   await page.clock.fastForward('00:31');
   await expect.poll(() => shown(page)).toEqual([{ title: 'Write chapter one', body: 'Starts at 2:10pm', tag: 'reminder:b1:before_start' }]);
+  await page.clock.resume();
 
   await goSettings(page, info.project.name === 'phone');
   await page.evaluate(() => (window as unknown as { shown: Notification[] }).shown[0]!.onclick?.(new Event('click')));

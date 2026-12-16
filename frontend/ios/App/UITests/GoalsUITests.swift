@@ -10,12 +10,12 @@ final class GoalsUITests: ShellTestCase {
         let newGoal = app.page.textFields["New goal"]
         app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
-        app.tapWeb("+ New goal", until: newGoal)
+        app.tapWeb("New goal", until: newGoal)
         app.type("Write a book\n", into: newGoal)
 
         let name = app.page.textFields["Name"]
-        app.tapLabeled(startingWith: "Write a book", until: app.webButton("+ Project"))
-        app.tapWeb("+ Project", until: name)
+        app.tapLabeled(startingWith: "Write a book", until: app.webButton("Add project"))
+        app.tapWeb("Add project", until: name)
         app.type("Draft chapters\n", into: name)
         // It ends where the stretch it was added in ends.
         exists(app.labeled(startingWith: "Project added, "))
@@ -91,8 +91,9 @@ final class GoalsUITests: ShellTestCase {
         exists(question)
 
         // Return adds the task and keeps the sheet open for the next, its title focused, so the keyboard goes before
-        // Close, which it covers.
-        let title = app.page.textFields["Title"]
+        // Close, which it covers. Title is a search of your tasks too, which WebKit may give iOS as a text field, a combo
+        // box or a search field.
+        let title = app.searchField("Title")
         app.tapLabeled("Add task to Make a starter", until: title)
         app.type("Proof the dough\n", into: title)
         exists(app.webText("Added Proof the dough."))
@@ -104,7 +105,7 @@ final class GoalsUITests: ShellTestCase {
 
         // A new milestone needs a date, from the system's calendar.
         let name = app.page.textFields["Name"]
-        app.tapWeb("+ Milestone", until: name)
+        app.tapWeb("Add milestone", until: name)
         app.type("First loaf", into: name)
         app.hideKeyboard()
         app.pickFifteenthOfNextMonth(for: app.control(labeled: "Due date"))

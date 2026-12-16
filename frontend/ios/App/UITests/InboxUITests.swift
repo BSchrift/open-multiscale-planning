@@ -22,7 +22,7 @@ final class InboxUITests: ShellTestCase {
         app.tapLabeled("New project “Fix up the shed”", until: name)
         reads(name, "Fix up the shed")
         let goalName = app.page.textFields["New goal name"]
-        app.tapLabeled("+ New goal", until: goalName)
+        app.tapLabeled("New goal", until: goalName)
         app.type("Fix up the house", into: goalName)
         tapAboveAnyKeyboard(app.webButton("Add project"), in: app)
         exists(app.webText("Created Fix up the shed, under Fix up the house."))
@@ -43,13 +43,13 @@ final class InboxUITests: ShellTestCase {
         exists(app.webText("Fix the gate is now a practice."))
         app.tapLabeled("Undo", until: app.webText("Undone: Fix the gate removed. Fix the gate is back."))
 
-        // Then a goal of its own, kept on the card to file next rather than taking the item into its backlog, and the
-        // item skipped instead.
+        // Then a goal of its own, kept on the card to file next rather than taking the item in, and the item skipped
+        // instead.
         fromPlaceList("New goal", in: app)
         app.tapLabeled("Clear name")
         app.type("Keep the house", into: name)
         app.putTheKeyboardAway()
-        app.tapLabeled("Put \"Fix the gate\" in its backlog", until: app.labeled("Make it a goal"))
+        app.tapLabeled("Put \"Fix the gate\" in this goal", until: app.labeled("Make it a goal"))
         app.tapLabeled("Keep it on this card to file next", until: app.labeled("Add goal"))
         app.tapLabeled("Add goal")
         exists(app.webText("Created Keep the house."))
@@ -72,19 +72,21 @@ final class InboxUITests: ShellTestCase {
         app.tap(processed, until: app.webText("Deleted Buy stamps."))
         app.tapLabeled("Undo", until: app.webButton("Inbox, 2 to sort"))
 
-        // Its › opens Process on it first. Mark done finishes it as any task finishes rather than deleting it, and Process
-        // goes on to Fix the gate.
-        app.tapLabeled("Process Buy stamps", until: app.labeled("Mark done"))
+        // The row opens the item's popup, whose Process opens Process on it first: the row's own Process is for screen
+        // readers alone. The popup has a Mark done of its own, so the wait is for Process's card. Mark done there finishes
+        // it as any task finishes rather than deleting it, and Process goes on to Fix the gate.
+        app.tapLabeled("Buy stamps", until: app.webButton("Process"))
+        app.tapWeb("Process", until: app.webElement(startingWith: "Where it goes"))
         app.tapLabeled("Mark done")
         exists(app.webText("Marked Buy stamps done."))
 
-        // Fix the gate, the last: A goal's backlog opens a sheet of the goals, and Add files it in the one chosen. Process
-        // closes itself after it, and the Inbox is clear: the item's toast waits until the check over the page has gone,
-        // which a tap puts away.
-        fromPlaceList("A goal's backlog", in: app)
-        app.tapLabeled(startingWith: "Keep the house", until: app.labeled("Add to the backlog for Keep the house"))
-        app.tapLabeled("Add to the backlog for Keep the house")
-        app.tap(processed, until: app.webText("Added Fix the gate to the backlog for Keep the house."))
+        // Fix the gate, the last: A goal, no project opens a sheet of the goals, and Add files it in the one chosen, with
+        // no project. Process closes itself after it, and the Inbox is clear: the item's toast waits until the check over
+        // the page has gone, which a tap puts away.
+        fromPlaceList("A goal, no project", in: app)
+        app.tapLabeled(startingWith: "Keep the house", until: app.labeled("Add to Keep the house, No project"))
+        app.tapLabeled("Add to Keep the house, No project")
+        app.tap(processed, until: app.webText("Added Fix the gate to Keep the house, No project."))
         exists(app.webText("Inbox clear"))
 
         // Each landed where it was sent: both goals, the practice under its goal, and the item under its milestone.
@@ -101,9 +103,11 @@ final class InboxUITests: ShellTestCase {
         // The toast's Undo is tapped, so toasts stay until a tap.
         let app = launchApp(seed: "Seed inbox items", toastsStay: true)
         app.show(tab: "Inbox", label: "Inbox, 4 to sort")
-        onTab("Inbox", label: "Inbox, 4 to sort", app.webButton("Process Fix the gate"), in: app)
-        // An item's › opens Process on that item first.
-        app.tapWeb("Process Fix the gate", until: app.webElement(startingWith: "Where it goes"))
+        onTab("Inbox", label: "Inbox, 4 to sort", app.webButton("Fix the gate"), in: app)
+        // The row opens the item's popup, whose Process opens Process on that item first: the row's own Process is for
+        // screen readers alone.
+        app.tapLabeled("Fix the gate", until: app.webButton("Process"))
+        app.tapWeb("Process", until: app.webElement(startingWith: "Where it goes"))
 
         // The title, in place behind its pencil. The Inbox behind the card shows the same title, so it's the card's.
         let title = app.page.textFields["Title"]
@@ -162,14 +166,14 @@ final class InboxUITests: ShellTestCase {
         app.tapLabeled("Exit", until: app.webButton("Inbox, 3 to sort"))
 
         // It left the Inbox for One offs, and waits this week for a time to be chosen: the count at the foot of Today's
-        // strip, which nothing else in the seed adds to.
+        // strip, which nothing else in the seed adds to, and which names the week first.
         app.show(tab: "Today")
-        onToday(app.webElement(startingWith: "1 to schedule"), in: app)
+        onToday(app.webElement(startingWith: "This week: 1 to schedule"), in: app)
         app.open("One offs")
         exists(app.labeled("Fix the gate done"))
     }
 
-    func testAnInboxRowOpensItsPopupAndRenamesInPlaceThenSelectModeAddsDeletesAndMakesOneOffsOfMany() {
+    func testAnInboxRowOpensItsPopupWhichRenamesItThenSelectModeAddsDeletesAndMakesOneOffsOfMany() {
         // The toasts' Undo is tapped, so toasts stay until a tap.
         let app = launchApp(seed: "Seed inbox items", toastsStay: true)
         app.show(tab: "Inbox", label: "Inbox, 4 to sort")
@@ -181,12 +185,13 @@ final class InboxUITests: ShellTestCase {
         app.tapLabeled("Cancel")
         gone(app.labeled("Delete task"))
 
-        // Its pencil renames it in the row, with Undo.
-        let title = app.page.textFields["Title"]
-        app.tapLabeled("Rename Fix the gate", until: title)
-        typeAtEnd(" latch\n", of: title, in: app)
-        exists(app.webText("Renamed to Fix the gate latch."))
-        app.tapLabeled("Undo", until: app.labeled("Rename Fix the gate"))
+        // The popup's name renames it, with Undo: the row has no pencil of its own. Return in the name saves, as Save does.
+        let name = app.page.textFields["Name"]
+        app.tapLabeled("Fix the gate", until: app.webButton("Rename Fix the gate"))
+        app.tapWeb("Rename Fix the gate", until: name)
+        typeAtEnd(" latch\n", of: name, in: app)
+        exists(app.webText("Saved Fix the gate latch."))
+        app.tapLabeled("Undo", until: app.webButton("Fix the gate"))
 
         // Select mode: two items added to a project at once. Each row is its item's checkbox, which iOS lists before the
         // row's text. The count above them isn't checked: WebKit lists its number and its words as separate text.
@@ -237,8 +242,8 @@ final class InboxUITests: ShellTestCase {
         let capture = app.captureField
         app.tapWeb("Capture a task", until: capture)
         app.type("Draft the summary", into: capture)
-        // Time is under the name from the start, with nothing typed that matches a task to list in its place.
-        let time = app.page.sliders["Time"]
+        // The estimate is under the name from the start, with nothing typed that matches a task to list in its place.
+        let time = app.page.sliders["Estimate"]
         exists(time)
         app.tapLabeled("Add details", until: app.labeled("Hide details"))
         pick("Bake a sourdough loaf", in: "Send to", of: app)
@@ -247,11 +252,11 @@ final class InboxUITests: ShellTestCase {
         let sending = field("Capture to Bake a sourdough loaf, A starter that rises", in: app)
         exists(sending)
 
-        // Time first, right under the name, then where it goes, then the description.
+        // The estimate first, right under the name, then where it goes, then the description.
         let notes = app.page.textViews["Description"]
         exists(notes)
         let tops = [time, last("Send to", in: app), last("Milestone", in: app), notes].map(\.frame.minY)
-        XCTAssertTrue(zip(tops, tops.dropFirst()).allSatisfy { $0 < $1 }, "Time, Send to, Milestone and Description are not in that order, at \(tops)")
+        XCTAssertTrue(zip(tops, tops.dropFirst()).allSatisfy { $0 < $1 }, "Estimate, Send to, Milestone and Description are not in that order, at \(tops)")
 
         app.type("Use the ", into: notes)
         app.tapLabeled("Bold")

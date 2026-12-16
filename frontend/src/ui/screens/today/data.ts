@@ -82,8 +82,8 @@ export function todayCard(data: TodayData, clock: Clock) {
   return planCard({ ...data, planning, blocks: data.recent }, clock);
 }
 
-/** What the card to plan reads on desktop Week, as Today reads it. */
-export async function loadPlanCard(sql: Sql, clock: Clock): Promise<PlanCardInput> {
+/** What the card to plan reads on desktop Week, as Today reads it, and for the weekly reminder, next week's. */
+export async function loadPlanCard(sql: Sql, clock: Clock, week = cardWeek(clock)): Promise<PlanCardInput> {
   const day = dayRange(today(clock), clock.zone());
   // At once, as Week sends its own reads (screens/week/data.ts): each statement waits its turn behind the other screens'
   // after every change, so read one after another, the card came 30 seconds after Week on a five-year account slowed
@@ -93,7 +93,7 @@ export async function loadPlanCard(sql: Sql, clock: Clock): Promise<PlanCardInpu
     weekPicks(sql, null),
     shownTasks(sql, { doneFrom: day.from_utc, blocks: day }),
     needsNewTime(sql),
-    loadWeekPlanning(sql, cardWeek(clock)),
+    loadWeekPlanning(sql, week),
     inboxCount(sql),
     // The missed blocks are the check-in's, of the last week.
     blocksInRange(sql, { from_utc: toInstant(clock.now() - 7 * DAY_MS), to_utc: day.to_utc }),

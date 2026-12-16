@@ -1,0 +1,1 @@
+The reminder to plan next week now says what's waiting for it, as the card on Today does.

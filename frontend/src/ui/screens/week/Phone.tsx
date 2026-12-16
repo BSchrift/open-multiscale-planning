@@ -49,10 +49,19 @@ import { Icon } from '../../components/ds/Icon';
 
 const { from: DAY_FROM, to: DAY_TO } = DRAWN_DAY;
 
+/**
+ * A card chosen in a sheet over the day, such as Plan today's: `place` saves the time chosen, resolving to whether it
+ * did, and `cancel` hears it was called off. Either way the sheet comes back.
+ */
+export interface PlaceFrom {
+  place(slot: Slot): Promise<boolean>;
+  cancel(): void;
+}
+
 /** A block being moved, or a task or planning being placed, before Move here or Place here. */
 type Placing =
   | { mode: 'move'; block: PlacedBlock; length: Minutes }
-  | { mode: 'place'; item: Placeable; length: Minutes; fromDrawer: boolean }
+  | { mode: 'place'; item: Placeable; length: Minutes; fromDrawer: boolean; from?: PlaceFrom }
   | { mode: 'planning'; plan: PlacingPlanning; length: Minutes };
 
 type Open = { kind: 'pop'; pop: PopFor } | { kind: 'add' } | null;
@@ -107,6 +116,8 @@ export interface HostWeek {
   goToday(): void;
   /** Choose another time for a block: it waits on the day, ready to drag or carry to another day on the strip. */
   move(id: string): void;
+  /** Choose a time for a card from a sheet over the day: its block waits at `slot`, ready to drag, focus on it. */
+  place(item: Placeable, length: Minutes, slot: Slot, from: PlaceFrom): void;
   add(): void;
   drafting(on: boolean): void;
   /** A block's Length slider and slot note for its popup, this week's blocks only. */
@@ -240,6 +251,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       props.donePlacing();
       props.close();
     } else if (was?.mode === 'place' && was.fromDrawer) setOpen({ kind: 'add' });
+    else if (was?.mode === 'place') was.from?.cancel();
   };
 
   const plan = placing?.mode === 'planning' ? placing.plan : null;
@@ -271,7 +283,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       if (!(await moveTo(placing.block, at))) return;
     } else if (placing.mode === 'planning') {
       if (!(await planning.place(placing.plan, at))) return;
-    } else if (!(await act.place(placing.item, at))) return;
+    } else if (!(await (placing.from ? placing.from.place(at) : act.place(placing.item, at)))) return;
     takeOff(off);
     setPlacing(null);
     setAt(null);
@@ -446,6 +458,10 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
         setNear(null);
         if (isThis) setSelDay(day0);
         else props.goWeek(weekStart(day0), undefined, { date: day0, time: null });
+      },
+      place: (item, length, slot, from) => {
+        startPlacing({ mode: 'place', item, length, fromDrawer: false, from }, slot);
+        focusBlock.current = true;
       },
       move: (id) => {
         const b = model.blocks.find((x) => x.id === id);

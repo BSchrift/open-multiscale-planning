@@ -24,8 +24,8 @@ import { NotesToday } from '../notes/NoteList';
 import { DayListColumn } from './DayListColumn';
 import { beforeThisWeek, dayList } from '../../../core/dayList';
 import { ToSchedule } from './ToSchedule';
-import { PlanTodayPanel } from './PlanToday';
-import type { Offered } from './PlanToday';
+import { PlacingDay, PlanTodayPanel } from './PlanToday';
+import type { DayPlacing, Offered } from './PlanToday';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { usePrompts, usePutAway } from './usePrompts';
 import type { PutAway } from './usePrompts';
@@ -113,6 +113,8 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
   const [panel, setPanel] = useState<'shift' | 'plan' | null>(null);
   // The times Plan today offers, which the day draws dashed beside it.
   const [offered, setOffered] = useState<readonly Offered[]>([]);
+  // A row of Plan today's placed by hand, on the day the block drags on in place of the timeline.
+  const [placing, setPlacing] = useState<DayPlacing | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
 
   const [shift, dismissShift, dismissRef] = useConflict(data);
@@ -165,7 +167,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
     <div className={`wrap stack24 today${listRows.length || before.length || planning ? ' dlgrid' : ''}`}>
       <Head date={data.date} title="Today" action={planButton} />
       {planning ? (
-        <PlanTodayPanel data={data} missed={missed} onClose={() => setPanel(null)} onOffered={setOffered} />
+        <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />
       ) : (
         <DayListColumn rows={listRows} before={before} today={data.date} />
       )}
@@ -180,7 +182,11 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
       <ToSchedule date={data.date} onPlan={planToday} />
       <NotesToday />
-      {(work || !unplanned) && <DayTimeline data={data} events={data.events} offered={planning ? offered : undefined} />}
+      {placing ? (
+        <PlacingDay date={data.date} placing={placing} onMoving={(at) => setPlacing({ ...placing, at })} />
+      ) : (
+        (work || !unplanned) && <DayTimeline data={data} events={data.events} offered={planning ? offered : undefined} />
+      )}
       <DoneLine />
       {data.connected && <p className="small quiet">Blocks mirror to the Time blocks calendar in Google, one-way. Edit them here.</p>}
       {prompt}

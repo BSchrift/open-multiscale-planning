@@ -1,13 +1,16 @@
 // Plan today: one sheet on phone, and on desktop a panel beside the day, for what's waiting that can go today and the
-// day's tasks with no time yet. Each row offers an open time today in one tap, and To schedule's rows For today too,
-// which gives the task today with no time. A lit time or For today, tapped again, is taken back. The rows hold still
-// while it's open, as they were when it opened. One line in its footer counts what was done, with Undo for the last
-// tap, and each tap is a step in the undo history. Today's numbers come from weekNumbers(), as every screen's do.
+// day's tasks with no time yet. Each row offers an open time today in one tap, and To schedule's rows Any time too,
+// which gives the task today with no time. A lit time or Any time, tapped again, is taken back. Choose a time places a
+// row by hand, as Week places a card: on phone the sheet gives way to the day, where the row's block waits to drag,
+// with Place here and Cancel; on desktop the panel says what's being placed and the day beside it is the one the block
+// drags on. Either way Plan today comes back after, the row lit at the time chosen. The rows hold still while it's
+// open, as they were when it opened. One line in its footer counts what was done, with Undo for the last tap, and each
+// tap is a step in the undo history. Today's numbers come from weekNumbers(), as every screen's do.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { placeBlock, placeSession } from '../../../core/blocks';
-import { formatMinutes, formatTimeOfDay } from '../../../core/dates';
+import { formatMinutes, formatTimeOfDay, localMinutes, weekStart } from '../../../core/dates';
 import { betweenOf, dayFields, dayList } from '../../../core/dayList';
 import { applyPlanChange, FIRST_BLOCK_MIN, minutesLeft, NO_ESTIMATE_MIN } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
@@ -30,7 +33,13 @@ import { SinceGroup } from '../../components/planning/SincePlanned';
 import { Sheet } from '../../components/Sheet';
 import { TaskName } from '../../components/task/TaskName';
 import { useToast } from '../../components/Toast';
+import { useFocusLanding } from '../../components/useFocusLanding';
+import { dayName } from '../../components/weekgrid';
 import type { LaneItem } from '../week/data';
+import { Placing } from '../week/Desktop';
+import { DragDay } from '../week/DragDay';
+import { useLanding } from '../week/landing';
+import type { HostWeek } from '../week/Phone';
 import { useWeekActions } from '../week/useWeekActions';
 import type { TodayData } from './data';
 import { useToSchedule } from './ToSchedule';
@@ -153,10 +162,11 @@ function usePlanToday(data: TodayData) {
     const x = row.item;
     const at = slotInstants(slot, clock.zone());
     const made = await record.run((w) => (x.practice ? placeSession(w, x.practice.id, at, clock, x.dates?.from) : placeBlock(w, x.id, at, clock)));
-    if (!made?.reverse.writes.length) return;
+    if (!made?.reverse.writes.length) return false;
     const placed = { slot, reverse: made.reverse };
     set(row.key, { placed });
     history?.push({ name: 'Place', words: `Placed ${x.title}, ${formatTimeOfDay(slot.start)}.`, subject: subject(row), ...made, after: () => set(row.key, { placed: undefined }) });
+    return true;
   };
   const takeBack = async (row: Row, placed: NonNullable<Done['placed']>) => {
     const made = await record.run((w) => applyPlanChange(w, placed.reverse));
@@ -185,20 +195,29 @@ function usePlanToday(data: TodayData) {
 
   const placedCount = rows.filter((r) => done[r.key]?.placed).length;
   const givenCount = rows.filter((r) => done[r.key]?.given).length;
-  const said = [placedCount ? `Placed ${placedCount}` : '', givenCount ? `${givenCount} for today` : ''].filter(Boolean).join(' · ');
+  const said = [placedCount ? `Placed ${placedCount}` : '', givenCount ? `${givenCount} any time` : ''].filter(Boolean).join(' · ');
   const offered: Offered[] = rows.flatMap((row) => {
     const slot = times.get(row.key);
     return slot && !done[row.key]?.placed ? [{ key: row.key, title: row.item.title, kind: row.item.kind, slot }] : [];
   });
 
-  return { rows, done, live, times, planned, free, said, offered, ctx: model.ctx, day, pending: record.pending, place, takeBack, give, takeBackDay, undo, act };
+  /** Where Choose a time starts a row's block: at its time today, or else at the next quarter hour from now. */
+  const startOf = (row: Row): Slot => {
+    const slot = times.get(row.key);
+    if (slot) return slot;
+    const length = live(row).length;
+    const start = Math.min(Math.max(DRAWN_DAY.from, Math.ceil(localMinutes(clock.now(), clock.zone()) / GRID) * GRID), DRAWN_DAY.to - length);
+    return { date: day, start, end: start + length };
+  };
+
+  return { rows, done, live, times, startOf, planned, free, said, offered, model, week: lane.week, ctx: model.ctx, day, pending: record.pending, place, takeBack, give, takeBackDay, undo, act };
 }
 
 type PlanTodayModel = NonNullable<ReturnType<typeof usePlanToday>>;
 
 const count = (rows: readonly Row[]) => `${rows.length} · ${formatMinutes(rows.reduce((sum, r) => sum + r.item.left, 0))}`;
 
-function PlanRow(props: { plan: PlanTodayModel; row: Row }) {
+function PlanRow(props: { plan: PlanTodayModel; row: Row; onChoose(row: Row): void }) {
   const { plan, row } = props;
   const openPractice = useOpenPractice();
   const x = plan.live(row);
@@ -206,12 +225,14 @@ function PlanRow(props: { plan: PlanTodayModel; row: Row }) {
   const slot = plan.times.get(row.key);
   const asking = !!x.carried?.stale && !done.placed;
   const task = x.task;
+  // Placed by hand on another day, from the strip on phone, it says which.
+  const on = done.placed && done.placed.slot.date !== plan.day ? `${dayName(done.placed.slot.date)}, ` : '';
   const meta = done.placed
-    ? `${formatTimeOfDay(done.placed.slot.start)} to ${formatTimeOfDay(done.placed.slot.end)} · ${row.where}`
+    ? `${on}${formatTimeOfDay(done.placed.slot.start)} to ${formatTimeOfDay(done.placed.slot.end)} · ${row.where}`
     : `${row.where} · ${row.list === 'day' ? formatMinutes(x.left) : x.line}`;
   const time = slot && formatTimeOfDay(slot.start);
   return (
-    <li className={`ptrow ${KIND_CLASS[x.kind]}`}>
+    <li className={`ptrow ${KIND_CLASS[x.kind]}`} data-row={row.key}>
       <div className="ptname">
         {task ? (
           <TaskName className="rowname" id={task.id} title={x.title} details={!!task.notes} />
@@ -259,12 +280,17 @@ function PlanRow(props: { plan: PlanTodayModel; row: Row }) {
                 className={`pttime${done.given ? ' on' : ''}`}
                 type="button"
                 aria-pressed={!!done.given}
-                label={`${x.title} for today`}
+                label={`${x.title}, any time today`}
                 disabled={plan.pending}
                 onClick={() => void (done.given ? plan.takeBackDay(row, done.given) : plan.give(row, task))}
               >
                 {done.given && <Icon name="done" size={16} />}
-                For today
+                Any time
+              </Button>
+            )}
+            {!done.placed && (
+              <Button size="compact" className="ptchoose" type="button" label={`Choose a time for ${x.title}`} disabled={plan.pending} onClick={() => props.onChoose(row)}>
+                Choose a time
               </Button>
             )}
           </>
@@ -306,7 +332,7 @@ function DayLine(props: { plan: PlanTodayModel }) {
 }
 
 /** Plan today's contents, the same in the phone's sheet and desktop's panel. checkIn is the missed blocks' row. */
-function Body(props: { plan: PlanTodayModel; checkIn: ReactNode; onClose(): void; onWeek?(): void }) {
+function Body(props: { plan: PlanTodayModel; checkIn: ReactNode; onClose(): void; onWeek?(): void; onChoose(row: Row): void }) {
   const { plan } = props;
   const { layout } = useApp();
   const big = useLargeText();
@@ -321,7 +347,7 @@ function Body(props: { plan: PlanTodayModel; checkIn: ReactNode; onClose(): void
         </h3>
         <ul className="card ptlist">
           {rows.map((row) => (
-            <PlanRow key={row.key} plan={plan} row={row} />
+            <PlanRow key={row.key} plan={plan} row={row} onChoose={props.onChoose} />
           ))}
         </ul>
       </section>
@@ -374,21 +400,69 @@ function Since(props: { data: TodayData; missed: Missed; onClose(): void }) {
 
 type Missed = { title: string; count: number; review(): void } | null;
 
-/** The phone's sheet; onWeek opens the week's To schedule in its place. */
-export function PlanTodaySheet(props: { data: TodayData; missed: Missed; onClose(): void; onWeek(): void }) {
+/** After a row's been placed by hand, or that's called off, focus goes back to it: its lit time, or Choose a time. */
+const rowControl = (around: string, key: string, placed: boolean) =>
+  document.querySelector<HTMLElement>(`${around} [data-row="${key}"] ${placed ? '.pttime' : '.ptchoose'}`);
+
+/**
+ * The phone's sheet; onWeek opens the week's To schedule in its place. While a row is placed by hand, the sheet gives way
+ * to the day, where Today's week (week/Phone.tsx) holds the block, and it comes back once it's placed or called off.
+ */
+export function PlanTodaySheet(props: { data: TodayData; missed: Missed; place: HostWeek['place']; onClose(): void; onWeek(): void }) {
   const { onClose } = props;
   const plan = usePlanToday(props.data);
+  const [away, setAway] = useState(false);
+  const land = useFocusLanding();
+  const back = (row: Row, placed: boolean) => {
+    setAway(false);
+    land(() => rowControl('.ptsheet', row.key, placed));
+  };
+  const choose = (row: Row) => {
+    if (!plan) return;
+    const item = plan.live(row);
+    setAway(true);
+    props.place(item, item.length, plan.startOf(row), {
+      place: async (at) => {
+        const ok = await plan.place(row, at);
+        if (ok) back(row, true);
+        return ok;
+      },
+      cancel: () => back(row, false),
+    });
+  };
+  if (away) return null;
   return (
     <Sheet label="Plan today" onClose={onClose} tall className="tdsheet ptsheet">
-      {plan && <Body plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} onWeek={props.onWeek} />}
+      {plan && <Body plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} onWeek={props.onWeek} onChoose={choose} />}
     </Sheet>
   );
 }
 
-/** Desktop's panel, beside the day: the times it offers go to onOffered, for the day to draw. */
-export function PlanTodayPanel(props: { data: TodayData; missed: Missed; onClose(): void; onOffered(offered: readonly Offered[]): void }) {
-  const { onClose, onOffered } = props;
+/** A row being placed by hand on desktop: where its block waits on the day beside Plan today, and what saves it there. */
+export interface DayPlacing {
+  key: string;
+  item: LaneItem;
+  at: Slot;
+  place(at: Slot): void;
+}
+
+/**
+ * Desktop's panel, beside the day: the times it offers go to onOffered, for the day to draw. While a row is placed by
+ * hand it says what's being placed, with Place here and Cancel, as Week does, and the day beside it is PlacingDay.
+ */
+export function PlanTodayPanel(props: {
+  data: TodayData;
+  missed: Missed;
+  placing: DayPlacing | null;
+  onPlacing(placing: DayPlacing | null): void;
+  onClose(): void;
+  onOffered(offered: readonly Offered[]): void;
+}) {
+  const { onClose, onOffered, onPlacing, placing } = props;
   const plan = usePlanToday(props.data);
+  const land = useFocusLanding();
+  // Let go on a block, it asks first, as Week does: keep both, replace it, or leave it.
+  const { landing, takeOff, asking } = useLanding(plan?.model.blocks ?? [], plan?.week ?? weekStart(props.data.date));
   const offered = plan?.offered;
   const said = JSON.stringify(offered ?? []);
   useEffect(() => {
@@ -396,10 +470,73 @@ export function PlanTodayPanel(props: { data: TodayData; missed: Missed; onClose
     // Told again only when what's offered changes, not on each draw.
   }, [said]);
   useEffect(() => () => onOffered([]), [onOffered]);
+  useEffect(() => () => onPlacing(null), [onPlacing]);
+  const back = (row: Row, placed: boolean) => {
+    onPlacing(null);
+    land(() => rowControl('.ptpanel', row.key, placed));
+  };
+  const choose = (row: Row) => {
+    if (!plan) return;
+    const place = async (at: Slot) => {
+      const { go, off } = await landing(row.item.title, at);
+      if (!go || !(await plan.place(row, at))) return;
+      takeOff(off);
+      back(row, true);
+    };
+    onPlacing({ key: row.key, item: plan.live(row), at: plan.startOf(row), place: (at) => void place(at) });
+  };
+  const row = placing && plan?.rows.find((r) => r.key === placing.key);
   return (
     <section className="card dlcol ptpanel stack8" aria-label="Plan today">
-      {plan && <Body plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} />}
+      {plan && placing && row ? (
+        <div className="panel wkpanel" role="group" aria-label={`Placing ${placing.item.title}`}>
+          <Placing
+            context={placing.item.title}
+            draft={placing.at}
+            work={placing.item.work}
+            model={plan.model}
+            hint="Hold the block, then drag it anywhere, or use the arrow keys and Enter. Hold its bottom edge and drag to change its length."
+            onPlace={() => placing.place(placing.at)}
+            onCancel={() => back(row, false)}
+          />
+        </div>
+      ) : (
+        plan && <Body plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} onChoose={choose} />
+      )}
+      {asking}
     </section>
   );
 }
 
+/**
+ * Desktop's day while a row is placed by hand: the day the block drags on, as the phone's Today and the Schedule step
+ * draw it (DragDay), in place of the timeline. Focus goes to the block, so the arrow keys move it at once.
+ */
+export function PlacingDay(props: { date: LocalDate; placing: DayPlacing; onMoving(at: Slot): void }) {
+  const { clock } = useApp();
+  const lane = useToSchedule(props.date);
+  const ref = useRef<HTMLDivElement>(null);
+  const ready = !!lane;
+  useEffect(() => ref.current?.querySelector<HTMLElement>('.dragblock.draft')?.focus(), [ready]);
+  if (!lane) return null;
+  const { item, at } = props.placing;
+  // Time already gone is locked, as on Week.
+  const floor = Math.min(DRAWN_DAY.to, Math.max(DRAWN_DAY.from, Math.ceil(localMinutes(clock.now(), clock.zone()) / GRID) * GRID));
+  return (
+    <div ref={ref} className="tl card" role="region" aria-label="Today's timeline">
+      <DragDay
+        date={props.date}
+        ctx={lane.model.ctx}
+        info={lane.model.info}
+        floor={floor}
+        blocks={lane.model.blocks.filter((b) => b.date === props.date)}
+        moving={{ title: item.title, kind: item.kind, slot: at }}
+        editing={false}
+        onMoving={props.onMoving}
+        onDone={() => props.placing.place(at)}
+        onChange={() => undefined}
+        onOpen={() => undefined}
+      />
+    </div>
+  );
+}

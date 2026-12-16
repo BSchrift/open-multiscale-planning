@@ -94,7 +94,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const shown = useContext(PaneShown);
   const { prompt, missed } = usePrompts(data, props.putAway, { onItself: true });
   const { call } = useCalendarCall();
-  const [panel, setPanel] = useState<{ kind: 'shift' | 'start' | 'shiftDays' } | { kind: 'waiting' | 'plan'; day: LocalDate; add(): void } | null>(null);
+  const [panel, setPanel] = useState<{ kind: 'shift' | 'start' | 'shiftDays' } | { kind: 'waiting' | 'plan'; day: LocalDate; add(): void; place: HostWeek['place'] } | null>(null);
   const [startUntil, setStartUntil] = useState<string | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
   // At the accessibility text sizes the day is a list, where a row grows with its words and a calendar's fixed hours
@@ -377,7 +377,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               missed={missed}
               connect={connect}
               // On today, what's waiting opens Plan today; on another day, or only to connect, the week's To schedule.
-              onWaiting={(waiting) => setPanel({ kind: waiting && w.day === data.date ? 'plan' : 'waiting', day: w.day, add: w.add })}
+              onWaiting={(waiting) => setPanel({ kind: waiting && w.day === data.date ? 'plan' : 'waiting', day: w.day, add: w.add, place: w.place })}
               // This week, once it's planned or put aside: as in Week's header on desktop.
               {...(w.offset === 0 && !planThis ? { onShift: () => setPanel({ kind: 'shiftDays' }) } : {})}
             />
@@ -418,7 +418,9 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
           ),
         extra: (
           <>
-            {panel?.kind === 'plan' && <PlanTodaySheet data={data} missed={missed} onClose={() => setPanel(null)} onWeek={() => setPanel({ ...panel, kind: 'waiting' })} />}
+            {panel?.kind === 'plan' && (
+              <PlanTodaySheet data={data} missed={missed} place={panel.place} onClose={() => setPanel(null)} onWeek={() => setPanel({ ...panel, kind: 'waiting' })} />
+            )}
             {panel?.kind === 'waiting' && (
               <WaitingSheet
                 data={data}

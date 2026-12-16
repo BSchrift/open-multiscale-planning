@@ -26,6 +26,12 @@ const blocksOf = async (db: Parameters<typeof listRecords>[0], taskId: string) =
   (await listRecords(db, 'time_block')).filter((b) => b.task_id === taskId && !b.cancelled && !b.deleted_at && b.id !== 'missed');
 const list = (sheet: HTMLElement, name: 'To schedule' | 'For today') => within(sheet).getByRole('region', { name });
 const timeOf = (sheet: HTMLElement, title: string) => within(sheet).getByRole('button', { name: new RegExp(`^Place ${title} at `) });
+/** '5:45pm' as minutes into the day, and back as '17:45'. */
+const minutesOf = (said: string) => {
+  const [, h, m, pm] = /^(\d+)(?::(\d+))?(am|pm)$/.exec(said)!;
+  return (Number(h) % 12) * 60 + Number(m ?? 0) + (pm === 'pm' ? 720 : 0);
+};
+const clockOf = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
 /** Opens Plan today: on phone from the strip footer's count, on desktop from Today's header. */
 async function plan(layout: 'phone' | 'desktop') {
@@ -54,12 +60,17 @@ describe('Plan today', () => {
       ]);
       expect(within(toSchedule).getByText('One offs · 45m · Not done Nov 1')).toBeVisible();
       expect(within(toSchedule).getByText('Learn to bake bread · 15m')).toBeVisible();
-      expect(within(toSchedule).getByRole('button', { name: 'Buy rye flour for today' })).toHaveAttribute('aria-pressed', 'false');
+      const anyTime = within(toSchedule).getByRole('button', { name: 'Buy rye flour, any time today' });
+      expect(anyTime).toHaveTextContent(/^Any time$/);
+      expect(anyTime).toHaveAttribute('aria-pressed', 'false');
+      // Each row can be placed by hand too.
+      expect(within(toSchedule).getByRole('button', { name: 'Choose a time for Buy rye flour' })).toBeVisible();
       const forToday = list(sheet, 'For today');
       expect(within(forToday).getByText('2 · 45m')).toBeVisible();
       expect(timeOf(forToday, 'Buy stamps')).toBeVisible();
-      // The day's tasks already have today: only their time.
-      expect(within(forToday).queryByRole('button', { name: /for today$/ })).toBeNull();
+      // The day's tasks already have today: only their time, offered or chosen.
+      expect(within(forToday).queryByRole('button', { name: /any time today$/ })).toBeNull();
+      expect(within(forToday).getByRole('button', { name: 'Choose a time for Buy stamps' })).toBeVisible();
       // Nothing done yet, so the footer says nothing.
       expect(within(sheet).queryByRole('button', { name: 'Undo' })).toBeNull();
     });
@@ -85,33 +96,33 @@ describe('Plan today', () => {
     });
   }
 
-  it('For today gives a task today with no time, and placing a row takes its For today away', async () => {
+  it('Any time gives a task today with no time, and placing a row takes its Any time away', async () => {
     const t = await open(morning, { layout: 'phone' });
     const sheet = await plan('phone');
-    const forToday = within(sheet).getByRole('button', { name: 'Buy rye flour for today' });
+    const forToday = within(sheet).getByRole('button', { name: 'Buy rye flour, any time today' });
     await userEvent.click(forToday);
     await waitFor(() => expect(forToday).toHaveAttribute('aria-pressed', 'true'));
     expect((await getRecord(t.db, 'task', 'flour'))?.schedule).toMatchObject({ type: 'once', from: DAY });
-    expect(within(sheet).getByRole('status')).toHaveTextContent('1 for today');
+    expect(within(sheet).getByRole('status')).toHaveTextContent('1 any time');
     await userEvent.click(forToday);
     await waitFor(() => expect(forToday).toHaveAttribute('aria-pressed', 'false'));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'flour'))?.schedule ?? null).toBeNull());
 
     await userEvent.click(timeOf(sheet, 'Buy rye flour'));
-    await waitFor(() => expect(within(sheet).queryByRole('button', { name: 'Buy rye flour for today' })).toBeNull());
+    await waitFor(() => expect(within(sheet).queryByRole('button', { name: 'Buy rye flour, any time today' })).toBeNull());
   });
 
   it("the footer counts the taps in one line, and its Undo takes back the last one", async () => {
     const t = await open(morning, { layout: 'phone' });
     const sheet = await plan('phone');
     await userEvent.click(timeOf(sheet, 'Renew the passport'));
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Buy rye flour for today' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Buy rye flour, any time today' }));
     const status = within(sheet).getByRole('status');
-    await waitFor(() => expect(status).toHaveTextContent('Placed 1 · 1 for today'));
+    await waitFor(() => expect(status).toHaveTextContent('Placed 1 · 1 any time'));
     await userEvent.click(within(status).getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Buy rye flour for today' })).toHaveAttribute('aria-pressed', 'false'));
+    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Buy rye flour, any time today' })).toHaveAttribute('aria-pressed', 'false'));
     expect(status).toHaveTextContent('Placed 1');
-    expect(status).not.toHaveTextContent('for today');
+    expect(status).not.toHaveTextContent('any time');
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'flour'))?.schedule ?? null).toBeNull());
     expect(await blocksOf(t.db, 'passport')).toHaveLength(1);
   });
@@ -122,6 +133,54 @@ describe('Plan today', () => {
     await userEvent.click(within(list(sheet, 'For today')).getByRole('button', { name: 'Buy stamps' }));
     await taskPopup('Buy stamps');
   });
+
+  for (const layout of ['phone', 'desktop'] as const) {
+    it(`on ${layout}, Choose a time places a row by hand on the day; Place here brings Plan today back with the row at that time, and Undo takes it back`, async () => {
+      const t = await open(morning, { layout });
+      let sheet = await plan(layout);
+      const offered = minutesOf(timeOf(sheet, 'Renew the passport').getAttribute('aria-label')!.replace('Place Renew the passport at ', ''));
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Choose a time for Renew the passport' }));
+      // On phone the sheet goes while the block waits on the day; on desktop the panel says what's being placed.
+      if (layout === 'phone') {
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Plan today' })).toBeNull());
+        expect(await screen.findByText('Placing Renew the passport, 45m')).toBeVisible();
+      } else {
+        expect(await screen.findByRole('group', { name: 'Placing Renew the passport' })).toBeVisible();
+      }
+      const handle = await screen.findByRole('slider', { name: /^Time for Renew the passport, being placed/ });
+      expect(handle).toHaveFocus();
+      // Half an hour later than offered.
+      await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+      await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
+
+      sheet = layout === 'phone' ? await dialog('Plan today') : await screen.findByRole('region', { name: 'Plan today' });
+      const time = timeOf(sheet, 'Renew the passport');
+      await waitFor(() => expect(time).toHaveAttribute('aria-pressed', 'true'));
+      expect(time).toHaveFocus();
+      expect(minutesOf(time.getAttribute('aria-label')!.replace('Place Renew the passport at ', ''))).toBe(offered + 30);
+      const placed = await blocksOf(t.db, 'passport');
+      expect(placed).toHaveLength(1);
+      expect(placed[0]!.start).toBe(at(clockOf(offered + 30)));
+      const status = within(sheet).getByRole('status');
+      expect(status).toHaveTextContent('Placed 1');
+      await userEvent.click(within(status).getByRole('button', { name: 'Undo' }));
+      await waitFor(async () => expect(await blocksOf(t.db, 'passport')).toEqual([]));
+      await waitFor(() => expect(time).toHaveAttribute('aria-pressed', 'false'));
+    });
+
+    it(`on ${layout}, Cancel brings Plan today back with nothing placed`, async () => {
+      const t = await open(morning, { layout });
+      let sheet = await plan(layout);
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Choose a time for Buy stamps' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+      sheet = layout === 'phone' ? await dialog('Plan today') : await screen.findByRole('region', { name: 'Plan today' });
+      const choose = within(sheet).getByRole('button', { name: 'Choose a time for Buy stamps' });
+      await waitFor(() => expect(choose).toHaveFocus());
+      expect(timeOf(sheet, 'Buy stamps')).toHaveAttribute('aria-pressed', 'false');
+      expect(await blocksOf(t.db, 'stamps')).toEqual([]);
+      expect(within(sheet).queryByRole('button', { name: 'Undo' })).toBeNull();
+    });
+  }
 
   it('× closes it', async () => {
     await open(morning, { layout: 'phone' });

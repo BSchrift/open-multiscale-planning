@@ -224,10 +224,27 @@ describe('reminders', () => {
 
     it('comes 3 hours before the time the row offers, and Choose a time opens Today on next week’s times', async () => {
       const t = await renderApp({ now: FRIDAY, zone: ZONE, seed });
-      await waitFor(async () => expect(await weekly(t)).toMatchObject({ at: localToInstant('2026-11-06', 14 * 60, ZONE), title: "Next week isn't planned yet", body: 'About 30m. Fri 5pm is free.' }));
+      await waitFor(async () => expect(await weekly(t)).toMatchObject({ at: localToInstant('2026-11-06', 14 * 60, ZONE), title: "Next week isn't planned yet", body: 'About 30m. 1 missed. Fri 5pm is free.' }));
       const r = (await weekly(t))!;
       await act(() => t.platform.notifications.respond({ reminder_id: r.id, block_id: r.block_id, action_id: REMINDER_ACTION.choosePlanningTime }));
       expect(await screen.findByRole('dialog', { name: 'When will you plan next week?' })).toBeVisible();
+    });
+
+    it('carries the counts line of the card to plan, as Today shows it', async () => {
+      const thursday = (h: number) => localToInstant('2026-11-05', h * 60, ZONE);
+      const t = await renderApp({
+        now: FRIDAY,
+        zone: ZONE,
+        seed: async (w) => {
+          await seed(w);
+          await w.create('task', { kind: 'project', project_id: 'p', title: 'Draft the budget', estimate_min: 60 }, 't2');
+          await w.create('time_block', { task_id: 't2', start: thursday(10), end: thursday(11), tz: ZONE }, 'b2');
+          await w.create('block_outcome', { result: 'not', answered_at: thursday(11) }, outcomeId('b2'));
+        },
+      });
+      await waitFor(async () => expect((await weekly(t))?.body).toBe('About 30m. 1 needs a new time · 1 missed. Fri 5pm is free.'));
+      expect(await screen.findByText('1 needs a new time')).toBeVisible();
+      expect(document.querySelector('.plancounts')).toHaveTextContent('1 needs a new time · 1 missed');
     });
 
     it('once showing, stays until next week’s planning has a time, then closes', async () => {

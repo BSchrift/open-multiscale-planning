@@ -297,9 +297,9 @@ export function weekGate(p: WeekPlanning, clock: Clock): 'gate' | 'set' | null {
 }
 
 /**
- * What waits for a week's plan, as planning's card, the weekly reminder and Today's week-end line name it. need: the
- * tasks in Needs a new time that weren't passed over at the last planning ("Still want this?") and aren't picked for the
- * week, the ones Pick tasks lists under Needs a new time. missed: the blocks the check-in asks about. Pass Needs a new
+ * What waits for a week's plan, as planning's card names it, and the weekly reminder with it. need: the tasks in
+ * Needs a new time that weren't passed over at the last planning ("Still want this?") and aren't picked for the week,
+ * the ones Pick tasks lists under Needs a new time. missed: the blocks the check-in asks about. Pass Needs a new
  * time as queueItems makes it, picks that include the week's, and recent blocks.
  */
 export function weekWaiting(
@@ -457,12 +457,14 @@ const REMIND_BEFORE_MS = 3 * 60 * MINUTE_MS;
 
 /**
  * The weekly reminder, while next week's planning has no time: one notification, 3 hours before the time its row will
- * offer, whose one action opens the app on the times. Null once that planning is scheduled, finished or deleted, with
- * the switch in Settings off, or on away dates. Each device works it out again whenever the app runs.
+ * offer, whose one action opens the app on the times. It carries the counts line of next week's card to plan (planCard's
+ * counts), so the two agree. Null once that planning is scheduled, finished or deleted, with the switch in Settings off,
+ * or on away dates. Each device works it out again whenever the app runs, so the counts can be a few hours old when it
+ * shows.
  */
 export function planningReminder(
   next: WeekPlanning,
-  input: TimesInput & { plans: readonly WeekPlan[]; inbox: number; on: boolean; away: readonly AwayPeriod[] },
+  input: TimesInput & { plans: readonly WeekPlan[]; inbox: number; counts: readonly string[]; on: boolean; away: readonly AwayPeriod[] },
 ): Reminder | null {
   const { clock } = input;
   if (!input.on || isPlanned(next) || next.task?.deleted_at || next.task?.done_at || blockAhead(next, clock)) return null;
@@ -477,7 +479,8 @@ export function planningReminder(
     block_id: weekPlanningId(next.week),
     at: toInstant(instantMs(start) - REMIND_BEFORE_MS),
     title: "Next week isn't planned yet",
-    body: `About ${formatMinutes(estimate)}. ${formatWeekdayShort(slot.date)} ${formatTimeOfDay(slot.start)} is free.`,
+    // Counts only: the lock screen shows it.
+    body: `About ${formatMinutes(estimate)}. ${input.counts.length ? `${input.counts.join(' · ')}. ` : ''}${formatWeekdayShort(slot.date)} ${formatTimeOfDay(slot.start)} is free.`,
     actions: [{ id: REMINDER_ACTION.choosePlanningTime, title: 'Choose a time', opens_app: true }],
   };
 }

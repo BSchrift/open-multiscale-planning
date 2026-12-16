@@ -384,6 +384,25 @@ final class InboxUITests: ShellTestCase {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.1)).tap()
         }
         gone(picker, file: file, line: line)
-        app.tapLabeled("Set date", until: app.labeled("Update date, \(shown.string(from: day))"), file: file, line: line)
+        tapAboveTheBar(app.labeled("Set date"), until: app.labeled("Update date, \(shown.string(from: day))"), in: app, file: file, line: line)
+    }
+
+    /**
+     * Taps a control on Process's card once it's clear above the thumb bar pinned under the card, as Set date can be
+     * under it at the foot of a form opened low on the card. The tree still places, and calls hittable, a control the
+     * card has scrolled under the bar, and a tap there lands on the bar, so the card is scrolled, by its left margin
+     * where nothing is held, until the control is above the bar's top, a space above its first control, Where it goes.
+     */
+    private func tapAboveTheBar(_ control: XCUIElement, until effect: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        exists(control, file: file, line: line)
+        let place = app.webElement(startingWith: "Where it goes")
+        exists(place, file: file, line: line)
+        let barTop = { place.frame.minY - 24 }
+        let margin = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.3))
+        for _ in 0..<3 where control.frame.maxY > barTop() {
+            margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: barTop() - 24 - control.frame.maxY)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertLessThanOrEqual(control.frame.maxY, barTop(), "\(control.label) at \(control.frame) is under the thumb bar. On screen:\n\(app.debugDescription)", file: file, line: line)
+        app.tap(control, until: effect, file: file, line: line)
     }
 }

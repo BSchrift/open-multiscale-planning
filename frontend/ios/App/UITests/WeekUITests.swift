@@ -155,19 +155,25 @@ private func todayButton(_ app: XCUIApplication, file: StaticString = #filePath,
 }
 
 /**
- * Scrolls Today's page, by the margin left of the day where nothing is held, until an element is in reach: on the screen,
- * and not under the strip folded into its slim bar or the tab bar. Each drag goes from where the element is toward the
- * middle of the screen, and stops before letting go, so the page doesn't fly on; a busy Simulator that flung it anyway is
- * brought back by the next.
+ * Scrolls Today's page, by the margin left of the day where nothing is held, until an element is in reach: below the top
+ * of Today's page, where the status bar is, and the strip folded into its slim bar, and above the Capture button over the
+ * tab bar. The tree still places, and calls hittable, an element gone up under the status bar or the slim bar, where a
+ * tap is lost, so the band is measured. Each drag goes from where the element is toward the middle of the screen, and
+ * stops before letting go, so the page doesn't fly on; a busy Simulator that flung it anyway is brought back by the next.
  */
 private func scrollIntoReach(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
     exists(element, file: file, line: line)
+    let today = app.labeled("Today, region")
+    let slim = app.page.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH '. Show the week'")).firstMatch
+    let capture = app.webButton("Capture a task")
+    let top = { slim.exists ? slim.frame.maxY : today.frame.minY }
+    let inReach = { element.isHittable && element.frame.minY >= top() && element.frame.maxY <= capture.frame.minY }
     let margin = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5))
-    for _ in 0..<6 where !element.isHittable {
+    for _ in 0..<6 where !inReach() {
         let by = max(-300, min(300, app.frame.midY - element.frame.midY))
         margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: by)), withVelocity: .slow, thenHoldForDuration: 0.3)
     }
-    XCTAssertTrue(element.isHittable, "\(element.label) at \(element.frame) is out of reach. On screen:\n\(app.debugDescription)", file: file, line: line)
+    XCTAssertTrue(inReach(), "\(element.label) at \(element.frame) is out of reach, between \(top()) and \(capture.frame.minY). On screen:\n\(app.debugDescription)", file: file, line: line)
 }
 
 /// The seeded app's date: its clock runs from the next 10am (launchApp), so this is read just before the launch.

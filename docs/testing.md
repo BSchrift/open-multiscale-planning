@@ -92,7 +92,9 @@ Each feature area has its own page, so changes to different areas don't touch th
 - **Over-the-air updates and the Updates prompt** only appear in builds with a release feed, which the local layer doesn't have. `electron/updates.test.ts` and `src/core/updates.test.ts` cover the logic.
 - **Away dates' effect** (reminders muted, pace and reliability leaving them out) has component tests (`settings.test.tsx`, `today.prompts.test.tsx`) but no end-to-end test.
 - **First run's Calendar step** needs a sign-in, so it's for the stack layer.
-- **The phone's "future weeks" question** after moving a practice session in Schedule needs a touch drag of a session.
+- **The phone's "future weeks" question** after moving a practice session in Schedule needs a touch drag of a session,
+  or a tap on a suggested time on its day. On a 393×852 iPhone neither is in reach: with a session chosen, the sticky
+  week with Compare days and the dock cover the whole day, so `PlanningUITests` moves the session by Compare days instead.
 - **Daily and yearly one offs** aren't added by any test; they take the same form path as monthly.
 - **The planning block's Free this time**, on Today's Now card, has no test at any layer.
 - **Choosing a quick menu's Move to item** (Next free time, Tomorrow, Choose a time) is tested in

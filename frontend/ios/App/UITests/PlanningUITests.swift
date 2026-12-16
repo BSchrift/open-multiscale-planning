@@ -17,8 +17,9 @@ final class PlanningUITests: ShellTestCase {
         app.tapLabeled(pill, until: planOn)
         app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
         app.tapWeb(anyStartingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Change milestone"))
-        // The only item, so Process closes itself once it's added, and the step says the Inbox is clear.
-        app.tapWeb("Add to Bake a sourdough loaf and the plan", until: app.webText("Inbox clear"))
+        // The only item, so Process closes itself once it's added, and planning moves on to Pick tasks, the Inbox's tab
+        // saying there's nothing left in it to decide.
+        app.tapWeb("Add to Bake a sourdough loaf and the plan", until: app.labeled("Inbox, nothing to decide"))
 
         // Straight to Schedule by its step, whose tab goes on with what's left to place. The practice's Monday session is
         // at its set time, so it's placed already, in a group of its own; the item from the Inbox joins the two picks.
@@ -52,37 +53,32 @@ final class PlanningUITests: ShellTestCase {
         app.tapLabeled("Place here", until: summary(2))
     }
 
-    func testAMovedPracticeSessionAsksAboutFutureWeeksThenPlaceTheRestThenReviewPlacesTheNextPlanningByHandAndFinishes() {
+    func testPlaceTheRestThenAPracticeSessionMovesToAnotherDayThisWeekThenReviewPlacesTheNextPlanningByHandAndFinishes() {
         let app = openPlanningNextWeek(toastsStay: true)
-        let summary = { (left: Int) in app.labeled("All picked tasks, \(left) to place · 1 at their set times") }
         // Straight to Schedule by its step. The Inbox's item stays there, so the week has the two picks to place, and the
-        // practice, whose Monday session is at its set time.
-        app.tap(step("Schedule", in: app), until: summary(2))
+        // practice, whose Monday session is at its set time. Place the rest puts the two picks at their suggested times.
+        let placed = app.labeled("All picked tasks, Nothing left to place · 1 at their set times")
+        app.tap(step("Schedule", in: app), until: app.labeled("All picked tasks, 2 to place · 1 at their set times"))
+        app.tapLabeled("All picked tasks, 2 to place · 1 at their set times", until: app.labeled("Place the rest at suggested times"))
+        app.tapLabeled("Place the rest at suggested times", until: app.labeled("Placed 2 blocks"))
+        exists(placed)
 
         // A session at its set time isn't in the list, so it's chosen by its block, on Monday, which Compare days shows.
-        // Chosen, it's the block being changed, with its time in the dock.
+        // Chosen, it's the block being changed, with its time in the dock. On this phone the day shows only while nothing
+        // is being placed, between the sticky week and the dock, so the block is chosen once the picks are placed and the
+        // step's word on them, over the day for five seconds, has gone.
+        gone(app.labeled("Placed 2 blocks"))
         let monday = dayName(nextMonday())
         app.tap(compareDay(monday, in: app), until: app.labeled(monday))
         let session = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Morning stretch.'")).firstMatch
-        scrollIntoReach(session, in: app)
+        scrollIntoTheDay(session, above: placed, in: app)
         app.tap(session, until: app.labeled("\(monday), 7am to 7:30am (30m)"))
-        // Moved later on its day, by a suggested time drawn there, it asks whether that's the time for future weeks too.
-        // The suggestion moves it as a drag does, and is the way that needs no gesture: since the design system drew
-        // sessions as the calendar block every calendar shares, a held drag on this 24pt block didn't move it on CI.
-        let suggestion = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH ': use this time'", "Suggested \(monday), ")).firstMatch
-        scrollIntoReach(suggestion, in: app)
-        // The sheet's own name asks the same question without a time.
-        let question = app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Use ' AND label ENDSWITH ' in future weeks too?' AND label != 'Use this in future weeks too?'")).firstMatch
-        app.tap(suggestion, until: question)
-        let time = String(question.label.dropFirst("Use ".count).dropLast(" in future weeks too?".count))
-        app.tapLabeled("Yes, on Mondays", until: app.labeled("Morning stretch is now \(time) on Mondays."))
-
-        // Kept for Mondays, the session is at its set time again, which All tasks shows in its own group. Place the rest
-        // puts the two picks at their suggested times.
-        app.tap(summary(2), until: app.labeled("Place the rest at suggested times"))
-        exists(app.labeled("Mon at \(time)"))
-        app.tapLabeled("Place the rest at suggested times", until: app.labeled("Placed 2 blocks"))
-        exists(app.labeled("All picked tasks, Nothing left to place · 1 at their set times"))
+        // Chosen, the dock covers the day, so the session is moved by Compare days, to Tuesday at the same time, for this
+        // week only.
+        let tuesday = dayName(days(nextMonday(), 1))
+        app.tap(compareDay(tuesday, in: app), until: app.labeled("Move to \(tuesday)"))
+        app.tapLabeled("Move to \(tuesday)", until: app.labeled("Moved Monday's Morning stretch to Tue 7am, this week only."))
+        exists(app.labeled("\(tuesday), 7am to 7:30am (30m)"))
 
         // Review offers a time to plan the week after, and its Change places that planning by hand: Choose another time
         // takes its block to the week Today draws, where it waits at the best time until Place here, and planning comes
@@ -228,19 +224,27 @@ private extension PlanningUITests {
     }
 
     /**
-     * Scrolls the page, by its left margin where nothing is held, until an element is in reach: on the screen, and not
-     * under what stays over the page as it scrolls, such as Today's folded strip, Schedule's strip and dock, or the tab
-     * bar. Each drag goes from where the element is toward the middle of the screen, and stops before letting go, so the
-     * page doesn't fly on; a busy Simulator that flung it anyway is brought back by the next.
+     * Scrolls Schedule's day, by its left margin where nothing is held, until an element of it is in reach: below the
+     * week's card with Compare days, which stays over the day as it scrolls, and above the dock, whose first control is
+     * `dock`. The tree still places, and calls hittable, an element gone under either, where a tap lands on them, so the
+     * band is measured. Each drag goes from the band's middle by the distance to it, and stops before letting go, so the
+     * day doesn't fly on; a busy Simulator that flung it anyway is brought back by the next.
      */
-    func scrollIntoReach(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    func scrollIntoTheDay(_ element: XCUIElement, above dock: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         exists(element, file: file, line: line)
-        let margin = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5))
-        for _ in 0..<6 where !element.isHittable {
-            let by = max(-300, min(300, app.frame.midY - element.frame.midY))
+        let week = app.labeled("Compare days")
+        exists(week, file: file, line: line)
+        // The card's and the sticky week's own padding below Compare days, and the dock's above its first control.
+        let top = { week.frame.maxY + 24 }
+        let bottom = { dock.frame.minY - 12 }
+        let inReach = { element.isHittable && element.frame.minY >= top() && element.frame.maxY <= bottom() }
+        for _ in 0..<6 where !inReach() {
+            let middle = (top() + bottom()) / 2
+            let margin = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * 0.03, dy: middle))
+            let by = max(-300, min(300, middle - element.frame.midY))
             margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: by)), withVelocity: .slow, thenHoldForDuration: 0.3)
         }
-        XCTAssertTrue(element.isHittable, "\(element.label) at \(element.frame) is out of reach. On screen:\n\(app.debugDescription)", file: file, line: line)
+        XCTAssertTrue(inReach(), "\(element.label) at \(element.frame) is out of the day, between \(top()) and \(bottom()). On screen:\n\(app.debugDescription)", file: file, line: line)
     }
 
     /// A step of stretch planning, which goes on with ", done" once finished, or with what it holds.

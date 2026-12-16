@@ -199,6 +199,19 @@ describe('time by goal', () => {
     expect(rows.map((r) => r.name)).toEqual(['Write the report', 'Learn to bake bread', 'Old goal', 'No goal', 'One offs']);
   });
 
+  it('leaves planning time out of One offs and every total, as the aims do', () => {
+    const d = emptyData();
+    d.tasks.push({ id: 'pl1', kind: 'planning', title: 'Plan the week' });
+    block(d, { task: 'pl1' }, MON, 480, { mins: 45, result: 'done' });
+    block(d, { task: 'o1' }, MON, 540, { result: 'done' });
+    const w = weekAnalytics(d, clock, WEEK);
+    const oneOffs = w.time.rows.find((r) => r.id === 'one_offs')!;
+    expect([oneOffs.delivered_min, oneOffs.planned_min]).toEqual([60, 60]);
+    expect([w.time.delivered_min, w.time.planned_min]).toEqual([60, 60]);
+    expect(w.reliability.one_offs.total).toBe(1);
+    expect(w.trend.rows.find((r) => r.id === 'one_offs')!.shown_min).toBe(60);
+  });
+
   it('ignores a block whose task or practice is gone', () => {
     const d = emptyData();
     block(d, { task: 'gone' }, MON, 540, { result: 'done' });

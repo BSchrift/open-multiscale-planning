@@ -90,6 +90,11 @@ export function ToScheduleActions(props: { item: Item; week: LocalDate; onClose(
         onClose();
         void act.takeOut(item, week);
       }}
+      onKeep={() => void act.keep(item.carried!)}
+      onDrop={() => {
+        onClose();
+        void act.drop(item.carried!, item.task);
+      }}
       onDone={() => {
         onClose();
         void act.markDone(item.task!);
@@ -140,7 +145,7 @@ export function ToSchedule(props: {
           <span className="strong">To schedule</span>{' '}
           <span className="quiet">{items.length ? laneCount(items) : model.waiting.length ? 'Nothing waiting for today.' : 'Everything this week is on the calendar.'}</span>
         </div>
-        {!phone && items.length > 0 && planOne}
+        {!phone && items.some((x) => !x.carried) && planOne}
       </div>
       {props.missed && (
         <div className="between">
@@ -172,7 +177,7 @@ export function ToSchedule(props: {
           <p className="small quiet">
             Drag to schedule
           </p>
-          {phone && planOne}
+          {phone && items.some((x) => !x.carried) && planOne}
         </>
       )}
       {!phone && item && (

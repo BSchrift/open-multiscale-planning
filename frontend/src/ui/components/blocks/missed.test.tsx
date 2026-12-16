@@ -109,7 +109,7 @@ describe('the missed blocks sheet', () => {
   it('Not done and Skipped save at once, each with its own words', async () => {
     const t = await open();
     await userEvent.click(within(await sheet()).getByRole('button', { name: 'Not done: Email the editor' }));
-    expect(await screen.findByText("Email the editor: not done. It's in Needs a new time.")).toBeVisible();
+    expect(await screen.findByText("Email the editor: not done. It's in To schedule.")).toBeVisible();
     await userEvent.click(within(await sheet(4)).getByRole('button', { name: 'Skipped: Piano' }));
     expect(await screen.findByText('Piano: skipped.')).toBeVisible();
     expect(await outcome(t, 'b2')).toMatchObject({ result: 'not' });
@@ -283,7 +283,7 @@ describe('the missed blocks sheet', () => {
     await userEvent.keyboard('{ArrowDown}');
     expect(focusedRow()).toBe('Email the editor');
     await userEvent.keyboard('3');
-    expect(await screen.findByText("Email the editor: not done. It's in Needs a new time.")).toBeVisible();
+    expect(await screen.findByText("Email the editor: not done. It's in To schedule.")).toBeVisible();
     await waitFor(() => expect(focusedRow()).toBe('Piano'));
 
     await userEvent.keyboard('i');

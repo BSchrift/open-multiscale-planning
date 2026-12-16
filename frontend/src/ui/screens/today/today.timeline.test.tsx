@@ -104,7 +104,7 @@ describe('the timeline', () => {
       // 3h estimated, 1h spent.
       expect(within(await dialog('How much is left?')).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h');
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Added to Needs a new time. No need to decide now.')).toBeVisible();
+      expect(await screen.findByText('Added to To schedule.')).toBeVisible();
       expect(await getRecord(t.db, 'block_outcome', outcomeId('b0'))).toMatchObject({ result: 'partly', remaining_min: 120 });
     });
   });

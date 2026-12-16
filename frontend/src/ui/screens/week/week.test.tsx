@@ -855,6 +855,22 @@ describe('To schedule on Week', () => {
     expect(screen.queryByRole('button', { name: /^Piano practice, (Practice, 30 minutes|30m.*, Practice) on Wednesday/ })).toBeNull();
   });
 
+  it("leads this week's lane with work that didn't get done, saying why, and leaves it off next week's", async () => {
+    await open({
+      seed: async (w) => {
+        await picks(w);
+        await w.create('task', { kind: 'one_off', title: 'Book the gas check', estimate_min: 30 }, 't3');
+        await w.create('time_block', { task_id: 't3', start: at('10:00', '2026-10-30'), end: at('10:30', '2026-10-30'), tz: ZONE }, 'old');
+        await w.create('block_outcome', { result: 'not', answered_at: at('09:00') }, outcomeId('old'));
+      },
+    });
+    const lane = await screen.findByRole('region', { name: 'To schedule' });
+    expect(within(lane).getByText('8 · 5h 30m')).toBeVisible();
+    expect(within(lane).getAllByRole('button', { name: /, to schedule$/ })[0]).toHaveAccessibleName('Book the gas check, 30m, Not done Oct 30, One off, to schedule');
+    await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Book the gas check, / })).toBeNull());
+  });
+
   it('Schedule one at a time opens planning on Schedule for the week', async () => {
     const t = await open({ seed: picks });
     await userEvent.click(await screen.findByRole('button', { name: 'Schedule one at a time' }));
@@ -995,6 +1011,42 @@ describe('To schedule on Week', () => {
     expect(close).not.toHaveBeenCalled();
   });
 
+});
+
+describe('Since you planned, on desktop Week', () => {
+  // Monday's 7:30 block of Paint the fence ended unanswered. An Inbox item from before the plan, and one from after.
+  const since = async (w: Writer) => {
+    await planned(w);
+    await w.create('task', { kind: 'inbox', title: 'Buy stamps' }, 'old-inbox-item');
+    await w.create('task', { kind: 'inbox', title: 'Call the plumber' });
+  };
+
+  it("the summary card ends with what changed since the week was planned, with Check in and Process", async () => {
+    const t = await open({ seed: since });
+    const used = await screen.findByRole('region', { name: "How this week's time is used" });
+    expect(await within(used).findByText('Since you planned, Mon Nov 2: 1 missed block, 1 new in the Inbox')).toBeVisible();
+    await userEvent.click(within(used).getByRole('button', { name: 'Check in on 1 missed block' }));
+    expect(await screen.findByRole('dialog', { name: '1 missed block' })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '1 missed block' })).toBeNull());
+    await userEvent.click(within(used).getByRole('button', { name: 'Process 1 new' }));
+    const id = (await listRecords(t.db, 'task')).find((x) => x.title === 'Call the plumber')!.id;
+    await waitFor(() => expect(t.nav().overlay).toEqual({ area: 'process', params: { item: id } }));
+  });
+
+  it('says only the counts above zero, and nothing on next week', async () => {
+    await open({
+      seed: async (w) => {
+        await since(w);
+        await w.create('block_outcome', { result: 'done', answered_at: at('09:00') }, outcomeId('b3'));
+      },
+    });
+    const used = await screen.findByRole('region', { name: "How this week's time is used" });
+    expect(await within(used).findByText('Since you planned, Mon Nov 2: 1 new in the Inbox')).toBeVisible();
+    expect(within(used).queryByRole('button', { name: /^Check in/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    await waitFor(() => expect(screen.queryByText(/^Since you planned/)).toBeNull());
+  });
 });
 
 describe('an Inbox item’s block on Week, on desktop', () => {

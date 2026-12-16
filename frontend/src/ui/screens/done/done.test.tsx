@@ -160,7 +160,7 @@ describe('Done', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Mark how it went: Fix the login redirect' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: '1 missed block' })).getByRole('button', { name: 'Not done: Fix the login redirect' }));
-    expect(await screen.findByText("Fix the login redirect: not done. It's in Needs a new time.")).toBeVisible();
+    expect(await screen.findByText("Fix the login redirect: not done. It's in To schedule.")).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Not marked yet' })).toBeNull());
     expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
   });

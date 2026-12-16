@@ -211,6 +211,26 @@ test("a toast covers no row and sits clear of the bottom bar and the week's shap
   await page.screenshot({ path: info.outputPath(`pick-toast-${info.project.name}.png`) });
 });
 
+// Phone's Add suggested has no week grid beside it, so Open the day shows a time's day in Schedule with the time drawn
+// on it, dashed as Add suggested's grid draws it on desktop, and brings it into view with its name, however little of the
+// day shows between the week strip and the dock.
+test('on phone, Open the day from a time in Add suggested draws that time dashed on its day in Schedule', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "desktop's Add suggested draws the week beside its list");
+  await startPlanning(page);
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  await page.getByRole('button', { name: /^Add suggested/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add suggested' });
+  const time = sheet.getByRole('button', { name: /^Time for Bake a test loaf: / });
+  // Its name ends with the time's words, such as 'Tue 5pm'.
+  const at = (await time.getAttribute('aria-label'))!.split(' ').at(-1)!;
+  await time.click();
+  await sheet.getByRole('button', { name: /^Open the day: / }).click();
+  const block = page.getByRole('img', { name: new RegExp(`^Bake a test loaf, suggested, ${at} to `) });
+  await expect(block).toHaveCSS('outline-style', 'dashed');
+  await expect(block.getByText('Bake a test loaf')).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('open-day-dashed-phone.png') });
+});
+
 // A project past its end date reads as a project: its mark in the project colour, and buttons that name it. An overdue
 // milestone's Update date opens its date editor, inline on desktop and in a sheet on phone, and a new date keeps it in
 // the plan with its open tasks added, as one change with Undo.

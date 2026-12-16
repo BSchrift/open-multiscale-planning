@@ -21,6 +21,7 @@ import { ONE_OFFS_BUCKET } from '../../../../core/types';
 import type { Fields, LocalDate, Milestone, Minutes, Objective, Task } from '../../../../core/types';
 import { recorded } from '../../../../core/undo';
 import type { Recorded } from '../../../../core/undo';
+import type { BlockKind } from '../../../components/blocks/describe';
 import type { WeekChoice } from '../../../components/ds/WeekPills';
 import { placedMessage, placeSetTimes } from '../../../../core/setTimes';
 import { placeBlock } from '../../../../core/blocks';
@@ -38,6 +39,13 @@ import type { PickTask, PickView } from './model';
 import { PickDesktop } from './PickDesktop';
 import { PickPhone } from './PickPhone';
 import './pick.css';
+
+/** A task's time in Add suggested, which Open the day draws on its day in Schedule. */
+export interface SuggestedTime {
+  title: string;
+  kind: BlockKind;
+  slot: Slot;
+}
 
 interface AimSetting {
   bucket: string;
@@ -121,8 +129,9 @@ export interface PickProps {
   onNext(): void;
   /** Back to step 1, where what's still in the Inbox is sorted. */
   onInbox(): void;
-  /** Phone: Add suggested's Open the day, to Schedule on that day, keeping what the sheet has unticked. */
-  onOpenDay?(date: LocalDate, unticked: readonly string[]): void;
+  /** Phone: Add suggested's Open the day, to Schedule on the time's day with the time drawn there dashed, keeping what the
+   * sheet has unticked. */
+  onOpenDay?(time: SuggestedTime, unticked: readonly string[]): void;
   /** Back from Open the day: Add suggested opens again with what was unticked, and done() once it closes. */
   back?: { unticked: readonly string[]; done(): void } | null;
   /**

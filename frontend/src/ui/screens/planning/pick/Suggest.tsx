@@ -1,10 +1,10 @@
 // Add suggested lists what it would add before it adds anything, under each project, each ticked and at the time
 // Schedule's rules would give it ("Tue 9am"), worked out when it opens. On desktop the week's grid beside the list shows
 // each where it would go, dashed. Untick to leave one out; a time opens Schedule's other times for it, and on phone,
-// whose sheet has no grid, Open the day, which goes to Schedule on that day; back on Pick the sheet opens again with
-// what was unticked. The footer shows the change and what still needs you, and Show lists that over the sheet, which
-// keeps its unticks. Add N adds those left ticked and places them at their times, as one change with one toast and
-// Undo; one with no open time left is added with none, to place in Schedule.
+// whose sheet has no grid, Open the day, which goes to Schedule on that day with the time drawn there, dashed; back on
+// Pick the sheet opens again with what was unticked. The footer shows the change and what still needs you, and Show
+// lists that over the sheet, which keeps its unticks. Add N adds those left ticked and places them at their times, as
+// one change with one toast and Undo; one with no open time left is added with none, to place in Schedule.
 
 import { useState } from 'react';
 import { formatMinutes, formatTimeOfDay, formatWeekday } from '../../../../core/dates';
@@ -111,7 +111,7 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
                     </div>
                   )}
                   {props.phone && first && times === id && props.onOpenDay && (
-                    <Button className="sgday" type="button" aria-label={`Open the day: ${dayName(first.date)}`} onClick={() => props.onOpenDay!(first.date, off)}>
+                    <Button className="sgday" type="button" aria-label={`Open the day: ${dayName(first.date)}`} onClick={() => props.onOpenDay!({ title: r.title, kind: r.oneOff ? 'one_off' : 'project', slot: first }, off)}>
                       Open the day
                     </Button>
                   )}

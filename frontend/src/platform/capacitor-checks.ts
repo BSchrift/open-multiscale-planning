@@ -519,15 +519,13 @@ button('Seed missed yesterday', () =>
     ].map((b) => ({ ...b, from: b.from - 24 * 60, to: b.to - 24 * 60 })),
   ),
 );
-// This week unplanned with one off to start from Next up. Next week is planned, so its planning never takes the place of
-// this week's in the strip's footer after a skip, as it would in the last days of the week (TodayBlocksUITests.swift).
+// This week and the next unplanned, with one off to start from Next up. Today's card to plan is this week's until its
+// last three days, then next week's, so there's a card whichever day the test runs (TodayBlocksUITests.swift).
 button('Seed today unplanned', () =>
   seed(platform.db, [], [], [], {
     unplanned: true,
     more: async (w) => {
       await w.create('task', { kind: 'one_off', title: 'Buy flour', estimate_min: 30 });
-      const next = addWeeks(thisWeek(systemClock), 1);
-      await w.create('week_plan', { week_start: next, finished_at: nowInstant(systemClock) }, weekPlanId(next));
     },
   }),
 );

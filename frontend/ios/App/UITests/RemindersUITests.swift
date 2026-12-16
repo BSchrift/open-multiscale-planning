@@ -4,7 +4,8 @@ import XCTest
  * Reminders and their actions, through the real app. Each seed puts blocks at clock times on the seeded app's morning,
  * so a block's label on Today reads from its start, and each answer brings the next reminder up as the app's soonest:
  * the debug build brings only the soonest forward, two seconds after the app leaves the screen. Labels are matched by
- * their start, since a block that overlaps another goes on to say so.
+ * their start, since a block that overlaps another goes on to say so. A block's label starts with the word it shows
+ * before its title: Now for the block under way, Partly for one answered so.
  */
 final class RemindersUITests: ShellTestCase {
     func testStartNotificationsTradeThenStartPlanningAndWorkThenAnEndAnswersPartlyAndACheckInSkipsOnceStartsAreOff() {
@@ -43,17 +44,18 @@ final class RemindersUITests: ShellTestCase {
         app.activate()
         exists(app.labeled("How much is left?"))
         app.tapWeb("Save")
-        seen(app.labeled(startingWith: "Shape the dough, 10:50am to 11:20am, Project. Partly."), in: app)
+        seen(app.labeled(startingWith: "Partly, Shape the dough, 10:50am to 11:20am, Project."), in: app)
 
         // Bake the loaf's check-in, with no block after it that day to trade with. Skip takes its block off the day, and
         // the task waits in To schedule for a new time: the sheet behind the count at the foot of the week's strip. The
-        // count is 2, as it takes in Needs a new time, where Shape the dough's Partly waits.
+        // count is 2, as it takes in Needs a new time, where Shape the dough's Partly waits. Its name says first which week
+        // it counts, as the strip above it shows.
         answer("Skip, choose a new time later", alsoOffering: ["Yes, started", "Ask again in 10 minutes"], notOffering: ["Start", "Do next block instead"], in: app)
         app.activate()
         goneFromToday(app.labeled(startingWith: "Bake the loaf, 11:30am to 12pm, Project."), in: app)
         scrollTodayToTop(app)
         let waiting = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Bake the loaf, ' AND label ENDSWITH ', to schedule'")).firstMatch
-        app.tapWeb(anyStartingWith: "2 to schedule", until: waiting)
+        app.tapWeb(anyStartingWith: "This week: 2 to schedule", until: waiting)
     }
 
     func testTheCheckInDelayDecidesWhenItsNotificationComesThenAskAgainNextBlockYesStartedAndStillGoingTakeEffect() {
@@ -85,7 +87,7 @@ final class RemindersUITests: ShellTestCase {
             .press(forDuration: 0.2, thenDragTo: origin.withOffset(CGVector(dx: track.maxX - 1, dy: track.midY)))
         reads(delay, "15 minutes")
         app.open("Today")
-        let shape = app.labeled(startingWith: "Shape the dough, 9:54am to 10:24am, Project. Now.")
+        let shape = app.labeled(startingWith: "Now, Shape the dough, 9:54am to 10:24am, Project.")
         seen(shape, in: app)
 
         // So the check-in comes first. With 5 minutes it was already past, and the block's end at 10:24 would have come.
@@ -98,7 +100,7 @@ final class RemindersUITests: ShellTestCase {
         // Asked again. Do next block instead trades the work with Bake the loaf's, and each block keeps its times.
         answer("Do next block instead", alsoOffering: ["Yes, started", "Ask again in 10 minutes"], notOffering: ["Start"], in: app)
         app.activate()
-        seen(app.labeled(startingWith: "Bake the loaf, 9:54am to 10:24am, Project. Now."), in: app)
+        seen(app.labeled(startingWith: "Now, Bake the loaf, 9:54am to 10:24am, Project."), in: app)
         exists(app.labeled(startingWith: "Shape the dough, 10:40am to 11:10am, Project."))
         // Until the app has set its reminders again, the check-in still waiting is the one about Shape the dough, which
         // the app would now find out of date and not act on.
@@ -109,10 +111,11 @@ final class RemindersUITests: ShellTestCase {
         app.activate()
         seen(app.startedNow("Bake the loaf"), in: app)
 
-        // Started, so its end comes next, with no Done: a task is finished only in the app. Still going adds half an hour.
-        answer("Still going", alsoOffering: ["Partly", "Not done"], notOffering: ["Done"], in: app)
+        // Started, so its end comes next, with Mark done rather than a bare Done, as the app's verbs say it. Still going
+        // adds half an hour.
+        answer("Still going", alsoOffering: ["Mark done", "Partly", "Not done"], notOffering: ["Done"], in: app)
         app.activate()
-        seen(app.labeled(startingWith: "Bake the loaf, 9:54am to 10:54am, Project. Now."), in: app)
+        seen(app.labeled(startingWith: "Now, Bake the loaf, 9:54am to 10:54am, Project."), in: app)
     }
 
     func testAPausedBlocksResumeThenAPracticesAllAndSkipThenResumeFromItsEndOnceCheckInsAreOff() {
@@ -194,7 +197,8 @@ final class RemindersUITests: ShellTestCase {
     /**
      * The ring of the block under way, named for what a tap does: "Pause, 20 minutes spent, 25% of the block", or
      * Resume. It's on the block's card, which a tap on the block grows it into. Only when no ring shows is the block
-     * tapped, since a tap on a block already grown opens its popup. With `growing` false, it's only found.
+     * tapped, by its name, which starts with the Now it shows, since a tap on a block already grown opens its popup.
+     * With `growing` false, it's only found.
      */
     @discardableResult
     private func ring(_ action: String, of title: String, in app: XCUIApplication, growing: Bool = true,
@@ -202,7 +206,7 @@ final class RemindersUITests: ShellTestCase {
         let ring = app.page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS ' spent, '", "\(action), ")).firstMatch
         guard growing else { return ring }
         let either = app.page.buttons.matching(NSPredicate(format: "label CONTAINS ' spent, ' AND label CONTAINS '% of the block'")).firstMatch
-        if !either.waitForExistence(timeout: 4) { app.tapWeb(anyStartingWith: "\(title), ", until: ring, file: file, line: line) }
+        if !either.waitForExistence(timeout: 4) { app.tapWeb(anyStartingWith: "Now, \(title), ", until: ring, file: file, line: line) }
         seen(ring, in: app, file: file, line: line)
         return ring
     }

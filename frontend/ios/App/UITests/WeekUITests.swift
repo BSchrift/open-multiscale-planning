@@ -68,74 +68,57 @@ final class WeekUITests: ShellTestCase {
         gone(block)
     }
 
-    func testEditingThisWeeksPlanASuggestionPlacesPickedWorkWithUndoThenTheDrawerAddsATask() {
+    func testPickedWorkWaitingOnTodayGoesAtASuggestedTimeThenTheDrawerAddsATaskWithUndoAndTheMenuChangesThePlan() {
         let app = launchApp(seed: "Seed week", toastsStay: true)
-        // Edit this week's plan is in the menu beside Today's title, which goes up with the week as Today opens scrolled
-        // down its day. The menu's button opens a menu, so iOS can type it as a pop-up button.
-        let menu = app.labeled("View and week")
-        onToday(menu, in: app)
-        scrollIntoReach(menu, in: app)
-        app.tap(menu, until: app.labeled("Edit this week's plan"))
-        app.tapLabeled("Edit this week's plan", until: app.labeled("Editing this week"))
-
-        // Editing, the week's picked work with no time waits in To schedule above the day. Its own label, since the block
-        // it becomes is a button too. Today's sheet of what's waiting has the same cards, but that sheet hides the toast
-        // and its Undo from the tree.
+        // The week's picked work with no time waits in the sheet behind the count at the foot of the week's strip, which
+        // goes up with the week as Today opens scrolled down its day. The count says first which week it counts. It opens
+        // a sheet, so iOS can type it as a pop-up button: matched by its label alone.
+        let waiting = app.page.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'This week: ' AND label CONTAINS ' to schedule'")).firstMatch
+        onToday(waiting, in: app)
+        scrollIntoReach(waiting, in: app)
+        // The card's own label, since the block it becomes is a button too.
         let card = app.page.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Mix the dough, ' AND label ENDSWITH ', to schedule'")).firstMatch
-        exists(card)
+        app.tap(waiting, until: card)
 
-        // The card's sheet lists suggested times. The first, as "Wed 5pm to 5:30pm", says where the toast will say it
-        // went, whichever day it picks.
+        // The card's sheet lists suggested times, as "Wed 5pm to 5:30pm", and one places it at once: the card goes from
+        // the sheet. The sheets hide the toast from the tree, so its Undo is read on the drawer's placing below.
         let suggestion = app.labeled(startingWith: "Suggested times for Mix the dough").descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS ' to '")).firstMatch
-        let placed = { (day: String, start: Substring) in
-            app.page.descendants(matching: .any)
-                .matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", "Placed Mix the dough, \(day) ", ", \(start)")).firstMatch
-        }
         app.tap(card, until: suggestion)
-        let (day, times) = suggested(suggestion.label)
-        app.tap(suggestion, until: placed(day, times.prefix { $0 != " " }))
-        app.tapLabeled("Undo", until: card)
-
-        // Placed again, the day it went to shows, as the toast names it, with the block on it.
-        app.tap(card, until: suggestion)
-        let again = suggested(suggestion.label)
-        let start = again.times.prefix { $0 != " " }
-        let toast = placed(again.day, start)
-        app.tap(suggestion, until: toast)
+        app.tap(suggestion)
         gone(card)
-        exists(app.labeled(String(toast.label.dropFirst("Placed Mix the dough, ".count).dropLast(", \(start)".count))))
-        // While editing, a block is a slider named for its task.
-        exists(app.labeled(startingWith: "Mix the dough."))
 
+        // The sheet's Add a task closes it and opens what can be added to the week. Each offer reads its day and time, as
+        // "Fri Nov 13, 11am", then a note. The task's row goes on with the time it needs. Placed, the drawer goes, the
+        // day shown is the one it went to, and the toast's Undo takes it back off.
         app.tapLabeled("Add a task", until: app.labeled("Add to this week"))
-        // Each offer reads its day and time, as "Fri Nov 13, 11am", then a note. The task's row goes on with the time
-        // it needs.
         let offer = app.page.descendants(matching: .any)
             .matching(NSPredicate(format: "label MATCHES %@", "(?s)\(offerPattern).*")).firstMatch
         app.tapLabeled(startingWith: "Clean the banneton", until: offer)
         let at = String(offer.label[offer.label.range(of: offerPattern, options: .regularExpression)!])
         app.tap(offer, until: app.labeled("Placed Clean the banneton, \(at)"))
         gone(app.labeled("Add to this week"))
-        exists(app.labeled(startingWith: "Clean the banneton."))
+        let banneton = app.labeled(startingWith: "Clean the banneton, ")
+        exists(banneton)
+        app.tapLabeled("Undo")
+        gone(banneton)
 
-        app.tapLabeled("Done editing", until: app.labeled("This week"))
+        // A planned week's plan changes in planning, opened on Schedule from the menu beside Today's title. The menu's
+        // button opens a menu, so iOS can type it as a pop-up button.
+        let menu = app.labeled("View and week")
+        scrollIntoReach(menu, in: app)
+        app.tap(menu, until: app.labeled("Change this week's plan"))
+        app.tap(app.labeled("Change this week's plan"), showing: "planning")
     }
 }
 
 /// The start of an offer's label: its day, then its time.
 private let offerPattern = "^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} [0-9]{1,2}, [0-9]{1,2}(:[0-9]{2})?(am|pm)"
 
-/// A suggestion's day and times: "Fri 10:30am to 11am" gives "Fri" and "10:30am to 11am".
-private func suggested(_ label: String) -> (day: String, times: String) {
-    let words = label.split(separator: " ", maxSplits: 1).map(String.init)
-    XCTAssertEqual(words.count, 2, "the suggestion reads \(label)")
-    return (words[0], words[1])
-}
-
 /**
- * A day of the strip over Today's day, as "Tue Nov 24, 11h free", which goes on with its free time and hints. A day just
+ * A day of the strip over Today's day, as "Tue Nov 24, T 24, 11h free", which goes on with its figures and hints. A day just
  * chosen keeps its time of day, which can scroll the page and fold the strip into its slim bar, so the bar opens the days
  * again when they're folded away.
  */

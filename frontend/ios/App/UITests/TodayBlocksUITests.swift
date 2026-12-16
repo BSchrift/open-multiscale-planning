@@ -6,9 +6,10 @@ final class TodayBlocksUITests: ShellTestCase {
         let app = launchApp(seed: "Seed today now", toastsStay: true)
 
         // Today selects the block under way, which keeps to its own times, its buttons waiting for a tap that grows it
-        // into its card. Its heading, read after Today's title, says it isn't started.
+        // into its card. Its heading, read after Today's title, says it isn't started; its name starts with the Now it
+        // shows.
         onToday(app.labeled("Now: Mix the dough, not started"), in: app)
-        app.tapWeb(anyStartingWith: "Mix the dough, ", until: app.webButton("Start"))
+        app.tapWeb(anyStartingWith: "Now, Mix the dough, ", until: app.webButton("Start"))
         let started = app.startedNow("Mix the dough")
         app.tapWeb("Start", until: started)
         // The block began a minute before the seed and runs an hour, so under an hour is left.
@@ -39,7 +40,10 @@ final class TodayBlocksUITests: ShellTestCase {
         let shape = app.page.sliders.matching(NSPredicate(format: "label BEGINSWITH 'Shape the dough, '")).firstMatch
         exists(shape)
         app.tapLabeled("View and week", until: app.labeled("Show as a list"))
-        let row = app.webButton(startingWith: "Shape the dough, ")
+        // A row opens its task's popup, so iOS can type it as a pop-up button or Other: any kind of element but the
+        // calendar's slider, which has the same name.
+        let row = app.page.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Shape the dough, ' AND elementType != %d", XCUIElement.ElementType.slider.rawValue)).firstMatch
         app.tapLabeled("Show as a list", until: row)
         gone(shape)
         // The first tap selects the row, with its buttons, as on the calendar.
@@ -61,7 +65,8 @@ final class TodayBlocksUITests: ShellTestCase {
         // takes it off the calendar into To schedule. Its Yes, started is TodayUITests'
         // testTodayAsksWhetherTheCurrentBlockHasStartedAndAFinishedOneAsksOnItself.
         app.tapWeb("Skip, choose a new time later", until: app.webText("Removed Shape the dough from the calendar. It's in To schedule."))
-        let block = app.labeled(startingWith: "Shape the dough, ")
+        // Under way, though not started, its name starts with the Now it shows.
+        let block = app.labeled(startingWith: "Now, Shape the dough, ")
         gone(block)
         app.tapLabeled("Undo", until: block)
 
@@ -69,14 +74,15 @@ final class TodayBlocksUITests: ShellTestCase {
         // task to Needs a new time.
         app.tapWeb(anyStartingWith: "Feed the starter, ", until: app.webButton("Not done"))
         app.tapWeb("Not done", until: app.webText("Added to Needs a new time. No need to decide now."))
-        let answered = element(app, startingWith: "Feed the starter, ", endingWith: ". Not done.")
+        // Its name starts with the Not done it shows.
+        let answered = app.webElement(startingWith: "Not done, Feed the starter, ")
         exists(answered)
 
         // Needs a new time waits in the sheet behind the strip footer's count, at the top of the page, and offers the
         // task's best time in one tap. The sheet hides the toast that says so from the tree, so the row going shows it's
-        // placed, and the count with it once the sheet is closed.
+        // placed, and the count with it once the sheet is closed. The count says first which week it counts.
         scrollTodayToTop(app)
-        let waiting = app.webElement(startingWith: "1 to schedule")
+        let waiting = app.webElement(startingWith: "This week: 1 to schedule")
         let place = app.webButton(startingWith: "Place Feed the starter, ")
         app.tap(waiting, until: place)
         app.tap(place)
@@ -94,7 +100,8 @@ final class TodayBlocksUITests: ShellTestCase {
         onToday(app.startedNow("Proof the loaf"), in: app)
         let pause = app.labeled(startingWith: "Pause, ")
         let resume = app.labeled(startingWith: "Resume, ")
-        app.tapWeb(anyStartingWith: "Proof the loaf, ", until: pause)
+        // Its name starts with the Now it shows.
+        app.tapWeb(anyStartingWith: "Now, Proof the loaf, ", until: pause)
 
         app.tap(pause, until: app.webText("Paused Proof the loaf"))
         exists(resume)
@@ -126,7 +133,7 @@ final class TodayBlocksUITests: ShellTestCase {
         let resumed = app.labeled(startingWith: "Resumed. It now ends at ")
         app.tap(resume, until: resumed)
         let end = words(of: resumed, after: "ends at ")
-        let proof = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Proof the loaf, ' AND label CONTAINS %@", " to \(end), ")).firstMatch
+        let proof = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Now, Proof the loaf, ' AND label CONTAINS %@", " to \(end), ")).firstMatch
         exists(proof)
         // Under way again, it's back within its own times; tapped, its card's ring says the minutes spent, which hold for
         // a minute after, unlike the percent.
@@ -195,8 +202,9 @@ final class TodayBlocksUITests: ShellTestCase {
         app.tap(review, until: prompt)
         app.tapWeb("Done")
         gone(prompt)
-        // Nothing's left to check in on, and the one not done and the two partly done wait for a new time.
-        exists(app.labeled("3 to schedule this week"))
+        // Nothing's left to check in on, and the one not done and the two partly done wait for a new time. The count says
+        // first which week it counts.
+        exists(app.labeled("This week: 3 to schedule"))
     }
 
     func testAnUnplannedDayOffersNextUpAndTheWeeksPlanningSkipsWithUndoAndBothStayAfterARestart() {
@@ -211,31 +219,28 @@ final class TodayBlocksUITests: ShellTestCase {
         let started = app.startedNow("Buy flour")
         app.tap(start, until: started)
 
-        // Planning this week is the strip footer's, at the top of the page. Its sheet's Skip is saved as the week's skip,
-        // with Undo, and once skipped the sheet still offers planning, without Skip.
+        // The card to plan is under the week's strip, at the top of the page: this week's, or next week's in this week's
+        // last three days. Its heading names the days it plans, as "Plan Dec 16 to 20". Skip for now is saved on the
+        // week's plan, with Undo, and once skipped the card is one line, as "Dec 14 to 20 not planned", that still offers
+        // Start planning, without Skip.
         scrollTodayToTop(app)
-        let plan = app.labeled("Plan this week")
-        let skip = app.labeled("Skip planning this week")
-        let skipped = app.webText("Skipped planning this week.")
-        app.tap(plan, until: skip)
-        exists(app.webText("This week isn't planned yet"))
+        exists(app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Plan ' AND label CONTAINS ' to '")).firstMatch)
+        let skip = app.webButton("Skip for now")
+        let skipped = app.labeled(startingWith: "Skipped planning ")
+        let notPlanned = element(app, endingWith: " not planned")
         app.tap(skip, until: skipped)
-        app.tapLabeled("Undo")
+        app.tapLabeled("Undo", until: skip)
         gone(skipped)
-        app.tap(plan, until: skip)
-        app.tap(skip, until: skipped)
-        let notPlanned = app.webText("This week isn't planned")
-        app.tap(plan, until: notPlanned)
-        XCTAssertFalse(skip.exists, "a skipped week's sheet offers Skip")
-        app.tapLabeled("Close")
-        gone(notPlanned)
+        app.tap(skip, until: notPlanned)
+        exists(app.webButton("Start planning"))
+        XCTAssertFalse(skip.exists, "a skipped week's card offers Skip for now")
 
         // The skip is saved on the week's plan, and the block on the calendar, so both hold after a restart.
         app.terminate()
         app.launchLoaded()
         onToday(started, in: app)
         scrollTodayToTop(app)
-        app.tap(plan, until: notPlanned)
+        exists(notPlanned)
         XCTAssertFalse(skip.exists, "Today offers to skip the skipped week again")
     }
 }
@@ -255,12 +260,7 @@ private func scrollTodayToTop(_ app: XCUIApplication) {
     exists(strip)
 }
 
-/// Any element whose label starts and ends as given, such as a block on the day with how it went.
-private func element(_ app: XCUIApplication, startingWith prefix: String, endingWith suffix: String) -> XCUIElement {
-    app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", prefix, suffix)).firstMatch
-}
-
-/// Any element whose label ends as given, such as the strip footer's row, which says what needs a new time first.
+/// Any element whose label ends as given, such as the strip footer's row, or a skipped week's line.
 private func element(_ app: XCUIApplication, endingWith suffix: String) -> XCUIElement {
     app.page.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH %@", suffix)).firstMatch
 }

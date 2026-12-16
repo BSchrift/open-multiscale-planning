@@ -133,7 +133,7 @@ OfflineUITests.swift also extends SignedInUITests with three sync tests, the las
 | `testTheRingOnTheBlockUnderWayPausesAndResumesItEachWithAToastWhoseUndoTakesItBack` | `e2e/today.spec.ts` "the time-spent ring pauses and resumes…" | Nothing native beyond real taps in WKWebView and the SQLite plugin. |
 | `testAPauseThatRanToTheEndAsksOnItsBlockWhoseResumeRunsIntoTheNextBlockAndOffersTheShiftWithUndo` | `e2e/today.spec.ts` "a pause running to the end asks…" | Nothing native beyond real taps and finger scrolls in WKWebView and the SQLite plugin. |
 | `testMissedBlocksFromAnEarlierDayShareASheetFromTodaysWaitingRowAnsweredByRowOrSelectionThatASwipeDownPutsAway` | `e2e/missed.spec.ts` "on phone, a sheet from the bottom…" | A real finger swipe down from the sheet's top strip puts it away in WKWebView, where the browser test sends made-up touch pointer events. |
-| `testAnUnplannedDayOffersNextUpAndTheWeeksPlanningSkipsWithUndoAndBothStayAfterARestart` | `e2e/today.spec.ts` "an unplanned week opens on the prompt to plan…"; `e2e/today-phone.spec.ts` "an unplanned week's prompt is the strip's footer…" | The week's skip and the started block hold after the app process is killed and relaunched, read from the SQLite plugin's database, where the browser test reloads the page. |
+| `testAnUnplannedDayOffersNextUpAndTheWeeksPlanningSkipsWithUndoAndBothStayAfterARestart` | `e2e/today.spec.ts` "an unplanned week has the card to plan over the day…"; `e2e/today-phone.spec.ts` "an unplanned week's card to plan stands over today's calendar…" | The week's skip and the started block hold after the app process is killed and relaunched, read from the SQLite plugin's database, where the browser test reloads the page. |
 
 ### RemindersUITests
 
@@ -148,7 +148,7 @@ OfflineUITests.swift also extends SignedInUITests with three sync tests, the las
 | iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
 | --- | --- | --- |
 | `testTodaysWeekStepsToOtherWeeksThenABlockNextWeekMovesToAnotherDayAndIsRemovedFromTheCalendar` | `e2e/week.spec.ts` "week arrows reach any week…"; `e2e/week.spec.ts` "phone: Today's strip of days, a block's sheet…"; `e2e/week.spec.ts` "a task's block opens the task's popup…"; `e2e/week-blocks.spec.ts` "a past week can be read but not changed…" | Nothing native beyond real taps and finger scrolls in WKWebView and the SQLite plugin. |
-| `testEditingThisWeeksPlanASuggestionPlacesPickedWorkWithUndoThenTheDrawerAddsATask` | `e2e/week.spec.ts` "phone: Edit this week's plan from Today's menu…"; `e2e/week.spec.ts` "to schedule: picked work waits above the week…" | Nothing native beyond real taps and finger scrolls in WKWebView and the SQLite plugin. |
+| `testPickedWorkWaitingOnTodayGoesAtASuggestedTimeThenTheDrawerAddsATaskWithUndoAndTheMenuChangesThePlan` | `e2e/week.spec.ts` "to schedule: picked work waits above the week…"; `e2e/week.spec.ts` "phone: add a task from the drawer, from the sheet of what's waiting"; `e2e/today-waiting.spec.ts` "on phone, To schedule's count is the week's…" | Nothing native beyond real taps and finger scrolls in WKWebView and the SQLite plugin. |
 
 ### PlanningUITests
 

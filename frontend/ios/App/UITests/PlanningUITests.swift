@@ -1,5 +1,8 @@
 import XCTest
 
+/// The debug build's word to XCUITest: each mark the page makes (BridgeViewController.swift).
+private let measured = "io.github.bschrift.multiscale.measured."
+
 /// Plan the week and stretch planning, through the real app. Weekly planning goes from its Inbox straight to Schedule by
 /// its step, past Pick tasks.
 final class PlanningUITests: ShellTestCase {
@@ -100,8 +103,7 @@ final class PlanningUITests: ShellTestCase {
         onTab("Plan", app.webButton("Plan the next stretch"), in: app)
         exists(app.labeled("This stretch · Every 6 weeks"))
         exists(app.labeled("\(md(days(on, -37))) to \(md(days(on, 4)))"))
-        app.tapWeb("Plan the next stretch")
-        inFlow(step("Projects", in: app), reopen: { app.tapWeb("Keep planning the stretch") }, in: app)
+        inFlow(drawn: "stretch:drawn") { app.tapWeb("Plan the next stretch") }
         app.tap(step("Projects", in: app), until: app.labeled("Add milestone Share a loaf to this plan"))
 
         // Share a loaf is due after the stretch. Its name takes it in, by the stretch's end, and the pinned Undo takes it
@@ -150,8 +152,7 @@ final class PlanningUITests: ShellTestCase {
         let first = "\(md(on)) to \(md(quarterEnd(on)))"
         app.open("Plan")
         onTab("Plan", app.webButton("Plan your first stretch"), in: app)
-        app.tapWeb("Plan your first stretch")
-        inFlow(step("Practices", in: app), reopen: { app.tapWeb("Keep planning the stretch") }, in: app)
+        inFlow(drawn: "stretch:drawn") { app.tapWeb("Plan your first stretch") }
         exists(app.labeled(containing: "Your first stretch"))
         exists(app.labeled(containing: first))
 
@@ -184,12 +185,11 @@ final class PlanningUITests: ShellTestCase {
 
 // The helpers are members, so they never clash with a helper of the same name in another test file.
 private extension PlanningUITests {
-    /// Next week's planning, started with a block from now and opened on the Inbox. Next week, since every one of its days
-    /// is still ahead whatever weekday the seeded clock lands on.
+    /// Next week's planning, started with a block from now and opened on the Inbox, once it has drawn. Next week, since
+    /// every one of its days is still ahead whatever weekday the seeded clock lands on.
     func openPlanningNextWeek(toastsStay: Bool = false, file: StaticString = #filePath, line: UInt = #line) -> XCUIApplication {
         let app = launchApp(seed: "Seed planning next week", toastsStay: toastsStay)
-        startPlanningNextWeek(app, file: file, line: line)
-        inFlow(app.webButton("Process 1 item"), reopen: { self.startPlanningNextWeek(app, file: file, line: line) }, in: app, file: file, line: line)
+        inFlow(drawn: "planning:drawn", file: file, line: line) { startPlanningNextWeek(app, file: file, line: line) }
         return app
     }
 
@@ -219,18 +219,19 @@ private extension PlanningUITests {
     }
 
     /**
-     * Waits for something in a planning flow, just opened. On CI's iOS 26 the tree can keep a flow's region as XCUITest
-     * first read it, empty while the flow loads its data, as it does Today's (onToday): stretch planning opened straight
-     * from the Plan page showed its region bare for a minute in two runs, and planning opened by its notification's Start
-     * in one (RemindersUITests). Should it stay empty, Save and exit, tapped where every flow draws it at the top left
-     * since the tree has nothing of the flow to find it by, and opening planning again, by `reopen` on the page the flow
-     * closes back to, gives a new region.
+     * Opens a planning flow by `open`, then waits for the flow's mark that it has drawn with its data, before anything
+     * reads it: planning:drawn for a week's (src/ui/screens/planning), stretch:drawn for a stretch's
+     * (src/ui/screens/plan/Flow.tsx). On CI's iOS 26 the tree can keep a flow's region as XCUITest first read it, empty
+     * while the flow loads its data, as it does Today's (onToday): stretch planning opened straight from the Plan page
+     * showed its region bare for a minute in two runs, and planning opened by its notification's Start in one
+     * (RemindersUITests). The app's screen.<area> word comes before the flow has its data, so the wait is for the mark,
+     * by the app's word alone, and the flow is first read once it has drawn. The expectation is made before `open`, so
+     * a mark made at once is still heard.
      */
-    func inFlow(_ element: XCUIElement, reopen: () -> Void, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        if element.waitForExistence(timeout: 10) { return }
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 69, dy: 89)).tap()
-        reopen()
-        exists(element, file: file, line: line)
+    func inFlow(drawn mark: String, file: StaticString = #filePath, line: UInt = #line, open: () -> Void) {
+        let drawn = XCTDarwinNotificationExpectation(notificationName: measured + mark)
+        open()
+        XCTAssertEqual(XCTWaiter.wait(for: [drawn], timeout: patience), .completed, "the flow never made \(mark)", file: file, line: line)
     }
 
     /**

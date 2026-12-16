@@ -585,6 +585,28 @@ describe('Planning ahead', () => {
       expect(screen.queryByRole('button', { name: 'Edit goals' })).toBeNull();
     });
 
+    it('marks stretch:drawn once it has drawn, each time it opens, for XCUITest to wait on', async () => {
+      const mark = performance.mark.bind(performance);
+      const drawnAtMark: boolean[] = [];
+      const spy = vi.spyOn(performance, 'mark').mockImplementation((name, options) => {
+        if (name === 'stretch:drawn') drawnAtMark.push(!!screen.queryByRole('button', { name: 'Save and exit' }));
+        return mark(name, options);
+      });
+      try {
+        for (const opened of [1, 2]) {
+          await flow(layout);
+          await waitFor(() => expect(drawnAtMark).toHaveLength(opened));
+          cleanup();
+        }
+        expect(drawnAtMark).toEqual([true, true]);
+        // Cleared before each, so a session that plans often holds one.
+        expect(performance.getEntriesByName('stretch:drawn', 'mark')).toHaveLength(1);
+      } finally {
+        spy.mockRestore();
+        performance.clearMarks('stretch:drawn');
+      }
+    });
+
     it('marks a step done only once you continue from it, not when you open it', async () => {
       await flow(layout);
       const steps = await screen.findByRole('navigation', { name: 'Planning steps' });

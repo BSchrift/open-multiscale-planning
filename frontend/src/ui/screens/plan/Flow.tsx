@@ -598,6 +598,13 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     if (!readFlow().begunOn) writeFlow({ begunOn: on });
     if (welcome) setSaid(welcome);
   }, []);
+  // Drawn, a mark the debug build passes on to XCUITest (BridgeViewController.swift), which waits for it before it
+  // reads or taps the flow: the tree can keep a flow it read before it drew. The flow opens with its data, so that's on
+  // opening. Cleared first, so the page holds one.
+  useEffect(() => {
+    performance.clearMarks('stretch:drawn');
+    performance.mark('stretch:drawn');
+  }, []);
 
   // Which stretch this planning is for, so it ends everywhere once that stretch is planned. A first plan's can change.
   useEffect(() => {

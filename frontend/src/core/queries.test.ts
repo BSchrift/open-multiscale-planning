@@ -1,9 +1,7 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
-import initSqlJs from 'sql.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { nodeSqliteDriver, openTestDb } from '../platform/node-sqlite';
 import { sqliteWasmDriver } from '../platform/sqlite-wasm-driver';
-import { sqlJsDriver } from '../platform/sqljs-driver';
 import { INDEXES, openDb, refreshStatistics } from './db';
 import type { Db } from './db';
 import {
@@ -229,10 +227,6 @@ describe('the queue and repeating one offs', () => {
   });
 });
 
-describe('query answers on sql.js', () => {
-  answers(async () => openDb(sqlJsDriver(new (await initSqlJs()).Database())));
-});
-
 describe('query answers on SQLite Wasm', () => {
   answers(async () => openDb(sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))));
 });
@@ -357,10 +351,6 @@ describe('tags on node:sqlite', () => {
   tagged(() => openTestDb());
 });
 
-describe('tags on sql.js', () => {
-  tagged(async () => openDb(sqlJsDriver(new (await initSqlJs()).Database())));
-});
-
 describe('tags on SQLite Wasm', () => {
   tagged(async () => openDb(sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))));
 });
@@ -400,10 +390,6 @@ function plans(open: () => Promise<Db>) {
 
 describe('query plans on node:sqlite', () => {
   plans(() => openTestDb());
-});
-
-describe('query plans on sql.js', () => {
-  plans(async () => openDb(sqlJsDriver(new (await initSqlJs()).Database())));
 });
 
 describe('query plans on SQLite Wasm', () => {

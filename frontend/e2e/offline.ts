@@ -5,9 +5,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import type { BrowserContext, Page, Request } from '@playwright/test';
-import initSqlJs from 'sql.js';
+import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { savedFile, settled } from './seed';
-import type { SqlJsStatic } from 'sql.js';
 import { SAVED_TIMEOUT_MS } from './seed';
 
 /** Every screen registry.tsx loads on first use, by the URL the dev server rewrites its import to. */
@@ -59,7 +58,7 @@ export async function goOffline(page: Page, context: BrowserContext): Promise<Of
   };
 }
 
-let sqlJs: Promise<SqlJsStatic> | undefined;
+let sqlite3: ReturnType<typeof sqlite3InitModule> | undefined;
 
 type Fields = Record<string, unknown>;
 
@@ -67,9 +66,13 @@ type Fields = Record<string, unknown>;
 async function savedRecords(page: Page, type: string): Promise<Fields[]> {
   const bytes = await savedFile(page);
   if (!bytes) return [];
-  const db = new (await (sqlJs ??= initSqlJs())).Database(bytes);
+  const { oo1, capi, wasm } = await (sqlite3 ??= sqlite3InitModule());
+  const db = new oo1.DB(':memory:');
   try {
-    const rows = db.exec('SELECT id, data FROM records WHERE type = ?', [type])[0]?.values ?? [];
+    // As a plain Uint8Array: SQLite Wasm doesn't take a Buffer.
+    const file = new Uint8Array(bytes);
+    db.checkRc(capi.sqlite3_deserialize(db, 'main', wasm.allocFromTypedArray(file), file.byteLength, file.byteLength, capi.SQLITE_DESERIALIZE_FREEONCLOSE));
+    const rows = db.selectArrays('SELECT id, data FROM records WHERE type = ?', [type]);
     return rows.map(([id, data]) => ({ ...(JSON.parse(String(data)) as Fields), id }));
   } finally {
     db.close();

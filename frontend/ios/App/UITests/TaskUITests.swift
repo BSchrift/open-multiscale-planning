@@ -53,14 +53,19 @@ final class TaskUITests: ShellTestCase {
         gone(renamed)
 
         // A link goes in as it's added, apart from Save, and Return in its fields adds it rather than saving the task.
-        // The bar above the keyboard moves on to the name, which the keyboard can cover.
+        // The keyboard bar's arrows are off in the popup, so its Next never reached the name: CI's screen recording
+        // showed the name typed on after the address. The name's field shows just above the keyboard, so it's tapped,
+        // and read before Return, so a lost tap can't add the link with the wrong name.
         let address = app.page.textFields["Address"]
+        let name = app.page.textFields["Name (optional)"]
         let link = app.page.links["Recipe"]
         app.tap(row, until: rename)
         app.tapWeb("Add link", until: address)
         app.type("https://example.com/recipe", into: address)
-        app.tap(app.toolbars.buttons["Next"])
-        app.typeText("Recipe\n")
+        app.tap(name)
+        app.typeText("Recipe")
+        reads(name, "Recipe")
+        app.typeText("\n")
         exists(link)
         exists(app.webText("Link · example.com"))
         // A device that has never signed in has nowhere to keep a photo, so it isn't offered.

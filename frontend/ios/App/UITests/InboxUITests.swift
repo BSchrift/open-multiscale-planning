@@ -196,7 +196,7 @@ final class InboxUITests: ShellTestCase {
             app.tap(box)
             reads(box, "1")
         }
-        app.choose("Bake a sourdough loaf", in: "Project to add to")
+        app.chooseAndCheck("Bake a sourdough loaf", in: "Project to add to")
         app.tapLabeled("Add")
         exists(app.webText("Added 2 items to Bake a sourdough loaf."))
         exists(app.labeled("Inbox, 2 to sort"))

@@ -1,7 +1,7 @@
 import XCTest
 
 /// Plan the week and stretch planning, through the real app. Weekly planning goes from its Inbox straight to Schedule by
-/// its step, past Pick tasks, which is being rebuilt.
+/// its step, past Pick tasks.
 final class PlanningUITests: ShellTestCase {
     override class var withTheExtensions: Bool { false }
 
@@ -11,18 +11,19 @@ final class PlanningUITests: ShellTestCase {
         // Inbox: the item goes to a project and, with the switch, into the plan being made. Where it goes opens a sheet
         // of places, and a tap on one picks it, with its next milestone.
         app.tapWeb("Process 1 item", until: app.webElement(startingWith: "Where it goes"))
-        // The switch reads 1 once on.
-        let planOn = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Add to the plan for ' AND value == '1'")).firstMatch
-        app.tapLabeled(startingWith: "Add to the plan for ", until: planOn)
+        // The week being planned is the first of the week pills, named by its dates. A pill reads 1 once on.
+        let pill = "Add to \(weekRange(nextMonday()))"
+        let planOn = app.page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == '1'", pill)).firstMatch
+        app.tapLabeled(pill, until: planOn)
         app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
         app.tapWeb(anyStartingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Change milestone"))
         // The only item, so Process closes itself once it's added, and the step says the Inbox is clear.
         app.tapWeb("Add to Bake a sourdough loaf and the plan", until: app.webText("Inbox clear"))
 
-        // Straight to Schedule by its step, past Pick tasks, which is being rebuilt. The practice's Monday session is at
-        // its set time, so it's placed already, in a group of its own; the item from the Inbox joins the two picks.
+        // Straight to Schedule by its step, whose tab goes on with what's left to place. The practice's Monday session is
+        // at its set time, so it's placed already, in a group of its own; the item from the Inbox joins the two picks.
         let summary = { (left: Int) in app.labeled("All picked tasks, \(left) to place · 1 at their set times") }
-        app.tapWeb("Schedule", until: summary(3))
+        app.tap(step("Schedule", in: app), until: summary(3))
 
         // All tasks has the item sorted from the Inbox, and takes a task out of this week only after a check, with Undo.
         // The step says it above its dock, for five seconds whatever the launch asks, so Undo follows its text at once;
@@ -51,12 +52,12 @@ final class PlanningUITests: ShellTestCase {
         app.tapLabeled("Place here", until: summary(2))
     }
 
-    func testAMovedPracticeSessionAsksAboutFutureWeeksThenPlaceTheRestAndReviewFinishPlanningNextWeek() {
+    func testAMovedPracticeSessionAsksAboutFutureWeeksThenPlaceTheRestThenReviewPlacesTheNextPlanningByHandAndFinishes() {
         let app = openPlanningNextWeek(toastsStay: true)
         let summary = { (left: Int) in app.labeled("All picked tasks, \(left) to place · 1 at their set times") }
         // Straight to Schedule by its step. The Inbox's item stays there, so the week has the two picks to place, and the
         // practice, whose Monday session is at its set time.
-        app.tapWeb("Schedule", until: summary(2))
+        app.tap(step("Schedule", in: app), until: summary(2))
 
         // A session at its set time isn't in the list, so it's chosen by its block, on Monday, which Compare days shows.
         // Chosen, it's the block being changed, with its time in the dock.
@@ -83,8 +84,13 @@ final class PlanningUITests: ShellTestCase {
         app.tapLabeled("Place the rest at suggested times", until: app.labeled("Placed 2 blocks"))
         exists(app.labeled("All picked tasks, Nothing left to place · 1 at their set times"))
 
-        // Review: no project has a weekly aim, so it's ready, and Finish plan closes planning with what it says.
-        app.tapWeb("Continue to review", until: app.labeled("Ready to finish"))
+        // Review offers a time to plan the week after, and its Change places that planning by hand: Choose another time
+        // takes its block to the week Today draws, where it waits at the best time until Place here, and planning comes
+        // back to Review. Finish plan then closes planning with what it says.
+        app.tapWeb("Continue to review", until: app.labeled("Week by day"))
+        app.tapLabeled("Change when to plan the week after", until: app.labeled("When will you plan the week after?"))
+        app.tapLabeled("Choose another time", until: app.labeled(startingWith: "Placing Plan the week of "))
+        app.tapLabeled("Place here", until: app.labeled(startingWith: "Planning scheduled for "))
         app.tapWeb("Finish plan", until: app.labeled(startingWith: "Week planned"))
     }
 
@@ -130,31 +136,16 @@ final class PlanningUITests: ShellTestCase {
 
         // The cadence changes in place, from the end of this stretch.
         app.tapWeb("Change planning cadence", until: app.labeled("In"))
-        app.choose("Months", in: "In")
+        app.chooseAndCheck("Months", in: "In")
         // Its toast is plain, which by itself goes after three and a half seconds: it's read first, then the cadence it set.
         app.tapWeb("Save", until: app.labeled("Your new cadence starts \(md(days(on, 5)))."))
         exists(app.labeled("Every 6 months"))
     }
 
-    func testWithNothingPlannedPlanningIsPlacedByHandThenTheFirstStretchIsPlannedFromTodayWithAGoalAddedAndUndone() {
-        // The toast's Undo is tapped, so toasts stay until a tap.
+    func testWithNothingPlannedTheFirstStretchIsPlannedFromTodayWithAGoalAddedAndUndone() {
+        // Finish's toast is read, so toasts stay until a tap.
         let app = launchApp(seed: "Seed planning nothing planned", toastsStay: true)
         let on = appToday()
-
-        // With this week unplanned, the footer of Today's strip offers Plan this week, whose sheet has Choose a time.
-        // Choose another time takes planning to the week Today draws, where it waits at the best time until Place here.
-        // Today opens scrolled down its day, the footer gone up with the week, so the page goes back up to it. It opens a
-        // sheet, so iOS can type it as a pop-up button: matched by its label alone.
-        let planThisWeek = app.labeled("Plan this week")
-        onToday(planThisWeek, in: app)
-        scrollIntoReach(planThisWeek, in: app)
-        app.tap(planThisWeek, until: app.labeled("Choose a time to plan this week"))
-        app.tapLabeled("Choose a time to plan this week", until: app.labeled("When will you plan this week?"))
-        app.tapLabeled("Choose another time", until: app.labeled(startingWith: "Placing Plan the week of "))
-        // The toast says it's scheduled. Its Undo brings back the footer's Plan this week, which a planning block takes
-        // away whether it's still to come or, on a week's last day, already under way.
-        app.tapLabeled("Place here", until: app.labeled(startingWith: "Planning scheduled for "))
-        app.tapLabeled("Undo", until: planThisWeek)
 
         // Never planned, the first stretch runs from today to the end of this calendar quarter.
         let first = "\(md(on)) to \(md(quarterEnd(on)))"
@@ -202,25 +193,14 @@ private extension PlanningUITests {
     }
 
     /**
-     * Next week's card starts its planning with Plan next week. From three days before next week, the card is planning's
-     * row instead, as on Today, whose Choose a time offers Start planning now; once planning has stopped, the row offers
-     * Keep going. Which the card shows depends on the weekday the seeded clock lands on.
+     * Next week's card, not planned yet, starts its planning with Start planning, whatever weekday the seeded clock lands
+     * on. The Plan page has a Start planning of its own only without a cadence, which every seed has, so the card's is
+     * found within the card.
      */
     func startPlanningNextWeek(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let plan = app.webButton("Plan next week")
-        let choose = app.webButton("Choose a time to plan next week")
-        let keepGoing = app.webButton("Keep going")
-        let any = NSPredicate { _, _ in plan.exists || choose.exists || keepGoing.exists }
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: any, object: nil)], timeout: patience), .completed,
-                       "Next week's card offers no way to plan it. On screen:\n\(app.debugDescription)", file: file, line: line)
-        if plan.exists {
-            app.tapWeb("Plan next week", file: file, line: line)
-        } else if keepGoing.exists {
-            app.tapWeb("Keep going", file: file, line: line)
-        } else {
-            app.tap(choose, until: app.webButton("Start planning now"), file: file, line: line)
-            app.tapWeb("Start planning now", file: file, line: line)
-        }
+        let card = app.labeled("Next week, region")
+        exists(card, file: file, line: line)
+        app.tap(app.labeled("Start planning", in: card), file: file, line: line)
     }
 
     /**
@@ -346,4 +326,10 @@ private extension PlanningUITests {
 
     /// 'Mon Nov 16', as the app names a day.
     func dayName(_ day: Date) -> String { formatted(day, "EEE MMM d") }
+
+    /// 'Dec 21 to 27', or 'Dec 28 to Jan 3' across months, as the app names the week a Monday starts.
+    func weekRange(_ monday: Date) -> String {
+        let sunday = days(monday, 6)
+        return "\(md(monday)) to \(formatted(monday, "MMM") == formatted(sunday, "MMM") ? formatted(sunday, "d") : md(sunday))"
+    }
 }

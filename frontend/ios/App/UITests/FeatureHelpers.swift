@@ -65,8 +65,10 @@ extension XCUIApplication {
         }
     }
 
-    /// A select opens as a menu of the app's own options, whatever element type this iOS gives its items.
-    func choose(_ option: String, in label: String, file: StaticString = #filePath, line: UInt = #line) {
+    /// A select opens as a menu of the app's own options, whatever element type this iOS gives its items. Unlike
+    /// choose(_:in:), it taps the select itself, never a label of the same name, and waits until the select shows the
+    /// option, for a control whose next tap needs it.
+    func chooseAndCheck(_ option: String, in label: String, file: StaticString = #filePath, line: UInt = #line) {
         // Not the text of the select's own label, which WebKit gives the same name, nor a label wrapped around the select,
         // which comes before it as an Other of that name: the last of them is the select.
         let notText = NSPredicate(format: "label == %@ AND elementType != %d", label, XCUIElement.ElementType.staticText.rawValue)

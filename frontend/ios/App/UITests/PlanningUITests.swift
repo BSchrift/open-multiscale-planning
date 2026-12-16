@@ -95,11 +95,13 @@ final class PlanningUITests: ShellTestCase {
         let app = launchApp(seed: "Seed planning stretch", toastsStay: true)
         let on = appToday()
         // Every six weeks, this stretch planned and ending in four days, so planning the next, 5 to 46 days out, is due.
-        // On phone Plan opens on the weeks' cards, with the stretch below them.
+        // Plan opens on the stretch's card, which names this stretch and offers the next.
         app.open("Plan")
-        onTab("Plan", app.labeled("This stretch: \(md(days(on, -37))) to \(md(days(on, 4))). Time to plan the next stretch."), in: app)
+        onTab("Plan", app.webButton("Plan the next stretch"), in: app)
+        exists(app.labeled("This stretch · Every 6 weeks"))
+        exists(app.labeled("\(md(days(on, -37))) to \(md(days(on, 4)))"))
         app.tapWeb("Plan the next stretch")
-        inFlow(step("Projects", in: app), reopen: { app.tapWeb("Continue planning") }, in: app)
+        inFlow(step("Projects", in: app), reopen: { app.tapWeb("Keep planning the stretch") }, in: app)
         app.tap(step("Projects", in: app), until: app.labeled("Add milestone Share a loaf to this plan"))
 
         // Share a loaf is due after the stretch. Its name takes it in, by the stretch's end, and the pinned Undo takes it
@@ -126,16 +128,17 @@ final class PlanningUITests: ShellTestCase {
         // The toast goes on with the time planning's block freed.
         let next = "\(md(days(on, 5))) to \(md(days(on, 46)))"
         finish(app, until: app.labeled(startingWith: "Your plan for \(next) is set."))
-        exists(app.labeled("Next plan, \(next)"))
+        exists(app.labeled("Next stretch, \(next)"))
         // Only the next plan holds Share a loaf: this stretch's has no milestones.
         exists(app.labeled("Share a loaf"))
 
-        // The cadence changes in place, from the end of this stretch.
-        app.tapWeb("Change planning cadence", until: app.labeled("In"))
+        // The cadence changes in place, from Plan's menu, from the end of this stretch.
+        app.tapLabeled("More for Plan", until: app.labeled("Change planning cadence"))
+        app.tapLabeled("Change planning cadence", until: app.labeled("In"))
         app.chooseAndCheck("Months", in: "In")
         // Its toast is plain, which by itself goes after three and a half seconds: it's read first, then the cadence it set.
         app.tapWeb("Save", until: app.labeled("Your new cadence starts \(md(days(on, 5)))."))
-        exists(app.labeled("Every 6 months"))
+        exists(app.labeled("This stretch · Every 6 months"))
     }
 
     func testWithNothingPlannedTheFirstStretchIsPlannedFromTodayWithAGoalAddedAndUndone() {
@@ -148,7 +151,7 @@ final class PlanningUITests: ShellTestCase {
         app.open("Plan")
         onTab("Plan", app.webButton("Plan your first stretch"), in: app)
         app.tapWeb("Plan your first stretch")
-        inFlow(step("Practices", in: app), reopen: { app.tapWeb("Continue planning") }, in: app)
+        inFlow(step("Practices", in: app), reopen: { app.tapWeb("Keep planning the stretch") }, in: app)
         exists(app.labeled(containing: "Your first stretch"))
         exists(app.labeled(containing: first))
 
@@ -165,47 +168,63 @@ final class PlanningUITests: ShellTestCase {
         gone(app.labeled("Keep fit"))
         exists(app.labeled("Learn to bake bread"))
 
-        // Finish sets it. Planned once, the Plan page no longer offers a first stretch; whether the next is due yet
-        // depends on how near the quarter's end today is.
+        // Finish sets it. Planned once, the Plan page no longer offers a first stretch. The next is due in this one's last
+        // week, which depends on how near the quarter's end today is: then the stretch's card offers it; before then the
+        // card says when its planning opens, and Plan's menu offers it early.
         app.tap(step("Finish", in: app), until: app.labeled(containing: "Ready for "))
         finish(app, until: app.labeled(startingWith: "Your plan for \(first) is set."))
-        exists(app.page.buttons.matching(NSPredicate(format: "label == 'Plan now' OR label == 'Plan the next stretch'")).firstMatch)
+        let offer = app.page.descendants(matching: .any).matching(NSPredicate(format: "label == 'Plan the next stretch' OR label BEGINSWITH 'Next planning '")).firstMatch
+        exists(offer)
+        if offer.label.hasPrefix("Next planning ") {
+            app.tapLabeled("More for Plan", until: app.labeled("Plan the next stretch early"))
+        }
         gone(app.webButton("Plan your first stretch"))
     }
 }
 
 // The helpers are members, so they never clash with a helper of the same name in another test file.
 private extension PlanningUITests {
-    /// Plan's card for next week, which starts planning next week with a block from now and opens it on the Inbox. Next
-    /// week, since every one of its days is still ahead whatever weekday the seeded clock lands on.
+    /// Next week's planning, started with a block from now and opened on the Inbox. Next week, since every one of its days
+    /// is still ahead whatever weekday the seeded clock lands on.
     func openPlanningNextWeek(toastsStay: Bool = false, file: StaticString = #filePath, line: UInt = #line) -> XCUIApplication {
         let app = launchApp(seed: "Seed planning next week", toastsStay: toastsStay)
-        // On phone Plan opens on this week's and next week's cards, which Week's tab had.
-        app.open("Plan", file: file, line: line)
-        onTab("Plan", app.labeled("Next week"), in: app, file: file, line: line)
         startPlanningNextWeek(app, file: file, line: line)
         inFlow(app.webButton("Process 1 item"), reopen: { self.startPlanningNextWeek(app, file: file, line: line) }, in: app, file: file, line: line)
         return app
     }
 
     /**
-     * Next week's card, not planned yet, starts its planning with Start planning, whatever weekday the seeded clock lands
-     * on. The Plan page has a Start planning of its own only without a cadence, which every seed has, so the card's is
-     * found within the card.
+     * Plan next week, in the menu beside Today's title, starts next week's planning until it's planned, whatever weekday
+     * the seeded clock lands on. Today opens scrolled down its day, the title up under the strip's slim bar, where a tap
+     * is lost, so the page goes back to its top first. The menu's button opens a menu, so iOS can type it as a pop-up
+     * button.
      */
     func startPlanningNextWeek(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let card = app.labeled("Next week, region")
-        exists(card, file: file, line: line)
-        app.tap(app.labeled("Start planning", in: card), file: file, line: line)
+        let menu = app.labeled("View and week")
+        onToday(menu, in: app, file: file, line: line)
+        scrollTodayToTop(app, file: file, line: line)
+        app.tap(menu, until: app.labeled("Plan next week"), file: file, line: line)
+        app.tap(app.labeled("Plan next week"), showing: "planning", file: file, line: line)
+    }
+
+    /// Scrolls Today back to its top, by the margin left of the day where nothing is held, until the whole week shows, as
+    /// TodayBlocksUITests' scrollTodayToTop does.
+    func scrollTodayToTop(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let strip = app.webElement("Choose a day")
+        let margin = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.3))
+        for _ in 0..<5 where !strip.exists {
+            margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: 420)), withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        exists(strip, file: file, line: line)
     }
 
     /**
      * Waits for something in a planning flow, just opened. On CI's iOS 26 the tree can keep a flow's region as XCUITest
      * first read it, empty while the flow loads its data, as it does Today's (onToday): stretch planning opened straight
-     * from Plan now showed its region bare for a minute in two runs, while planning opened by a Start, which writes its
-     * block before the flow opens, came in every time. Should it stay empty, Save and exit, tapped where every flow
-     * draws it at the top left since the tree has nothing of the flow to find it by, and opening planning again, by
-     * `reopen` on the page the flow closes back to, gives a new region.
+     * from the Plan page showed its region bare for a minute in two runs, and planning opened by its notification's Start
+     * in one (RemindersUITests). Should it stay empty, Save and exit, tapped where every flow draws it at the top left
+     * since the tree has nothing of the flow to find it by, and opening planning again, by `reopen` on the page the flow
+     * closes back to, gives a new region.
      */
     func inFlow(_ element: XCUIElement, reopen: () -> Void, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         if element.waitForExistence(timeout: 10) { return }

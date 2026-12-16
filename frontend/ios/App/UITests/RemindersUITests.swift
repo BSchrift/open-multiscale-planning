@@ -1,5 +1,8 @@
 import XCTest
 
+/// The debug build's word to XCUITest, as screen.<area> for each screen it shows (BridgeViewController.swift).
+private let measured = "io.github.bschrift.multiscale.measured."
+
 /**
  * Reminders and their actions, through the real app. Each seed puts blocks at clock times on the seeded app's morning,
  * so a block's label on Today reads from its start, and each answer brings the next reminder up as the app's soonest:
@@ -21,11 +24,13 @@ final class RemindersUITests: ShellTestCase {
         // Until the app has set its reminders again, Shape the dough's check-in at 10:15 is still the soonest.
         settle(app)
 
-        // Planning's start, now the soonest, offers the same two, and its Start opens planning on its week.
+        // Planning's start, now the soonest, offers the same two, and its Start opens planning on its week: the app says it
+        // shows planning, where a stretch's Start opens Plan.
+        let planningShown = XCTDarwinNotificationExpectation(notificationName: measured + "screen.planning")
         answer("Start", alsoOffering: ["Do next block instead"], in: app)
         app.activate()
-        exists(app.labeled("Plan the week"))
-        app.tapWeb("Save and exit")
+        XCTAssertEqual(XCTWaiter.wait(for: [planningShown], timeout: patience), .completed, "Start never opened planning")
+        saveAndExitPlanning(app)
         seen(app.labeled(startingWith: "Shape the dough, 10:50am to 11:20am, Project."), in: app)
 
         // Shape the dough's start, at its new time, starts it. Today can't show that before 10:50, but its end coming next,
@@ -230,6 +235,24 @@ final class RemindersUITests: ShellTestCase {
         if element.waitForExistence(timeout: 4) { return }
         settle(app, file: file, line: line)
         exists(element, file: file, line: line)
+    }
+
+    /**
+     * Save and exit on planning opened by its notification, until the app says Today shows again. On CI's iOS 26.2 the
+     * tree can keep the flow's region as XCUITest first read it, empty while the flow loads its data, as
+     * PlanningUITests.inFlow says: one run's recording showed planning drawn while the tree held its region bare for a
+     * minute. So nothing in the flow is read, and Save and exit is tapped where every flow draws it, at the top left. The
+     * app says it shows planning before the flow has its data and draws, so a tap can come too soon and do nothing; while
+     * Today hasn't come back, planning is still up, and the tap goes again.
+     */
+    private func saveAndExitPlanning(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let saveAndExit = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 69, dy: 89))
+        for _ in 0..<6 {
+            let today = XCTDarwinNotificationExpectation(notificationName: measured + "screen.today")
+            saveAndExit.tap()
+            if XCTWaiter.wait(for: [today], timeout: 10) == .completed { return }
+        }
+        XCTFail("planning never closed. On screen:\n\(app.debugDescription)", file: file, line: line)
     }
 
     /// Next week's planning block on Today, at these times. Its title names the week's Monday.

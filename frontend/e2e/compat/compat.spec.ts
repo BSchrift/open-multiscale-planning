@@ -6,7 +6,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { addDays, formatDate, weekStart } from '../../src/core/dates';
 import { clearLeftChecks, putPromptsAway, timezoneWithRoom, workJourney } from '../deployed/journey';
 import { goals, openProject, processTo } from '../journeys/journey';
-import { account, go, oneOffRow, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow } from '../seed';
+import { account, go, oneOffRow, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow, wayIntoPlanning } from '../seed';
 import type { Seed } from '../seed';
 import { capture, closeDevices, daysAhead, DELETED, deleteAccount, deleteFromInbox, device, oneOff, signIn } from '../stack/devices';
 import { target } from '../stack/target';
@@ -1396,8 +1396,8 @@ test('an old device changing a task keeps the attachments a new device added', a
 test('an old and a new device of one user: planning begun on the new one is no trouble to the old, which finishes it, and the new one then has nothing to continue', async ({
   browser,
 }) => {
-  // On staging's shared test user, planning may be under way from a run cut short and the stretch planned already, so
-  // the new device starts from Goals either way, and the old one finishes the plan again.
+  // On staging's shared test user, planning may be under way from a run cut short, so the new device starts from Goals
+  // either way, and the old one finishes the plan again.
   const run = randomUUID().slice(0, 8);
   const oldDevice = await device(browser, `e2e-${run}`, on('old'));
   const newDevice = await device(browser, `e2e-${run}`, on('new'));
@@ -1405,6 +1405,7 @@ test('an old and a new device of one user: planning begun on the new one is no t
   consoleErrors(newDevice.page, newDevice.errors, 'new');
   await signIn(oldDevice.page);
   await signIn(newDevice.page);
+  await unplanStretches(newDevice.page);
   const plan = async (page: Page) => {
     await go(page, 'Plan');
     await planStretch(page, pane(page, 'Plan'));
@@ -1428,9 +1429,27 @@ test('an old and a new device of one user: planning begun on the new one is no t
   // On the new device, that plan is done: nothing to continue.
   await go(newDevice.page, 'Plan');
   await expect(pane(newDevice.page, 'Plan').getByRole('button', { name: 'Keep planning the stretch' })).toHaveCount(0);
+
+  // The plan is taken back, so the run leaves a way into planning for the next run's suites on this user, the deployed
+  // web app's first.
+  await unplanStretches(newDevice.page);
+  await go(newDevice.page, 'Plan');
+  await expect(await wayIntoPlanning(newDevice.page, pane(newDevice.page, 'Plan'))).toBeVisible();
   expect(oldDevice.errors).toEqual([]);
   expect(newDevice.errors).toEqual([]);
 });
+
+/**
+ * Leaves this stretch and the next unplanned, for someone who has planned before: the steps then plan the next stretch,
+ * on a fresh user as on staging's shared one, whose run before finished it. A planned next stretch has no way back into
+ * planning.
+ */
+async function unplanStretches(page: Page) {
+  const pinned = (await readRecord(page, 'settings', 'settings'))?.plan_stretch as object | undefined;
+  // A stretch long past, so neither this one nor the next.
+  await seed(page, [{ type: 'settings', id: 'settings', fields: { plan_stretch: { ...pinned, last_planned: '2026-01-01' } } }]);
+  await syncNow(page);
+}
 
 test("an old device whose account a new device deleted shows it's signed out, or erases its copy if it knows how", async ({ browser }) => {
   test.skip(!target().localApi, 'Deleting an account needs a user only the local stack can make');

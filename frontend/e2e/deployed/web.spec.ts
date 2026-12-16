@@ -322,7 +322,8 @@ test('stretch planning walks Goals, Practices, Projects, the Inbox and Finish, w
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   // Plan opens on its page, and the steps only from a way in. Which way in depends on the shared test user: prod's first
   // stretch was begun and is never planned there, so it offers Keep planning the stretch, while staging's compat suite
-  // finishes a plan on every run, so staging's is the next stretch's, early from More for Plan mid-stretch.
+  // finishes a plan on every run and then takes the next stretch's back, since a planned next stretch has no way in. So
+  // staging's is the next stretch's: early from More for Plan mid-stretch, or the card's button in its last week.
   const steps = page.getByRole('navigation', { name: 'Planning steps' });
   await planStretch(page, page, NETWORK.timeout);
   const shown: [string, RegExp][] = [

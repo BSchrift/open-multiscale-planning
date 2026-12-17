@@ -170,6 +170,11 @@ for extensions in $runs; do
   # its bar of Previous, Next and Done, until its Continue is tapped. A test that then tapped Done failed, so it's marked
   # as already shown.
   xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+  # XCTest's runner turns accessibility on as it starts, then gives UIKit 70 s to load the Simulator's accessibility
+  # bundles. On a new Simulator they're read cold from its runtime, and once on CI that took the whole 70 s, in dyld, and
+  # XCTest aborted the runner before any test ran. So accessibility is on before the warm-up launch below, and the app
+  # loads them then, with no deadline, from the same runtime.
+  xcrun simctl spawn "$device" defaults write com.apple.Accessibility ApplicationAccessibilityEnabled -bool true
   # A new Simulator's first web view takes 5 to 30 s to start WebKit and draw its page, against about a second for
   # later ones, and the first test would wait that out. So the app opens its test page once here, before the tests.
   bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"

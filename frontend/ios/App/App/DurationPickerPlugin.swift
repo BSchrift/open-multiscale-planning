@@ -1,5 +1,6 @@
 import Capacitor
 import UIKit
+import WebKit
 
 /// The colours the wheel's popover draws with, light and dark, with the same names and values as tokens.css. A test in
 /// the app (frontend/src/ui/styles/widgetTokens.test.ts) reads this file and tokens.css and fails on any difference.
@@ -54,7 +55,8 @@ class DurationPickerPlugin: CAPPlugin, CAPBridgedPlugin {
                 popover.sourceView = webView
                 popover.sourceRect = rect
                 popover.permittedArrowDirections = [.up, .down]
-                popover.backgroundColor = PickerToken.color("raised")
+                // Experiment: iOS 27 draws its own popover background.
+                if #unavailable(iOS 27) { popover.backgroundColor = PickerToken.color("raised") }
                 popover.delegate = picker
             }
             (presenter.presentedViewController ?? presenter).present(picker, animated: true)
@@ -90,7 +92,7 @@ final class DurationPickerController: UIViewController, UIPickerViewDataSource, 
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = PickerToken.color("raised")
+        if #unavailable(iOS 27) { view.backgroundColor = PickerToken.color("raised") }
         view.tintColor = PickerToken.color("accent")
         picker.dataSource = self
         picker.delegate = self
@@ -112,11 +114,6 @@ final class DurationPickerController: UIViewController, UIPickerViewDataSource, 
         picker.selectRow(minutes / 60, inComponent: Self.hours, animated: false)
         picker.selectRow(minutes % 60 / 5, inComponent: Self.mins, animated: false)
         sizeToText()
-        if #available(iOS 27, *) {
-            registerForTraitChanges(UITraitCollection.systemTraitsAffectingColorAppearance) { (self: Self, _: UITraitCollection) in
-                self.outline()
-            }
-        }
     }
 
     /// The rows grow with the phone's text size, so fewer show at the largest sizes, where the popover takes the
@@ -131,7 +128,6 @@ final class DurationPickerController: UIViewController, UIPickerViewDataSource, 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateUnits()
-        outline()
     }
 
     /// iOS 27 draws the popover on an iPhone with no arrow and no shadow, so its edge is lost against a sheet of the same
@@ -155,12 +151,39 @@ final class DurationPickerController: UIViewController, UIPickerViewDataSource, 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         becomeFirstResponder()
+        #if DEBUG
+        // Experiment: the popover's views on this iOS, for the UI test to keep.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, let window = self.view.window else { return }
+            var lines = ["separator \(UIColor.separator.resolvedColor(with: self.traitCollection))",
+                         "arrow \(self.popoverPresentationController?.arrowDirection.rawValue ?? 99)"]
+            var up: UIView? = self.view
+            while let v = up { lines.append("up " + Self.describe(v)); up = v.superview }
+            func walk(_ v: UIView, _ depth: Int) {
+                lines.append(String(repeating: " ", count: depth) + Self.describe(v))
+                if v === self.view || v is WKWebView || depth > 14 { return }
+                for sub in v.subviews { walk(sub, depth + 1) }
+            }
+            walk(window, 0)
+            self.picker.accessibilityIdentifier = lines.joined(separator: "\n")
+        }
+        #endif
     }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         finish()
     }
+
+    #if DEBUG
+    static func describe(_ v: UIView) -> String {
+        let l = v.layer
+        let mask = l.mask.map { "\(type(of: $0)) \($0.frame)" } ?? "-"
+        return "\(type(of: v)) f=\(v.convert(v.bounds, to: nil)) r=\(l.cornerRadius) curve=\(l.cornerCurve.rawValue) clip=\(l.masksToBounds) "
+            + "mask=\(mask) bg=\(v.backgroundColor.map { "\($0)" } ?? "-") shadow=\(l.shadowOpacity)/\(l.shadowRadius) border=\(l.borderWidth) alpha=\(v.alpha) "
+            + "hidden=\(v.isHidden) filters=\(l.filters?.count ?? 0) sub=\(l.sublayers?.count ?? 0)"
+    }
+    #endif
 
     // MARK: Closing
 

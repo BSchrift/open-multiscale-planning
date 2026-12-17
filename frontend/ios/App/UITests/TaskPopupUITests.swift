@@ -166,6 +166,13 @@ final class TaskPopupUITests: ShellTestCase {
         shot.name = "The time estimate's wheel at 5h 20m"
         shot.lifetime = .keepAlways
         add(shot)
+        // Experiment: the popover's views, as the app describes them.
+        let views = app.pickers.firstMatch
+        _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "identifier != ''"), object: views)], timeout: 5)
+        let info = XCTAttachment(string: views.identifier)
+        info.name = "The time estimate's wheel at 5h 20m, views"
+        info.lifetime = .keepAlways
+        add(info)
         // A tap outside closes it.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
         XCTAssertTrue(hours.waitForNonExistence(timeout: patience), "the wheel stayed open")
@@ -195,6 +202,13 @@ final class TaskPopupUITests: ShellTestCase {
         shot.name = "The time estimate's wheel at the largest text"
         shot.lifetime = .keepAlways
         add(shot)
+        // Experiment: the popover's views, as the app describes them.
+        let views = app.pickers.firstMatch
+        _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "identifier != ''"), object: views)], timeout: 5)
+        let info = XCTAttachment(string: views.identifier)
+        info.name = "The time estimate's wheel at the largest text, views"
+        info.lifetime = .keepAlways
+        add(info)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
         XCTAssertTrue(hours.waitForNonExistence(timeout: patience), "the wheel stayed open")
     }

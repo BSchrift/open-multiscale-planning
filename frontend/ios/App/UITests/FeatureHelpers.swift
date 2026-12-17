@@ -24,16 +24,13 @@ extension XCUIApplication {
         scope.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
     }
 
-    /**
-     * Taps an element once it's there. With `until`, it waits for what the tap brings: CI's Simulator now and then loses
-     * a tap, so one whose control is still there and hittable a few seconds on is tapped again, as a person would.
-     */
+    /// Taps an element once it's there. With `until`, it waits for what the tap brings, and a lost tap goes again, as
+    /// tapWitnessed(_:until:) says.
     func tap(_ element: XCUIElement, until effect: XCUIElement? = nil, file: StaticString = #filePath, line: UInt = #line) {
         MultiscaleUITests.exists(element, file: file, line: line)
-        element.tap()
-        guard let effect else { return }
-        if !effect.waitForExistence(timeout: 5), element.exists, element.isHittable { element.tap() }
-        MultiscaleUITests.exists(effect, file: file, line: line)
+        guard let effect else { return element.tap() }
+        if tapWitnessed(element, until: { effect.exists }) { return }
+        XCTFail("\(effect) did not appear. On screen:\n\(debugDescription)", file: file, line: line)
     }
     func tapLabeled(_ label: String, until effect: XCUIElement? = nil, file: StaticString = #filePath, line: UInt = #line) {
         tap(labeled(label), until: effect, file: file, line: line)

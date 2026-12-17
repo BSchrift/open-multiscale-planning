@@ -208,11 +208,8 @@ final class CaptureUITests: ShellTestCase {
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: patience), "the keyboard is still up. On screen:\n\(app.debugDescription)")
         let offer = app.webButton(startingWith: "Add this deadline: Due ")
         exists(offer)
-        // A tap on the page is now and then lost on CI's Simulator, so one that brought nothing is made again.
-        let remove = app.webButton("Clear day")
         offer.tap()
-        if !remove.waitForExistence(timeout: 5), offer.exists, offer.isHittable { offer.tap() }
-        exists(remove)
+        exists(app.webButton("Clear day"))
         exists(app.webElement("Deadline"))
         exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Due '")).firstMatch)
         let shot = XCTAttachment(screenshot: app.screenshot())

@@ -128,12 +128,10 @@ final class PerfUITests: XCTestCase {
         }
         app.tapWeb("Exit")
         // A tap grows the block into a card with Start early and Details, which opens its popup, where Move… is. The tap
-        // is on the block's left, clear of the Start early it shows on itself, and made again if it was lost.
+        // is on the block's left, clear of the Start early it shows on itself.
         let block = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Shape the loaf, '")).firstMatch
         onTab("Today", block, in: app)
-        let details = app.webButton("Details")
         block.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
-        if !details.waitForExistence(timeout: 5) { block.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap() }
         // Move… opens a menu, so iOS may call it a pop-up button rather than a button.
         app.tapWeb("Details", until: app.webElement("Move…"))
         app.tapWeb(anyStartingWith: "Move…", until: app.webElement(startingWith: "Next free time"))

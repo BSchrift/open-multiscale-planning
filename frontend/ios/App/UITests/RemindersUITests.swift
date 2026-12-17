@@ -69,10 +69,7 @@ final class RemindersUITests: ShellTestCase {
         let asked = app.labeled(startingWith: "Have you started?")
         exists(asked)
         exists(app.webButton("Yes, started"))
-        let backdrop = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
-        backdrop.tap()
-        // A tap after a launch can be lost; the backdrop is only tapped again while the question is still over it.
-        if !asked.waitForNonExistence(timeout: 5), asked.exists { backdrop.tap() }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
         gone(asked)
 
         // After 15 minutes instead, its check-in is at 10:09, still to come. XCUITest can't set a web slider's value, so
@@ -121,11 +118,11 @@ final class RemindersUITests: ShellTestCase {
         // The block under way, paused: its card, which a tap on the block grows it into, has the ring, whose name says a
         // tap resumes it.
         exists(app.startedNow("Proof the loaf"))
-        ring("Resume", of: "Proof the loaf", in: app)
+        ring("Resume", of: "Proof the loaf", in: app, growing: true)
 
         // Paused at 9:50, Proof the loaf's one reminder comes at 10:20, before anything else, and offers only Resume.
         back(after: answer("Resume", alsoOffering: [], notOffering: ["Partly", "Not done"], in: app), in: app)
-        ring("Pause", of: "Proof the loaf", in: app)
+        exists(ring("Pause", of: "Proof the loaf", in: app))
 
         // Starts and check-ins off, so the practices' ends come next, and a pause gets no reminder of its own.
         app.open("Settings")
@@ -143,10 +140,10 @@ final class RemindersUITests: ShellTestCase {
 
         // Paused again from its ring. With check-ins off, its end is what comes, offering Resume with the time left in place
         // of Still going. Until the app has set its reminders again, the end still waiting is the one from before the pause.
-        app.tap(ring("Pause", of: "Proof the loaf", in: app), until: ring("Resume", of: "Proof the loaf", in: app, growing: false))
+        app.tap(ring("Pause", of: "Proof the loaf", in: app), until: ring("Resume", of: "Proof the loaf", in: app))
         settle(app)
         back(after: answer("Resume, ", startingWith: true, alsoOffering: ["Partly", "Not done"], notOffering: ["Still going"], in: app), in: app)
-        ring("Pause", of: "Proof the loaf", in: app)
+        exists(ring("Pause", of: "Proof the loaf", in: app))
     }
 
     // MARK: - Helpers
@@ -203,18 +200,15 @@ final class RemindersUITests: ShellTestCase {
 
     /**
      * The ring of the block under way, named for what a tap does: "Pause, 20 minutes spent, 25% of the block", or
-     * Resume. It's on the block's card, which a tap on the block grows it into. Only when no ring shows is the block
-     * tapped, by its name, which starts with the Now it shows, since a tap on a block already grown opens its popup.
-     * With `growing` false, it's only found.
+     * Resume. It's on the block's card, which a tap on the block grows it into. After a launch the block isn't grown, so
+     * `growing` taps it, by its name, which starts with the Now it shows; once grown, it stays so through the answers
+     * below, and a tap on it then would open its popup.
      */
     @discardableResult
-    private func ring(_ action: String, of title: String, in app: XCUIApplication, growing: Bool = true,
+    private func ring(_ action: String, of title: String, in app: XCUIApplication, growing: Bool = false,
                       file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let ring = app.page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS ' spent, '", "\(action), ")).firstMatch
-        guard growing else { return ring }
-        let either = app.page.buttons.matching(NSPredicate(format: "label CONTAINS ' spent, ' AND label CONTAINS '% of the block'")).firstMatch
-        if !either.waitForExistence(timeout: 4) { app.tapWeb(anyStartingWith: "Now, \(title), ", until: ring, file: file, line: line) }
-        exists(ring, file: file, line: line)
+        if growing { app.tapWeb(anyStartingWith: "Now, \(title), ", until: ring, file: file, line: line) }
         return ring
     }
 

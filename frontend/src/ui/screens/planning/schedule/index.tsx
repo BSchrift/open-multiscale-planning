@@ -55,6 +55,7 @@ import { DragDay } from '../../week/DragDay';
 import type { PlanningData, WeekModel } from '../model';
 import { useNewTask } from '../WeekFit';
 import { pickChange } from '../pick/PickStep';
+import type { SuggestedTime } from '../pick/PickStep';
 import { scheduleModel } from './model';
 import type { SchedRow } from './model';
 import './schedule.css';
@@ -70,8 +71,8 @@ interface ScheduleStepProps {
   layout: Layout;
   /** Phone: the day to show first, when Review opened it on one. */
   day?: LocalDate;
-  /** Phone: the day to open on, from Open the day in Pick's Add suggested. */
-  openDay?: LocalDate | undefined;
+  /** Phone: from Open the day in Pick's Add suggested, the time whose day to open on, drawn there dashed. */
+  opened?: SuggestedTime | undefined;
   /** Moves on to Review. */
   onContinue(): void;
 }
@@ -110,7 +111,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const [split, setSplit] = useState<Shortened | null>(null);
   /** Phone: the day looked at, while it differs from the current block's. */
   const [look, setLook] = useState<{ key: string; date: LocalDate } | null>(
-    props.openDay ? { key: '', date: props.openDay } : props.day ? { key: 'review', date: props.day } : null,
+    props.opened ? { key: '', date: props.opened.slot.date } : props.day ? { key: 'review', date: props.day } : null,
   );
   const [listOpen, setListOpen] = useState(false);
   const [practicesOpen, setPracticesOpen] = useState(false);
@@ -842,7 +843,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
           <PackedDay date={day} ctx={ctx} />
           <h3 className="schday">{dayName(day)}</h3>
           <p className="small quiet holdhint">Hold the block, then drag it anywhere, or tap a suggested time. Hold its bottom edge and drag to change the time.</p>
-          <BringIntoView watch={`${curKey}|${day}`}>
+          <BringIntoView watch={`${curKey}|${day}`} opened={!!props.opened}>
             <DragDay
               date={day}
               ctx={ctx}
@@ -850,6 +851,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
               floor={floorOf(day)}
               blocks={s.blocks.filter((x) => x.date === day)}
               moving={cur && draftSlot && draftSlot.date === day ? { title: cur.title, kind: curKind, slot: draftSlot } : null}
+              suggested={props.opened}
               editing
               ghosts={others
                 .filter((o) => o.date === day)
@@ -1023,17 +1025,22 @@ export function ScheduleStep(props: ScheduleStepProps) {
 }
 
 /**
- * A new task or day brings its block, or else a suggested time, into view once, just below the sticky day strip.
+ * A new task or day brings its block, or else a suggested time, into view once, just below the sticky day strip. Opened
+ * by Open the day, Add suggested's time comes first, on the task and day it opened on, and nearer the strip, since
+ * between the strip and the dock a phone may show only a line of the day: that line then holds its hour and its name.
  * Scrolling after that stays with the person.
  */
-function BringIntoView(props: { watch: string; children: ReactNode }) {
+function BringIntoView(props: { watch: string; opened: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const first = useRef(props.watch);
   useEffect(() => {
-    const target = ref.current?.querySelector('.dragblock:not(.calm), .ghost');
+    const opened = props.opened && props.watch === first.current ? ref.current?.querySelector('.sugblock') : null;
+    const target = opened ?? ref.current?.querySelector('.dragblock:not(.calm), .ghost');
     const scroller = ref.current?.closest('.scroll');
     if (!target || !scroller) return;
     const below = scroller.querySelector('.weektop')?.getBoundingClientRect().bottom ?? scroller.getBoundingClientRect().top;
-    scroller.scrollTop += target.getBoundingClientRect().top - below - 24;
+    // Half an hour label, which sits across its line, keeps the opened time's hour clear of the strip.
+    scroller.scrollTop += target.getBoundingClientRect().top - below - (opened ? 8 : 24);
   }, [props.watch]);
   return (
     <div ref={ref} className="card">

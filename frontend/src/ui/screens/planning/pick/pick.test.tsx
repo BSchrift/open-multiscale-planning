@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { localToInstant } from '../../../../core/dates';
+import { formatTimeOfDay, localToInstant } from '../../../../core/dates';
+import { DRAWN_DAY } from '../../../../core/slots';
 import { getRecord, listRecords, outcomeId, setWeekPick, updateSettings, weekPickId, weekPlanId } from '../../../../core/records';
 import type { Writer } from '../../../../core/records';
 import { typeTime } from '../../../app/testing';
@@ -821,6 +822,22 @@ describe('Pick tasks on phone', () => {
     await userEvent.click(within(back).getByRole('button', { name: 'Close' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add suggested 8h' }));
     expect(within(screen.getByRole('dialog', { name: 'Add suggested' })).getByRole('checkbox', { name: 'Bake a test loaf' })).toBeChecked();
+  });
+
+  it("Open the day draws the time's task dashed at that time on the day in Schedule", async () => {
+    await openPlanning({ step: 1, layout: 'phone', seed: seedWeek });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add suggested 8h' }));
+    const sheet = screen.getByRole('dialog', { name: 'Add suggested' });
+    const time = within(sheet).getByRole('button', { name: /^Time for Write chapter one: / });
+    // Its name ends with the time's words, such as 'Tue 5pm'.
+    const at = time.getAttribute('aria-label')!.split(' ').at(-1)!;
+    await userEvent.click(time);
+    await userEvent.click(within(sheet).getByRole('button', { name: /^Open the day: / }));
+    const block = await screen.findByRole('img', { name: new RegExp(`^Write chapter one, suggested, ${at} to `) });
+    expect(block).toHaveClass('blk', 'k-project', 's-suggested');
+    // The phone's day runs from 6am at 48px an hour.
+    const start = Array.from({ length: 17 * 4 }, (_, i) => DRAWN_DAY.from + i * 15).find((m) => formatTimeOfDay(m) === at)!;
+    expect(block).toHaveStyle({ top: `${((start - DRAWN_DAY.from) * 48) / 60}px` });
   });
 
   it('More holds Change aims and Select', async () => {

@@ -27,6 +27,7 @@ import type { Layout, ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
 import { InboxStep } from './inbox/InboxStep';
 import { PickStep } from './pick/PickStep';
+import type { SuggestedTime } from './pick/PickStep';
 import { planningWhen, ReviewStep } from './review/ReviewStep';
 import { ScheduleStep } from './schedule';
 import { scheduleModel } from './schedule/model';
@@ -100,9 +101,9 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   const [newTask, setNewTask] = useState<(() => void) | null>(null);
   // The phone's Continue, named in full by a step that has more to say, such as Pick's "6 need you".
   const [nextName, setNextName] = useState<NextName | null>(null);
-  // Phone: Open the day, from a time in Pick's Add suggested, opens Schedule on that day, and back on Pick the sheet opens
-  // again with what was unticked, until it closes. Kept in memory only.
-  const [dayOpen, setDayOpen] = useState<{ date: LocalDate; unticked: readonly string[] } | null>(null);
+  // Phone: Open the day, from a time in Pick's Add suggested, opens Schedule on that day with the time drawn dashed, and
+  // back on Pick the sheet opens again with what was unticked, until it closes. Kept in memory only.
+  const [dayOpen, setDayOpen] = useState<{ time: SuggestedTime; unticked: readonly string[] } | null>(null);
   const fitHooks = useMemo(
     () => ({
       preview: setPreview,
@@ -196,13 +197,13 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
             next={pickNext}
             onNext={() => onNext(1)}
             onInbox={() => go(0)}
-            onOpenDay={(date, unticked) => {
-              setDayOpen({ date, unticked });
+            onOpenDay={(time, unticked) => {
+              setDayOpen({ time, unticked });
               go(2);
             }}
             back={dayOpen && { unticked: dayOpen.unticked, done: () => setDayOpen(null) }}
           />,
-          <ScheduleStep key="schedule" {...shared} layout={layout} day={scheduleDay} openDay={dayOpen?.date} onContinue={() => go(3)} />,
+          <ScheduleStep key="schedule" {...shared} layout={layout} day={scheduleDay} opened={dayOpen?.time} onContinue={() => go(3)} />,
           <ReviewStep
             key="review"
             {...shared}

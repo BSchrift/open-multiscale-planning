@@ -112,6 +112,11 @@ final class DurationPickerController: UIViewController, UIPickerViewDataSource, 
         picker.selectRow(minutes / 60, inComponent: Self.hours, animated: false)
         picker.selectRow(minutes % 60 / 5, inComponent: Self.mins, animated: false)
         sizeToText()
+        if #available(iOS 27, *) {
+            registerForTraitChanges(UITraitCollection.systemTraitsAffectingColorAppearance) { (self: Self, _: UITraitCollection) in
+                self.outline()
+            }
+        }
     }
 
     /// The rows grow with the phone's text size, so fewer show at the largest sizes, where the popover takes the
@@ -126,6 +131,24 @@ final class DurationPickerController: UIViewController, UIPickerViewDataSource, 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateUnits()
+        outline()
+    }
+
+    /// iOS 27 draws the popover with no arrow and no shadow, so its edge is lost against a sheet of the same colour
+    /// behind it. A line in the system's separator colour, on the popover's own rounded corners, keeps the two apart.
+    private func outline() {
+        guard #available(iOS 27, *) else { return }
+        // The popover rounds this view or one around it, so the line takes those corners, less any gap between the two.
+        var rounded: UIView? = view
+        while let candidate = rounded, candidate.layer.cornerRadius == 0 { rounded = candidate.superview }
+        if let rounded, rounded !== view {
+            let frame = view.convert(view.bounds, to: rounded)
+            let gap = Swift.min(frame.minX, frame.minY, rounded.bounds.maxX - frame.maxX, rounded.bounds.maxY - frame.maxY)
+            view.layer.cornerRadius = Swift.max(0, rounded.layer.cornerRadius - Swift.max(0, gap))
+            view.layer.cornerCurve = rounded.layer.cornerCurve
+        }
+        view.layer.borderWidth = 1
+        view.layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
     }
 
     override func viewDidAppear(_ animated: Bool) {

@@ -446,8 +446,11 @@ describe('the Review step', () => {
       },
     });
     await screen.findByRole('region', { name: 'Aims' });
+    // Finish plan waits for next week's planning reads, which can come after the aims, and with the reminder off no
+    // Next planning row waits for them first.
+    const finish = await screen.findByRole('button', { name: 'Finish plan' });
     expect(screen.queryByRole('region', { name: 'Next planning' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Finish plan' }));
+    await userEvent.click(finish);
     expect(await screen.findByText('Week planned.')).toBeVisible();
     expect(await blocksOf(t.db, 'planning:week:2026-11-09')).toEqual([]);
   });

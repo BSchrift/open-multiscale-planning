@@ -1044,6 +1044,27 @@ describe('Schedule on phone', () => {
     await userEvent.click(within(said.closest('.pktoast')!).getByRole('button', { name: 'Undo' }));
     expect(await screen.findByRole('button', { name: 'All picked tasks, 0 of 3 placed' })).toBeInTheDocument();
   });
+
+  it("keeps what it says above the dock until a tap in the iPhone tests that ask, as the app's toast does", async () => {
+    holdTimers();
+    window.multiscaleToastsStay = true;
+    try {
+      await phone();
+      await userEvent.click(await screen.findByRole('button', { name: 'All picked tasks, 0 of 3 placed' }));
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'All picked tasks' })).getByRole('button', { name: 'Remove Write chapter one from this week' }));
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'Remove Write chapter one from this week' })).getByRole('button', { name: 'Remove' }));
+      const said = await screen.findByText('Removed Write chapter one from this week.');
+      await pass(60_000);
+      expect(said).toBeInTheDocument();
+      // A tap elsewhere puts it away and goes on to what it tapped.
+      await userEvent.click(screen.getByRole('button', { name: 'All picked tasks, 0 of 2 placed' }));
+      expect(screen.queryByText('Removed Write chapter one from this week.')).toBeNull();
+      expect(screen.getByRole('dialog', { name: 'All picked tasks' })).toBeInTheDocument();
+    } finally {
+      delete window.multiscaleToastsStay;
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe.each(['desktop', 'phone'] as const)('hold to create in Schedule, on %s', (layout) => {

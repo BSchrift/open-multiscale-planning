@@ -139,9 +139,12 @@ final class TodayBlocksUITests: ShellTestCase {
         let end = words(of: resumed, after: "ends at ")
         let proof = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Now, Proof the loaf, ' AND label CONTAINS %@", " to \(end), ")).firstMatch
         exists(proof)
-        // Under way again, it's back within its own times; tapped, its card's ring says the minutes spent, which hold for
-        // a minute after, unlike the percent.
-        app.tap(proof, until: app.labeled(startingWith: "Pause, 22 minutes spent, "))
+        // Under way again, it's back within its own times; tapped, its card's ring says the minutes spent: the 22 before
+        // the pause, give or take one. Resume counts the pause in whole minutes, to the nearest, so the seconds between
+        // the seed and the Resume decide which: a Resume 38 seconds after it counted 38 minutes 38 seconds as 39, and the
+        // ring said 21 minutes spent.
+        let spent = app.page.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", "Pause, 2[123] minutes spent, .*")).firstMatch
+        app.tap(proof, until: spent)
 
         // That runs into the next block, which the row over the day says, and the shift moves that block to start where
         // the resumed one now ends. The row is above the day, at the top of the page.

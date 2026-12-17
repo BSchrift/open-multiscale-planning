@@ -187,14 +187,19 @@ final class GoalsUITests: ShellTestCase {
         app.type("Tidy the shed\n", into: title)
         gone(title)
         exists(app.webText("No date, 30m"))
+        // Each tap on a month or a day waits for its box to read the other way: CI's Simulator now and then loses a tap,
+        // as it lost Wednesday's once, and the one off kept Wednesday. The form holds a box's change itself, with no save,
+        // so it reads at once, and only a lost tap is given again.
         app.addOneOff("Wash the car", repeats: "In certain months") {
-            app.tapLabeled("April")
-            app.tapLabeled("October")
+            for month in ["April", "October"] { app.tap(app.labeled(month), until: app.box(month, ticked: true)) }
         }
         exists(app.labeled(startingWith: "In April and October, next in "))
         app.addOneOff("Put the bins out", repeats: "On a regular schedule") {
-            app.tapWeb("Weekdays")
-            for day in ["Tuesday", "Wednesday", "Friday"] { app.tapLabeled(day) }
+            // Weekdays ticks Monday to Friday, one of which is ticked already as the day it starts, so the wait is for one
+            // that wasn't.
+            let unticked = ["Monday", "Friday"].first { !app.box($0, ticked: true).exists } ?? "Monday"
+            app.tapWeb("Weekdays", until: app.box(unticked, ticked: true))
+            for day in ["Tuesday", "Wednesday", "Friday"] { app.tap(app.labeled(day), until: app.box(day, ticked: false)) }
         }
         exists(app.labeled(startingWith: "Weekly on Mon and Thu, next "))
 
@@ -249,6 +254,11 @@ private extension XCUIApplication {
     func control(labeled label: String, in scope: XCUIElement? = nil) -> XCUIElement {
         let text = NSNumber(value: XCUIElement.ElementType.staticText.rawValue)
         return (scope ?? page).descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType != %@", label, text)).firstMatch
+    }
+
+    /// A checkbox, such as a day or a month of a one off, once it reads ticked or not.
+    func box(_ label: String, ticked: Bool) -> XCUIElement {
+        page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == %@", label, ticked ? "1" : "0")).firstMatch
     }
 
     /// A select by its label and the option it shows, which tells it from the text of its label.

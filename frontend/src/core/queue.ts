@@ -70,6 +70,12 @@ export function queueItems(rows: readonly QueueRow[], plans: readonly WeekPlan[]
     .sort((a, b) => (a.block_start < b.block_start ? -1 : a.block_start > b.block_start ? 1 : 0));
 }
 
+/** Work missed this many days ago or more has waited long enough: planning stops asking and lists it as any other task. */
+const NEW_TIME_DAYS = 28;
+
+/** Still asked about in planning: its missed block is under 4 weeks old. */
+export const askedInPlanning = (item: QueueItem, clock: Clock) => localDate(item.block_start, clock.zone()) > addDays(today(clock), -NEW_TIME_DAYS);
+
 /**
  * Answers "Still want this?" with yes: the answer is newer than the last plan, so the work reads as fresh again.
  * Returns the exact reverse, for Undo.

@@ -121,9 +121,11 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
 export function WeekList(props: PickProps) {
   const { view } = props;
   const [timeFor, setTimeFor] = useState<PickTask | null>(null);
+  // A task that needed a new time, once added, is listed under its project here.
+  const asked = (project: string | null) => view.newTime.rows.filter((r) => (r.c.task.project_id ?? null) === project && (project !== null || r.oneOff));
   const groups = [
-    ...view.projects.map((p) => ({ key: p.plan.project.id, name: p.plan.project.title, rows: p.groups.flatMap((g) => g.rows) })),
-    { key: 'oneoffs', name: 'One offs', rows: view.oneOffs.rows },
+    ...view.projects.map((p) => ({ key: p.plan.project.id, name: p.plan.project.title, rows: [...asked(p.plan.project.id), ...p.groups.flatMap((g) => g.rows)] })),
+    { key: 'oneoffs', name: 'One offs', rows: [...asked(null), ...view.oneOffs.rows] },
   ]
     .map((g) => ({ ...g, rows: g.rows.filter((r) => r.c.picked && !props.isDone(r)) }))
     .filter((g) => g.rows.length);

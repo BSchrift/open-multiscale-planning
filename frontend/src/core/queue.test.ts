@@ -7,6 +7,7 @@ import { needsNewTime } from './queries';
 import type { BlockRow, QueueRow } from './queries';
 import {
   applyShift,
+  askedInPlanning,
   blockConflicts,
   busyEvents,
   conflictKey,
@@ -94,6 +95,18 @@ describe('Needs a new time', () => {
   it('lists oldest first, with no ranking', () => {
     const items = queueItems([row({ id: 'late', block_start: '2026-11-02T19:00:00Z' }), row({ id: 'early' })], [], [], clock);
     expect(items.map((i) => i.id)).toEqual(['early', 'late']);
+  });
+});
+
+describe('Needs a new time in planning', () => {
+  it('stops asking once the missed block is 4 weeks old, by the day in your zone', () => {
+    // Monday Nov 30, 9am in Chicago; 4 weeks before is Monday Nov 2.
+    const clock = fixedClock('2026-11-30T15:00:00Z', 'America/Chicago');
+    const at = (block_start: string) => queueItems([row({ block_start })], [], [], clock)[0]!;
+    expect(askedInPlanning(at('2026-11-03T17:00:00Z'), clock)).toBe(true);
+    expect(askedInPlanning(at('2026-11-02T17:00:00Z'), clock)).toBe(false);
+    // Late on Nov 2 in Chicago is already Nov 3 in UTC.
+    expect(askedInPlanning(at('2026-11-03T04:00:00Z'), clock)).toBe(false);
   });
 });
 

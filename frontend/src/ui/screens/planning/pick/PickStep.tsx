@@ -1,6 +1,7 @@
 // Pick tasks: add the week's work from projects and One offs. Nothing is picked until added, and suggestions only
-// say what to offer. Does it fit, above every step, shows what each change does to the week. A card per project, with
-// its overdue question inside it, and the week's shape beside them on desktop and as a tab on phone. The tag filter's
+// say what to offer. Does it fit, above every step, shows what each change does to the week. What needs a new time
+// first, in one group, then a card per project, with its overdue question inside it, or with two or more overdue one
+// line for them all above; and the week's shape beside them on desktop and as a tab on phone. The tag filter's
 // slot after the title shows only the tasks with the chosen tags; the week's shape still counts every one.
 
 import { useId, useMemo, useRef, useState } from 'react';
@@ -18,6 +19,7 @@ import type { Writer } from '../../../../core/records';
 import { withStatusLine } from '../../../../core/status';
 import { colourOf } from '../../../../core/tags';
 import type { TagColour, TagFilter as Filter } from '../../../../core/tags';
+import { dropWork } from '../../../../core/queue';
 import { closeTask, scheduledWork, tickOneOff } from '../../../../core/tasks';
 import { ONE_OFFS_BUCKET } from '../../../../core/types';
 import type { Fields, LocalDate, Milestone, Minutes, Objective, Task } from '../../../../core/types';
@@ -98,10 +100,15 @@ export interface PickProps {
   keepMilestone(plan: ProjectPlan, milestone: Milestone, date: LocalDate, add: PickTask[]): void;
   milestoneDone(plan: ProjectPlan, milestone: Milestone): void;
   dropMilestone(plan: ProjectPlan, milestone: Milestone): void;
-  /** Add to this week on a task that needs a new time: into this week at its estimate. */
-  keepCarried(row: PickTask): void;
-  /** Drop on a task that needs a new time: it's cancelled. */
+  /** Update dates: each overdue milestone ticked to its new date, as one change with one toast and Undo. */
+  moveMilestones(items: { plan: ProjectPlan; milestone: Milestone; date: LocalDate }[]): void;
+  /** A week pill on a task that needs a new time: into the week planned at its time left, into the week after, or out. */
+  carriedWeek(row: PickTask, to: WeekChoice): void;
+  /** Drop on a task that needs a new time: it's cancelled, or for a repeating one off, just that missed time. */
   dropTask(row: PickTask): void;
+  /** Dropped here, so the row stays, struck through, with its own Undo. */
+  isDropped(row: PickTask): boolean;
+  undoDrop(row: PickTask): void;
   saveAims(aims: Record<string, Minutes>, skipped: string[]): void;
   /** Goals a new project can go under. */
   goals: Objective[];
@@ -150,6 +157,8 @@ export function PickStep(props: { week: LocalDate; data: PlanningData | undefine
   const unpickAsk = useUnpickAsk();
   // What each Mark done here wrote, so Undo puts back the picks and blocks it freed, and a repeating one off's date.
   const [doneHere, setDoneHere] = useState<Record<string, PlanChange>>({});
+  // Each task dropped from Needs a new time here, with what puts it back, so its row stays until the step is left.
+  const [droppedHere, setDroppedHere] = useState<Record<string, { row: PickTask; reverse: PlanChange }>>({});
 
   // Pick as the step was entered: its rows keep that order, and the groups they were in, until it's entered again.
   const entered = useRef<PickView | null>(null);
@@ -160,8 +169,12 @@ export function PickStep(props: { week: LocalDate; data: PlanningData | undefine
     if (!data || !model) return null;
     const live = pickModel(data, model, clock, filter, later);
     entered.current ??= live;
-    return holdOrder(live, entered.current);
-  }, [data, model, clock, filter, later]);
+    return holdOrder(
+      live,
+      entered.current,
+      Object.values(droppedHere).map((x) => x.row),
+    );
+  }, [data, model, clock, filter, later, droppedHere]);
   if (!data || !model || !view) return null;
   const { open, use, weekPlan, numbers } = model;
 
@@ -354,16 +367,47 @@ export function PickStep(props: { week: LocalDate; data: PlanningData | undefine
       const done = await taskWrite.run((w) => applyPlanChange(w, withStatusLine(plan, dropMilestone(plan, ms.id, { cancelOpen: false }, model.ctx), model.ctx)));
       undoable(done, `Dropped ${ms.title}.`, { name: 'Drop', subject: ofMilestone(ms) }, { focusUndo: true });
     },
-    keepCarried: async (row) => {
-      const done = await taskWrite.run((w) => pickChange(w, week, row.c.task.id, row.c.left, clock));
-      undoable(done, `Added ${row.title} to this week, ${formatMinutes(row.c.left)}.`, { name: 'Add to this week', subject: ofTask(row) }, {
-        spoken: `${fitWords(use.used + row.c.left)}.`,
-        focusUndo: true,
+    moveMilestones: async (items) => {
+      const done = await taskWrite.run(async (w) => {
+        const writes: RecordWrite[] = [];
+        for (const { plan, milestone, date } of items) writes.unshift(...(await applyPlanChange(w, withStatusLine(plan, moveMilestone(plan, milestone.id, date, model.ctx), model.ctx))).writes);
+        return { writes };
+      });
+      const one = items.length === 1 ? items[0]! : null;
+      const date = items.every((x) => x.date === items[0]!.date) ? `, due ${formatDate(items[0]!.date)}` : '';
+      undoable(done, `Kept ${one ? one.milestone.title : `${items.length} milestones`}${date}.`, { name: 'Update date', subject: ofMilestone(items[0]!.milestone) }, { focusUndo: true });
+    },
+    carriedWeek: async (row, to) => {
+      const id = row.c.task.id;
+      const from: WeekChoice = row.c.picked ? 'this' : view.inNext.has(id) ? 'next' : null;
+      const done = await taskWrite.run(async (w) => {
+        const out = from === 'this' ? await pickChange(w, week, id, null, clock) : from === 'next' ? await pickChange(w, after, id, null, clock) : { writes: [] };
+        const into = to === 'this' ? await pickChange(w, week, id, row.c.left, clock) : to === 'next' ? await pickChange(w, after, id, row.c.left, clock) : { writes: [] };
+        return { writes: [...into.writes, ...out.writes] };
+      });
+      const name = (choice: WeekChoice) => (choice === 'next' ? afterName : 'this week');
+      const message = !to
+        ? `Removed ${row.title} from ${name(from)}.`
+        : from
+          ? `Moved ${row.title} to ${name(to)}.`
+          : `Added ${row.title} to ${name(to)}, ${formatMinutes(row.c.left)}.`;
+      const step = !to ? 'Remove from this week' : from ? 'Move' : to === 'next' ? 'Add to next week' : 'Add to this week';
+      undoable(done, message, { name: step, subject: ofTask(row) }, {
+        ...(to === 'this' && !from ? { spoken: `${fitWords(use.used + row.c.left)}.` } : {}),
       });
     },
     dropTask: async (row) => {
-      const done = await taskWrite.run((w) => closeTask(w, row.c.task.id, 'cancelled', clock));
-      undoable(done, `Dropped ${row.title}.`, { name: 'Drop', subject: ofTask(row) }, { focusUndo: true });
+      const item = model.queue.find((q) => q.id === row.c.task.id);
+      const done = await taskWrite.run((w) => (item ? dropWork(w, item, clock) : closeTask(w, row.c.task.id, 'cancelled', clock)));
+      if (!done) return;
+      setDroppedHere((d) => ({ ...d, [row.c.task.id]: { row, reverse: done.reverse } }));
+      undoable(done, `Dropped ${row.title}.`, { name: 'Drop', subject: ofTask(row), after: () => setDroppedHere(({ [row.c.task.id]: _, ...rest }) => rest) });
+    },
+    isDropped: (row) => !!droppedHere[row.c.task.id],
+    undoDrop: async (row) => {
+      const was = droppedHere[row.c.task.id];
+      if (!was || !(await taskWrite.run((w) => applyPlanChange(w, was.reverse)))) return;
+      setDroppedHere(({ [row.c.task.id]: _, ...rest }) => rest);
     },
     // The week's plan has no title, so a refusal says "it".
     saveAims: async (aims, skippedNow) => {

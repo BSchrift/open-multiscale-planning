@@ -259,8 +259,9 @@ test.describe('what is left from before this week', () => {
     if (info.project.name === 'phone') await expectTapTarget(row);
     await page.screenshot({ path: shots(`${info.project.name}-need-a-new-time-light`) });
     await row.click();
-    await expect(page.getByText(/Needs a new time: was for Tue Dec 1/).first()).toBeVisible();
-    await expect(page.getByText(/Needs a new time: was due Thu Dec 3/).first()).toBeVisible();
+    const group = page.getByRole('region', { name: 'Needs a new time' });
+    await expect(group.getByText('Write the report · Was for Tue Dec 1 · 20m')).toBeVisible();
+    await expect(group.getByText('One offs · Was due Thu Dec 3 · 10m')).toBeVisible();
     await page.screenshot({ path: shots(`${info.project.name}-need-a-new-time-planning-light`) });
   });
 

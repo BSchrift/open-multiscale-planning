@@ -5,14 +5,14 @@ import { loadAnalyticsData } from '../../../core/analytics';
 import type { AnalyticsData } from '../../../core/analytics';
 import { aimBucket, pushbackLately, weeklyAims } from '../../../core/capacity';
 import type { Clock } from '../../../core/clock';
-import { dayRange, nowInstant, thisWeek, today, weekRange } from '../../../core/dates';
+import { addWeeks, dayRange, nowInstant, thisWeek, today, weekRange } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { gatherBacklogs, gatherPlans, plannable, suggestions, weekMinutesByTask } from '../../../core/plan';
 import type { PlanContext, WeekInput } from '../../../core/plan';
 import { blocksInRange, completionsSince, doneTasks, needsNewTime, oneOffTasks, projectMilestones, projectTasks, pushbackBlocks, pushbackOutcomes, shownTasks, weekPicks } from '../../../core/queries';
 import type { BlockRow, QueueRow } from '../../../core/queries';
 import { isLater } from '../../../core/later';
-import { queueItems } from '../../../core/queue';
+import { askedInPlanning, queueItems } from '../../../core/queue';
 import { beforeThisWeek } from '../../../core/dayList';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, weekPlanId } from '../../../core/records';
 import { slotContext } from '../../../core/slots';
@@ -25,6 +25,8 @@ export interface PlanningData {
   records: AnalyticsData;
   /** This week's picks and the last finished plan's, which the queue checks against, and every week plan. */
   picks: WeekPick[];
+  /** The week after's picks, which say where a task that needs a new time went. */
+  nextPicks: WeekPick[];
   weekPlans: WeekPlan[];
   /** This week's blocks, and those after it, which keep a task off its day's list (core/dayList.ts). */
   blocks: BlockRow[];
@@ -56,7 +58,8 @@ function splitAhead(held: BlockRow[], to: string): { blocks: BlockRow[]; ahead: 
 export async function loadPlanning(sql: Sql, clock: Clock, week: LocalDate): Promise<PlanningData> {
   const range = weekRange(week, clock.zone());
   const current = thisWeek(clock);
-  const [settings, records, picks, weekPlans, held, done, completions, queue, calendar, sources] = await Promise.all([
+  const next = addWeeks(week, 1);
+  const [settings, records, picks, nextPicks, weekPlans, held, done, completions, queue, calendar, sources] = await Promise.all([
     getSettings(sql),
     loadAnalyticsData(sql, {
       milestones: projectMilestones(sql),
@@ -71,6 +74,7 @@ export async function loadPlanning(sql: Sql, clock: Clock, week: LocalDate): Pro
       outcomes: pushbackOutcomes(sql, current),
     }),
     weekPicks(sql, week),
+    weekPicks(sql, next).then((all) => all.filter((p) => p.week_start === next)),
     listRecords(sql, 'week_plan'),
     blocksInRange(sql, { from_utc: range.from_utc, to_utc: FAR_AHEAD }),
     doneTasks(sql, range),
@@ -79,7 +83,7 @@ export async function loadPlanning(sql: Sql, clock: Clock, week: LocalDate): Pro
     getRecord(sql, 'calendar', CALENDAR_ID),
     listRecords(sql, 'calendar_source'),
   ]);
-  return { week, settings, records, picks, weekPlans, ...splitAhead(held, range.to_utc), done, completions, queue, calendar: calendar ?? null, sources };
+  return { week, settings, records, picks, nextPicks, weekPlans, ...splitAhead(held, range.to_utc), done, completions, queue, calendar: calendar ?? null, sources };
 }
 
 /** What the week's open time and its use are worked out from: a little of what loadPlanning reads. */
@@ -156,7 +160,8 @@ export function weekModel(d: PlanningData, clock: Clock, later = false) {
   // Goal backlogs: picked from their own band, never suggested, and scheduled like any picked task.
   const backlogs = gatherBacklogs(records.projects, records.milestones, records.tasks).filter((b) => b.project.state === 'active');
   const weekPlan = d.weekPlans.find((p) => p.week_start === week) ?? null;
-  const queue = queueItems(d.queue, d.weekPlans, d.picks, clock);
+  // Work missed 4 weeks ago or more is an ordinary task here, so the list stays short after time away.
+  const queue = queueItems(d.queue, d.weekPlans, d.picks, clock).filter((q) => askedInPlanning(q, clock));
   const picks = d.picks.filter((p) => p.week_start === week);
   const blocks: TimeBlock[] = d.blocks.map((b) => ({ ...b, tz: b.tz ?? clock.zone() }));
   // shortcut: only this week's blocks keep a task off, so one held by an unanswered block of an earlier week shows here too; read those blocks if that confuses.

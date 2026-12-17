@@ -13,6 +13,8 @@ import { EmptyCard } from './Cards';
 import { ProjectAdder, useAdding, usePickAddMenu } from './Adders';
 import { needOf, NeedYou } from './NeedYou';
 import { Lede, StretchLine, useOutside } from './Outside';
+import { NewTimeGroup } from './NewTime';
+import { OverdueLine } from './OverdueDates';
 import { PickList, selectable } from './PickDesktop';
 import type { PickProps } from './PickStep';
 import { SelectBar, useSelection } from './Select';
@@ -97,6 +99,8 @@ export function PickPhone(props: PickProps) {
         ) : (
           <>
             {props.tags.nothing && <p className="small quiet">{props.tags.nothing}</p>}
+            <OverdueLine {...list} />
+            <NewTimeGroup {...list} />
             <Lede view={view} out={out} phone descId={descId} />
             <StretchLine view={view} />
             {empty && <EmptyCard>{projectAdder}</EmptyCard>}

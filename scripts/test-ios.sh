@@ -172,8 +172,9 @@ for extensions in $runs; do
   xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
   # XCTest's runner turns accessibility on as it starts, then gives UIKit 70 s to load the Simulator's accessibility
   # bundles. On a new Simulator they're read cold from its runtime, and once on CI that took the whole 70 s, in dyld, and
-  # XCTest aborted the runner before any test ran. So accessibility is on before the warm-up launch below, and the app
-  # loads them then, with no deadline, from the same runtime.
+  # XCTest aborted the runner before any test ran. So accessibility is on for the warm-up launch below, and the app
+  # reads them then, with no deadline, from the same runtime. It's off again before the tests, which XCTest runs as
+  # it always has: left on for them, the app crashed once in accessibility's loader as it launched.
   xcrun simctl spawn "$device" defaults write com.apple.Accessibility ApplicationAccessibilityEnabled -bool true
   # A new Simulator's first web view takes 5 to 30 s to start WebKit and draw its page, against about a second for
   # later ones, and the first test would wait that out. So the app opens its test page once here, before the tests.
@@ -193,6 +194,7 @@ for extensions in $runs; do
   xcrun simctl terminate "$device" "$bundle" 2>/dev/null || true
   kill "$warmup" 2>/dev/null || true
   wait "$warmup" 2>/dev/null || true
+  xcrun simctl spawn "$device" defaults delete com.apple.Accessibility ApplicationAccessibilityEnabled
 
   # Only CI sets IOS_RESULTS: against a deployment the bundle would keep what XCTest typed, the password included.
   bundle="${IOS_RESULTS:+$IOS_RESULTS/extensions-$extensions.xcresult}"

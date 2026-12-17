@@ -107,14 +107,14 @@ Each feature area has its own page, so changes to different areas don't touch th
 
 ## When the iPhone tests run
 
-CI's iPhone tests (`ios-simulator`, reported as `ios`) hold two of the few macOS runners for about 55 minutes each, so a
+CI's iPhone tests (`ios-simulator`, reported as `ios`) hold two of the few macOS runners for about 80 minutes each, so a
 pull request runs them only when it changes the iPhone's native code, its app shell or what runs its tests. The web app
 runs in the iPhone's WebKit as it does in the browser e2e's phone project (WebKit, iPhone 13), which every pull request
 runs. `scripts/ci-changes.sh` decides, in CI's changes job, and the run's summary says why.
 
 - **Always:** every push to main, a run started by hand, and a pull request with the `ios` label. Adding the label starts
   a new run. Main's runs take every iPhone test, each in its build, never a smoke set with the rest left to a nightly
-  run (owner, 13 December): about 110 macOS minutes a merge, two Macs of about 55 minutes each, from the tests' times.
+  run (owner, 13 December): about 160 macOS minutes a merge, two Macs of about 80 minutes each, from the tests' times.
 - **The native code:** `frontend/ios/`, the app, its extensions and widgets, its UI tests and the test page.
 - **The app shell:** what the iPhone's shell hash is made of (`frontend/scripts/shell-hash.ts`): `frontend/ios/`,
   `capacitor.config.json` and the packages, which hold Capacitor's plugins. And the web app's side of it, which only the

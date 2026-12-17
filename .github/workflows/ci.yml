@@ -321,10 +321,10 @@ jobs:
       fail-fast: false
       matrix:
         extensions: [NO, YES]
-    # About 55 minutes each: each test runs in one build only, a file's tests with the extensions off where it says so, to
-    # even the two out. Plus up to 11 when a test on the real clock reaches its seed in the last ten minutes of a day
-    # (UTC), which it waits out, and as much again on a slow runner.
-    timeout-minutes: 90
+    # About 80 minutes each on the Xcode 27 image, its build about 13 of them: each test runs in one build only, a file's
+    # tests with the extensions off where it says so, to even the two out. Plus up to 11 when a test on the real clock
+    # reaches its seed in the last ten minutes of a day (UTC), which it waits out, and more on a slow runner.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0

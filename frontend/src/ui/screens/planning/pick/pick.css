@@ -106,11 +106,55 @@
 :where([data-layout]) .ovrow .ovname{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap);color:var(--ink);font-size:var(--fs-label);text-align:left}
 :where([data-layout]) .ovrow .ovpast{display:flex;align-items:center;gap:var(--space-1);color:var(--warn)}
 :where([data-layout]) .ovrow .acts{display:flex;flex-wrap:wrap;gap:var(--space-2);padding:var(--space-1) 0}
+/* Each project's aim on its heading, as in Planned. */
+:where([data-layout]) .planning .ppaim{margin-left:auto;display:flex;align-items:center;gap:var(--space-2);font-size:var(--fs-meta);font-weight:var(--fw-regular);color:var(--ink-2);white-space:nowrap}
+:where([data-layout]) .planning .ppaim .mmeter{flex:none;width:92px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+:where([data-layout='phone']) .planning .ppaim{flex:none}
+:where([data-layout='phone']) .planning .ppaim .mmeter{width:48px;min-width:0;height:6px}
+/* Other projects: a heading, then a line per project, which opens it in place. */
+:where([data-layout]) .planning .pothers{display:flex;flex-direction:column;border-top:1px solid var(--hairline)}
+:where([data-layout]) .planning .pothh{margin:0;padding:var(--space-3) var(--space-4) var(--space-1);font-size:var(--fs-meta);font-weight:var(--fw-strong);color:var(--ink-2)}
+:where([data-layout]) .planning .pquiet{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:44px;padding:var(--space-2) var(--space-4);border:0;border-top:1px solid var(--hairline);background:transparent;color:var(--ink);font-size:var(--fs-body);font-weight:var(--fw-strong);text-align:left}
+:where([data-layout]) .planning .pquiet:hover{background:var(--wash)}
+:where([data-layout]) .planning .pquiet .pn{min-width:0;overflow-wrap:anywhere}
+:where([data-layout]) .planning .pquiet .ppr{flex:none;margin-left:auto}
+:where([data-layout]) .planning .pquiet .ico{flex:none;color:var(--ink-2)}
+:where([data-layout]) .planning .pothers .pproj{border-top:1px solid var(--hairline)}
+/* Add suggested: the list under each project with each one's time, the week's grid beside it on desktop, the footer pinned. */
+:where([data-layout]) .sgsheet{display:flex;flex-direction:column}
+:where([data-layout='desktop']) .sheet.sgsheet{max-width:min(1240px, 94vw);max-height:calc(100vh - 2 * var(--space-8))}
+:where([data-layout]) .sgtitle{flex:1 1 auto;min-width:0}
+:where([data-layout]) .sgtitle :is(h2,p){margin:0}
+:where([data-layout]) .sgbody{flex:1 1 auto;min-height:0;overflow:auto}
+:where([data-layout='desktop']) .sgbody{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:var(--space-4);align-items:start}
+:where([data-layout]) .sglist{display:flex;flex-direction:column;gap:var(--space-3)}
+:where([data-layout]) .sggroup{border:1px solid var(--hairline);border-radius:var(--radius-control);background:var(--card);overflow:hidden}
+:where([data-layout]) .sghead{display:flex;align-items:center;min-height:44px;padding:var(--space-2) var(--space-3);background:var(--wash);font-weight:var(--fw-strong);color:var(--ink)}
+:where([data-layout]) .sghead .projmark.oo{background:var(--oneoff)}
+:where([data-layout]) .sgrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;column-gap:var(--space-2);min-height:56px;padding:var(--space-1) var(--space-3) var(--space-1) 0}
+:where([data-layout]) .sgrow>input{justify-self:center;width:20px;height:20px;margin:0;accent-color:var(--accent)}
+:where([data-layout]) .sgrow .tkw{display:flex;flex-direction:column;min-width:0}
+:where([data-layout]) .sgrow .tt{font-size:var(--fs-label);overflow-wrap:anywhere}
+:where([data-layout]) .sgrow .tm,:where([data-layout]) .sgrow .tq{font-size:var(--fs-meta);color:var(--ink-2)}
+:where([data-layout]) .sgrow .sgtime{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap-compact);padding:0 var(--space-3);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--card);color:var(--accent-text);font-size:var(--fs-label);font-weight:var(--fw-strong);white-space:nowrap}
+:where([data-layout='phone']) .sgrow .sgtime{min-height:var(--tap)}
+:where([data-layout]) .sgrow .sgalts{grid-column:2/-1;flex-wrap:wrap;gap:var(--space-2);padding:var(--space-1) 0 var(--space-2)}
+:where([data-layout]) .sggrid{padding:var(--space-2);overflow:auto}
+:where([data-layout]) .sgfoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--hairline)}
+:where([data-layout]) .sgfoot p{margin:0;color:var(--ink-2)}
+:where([data-layout]) .sgfoot strong{color:var(--ink)}
+:where([data-layout='phone']) .sgfoot .btn.pri{flex:1 1 100%}
+/* At the accessibility sizes the time goes under the name, which takes the row's width. */
+:where([data-layout='phone']) .flowpane.big .sgrow{grid-template-columns:44px minmax(0,1fr)}
+:where([data-layout='phone']) .flowpane.big .sgrow>:is(.sgtime,.tq){grid-column:2;justify-self:start}
+/* At the accessibility sizes on phone, the sheet scrolls whole, as planning does, rather than holding the list in a box
+   between its title and its foot. */
+:where([data-layout='phone']) .flowpane.big .sgbody{flex:none;overflow:visible}
 :where([data-layout]) .planning .link.answer{min-width:var(--tap);min-height:var(--tap);padding:0 var(--space-2);font-size:var(--fs-body)}
 /* Update date's tick and note, in its date editor: under the milestone's line on desktop, in a sheet on phone. */
 :where([data-layout]) .keepnote{margin:0;color:var(--ink-2)}
 :where([data-layout]) .keeptick{display:flex;align-items:center;gap:var(--space-2);min-height:44px;font-size:var(--fs-label)}
-:where([data-layout]) .keeptick input,:where([data-layout]) .planning .sugrow input,:where([data-layout]) .planning .selbox{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)}
+:where([data-layout]) .keeptick input,:where([data-layout]) .planning .selbox{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)}
 /* The week's shape. */
 :where([data-layout]) .planning .wkshape{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4)}
 :where([data-layout]) .planning .ct{margin:0;font-size:var(--fs-body);font-weight:var(--fw-strong);color:var(--ink)}
@@ -136,11 +180,6 @@
 :where([data-layout]) .planning .tk.chk{background:var(--accent-tint)}
 :where([data-layout]) .planning .tk.oo.chk{background:var(--oneoff-tint)}
 /* Add suggested's preview: a ticked row per task. */
-:where([data-layout]) .planning .sugrow{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:var(--space-2);min-height:44px}
-:where([data-layout]) .planning .sugrow .tkw{display:flex;flex-direction:column;min-width:0}
-:where([data-layout]) .planning .sugrow .tm{font-size:var(--fs-meta);color:var(--ink-3)}
-:where([data-layout]) .planning .sugrow.oo .tm{color:var(--oneoff-ink)}
-:where([data-layout]) .planning .sugrow .tq{font-size:var(--fs-meta);color:var(--ink-3);white-space:nowrap}
 :where([data-layout='desktop']) .planning .wkshape .qpop{left:-8px;right:-8px;width:auto}
 /* The This week column is sticky, so the page never scrolls one into view: it fits the room left below its link, and
    its body scrolls with Save and Cancel kept in view at its foot. */

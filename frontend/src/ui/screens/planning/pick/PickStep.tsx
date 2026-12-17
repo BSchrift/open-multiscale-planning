@@ -29,6 +29,9 @@ import { bringBack } from '../../../../core/later';
 import { useLater } from '../../../app/laterSetting';
 import type { WeekChoice } from '../../../components/ds/WeekPills';
 import { placedMessage, placeSetTimes } from '../../../../core/setTimes';
+import { placeBlock } from '../../../../core/blocks';
+import { slotInstants } from '../../../../core/slots';
+import type { Slot } from '../../../../core/slots';
 import type { Layout } from '../../../app/registry';
 import { useApp, useMutation } from '../../../app/store';
 import { useToast } from '../../../components/Toast';
@@ -87,6 +90,8 @@ export interface PickProps {
   undoDone(row: PickTask): void;
   /** Several at once, each as one change with one toast and Undo, which takes focus since what was pressed has gone. */
   pickMany(rows: PickTask[]): void;
+  /** Add suggested's Add N: each into the week and onto the calendar at the times shown, as one change with one toast and Undo. */
+  addSuggested(items: { row: PickTask; slots: Slot[] }[]): void;
   /** The week planned and the week after, by their dates, as planning names them: 'Nov 16 to 22', 'Nov 23 to 29'. */
   weekNames: readonly [string, string];
   /**
@@ -307,6 +312,21 @@ export function PickStep(props: { week: LocalDate; data: PlanningData | undefine
         spoken: `${fitWords(use.used + sum)}.`,
         focusUndo: true,
       });
+    },
+    addSuggested: async (items) => {
+      const sum = items.reduce((s, x) => s + x.row.adds, 0);
+      const done = await taskWrite.run(async (w) => {
+        const writes: RecordWrite[] = [];
+        for (const { row, slots } of items) {
+          writes.unshift(...(await pickChange(w, week, row.c.task.id, row.adds, clock)).writes);
+          for (const slot of slots) writes.unshift(...(await placeBlock(w, row.c.task.id, slotInstants(slot, clock.zone()), clock)).writes);
+        }
+        return { writes };
+      });
+      const what = items.length === 1 ? items[0]!.row.title : tasks(items.length);
+      const placed = items.filter((x) => x.slots.length).length;
+      const message = placed === items.length ? `Added and placed ${what}, ${formatMinutes(sum)}.` : `Added ${what}, ${formatMinutes(sum)}, and placed ${placed}.`;
+      undoable(done, message, { name: 'Add to this week', subject: ofTask(items[0]!.row) }, { spoken: `${fitWords(use.used + sum)}.`, focusUndo: true });
     },
     weekNames: [formatWeekRange(week), afterName],
     toNextWeek: async (rows, focusUndo = true) => {

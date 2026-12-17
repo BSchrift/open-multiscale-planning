@@ -120,7 +120,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
     await expectTapTarget(page.getByRole('button', { name: 'Remove Paint the fence from this week' }));
     await page.getByRole('button', { name: 'Tasks', exact: true }).click();
 
-    // Add suggested lists what it would add, each ticked, before it adds them.
+    // Add suggested lists what it would add, each ticked and at its time, before it adds and places them.
     await page.getByRole('button', { name: /^Add suggested/ }).click();
     const suggested = page.getByRole('dialog', { name: 'Add suggested' });
     await suggested.getByRole('button', { name: /^Add / }).click();
@@ -145,9 +145,10 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   // Does it fit stays on every step.
   await expect(fit).toBeVisible();
 
-  // Review: nothing is placed yet, so the aims aren't reached, and finishing is still allowed.
+  // Review: Add suggested placed the bread's loaf, which reaches its aim; nothing of the report is placed yet, so its aim
+  // isn't reached, and finishing is still allowed.
   await expect(page.getByRole('region', { name: 'Week by day' }).getByRole('button')).toHaveCount(7);
-  await expect(page.getByRole('region', { name: 'Aims' }).getByText('Not reached')).toHaveCount(2);
+  await expect(page.getByRole('region', { name: 'Aims' }).getByText('Not reached')).toHaveCount(1);
   await expect(page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: 'Place now' })).toBeVisible();
   if (phone) await expectTapTarget(page.getByRole('region', { name: 'Week by day' }).getByRole('button').first());
   await page.screenshot({ path: info.outputPath(`review-${info.project.name}.png`) });

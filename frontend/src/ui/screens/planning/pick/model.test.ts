@@ -248,6 +248,12 @@ describe('Pick: what this stretch means', () => {
     expect(titles(old.needYou.newTime)).toEqual(['Measure the walls']);
   });
 
+  it('a shown project with no aim, nothing suggested and nothing that needs you is quiet, for Other projects', async () => {
+    const v = await viewOf(sample);
+    // Behind pace and new since you planned aren't things to answer, so those fold too; one with a task in the week doesn't.
+    expect(v.projects.filter((p) => p.quiet).map((p) => p.plan.project.title).sort()).toEqual(['Kitchen renovation', 'Learn the guitar', 'Plan the garden']);
+  });
+
   it('two overdue milestones are listed once, for the line over the list', async () => {
     const v = await viewOf(sample);
     expect(v.overdue.map((o) => [o.milestone.title, o.plan.project.title, o.due])).toEqual([
@@ -563,6 +569,25 @@ describe('Pick: rows hold still while you stay on the step', () => {
     const { was, now } = await enterThen((w, clock) => closeTask(w, 'f1', 'done', clock));
     expect(order(holdOrder(now, was))).toEqual(entered);
     expect(now.backlogs[0]!.rows[0]).toMatchObject({ title: 'Get a bike fit', done: true });
+  });
+
+  it('keeps a quiet project quiet once time is added to it, so it stays under Other projects; one added since never is', async () => {
+    const clock = fixedClock(NOW, 'America/Chicago');
+    const db = await openTestDb();
+    await transact(db, clock, sample);
+    const view = async () => {
+      const data = await loadPlanning(db, clock, WEEK);
+      return pickModel(data, weekModel(data, clock), clock);
+    };
+    const was = await view();
+    await transact(db, clock, async (w) => {
+      await pick(w, WEEK, 'k2', 90);
+      await w.create('project', { title: 'Fix the gate', state: 'active', start: '2026-11-01', end: '2027-02-28' }, 'gate');
+    });
+    const now = await view();
+    const kitchen = (v: PickView) => project(v, 'Kitchen renovation').quiet;
+    expect([kitchen(was), kitchen(now), kitchen(holdOrder(now, was))]).toEqual([true, false, true]);
+    expect(project(holdOrder(now, was), 'Fix the gate').quiet).toBe(false);
   });
 
   it('puts a task added since where it goes, after what comes before it', async () => {

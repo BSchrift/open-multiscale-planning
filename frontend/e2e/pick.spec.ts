@@ -31,6 +31,15 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   await expect(photo.getByRole('heading', { level: 3 })).toHaveText(phone ? 'Sort the photo albumsOverdue, last stretch, overdue from the last stretch, outside this stretch' : 'Sort the photo albumsOverdue, from last stretch, overdue from the last stretch, outside this stretch');
   await expect(photo.getByRole('button', { name: 'Add 1h 30m to this week: Scan the last box, Sort the photo albums, outside this stretch' })).toBeVisible();
 
+  // Projects with no aim, nothing suggested and nothing that needs you start closed under Other projects, each a line
+  // with its task count; opened, each is in place, as below.
+  await expect(page.getByRole('heading', { name: 'Other projects · 3' })).toBeVisible();
+  for (const name of ['Show Kitchen renovation, 3 tasks', 'Show Learn the guitar, 3 tasks', 'Show Plan the garden, 2 tasks']) {
+    const line = page.getByRole('button', { name, exact: true });
+    if (phone) await expectTapTarget(line);
+    await line.click();
+  }
+
   // 4. Behind pace outside this stretch: shown with the reason, its tasks folded and counted, no estimate too (10).
   const guitar = project(page, 'Learn the guitar');
   await expect(guitar.getByRole('heading', { level: 3 })).toContainText('Behind pace');
@@ -143,6 +152,8 @@ test('walk case 2: with the next stretch planned early, both plans count, and on
     { type: 'task', id: 'k3', fields: { kind: 'project', project_id: 'kitchen', milestone_id: 'apps', title: 'Pick the fridge', estimate_min: 120 } },
   ];
   await openPick(page, seed, new Date('2026-12-07T20:00:00Z'));
+  // With no aim, nothing suggested and nothing that needs you, the kitchen starts under Other projects.
+  await page.getByRole('button', { name: 'Show Kitchen renovation, 3 tasks', exact: true }).click();
   const kitchen = project(page, 'Kitchen renovation');
   await expect(row(page, 'Choose the worktop')).toBeVisible();
   await expect(row(page, 'Ask neighbours for fitter recommendations')).toBeVisible();
@@ -259,7 +270,10 @@ test('until this stretch is planned, every project shows and one line says why',
   await openPick(page, [...SAMPLE, { type: 'settings', id: 'settings', fields: { plan_stretch: {} } }]);
   await expect(page.getByText("Oct 1 to Dec 31 isn't planned yet, so every project shows.")).toBeVisible();
   await expect(page.getByRole('button', { name: 'Plan this stretch' })).toBeVisible();
+  // With no aim and nothing to do this week, the cookbook and the kitchen are under Other projects.
+  await page.getByRole('button', { name: 'Show Write a cookbook, 4 tasks', exact: true }).click();
   await expect(project(page, 'Write a cookbook')).toBeVisible();
+  await page.getByRole('button', { name: 'Show Kitchen renovation, 3 tasks', exact: true }).click();
   await expect(row(page, 'Ask neighbours for fitter recommendations')).toBeVisible();
   await expect(page.getByRole('button', { name: /outside this stretch$/ })).toHaveCount(0);
 });

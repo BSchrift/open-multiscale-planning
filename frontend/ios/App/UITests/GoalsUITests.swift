@@ -115,7 +115,14 @@ final class GoalsUITests: ShellTestCase {
 
         // The task's popup moves it there, into a milestone that stays folded, so the task shows again only with Undo.
         // Belongs to opens a search of places in a sheet of its own; the keyboard goes before the place found is tapped,
-        // so nothing slides under the taps that follow.
+        // so nothing slides under the taps that follow. The milestone's sheet leaves the page scrolled with the task up
+        // under the status bar, where the tree still calls it hittable but a tap is lost, so the page comes down first.
+        let goals = app.labeled("Goals, region")
+        let margin = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5))
+        for _ in 0..<4 where task.frame.minY < goals.frame.minY {
+            margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: 300)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertGreaterThanOrEqual(task.frame.minY, goals.frame.minY, "the task is still under the status bar. On screen:\n\(app.debugDescription)")
         app.tap(task, until: app.webButton("Rename Proof the dough"))
         let search = app.control(labeled: "Search places")
         app.tap(app.labeled("Belongs to: Bake a sourdough loaf, Make a starter"), until: search)

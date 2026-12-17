@@ -86,7 +86,7 @@ calendar-resync:
 	@scripts/calendar-resync.sh
 
 # Uploads a prod build of this commit's iPhone app to TestFlight, signing in to Apple with the App Store Connect key in
-# the config folder. EXPORT_ONLY=1 archives and exports it without uploading. It needs Xcode 26 or later; without it,
+# the config folder. EXPORT_ONLY=1 archives and exports it without uploading. It needs Xcode 27 or later; without it,
 # gh workflow run testflight.yml --ref main uploads from GitHub Actions, which also uploads by itself for each push to
 # main that changes the iPhone app's native code (docs/setup.md, TestFlight).
 testflight:

@@ -15,16 +15,16 @@ final class WeekUITests: ShellTestCase {
         let previous = app.webButton("Previous week")
         exists(previous)
         scrollIntoReach(previous, in: app)
-        exists(app.labeled("This week"))
-        exists(app.labeled(weekLabel(monday)))
-        app.tap(previous, until: app.labeled("Past week"))
-        exists(app.labeled(weekLabel(shifted(monday, days: -7))))
+        exists(app.webText(styled: "This week"))
+        exists(app.webText(styled: weekLabel(monday)))
+        app.tap(previous, until: app.webText(styled: "Past week"))
+        exists(app.webText(styled: weekLabel(shifted(monday, days: -7))))
         exists(app.labeled("Past weeks can be viewed but not changed."))
         // The Today button beside the day's title comes back to this week.
         let back = todayButton(app)
         scrollIntoReach(back, in: app)
-        app.tap(back, until: app.labeled("This week"))
-        exists(app.labeled(weekLabel(monday)))
+        app.tap(back, until: app.webText(styled: "This week"))
+        exists(app.webText(styled: weekLabel(monday)))
 
         // Next week opens on its Monday, so the strip picks Tuesday, which holds the block.
         let next = shifted(monday, days: 7)
@@ -32,7 +32,7 @@ final class WeekUITests: ShellTestCase {
         let thursday = shifted(next, days: 3)
         let nextWeek = app.webButton("Next week")
         scrollIntoReach(nextWeek, in: app)
-        app.tap(nextWeek, until: app.labeled(weekLabel(next)))
+        app.tap(nextWeek, until: app.webText(styled: weekLabel(next)))
         // A block still to come is a slider, which iOS may type by its popup instead: any kind of element.
         let block = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Shape the dough, 9am to 10am'")).firstMatch
         app.tap(stripDay(tuesday, in: app), until: block)

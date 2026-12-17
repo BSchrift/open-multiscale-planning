@@ -125,7 +125,7 @@ final class InboxUITests: ShellTestCase {
         app.putTheKeyboardAway()
         app.tapLabeled("Save")
         gone(notes)
-        exists(app.webText("rate"))
+        exists(app.webText(styled: "rate"))
 
         // A link from Add details, in Links and photos, added with the keyboard's Return. Once closed, its chip says so.
         app.tapLabeled("Add details", until: app.labeled("Link"))
@@ -268,7 +268,7 @@ final class InboxUITests: ShellTestCase {
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webButton(startingWith: "Edit task Draft the summary"))
         app.tapLabeled("Edit task Draft the summary, No estimate, has details", until: app.labeled("Rename Draft the summary"))
-        exists(app.webText("rye"))
+        exists(app.webText(styled: "rye"))
     }
 
     /**

@@ -9,7 +9,7 @@ Two environments exist, `staging` and `prod`. Each has its own AWS account, tabl
 ## 1. Tools
 
 - Node 26 and Go 1.26.
-- Xcode 16 or later, for iPhone. TestFlight uploads need Xcode 26, or [GitHub Actions](#testflight-from-github-actions) makes them.
+- Xcode 16 or later, for iPhone. TestFlight uploads need Xcode 27, or [GitHub Actions](#testflight-from-github-actions) makes them.
 - Docker, only for the local test suite.
 - Git, for your config folder.
 - AWS CLI v2, which `make deploy` also uses. **Update it first** if `aws --version` shows anything older than 2.20 or `exe/x86_64` on an Apple silicon Mac. Old versions can't read the `sso-session` profiles created in step 2, and x86 builds need Rosetta.
@@ -465,7 +465,7 @@ A Simulator can't prove these, so check them once on a real phone:
 
 ## TestFlight
 
-With a paid membership, testers can install the iPhone app from TestFlight instead of Xcode. A TestFlight build is a prod build of one commit, so it takes prod's updates like any other prod build. `make testflight` archives it, signs it for App Store Connect and uploads it, and a prod release does the same as its last step. App Store Connect takes only builds made with Xcode 26 or later, so on a Mac with an older Xcode, upload [from GitHub Actions](#testflight-from-github-actions) instead. Once that's set up, GitHub Actions uploads a build by itself for each push to main that changes the iPhone app's native code, and the release pipeline switches the iPhone feed once testers can install it.
+With a paid membership, testers can install the iPhone app from TestFlight instead of Xcode. A TestFlight build is a prod build of one commit, so it takes prod's updates like any other prod build. `make testflight` archives it, signs it for App Store Connect and uploads it, and a prod release does the same as its last step. App Store Connect takes only builds made with Xcode 27 or later from April 2027, and warns of it before then, so on a Mac with an older Xcode, upload [from GitHub Actions](#testflight-from-github-actions) instead. Once that's set up, GitHub Actions uploads a build by itself for each push to main that changes the iPhone app's native code, and the release pipeline switches the iPhone feed once testers can install it.
 
 Once:
 
@@ -505,7 +505,7 @@ Then send them the **Testers** group's public link, which each upload prints and
 
 ### TestFlight from GitHub Actions
 
-`.github/workflows/testflight.yml` runs the same `scripts/testflight.sh` on one of GitHub's Macs, with Xcode 26, for a commit on `main`. It runs for each push to `main`, and uploads only when the iPhone app's native code differs from TestFlight's latest build's, however that was uploaded, since Beta App Review sees each build and GitHub's Macs are shared with CI. Every hour, `.github/workflows/testflight-review.yml` tells the release pipeline which build testers can install, so it can switch the iPhone feed: see [iPhone apps from TestFlight](releasing.md#iphone-apps-from-testflight). Both run in the `release` environment, which holds the App Store Connect key and may need your approval ([releasing.md](releasing.md#the-release-environment)).
+`.github/workflows/testflight.yml` runs the same `scripts/testflight.sh` on one of GitHub's Macs, with Xcode 27, for a commit on `main`. It runs for each push to `main`, and uploads only when the iPhone app's native code differs from TestFlight's latest build's, however that was uploaded, since Beta App Review sees each build and GitHub's Macs are shared with CI. Every hour, `.github/workflows/testflight-review.yml` tells the release pipeline which build testers can install, so it can switch the iPhone feed: see [iPhone apps from TestFlight](releasing.md#iphone-apps-from-testflight). Both run in the `release` environment, which holds the App Store Connect key and may need your approval ([releasing.md](releasing.md#the-release-environment)).
 
 Once, after steps 1, 2 and 4 above:
 

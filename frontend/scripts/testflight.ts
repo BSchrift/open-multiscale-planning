@@ -26,8 +26,8 @@ import { pathToFileURL } from 'node:url';
 import { notarizeEnv } from './mac-signing.ts';
 
 const API = 'https://api.appstoreconnect.apple.com';
-// App Store Connect refuses builds made with an older SDK than Xcode 26's.
-const MIN_XCODE = 26;
+// App Store Connect refuses builds made with an older SDK than Xcode 27's from April 2027, and warns of it before then.
+const MIN_XCODE = 27;
 // The repository's root, whose git history tells which commit a TestFlight build came from.
 const REPO = join(import.meta.dirname, '../..');
 

@@ -1,5 +1,5 @@
-# Uploads the iPhone app to TestFlight from a GitHub-hosted Mac with Xcode 26, the oldest App Store Connect takes, by
-# running scripts/testflight.sh as make testflight does on a Mac (docs/setup.md, TestFlight).
+# Uploads the iPhone app to TestFlight from a GitHub-hosted Mac with Xcode 27, whose iOS 27 SDK App Store Connect
+# requires from April 2027, by running scripts/testflight.sh as make testflight does on a Mac (docs/setup.md, TestFlight).
 # On each push to main, it uploads only when the iPhone app's native code, its shell hash (scripts/shell-hash.ts),
 # differs from that of TestFlight's latest build, however that build was uploaded: Beta App Review sees each build,
 # GitHub's Macs are shared with CI's iPhone job, and builds are numbered by their commit's time. A build with the same
@@ -89,7 +89,7 @@ jobs:
   testflight:
     needs: decide
     if: ${{ needs.decide.outputs.upload == 'true' }}
-    runs-on: macos-26
+    runs-on: xcode-27
     environment: release
     timeout-minutes: 60
     permissions:
@@ -100,9 +100,9 @@ jobs:
       group: testflight
       cancel-in-progress: false
     env:
-      # Pinned, so the image's default Xcode moving on doesn't change the build unseen. The macos-26 image's list:
-      # https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      # Pinned, so the image's default Xcode moving on doesn't change the build unseen. The xcode-27 image's list:
+      # https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

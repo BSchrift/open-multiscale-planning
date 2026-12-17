@@ -276,6 +276,7 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
       string,
       {
         'runs-on': string;
+        env?: Record<string, string>;
         needs?: string[];
         if?: string;
         outputs?: Record<string, string>;
@@ -312,7 +313,6 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
   // The two builds' tests, one after the other, outlast a job's hour on GitHub's Macs, so each has a Mac of its own.
   it('runs each build, extensions off and on, on a Mac of its own, and keeps both results', () => {
     const simulator = ci.jobs['ios-simulator']!;
-    assert.match(simulator['runs-on'], /^macos-/);
     assert.deepEqual(simulator.strategy?.matrix, { extensions: ['NO', 'YES'] });
     // One failing build doesn't stop the other, so a run shows every failure.
     assert.equal(simulator.strategy?.['fail-fast'], false);
@@ -320,6 +320,17 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
     assert.equal(test?.env?.MULTISCALE_RUNS, '${{ matrix.extensions }}');
     const upload = simulator.steps.find((step) => step.uses?.startsWith('actions/upload-artifact@'));
     assert.match(String(upload?.with?.name), /\$\{\{ matrix\.extensions \}\}/);
+  });
+
+  // The SDK an app is built with decides how the system draws around it, so the tests see the app as TestFlight gets it.
+  it('builds the app and its widgets on the Mac and Xcode that TestFlight uploads it from', () => {
+    const testflight = (parse(readFileSync(join(repo, '.github/workflows/testflight.yml'), 'utf8')) as typeof ci).jobs.testflight!;
+    assert.match(testflight.env?.DEVELOPER_DIR ?? '', /^\/Applications\/Xcode_[\d.]+\.app\/Contents\/Developer$/);
+    for (const name of ['ios-simulator', 'widgets']) {
+      const job = ci.jobs[name]!;
+      assert.equal(job['runs-on'], testflight['runs-on'], name);
+      assert.equal(job.env?.DEVELOPER_DIR, testflight.env?.DEVELOPER_DIR, name);
+    }
   });
 
   // Owner, Dec 13: every push to main runs the whole iPhone suite, every test class in its build, rather than a smoke

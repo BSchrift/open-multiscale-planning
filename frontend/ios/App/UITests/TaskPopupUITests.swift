@@ -71,7 +71,7 @@ final class TaskPopupUITests: ShellTestCase {
 
         app.tapWeb(startingWith: "Edit task Mix the dough")
         exists(app.webButton("Edit description"))
-        exists(app.webText("rye"))
+        exists(app.webText(styled: "rye"))
         XCTAssertFalse(app.page.textViews["Description"].exists)
     }
 

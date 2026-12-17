@@ -107,14 +107,14 @@ Each feature area has its own page, so changes to different areas don't touch th
 
 ## When the iPhone tests run
 
-CI's iPhone tests (`ios-simulator`, reported as `ios`) hold two of the few macOS runners for about 55 minutes each, so a
+CI's iPhone tests (`ios-simulator`, reported as `ios`) hold two of the few macOS runners for about 80 minutes each, so a
 pull request runs them only when it changes the iPhone's native code, its app shell or what runs its tests. The web app
 runs in the iPhone's WebKit as it does in the browser e2e's phone project (WebKit, iPhone 13), which every pull request
 runs. `scripts/ci-changes.sh` decides, in CI's changes job, and the run's summary says why.
 
 - **Always:** every push to main, a run started by hand, and a pull request with the `ios` label. Adding the label starts
   a new run. Main's runs take every iPhone test, each in its build, never a smoke set with the rest left to a nightly
-  run (owner, 13 December): about 110 macOS minutes a merge, two Macs of about 55 minutes each, from the tests' times.
+  run (owner, 13 December): about 160 macOS minutes a merge, two Macs of about 80 minutes each, from the tests' times.
 - **The native code:** `frontend/ios/`, the app, its extensions and widgets, its UI tests and the test page.
 - **The app shell:** what the iPhone's shell hash is made of (`frontend/scripts/shell-hash.ts`): `frontend/ios/`,
   `capacitor.config.json` and the packages, which hold Capacitor's plugins. And the web app's side of it, which only the
@@ -153,7 +153,7 @@ percentile). One of the 81 broke the iPhone tests: #455 changed how Process show
 failed, and main's stayed red for four days until #459 caught the iPhone tests up with the new flow. Under this rule its
 PR would have shown nothing, and main would have found it after the merge. The other failures on those PRs were flakes
 or main's own.
-The iPhone's signed-in tests against staging run every night at 06:41 UTC, and by hand with `gh workflow run ios-staging.yml`, on one macos-15 runner: about 30 minutes a night, two builds of about 5 to 7 minutes each, as in CI's ios, and four tests that each sign in and wait up to 3 minutes for the test user's first sync. That's about 15 hours of macOS a month, which costs nothing while the repository is public; on a private one GitHub bills a macOS minute as ten. The Mac app's journeys run inside e2e-electron: that job went from about 2 min 10 s to about 3 min 25 s on Linux (Playwright's own time from 1.3 to 2.3 min, for 23 tests instead of 13). It still ends long before e2e-browser (about 9 to 13 min) and ios (about an hour), so it adds no time to a PR's checks. If e2e-browser grows past ios, split it by project (desktop and phone) into two jobs rather than moving tests off PRs.
+The iPhone's signed-in tests against staging run every night at 06:41 UTC, and by hand with `gh workflow run ios-staging.yml`, on one xcode-27 runner, CI's iPhone Mac: about 30 minutes a night, two builds of about 5 to 7 minutes each, as in CI's ios, and four tests that each sign in and wait up to 3 minutes for the test user's first sync. That's about 15 hours of macOS a month, which costs nothing while the repository is public; on a private one GitHub bills a macOS minute as ten. The Mac app's journeys run inside e2e-electron: that job went from about 2 min 10 s to about 3 min 25 s on Linux (Playwright's own time from 1.3 to 2.3 min, for 23 tests instead of 13). It still ends long before e2e-browser (about 9 to 13 min) and ios (about an hour), so it adds no time to a PR's checks. If e2e-browser grows past ios, split it by project (desktop and phone) into two jobs rather than moving tests off PRs.
 
 ## Playwright's image
 

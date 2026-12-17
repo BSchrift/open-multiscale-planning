@@ -13,6 +13,11 @@ final class SettingsUITests: ShellTestCase {
         // Available hours: unavailable time added, then made weekdays only and open to one offs, each summed at once. Add
         // is tapped once, with no retry, since a second tap for a row that came slowly would add another.
         exists(app.labeled("105h a week for projects and 105h for one offs."))
+        // Kept for review, since a new SDK or Simulator can change what the system draws around the page.
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Settings"
+        shot.lifetime = .keepAlways
+        add(shot)
         app.tapLabeled("Add unavailable time")
         let lunch = app.labeled("Unavailable, 12pm to 1pm")
         exists(lunch)
@@ -56,6 +61,10 @@ final class SettingsUITests: ShellTestCase {
         looks(dark: false)
         app.tapLabeled("Dark")
         looks(dark: true)
+        let dark = XCTAttachment(screenshot: app.screenshot())
+        dark.name = "Settings, dark"
+        dark.lifetime = .keepAlways
+        add(dark)
 
         // Data retention only informs, in this build's periods, which a local build takes from prod.
         app.tapWeb("Data retention", until: app.labeled("2 years after they end"))

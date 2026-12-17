@@ -134,9 +134,15 @@ final class NativeUITests: XCTestCase {
         exists(sheet.descendants(matching: .any)["multiscale-diagnostics-check"].firstMatch)
         exists(sheet.descendants(matching: .any)["Save to Files"].firstMatch)
         // An app built with an SDK before iOS 26's gets a share sheet with a Close button. From iOS 26's SDK it's a card
-        // with none, closed by pulling it down by its header.
+        // with none, closed by pulling it down by its header. The header is drawn by another process, whose frames the
+        // tree doesn't place on screen, so the pull is by the sheet's own frame.
         let close = sheet.buttons["Close"]
-        if close.exists { close.tap() } else { sheet.navigationBars.firstMatch.swipeDown(velocity: .fast) }
+        if close.exists {
+            close.tap()
+        } else {
+            let header = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+            header.press(forDuration: 0.05, thenDragTo: header.withOffset(CGVector(dx: 0, dy: 300)), withVelocity: .fast, thenHoldForDuration: 0)
+        }
         XCTAssertTrue(sheet.waitForNonExistence(timeout: patience), "the share sheet didn't close. On screen:\n\(app.debugDescription)")
         exists(app.webText("sharefile:shown"))
     }

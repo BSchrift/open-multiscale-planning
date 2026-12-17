@@ -32,7 +32,7 @@ final class TaskUITests: ShellTestCase {
         // Saved, the row carries the mark for details, and the description shows formatted, its marks gone.
         let row = app.labeled("Edit task Mix the dough, 30m, has details")
         app.tap(row, until: app.webButton("Edit description"))
-        exists(app.webText("slowly"))
+        exists(app.webText(styled: "slowly"))
         exists(app.labeled(startingWith: "Weigh the flour"))
         XCTAssertFalse(app.labeled(containing: "*").exists, "a mark still shows")
 

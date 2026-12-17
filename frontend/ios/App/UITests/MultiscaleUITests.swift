@@ -24,6 +24,11 @@ extension XCUIApplication {
     var page: XCUIElement { webViews.firstMatch }
     func webButton(_ label: String) -> XCUIElement { page.buttons[label] }
     func webText(_ text: String) -> XCUIElement { page.staticTexts[text] }
+    /// A bold or italic word, or a heading's styled part, as the start or end of its line: iOS 26's WebKit gives it as a
+    /// text of its own, iOS 27's as part of the line's one text. A word still between its marks doesn't match.
+    func webText(styled text: String) -> XCUIElement {
+        page.staticTexts.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@ OR label ENDSWITH %@", text, "\(text) ", " \(text)")).firstMatch
+    }
     /// Any kind of element, for controls whose type differs between iOS versions, such as a checkbox or a select.
     func webElement(_ label: String) -> XCUIElement { page.descendants(matching: .any)[label] }
     /// A field that's also a search of your tasks, as Capture's and an add form's Title are: a combobox, which WebKit may

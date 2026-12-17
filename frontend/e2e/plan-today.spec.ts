@@ -72,7 +72,21 @@ test('three taps place three rows at the times shown, the footer counts them, an
   await expect(status).toHaveText(/^Placed 3\s*Undo$/);
   // Each row stays where it was.
   await expect(plan.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: /^\d[\d:]*[ap]m: / })).toHaveCount(3);
-  if (!phone) await expect(page.getByRole('region', { name: "Today's timeline" }).locator('.ptoffer')).toHaveCount(2);
+  if (!phone) {
+    const timeline = page.getByRole('region', { name: "Today's timeline" });
+    await expect(timeline.locator('.ptoffer')).toHaveCount(2);
+    // A 15-minute block is drawn taller than its time, over the outline of the time offered after it, never struck
+    // through by it.
+    await expect(timeline.locator('[data-block]')).toHaveCount(3);
+    for (const title of await timeline.locator('[data-block] .blktitle').all()) {
+      await title.scrollIntoViewIfNeeded();
+      const struck = await title.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.ptoffer');
+      });
+      expect(struck, `${await title.textContent()} is under a time offered`).toBe(false);
+    }
+  }
   await status.getByRole('button', { name: 'Undo' }).click();
   await expect(status).toHaveText(/^Placed 2\s*Undo$/);
   await expect(plan.getByRole('button', { name: /^\d[\d:]*[ap]m: Buy rye flour$/ })).toHaveAttribute('aria-pressed', 'false');

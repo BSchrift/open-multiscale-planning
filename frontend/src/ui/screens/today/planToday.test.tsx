@@ -249,6 +249,24 @@ describe('Plan today', () => {
     await waitFor(() => expect(timeline.querySelectorAll('.ptoffer')).toHaveLength(0));
   });
 
+  it('on desktop, a time offered where a placed block is drawn passes under the block, never over it', async () => {
+    await open(morning, { layout: 'desktop' });
+    const sheet = await plan('desktop');
+    await userEvent.click(timeOf(sheet, 'Buy rye flour'));
+    const timeline = screen.getByRole('region', { name: "Today's timeline" });
+    const block = await waitFor(() => [...timeline.querySelectorAll<HTMLElement>('[data-block]')].find((el) => el.textContent?.includes('Buy rye flour'))!);
+    const span = (el: HTMLElement) => [parseFloat(el.style.top), parseFloat(el.style.top) + parseFloat(el.style.height)] as const;
+    const [top, bottom] = span(block);
+    // A 15-minute block is drawn taller than its time, so the next time offered starts under it.
+    const under = [...timeline.querySelectorAll<HTMLElement>('.ptoffer')].filter((o) => span(o)[0] < bottom && top < span(o)[1]);
+    expect(under.length).toBeGreaterThan(0);
+    for (const offer of under) {
+      // Drawn before the block, so the block paints over it, and not lifted above the blocks as a Suggested button is.
+      expect(offer.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(offer).not.toHaveClass('ev-ghost');
+    }
+  });
+
   it("on phone, the footer's row waits while the card to plan the week is full size, and shows once it's skipped", async () => {
     await renderScreen('today', { now: NOW, zone: ZONE, layout: 'phone', seed: morning });
     expect(await screen.findByRole('button', { name: 'Start planning' })).toBeVisible();

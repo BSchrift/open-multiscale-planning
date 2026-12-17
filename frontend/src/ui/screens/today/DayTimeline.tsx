@@ -652,6 +652,19 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
             onToggle={(row) => void (row.done ? ticks.untick(row) : ticks.tick(row))}
           />
         ))}
+        {/* Before the blocks, as the now line is, so a short block drawn taller than its time covers the outline of the
+            time offered after it rather than being struck through by it. Not lifted as Week's Suggested buttons are:
+            these are only a picture. */}
+        {props.offered?.map((o) => (
+          <div key={o.key} className={`cev strong ptoffer ${blockClass(LOOK[o.kind], 'suggested', { short: y(o.slot.end) - y(o.slot.start) < 20 })}`} style={{ top: y(o.slot.start), height: y(o.slot.end) - y(o.slot.start), left: '4px', right: '4px' }} aria-hidden="true">
+            {/* Too short for words at this zoom, it's only the dashed outline; the panel beside it names the time. */}
+            {y(o.slot.end) - y(o.slot.start) >= 20 && (
+              <>
+                <span className="strong">{o.title}</span> {formatTimeOfDay(o.slot.start)}
+              </>
+            )}
+          </div>
+        ))}
         {items.map((i) => {
           const top = i.from;
           const height = Math.max(13, y(i.to) - y(top) - 1);
@@ -788,16 +801,6 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         })}
         {held && <DraftBlock hold={holdNew} top={y(held.start)} height={y(held.end) - y(held.start) - 1} beside={items.some((i) => i.from < held.end && held.start < i.to)} />}
         <HoldRing ring={holdNew.ring} />
-        {props.offered?.map((o) => (
-          <div key={o.key} className={`cev ev-ghost ptoffer ${blockClass(LOOK[o.kind], 'suggested', { short: y(o.slot.end) - y(o.slot.start) < 20 })}`} style={{ top: y(o.slot.start), height: y(o.slot.end) - y(o.slot.start), left: '4px', right: '4px' }} aria-hidden="true">
-            {/* Too short for words at this zoom, it's only the dashed outline; the panel beside it names the time. */}
-            {y(o.slot.end) - y(o.slot.start) >= 20 && (
-              <>
-                <span className="strong">{o.title}</span> {formatTimeOfDay(o.slot.start)}
-              </>
-            )}
-          </div>
-        ))}
         {drag?.ghost && (
           <div className={`cev ${phone ? 'ghost' : 'ev-ghost'} ${blockClass('project', 'suggested')}`} style={{ top: y(drag.ghost.start), height: y(drag.ghost.end) - y(drag.ghost.start), left: '4px', right: '4px' }} aria-hidden="true">
             Suggested {formatTimeOfDay(drag.ghost.start)}

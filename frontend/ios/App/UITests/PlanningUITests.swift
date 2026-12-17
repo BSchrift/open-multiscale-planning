@@ -14,8 +14,9 @@ final class PlanningUITests: ShellTestCase {
         // Inbox: the item goes to a project and, with the switch, into the plan being made. Where it goes opens a sheet
         // of places, and a tap on one picks it, with its next milestone.
         app.tapWeb("Process 1 item", until: app.webElement(startingWith: "Where it goes"))
-        // The week being planned is the first of the week pills, named by its dates. A pill reads 1 once on.
-        let pill = "Add to \(weekRange(nextMonday()))"
+        // The week being planned is the first of the week pills: Next week, its name saying its dates. A pill reads 1 once
+        // on.
+        let pill = "Add to next week, \(weekRange(nextMonday()))"
         let planOn = app.page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == '1'", pill)).firstMatch
         app.tapLabeled(pill, until: planOn)
         app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))

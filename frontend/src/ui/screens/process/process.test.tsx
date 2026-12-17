@@ -736,13 +736,26 @@ describe('Process on desktop', () => {
     expect((await getRecord(t.db, 'week_pick', weekPickId('2026-11-09', 'i1')))?.deleted_at).toBeTruthy();
   });
 
+  it('planning this week, names the pills This week and Next week, each saying its dates, and adds to the week after by Next week', async () => {
+    const t = await open({ params: { planning: '2026-11-02' } });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    const pills = within(screen.getByRole('group', { name: 'Add to a week' })).getAllByRole('button');
+    expect(pills.map((p) => p.textContent)).toEqual(['This week', 'Next week']);
+    expect(pills.map((p) => p.getAttribute('aria-label'))).toEqual(['Add to this week, Nov 2 to 8', 'Add to next week, Nov 9 to 15']);
+    await userEvent.click(pills[1]!);
+    await addTo('Learn to bake bread');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(toast()).toHaveTextContent('Added Call the bank to Learn to bake bread and to next week.');
+    expect(await getRecord(t.db, 'week_pick', weekPickId('2026-11-09', 'i1'))).toMatchObject({ minutes: 60, deleted_at: null });
+  });
+
   it('adds to the plan being made, as a pick rather than a block', async () => {
     const t = await open({ params: { planning: '2026-11-09' } });
-    // The week is chosen on the pill line, the one way to choose a week, by the weeks' dates as planning names them.
+    // The week is chosen on the pill line, the one way to choose a week. Planning next week, its pill is Next week.
     await screen.findByRole('heading', { name: 'Call the bank' });
     expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Add to Nov 9 to 15' })).toHaveAttribute('aria-pressed', 'false');
-    await userEvent.click(screen.getByRole('button', { name: 'Add to Nov 9 to 15' }));
+    expect(screen.getByRole('button', { name: 'Add to next week, Nov 9 to 15' })).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(screen.getByRole('button', { name: 'Add to next week, Nov 9 to 15' }));
     await addTo('Learn to bake bread');
     await screen.findByRole('heading', { name: 'Fix the gate' });
     expect(toast()).toHaveTextContent('Added Call the bank to Learn to bake bread and to the plan.');
@@ -753,6 +766,8 @@ describe('Process on desktop', () => {
   it('planning a week, adds to the week after it from its pill', async () => {
     const t = await open({ params: { planning: '2026-11-09' } });
     await screen.findByRole('heading', { name: 'Call the bank' });
+    // Past next week, a week goes by its dates.
+    expect(within(screen.getByRole('group', { name: 'Add to a week' })).getAllByRole('button').map((p) => p.textContent)).toEqual(['Next week', 'Nov 16 to 22']);
     await userEvent.click(screen.getByRole('button', { name: 'Add to Nov 16 to 22' }));
     await addTo('Learn to bake bread');
     await screen.findByRole('heading', { name: 'Fix the gate' });

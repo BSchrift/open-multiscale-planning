@@ -1062,10 +1062,12 @@
   }
 }
 
-/* Less motion: fades only. */
+/* Less motion: fades only. The fade keeps its length: shell.css cuts every animation short for less motion, which took
+   the chip away before it ever showed. */
 @media (prefers-reduced-motion: reduce) {
   [data-layout] .pxleave {
     animation-name: pxleavefade;
+    animation-duration: calc(var(--dur-medium) + 2 * var(--dur-fast)) !important;
   }
 }
 

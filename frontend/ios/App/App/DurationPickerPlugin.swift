@@ -1,9 +1,9 @@
 import Capacitor
 import UIKit
-import WebKit
 
 /// The colours the wheel's popover draws with, light and dark, with the same names and values as tokens.css. A test in
 /// the app (frontend/src/ui/styles/widgetTokens.test.ts) reads this file and tokens.css and fails on any difference.
+/// From iOS 27 the popover's background is the system's own, so "raised" is used only before it.
 enum PickerToken {
     static let light: [String: UInt32] = ["raised": 0xFFFFFFFF, "ink": 0x1E2126FF, "accent": 0x1F5F8BFF]
     static let dark: [String: UInt32] = ["raised": 0x2A2C30FF, "ink": 0xE4E5E1FF, "accent": 0x72B3E3FF]
@@ -55,7 +55,8 @@ class DurationPickerPlugin: CAPPlugin, CAPBridgedPlugin {
                 popover.sourceView = webView
                 popover.sourceRect = rect
                 popover.permittedArrowDirections = [.up, .down]
-                // Experiment: iOS 27 draws its own popover background.
+                // iOS 27 draws a popover given a background colour with no arrow, edge or shadow, so there the
+                // system's glass shows instead, with all three, in light and dark.
                 if #unavailable(iOS 27) { popover.backgroundColor = PickerToken.color("raised") }
                 popover.delegate = picker
             }
@@ -130,60 +131,15 @@ final class DurationPickerController: UIViewController, UIPickerViewDataSource, 
         updateUnits()
     }
 
-    /// iOS 27 draws the popover on an iPhone with no arrow and no shadow, so its edge is lost against a sheet of the same
-    /// colour behind it. A line in the system's separator colour, on the popover's own rounded corners, keeps the two
-    /// apart. An iPad may still draw the arrow, which the line wouldn't run around.
-    private func outline() {
-        guard #available(iOS 27, *), traitCollection.userInterfaceIdiom == .phone else { return }
-        // The popover rounds this view or one around it, so the line takes those corners, less any gap between the two.
-        var rounded: UIView? = view
-        while let candidate = rounded, candidate.layer.cornerRadius == 0 { rounded = candidate.superview }
-        if let rounded, rounded !== view {
-            let frame = view.convert(view.bounds, to: rounded)
-            let gap = Swift.min(frame.minX, frame.minY, rounded.bounds.maxX - frame.maxX, rounded.bounds.maxY - frame.maxY)
-            view.layer.cornerRadius = Swift.max(0, rounded.layer.cornerRadius - Swift.max(0, gap))
-            view.layer.cornerCurve = rounded.layer.cornerCurve
-        }
-        view.layer.borderWidth = 1
-        view.layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
-    }
-
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         becomeFirstResponder()
-        #if DEBUG
-        // Experiment: the popover's views on this iOS, for the UI test to keep.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-            guard let self, let window = self.view.window else { return }
-            var lines = ["separator \(UIColor.separator.resolvedColor(with: self.traitCollection))",
-                         "arrow \(self.popoverPresentationController?.arrowDirection.rawValue ?? 99)"]
-            var up: UIView? = self.view
-            while let v = up { lines.append("up " + Self.describe(v)); up = v.superview }
-            func walk(_ v: UIView, _ depth: Int) {
-                lines.append(String(repeating: " ", count: depth) + Self.describe(v))
-                if v === self.view || v is WKWebView || depth > 14 { return }
-                for sub in v.subviews { walk(sub, depth + 1) }
-            }
-            walk(window, 0)
-            self.picker.accessibilityIdentifier = lines.joined(separator: "\n")
-        }
-        #endif
     }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         finish()
     }
-
-    #if DEBUG
-    static func describe(_ v: UIView) -> String {
-        let l = v.layer
-        let mask = l.mask.map { "\(type(of: $0)) \($0.frame)" } ?? "-"
-        return "\(type(of: v)) f=\(v.convert(v.bounds, to: nil)) r=\(l.cornerRadius) curve=\(l.cornerCurve.rawValue) clip=\(l.masksToBounds) "
-            + "mask=\(mask) bg=\(v.backgroundColor.map { "\($0)" } ?? "-") shadow=\(l.shadowOpacity)/\(l.shadowRadius) border=\(l.borderWidth) alpha=\(v.alpha) "
-            + "hidden=\(v.isHidden) filters=\(l.filters?.count ?? 0) sub=\(l.sublayers?.count ?? 0)"
-    }
-    #endif
 
     // MARK: Closing
 

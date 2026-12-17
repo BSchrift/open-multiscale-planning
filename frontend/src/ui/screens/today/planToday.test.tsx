@@ -127,6 +127,22 @@ describe('Plan today', () => {
     expect(await blocksOf(t.db, 'passport')).toHaveLength(1);
   });
 
+  it("a row's choices are one kind of button, words only, and the one chosen is lit in place", async () => {
+    await open(morning, { layout: 'phone' });
+    const sheet = await plan('phone');
+    const choices = () =>
+      [timeOf(sheet, 'Buy rye flour'), within(sheet).getByRole('button', { name: 'Buy rye flour, any time today' }), within(sheet).getByRole('button', { name: 'Choose a time for Buy rye flour' })];
+    // The design system's button, the same variant and size on each; a row's own classes only place it.
+    const looks = choices().map((b) => b.className.replace(/\bpt\w+/g, '').trim());
+    expect(new Set(looks)).toEqual(new Set(['btn sm']));
+    expect(choices().map((b) => b.querySelector('[data-icon]'))).toEqual([null, null, null]);
+    await userEvent.click(choices()[1]!);
+    await waitFor(() => expect(choices()[1]).toHaveAttribute('aria-pressed', 'true'));
+    expect(choices().map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', null]);
+    expect(choices().map((b) => b.textContent)).toEqual([timeOf(sheet, 'Buy rye flour').textContent, 'Any time', 'Choose a time']);
+    expect(choices().map((b) => b.querySelector('[data-icon]'))).toEqual([null, null, null]);
+  });
+
   it("a row's name opens the task's popup", async () => {
     await open(morning, { layout: 'phone' });
     const sheet = await plan('phone');

@@ -5,7 +5,7 @@
 // its controls and its targets whole.
 
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
 
@@ -131,6 +131,62 @@ test('Cancel brings Plan today back with nothing placed', async ({ page }, info)
   await expect(plan.getByRole('button', { name: 'Undo' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+/** Each row's buttons in Plan today's lists, as boxes, and whether any button's words wrap past one line. */
+const rowButtons = (plan: Locator) =>
+  plan.evaluate((el) =>
+    [...el.querySelectorAll('.ptlist')].map((list) =>
+      [...list.querySelectorAll(':scope > li')].map((li) =>
+        [...li.querySelectorAll('button:not(.rowname)')].map((b) => {
+          const r = b.getBoundingClientRect();
+          // The lines its words take, its icon aside.
+          const texts = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+          const lines = new Set<number>();
+          for (let t = texts.nextNode(); t; t = texts.nextNode()) {
+            const words = document.createRange();
+            words.selectNodeContents(t);
+            for (const w of words.getClientRects()) if (w.width > 0) lines.add(Math.round(w.top));
+          }
+          return { name: b.getAttribute('aria-label') ?? b.textContent, left: r.left, right: r.right, top: r.top, height: r.height, lines: lines.size };
+        }),
+      ),
+    ),
+  );
+
+for (const largest of [false, true]) {
+  test(`a row's choices are one size, in columns with one right edge across the rows${largest ? ', one under another at the largest text' : ''}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(largest && !phone, "the phone's text sizes");
+    const errors = await open(page);
+    if (largest) await textSize(page, 53);
+    const plan = await planToday(page, phone);
+    // Any time chosen on one row: lit, it moves nothing.
+    await plan.getByRole('button', { name: 'Buy rye flour, any time today' }).click();
+    await expect(plan.getByRole('button', { name: 'Buy rye flour, any time today' })).toHaveAttribute('aria-pressed', 'true');
+    const lists = await rowButtons(plan);
+    const all = lists.flat(2);
+    expect(all.length).toBeGreaterThan(8);
+    const near = (a: number, b: number) => Math.abs(a - b) <= 1;
+    // One right edge.
+    const right = Math.max(...all.map((b) => b.right));
+    for (const row of lists.flat()) expect(near(row.at(-1)!.right, right), `${row.at(-1)!.name} ends at the edge`).toBe(true);
+    if (largest) {
+      // One under another, each the row's whole width; Choose a time's words take two lines there.
+      for (const b of all) expect(near(b.left, all[0]!.left) && near(b.right, right), `${b.name} is the row's width`).toBe(true);
+      for (const row of lists.flat()) for (let i = 1; i < row.length; i++) expect(row[i]!.top).toBeGreaterThan(row[i - 1]!.top + row[i - 1]!.height - 1);
+    } else {
+      // One height, each on one line of words.
+      for (const b of all) expect(near(b.height, all[0]!.height), `${b.name} is ${b.height} tall`).toBe(true);
+      for (const b of all) expect(b.lines, `${b.name} wraps`).toBe(1);
+      // On one line, and To schedule's three in the same three columns in every row.
+      for (const row of lists.flat()) for (const b of row) expect(near(b.top, row[0]!.top), `${b.name} is on its row's line`).toBe(true);
+      const three = lists[0]!.filter((row) => row.length === 3);
+      expect(three.length).toBeGreaterThan(1);
+      for (const row of three) row.forEach((b, i) => expect(near(b.left, three[0]![i]!.left) && near(b.right, three[0]![i]!.right), `${b.name} is in its column`).toBe(true));
+    }
+    expect(errors).toEqual([]);
+  });
+}
 
 test('at the largest text on phone, it scrolls as one list with nothing sideways, its words inside its buttons', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "the phone's text sizes");

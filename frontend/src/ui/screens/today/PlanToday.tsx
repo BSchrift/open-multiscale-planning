@@ -225,6 +225,8 @@ function PlanRow(props: { plan: PlanTodayModel; row: Row; onChoose(row: Row): vo
   const slot = plan.times.get(row.key);
   const asking = !!x.carried?.stale && !done.placed;
   const task = x.task;
+  // Only what's waiting can be given today with no time: the day's tasks already have it.
+  const offersAny = row.list === 'schedule' && !!task;
   // Placed by hand on another day, from the strip on phone, it says which.
   const on = done.placed && done.placed.slot.date !== plan.day ? `${dayName(done.placed.slot.date)}, ` : '';
   const meta = done.placed
@@ -245,7 +247,9 @@ function PlanRow(props: { plan: PlanTodayModel; row: Row; onChoose(row: Row): vo
         )}
         <div className="small quiet">{meta}</div>
       </div>
-      <div className="ptacts">
+      {/* Its time, Any time and Choose a time each keep a column of their own, so they line up down the list, and one lit
+          keeps its words and its place. */}
+      <div className={`ptacts${offersAny ? ' any' : ''}`}>
         {asking ? (
           <>
             <span className="small">Still want this?</span>
@@ -261,30 +265,28 @@ function PlanRow(props: { plan: PlanTodayModel; row: Row; onChoose(row: Row): vo
             {slot ? (
               <Button
                 size="compact"
-                className={`pttime${done.placed ? ' on' : ''}`}
+                className="pttime"
                 type="button"
                 aria-pressed={!!done.placed}
                 label={`Place ${x.title} at ${time}`}
                 disabled={plan.pending}
                 onClick={() => void (done.placed ? plan.takeBack(row, done.placed) : plan.place(row, slot))}
               >
-                <Icon name={done.placed ? 'done' : 'clock'} size={16} />
                 {time}
               </Button>
             ) : (
-              <span className="small quiet">No open time today</span>
+              <span className="small quiet ptnone">No open time today</span>
             )}
-            {row.list === 'schedule' && task && !done.placed && (
+            {offersAny && !done.placed && (
               <Button
                 size="compact"
-                className={`pttime${done.given ? ' on' : ''}`}
+                className="ptany"
                 type="button"
                 aria-pressed={!!done.given}
                 label={`${x.title}, any time today`}
                 disabled={plan.pending}
                 onClick={() => void (done.given ? plan.takeBackDay(row, done.given) : plan.give(row, task))}
               >
-                {done.given && <Icon name="done" size={16} />}
                 Any time
               </Button>
             )}

@@ -172,7 +172,7 @@ function usePlanToday(data: TodayData) {
     const made = await record.run((w) => applyPlanChange(w, placed.reverse));
     if (!made) return;
     set(row.key, { placed: undefined });
-    history?.push({ name: 'Remove', words: `Took back ${row.item.title}.`, subject: subject(row), ...made, after: () => set(row.key, { placed }) });
+    history?.push({ name: 'Remove from calendar', words: `Removed ${row.item.title} from the calendar.`, subject: subject(row), ...made, after: () => set(row.key, { placed }) });
   };
   // As giving a task a day on Week does: a deadline or a time range keeps to the new day.
   const give = async (row: Row, task: Task) => {
@@ -186,7 +186,7 @@ function usePlanToday(data: TodayData) {
     const made = await record.run((w) => applyPlanChange(w, given));
     if (!made) return;
     set(row.key, { given: undefined });
-    history?.push({ name: 'Move', words: `Took back ${row.item.title} for today.`, subject: subject(row), ...made, after: () => set(row.key, { given }) });
+    history?.push({ name: 'Move', words: `Removed ${row.item.title} from today.`, subject: subject(row), ...made, after: () => set(row.key, { given }) });
   };
   const undo = async () => {
     const outcome = await history?.undo({ showing: true });
@@ -195,7 +195,7 @@ function usePlanToday(data: TodayData) {
 
   const placedCount = rows.filter((r) => done[r.key]?.placed).length;
   const givenCount = rows.filter((r) => done[r.key]?.given).length;
-  const said = [placedCount ? `Placed ${placedCount}` : '', givenCount ? `${givenCount} any time` : ''].filter(Boolean).join(' · ');
+  const said = [placedCount ? `Placed ${placedCount}` : '', givenCount ? `Moved ${givenCount} to today` : ''].filter(Boolean).join(' · ');
   const offered: Offered[] = rows.flatMap((row) => {
     const slot = times.get(row.key);
     return slot && !done[row.key]?.placed ? [{ key: row.key, title: row.item.title, kind: row.item.kind, slot }] : [];
@@ -228,11 +228,18 @@ function PlanRow(props: { plan: PlanTodayModel; row: Row; onChoose(row: Row): vo
   // Only what's waiting can be given today with no time: the day's tasks already have it.
   const offersAny = row.list === 'schedule' && !!task;
   // Placed by hand on another day, from the strip on phone, it says which.
-  const on = done.placed && done.placed.slot.date !== plan.day ? `${dayName(done.placed.slot.date)}, ` : '';
+  const away = done.placed && done.placed.slot.date !== plan.day ? dayName(done.placed.slot.date) : null;
+  // Its state in words, as well as lit: placed, it says when; given today, it says so; with no time open, that.
   const meta = done.placed
-    ? `${on}${formatTimeOfDay(done.placed.slot.start)} to ${formatTimeOfDay(done.placed.slot.end)} · ${row.where}`
-    : `${row.where} · ${row.list === 'day' ? formatMinutes(x.left) : x.line}`;
+    ? `${away ? `${away}, ` : ''}${formatTimeOfDay(done.placed.slot.start)} to ${formatTimeOfDay(done.placed.slot.end)} · ${row.where}`
+    : done.given
+      ? `Any time today · ${row.where}`
+      : `${row.where} · ${row.list === 'day' ? formatMinutes(x.left) : x.line}${!slot && !asking ? ' · No open time today' : ''}`;
   const time = slot && formatTimeOfDay(slot.start);
+  // Every row's choices stay as they are while a tap saves, so nothing dims and focus stays on the one pressed.
+  const once = (fn: () => unknown) => () => {
+    if (!plan.pending) void fn();
+  };
   return (
     <li className={`ptrow ${KIND_CLASS[x.kind]}`} data-row={row.key}>
       <div className="ptname">
@@ -247,35 +254,32 @@ function PlanRow(props: { plan: PlanTodayModel; row: Row; onChoose(row: Row): vo
         )}
         <div className="small quiet">{meta}</div>
       </div>
-      {/* Its time, Any time and Choose a time each keep a column of their own, so they line up down the list, and one lit
-          keeps its words and its place. */}
-      <div className={`ptacts${offersAny ? ' any' : ''}`}>
+      {/* Its time, Any time and Choose a time each keep a column of their own in every row, so they line up down the
+          list, and one lit keeps its words and its place. Asked Still want this? on its line, Keep and Drop take the
+          first two. */}
+      <div className="ptacts">
         {asking ? (
           <>
-            <span className="small">Still want this?</span>
-            <Button size="compact" type="button" onClick={() => void plan.act.keep(x.carried!)}>
+            <Button size="compact" type="button" aria-label={`Keep ${x.title}`} onClick={once(() => plan.act.keep(x.carried!))}>
               Keep
             </Button>
-            <Button size="compact" type="button" onClick={() => void plan.act.drop(x.carried!, task)}>
+            <Button size="compact" type="button" aria-label={`Drop ${x.title}`} onClick={once(() => plan.act.drop(x.carried!, task))}>
               Drop
             </Button>
           </>
         ) : (
           <>
-            {slot ? (
+            {slot && (
               <Button
                 size="compact"
                 className="pttime"
                 type="button"
                 aria-pressed={!!done.placed}
-                label={`Place ${x.title} at ${time}`}
-                disabled={plan.pending}
-                onClick={() => void (done.placed ? plan.takeBack(row, done.placed) : plan.place(row, slot))}
+                aria-label={`${time}${away ? ` ${away}` : ''}: ${x.title}`}
+                onClick={once(() => (done.placed ? plan.takeBack(row, done.placed) : plan.place(row, slot)))}
               >
                 {time}
               </Button>
-            ) : (
-              <span className="small quiet ptnone">No open time today</span>
             )}
             {offersAny && !done.placed && (
               <Button
@@ -283,15 +287,14 @@ function PlanRow(props: { plan: PlanTodayModel; row: Row; onChoose(row: Row): vo
                 className="ptany"
                 type="button"
                 aria-pressed={!!done.given}
-                label={`${x.title}, any time today`}
-                disabled={plan.pending}
-                onClick={() => void (done.given ? plan.takeBackDay(row, done.given) : plan.give(row, task))}
+                aria-label={`Any time: ${x.title}`}
+                onClick={once(() => (done.given ? plan.takeBackDay(row, done.given) : plan.give(row, task)))}
               >
                 Any time
               </Button>
             )}
             {!done.placed && (
-              <Button size="compact" className="ptchoose" type="button" label={`Choose a time for ${x.title}`} disabled={plan.pending} onClick={() => props.onChoose(row)}>
+              <Button size="compact" className="ptchoose" type="button" aria-label={`Choose a time: ${x.title}`} onClick={once(() => props.onChoose(row))}>
                 Choose a time
               </Button>
             )}
@@ -316,13 +319,21 @@ function DayLine(props: { plan: PlanTodayModel }) {
   const at = (m: number) => `${(Math.min(Math.max(m, from), to) - from) / (to - from || 1) * 100}%`;
   const span = (s: Slot, cls: string, key: string) =>
     s.end > from && s.start < to ? <span key={key} className={`ptspan ${cls}`} style={{ left: at(s.start), right: `calc(100% - ${at(s.end)})` }} /> : null;
+  // Offers that touch are drawn as one, so the line holds one outline rather than a dash every quarter hour: in their
+  // kind's look, or a project's where kinds meet.
+  const runs: Offered[] = [];
+  for (const o of [...offered].sort((a, b) => a.slot.start - b.slot.start)) {
+    const last = runs.at(-1);
+    if (last && o.slot.start <= last.slot.end) runs[runs.length - 1] = { ...last, kind: last.kind === o.kind ? last.kind : 'project', slot: { ...last.slot, end: Math.max(last.slot.end, o.slot.end) } };
+    else runs.push(o);
+  }
   const hours = [from, Math.round((from + (to - from) / 3) / 60) * 60, Math.round((from + ((to - from) * 2) / 3) / 60) * 60, to];
   return (
     <div className="ptline" aria-hidden="true">
       <div className="pttrack">
         {ctx.busy.filter((s) => s.date === day).map((s, i) => span(s, blockClass('event', 'planned'), `e${i}`))}
         {ctx.placed.filter((s) => s.date === day && s.kind !== 'planning').map((s, i) => span(s, blockClass(s.kind === 'practice' ? 'practice' : s.kind === 'one_off' ? 'oneoff' : 'project', 'planned'), `b${i}`))}
-        {offered.map((o) => span(o.slot, blockClass(LOOK[o.kind], 'suggested'), o.key))}
+        {runs.map((o) => span(o.slot, blockClass(LOOK[o.kind], 'suggested'), o.key))}
       </div>
       <div className="pthours small quiet">
         {hours.map((h, i) => (
@@ -345,9 +356,11 @@ function Body(props: { plan: PlanTodayModel; checkIn: ReactNode; onClose(): void
     rows.length > 0 && (
       <section className="stack8" aria-label={name}>
         <h3 className="tdsh">
-          {name} <span className="quiet">{count(rows)}</span>
+          {/* What's still waiting: a row placed or given today stays, lit, but is no longer counted. */}
+          {name} <span className="quiet">{count(rows.filter((r) => !plan.done[r.key]?.placed && !plan.done[r.key]?.given))}</span>
         </h3>
-        <ul className="card ptlist">
+        {/* On desktop the panel is the card, and the rows' hairlines part them. */}
+        <ul className={layout === 'phone' ? 'card ptlist' : 'ptlist'}>
           {rows.map((row) => (
             <PlanRow key={row.key} plan={plan} row={row} onChoose={props.onChoose} />
           ))}
@@ -379,12 +392,12 @@ function Body(props: { plan: PlanTodayModel; checkIn: ReactNode; onClose(): void
       )}
       <div className="ptfoot" role="status">
         {plan.said && (
-          <div className="toast withaction">
+          <>
             <span>{plan.said}</span>
-            <button className="toastact" type="button" onClick={() => void plan.undo()}>
+            <Button variant="quiet" size="compact" type="button" onClick={() => void plan.undo()}>
               Undo
-            </button>
-          </div>
+            </Button>
+          </>
         )}
       </div>
     </>

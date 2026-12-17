@@ -395,40 +395,40 @@
 /* Plan today (PlanToday.tsx): a list of rows, each its name and line, then its time, Any time and Choose a time on a
    line of their own. The row's edge is its kind's, as a To schedule card's is. */
 [data-layout] .ptlist { list-style: none; margin: 0; padding: 0; }
-[data-layout] .ptrow { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-left: 3px solid var(--accent); container-type: inline-size; }
-[data-layout] .ptrow + .ptrow { border-top: 1px solid var(--hairline); }
-[data-layout] .ptrow.k-practice { border-left: 4px double var(--practice); }
-[data-layout] .ptrow.k-maint { border-left: 4px dotted var(--oneoff); }
+[data-layout] .ptrow { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-left: var(--edge) solid var(--project); container-type: inline-size; }
+[data-layout] .ptrow + .ptrow { border-top: var(--border-hairline) solid var(--hairline); }
+[data-layout] .ptrow.k-practice { border-left: var(--edge) double var(--practice); }
+[data-layout] .ptrow.k-maint { border-left: var(--edge) dotted var(--oneoff); }
 [data-layout] .ptname { min-width: 0; overflow-wrap: anywhere; }
-/* A row's choices are secondary buttons, as a Pick row's are (Overdue.tsx), sized as they are there on phone, in three
+/* A row's name keeps its line's height on phone; its tap target reaches 44pt around it, as on Week and Done. */
+[data-layout='phone'] .ptname .taskname.rowname { position: relative; min-height: 0; }
+[data-layout='phone'] .ptname .taskname.rowname::before { content: ''; position: absolute; left: 0; right: 0; top: min(0px, calc((100% - var(--tap)) / 2)); bottom: min(0px, calc((100% - var(--tap)) / 2)); }
+/* A row's choices are secondary buttons, as a Pick row's are (Overdue.tsx), sized on phone as they are there, in three
    columns the same in every row: its time, Any time, then Choose a time at the edge, half as wide again for its words.
-   A row with no Any time keeps its two at the edge, and a placed one keeps its time where it was. Lit, a choice takes Chip's chosen look, the accent's
-   tint, edge and text, and keeps its size: a tick beside Any time doesn't fit three to a line on phone. Where three
-   don't fit, as at the larger text sizes, every row has them one under another. */
+   A row without one leaves its column empty, so each lines up down the list; Keep and Drop take the first two. Lit, a
+   choice takes Chip's chosen look, the accent's tint, edge and text, with its edge drawn twice as thick inside, and
+   keeps its size. Where three don't fit, as at the larger text sizes, every row has them one under another. */
 [data-layout] .ptacts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr); gap: var(--space-2); }
-[data-layout] .ptacts > * { grid-row: 1; }
-[data-layout] .ptacts > span { align-self: center; }
-[data-layout] .ptacts > .btn.sm { padding-inline: var(--space-2); }
-[data-layout='phone'] .ptacts > .btn.sm { font-size: var(--fs-meta); }
-[data-layout] .ptacts > :is(.pttime, .ptnone) { grid-column: 2; }
-[data-layout] .ptacts.any > :is(.pttime, .ptnone) { grid-column: 1; }
+[data-layout] .ptacts > * { grid-row: 1; text-wrap: balance; }
+[data-layout='phone'] .ptacts > .btn.sm { padding-inline: var(--space-2); font-size: var(--fs-meta); }
+[data-layout] .ptacts > .pttime { grid-column: 1; }
 [data-layout] .ptacts > .ptany { grid-column: 2; }
 [data-layout] .ptacts > .ptchoose { grid-column: 3; }
-[data-layout] .ptacts > .btn[aria-pressed='true'] { border-color: var(--accent-text); background: var(--accent-tint); color: var(--accent-text); }
-/* Three need 17.7em of a phone row's text and 19.4em of a desktop row's. A column, the grid's places don't apply. */
+[data-layout] .ptacts > .btn[aria-pressed='true'] { border-color: var(--accent-text); background: var(--accent-tint); color: var(--accent-text); box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text); }
+[data-layout='desktop'] .ptacts > .btn[aria-pressed='true']:hover { box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text), inset 0 0 0 100px var(--wash); }
+[data-layout] .ptacts > .btn[aria-pressed='true']:active { box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text), inset 0 0 0 100px var(--pressed); }
+/* Three need 17.7em of a phone row's text and 21em of a desktop row's, so on a 375pt phone they stack at every text
+   size. A column, the grid's places don't apply. */
 @container (max-width: 18.5em) {
   [data-layout='phone'] .ptacts { display: flex; flex-direction: column; }
-  [data-layout='phone'] .ptacts > span { align-self: auto; }
 }
-@container (max-width: 20em) {
+@container (max-width: 21.5em) {
   [data-layout='desktop'] .ptacts { display: flex; flex-direction: column; }
-  [data-layout='desktop'] .ptacts > span { align-self: auto; }
 }
 [data-layout] .ptfig { margin: 0; }
 [data-layout] .ptweek { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--tap); }
-/* The one line that counts what was done, at the sheet's foot, so it never covers a row. */
-[data-layout] .ptfoot { position: sticky; bottom: 0; }
-[data-layout] .ptfoot .toast { position: static; transform: none; max-width: none; }
+/* The one line that counts what was done, after the lists, its Undo beside it. */
+[data-layout] .ptfoot { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-3); }
 /* The phone's day line: the day's open hours, with its blocks and events solid and what's offered dashed. */
 [data-layout] .ptline { display: grid; gap: var(--space-1); }
 [data-layout] .pttrack { position: relative; height: 28px; border-radius: var(--radius-block); background: var(--hairline); }
@@ -437,8 +437,9 @@
 /* Desktop: Today's header holds Plan today at its end, and the panel stays in view beside the day. */
 [data-layout='desktop'] .tdhead { align-items: flex-end; }
 [data-layout='desktop'] .ptpanel { max-height: calc(100vh - 2 * var(--space-6)); overflow-y: auto; }
-/* Wide enough for a row's three choices on one line, the day beside it giving way. */
-[data-layout='desktop'] .wrap.today.dlgrid:has(> .ptpanel) { grid-template-columns: minmax(0, 760px) minmax(376px, 1fr); }
+/* Wide enough for a row's three choices on one line, the day beside it giving way, but in a narrow window no wider
+   than two fifths of it, nor narrower than the column it takes the place of. */
+[data-layout='desktop'] .wrap.today.dlgrid:has(> .ptpanel) { grid-template-columns: minmax(0, 760px) minmax(max(280px, min(396px, 40%)), 1fr); }
 /* Desktop's day while a row is placed by hand is the drag day Week and the Schedule step draw on phone (DragDay.tsx),
    drawn as phone.css draws it there: blocks across the day, the one being placed in the placing colour with its grip
    and bottom edge, and closed and gone-by time washed. */

@@ -88,10 +88,13 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(page.getByRole('button', { name: 'Undo: Added goal Keep fit.' })).toBeVisible();
   await next('Goals look right');
 
-  // Practices: each a summary, whose Edit opens its fields in place until Save or Cancel.
+  // Practices: each a summary, whose Edit opens its fields in place until Save or Cancel. Read in the flow: the Plan
+  // page stays in the page, hidden under it, and its practice row reads the same until its week's time has loaded,
+  // which the flow opening can cut off.
+  const flow = page.locator('.flowpane');
   await expect(page.getByRole('heading', { name: 'Step 2 of 5, Practices. Your practices' })).toBeFocused();
   await expect(steps.getByRole('button', { name: /Goals, done$/ })).toBeVisible();
-  await expect(page.getByText('15m every day, around 7:30am', { exact: true })).toBeVisible();
+  await expect(flow.getByText('15m every day, around 7:30am', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Edit Read about baking' }).click();
   const editor = page.getByRole('group', { name: /^Edit Read about/ });
   await editor.getByLabel('Name', { exact: true }).fill('Read about bread');
@@ -99,7 +102,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await target.fill('20');
   await expect(target).toHaveAttribute('aria-valuetext', '20 minutes');
   await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('20m every day, around 7:30am', { exact: true })).toBeVisible();
+  await expect(flow.getByText('20m every day, around 7:30am', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit Read about bread' })).toBeFocused();
   await next('Practices look right');
 

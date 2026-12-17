@@ -15,10 +15,7 @@ extension XCUIApplication {
 
     /// tapWeb(_:until:) for a label that goes on with a count, such as the Inbox tab's.
     func tapWeb(startingWith prefix: String, until effect: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        tapWeb(startingWith: prefix, file: file, line: line)
-        let button = webButton(startingWith: prefix)
-        if !effect.waitForExistence(timeout: 5), button.exists, button.isHittable { button.tap() }
-        MultiscaleUITests.exists(effect, file: file, line: line)
+        tap(webButton(startingWith: prefix), until: effect, file: file, line: line)
     }
 
     /// Captures to the Inbox from the + button. Capture closes once the item is saved.

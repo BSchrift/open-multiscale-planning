@@ -177,15 +177,19 @@ async function seed(
   return 'seeded';
 }
 
+/** Each button's check by its label, for the ones a launch asks the page to run as it opens. */
+const checks = new Map<string, () => Promise<string>>();
+const runCheck = (label: string, run: () => Promise<string>) => run().then(log, (err: unknown) => log(`${label} failed: ${String(err)}`));
 const button = (label: string, run: () => Promise<string>) => {
   const element = document.createElement('button');
   element.textContent = label;
   // Noted at once, so a test can tell a tap the page never heard, which it taps again, from a check still running.
   element.onclick = () => {
     log(`tapped:${label}`);
-    void run().then(log, (err: unknown) => log(`${label} failed: ${String(err)}`));
+    void runCheck(label, run);
   };
   document.getElementById('buttons')!.append(element);
+  checks.set(label, run);
 };
 
 /** The environment the app copy was built for, so Erase clears the database the app itself opens. */
@@ -726,3 +730,10 @@ button('Search', async () => {
 log('ready');
 // On the app's console too, where scripts/test-ios.sh waits for it as it warms up a new Simulator.
 console.info('native-checks ready');
+// The checks a UI test's launch names (MULTISCALE_CHECKS_RUN, which the debug build hands the page), run in order, each
+// once the one before has logged, as if tapped: a test's setup, such as Erase and a seed, then needs no tap.
+for (const label of (window as { multiscaleChecksRun?: string[] }).multiscaleChecksRun ?? []) {
+  const run = checks.get(label);
+  if (!run) log(`${label} failed: no such check`);
+  else await runCheck(label, run);
+}

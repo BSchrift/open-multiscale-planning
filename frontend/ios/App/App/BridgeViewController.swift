@@ -52,6 +52,15 @@ class BridgeViewController: CAPBridgeViewController {
         // link opened its screen: a tab's KPI starts only from a tap on it, so a link never ends one.
         let screens = "new MutationObserver(() => webkit.messageHandlers.measured.postMessage('screen.' + document.documentElement.dataset.screen)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-screen'] });"
         content?.addUserScript(WKUserScript(source: screens, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // And each pointerdown and click the page gets, as witness.pointerdown and witness.click, so a test whose tap
+        // brought nothing can tell whether the page heard it, as WitnessWindow tells whether the app did.
+        let witness = "for (const type of ['pointerdown', 'click']) addEventListener(type, () => webkit.messageHandlers.measured.postMessage('witness.' + type), { capture: true, passive: true });"
+        content?.addUserScript(WKUserScript(source: witness, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // The test page runs the checks a launch names as it opens (capacitor-checks.ts), so a test's setup needs no tap.
+        if let names = ProcessInfo.processInfo.environment["MULTISCALE_CHECKS_RUN"]?.components(separatedBy: "\n"),
+           let json = try? JSONSerialization.data(withJSONObject: names), let list = String(data: json, encoding: .utf8) {
+            content?.addUserScript(WKUserScript(source: "window.multiscaleChecksRun = \(list);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         // XCUITest runs a seeded app on a clock of its choosing, which the Simulator's can't be: the page's Date runs
         // this far ahead of the real one, and on from there.
         if let shift = ProcessInfo.processInfo.environment["MULTISCALE_CLOCK_SHIFT_MS"].flatMap(Int.init) {
@@ -611,8 +620,30 @@ class AppearancePlugin: CAPPlugin, CAPBridgedPlugin {
 private final class MeasureRelay: NSObject, WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let name = message.body as? String else { return }
-        let note = CFNotificationName("io.github.bschrift.multiscale.measured.\(name)" as CFString)
-        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), note, nil, nil, true)
+        postMeasured(name)
+    }
+}
+
+private func postMeasured(_ name: String) {
+    let note = CFNotificationName("io.github.bschrift.multiscale.measured.\(name)" as CFString)
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), note, nil, nil, true)
+}
+
+/// The debug build's window. It tells XCUITest of each touch that reaches the app, as witness.touch, or as
+/// witness.touch-while-scrolling when a scroll view under it is still being dragged or slowing down, so a test whose tap
+/// brought nothing can tell whether the tap reached the app at all (TapWitness in the UI tests).
+final class WitnessWindow: UIWindow {
+    override func sendEvent(_ event: UIEvent) {
+        for touch in event.allTouches ?? [] where touch.phase == .began {
+            var view = touch.view
+            var scrolling = false
+            while let under = view {
+                if let scroll = under as? UIScrollView, scroll.isDragging || scroll.isDecelerating { scrolling = true }
+                view = under.superview
+            }
+            postMeasured(scrolling ? "witness.touch-while-scrolling" : "witness.touch")
+        }
+        super.sendEvent(event)
     }
 }
 #endif

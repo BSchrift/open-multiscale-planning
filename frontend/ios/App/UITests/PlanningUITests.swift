@@ -9,7 +9,8 @@ final class PlanningUITests: ShellTestCase {
     override class var withTheExtensions: Bool { false }
 
     func testPlanningNextWeekSortsTheInboxIntoThePlanMovesATaskToAnotherDayAndTakesOneOutWithUndo() {
-        let app = openPlanningNextWeek()
+        // Its toasts stay until a tap, so Schedule's Undo is tapped however long the Simulator takes to find it.
+        let app = openPlanningNextWeek(toastsStay: true)
 
         // Inbox: the item goes to a project and, with the switch, into the plan being made. Where it goes opens a sheet
         // of places, and a tap on one picks it, with its next milestone.
@@ -21,8 +22,11 @@ final class PlanningUITests: ShellTestCase {
         app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
         app.tapWeb(anyStartingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Change milestone"))
         // The only item, so Process closes itself once it's added, and planning moves on to Pick tasks, the Inbox's tab
-        // saying there's nothing left in it to decide.
+        // saying there's nothing left in it to decide. The check over the page stays too, until a tap puts it away, and
+        // the item's toast waits for it, then goes with the next tap.
         app.tapWeb("Add to Bake a sourdough loaf and the plan", until: app.labeled("Inbox, nothing to decide"))
+        let processed = app.page.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' processed'")).firstMatch
+        app.tap(processed, until: app.labeled(startingWith: "Added Buy rye flour to "))
 
         // Straight to Schedule by its step, whose tab goes on with what's left to place. The practice's Monday session is
         // at its set time, so it's placed already, in a group of its own; the item from the Inbox joins the two picks.
@@ -30,8 +34,8 @@ final class PlanningUITests: ShellTestCase {
         app.tap(step("Schedule", in: app), until: summary(3))
 
         // All tasks has the item sorted from the Inbox, and takes a task out of this week only after a check, with Undo.
-        // The step says it above its dock, for five seconds whatever the launch asks, so Undo follows its text at once;
-        // the count shows the task back. A row and the remove button each open something, so iOS can type them as pop-up
+        // The step says it above its dock, where it stays until a tap, as this test's toasts do; the count shows the task
+        // back. A row and the remove button each open something, so iOS can type them as pop-up
         // buttons: matched by their labels alone.
         let removeShape = app.labeled("Remove Shape the loaf from this week")
         app.tap(summary(3), until: removeShape)
@@ -69,10 +73,10 @@ final class PlanningUITests: ShellTestCase {
         // A session at its set time isn't in the list, so it's chosen by its block, on Monday, which Compare days shows.
         // Chosen, it's the block being changed, with its time in the dock. On this phone the day shows only while nothing
         // is being placed, between the sticky week and the dock, so the block is chosen once the picks are placed and the
-        // step's word on them, over the day for five seconds, has gone.
-        gone(app.labeled("Placed 2 blocks"))
+        // step's word on them, over the day until a tap, has gone: the tap on Monday puts it away.
         let monday = dayName(nextMonday())
         app.tap(compareDay(monday, in: app), until: app.labeled(monday))
+        gone(app.labeled("Placed 2 blocks"))
         let session = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Morning stretch.'")).firstMatch
         scrollIntoTheDay(session, above: placed, in: app)
         app.tap(session, until: app.labeled("\(monday), 7am to 7:30am (30m)"))

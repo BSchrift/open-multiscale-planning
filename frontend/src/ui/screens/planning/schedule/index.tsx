@@ -43,7 +43,7 @@ import { DAY_NAMES } from '../../../components/editors/PracticeSchedule';
 import type { KeepChoice } from '../../../components/editors/PracticeSchedule';
 import { Popover } from '../../../components/Popover';
 import { Sheet } from '../../../components/Sheet';
-import { useToast } from '../../../components/Toast';
+import { onTaps, useToast } from '../../../components/Toast';
 import type { Say, ToastStep } from '../../../components/Toast';
 import { TaskName, useOpenTask } from '../../../components/task/TaskName';
 import { useFocusLanding } from '../../../components/useFocusLanding';
@@ -129,6 +129,13 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const [flash, setFlash] = useState<{ text: string; undo?: () => unknown } | null>(null);
   useEffect(() => {
     if (!flash) return;
+    // In the iPhone tests that ask, it stays until a tap elsewhere, as the app's toast does there (Toast.tsx): on CI's
+    // Simulator, finding and tapping its Undo has taken longer than its five seconds.
+    if (window.multiscaleToastsStay) {
+      return onTaps((target) => {
+        if (!target.closest?.('.pktoast')) setFlash(null);
+      });
+    }
     const timer = setTimeout(() => setFlash(null), flash.undo ? 5000 : 3500);
     return () => clearTimeout(timer);
   }, [flash]);

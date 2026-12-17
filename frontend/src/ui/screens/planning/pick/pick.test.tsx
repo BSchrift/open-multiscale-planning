@@ -810,11 +810,13 @@ describe('Pick tasks on phone', () => {
     const day = open.getAttribute('aria-label')!.replace('Open the day: ', '');
     await userEvent.click(open);
     expect(await screen.findByRole('heading', { name: day })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Schedule' })).toHaveAttribute('aria-current', 'step');
+    // The step's name says when it has nothing to decide, as here, where nothing is picked yet.
+    expect(screen.getByRole('button', { name: /^Schedule\b/ })).toHaveAttribute('aria-current', 'step');
     // Looking adds nothing.
     expect(await minutesOf(t, 't2')).toBeNull();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Previous step' }));
+    // Back by the Pick tab, since the phone's steps are tabs.
+    await userEvent.click(screen.getByRole('button', { name: 'Pick' }));
     const back = await screen.findByRole('dialog', { name: 'Add suggested' });
     expect(within(back).getByRole('checkbox', { name: 'Bake a test loaf' })).not.toBeChecked();
     expect(within(back).getByRole('checkbox', { name: 'Write chapter one' })).toBeChecked();
@@ -838,6 +840,30 @@ describe('Pick tasks on phone', () => {
     // The phone's day runs from 6am at 48px an hour.
     const start = Array.from({ length: 17 * 4 }, (_, i) => DRAWN_DAY.from + i * 15).find((m) => formatTimeOfDay(m) === at)!;
     expect(block).toHaveStyle({ top: `${((start - DRAWN_DAY.from) * 48) / 60}px` });
+  });
+
+  it("Open the day sets the dashed time beside Schedule's own suggested time when they fall together, so neither's words cover the other's", async () => {
+    await openPlanning({
+      step: 1,
+      layout: 'phone',
+      seed: async (w) => {
+        await seedWeek(w);
+        await w.create('task', { kind: 'project', project_id: 'report', milestone_id: 'm2', title: 'Outline chapter two', estimate_min: 30 }, 't3');
+      },
+    });
+    // Schedule's task is the one picked; Add suggested's loaf falls at one of the times Schedule suggests for it.
+    await userEvent.click(await screen.findByRole('button', { name: /^Add .* to this week: Outline chapter two$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Add suggested/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Add suggested' });
+    await userEvent.click(within(sheet).getByRole('button', { name: /^Time for Bake a test loaf: / }));
+    await userEvent.click(within(sheet).getByRole('button', { name: /^Open the day: / }));
+    const block = await screen.findByRole('img', { name: /^Bake a test loaf, suggested, / });
+    const ghost = screen.getAllByRole('button', { name: /^Suggested .*: use this time$/ }).find((g) => g.style.top === block.style.top);
+    expect(ghost, "Schedule's suggested time at the same time").toBeDefined();
+    // Side by side, as blocks at the same time are: the same width, Schedule's first.
+    expect(ghost!.style.width).not.toBe('');
+    expect(block.style.width).toBe(ghost!.style.width);
+    expect(block.style.left).not.toBe(ghost!.style.left);
   });
 
   it('More holds Change aims and Select', async () => {

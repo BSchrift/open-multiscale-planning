@@ -14,6 +14,7 @@ import type { ScreenProps } from '../../app/registry';
 import { blockAhead, coveredWeek, stretchRow, weekGate, weekRow } from '../../../core/planning';
 import { DRAWN_DAY, GRID, isOpen } from '../../../core/slots';
 import { notesForDay } from '../../../core/queries';
+import { useDrawnMark } from '../../app/drawn';
 import { PaneShown, useNav } from '../../app/nav';
 import { useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { Menu } from '../../components/Menu';
@@ -85,7 +86,7 @@ export function firstControl(from: Element | null): HTMLElement | null {
   return null;
 }
 
-export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplanned: boolean; pick: string | null; putAway: PutAway }) {
+export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplanned: boolean; putAway: PutAway }) {
   const { data, unplanned } = props;
   const { clock, sync } = useApp();
   const nav = useNav();
@@ -95,6 +96,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const { prompt, missed } = usePrompts(data, props.putAway, { onItself: true });
   const { call } = useCalendarCall();
   const [panel, setPanel] = useState<{ kind: 'shift' | 'start' | 'shiftDays' } | { kind: 'waiting' | 'plan'; day: LocalDate; add(): void; place: HostWeek['place'] } | null>(null);
+  // Opened from Plan for what this week missed, To schedule opens first, once.
+  const [toSchedule, setToSchedule] = useState(props.screen.params.open === 'to-schedule');
   const [startUntil, setStartUntil] = useState<string | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
   // At the accessibility text sizes the day is a list, where a row grows with its words and a calendar's fixed hours
@@ -228,13 +231,16 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
     return evening && !chosen && !openLeft ? addDays(data.date, 1) : undefined;
   });
   const weekProps = useWeekScreen(props.screen, 'today', start);
+  // Drawn once the week's read is in, which the strip and the day wait for, after Today's own data.
+  useDrawnMark('today', !!weekProps, data);
 
   // The page scrolled so where the day opens is at the top of the day under the strip, folded into its slim bar, the
   // morning above, and held there as the page fills in (place.ts). Late in the day the page ends short of that, with the
   // evening in view. With a conflict to settle, or in the evening what got done, the page is at its top instead, since
-  // they're above the strip. Once today is drawn, after any day kept its time of day (DayPager), and only then, never as
-  // data comes in. Given up if another day of this week is showing, as the evening's tomorrow is; another week may be on
-  // its way to today, or today's data on its way at midnight.
+  // they're above the strip. The week's card to plan lands just under the slim bar instead, the day below it. Once today
+  // is drawn, after any day kept its time of day (DayPager), and only then, never as data comes in. Given up if another
+  // day of this week is showing, as the evening's tomorrow is; another week may be on its way to today, or today's data
+  // on its way at midnight.
   const landed = useRef(start === undefined ? -1 : 0);
   useLayoutEffect(() => {
     if (landed.current === landing) return;
@@ -253,6 +259,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
     const tapped = focusAfter.current;
     focusAfter.current = false;
     if (shift || evening) return place.top();
+    if (shownCard?.state === 'card') return place.landOn('.plancard');
     place.land();
     if (!tapped) return;
     (shownDay?.querySelector<HTMLElement>(`[data-block="${selected}"]`) ?? document.querySelector<HTMLElement>('.tdphone .sfslim'))?.focus({ preventScroll: true });
@@ -376,8 +383,12 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               day={w.day}
               missed={missed}
               connect={connect}
+              opening={toSchedule}
               // On today, what's waiting opens Plan today; on another day, or only to connect, the week's To schedule.
-              onWaiting={(waiting) => setPanel({ kind: waiting && w.day === data.date ? 'plan' : 'waiting', day: w.day, add: w.add, place: w.place })}
+              onWaiting={(waiting) => {
+                setToSchedule(false);
+                setPanel({ kind: waiting && w.day === data.date ? 'plan' : 'waiting', day: w.day, add: w.add, place: w.place });
+              }}
               // This week, once it's planned or put aside: as in Week's header on desktop.
               {...(w.offset === 0 && !planThis ? { onShift: () => setPanel({ kind: 'shiftDays' }) } : {})}
             />
@@ -444,7 +455,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                   </div>
                   <Button variant="icon" icon="close" label="Close" type="button" onClick={() => setPanel(null)} />
                 </div>
-                <NextUp data={data} pick={props.pick} onStarted={() => setPanel(null)} />
+                <NextUp data={data} onStarted={() => setPanel(null)} />
                 <p className="small quiet">Start puts it on the calendar from now, with Undo.</p>
               </Sheet>
             )}
@@ -488,6 +499,8 @@ function TodayFoot(props: {
   day: LocalDate;
   missed: { title: string; count: number } | null;
   connect: boolean;
+  /** Opens the week's To schedule as soon as it's drawn. */
+  opening: boolean;
   /** Told whether anything waits for a time or a check-in, or it's only Connect Google Calendar. */
   onWaiting(waiting: boolean): void;
   onShift?(): void;
@@ -495,6 +508,10 @@ function TodayFoot(props: {
   const { data, missed } = props;
   const { clock } = useApp();
   const lane = useToSchedule(props.day);
+  const { opening, onWaiting } = props;
+  useEffect(() => {
+    if (opening) onWaiting(false);
+  }, [opening, onWaiting]);
   // The week's, as Plan's This week counts it, Needs a new time included.
   const waiting = lane?.model.toSchedule.count ?? data.queue.length;
   const count = waiting ? `${waiting} to schedule` : '';

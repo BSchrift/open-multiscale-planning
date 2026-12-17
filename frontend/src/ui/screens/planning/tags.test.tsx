@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { getRecord, setWeekPick, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { TagFilter } from '../../../core/tags';
-import { filtered, pills, slotButton } from '../tags-testing';
+import { filtered, findSlotButton, pills, slotButton } from '../tags-testing';
 import { openPlanning, seedWeek } from './testing';
 
 afterEach(() => {
@@ -42,7 +42,7 @@ describe.each(['desktop', 'phone'] as const)('the Inbox step, on %s', (layout) =
     const heading = await screen.findByRole('heading', { name: 'Inbox', level: 2 });
     const row = (title: string) => screen.getByText(title).closest<HTMLElement>('[data-id]')!;
     expect(pills(row('Book the car service'))).toEqual(['#errands', '#calls']);
-    const slot = slotButton().closest('.tagslot')!;
+    const slot = (await findSlotButton()).closest('.tagslot')!;
     expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : heading.nextElementSibling === slot).toBe(true);
     expect(screen.getByRole('button', { name: 'Process 3 items' })).toBeInTheDocument();
 
@@ -73,7 +73,7 @@ describe.each(['desktop', 'phone'] as const)('Pick tasks, on %s', (layout) => {
     expect(within(pickRow('Bake a test loaf')).getByText('tags: kitchen, weekend')).toHaveClass('sr');
     expect(pills(pickRow('Collect the sources'))).toEqual([]);
     const heading = screen.getByRole('heading', { name: /^Pick tasks/, level: 2 });
-    const slot = slotButton().closest('.tagslot')!;
+    const slot = (await findSlotButton()).closest('.tagslot')!;
     expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : heading.closest('.pkhead')!.nextElementSibling === slot).toBe(true);
     // The week's shape: its time, its kinds and each project's aim.
     const shapeOf = () => [...screen.getByRole('region', { name: 'Planned' }).querySelectorAll('.between, .legend, .wsrows')].map((n) => n.textContent).join(' | ');

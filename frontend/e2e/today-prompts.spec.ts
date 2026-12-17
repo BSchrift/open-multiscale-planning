@@ -313,8 +313,10 @@ test('a finished block put off with Answer later waits under Review, and Not don
   await prompt.getByRole('button', { name: 'Answer later' }).click();
   await expect(prompt).toHaveCount(0);
 
-  // Put off, it keeps a way back.
-  await page.getByRole('status').filter({ hasText: 'Check in on 1 missed block' }).getByRole('button', { name: 'Review' }).click();
+  // Put off, it keeps a way back, in To schedule.
+  const toSchedule = page.getByRole('region', { name: 'To schedule' });
+  await expect(toSchedule.getByText('Check in on 1 missed block')).toBeVisible();
+  await toSchedule.getByRole('button', { name: 'Review' }).click();
   await prompt.getByRole('button', { name: 'Not done', exact: true }).click();
   await expect(prompt).toHaveCount(0);
   await expect(page.getByText('Added to To schedule.')).toBeVisible();

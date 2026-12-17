@@ -50,6 +50,28 @@ describe('the planning frame', () => {
     expect(close).toHaveBeenCalled();
   });
 
+  it('marks planning:drawn once it has drawn, each time it opens, for XCUITest to wait on', async () => {
+    const mark = performance.mark.bind(performance);
+    const drawnAtMark: boolean[] = [];
+    const spy = vi.spyOn(performance, 'mark').mockImplementation((name, options) => {
+      if (name === 'planning:drawn') drawnAtMark.push(!!screen.queryByRole('button', { name: 'Save and exit' }));
+      return mark(name, options);
+    });
+    try {
+      for (const week of ['2026-11-09', '2026-11-16']) {
+        await openPlanning({ params: { week } });
+        await waitFor(() => expect(drawnAtMark).toHaveLength(week === '2026-11-09' ? 1 : 2));
+        cleanup();
+      }
+      expect(drawnAtMark).toEqual([true, true]);
+      // Cleared before each, so a session that plans often holds one.
+      expect(performance.getEntriesByName('planning:drawn', 'mark')).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+      performance.clearMarks('planning:drawn');
+    }
+  });
+
   it('takes focus on opening, and keeps it on the current step when a step’s own button moves on', async () => {
     await openPlanning({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1') });
     const steps = await screen.findByRole('navigation', { name: 'Planning steps' });

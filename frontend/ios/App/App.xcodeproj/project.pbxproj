@@ -46,6 +46,16 @@
 		A1B2C3D4E5F600000000071E /* SignedInUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600000000071D /* SignedInUITests.swift */; };
 		A1B2C3D4E5F6000000000720 /* HistoryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600000000071F /* HistoryUITests.swift */; };
 		A1B2C3D4E5F6000000000722 /* PerfUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000721 /* PerfUITests.swift */; };
+		A1B2C3D4E5F6000000000321 /* FeatureHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000301 /* FeatureHelpers.swift */; };
+		A1B2C3D4E5F6000000000322 /* InboxUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000302 /* InboxUITests.swift */; };
+		A1B2C3D4E5F6000000000323 /* TodayBlocksUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000303 /* TodayBlocksUITests.swift */; };
+		A1B2C3D4E5F6000000000324 /* WeekUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000304 /* WeekUITests.swift */; };
+		A1B2C3D4E5F6000000000325 /* PlanningUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000305 /* PlanningUITests.swift */; };
+		A1B2C3D4E5F6000000000326 /* GoalsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000306 /* GoalsUITests.swift */; };
+		A1B2C3D4E5F6000000000327 /* TaskUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000307 /* TaskUITests.swift */; };
+		A1B2C3D4E5F6000000000328 /* SettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000308 /* SettingsUITests.swift */; };
+		A1B2C3D4E5F6000000000329 /* RemindersUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000309 /* RemindersUITests.swift */; };
+		A1B2C3D4E5F600000000032A /* ReviewUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600000000030A /* ReviewUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -116,6 +126,16 @@
 		A1B2C3D4E5F600000000071D /* SignedInUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignedInUITests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F600000000071F /* HistoryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryUITests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000721 /* PerfUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerfUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000301 /* FeatureHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureHelpers.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000302 /* InboxUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000303 /* TodayBlocksUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayBlocksUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000304 /* WeekUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000305 /* PlanningUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanningUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000306 /* GoalsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalsUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000307 /* TaskUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000308 /* SettingsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000309 /* RemindersUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemindersUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F600000000030A /* ReviewUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewUITests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -227,6 +247,16 @@
 				A1B2C3D4E5F600000000071B /* NativeUITests.swift */,
 				A1B2C3D4E5F60000000003F1 /* OfflineUITests.swift */,
 				A1B2C3D4E5F6000000000721 /* PerfUITests.swift */,
+				A1B2C3D4E5F6000000000301 /* FeatureHelpers.swift */,
+				A1B2C3D4E5F6000000000302 /* InboxUITests.swift */,
+				A1B2C3D4E5F6000000000303 /* TodayBlocksUITests.swift */,
+				A1B2C3D4E5F6000000000304 /* WeekUITests.swift */,
+				A1B2C3D4E5F6000000000305 /* PlanningUITests.swift */,
+				A1B2C3D4E5F6000000000306 /* GoalsUITests.swift */,
+				A1B2C3D4E5F6000000000307 /* TaskUITests.swift */,
+				A1B2C3D4E5F6000000000308 /* SettingsUITests.swift */,
+				A1B2C3D4E5F6000000000309 /* RemindersUITests.swift */,
+				A1B2C3D4E5F600000000030A /* ReviewUITests.swift */,
 				A1B2C3D4E5F6000000000711 /* SeedTimeTests.swift */,
 				A1B2C3D4E5F6000000000713 /* ShellUITests.swift */,
 				A1B2C3D4E5F600000000071D /* SignedInUITests.swift */,
@@ -442,6 +472,16 @@
 				A1B2C3D4E5F600000000071C /* NativeUITests.swift in Sources */,
 				A1B2C3D4E5F60000000003F2 /* OfflineUITests.swift in Sources */,
 				A1B2C3D4E5F6000000000722 /* PerfUITests.swift in Sources */,
+				A1B2C3D4E5F6000000000321 /* FeatureHelpers.swift in Sources */,
+				A1B2C3D4E5F6000000000322 /* InboxUITests.swift in Sources */,
+				A1B2C3D4E5F6000000000323 /* TodayBlocksUITests.swift in Sources */,
+				A1B2C3D4E5F6000000000324 /* WeekUITests.swift in Sources */,
+				A1B2C3D4E5F6000000000325 /* PlanningUITests.swift in Sources */,
+				A1B2C3D4E5F6000000000326 /* GoalsUITests.swift in Sources */,
+				A1B2C3D4E5F6000000000327 /* TaskUITests.swift in Sources */,
+				A1B2C3D4E5F6000000000328 /* SettingsUITests.swift in Sources */,
+				A1B2C3D4E5F6000000000329 /* RemindersUITests.swift in Sources */,
+				A1B2C3D4E5F600000000032A /* ReviewUITests.swift in Sources */,
 				A1B2C3D4E5F6000000000712 /* SeedTimeTests.swift in Sources */,
 				A1B2C3D4E5F6000000000714 /* ShellUITests.swift in Sources */,
 				A1B2C3D4E5F600000000071E /* SignedInUITests.swift in Sources */,

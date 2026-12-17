@@ -264,16 +264,15 @@ describe('the end-of-block prompt', () => {
     act(() => requestPrompt(null));
   });
 
+  const earlier = async (w: Writer) => {
+    await task(w, 't1', 'Write the report');
+    await block(w, 'b1', 't1', '12:00', '13:00', { start: at('12:00', '2026-10-30'), end: at('13:00', '2026-10-30') });
+    await task(w, 't2', 'Paint the fence');
+    await block(w, 'b2', 't2', '12:00', '13:00', { start: at('14:00', '2026-10-30'), end: at('15:00', '2026-10-30') });
+  };
+
   it('on phone, missed blocks from earlier days wait behind the waiting row, not a sheet of their own', async () => {
-    await open(
-      async (w) => {
-        await task(w, 't1', 'Write the report');
-        await block(w, 'b1', 't1', '12:00', '13:00', { start: at('12:00', '2026-10-30'), end: at('13:00', '2026-10-30') });
-        await task(w, 't2', 'Paint the fence');
-        await block(w, 'b2', 't2', '12:00', '13:00', { start: at('14:00', '2026-10-30'), end: at('15:00', '2026-10-30') });
-      },
-      { layout: 'phone' },
-    );
+    await open(earlier, { layout: 'phone' });
     await userEvent.click(await screen.findByRole('button', { name: '2 missed blocks to check in on' }));
     expect(screen.queryByRole('dialog', { name: /missed/i })).toBeNull();
     // On today, the row opens Plan today, which starts with them.
@@ -281,6 +280,24 @@ describe('the end-of-block prompt', () => {
     expect(await within(sheet).findByText('Check in on 2 missed blocks')).toBeVisible();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Review' }));
     expect(await dialog('2 missed blocks')).toBeVisible();
+  });
+
+  it('on desktop, missed blocks put off wait in the To schedule card, not an alert of their own', async () => {
+    await open(earlier);
+    await userEvent.click(within(await dialog('2 missed blocks')).getByRole('button', { name: 'Later' }));
+    const card = await screen.findByRole('region', { name: 'To schedule' });
+    expect(await within(card).findByText('Check in on 2 missed blocks')).toBeVisible();
+    expect(screen.queryAllByRole('status').filter((s) => /missed/.test(s.textContent ?? ''))).toEqual([]);
+    await userEvent.click(within(card).getByRole('button', { name: 'Review' }));
+    expect(await dialog('2 missed blocks')).toBeVisible();
+  });
+
+  it("on desktop, opened from Plan for what this week missed, Today lands on the To schedule card and the missed blocks wait in it", async () => {
+    await open(earlier, { params: { open: 'to-schedule' } });
+    const card = await screen.findByRole('region', { name: 'To schedule' });
+    expect(await within(card).findByText('Check in on 2 missed blocks')).toBeVisible();
+    await waitFor(() => expect(card).toHaveFocus());
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { EST_STEPS } from '../src/ui/components/estimateSteps';
+import { processTo } from './journeys/journey';
 import { expectTapTarget, go, openSeeded, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 
@@ -155,6 +156,45 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   await expect(page.getByText('Week planned.')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+// Process over planning's Inbox step leaves each card on its picture, as it does from the Inbox: a copy of the item
+// shrinks as a chip with the place's name grows where it was, then both go. With Reduce motion nothing moves, but the
+// copy still fades and the chip still fades in, holds and fades out, rather than going before it shows.
+for (const reduced of [false, true]) {
+  test(`Process in planning's Inbox step shows where each item went${reduced ? ', by fades alone with Reduce motion' : ''}`, async ({ page }, info) => {
+    if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
+    await startPlanning(page, [{ type: 'task', id: 'i2', fields: { kind: 'inbox', title: 'Fix the gate' } }]);
+    await page.getByRole('button', { name: 'Process 2 items' }).click();
+    const card = page.getByRole('dialog', { name: 'Process Inbox' });
+    const first = (await card.getByRole('heading', { level: 1 }).textContent())!;
+    // The copy and the chip as each is drawn: how the copy moves, and the chip's animation and how long it shows.
+    await page.evaluate(() => {
+      const seen: Record<string, unknown> = {};
+      (window as unknown as { leaves: typeof seen }).leaves = seen;
+      new MutationObserver((changes) => {
+        for (const n of changes.flatMap((c) => [...c.addedNodes])) {
+          if (!(n instanceof HTMLElement)) continue;
+          if (n.classList.contains('pxghost')) {
+            const frames = n.getAnimations().flatMap((a) => (a.effect as KeyframeEffect).getKeyframes());
+            seen.copy = { text: n.querySelector('h1')?.textContent, moves: frames.some((f) => f.transform && f.transform !== 'none'), fades: Number(frames.at(-1)?.opacity) };
+          }
+          if (n.classList.contains('pxleave')) {
+            const style = getComputedStyle(n);
+            seen.chip = { text: n.textContent, animation: style.animationName, seconds: parseFloat(style.animationDuration) };
+          }
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await processTo(page, info.project.name === 'phone', 'One offs');
+    await expect(card.getByRole('heading', { level: 1 })).not.toHaveText(first);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { leaves: object }).leaves)).toEqual({
+      copy: { text: first, moves: !reduced, fades: 0 },
+      chip: { text: 'One offs', animation: reduced ? 'pxleavefade' : 'pxleave', seconds: 0.44 },
+    });
+    // Both go once they've played.
+    await expect(page.locator('.pxghost, .pxleave')).toHaveCount(0);
+  });
+}
 
 // Every button in a task row shows all of its label, as do the WCAG text spacing settings, and no time button wraps
 // onto a second line. Mark done's label once spilled out of a fixed-width button.
@@ -355,8 +395,8 @@ test("Start planning on next week plans next week, and this week's plan waits wh
   await expect(steps(page)).toHaveCount(0);
 
   if (phone) {
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
-    await page.getByRole('region', { name: 'Next week' }).getByRole('button', { name: 'Start planning' }).click();
+    await page.getByRole('button', { name: 'View and week' }).click();
+    await page.getByRole('menuitem', { name: 'Plan next week' }).click();
   } else {
     await go(page, 'Week', 'This week');
     await page.getByRole('button', { name: 'Next week' }).click();

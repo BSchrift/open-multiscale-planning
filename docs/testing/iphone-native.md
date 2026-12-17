@@ -124,6 +124,86 @@ OfflineUITests.swift also extends SignedInUITests with three sync tests, the las
 | `testACheckInWithNothingAfterItThatDayOffersNoTradeAndYesStartedStartsIt` | none | The start check-in notification's buttons, without Do next block instead when nothing follows, and Yes, started reaching Today; the browser covers only the in-app question, in today-prompts.spec.ts "a block not started a few minutes in…". |
 | `testACheckInWithABlockLaterThatDayOffersDoNextBlockInsteadWhichTradesTheirWork` | none | The check-in notification's Do next block instead trades the two blocks' work from outside the app; the browser covers only the in-app trade, in today-prompts.spec.ts "Do next block instead trades the work…". |
 
+### TodayBlocksUITests
+
+| iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
+| --- | --- | --- |
+| `testTheBlockUnderWayStartsFromItsCardCountsDownAndMarkDoneNowFreesTheTimeWithUndoAndTheDayShowsAsAList` | `e2e/today.spec.ts` "the Now card: Start counts down…"; `e2e/today-phone.spec.ts` "the block in progress stays within its own times…"; `e2e/today-phone.spec.ts` "the header's menu zooms the day…" | Nothing native beyond real taps and finger scrolls in WKWebView and the SQLite plugin. |
+| `testSkippingABlockNotStartedTakesItOffTheCalendarUntilUndoAndNotDoneWaitsInToScheduleToBePlaced` | `e2e/today-prompts.spec.ts` "Skip, choose a new time later takes the block…"; `e2e/today-prompts.spec.ts` "a finished block put off with Answer later…"; `e2e/today-waiting.spec.ts` "work that didn't get done is a To schedule card…" | Nothing native beyond real taps and finger scrolls in WKWebView and the SQLite plugin. |
+| `testTheRingOnTheBlockUnderWayPausesAndResumesItEachWithAToastWhoseUndoTakesItBack` | `e2e/today.spec.ts` "the time-spent ring pauses and resumes…" | Nothing native beyond real taps in WKWebView and the SQLite plugin. |
+| `testAPauseThatRanToTheEndAsksOnItsBlockWhoseResumeRunsIntoTheNextBlockAndOffersTheShiftWithUndo` | `e2e/today.spec.ts` "a pause running to the end asks…" | Nothing native beyond real taps and finger scrolls in WKWebView and the SQLite plugin. |
+| `testMissedBlocksFromAnEarlierDayShareASheetFromTodaysWaitingRowAnsweredByRowOrSelectionThatASwipeDownPutsAway` | `e2e/missed.spec.ts` "on phone, a sheet from the bottom…" | A real finger swipe down from the sheet's top strip puts it away in WKWebView, where the browser test sends made-up touch pointer events. |
+| `testAnUnplannedDayOffersNextUpAndTheWeeksPlanningSkipsWithUndoAndBothStayAfterARestart` | `e2e/today.spec.ts` "an unplanned week has the card to plan over the day…"; `e2e/today-phone.spec.ts` "an unplanned week's card to plan stands over today's calendar…" | The week's skip and the started block hold after the app process is killed and relaunched, read from the SQLite plugin's database, where the browser test reloads the page. |
+
+### RemindersUITests
+
+| iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
+| --- | --- | --- |
+| `testStartNotificationsTradeThenStartPlanningAndWorkThenAnEndAnswersPartlyAndACheckInSkipsOnceStartsAreOff` | none | Start, check-in and end notifications that iOS delivers as the app leaves, each answered from its banner on the Home Screen, with the buttons each should and shouldn't offer: Do next block instead trades two blocks' work, Start opens planning on its week and starts a block, Partly opens the app on How much is left?, and with Notify at block start off, the check-in's Skip, choose a new time later sends the task to To schedule. The browser build has no notifications; today-prompts.spec.ts "Do next block instead trades the work…" and "Skip, choose a new time later takes…" answer only inside the app, and settings-sections.spec.ts "Reminders: Notify at block start…" turns the switch off. |
+| `testTheCheckInDelayDecidesWhenItsNotificationComesThenAskAgainNextBlockYesStartedAndStillGoingTakeEffect` | none | The check-in delay, dragged to 15 minutes on Settings' slider with a finger, decides which notification iOS delivers first; Ask again in 10 minutes, Do next block instead, Yes, started and Still going, each answered from the banner on the Home Screen, reach Today, and the end offers no Done. It also closes the in-app question by a tap on its backdrop. The browser build has no notifications; settings.spec.ts "edits settings in place" sets the slider by script, and today-prompts.spec.ts "a block not started a few minutes in…" and "Still going adds half an hour…" answer only inside the app. |
+| `testAPausedBlocksResumeThenAPracticesAllAndSkipThenResumeFromItsEndOnceCheckInsAreOff` | none | A paused block's one notification, offering only Resume; a practice session's end, offering All and Skip; and with starts and check-ins off, a paused block's end offering Resume with the time left in place of Still going. Each is answered from the banner on the Home Screen. The browser build has no notifications; today.spec.ts "the time-spent ring pauses and resumes…" and today-prompts.spec.ts "a practice session that ended offers All, Partly or Skipped…" answer only inside the app. |
+
+### WeekUITests
+
+| iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
+| --- | --- | --- |
+| `testTodaysWeekStepsToOtherWeeksThenABlockNextWeekMovesToAnotherDayAndIsRemovedFromTheCalendar` | `e2e/week.spec.ts` "week arrows reach any week…"; `e2e/week.spec.ts` "phone: Today's strip of days, a block's sheet…"; `e2e/week.spec.ts` "a task's block opens the task's popup…"; `e2e/week-blocks.spec.ts` "a past week can be read but not changed…" | Nothing native beyond real taps and finger scrolls in WKWebView and the SQLite plugin. |
+| `testPickedWorkWaitingOnTodayGoesAtASuggestedTimeThenTheDrawerAddsATaskWithUndoAndTheMenuChangesThePlan` | `e2e/week.spec.ts` "to schedule: picked work waits above the week…"; `e2e/week.spec.ts` "phone: add a task from the drawer, from the sheet of what's waiting"; `e2e/today-waiting.spec.ts` "on phone, To schedule's count is the week's…" | Nothing native beyond real taps and finger scrolls in WKWebView and the SQLite plugin. |
+
+### PlanningUITests
+
+| iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
+| --- | --- | --- |
+| `testPlanningNextWeekSortsTheInboxIntoThePlanMovesATaskToAnotherDayAndTakesOneOutWithUndo` | `e2e/weekly-planning.spec.ts` "the Inbox step processes into the plan…"; `e2e/schedule.spec.ts` "phone: All tasks lists practices first…"; `e2e/schedule.spec.ts` "phone: compare days, move the task to another day…" | Nothing native beyond real taps in WKWebView and the SQLite plugin. |
+| `testPlaceTheRestThenAPracticeSessionMovesToAnotherDayThisWeekThenReviewPlacesTheNextPlanningByHandAndFinishes` | `e2e/schedule.spec.ts` "phone: compare days, move the task to another day…"; `e2e/weekly-planning.spec.ts` "Review says whether each aim is reached…"; `e2e/planning.spec.ts` "plans a week: Inbox, pick with Does it fit…"; `e2e/journeys/planning-task.spec.ts` "the card to plan, next week’s planning task…"; `e2e/planning-place.spec.ts` "Choose another time: the block waits…" | A session's block on Schedule's day reached by real finger scrolls in WKWebView, in the band the sticky week and the dock leave it on a 393×852 iPhone; otherwise nothing native beyond real taps and the SQLite plugin. The future-weeks question isn't reached: with the session chosen, the dock and the week cover its day (see [testing.md](../testing.md)). |
+| `testPlanningTheNextStretchTakesAMilestoneInWithUndoTypesAnotherOnesDateFinishesThenChangesTheCadence` | `e2e/plan.spec.ts` "plans the next stretch: a milestone in…"; `e2e/plan.spec.ts` "types a date for a milestone, changes cadence…"; `e2e/journeys/next-stretch.spec.ts` "plans the next stretch from…" | The milestone's new date is picked in iOS's own date picker, where the browser test types it, and the cadence is chosen from iOS's own menu for a select. |
+| `testWithNothingPlannedTheFirstStretchIsPlannedFromTodayWithAGoalAddedAndUndone` | `e2e/plan.spec.ts` "never planned, plans this stretch from today…"; `e2e/plan.spec.ts` "Add makes a goal from any step…" | The new goal's name is sent with the real keyboard's Return; otherwise nothing native beyond real taps and the SQLite plugin. |
+
+### InboxUITests
+
+| iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
+| --- | --- | --- |
+| `testProcessGivesItemsANewProjectUnderANewGoalAPracticeAndAGoalThenSkipsOneAndDeletesOne` | `e2e/inbox.spec.ts` "makes a project under a new goal, a practice and a goal…"; `e2e/process.spec.ts` "the project Add to holds…"; `e2e/process.spec.ts` "Skip keeps an item for later…"; `e2e/inbox.spec.ts` "Process's Mark done finishes an item…"; `e2e/backlog-process.spec.ts` "files Inbox items to a goal's backlog…" | Each new home's button is tapped once it's clear of the real keyboard and its bar, and a row of Where it goes' place list once the keyboard is away and the row is whole; otherwise nothing native beyond real taps in WKWebView and the SQLite plugin. |
+| `testProcessEditsTheItemOnItsCardThenUndoPutsItBackAsItArrivedAndItGoesToOneOffsAndThisWeek` | `e2e/inbox.spec.ts` "edits the item on the card…"; `e2e/inbox.spec.ts` "a date set on the card goes with the item…"; `e2e/process.spec.ts` "This week is off again on each new card…" | The title is typed on and the description takes Bold from the bar with the real keyboard up, the link goes in with the keyboard's Return, and the date is a day tapped in iOS's own calendar, where the browser tests set it by script. |
+| `testAnInboxRowOpensItsPopupWhichRenamesItThenSelectModeAddsDeletesAndMakesOneOffsOfMany` | `e2e/inbox.spec.ts` "an Inbox row opens its popup from anywhere…"; `e2e/inbox.spec.ts` "select mode adds, deletes and makes one offs…"; `e2e/details.spec.ts` "an Inbox item opens in its popup…" | The rename is sent with the real keyboard's Return, and Project to add to is chosen from iOS's own menu for a select; otherwise nothing native beyond real taps in WKWebView and the SQLite plugin. |
+| `testCaptureHasTimeUnderTheNameThenAddDetailsSendsADescribedTaskToAMilestoneWithSaveInReach` | `e2e/details.spec.ts` "Capture shows Time under the name…" | Send to and Milestone are chosen from iOS's own menus, the description takes Bold from the bar with the real keyboard up, and Save is measured clear of the keyboard and its bar with the details open, where the browser test, with no keyboard, checks only that Save is in the viewport. |
+
+### GoalsUITests
+
+| iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
+| --- | --- | --- |
+| `testANewGoalsProjectIsSetUpMarkedDoneAfterAskingAndRestoredThenTheGoalIsRenamedAndDeletedWithUndo` | `e2e/goals.spec.ts` "adds a goal and a project, finishes it after asking…"; `e2e/goals.spec.ts` "Project settings open in a dialog…"; `e2e/goals.spec.ts` "renames a goal from the pen…" | New names are sent with the real keyboard's Return, and the project's goal is chosen from iOS's own menu for a select; otherwise nothing native beyond real taps in WKWebView and the SQLite plugin. |
+| `testAnOverdueMilestoneIsAnsweredWithUndoThenItsProjectTakesATaskAndAMilestoneAndTheTaskMovesThereWithUndo` | `e2e/goals.spec.ts` "answers the overdue question and adds…"; `e2e/milestones.spec.ts` "the overdue question's Drop milestone and Mark done…"; `e2e/milestones.spec.ts` "a task's popup moves it to another milestone…"; `e2e/journeys/project-lifecycle.spec.ts` "an overdue milestone, then finishing…" | The new milestone's date is a day picked in iOS's own calendar, where the browser tests fill the field; the real keyboard's Return adds a task and keeps its sheet open for the next, and the keyboard is put away before Close and before the place Belongs to found is tapped. |
+| `testAPracticeWithNoGoalKeepsFridayAtItsOwnTimeWhenReopenedThenLinksToAGoalWithUndo` | `e2e/goals.spec.ts` "edits a practice with no goal…"; `e2e/goals.spec.ts` "builds Mon, Tue and Fri with Friday at 9:30…" | Friday's 9:30 is set on iOS's own time wheels and the goal is chosen from iOS's own menu for a select, where the browser tests set them by script. |
+| `testOneOffsAreAddedThreeWaysAWeeklyOneKeepsItsDaysWhenChangedAndOneIsDatedInPlaceThenTickedDoneWithUndo` | `e2e/oneoffs.spec.ts` "adds one offs of each kind…"; `e2e/oneoffs.spec.ts` "repeats weekly on chosen days…"; `e2e/oneoffs.spec.ts` "lists, ticks until the day changes…" | Repeats is chosen from iOS's own menu for a select, the date is picked in iOS's own calendar, which opens as the field takes focus, and the new name is sent with the real keyboard's Return. |
+
+### TaskUITests
+
+| iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
+| --- | --- | --- |
+| `testATasksPopupFromItsProjectShowsItsDescriptionFormattedUndoesANewNameAndEstimateAndKeepsItsLinks` | `e2e/details.spec.ts` "a task opens in its popup from its project…"; `e2e/notes.spec.ts` "writes a description with the bar…"; `e2e/attachments.spec.ts` "a task’s links: added, opened outside…"; `e2e/estimate-edit.spec.ts` "types 5h 20m in…" | The list and italic marks go in from the bar with the real keyboard up, the estimate is turned on iOS's own wheel where the browser test types it, and the link's name, tapped above the real keyboard, adds the link with Return. |
+
+### DoneUITests
+
+DoneUITests and AnalyticsUITests are both in ReviewUITests.swift.
+
+| iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
+| --- | --- | --- |
+| `testFromTodaysLineToDoneABlockNotMarkedYetIsMarkedDoneWithUndoThenADayGoneByOnTodaysStripAndMoreOpenDone` | `e2e/done.spec.ts` "from Today’s line to Done…"; `e2e/done.spec.ts` "Week’s day headings, or on phone the days gone by on Today…"; `e2e/done-day.spec.ts` "a day with nothing finished says so…" | Nothing native beyond real taps in WKWebView and the SQLite plugin. |
+
+### AnalyticsUITests
+
+| iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
+| --- | --- | --- |
+| `testAnalyticsReadsAWeekMovesBetweenWeeksAndStopsSuggestingAPatternWithUndo` | `e2e/analytics.spec.ts` "reads a week, moves between weeks…" | Nothing native beyond real taps in WKWebView and the SQLite plugin. |
+
+### SettingsUITests
+
+| iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
+| --- | --- | --- |
+| `testEachSectionOfSettingsIsEditedInPlaceAndKeptAfterARelaunchAndAChosenAppearanceHoldsUntilSystemIsChosenAgain` | `e2e/settings.spec.ts` "edits settings in place"; `e2e/settings-sections.spec.ts` "the weekly one offs aim moves up…"; `e2e/settings.spec.ts` "appearance follows the system live…"; `e2e/settings.spec.ts` "Data retention says what's kept…" | A new app process reads every section back from the SQLite plugin after a kill and relaunch, where the browser tests reload the page. The aim's thumb is dragged with a finger, a row's Days is chosen from iOS's own menu for a select, and Dark, then System, are measured from screenshots, Dark holding from launch while the Simulator is light. Following the system's appearance live is left to settings.spec.ts "appearance follows the system live…", since switching the Simulator to dark never reached the web view on CI. |
+| `testAwayDatesForTodayHoldBackItsMissedBlockUntilRemovedWithUndoThenForGood` | `e2e/settings-sections.spec.ts` "Away dates: an end before the start…"; `e2e/settings.spec.ts` "edits settings in place" | From and To are picked in iOS's own calendar, where the browser tests fill the fields. It alone checks that away dates covering today keep that day's missed block from asking, until they're removed. |
+
 ### NativeUITests
 
 | iPhone test | Browser phone tests of the same flow | What only the iPhone checks |

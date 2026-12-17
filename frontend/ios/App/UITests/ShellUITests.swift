@@ -61,7 +61,6 @@ final class ShellUITests: ShellTestCase {
         app.launchLoaded()
         exists(app.webButton("Goals"), timeout: launchPatience)
         XCTAssertFalse(app.webText("Welcome").exists)
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
     }
 

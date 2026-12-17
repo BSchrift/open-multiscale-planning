@@ -8,7 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page, Request } from '@playwright/test';
-import { syncNow } from '../seed';
+import { planStretch, syncNow } from '../seed';
 import { clearLeftChecks, putPromptsAway, timezoneWithRoom, workJourney } from './journey';
 import { deployed } from './target';
 
@@ -321,12 +321,11 @@ test('stretch planning walks Goals, Practices, Projects, the Inbox and Finish, w
   // release's web app, so no step allows for the one before, which kept Plan under More on phone.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   // Plan opens on its page, and the steps only from a way in. Which way in depends on the shared test user: prod's first
-  // stretch was begun and is never planned there, so it offers Continue planning, while staging's compat suite finishes a
-  // plan on every run, so staging offers the next stretch's.
-  const wayIn = page.getByRole('button', { name: /^(Continue planning|Plan now|Plan (the next|your first) stretch|Plan without a cadence)$/ }).first();
+  // stretch was begun and is never planned there, so it offers Keep planning the stretch, while staging's compat suite
+  // finishes a plan on every run and then takes the next stretch's back, since a planned next stretch has no way in. So
+  // staging's is the next stretch's: early from More for Plan mid-stretch, or the card's button in its last week.
   const steps = page.getByRole('navigation', { name: 'Planning steps' });
-  await expect(wayIn).toBeVisible(NETWORK);
-  await wayIn.click();
+  await planStretch(page, page, NETWORK.timeout);
   const shown: [string, RegExp][] = [
     ['Goals', /^Step \d of \d, Goals\. (Are these still your goals|What are your goals)\?$/],
     ['Practices', /^Step \d of \d, Practices\. Your practices$/],
@@ -350,7 +349,7 @@ test('stretch planning walks Goals, Practices, Projects, the Inbox and Finish, w
   // November past 15 seconds, prod's release step found the steps still open: on prod's large history, Save and exit's
   // writes waited behind every open screen's reads. Writes now go ahead of reads still waiting (core/db.ts).
   await expect(steps).toHaveCount(0);
-  await expect(wayIn).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Keep planning the stretch' })).toBeVisible();
 });
 
 test('reports no console errors or content blocked by the security policy', () => {

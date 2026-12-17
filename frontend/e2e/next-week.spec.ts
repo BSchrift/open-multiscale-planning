@@ -54,10 +54,11 @@ test('processes an item to next week, then plans next week and finds it already 
   }
   await expect(card(page)).toHaveCount(0);
 
-  // Next week's planning: from the Plan tab's Next week card on phone, from Week's next week on desktop.
+  // Next week's planning: from Today's menu on phone, from Week's next week on desktop.
   if (phone) {
-    await nav(page).getByRole('button', { name: 'Plan' }).click();
-    await page.getByRole('region', { name: 'Next week' }).getByRole('button', { name: /^Plan next week|^Start planning/ }).click();
+    await nav(page).getByRole('button', { name: 'Today' }).click();
+    await page.getByRole('button', { name: 'View and week' }).click();
+    await page.getByRole('menuitem', { name: 'Plan next week' }).click();
   } else {
     await nav(page).getByRole('button', { name: 'Week' }).click();
     await page.getByRole('button', { name: 'Next week' }).first().click();

@@ -6,7 +6,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openSeeded, seed } from './seed';
+import { openSeeded, planCard, seed } from './seed';
 import type { Seed } from './seed';
 import { openStrip, todayRead } from './today';
 
@@ -287,6 +287,26 @@ test('with the conflict dismissed, Today opens where the day opens again, as wit
   await expect(heading(page)).not.toBeInViewport();
 });
 
+test("with the week to plan, Today opens with the card to plan just under the folded strip; skipped, where the day opens", async ({ page }) => {
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, records.filter((r) => r.type !== 'week_plan'));
+  await todayRead(page, true);
+  const card = planCard(page);
+  await expect(slim(page)).toBeVisible();
+  await expect.poll(async () => Math.abs((await card.boundingBox())!.y - (await bandBottom(page)))).toBeLessThan(1);
+  await expect(card.getByRole('button', { name: 'Start planning' })).toBeInViewport();
+  await expect(heading(page)).not.toBeInViewport();
+
+  // Skipped, its one line asks nothing more: Today tapped goes to the top, and tapped again lands where the day opens.
+  await card.getByRole('button', { name: 'Skip for now' }).tap();
+  await expect(page.getByRole('region', { name: 'Nov 2 to 8 not planned' })).toBeVisible();
+  await todayTab(page).click();
+  await expect.poll(() => scrollTop(page)).toBe(0);
+  await todayTab(page).click();
+  await atBand(page, '13:00');
+  await expect(heading(page)).not.toBeInViewport();
+});
+
 test('in the evening, with nothing left on the day, Today opens at the top, what got done in view', async ({ page }) => {
   // Paint the fence ended at 5pm and still asks how it went, so Today stays on today.
   await page.clock.install({ time: new Date(at(2, '20:00')) });
@@ -480,14 +500,16 @@ test('at the largest accessibility text size Today opens its list at an hour bef
   expect(box.height).toBeLessThan(2 * (await cue.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))));
 });
 
-test("Plan's This week card changes the week's plan in planning, on Schedule, and the tab bar has no Week", async ({ page }) => {
+test("Plan has no week cards, Today's menu changes the week's plan in planning, on Schedule, and the tab bar has no Week", async ({ page }) => {
   await open(page);
   const nav = page.getByRole('navigation', { name: 'Main' });
   await expect(nav.getByRole('button', { name: 'Week' })).toHaveCount(0);
   await nav.getByRole('button', { name: 'Plan' }).tap();
-  const thisWeek = page.getByRole('region', { name: 'This week' });
-  await expect(thisWeek.getByText('2h planned,', { exact: false })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Next week' })).toBeVisible();
-  await thisWeek.getByRole('button', { name: "Change this week's plan" }).tap();
+  await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'This week' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Next week' })).toHaveCount(0);
+  await nav.getByRole('button', { name: 'Today' }).tap();
+  await page.getByRole('button', { name: 'View and week' }).tap();
+  await page.getByRole('menuitem', { name: "Change this week's plan" }).tap();
   await expect(page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: 'Schedule' })).toHaveAttribute('aria-current', 'step');
 });

@@ -114,10 +114,9 @@ final class PerfUITests: XCTestCase {
         // The busy minute: capture, process three Inbox items, move a block, then Sync now.
         app.capture("Buy stamps")
         let process = app.page.buttons.matching(NSPredicate(format: "label MATCHES 'Process [0-9]+ items?'")).firstMatch
-        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab brings it in.
+        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab reads it once drawn.
         let inbox = app.webButton(startingWith: "Inbox, ")
         exists(inbox)
-        app.show(tab: "Inbox", label: inbox.label)
         onTab("Inbox", label: inbox.label, process, in: app)
         process.tap()
         for _ in 0..<3 {
@@ -128,11 +127,10 @@ final class PerfUITests: XCTestCase {
             exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Marked \(title) done.")).firstMatch)
         }
         app.tapWeb("Exit")
-        app.show(tab: "Today")
         // A tap grows the block into a card with Start early and Details, which opens its popup, where Move… is. The tap
         // is on the block's left, clear of the Start early it shows on itself, and made again if it was lost.
         let block = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Shape the loaf, '")).firstMatch
-        onToday(block, in: app)
+        onTab("Today", block, in: app)
         let details = app.webButton("Details")
         block.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
         if !details.waitForExistence(timeout: 5) { block.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap() }

@@ -1,0 +1,1 @@
+Analytics no longer counts planning time in One offs or its totals.

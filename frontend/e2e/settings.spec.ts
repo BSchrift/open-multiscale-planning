@@ -209,7 +209,7 @@ test('Export diagnostic log downloads a file of what happened here, with no sign
     file: 'multiscale-diagnostic-log',
     app: { env: 'local' },
     // Phone's WebKit has no OPFS here (playwright.config.ts).
-    device: { platform: 'web', database: phone ? 'sql.js in IndexedDB' : 'sqlite-wasm on OPFS' },
+    device: { platform: 'web', database: phone ? 'sqlite-wasm in IndexedDB' : 'sqlite-wasm on OPFS' },
     records: { calendar: 1, calendar_source: 2 },
   });
   expect(file.entries).toContainEqual(expect.objectContaining({ source: 'app', message: expect.stringMatching(/^Started version /) }));

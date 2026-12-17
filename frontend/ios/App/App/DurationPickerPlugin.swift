@@ -134,10 +134,11 @@ final class DurationPickerController: UIViewController, UIPickerViewDataSource, 
         outline()
     }
 
-    /// iOS 27 draws the popover with no arrow and no shadow, so its edge is lost against a sheet of the same colour
-    /// behind it. A line in the system's separator colour, on the popover's own rounded corners, keeps the two apart.
+    /// iOS 27 draws the popover on an iPhone with no arrow and no shadow, so its edge is lost against a sheet of the same
+    /// colour behind it. A line in the system's separator colour, on the popover's own rounded corners, keeps the two
+    /// apart. An iPad may still draw the arrow, which the line wouldn't run around.
     private func outline() {
-        guard #available(iOS 27, *) else { return }
+        guard #available(iOS 27, *), traitCollection.userInterfaceIdiom == .phone else { return }
         // The popover rounds this view or one around it, so the line takes those corners, less any gap between the two.
         var rounded: UIView? = view
         while let candidate = rounded, candidate.layer.cornerRadius == 0 { rounded = candidate.superview }

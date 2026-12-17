@@ -81,6 +81,24 @@ describe('reminders', () => {
     expect(times).toEqual(times.toSorted());
   });
 
+  it("answers a UI test's ask with the mark reminders:set, once a list read after the ask is set", async () => {
+    performance.clearMarks('reminders:set');
+    const marks = () => performance.getEntriesByName('reminders:set', 'mark').length;
+    const t = await open();
+    await act(() => t.write((w) => w.create('time_block', { task_id: 't1', start: at(17), end: at(18), tz: ZONE }, 'b2')));
+    await waitFor(async () => expect(await t.scheduled()).toHaveLength(6));
+    // Unasked, setting the reminders makes no mark.
+    expect(marks()).toBe(0);
+
+    // Asked as a change lands, the mark waits for the list that has it.
+    act(() => {
+      void t.write((w) => w.create('time_block', { task_id: 't1', start: at(19), end: at(20), tz: ZONE }, 'b3'));
+      window.dispatchEvent(new Event('multiscale-settle-reminders'));
+    });
+    await waitFor(() => expect(marks()).toBe(1));
+    expect(await t.scheduled()).toHaveLength(9);
+  });
+
   it('follows the records: an answer from anywhere clears that block', async () => {
     const t = await open();
     await act(() => t.write((w) => w.create('block_outcome', { result: 'done', answered_at: NOW }, outcomeId('b1'))));

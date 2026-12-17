@@ -21,8 +21,6 @@ final class RemindersUITests: ShellTestCase {
         back(after: answer("Do next block instead", alsoOffering: ["Start"], notOffering: ["Yes, started"], in: app), in: app)
         exists(planning(at: "10:10am to 10:40am", in: app))
         exists(app.labeled(startingWith: "Shape the dough, 10:50am to 11:20am, Project."))
-        // Until the app has set its reminders again, Shape the dough's check-in at 10:15 is still the soonest.
-        settle(app)
 
         // Planning's start, now the soonest, offers the same two, and its Start opens planning on its week: the app says
         // planning has drawn, where a stretch's Start opens Plan.
@@ -91,17 +89,12 @@ final class RemindersUITests: ShellTestCase {
         // So the check-in comes first. With 5 minutes it was already past, and the block's end at 10:24 would have come.
         answer("Ask again in 10 minutes", alsoOffering: ["Yes, started", "Do next block instead", "Skip, choose a new time later"], notOffering: ["Start"], in: app)
         app.activate()
-        // Nothing on screen shows a snooze, so there's nothing to wait for before the app sets its reminders again.
-        settle(app)
         exists(shape)
 
         // Asked again. Do next block instead trades the work with Bake the loaf's, and each block keeps its times.
         back(after: answer("Do next block instead", alsoOffering: ["Yes, started", "Ask again in 10 minutes"], notOffering: ["Start"], in: app), in: app)
         exists(app.labeled(startingWith: "Now, Bake the loaf, 9:54am to 10:24am, Project."))
         exists(app.labeled(startingWith: "Shape the dough, 10:40am to 11:10am, Project."))
-        // Until the app has set its reminders again, the check-in still waiting is the one about Shape the dough, which
-        // the app would now find out of date and not act on.
-        settle(app)
 
         // The block's snoozed check-in, now about Bake the loaf. Yes, started puts it under way, its time left said.
         back(after: answer("Yes, started", alsoOffering: ["Ask again in 10 minutes", "Skip, choose a new time later"], in: app), in: app)
@@ -139,9 +132,8 @@ final class RemindersUITests: ShellTestCase {
         gone(app.labeled(startingWith: "Walk, 10:50am to 11am, Practice."))
 
         // Paused again from its ring. With check-ins off, its end is what comes, offering Resume with the time left in place
-        // of Still going. Until the app has set its reminders again, the end still waiting is the one from before the pause.
+        // of Still going.
         app.tap(ring("Pause", of: "Proof the loaf", in: app), until: ring("Resume", of: "Proof the loaf", in: app))
-        settle(app)
         back(after: answer("Resume, ", startingWith: true, alsoOffering: ["Partly", "Not done"], notOffering: ["Still going"], in: app), in: app)
         exists(ring("Pause", of: "Proof the loaf", in: app))
     }
@@ -149,24 +141,17 @@ final class RemindersUITests: ShellTestCase {
     // MARK: - Helpers
 
     /**
-     * Answers the app's notification from its banner, as answerNotification does, and leaves again if no banner comes.
-     * After each change the app sets its reminders again, taking every one off and then putting the new list on. Left
-     * in the middle of that, the debug build finds nothing to bring forward, or brings one forward that the app then
-     * takes off and puts back at its own time, and no banner comes. Back in the app, that finishes, and leaving again
-     * brings the soonest forward. With `startingWith`, the action is matched by the start of its title, for one that goes
-     * on with a time, such as "Resume, 1h 5m left". It returns the expectation of Today's mark that it has drawn, for
-     * back(after:), made just before the answer's tap: after leaving again, whose return to Today makes one of its own.
+     * Answers the app's notification from its banner, as answerNotification does, once the app has set its reminders
+     * (settle). With `startingWith`, the action is matched by the start of its title, for one that goes on with a time,
+     * such as "Resume, 1h 5m left". It returns the expectation of Today's mark that it has drawn, for back(after:), made
+     * just before the answer's tap.
      */
     @discardableResult
     private func answer(_ action: String, startingWith: Bool = false, alsoOffering others: [String], notOffering absent: [String] = [],
                         in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> XCTestExpectation {
         let banner = springboard.descendants(matching: .any)["NotificationShortLookView"]
+        settle(app, file: file, line: line)
         XCUIDevice.shared.press(.home)
-        if !banner.waitForExistence(timeout: 10) {
-            app.activate()
-            settle(app, file: file, line: line)
-            XCUIDevice.shared.press(.home)
-        }
         exists(banner, in: springboard, file: file, line: line)
         banner.press(forDuration: 1.5)
         let button = springboard.buttons.matching(NSPredicate(format: startingWith ? "label BEGINSWITH %@" : "label == %@", action)).firstMatch
@@ -189,13 +174,17 @@ final class RemindersUITests: ShellTestCase {
     }
 
     /**
-     * Goes to Goals and back to Today, once drawn, the time the app takes to set its reminders again after a change,
-     * before the app leaves the screen. Nothing on screen shows that it has, and leaving first brings forward a reminder from the list
-     * as it was.
+     * Asks the app, through the debug build, to read its reminders again and set them, and waits for its word that a list
+     * read after the ask is set (reminders:set, reminders.ts). After each change the app sets its reminders again, taking
+     * off what's gone and putting the new list on. Left before that's done, the debug build brings forward a reminder from
+     * the list as it was, or finds none, or brings one forward that the app then puts back at its own time, and no
+     * banner comes.
      */
     private func settle(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        app.show(tab: "Goals", file: file, line: line)
-        drawn("Today", file: file, line: line) { app.show(tab: "Today", file: file, line: line) }
+        let set = XCTDarwinNotificationExpectation(notificationName: measured + "reminders:set")
+        let ask = CFNotificationName("io.github.bschrift.multiscale.ask.settle-reminders" as CFString)
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), ask, nil, nil, true)
+        XCTAssertEqual(XCTWaiter.wait(for: [set], timeout: patience), .completed, "the app never said its reminders were set", file: file, line: line)
     }
 
     /**

@@ -252,6 +252,8 @@ final class InboxUITests: ShellTestCase {
         let tops = [time, last("Send to", in: app), last("Milestone", in: app), notes].map(\.frame.minY)
         XCTAssertTrue(zip(tops, tops.dropFirst()).allSatisfy { $0 < $1 }, "Estimate, Send to, Milestone and Description are not in that order, at \(tops)")
 
+        // The selects took focus from the name, and nothing has it now, so the description is tapped first.
+        app.tap(notes)
         app.type("Use the ", into: notes)
         app.tapLabeled("Bold")
         app.typeText("rye")
@@ -310,23 +312,18 @@ final class InboxUITests: ShellTestCase {
 
     /**
      * Taps a button on one of Process's forms for a new home. A form takes focus as it opens, which brings the keyboard
-     * up only where iOS allows it, and a tap while the keyboard still slides up can land on a key: with the keyboard up,
-     * the tap waits until the button is clear above it and its bar.
+     * up, and a tap while the keyboard still slides up can land on a key, so the tap waits until the button is clear above
+     * the keyboard and its bar.
      */
     private func tapAboveAnyKeyboard(_ button: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         exists(button, file: file, line: line)
-        if app.keyboards.element.waitForExistence(timeout: 5) { app.clearOfTheKeyboard([button], file: file, line: line) }
+        app.clearOfTheKeyboard([button], file: file, line: line)
         app.tapWhenInReach(button, file: file, line: line)
     }
 
-    /// Adds to the end of a field that opens holding text, with its caret after the text. A tap, needed only where iOS
-    /// didn't bring the keyboard up as the field took focus, goes where the text has ended, which keeps the caret there.
+    /// Adds to the end of a field that opens holding text, in focus with its caret after the text.
     private func typeAtEnd(_ text: String, of field: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        exists(field, file: file, line: line)
-        let keyboard = app.keyboards.element
-        if !keyboard.waitForExistence(timeout: 5) { field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
-        XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up. On screen:\n\(app.debugDescription)", file: file, line: line)
-        app.typeText(text)
+        app.type(text, into: field, file: file, line: line)
     }
 
     /// Chooses in a select named by a visible label, as choose(_:in:) does in one named by its aria-label alone, since
@@ -365,8 +362,7 @@ final class InboxUITests: ShellTestCase {
 
         app.tapLabeled("Add details", until: app.labeled("Date"), file: file, line: line)
         app.tapLabeled("Date", until: app.labeled("Set date"), file: file, line: line)
-        // The field takes focus as the form opens, which opens the calendar only where iOS allows it.
-        if !picker.waitForExistence(timeout: 5) { app.tap(last("Date", in: app, file: file, line: line), file: file, line: line) }
+        // The field takes focus as the form opens, which opens the calendar.
         exists(cell, file: file, line: line)
         cell.tap()
         let done = app.buttons.matching(NSPredicate(format: "label == 'Done'")).firstMatch

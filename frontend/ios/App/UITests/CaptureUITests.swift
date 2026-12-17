@@ -250,8 +250,7 @@ final class CaptureUITests: ShellTestCase {
         let field = app.captureField
         exists(field, file: file, line: line)
         let keyboard = app.keyboards.element
-        // The field asks for focus as it opens, which brings the keyboard up only where iOS allows it.
-        if !keyboard.waitForExistence(timeout: 5) { field.tap() }
+        // The field asks for focus as it opens, which brings the keyboard up.
         XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up, as when the Mac's keyboard is connected. On screen:\n\(app.debugDescription)", file: file, line: line)
         let save = app.webButton("Save")
         // shortcut: the Simulator (iOS 18.6 and 26.2) pans the page up to the focused field, so the field clears the
@@ -292,7 +291,6 @@ final class CaptureUITests: ShellTestCase {
         app.tapWhenInReach(practice)
         let name = app.page.textFields["Name"]
         exists(name)
-        if !app.keyboards.element.waitForExistence(timeout: 5) { name.tap() }
         let make = app.webButton("Make it a practice")
         app.clearOfTheKeyboard([name, make])
         make.tap()

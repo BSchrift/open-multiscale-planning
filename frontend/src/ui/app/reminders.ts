@@ -141,11 +141,24 @@ export function useReminders(): void {
   const headsUp = useHeadsUp();
   const [wake, setWake] = useState(0);
   useEffect(() => platform.lifecycle.onForeground(() => setWake((n) => n + 1)), [platform]);
+  // The iPhone's UI tests ask, through the debug build, before they leave the app for a notification (RemindersUITests):
+  // the reminders are read again, and the mark reminders:set says when a list read after the ask is set. Nothing else
+  // asks, and unasked there's no mark.
+  const asks = useRef(0);
+  useEffect(() => {
+    const ask = () => {
+      asks.current += 1;
+      setWake((n) => n + 1);
+    };
+    window.addEventListener('multiscale-settle-reminders', ask);
+    return () => window.removeEventListener('multiscale-settle-reminders', ask);
+  }, []);
   // A Mac keeps running closed, and waking is when it has most likely moved time zone: the words then say the new times.
   useEffect(() => platform.onWake?.(() => setWake((n) => n + 1)), [platform]);
 
   const { data } = useQuery(
     async (sql, c) => {
+      const ask = asks.current;
       // For the weekly reminder while next week's planning has no time: what its card to plan reads, for its counts line.
       const card = await loadPlanCard(sql, c, addWeeks(thisWeek(c), 1));
       return {
@@ -158,6 +171,7 @@ export function useReminders(): void {
         sources: await listRecords(sql, 'calendar_source'),
         next: card.planning,
         counts: planCard(card, c)?.counts ?? [],
+        ask,
       };
     },
     [wake],
@@ -168,6 +182,9 @@ export function useReminders(): void {
   const asked = useRef(false);
   // What replaceAll was given, while it can still be showing.
   const sent = useRef<Reminder[]>([]);
+  // Each list's turn, and the last ask a set list has answered.
+  const runs = useRef(0);
+  const answered = useRef(0);
   useEffect(() => {
     if (!data) return;
     const blocks = new Map(data.blocks.map((b) => [b.id, b]));
@@ -191,6 +208,7 @@ export function useReminders(): void {
       ...remindersToSchedule(asking, data.settings.reminders, data.away, clock, snoozed, data.inbox, headsUp).map((r) => withBlock(r, blocks.get(r.block_id)!)),
       ...(weekly && instantMs(weekly.at) > clock.now() ? [{ ...weekly, id: `${weekly.id} ${weekly.kind}` }] : []),
     ].sort((a, b) => instantMs(a.at) - instantMs(b.at));
+    const run = ++runs.current;
     chain.current = chain.current
       .then(async () => {
         // Asked once there's something to remind about, rather than at first launch with an empty plan.
@@ -201,7 +219,14 @@ export function useReminders(): void {
         await platform.notifications.replaceAll(list);
         if (closing.length > 0) await platform.notifications.cancel(closing);
       })
-      .catch((error: unknown) => console.error('Scheduling reminders failed', error));
+      .catch((error: unknown) => console.error('Scheduling reminders failed', error))
+      .then(() => {
+        // Only the newest list answers, since one still to set would replace it.
+        if (run !== runs.current || data.ask <= answered.current) return;
+        answered.current = data.ask;
+        performance.clearMarks('reminders:set');
+        performance.mark('reminders:set');
+      });
     sent.current = [...due.filter((r) => !closing.includes(r.id)), ...list];
     // wake too, since a read that finds the same rows keeps them, and the words follow the device's time zone.
   }, [data, snoozed, headsUp, platform, clock, wake]);

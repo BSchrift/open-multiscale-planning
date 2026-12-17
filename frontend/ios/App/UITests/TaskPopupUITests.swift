@@ -149,7 +149,6 @@ final class TaskPopupUITests: ShellTestCase {
         value.tap()
         // The system's own wheel, not the page's field: one wheel for hours and one for minutes, named for each.
         let hours = app.pickerWheels.element(boundBy: 0)
-        if !hours.waitForExistence(timeout: 5), value.isHittable { value.tap() }
         exists(hours)
         XCTAssertFalse(app.page.textFields["Time estimate"].exists, "the typed field opened rather than the wheel")
         XCTAssertEqual(app.pickerWheels.count, 2)
@@ -179,7 +178,6 @@ final class TaskPopupUITests: ShellTestCase {
         exists(value)
         value.tap()
         let hours = app.pickerWheels.element(boundBy: 0)
-        if !hours.waitForExistence(timeout: 5), value.isHittable { value.tap() }
         exists(hours)
         let screen = app.windows.firstMatch.frame
         for wheel in [hours, app.pickerWheels.element(boundBy: 1)] {

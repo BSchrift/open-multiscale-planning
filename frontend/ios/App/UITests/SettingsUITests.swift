@@ -210,9 +210,8 @@ final class SettingsUITests: ShellTestCase {
         let number = Calendar.current.component(.day, from: day)
         let cell = picker.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", ".*\\b(\(name) \(number)|\(number) \(name))\\b.*")).firstMatch
         app.tap(cell, file: file, line: line)
-        // WebKit's picker closes with its Done. Should this iOS show none, a tap above it closes it, as a tap away does.
-        let done = app.buttons["Done"]
-        if done.waitForExistence(timeout: 5) { done.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap() }
+        // WebKit's picker closes with its Done.
+        app.tap(app.buttons["Done"], file: file, line: line)
         gone(picker, file: file, line: line)
     }
 

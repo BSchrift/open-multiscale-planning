@@ -17,6 +17,7 @@ final class TaskUITests: ShellTestCase {
         // A list and italic from the bar, typing on between the marks with the keyboard up. The popup opens with the
         // keyboard down, so the field is tapped first.
         let description = app.page.textViews["Description"]
+        app.tap(description)
         app.type("Weigh the flour ", into: description)
         app.tapWeb("Bulleted list")
         app.tapWeb("Italic")

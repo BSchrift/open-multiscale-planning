@@ -309,13 +309,13 @@ private extension XCUIApplication {
 
     /**
      * Picks the 15th of next month in the calendar WebKit shows for a date field, then closes it. An empty field's
-     * calendar opens on the Simulator's month, so it goes on a month first. A field that takes focus as it appears can
-     * bring the calendar up itself.
+     * calendar opens on the Simulator's month, so it goes on a month first. A field that takes focus as it appears brings
+     * the calendar up itself; any other is tapped.
      */
     func pickFifteenthOfNextMonth(for field: XCUIElement, focusedOnOpen: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         let picker = datePickers.firstMatch
         MultiscaleUITests.exists(field, file: file, line: line)
-        if !(focusedOnOpen && picker.waitForExistence(timeout: 5)) { field.tap() }
+        if !focusedOnOpen { field.tap() }
         tap(picker.buttons["Next Month"], file: file, line: line)
         // A day reads with its weekday and month, in either order: "Tuesday, December 15" or "Tuesday 15 December".
         let month = appDate(nextFifteenth, "MMMM")

@@ -281,16 +281,12 @@ private extension PlanningUITests {
     }
 
     /**
-     * Sets a web date field in iOS's own date picker. Its form focuses the field as it opens, which can bring the picker up
-     * by itself; otherwise a tap on the field does, the last element of that name, after the form and its label. The
-     * calendar opens on the field's month, so the day asked for is in it. A picker still up after the day is chosen
+     * Sets a web date field in iOS's own date picker. Its form focuses the field as it opens, which brings the picker up.
+     * The calendar opens on the field's month, so the day asked for is in it. A picker still up after the day is chosen
      * covers the page until it's closed.
      */
     func pickDay(_ day: Date, field: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let picker = app.datePickers.firstMatch
-        if !picker.waitForExistence(timeout: 5) {
-            app.page.descendants(matching: .any).matching(NSPredicate(format: "label == %@", field)).allElementsBoundByIndex.last?.tap()
-        }
         exists(picker, file: file, line: line)
         let wheels = picker.pickerWheels
         if wheels.count >= 3 {

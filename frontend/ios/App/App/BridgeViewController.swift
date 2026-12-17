@@ -94,6 +94,14 @@ class BridgeViewController: CAPBridgeViewController {
         // XCUITest answers a notification from its banner on the Home Screen, so it needs the notification to come after
         // the app has left the screen: the app's soonest reminder, as it scheduled it, comes two seconds after.
         if ProcessInfo.processInfo.environment["MULTISCALE_REMINDERS_ON_LEAVE"] != nil {
+            // Before it leaves, it asks for the reminders to be set from a fresh read, which the page answers with its mark
+            // reminders:set (reminders.ts), so the soonest is from the list as it is now.
+            let ask = "io.github.bschrift.multiscale.ask.settle-reminders" as CFString
+            CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(self).toOpaque(), { _, observer, _, _, _ in
+                guard let observer else { return }
+                let controller = Unmanaged<BridgeViewController>.fromOpaque(observer).takeUnretainedValue()
+                controller.webView?.evaluateJavaScript("dispatchEvent(new Event('multiscale-settle-reminders'))")
+            }, ask, nil, .deliverImmediately)
             NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
                 let task = UIApplication.shared.beginBackgroundTask()
                 let done = { DispatchQueue.main.async { UIApplication.shared.endBackgroundTask(task) } }

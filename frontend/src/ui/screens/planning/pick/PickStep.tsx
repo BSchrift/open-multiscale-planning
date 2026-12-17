@@ -130,6 +130,10 @@ export interface PickProps {
   onNext(): void;
   /** Back to step 1, where what's still in the Inbox is sorted. */
   onInbox(): void;
+  /** Phone: Add suggested's Open the day, to Schedule on that day, keeping what the sheet has unticked. */
+  onOpenDay?(date: LocalDate, unticked: readonly string[]): void;
+  /** Back from Open the day: Add suggested opens again with what was unticked, and done() once it closes. */
+  back?: { unticked: readonly string[]; done(): void } | null;
   /**
    * The tag filter: its slot, which goes after the title; the id of its status, which the title points at with
    * aria-describedby while the slot shows; what an empty result says; and the colours rows draw their tags in.
@@ -138,7 +142,9 @@ export interface PickProps {
 }
 
 /** data and model: the week as planning read it for every step. next: what Continue says, as it goes on to Schedule or past it. */
-export function PickStep(props: { week: LocalDate; data: PlanningData | undefined; model: WeekModel | undefined; layout: Layout; next: string; onNext(): void; onInbox(): void }) {
+export function PickStep(
+  props: Pick<PickProps, 'week' | 'onNext' | 'onInbox' | 'onOpenDay' | 'back'> & { data: PlanningData | undefined; model: WeekModel | undefined; layout: Layout; next: string },
+) {
   const { week, data, model } = props;
   const { clock } = useApp();
   const known = useFilterTags(!!data)?.known;
@@ -502,6 +508,8 @@ export function PickStep(props: { week: LocalDate; data: PlanningData | undefine
     next: props.next,
     onNext: props.onNext,
     onInbox: props.onInbox,
+    onOpenDay: props.onOpenDay,
+    back: props.back,
     tags: {
       filter,
       slot: (

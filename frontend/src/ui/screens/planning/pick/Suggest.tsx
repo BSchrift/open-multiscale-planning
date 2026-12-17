@@ -1,15 +1,17 @@
 // Add suggested lists what it would add before it adds anything, under each project, each ticked and at the time
 // Schedule's rules would give it ("Tue 9am"), worked out when it opens. On desktop the week's grid beside the list shows
-// each where it would go, dashed. Untick to leave one out; a time opens Schedule's other times for it. The footer shows
-// the change and what still needs you, and Show lists that over the sheet, which keeps its unticks. Add N adds those
-// left ticked and places them at their times, as one change with one toast and Undo; one with no open time left is
-// added with none, to place in Schedule.
+// each where it would go, dashed. Untick to leave one out; a time opens Schedule's other times for it, and on phone,
+// whose sheet has no grid, Open the day, which goes to Schedule on that day; back on Pick the sheet opens again with
+// what was unticked. The footer shows the change and what still needs you, and Show lists that over the sheet, which
+// keeps its unticks. Add N adds those left ticked and places them at their times, as one change with one toast and
+// Undo; one with no open time left is added with none, to place in Schedule.
 
 import { useState } from 'react';
 import { formatMinutes, formatTimeOfDay, formatWeekday } from '../../../../core/dates';
 import { taskDue, taskWork } from '../../../../core/plan';
 import { otherOffers, placeRest } from '../../../../core/slots';
 import type { Slot } from '../../../../core/slots';
+import { dayName } from '../../../components/blocks/describe';
 import type { BlockKind } from '../../../components/blocks/describe';
 import { Sheet } from '../../../components/Sheet';
 import { WeekGrid } from '../../../components/weekgrid';
@@ -40,7 +42,7 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
     );
     return Object.fromEntries(rows.map(({ r }) => [r.c.task.id, placed.filter((p) => p.id === r.c.task.id).map(({ date, start, end }) => ({ date, start, end }))]));
   });
-  const [off, setOff] = useState<readonly string[]>([]);
+  const [off, setOff] = useState<readonly string[]>(() => props.back?.unticked ?? []);
   const [times, setTimes] = useState<string | null>(null);
   const [needs, setNeeds] = useState(false);
   const ticked = rows.filter(({ r }) => !off.includes(r.c.task.id));
@@ -107,6 +109,11 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
                         </Chip>
                       ))}
                     </div>
+                  )}
+                  {props.phone && first && times === id && props.onOpenDay && (
+                    <Button className="sgday" type="button" aria-label={`Open the day: ${dayName(first.date)}`} onClick={() => props.onOpenDay!(first.date, off)}>
+                      Open the day
+                    </Button>
                   )}
                 </li>
               );

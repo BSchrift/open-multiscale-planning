@@ -139,6 +139,7 @@
 :where([data-layout]) .sgrow .sgtime{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap-compact);padding:0 var(--space-3);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--card);color:var(--accent-text);font-size:var(--fs-label);font-weight:var(--fw-strong);white-space:nowrap}
 :where([data-layout='phone']) .sgrow .sgtime{min-height:var(--tap)}
 :where([data-layout]) .sgrow .sgalts{grid-column:2/-1;flex-wrap:wrap;gap:var(--space-2);padding:var(--space-1) 0 var(--space-2)}
+:where([data-layout]) .sgrow .sgday{grid-column:2/-1;justify-self:start;margin-bottom:var(--space-2)}
 :where([data-layout]) .sggrid{padding:var(--space-2);overflow:auto}
 :where([data-layout]) .sgfoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--hairline)}
 :where([data-layout]) .sgfoot p{margin:0;color:var(--ink-2)}

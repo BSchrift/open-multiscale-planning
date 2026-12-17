@@ -25,7 +25,7 @@ import { Button } from '../../../components/ds/Button';
 export function PickPhone(props: PickProps) {
   const { view } = props;
   const [tab, setTab] = useState<'projects' | 'week'>('projects');
-  const [sheet, setSheet] = useState<'menu' | 'aims' | 'suggest' | null>(null);
+  const [sheet, setSheet] = useState<'menu' | 'aims' | 'suggest' | null>(props.back ? 'suggest' : null);
   const sel = useSelection();
   const adder = useAdding();
   const out = useOutside(view, props.week);
@@ -62,7 +62,10 @@ export function PickPhone(props: PickProps) {
   useEffect(() => {
     if (sel.on) root.current?.querySelector<HTMLElement>('.selbox')?.focus();
   }, [sel.on]);
-  const closeSheet = () => setSheet(null);
+  const closeSheet = () => {
+    setSheet(null);
+    props.back?.done();
+  };
   const list = { ...props, phone: true, select: sel, adder, out };
   const projectAdder = <ProjectAdder {...props} adder={adder} onAdded={(id) => adder.setAdding({ kind: 'task', project: id })} />;
 

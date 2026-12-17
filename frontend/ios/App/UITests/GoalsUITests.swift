@@ -8,7 +8,6 @@ final class GoalsUITests: ShellTestCase {
         // Its toasts stay for Undo, which on CI's Simulator has taken longer to reach than a toast stays by itself.
         let app = launchApp(seed: "Seed plan", toastsStay: true)
         let newGoal = app.page.textFields["New goal"]
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb("New goal", until: newGoal)
         app.type("Write a book\n", into: newGoal)
@@ -70,7 +69,6 @@ final class GoalsUITests: ShellTestCase {
         let app = launchApp(seed: "Seed goals overdue", toastsStay: true)
         // Closed, the goal shows the project that needs it.
         let goal = app.page.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Learn to bake bread' AND label CONTAINS 'Overdue'")).firstMatch
-        app.show(tab: "Goals")
         onTab("Goals", goal, in: app)
         app.tap(goal, until: app.webButton(startingWith: "Bake a sourdough loaf"))
 
@@ -136,7 +134,6 @@ final class GoalsUITests: ShellTestCase {
         let app = launchApp(seed: "Seed goals practice", toastsStay: true)
         let noGoal = app.webButton("Practices with no goal")
         let weekdays = app.webButton("Weekdays")
-        app.show(tab: "Goals")
         onTab("Goals", noGoal, in: app)
         // The practice's row opens its popup, so iOS gives it the pop-up button type: matched by label alone.
         app.tap(noGoal, until: app.labeled(startingWith: "Stretch"))

@@ -8,7 +8,7 @@ final class TodayBlocksUITests: ShellTestCase {
         // Today selects the block under way, which keeps to its own times, its buttons waiting for a tap that grows it
         // into its card. Its heading, read after Today's title, says it isn't started; its name starts with the Now it
         // shows.
-        onToday(app.labeled("Now: Mix the dough, not started"), in: app)
+        exists(app.labeled("Now: Mix the dough, not started"))
         app.tapWeb(anyStartingWith: "Now, Mix the dough, ", until: app.webButton("Start"))
         let started = app.startedNow("Mix the dough")
         app.tapWeb("Start", until: started)
@@ -101,7 +101,7 @@ final class TodayBlocksUITests: ShellTestCase {
 
         // The block under way keeps to its own times, its ring small and silent, until a tap grows it into its card, where
         // the ring is Pause or Resume. The key to the ring is on desktop's Now card only.
-        onToday(app.startedNow("Proof the loaf"), in: app)
+        exists(app.startedNow("Proof the loaf"))
         let pause = app.labeled(startingWith: "Pause, ")
         let resume = app.labeled(startingWith: "Resume, ")
         // Its name starts with the Now it shows.
@@ -127,7 +127,7 @@ final class TodayBlocksUITests: ShellTestCase {
         // It ended unanswered, so Today selects it within its own times, asking How did it go?, which grows it to its
         // answers and the Resume that gives back what was left.
         let ask = app.webButton("How did it go?")
-        onToday(ask, in: app)
+        exists(ask)
         let resume = app.webButton("Resume, 28m left")
         app.tap(ask, until: resume)
         // A paused block can't still be going.
@@ -163,7 +163,7 @@ final class TodayBlocksUITests: ShellTestCase {
         // earlier days', behind the strip footer's row of what's waiting, at the top of the page, and its Review.
         let app = launchApp(seed: "Seed missed yesterday", toastsStay: true)
         let waiting = app.labeled("5 missed blocks to check in on")
-        onToday(waiting, in: app)
+        exists(waiting)
         scrollTodayToTop(app)
         let review = app.webButton("Review")
         app.tap(waiting, until: review)
@@ -217,7 +217,7 @@ final class TodayBlocksUITests: ShellTestCase {
         // With nothing on the calendar, the free time from now offers Start something, whose Next up has the one off,
         // and Start puts it on the calendar from now.
         let something = app.webButton("Start something")
-        onToday(something, in: app)
+        exists(something)
         let start = app.webButton("Start Buy flour")
         app.tap(something, until: start)
         let started = app.startedNow("Buy flour")
@@ -241,8 +241,8 @@ final class TodayBlocksUITests: ShellTestCase {
 
         // The skip is saved on the week's plan, and the block on the calendar, so both hold after a restart.
         app.terminate()
-        app.launchLoaded()
-        onToday(started, in: app)
+        app.launchToToday()
+        exists(started)
         scrollTodayToTop(app)
         exists(notPlanned)
         XCTAssertFalse(skip.exists, "Today offers to skip the skipped week again")

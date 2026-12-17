@@ -77,8 +77,7 @@ final class OfflineUITests: XCTestCase {
         let toOneOffs = titled("Return the library books")
         for title in [toProject, toOneOffs] { app.capture(title) }
 
-        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab brings it in.
-        app.show(tab: "Inbox", label: "Inbox, 2 to sort")
+        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab reads it once drawn.
         onTab("Inbox", label: "Inbox, 2 to sort", app.webButton("Process 2 items"), in: app)
         app.tapWeb("Process 2 items")
         exists(app.webButton(toProject))
@@ -105,7 +104,6 @@ final class OfflineUITests: XCTestCase {
         app.terminate()
         app.launchToToday()
         landed(toProject, toOneOffs, in: app)
-        app.show(tab: "Inbox")
         onTab("Inbox", app.webText("Inbox clear"), in: app)
     }
 
@@ -115,12 +113,10 @@ final class OfflineUITests: XCTestCase {
     /// is opened with `onTab`: after the restart, the tree kept Goals' region empty for the whole wait while the page had
     /// its goals, the iOS 26 tree bug `onTab` describes.
     private func landed(_ toProject: String, _ toOneOffs: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        app.show(tab: "Goals", file: file, line: line)
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app, file: file, line: line)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"), file: file, line: line)
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"), file: file, line: line)
         app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Edit task \(toProject)"), file: file, line: line)
-        app.show(tab: "More", file: file, line: line)
         onTab("More", app.webButton(startingWith: "One offs"), in: app, file: file, line: line)
         app.tapWeb(startingWith: "One offs", until: app.webElement("\(toOneOffs) done"), file: file, line: line)
     }
@@ -137,16 +133,16 @@ final class OfflineUITests: XCTestCase {
 
         app.terminate()
         app.launchToToday()
-        onToday(app.startedNow("Shape the dough"), in: app)
+        exists(app.startedNow("Shape the dough"))
         // A block gone by says how it went, so the answer was kept. Any kind of element, as iOS types a block by whether
         // it opens a popup.
         let answered = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Not done, Feed the starter, '")).firstMatch
-        onToday(answered, in: app)
+        exists(answered)
     }
 
     func testEveryMainScreenOpensOffline() {
         let app = launchApp(seed: "Seed plan", offline: true)
-        onToday(app.webText("Today"), in: app)
+        exists(app.webText("Today"))
         // The week's strip is Today's, over its day, and the week's jobs are in Today's menu.
         exists(app.webButton("Previous week"))
         // Each tab is opened with `onTab`, as the iOS 26 tree can keep a page's region empty after its tab opens.
@@ -157,7 +153,6 @@ final class OfflineUITests: XCTestCase {
             ("Goals", app.webButton(startingWith: "Learn to bake bread")), ("More", app.webText("More")),
         ]
         for (tab, shown) in tabs {
-            app.show(tab: tab)
             onTab(tab, shown, in: app)
         }
         // More's rows, each with something only it shows, and the way back.
@@ -199,7 +194,6 @@ extension SignedInUITests {
         exists(app.webText("Added \(oneOff) to One offs."))
         // Process goes on to the next item, which a deployment's Inbox may hold besides this run's.
         app.tapWeb("Exit")
-        app.show(tab: "More")
         onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
         app.tapWeb("Sync now")
@@ -215,7 +209,6 @@ extension SignedInUITests {
         XCTAssertEqual(records[oneOff]?["kind"] as? String, "one_off")
 
         // Deleted here, deleted there, so a deployment's test user keeps nothing live.
-        app.show(tab: "More")
         onTab("More", app.webButton(startingWith: "One offs"), in: app)
         app.tapWeb(startingWith: "One offs")
         delete(oneOff, in: app, from: other)
@@ -264,7 +257,6 @@ extension SignedInUITests {
         app.tapWeb("Skip", until: app.webText("Unavailable hours"))
         app.tapWeb("Next")
         app.tapWeb("Skip")
-        app.show(tab: "More")
         onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
         app.tapWeb("Sign in")

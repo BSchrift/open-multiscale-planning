@@ -13,7 +13,7 @@ final class WeekUITests: ShellTestCase {
         // Today opens scrolled down its day, and the week's row, with its arrows, goes up with it: the page goes back up
         // to it first.
         let previous = app.webButton("Previous week")
-        onToday(previous, in: app)
+        exists(previous)
         scrollIntoReach(previous, in: app)
         exists(app.labeled("This week"))
         exists(app.labeled(weekLabel(monday)))
@@ -75,7 +75,7 @@ final class WeekUITests: ShellTestCase {
         // a sheet, so iOS can type it as a pop-up button: matched by its label alone.
         let waiting = app.page.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'This week: ' AND label CONTAINS ' to schedule'")).firstMatch
-        onToday(waiting, in: app)
+        exists(waiting)
         scrollIntoReach(waiting, in: app)
         // The card's own label, since the block it becomes is a button too.
         let card = app.page.descendants(matching: .any)

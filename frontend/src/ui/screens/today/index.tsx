@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import type { RefObject } from 'react';
 import { formatDayLong, instantMs, thisWeek } from '../../../core/dates';
 import { perf } from '../../../core/perf';
-import { useDrawn } from '../../app/drawn';
+import { useDrawn, useDrawnMark } from '../../app/drawn';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useNow, useQuery, useStickyState, useToday } from '../../app/store';
 import { PlanCard } from '../../components/planning/PlanCard';
@@ -97,6 +97,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   const { data, unplanned } = props;
   const { clock, layout, sync } = useApp();
   const land = useFocusLanding();
+  useDrawnMark('today', true, data);
   const { prompt, missed } = usePrompts(data, props.putAway, { quiet: props.toSchedule });
   const { call } = useCalendarCall();
   const [panel, setPanel] = useState<'shift' | null>(null);

@@ -96,7 +96,7 @@ final class SettingsUITests: ShellTestCase {
 
         // The block that ended half an hour ago with no answer asks on itself, on Today's day, and says so.
         let missed = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Feed the starter, ' AND label CONTAINS 'Ended, to answer'")).firstMatch
-        onToday(missed, in: app)
+        exists(missed)
 
         // Nothing is added without both dates.
         app.open("Settings")
@@ -111,8 +111,8 @@ final class SettingsUITests: ShellTestCase {
         exists(remove)
 
         // Away today, its block isn't asked about.
-        app.open("Today")
-        goneFromToday(missed, in: app)
+        drawn("Today") { app.open("Today") }
+        gone(missed)
 
         // Removed, then put back by its toast's Undo. More still holds Settings, so its tab goes straight there.
         app.tapWeb("More", until: remove)
@@ -123,8 +123,7 @@ final class SettingsUITests: ShellTestCase {
         // Removed for good, and the block asks again.
         app.tap(remove)
         gone(remove)
-        app.open("Today")
-        onToday(missed, in: app)
+        onTab("Today", missed, in: app)
     }
 
     // MARK: - Helpers
@@ -228,14 +227,5 @@ final class SettingsUITests: ShellTestCase {
                                                                                    withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         XCTAssertTrue(element.isHittable, "\(element) never came on screen. On screen:\n\(app.debugDescription)", file: file, line: line)
-    }
-
-    /// Waits for something to leave Today. As onToday explains, the tree can hold Today as it was until Today is hidden
-    /// and shown again.
-    private func goneFromToday(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        if element.waitForNonExistence(timeout: 10) { return }
-        app.show(tab: "Goals", file: file, line: line)
-        app.show(tab: "Today", file: file, line: line)
-        gone(element, file: file, line: line)
     }
 }

@@ -12,7 +12,7 @@ import type { KeptTime } from '../../components/week/DayPager';
 import { planningToPlace } from '../../components/planning/usePlanning';
 import type { PlanningPlace } from '../../components/planning/usePlanning';
 import type { LocalDate } from '../../../core/types';
-import { useDrawn } from '../../app/drawn';
+import { useDrawn, useDrawnMark } from '../../app/drawn';
 import { useNav } from '../../app/nav';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useQuery, useToday } from '../../app/store';
@@ -135,6 +135,7 @@ export function useWeekScreen(props: ScreenProps, tab: 'week' | 'today', start?:
 
   // Today says when it's drawn itself.
   useDrawn('nav.week', tab === 'week' && !!data && !!model);
+  useDrawnMark('week', tab === 'week' && !!data && !!model);
   if (!data || !model) return null;
   const offset = Math.round(diffDays(current, data.week) / 7);
   const ahead = blockAhead(data.planning, clock);

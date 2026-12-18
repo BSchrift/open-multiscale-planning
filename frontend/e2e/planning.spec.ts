@@ -120,7 +120,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
     await expectTapTarget(page.getByRole('button', { name: 'Remove Paint the fence from this week' }));
     await page.getByRole('button', { name: 'Tasks', exact: true }).click();
 
-    // Add suggested lists what it would add, each ticked, before it adds them.
+    // Add suggested lists what it would add, each ticked and at its time, before it adds and places them.
     await page.getByRole('button', { name: /^Add suggested/ }).click();
     const suggested = page.getByRole('dialog', { name: 'Add suggested' });
     await suggested.getByRole('button', { name: /^Add / }).click();
@@ -145,9 +145,10 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   // Does it fit stays on every step.
   await expect(fit).toBeVisible();
 
-  // Review: nothing is placed yet, so the aims aren't reached, and finishing is still allowed.
+  // Review: Add suggested placed the bread's loaf, which reaches its aim; nothing of the report is placed yet, so its aim
+  // isn't reached, and finishing is still allowed.
   await expect(page.getByRole('region', { name: 'Week by day' }).getByRole('button')).toHaveCount(7);
-  await expect(page.getByRole('region', { name: 'Aims' }).getByText('Not reached')).toHaveCount(2);
+  await expect(page.getByRole('region', { name: 'Aims' }).getByText('Not reached')).toHaveCount(1);
   await expect(page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: 'Place now' })).toBeVisible();
   if (phone) await expectTapTarget(page.getByRole('region', { name: 'Week by day' }).getByRole('button').first());
   await page.screenshot({ path: info.outputPath(`review-${info.project.name}.png`) });
@@ -259,6 +260,26 @@ test("a toast covers no row and sits clear of the bottom bar and the week's shap
     expect(box.x + box.width).toBeLessThanOrEqual(side.x);
   }
   await page.screenshot({ path: info.outputPath(`pick-toast-${info.project.name}.png`) });
+});
+
+// Phone's Add suggested has no week grid beside it, so Open the day shows a time's day in Schedule with the time drawn
+// on it, dashed as Add suggested's grid draws it on desktop, and brings it into view with its name, however little of the
+// day shows between the week strip and the dock.
+test('on phone, Open the day from a time in Add suggested draws that time dashed on its day in Schedule', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "desktop's Add suggested draws the week beside its list");
+  await startPlanning(page);
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  await page.getByRole('button', { name: /^Add suggested/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add suggested' });
+  const time = sheet.getByRole('button', { name: /^Time for Bake a test loaf: / });
+  // Its name ends with the time's words, such as 'Tue 5pm'.
+  const at = (await time.getAttribute('aria-label'))!.split(' ').at(-1)!;
+  await time.click();
+  await sheet.getByRole('button', { name: /^Open the day: / }).click();
+  const block = page.getByRole('img', { name: new RegExp(`^Bake a test loaf, suggested, ${at} to `) });
+  await expect(block).toHaveCSS('outline-style', 'dashed');
+  await expect(block.getByText('Bake a test loaf')).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('open-day-dashed-phone.png') });
 });
 
 // A project past its end date reads as a project: its mark in the project colour, and buttons that name it. An overdue

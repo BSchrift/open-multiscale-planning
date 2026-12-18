@@ -13,7 +13,9 @@ import { EmptyCard } from './Cards';
 import { ProjectAdder, useAdding, usePickAddMenu } from './Adders';
 import { needOf, NeedYou } from './NeedYou';
 import { Lede, StretchLine, useOutside } from './Outside';
-import { PickList, selectable } from './PickDesktop';
+import { NewTimeGroup } from './NewTime';
+import { OverdueLine } from './OverdueDates';
+import { PickList, selectable, showsTasks } from './PickDesktop';
 import type { PickProps } from './PickStep';
 import { SelectBar, useSelection } from './Select';
 import { SuggestPreview } from './Suggest';
@@ -23,7 +25,7 @@ import { Button } from '../../../components/ds/Button';
 export function PickPhone(props: PickProps) {
   const { view } = props;
   const [tab, setTab] = useState<'projects' | 'week'>('projects');
-  const [sheet, setSheet] = useState<'menu' | 'aims' | 'suggest' | null>(null);
+  const [sheet, setSheet] = useState<'menu' | 'aims' | 'suggest' | null>(props.back ? 'suggest' : null);
   const sel = useSelection();
   const adder = useAdding();
   const out = useOutside(view, props.week);
@@ -48,7 +50,7 @@ export function PickPhone(props: PickProps) {
       for (const el of [list, pane]) el?.removeEventListener('scroll', onScroll);
     };
   }, []);
-  usePickAddMenu(props, adder, inView ?? view.projects.find((s) => s.listed && out.visible(s))?.plan.project.id, () => {
+  usePickAddMenu(props, adder, inView ?? view.projects.find((s) => s.listed && showsTasks(props, out, s))?.plan.project.id, () => {
     sel.exit();
     setTab('projects');
   });
@@ -60,7 +62,10 @@ export function PickPhone(props: PickProps) {
   useEffect(() => {
     if (sel.on) root.current?.querySelector<HTMLElement>('.selbox')?.focus();
   }, [sel.on]);
-  const closeSheet = () => setSheet(null);
+  const closeSheet = () => {
+    setSheet(null);
+    props.back?.done();
+  };
   const list = { ...props, phone: true, select: sel, adder, out };
   const projectAdder = <ProjectAdder {...props} adder={adder} onAdded={(id) => adder.setAdding({ kind: 'task', project: id })} />;
 
@@ -97,6 +102,8 @@ export function PickPhone(props: PickProps) {
         ) : (
           <>
             {props.tags.nothing && <p className="small quiet">{props.tags.nothing}</p>}
+            <OverdueLine {...list} />
+            <NewTimeGroup {...list} />
             <Lede view={view} out={out} phone descId={descId} />
             <StretchLine view={view} />
             {empty && <EmptyCard>{projectAdder}</EmptyCard>}

@@ -374,10 +374,11 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
             <NotesRow />
           </>
         ),
-        // While the card to plan the week is full size, the footer's row waits.
+        // While the card to plan the week is full size, the footer's row waits on today, under it. Another day has no
+        // card, so its footer keeps the way to the week's To schedule.
         foot: (w) =>
           w.offset >= 0 &&
-          shownCard?.state !== 'card' && (
+          !(w.day === data.date && shownCard?.state === 'card') && (
             <TodayFoot
               data={data}
               day={w.day}

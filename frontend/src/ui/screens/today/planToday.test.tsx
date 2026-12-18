@@ -267,8 +267,15 @@ describe('Plan today', () => {
     }
   });
 
-  it("on phone, the footer's row waits while the card to plan the week is full size, and shows once it's skipped", async () => {
+  it("on phone, the footer's row waits on today while the card to plan the week is full size, shows on the other days, and on today once it's skipped", async () => {
     await renderScreen('today', { now: NOW, zone: ZONE, layout: 'phone', seed: morning });
+    expect(await screen.findByRole('button', { name: 'Start planning' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^(This|Next) week: \d+ to schedule/ })).toBeNull();
+    // The card is only on today, so another day's footer keeps its way to the week's To schedule.
+    const strip = await screen.findByRole('group', { name: 'Choose a day' });
+    await userEvent.click(within(strip).getByRole('button', { name: /^Tue Nov 3/ }));
+    expect(await screen.findByRole('button', { name: /^This week: \d+ to schedule/ })).toBeVisible();
+    await userEvent.click(within(strip).getByRole('button', { name: /^Mon Nov 2/ }));
     expect(await screen.findByRole('button', { name: 'Start planning' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^(This|Next) week: \d+ to schedule/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Skip for now' }));

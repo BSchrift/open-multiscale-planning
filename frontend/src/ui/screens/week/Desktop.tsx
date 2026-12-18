@@ -681,7 +681,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
  * here for a block already on the calendar. left: a task's minutes still to place. problem: why it can't go there, in
  * place of the notes.
  */
-function Placing(props: {
+export function Placing(props: {
   context: string;
   draft: Slot;
   work: Work;

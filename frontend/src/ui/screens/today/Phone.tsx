@@ -48,6 +48,7 @@ import { minutesWords } from './Raised';
 import { defaultSelection, openMinute, raiseOf } from './selection';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { ToScheduleActions, useToSchedule } from './ToSchedule';
+import { PlanTodaySheet } from './PlanToday';
 import { useLargeText } from '../../app/largeText';
 import { beforeThisWeek, dayList } from '../../../core/dayList';
 import { DayListBand } from './DayListBand';
@@ -94,7 +95,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const shown = useContext(PaneShown);
   const { prompt, missed } = usePrompts(data, props.putAway, { onItself: true });
   const { call } = useCalendarCall();
-  const [panel, setPanel] = useState<{ kind: 'shift' | 'start' | 'shiftDays' } | { kind: 'waiting'; day: LocalDate; add(): void } | null>(null);
+  const [panel, setPanel] = useState<{ kind: 'shift' | 'start' | 'shiftDays' } | { kind: 'waiting' | 'plan'; day: LocalDate; add(): void; place: HostWeek['place'] } | null>(null);
   // Opened from Plan for what this week missed, To schedule opens first, once.
   const [toSchedule, setToSchedule] = useState(props.screen.params.open === 'to-schedule');
   const [startUntil, setStartUntil] = useState<string | null>(null);
@@ -373,17 +374,21 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
             <NotesRow />
           </>
         ),
+        // While the card to plan the week is full size, the footer's row waits on today, under it. Another day has no
+        // card, so its footer keeps the way to the week's To schedule.
         foot: (w) =>
-          w.offset >= 0 && (
+          w.offset >= 0 &&
+          !(w.day === data.date && shownCard?.state === 'card') && (
             <TodayFoot
               data={data}
               day={w.day}
               missed={missed}
               connect={connect}
               opening={toSchedule}
-              onWaiting={() => {
+              // On today, what's waiting opens Plan today; on another day, or only to connect, the week's To schedule.
+              onWaiting={(waiting) => {
                 setToSchedule(false);
-                setPanel({ kind: 'waiting', day: w.day, add: w.add });
+                setPanel({ kind: waiting && w.day === data.date ? 'plan' : 'waiting', day: w.day, add: w.add, place: w.place });
               }}
               // This week, once it's planned or put aside: as in Week's header on desktop.
               {...(w.offset === 0 && !planThis ? { onShift: () => setPanel({ kind: 'shiftDays' }) } : {})}
@@ -425,6 +430,9 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
           ),
         extra: (
           <>
+            {panel?.kind === 'plan' && (
+              <PlanTodaySheet data={data} missed={missed} place={panel.place} onClose={() => setPanel(null)} onWeek={() => setPanel({ ...panel, kind: 'waiting' })} />
+            )}
             {panel?.kind === 'waiting' && (
               <WaitingSheet
                 data={data}
@@ -492,9 +500,10 @@ function TodayFoot(props: {
   day: LocalDate;
   missed: { title: string; count: number } | null;
   connect: boolean;
-  /** Opens the sheet as soon as it's drawn. */
+  /** Opens the week's To schedule as soon as it's drawn. */
   opening: boolean;
-  onWaiting(): void;
+  /** Told whether anything waits for a time or a check-in, or it's only Connect Google Calendar. */
+  onWaiting(waiting: boolean): void;
   onShift?(): void;
 }) {
   const { data, missed } = props;
@@ -502,7 +511,7 @@ function TodayFoot(props: {
   const lane = useToSchedule(props.day);
   const { opening, onWaiting } = props;
   useEffect(() => {
-    if (opening) onWaiting();
+    if (opening) onWaiting(false);
   }, [opening, onWaiting]);
   // The week's, as Plan's This week counts it, Needs a new time included.
   const waiting = lane?.model.toSchedule.count ?? data.queue.length;
@@ -525,7 +534,7 @@ function TodayFoot(props: {
           // The strip shows which week the count is; heard after the day's heading, the count says so first, so the words
           // shown follow in order (WCAG 2.5.3 Label in Name).
           aria-label={count ? `${week[0]!.toUpperCase()}${week.slice(1)}: ${label}` : undefined}
-          onClick={props.onWaiting}
+          onClick={() => props.onWaiting(!!(count || rest))}
         >
           {label}
           <Icon name="chevron-right" size={16} />

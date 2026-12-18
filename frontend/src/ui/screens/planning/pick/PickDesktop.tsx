@@ -9,6 +9,7 @@ import { BacklogsSection } from './Backlogs';
 import { EmptyCard, folds, OneOffsSection, OtherProjects, Others, ProjectSection } from './Cards';
 import type { ListProps } from './Cards';
 import { LATER_GROUP } from './model';
+import type { PickProject } from './model';
 import { ProjectAdder, useAdding, usePickAddMenu } from './Adders';
 import { EndToggle, Lede, StretchLine, useOutside } from './Outside';
 import { NewTimeGroup } from './NewTime';
@@ -20,10 +21,13 @@ import { SelectBar, useSelection } from './Select';
 import { WeekShape } from './WeekShape';
 import { Button } from '../../../components/ds/Button';
 
+/** A project whose tasks show: not one closed under Other projects. */
+export const showsTasks = (props: PickProps, out: Outside, s: PickProject) => out.visible(s) && (!(s.quiet && !props.tags.filter) || out.quietOpen(s.plan.project.id));
+
 /** Every row that can be selected: open and showing. A folded row never is, nor one in Needs a new time. */
 export const selectable = (props: PickProps, out: Outside) =>
   [
-    ...props.view.projects.filter((s) => out.visible(s) && (!(s.quiet && !props.tags.filter) || out.quietOpen(s.plan.project.id))).flatMap((s) => s.groups.filter((g) => out.isOpen(s, g)).flatMap((g) => g.rows)),
+    ...props.view.projects.filter((s) => showsTasks(props, out, s)).flatMap((s) => s.groups.filter((g) => out.isOpen(s, g)).flatMap((g) => g.rows)),
     ...props.view.backlogs.filter((b) => out.backlogOpen(b.goalId)).flatMap((b) => [...b.rows, ...(out.laterOpen(b.goalId) ? b.later : [])]),
     ...props.view.oneOffs.groups.filter((g) => !g.later || out.laterOpen(LATER_GROUP)).flatMap((g) => g.rows),
   ].filter((r) => !props.isDone(r));
@@ -63,8 +67,8 @@ export function PickDesktop(props: PickProps) {
   const adder = useAdding();
   const out = useOutside(view, props.week);
   const descId = useId();
-  // + Add's task and milestone go to the first project that shows.
-  usePickAddMenu(props, adder, view.projects.find((s) => s.listed && out.visible(s))?.plan.project.id, sel.exit);
+  // + Add's task and milestone go to the first project whose tasks show.
+  usePickAddMenu(props, adder, view.projects.find((s) => s.listed && showsTasks(props, out, s))?.plan.project.id, sel.exit);
   const root = useRef<HTMLDivElement>(null);
   const selectRef = useRef<HTMLButtonElement>(null);
   const empty = view.projects.length === 0 && view.pastEnd.length === 0;

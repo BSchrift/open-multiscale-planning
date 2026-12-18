@@ -2025,6 +2025,26 @@ describe('Pick tasks: adding while you pick', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Task in Write the report' }));
     expect(screen.getByRole('dialog', { name: 'New task in Write the report' })).toBeInTheDocument();
   });
+
+  it.each(['desktop', 'phone'] as const)("on %s, + names no project under Other projects until it's opened, where its task form then opens", async (layout) => {
+    await openPlanning({
+      step: 1,
+      layout,
+      seed: async (w) => {
+        await w.create('project', { title: 'Build the shed', state: 'active', start: '2026-09-01', end: '2027-06-30' }, 'shed');
+        await w.create('task', { kind: 'project', project_id: 'shed', title: 'Draw the plans', estimate_min: 120 }, 's1');
+      },
+    });
+    const plus = await screen.findByRole('button', { name: layout === 'phone' ? 'Add a task, one off, milestone or project' : 'Add' });
+    await userEvent.click(plus);
+    expect(within(screen.getByRole('dialog', { name: 'Add' })).queryByRole('button', { name: /^Task in / })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add' })).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: 'Show Build the shed, 1 task' }));
+    await userEvent.click(plus);
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', { name: 'Task in Build the shed' }));
+    expect(screen.getByRole(layout === 'phone' ? 'dialog' : 'form', { name: 'New task in Build the shed' })).toBeInTheDocument();
+  });
   describe.each(['desktop', 'phone'] as const)('Title finds the tasks you have, on %s', (layout) => {
     const grid = () => screen.getByRole('grid', { name: 'A new task or one you have' });
 

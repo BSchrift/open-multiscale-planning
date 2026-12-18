@@ -15,7 +15,7 @@ import { needOf, NeedYou } from './NeedYou';
 import { Lede, StretchLine, useOutside } from './Outside';
 import { NewTimeGroup } from './NewTime';
 import { OverdueLine } from './OverdueDates';
-import { PickList, selectable } from './PickDesktop';
+import { PickList, selectable, showsTasks } from './PickDesktop';
 import type { PickProps } from './PickStep';
 import { SelectBar, useSelection } from './Select';
 import { SuggestPreview } from './Suggest';
@@ -50,7 +50,7 @@ export function PickPhone(props: PickProps) {
       for (const el of [list, pane]) el?.removeEventListener('scroll', onScroll);
     };
   }, []);
-  usePickAddMenu(props, adder, inView ?? view.projects.find((s) => s.listed && out.visible(s))?.plan.project.id, () => {
+  usePickAddMenu(props, adder, inView ?? view.projects.find((s) => s.listed && showsTasks(props, out, s))?.plan.project.id, () => {
     sel.exit();
     setTab('projects');
   });

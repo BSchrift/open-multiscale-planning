@@ -343,8 +343,8 @@ p {
 }
 
 /* A start and an end with "to" between them and the Clear button after, the two ends sharing the line and the button at
-   its end, as Day's is. Once a time no longer fits half the line, at the larger text sizes, the end goes under the start
-   with "to" before it. */
+   its end, as Day's is. Once a time no longer fits half the line, at the larger text sizes, each takes a line: the
+   start, "to", then the end with the Clear button, so the end has the room Day has. */
 .whenends {
   container-type: inline-size;
 }
@@ -362,10 +362,11 @@ p {
 
 @container (max-width: 18em) {
   .whenends > div {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .whenends > div > .field:first-of-type {
+  .whenends > div > .field:first-of-type,
+  .whenends > div > span {
     grid-column: 1 / -1;
   }
 }

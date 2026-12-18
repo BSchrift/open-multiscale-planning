@@ -88,9 +88,11 @@ test('the Inbox step processes into the plan for the week being planned, then mo
   await page.getByRole('button', { name: 'Process 1 item' }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   await expect(card.getByRole('heading', { name: 'Rake the leaves', level: 1 })).toBeVisible();
-  // The week planned and the one after, on the pill line every week choice uses, by their dates.
-  const toggle = card.getByRole('button', { name: 'Add to Nov 2 to 8', exact: true });
-  await expect(card.getByRole('button', { name: 'Add to Nov 9 to 15', exact: true })).toBeVisible();
+  // The week planned and the one after, on the pill line every week choice uses: This week and Next week, each saying
+  // its dates.
+  const toggle = card.getByRole('button', { name: 'Add to this week, Nov 2 to 8', exact: true });
+  await expect(toggle).toHaveText('This week');
+  await expect(card.getByRole('button', { name: 'Add to next week, Nov 9 to 15', exact: true })).toHaveText('Next week');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');

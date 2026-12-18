@@ -584,9 +584,15 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     await setWeekPick(w, week, item!.id, minutes);
     return { writes: [{ type: 'week_pick', id: weekPickId(week, item!.id), fields: { deleted_at: nowInstant(clock) } }, ...reverse.writes] };
   };
-  // Planning a week, the pills are the week planned and the one after, by their dates, as Pick names them.
-  const weekNames = planning ? ([formatWeekRange(planning), formatWeekRange(addWeeks(planning, 1))] as const) : undefined;
-  const weekWords = weekNames ? (s.week === 'next' ? `and to ${weekNames[1]}` : 'and to the plan') : s.week === 'next' ? 'and to next week' : 'and to this week';
+  // Planning a week, the pills are the week planned and the one after: This week and Next week while they're those, as
+  // outside planning, and any other week by its dates. Each pill's name says its dates too.
+  const thisMonday = thisWeek(clock);
+  const weekName = (week: LocalDate) => (week === thisMonday ? 'This week' : week === addWeeks(thisMonday, 1) ? 'Next week' : formatWeekRange(week));
+  const weekDates = planning ? ([formatWeekRange(planning), formatWeekRange(addWeeks(planning, 1))] as const) : undefined;
+  const weekNames = planning ? ([weekName(planning), weekName(addWeeks(planning, 1))] as const) : undefined;
+  /** The week after the one planned, inside a sentence: this week, next week, or its dates. */
+  const afterSaid = weekNames && (weekNames[1] === weekDates![1] ? weekNames[1] : weekNames[1].toLowerCase());
+  const weekWords = weekNames ? (s.week === 'next' ? `and to ${afterSaid}` : 'and to the plan') : s.week === 'next' ? 'and to next week' : 'and to this week';
   const ctx = { settings: data.settings, clock };
   /** A project's milestones still to reach, by date. */
   const openMilestones = (dest: Destination) => sortedMilestones(dest.plan, ctx).filter((m) => !m.dropped_at && !msReached(dest.plan, m));
@@ -907,7 +913,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // week or next, or planning a week, that week or the one after.
   const weekToggle = stretch ? null : (
     <>
-      <WeekPills className="pxweek" names={weekNames} value={s.week} onChange={(week) => setS({ ...s, week })} keys={phone ? undefined : { this: keyshortcuts('W', keysOn), next: keyshortcuts('N', keysOn) }} />
+      <WeekPills className="pxweek" names={weekNames} dates={weekDates} value={s.week} onChange={(week) => setS({ ...s, week })} keys={phone ? undefined : { this: keyshortcuts('W', keysOn), next: keyshortcuts('N', keysOn) }} />
       <span className="sr pxweeksaid" aria-live="polite">
         {weekSaid}
       </span>
@@ -988,7 +994,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       item={name}
       backlogs={data.backlogs.length > 0}
       later={laterOn}
-      tag={s.week ? { text: weekNames ? (s.week === 'next' ? `+ ${weekNames[1]}` : '+ the plan') : s.week === 'next' ? '+ next week' : '+ this week', says: weekWords } : null}
+      tag={s.week ? { text: weekNames ? (s.week === 'next' ? `+ ${afterSaid}` : '+ the plan') : s.week === 'next' ? '+ next week' : '+ this week', says: weekWords } : null}
       fieldRef={pickRef}
       typedRef={typedRef}
       keys={phone ? undefined : { shortcut: (k) => keyshortcuts(k, keysOn), cap }}
@@ -1023,7 +1029,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     ? `Save as a note${note.home ? ` on ${note.label}` : ''}`
     : shown === undefined
       ? 'Choose where it goes'
-      : `Add to ${placeName(shown)}${carried ? ' again' : ''}${s.week ? (weekNames ? (s.week === 'next' ? ` and ${weekNames[1]}` : ' and the plan') : ` and ${s.week} week`) : ''}`;
+      : `Add to ${placeName(shown)}${carried ? ' again' : ''}${s.week ? (weekNames ? (s.week === 'next' ? ` and ${afterSaid}` : ' and the plan') : ` and ${s.week} week`) : ''}`;
   const openPicker = () => {
     pickRef.current?.focus();
     pickRef.current?.click();

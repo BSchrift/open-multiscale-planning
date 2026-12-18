@@ -679,8 +679,15 @@ describe("the popup's day, deadline and time of day", () => {
     const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
     await userEvent.click(within(popup).getByRole('button', { name: 'Add time' }));
     await userEvent.click(within(popup).getByRole('button', { name: 'Set time' }));
+    // Time and its choice share one name, as in Capture and One offs' add form.
+    expect(within(popup).getByRole('group', { name: 'Time' })).toBeInTheDocument();
     const ends = () => within(popup).getByLabelText<HTMLInputElement>('Ends at');
+    // A set time is one time until Add end time, which waits for a start.
+    expect(within(popup).queryByRole('button', { name: 'Add end time' })).toBeNull();
     fireEvent.change(within(popup).getByLabelText('Starts at'), { target: { value: '09:30' } });
+    expect(within(popup).queryByLabelText('Ends at')).toBeNull();
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add end time' }));
+    expect(ends()).toHaveFocus();
     // With no estimate there's no end, until one is typed, which gives it one.
     expect(ends().value).toBe('');
     fireEvent.change(ends(), { target: { value: '10:15' } });

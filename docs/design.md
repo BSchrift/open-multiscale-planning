@@ -186,9 +186,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   `more`) and `live`.
   Hidden from screen readers; the control around it carries the name.
 - **`Button`**: `<Button variant="primary">Save</Button>`. Variants: `primary` (the one filled button in a view),
-  `secondary` (the default, outlined at 3:1), `quiet` (text), `destructive` (outlined, or `filled` when it's the
-  confirming choice), `icon` (only an icon, named in full by `label`) and `link` (an underlined action inside a line
-  of text). `size="compact"` is 36px on desktop and changes nothing on phone, where every button is 44pt. `icon` and
+  `secondary` (the default, outlined at 3:1), `quiet` (text, flush with the text above it at every size), `destructive`
+  (outlined, or `filled` when it's the confirming choice), `icon` (only an icon, named in full by `label`) and `link` (an
+  underlined action inside a line of text). `size="compact"` is 36px on desktop and changes nothing on phone, where every
+  button is 44pt. `icon` and
   `iconEnd` put an icon before or after the label. Without a `type` it behaves as a plain `<button>`, so one in a form
   submits it. `pills` is a quiet button that holds pills, outlined at 3:1 to show they're chosen, as the tag filter's
   is when on: the look only, so it says nothing to a screen reader.
@@ -216,14 +217,19 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   in a form whose labels sit above their fields, `className="stacked"` puts "Add to" above the pills in the label style.
   It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
   toggle the pills while one has focus.
-- **`Segmented`**: two or three views of one thing, such as Calendar and List.
-- **A task's day and time** (`.whenfield`, `.whenline`, `.whenends`, `.whenkind` and `.whenadd` in `shell.css`): one
-  layout in Capture, the task popup and One offs' add form. Each label sits above its fields, or on desktop's Capture in
-  a column of its own beside them. A field and its Clear button share a line and a height, the button at the line's end,
-  so Clear day sits over Clear time; a start and an end share the line either side of "to", the end going under the
-  start at the larger text sizes. Time range and Set time are a `Segmented` as wide as the fields, and Add time and Add
-  end date are quiet buttons under the field they add to. A set time's Ends at is its start and estimate together, so
-  typing an end sets the estimate.
+- **`Segmented`**: two or three views of one thing, such as Calendar and List. `wide` makes it as wide as the fields
+  around it, its choices sharing the width.
+- **A task's day and time** (`TimeFields`, with `.whenfield`, `.whenline` and `.whenadd` in `shell.css`): one section in
+  Capture, the task popup and One offs' add form. Day, then Add time or Time, then Deadline. Each label sits above its
+  fields, or in desktop's Capture in the column Time estimate's label is in, every control starting at one edge. A field
+  and its Clear button share a line and a height, the button at the line's end, so Clear day sits over Clear time; at
+  the larger text sizes each field takes the whole width and the Clear button a line of its own at the end, Day's and
+  Time's together. Add day, Add end date, Add time and Add end time are quiet buttons under what they add to. Time is
+  "Time", and a `wide` `Segmented` chooses Time range or Set time. A set time is one time, Starts at, labelled over it,
+  until Add end time (once there's a start) shows Ends at beside it, also labelled; a range is two times either side of
+  "to". Ends at is never kept: it's the start and the Time estimate together, and typing an end sets the estimate.
+  Capture shows no Deadline with a time, since its start places a block; the popup and the form keep it with a set
+  time, which places itself only when that time is free. Capture's Add day stays a link in its foot, beside Add details.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
 - **Sliders**: `EstimateSlider` sets a time estimate or an aim. Every `<input type="range">` takes one look from
   `shell.css`: a 6px `--line` track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under

@@ -319,68 +319,68 @@ p {
   background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23777' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 14px center / 12px 8px;
 }
 
-/* A task's day and time, the same in Capture, the task popup and One offs' add form: Day and Time each with its label
-   above, then its fields. */
+/* A task's day and time, the same in Capture, the task popup and One offs' add form (components/TimeFields.tsx): Day
+   and Time each with its label above, then its fields. Each is the container its lines are laid out by, so Day's and
+   Time's change together as the text grows. */
 .whenfield {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  container: when / inline-size;
 }
 
-/* A field and its Clear button, on one line at one height, the button at the line's end, so Clear day and Clear time
-   line up. The field takes the room the button leaves; at the largest text, where both don't fit and the date would be
-   cut off, the button goes under it. */
+/* A field and its Clear button on one line at one height, the button at the line's end, so Clear day sits over Clear
+   time. Two fields share the line evenly: a set time's Starts at and Ends at, each labelled above (labelled), or a
+   range's two ends either side of "to" (to). */
 .whenline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: var(--space-2);
-}
-
-.whenline > .field {
-  flex: 1 1 6.5em;
-  min-width: 0;
-}
-
-/* A start and an end with "to" between them and the Clear button after, the two ends sharing the line and the button at
-   its end, as Day's is. Once a time no longer fits half the line, at the larger text sizes, each takes a line: the
-   start, "to", then the end with the Clear button, so the end has the room Day has. */
-.whenends {
-  container-type: inline-size;
-}
-
-.whenends > div {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: stretch;
   gap: var(--space-2);
 }
 
-.whenends > div > span {
+.whenline.two {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+
+.whenline.to {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+}
+
+.whenline > span {
   align-self: center;
 }
 
-@container (max-width: 18em) {
-  .whenends > div {
-    grid-template-columns: minmax(0, 1fr) auto;
+.whenline.labelled > label {
+  grid-row: 1;
+}
+
+.whenline.labelled > :not(label) {
+  grid-row: 2;
+}
+
+/* Once a date or a time no longer fits its share of the line, at the larger text sizes, each field takes the whole
+   width, one under another, and the Clear button a line of its own at the end, so Clear day stays over Clear time. */
+@container when (max-width: 18em) {
+  .whenline,
+  .whenline.two,
+  .whenline.to {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .whenends > div > .field:first-of-type,
-  .whenends > div > span {
-    grid-column: 1 / -1;
+  .whenline.labelled > label,
+  .whenline.labelled > :not(label) {
+    grid-row: auto;
+  }
+
+  .whenline.labelled > .field + label {
+    margin-top: var(--space-2);
+  }
+
+  .whenline > .btn-icon {
+    justify-self: end;
   }
 }
 
-/* Time's two choices, as wide as the fields under them, half each. */
-.whenkind > .seg {
-  display: flex;
-}
-
-.whenkind > .seg > button {
-  flex: 1 1 0;
-}
-
-/* Add time and Add end date: quiet, each on its own line under the field it adds to, in line with the labels. */
+/* Add day, Add end date, Add time and Add end time: quiet, each on a line of its own under what it adds to, flush with
+   the labels. The line keeps the button its own width, rather than the column's. */
 .whenadd {
   display: flex;
 }

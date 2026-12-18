@@ -10,7 +10,7 @@ import { EST_STEPS } from '../../components/EstimateSlider';
 // Capture's own day and time: it opens with neither, Add day shows Day and, once a day is chosen, Add time shows Starts
 // at, a line says when the block will be and what it overlaps, and Save places it as a hold does, with Undo. A day alone
 // saves with the task and places nothing, and Time's Time range saves a time range on it. A set
-// time's end is its start and Estimate together, so Ends at and the slider move each other.
+// time's end, shown by Add end time, is its start and Time estimate together, so Ends at and the slider move each other.
 
 afterEach(() => {
   cleanup();
@@ -54,7 +54,8 @@ const chosen = () => within(timeChoice()).getByRole('button', { pressed: true })
 const ends = () => screen.getByLabelText<HTMLInputElement>('Ends at');
 const startTime = () => screen.getByLabelText<HTMLInputElement>('Start time');
 const endTime = () => screen.getByLabelText<HTMLInputElement>('End time');
-const slider = () => screen.getByRole('slider', { name: 'Estimate' });
+const slider = () => screen.getByRole('slider', { name: 'Time estimate' });
+const addEnd = () => screen.getByRole('button', { name: 'Add end time' });
 const deadline = () => screen.getByRole('switch', { name: 'Deadline' });
 const addDay = () => screen.getByRole('button', { name: 'Add day' });
 const addTime = () => screen.getByRole('button', { name: 'Add time' });
@@ -134,10 +135,11 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     expect(clearTime()).toBeVisible();
     expect(slider()).toHaveAttribute('aria-valuetext', '30m');
     // No end until there's a start for it to follow.
-    expect(ends().value).toBe('');
+    expect(screen.queryByRole('button', { name: 'Add end time' })).toBeNull();
     expect(screen.queryByText(/^Today,|Save won/)).toBeNull();
     set(starts(), '15:00');
     expect(screen.getByText('Today, 3pm to 3:30pm')).toBeVisible();
+    await userEvent.click(addEnd());
     expect(ends().value).toBe('15:30');
     expect(screen.queryByText(/Overlaps/)).toBeNull();
   });
@@ -285,8 +287,34 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(screen.getByText('Today, 3pm to 3:30pm')).toBeVisible();
     });
 
-    it('ends a set time at its start and Estimate: the slider moves Ends at, Ends at moves the slider, and a new start keeps the length', async () => {
+    it('is one time, Starts at, labelled on screen, until Add end time, which waits for a start and shows Ends at', async () => {
+      await open();
+      await userEvent.click(addDay());
+      set(day(), '2026-12-01');
+      await userEvent.click(addTime());
+      // Its label is on screen, as a range's "to" isn't: a set time reads as one time, a range as two.
+      expect(screen.getByText('Starts at', { selector: 'label' })).not.toHaveClass('sr');
+      expect(screen.queryByLabelText('Ends at')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add end time' })).toBeNull();
+      set(starts(), '15:00');
+      await userEvent.click(addEnd());
+      expect(ends()).toHaveFocus();
+      expect(screen.getByText('Ends at', { selector: 'label' })).not.toHaveClass('sr');
+      expect(screen.queryByRole('button', { name: 'Add end time' })).toBeNull();
+      // Its step is the estimate's 5 minutes, so an end the slider gives, such as 3:50pm, is one the field takes as valid.
+      fireEvent.change(slider(), { target: { value: String(EST_STEPS.indexOf(50)) } });
+      expect(ends().value).toBe('15:50');
+      expect(ends()).toHaveAttribute('step', '300');
+      expect(ends().validity.valid).toBe(true);
+      expect(ends()).toHaveAttribute('min', '15:00');
+      await userEvent.click(kind('Time range'));
+      expect(screen.queryByText('Starts at', { selector: 'label:not(.sr)' })).toBeNull();
+      expect(screen.getByText('Start time', { selector: 'label' })).toHaveClass('sr');
+    });
+
+    it('ends a set time at its start and Time estimate: the slider moves Ends at, Ends at moves the slider, and a new start keeps the length', async () => {
       await opened();
+      await userEvent.click(addEnd());
       expect(ends().value).toBe('15:30');
       fireEvent.change(slider(), { target: { value: String(EST_STEPS.indexOf(60)) } });
       expect(ends().value).toBe('16:00');
@@ -301,6 +329,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
 
     it('keeps an Ends at typed part by part, rounds it to 5 minutes, and puts back one not after the start, or emptied, once left', async () => {
       await opened();
+      await userEvent.click(addEnd());
       // As Chromium sends a time half typed: nothing until it's whole, and nothing written over it.
       fireEvent.change(ends(), { target: { value: '' } });
       expect(ends().value).toBe('');

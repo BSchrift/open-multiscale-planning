@@ -155,7 +155,9 @@ describe('a one off at a time of day', () => {
     fireEvent.change(within(form).getByLabelText('Day'), { target: { value: '2026-11-04' } });
     await userEvent.click(addTime()!);
     await userEvent.click(within(form).getByRole('button', { name: 'Set time' }));
-    expect(time()).toHaveAccessibleDescription("With a time, it's placed then by itself when that time is free.");
+    // No line under it to explain it: the time says what it does.
+    expect(time()).not.toHaveAccessibleDescription();
+    expect(within(form).queryByText(/placed then by itself/)).toBeNull();
     await userEvent.click(within(form).getByRole('button', { name: 'Add end date' }));
     fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '2026-11-05' } });
     expect(time()).toBeNull();
@@ -174,21 +176,22 @@ describe('a one off at a time of day', () => {
     await waitFor(async () => expect(await blocks()).toEqual([]));
   });
 
-  it('ends a set time at its start and Time, each moving the other', async () => {
+  it('ends a set time at its start and Time estimate, each moving the other', async () => {
     await renderScreen('oneoffs', { seed: seedList });
     const form = await screen.findByRole('form', { name: 'Add a one off' });
+    const estimate = within(form).getByRole('slider', { name: 'Time estimate' });
     await userEvent.click(within(form).getByRole('button', { name: 'Add day' }));
     fireEvent.change(within(form).getByLabelText('Day'), { target: { value: '2026-11-04' } });
     await userEvent.click(within(form).getByRole('button', { name: 'Add time' }));
     await userEvent.click(within(form).getByRole('button', { name: 'Set time' }));
     const ends = () => within(form).getByLabelText<HTMLInputElement>('Ends at');
-    expect(ends().value).toBe('');
     fireEvent.change(within(form).getByLabelText('Starts at'), { target: { value: '09:00' } });
-    // The form's Time starts at 30m.
+    await userEvent.click(within(form).getByRole('button', { name: 'Add end time' }));
+    // The form's Time estimate starts at 30m.
     expect(ends().value).toBe('09:30');
     fireEvent.change(ends(), { target: { value: '10:30' } });
     fireEvent.focusOut(ends());
-    expect(within(form).getByRole('slider', { name: 'Time' })).toHaveAttribute('aria-valuetext', '1h 30m');
+    expect(estimate).toHaveAttribute('aria-valuetext', '1h 30m');
     fireEvent.change(within(form).getByLabelText('Starts at'), { target: { value: '11:00' } });
     expect(ends().value).toBe('12:30');
   });

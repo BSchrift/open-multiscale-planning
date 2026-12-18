@@ -13,12 +13,12 @@
 // so the sheet changes size once rather than on each key. On phone Time then waits in Add details, as on a draft, so
 // the sheet fits above the keyboard. Picking one opens it in its popup, in Capture's place, rather than making a
 // duplicate.
-// On its own, it opens with no day and no time, as the task popup does: Add day shows Day under Estimate, and once a day
-// is chosen Add time shows Time, on Set time, its Starts at empty until filled, with Clear day taking both away and Clear
-// time the time. A day alone saves with the task, and its Deadline switch makes the day a deadline. With a start, Ends at
-// shows where Estimate ends it, and typing an end sets Estimate; a line says when the block will be and what it
-// overlaps, and Save places it as a hold's does, with Undo. Time can instead be a Time range, which saves a range on the
-// day and no block. An emptied Starts at, or a range with neither end, is the day alone. A day and time, a deadline (by Friday) or a time range (between 3 and 5, after 2pm) found in
+// On its own, it opens with no day and no time, as the task popup does: Add day shows Day under Time estimate, and once
+// a day is chosen Add time shows Time, on Set time, its Starts at empty until filled, with Clear day taking both away and
+// Clear time the time. A day alone saves with the task, and its Deadline switch makes the day a deadline. With a start,
+// Add end time shows Ends at, where Time estimate ends it, and typing an end sets Time estimate; a line says when the
+// block will be and what it overlaps, and Save places it as a hold's does, with Undo. Time can instead be a Time range,
+// which saves a range on the day and no block. An emptied Starts at, or a range with neither end, is the day alone. A day and time, a deadline (by Friday) or a time range (between 3 and 5, after 2pm) found in
 // the name is only ever offered, and fills them once taken. While Day shows, the list of tasks you have is closed: the
 // row is for the new task, and picking another would drop its day.
 // On phone it's a sheet, which a drag down from its top closes, as a tap outside it does.
@@ -66,7 +66,9 @@ import type { ToastStep } from '../../components/Toast';
 import { useDialogFocus } from '../../components/useDialogFocus';
 import './capture.css';
 import { Button } from '../../components/ds/Button';
-import { Segmented, Switch } from '../../components/ds/Controls';
+import { Switch } from '../../components/ds/Controls';
+import { TimeFields } from '../../components/TimeFields';
+import type { TimeChoice } from '../../components/TimeFields';
 import { Icon } from '../../components/ds/Icon';
 import { useOwnFinder, useTaskSearch } from './TaskSearch';
 
@@ -148,12 +150,7 @@ export interface TaskFinder {
 }
 
 /** The row's Time: none until Add time, then a set time, whose start places a block, or a time range. */
-type TimeKind = 'none' | 'at' | 'between';
-/** In the order and words the task popup and One offs' add form give them. */
-const TIME_KINDS: readonly (readonly [Exclude<TimeKind, 'none'>, string])[] = [
-  ['between', 'Time range'],
-  ['at', 'Set time'],
-];
+type TimeKind = 'none' | TimeChoice;
 
 /**
  * Capture's own Day, Time, Starts at, a time range's two ends and the day alone's Deadline, as the fields hold them, and
@@ -234,7 +231,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const [taken, setTaken] = useState<{ was: string; now: string; words: string } | null>(null);
   // What a screen reader hears of a change to the name it didn't type: a day and time taken out, or put back.
   const [notice, setNotice] = useState('');
-  // With a time, Estimate is the block's length, which the calendar keeps, never under a quarter hour; so it is with
+  // With a time, Time estimate is the block's length, which the calendar keeps, never under a quarter hour; so it is with
   // Starts at, so the line and the slider never disagree.
   const est = slot ? slot.slot.end - slot.slot.start : estimate;
   const setTime = (minutes: Minutes) => {
@@ -487,7 +484,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     }
     say(SAY_WHEN_MS);
   };
-  // Ends at: where the block ends, from its start and Estimate, which an end typed sets, so the two never disagree.
+  // Ends at: where the block ends, from its start and Time estimate, which an end typed sets, so the two never disagree.
   const rowEnd = timeKind === 'at' && rowSlot ? timeField(rowSlot.end) : '';
   const onEnd = (value: string) => {
     const length = lengthTo(rowSlot?.start ?? null, value);
@@ -643,7 +640,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   if (!slot && listing !== listed) setListed(listing);
   const listShown = search.shown;
   // With a time to follow, the line or the draft takes each step as the thumb moves.
-  const slider = <EstimateSlider label="Estimate" value={est} onChange={setTime} {...(slot || sched ? { onMove: setTime } : {})} />;
+  const slider = <EstimateSlider label="Time estimate" value={est} onChange={setTime} {...(slot || sched ? { onMove: setTime } : {})} />;
   // Under the name from the start, but in Add details on a draft, whose time already gives the length, and on phone
   // while the list is open, which needs the room above the keyboard.
   const [time, detailsTime] = slot || (phone && listing) ? [null, slider] : [slider, null];
@@ -973,8 +970,12 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
           {offer}
           {linkLines}
           {list}
-          {time && <div className="captime">{time}</div>}
-          {row}
+          {(time || row) && (
+            <div className="capgrid">
+              {time && <div className="captime">{time}</div>}
+              {row}
+            </div>
+          )}
           {rowLines}
           {details && !saved && (
             <div className="capdetails">
@@ -1057,14 +1058,12 @@ function offerWords(found: FoundWhen, today: LocalDate): string {
 }
 
 /**
- * Day, with Clear day, then Add time once a day is chosen, or Time: Set time's Starts at and Ends at, or a range's two
- * ends, with Clear time, as the task popup and One offs' add form lay them out. Each field and its Clear button share a
- * line and a height, the button at the line's end, so Clear day and Clear time line up. On phone each label sits above
- * its field; on desktop beside it, in a column of its own under Estimate. As the fields are typed in or turned, the line
- * follows (onInput); once a field is left, onSettle writes back what gets placed. Not on the browser's change: Chromium
- * sends one for each part of a date or time as it's typed, and writing back then would undo the part half typed.
- * Ends at is the block's end, from its start and Estimate; a whole time typed in it sets Estimate (onEnd), and once left
- * it shows the end again, so one not after the start goes back.
+ * Day, with Clear day, then Add time once a day is chosen, or Time (TimeFields, as the task popup and One offs' add form
+ * show it), then the day alone's Deadline. On phone each label sits above its field; on desktop beside it, in the column
+ * Time estimate's label is in (capture.css, .capgrid). As the fields are typed in or turned, the line follows (onInput);
+ * once a field is left, onSettle writes back what gets placed. Not on the browser's change: Chromium sends one for each
+ * part of a date or time as it's typed, and writing back then would undo the part half typed. Ends at is the block's
+ * end, from its start and Time estimate; a whole time typed in it sets Time estimate (onEnd).
  */
 function ScheduleRow(props: {
   fields: RowFields;
@@ -1089,39 +1088,26 @@ function ScheduleRow(props: {
   onClearDay(): void;
 }) {
   const { fields, refs } = props;
-  const ids = { date: useId(), at: useId(), end: useId(), from: useId(), to: useId() };
-  // Ends at as it's typed, until it's left: a time half typed stays as it is.
-  const [endTyped, setEndTyped] = useState<string | null>(null);
+  const dateId = useId();
   const described = props.describedBy ? { 'aria-describedby': props.describedBy } : {};
   const field = (name: 'date' | 'at' | 'from' | 'to') => ({
     name,
-    className: 'field',
     value: fields[name],
     ...described,
     onChange: (e: ChangeEvent<HTMLInputElement>) => props.onInput({ ...fields, [name]: e.target.value }),
     onBlur: (e: FocusEvent<HTMLInputElement>) => props.onSettle({ ...fields, [name]: e.target.value }),
   });
-  const time = (id: string, label: string, input: ReactNode) => (
-    <>
-      <label className="sr" htmlFor={id}>
-        {label}
-      </label>
-      {input}
-    </>
-  );
-  const clearDay = <Button variant="icon" size="compact" icon="close" label="Clear day" type="button" onClick={props.onClearDay} />;
-  const clearTime = <Button variant="icon" size="compact" icon="close" label="Clear time" type="button" onClick={props.onClearTime} />;
   // A deadline goes with the day alone: a start places a block, and a time range is a must already.
   const deadline = fields.kind === 'none' && <Switch checked={fields.deadline} onChange={props.onDeadline} label="Deadline" />;
   return (
     <div className="capsched">
-      <div className="whenfield">
-        <label className="small quiet" htmlFor={ids.date}>
+      <div className="stack8 whenfield">
+        <label className="small quiet" htmlFor={dateId}>
           Day
         </label>
         <div className="whenline">
-          <input id={ids.date} type="date" min={props.today} ref={refs.day} {...field('date')} />
-          {clearDay}
+          <input id={dateId} className="field" type="date" min={props.today} ref={refs.day} {...field('date')} />
+          <Button variant="icon" size="compact" icon="close" label="Clear day" type="button" onClick={props.onClearDay} />
         </div>
       </div>
       {fields.kind === 'none'
@@ -1133,47 +1119,16 @@ function ScheduleRow(props: {
             </div>
           )
         : (
-            <div className="whenfield">
-              <span className="small quiet">Time</span>
-              <div className="whenkind">
-                <Segmented label="Time" options={TIME_KINDS} value={fields.kind} onChange={props.onKind} />
-              </div>
-              <div className="whenends">
-                <div>
-                  {fields.kind === 'at' ? (
-                    <>
-                      {time(ids.at, 'Starts at', <input id={ids.at} type="time" step={GRID * 60} ref={refs.starts} {...field('at')} />)}
-                      <span aria-hidden="true">to</span>
-                      {time(
-                        ids.end,
-                        'Ends at',
-                        <input
-                          id={ids.end}
-                          name="end"
-                          className="field"
-                          type="time"
-                          step={GRID * 60}
-                          value={endTyped ?? props.end}
-                          {...described}
-                          onChange={(e) => {
-                            setEndTyped(e.target.value);
-                            props.onEnd(e.target.value);
-                          }}
-                          onBlur={() => setEndTyped(null)}
-                        />,
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      {time(ids.from, 'Start time', <input id={ids.from} type="time" step={GRID * 60} ref={refs.from} {...field('from')} />)}
-                      <span aria-hidden="true">to</span>
-                      {time(ids.to, 'End time', <input id={ids.to} type="time" step={GRID * 60} ref={refs.end} {...field('to')} />)}
-                    </>
-                  )}
-                  {clearTime}
-                </div>
-              </div>
-            </div>
+            <TimeFields
+              kind={fields.kind}
+              onKind={props.onKind}
+              fields={{ start: { ...field('at'), ref: refs.starts }, from: { ...field('from'), ref: refs.from }, to: { ...field('to'), ref: refs.end } }}
+              end={props.end}
+              onEnd={props.onEnd}
+              describedBy={props.describedBy}
+              onClear={props.onClearTime}
+              compact
+            />
           )}
       {deadline && <div className="capdeadline">{deadline}</div>}
     </div>

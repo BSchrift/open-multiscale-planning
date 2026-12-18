@@ -1,1 +1,1 @@
-A set time can now have an end time, which sets the estimate, and the day and time fields line up.
+A set time can now have an end time, which sets the time estimate, and the day and time fields line up.

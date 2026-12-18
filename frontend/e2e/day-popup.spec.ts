@@ -78,12 +78,21 @@ async function addDayAndTime(page: Page, where: Locator, name: string, day: stri
   const addDay = where.getByRole('button', { name: 'Add day' });
   await addDay.scrollIntoViewIfNeeded();
   await shot('opened');
+  const addDayAt = (await addDay.locator('svg').boundingBox())!.x;
   await addDay.click();
   await expect(where.getByLabel('Day', { exact: true })).toBeFocused();
   await expect(where.getByRole('switch', { name: 'Deadline' })).toBeVisible();
   await where.getByRole('switch', { name: 'Deadline' }).scrollIntoViewIfNeeded();
   await shot('add-day');
   await where.getByLabel('Day', { exact: true }).fill(day);
+  // Add day, Add end date and Add time are quiet, each plus where the Day field starts, past only the button's 1px
+  // border, as in Capture.
+  const dayAt = (await where.getByLabel('Day', { exact: true }).boundingBox())!.x;
+  for (const name of ['Add end date', 'Add time']) {
+    const plus = (await where.getByRole('button', { name }).locator('svg').boundingBox())!;
+    expect(Math.abs(plus.x - dayAt), `${name} flush with Day`).toBeLessThanOrEqual(1);
+  }
+  expect(Math.abs(addDayAt - dayAt), 'Add day flush with Day').toBeLessThanOrEqual(1);
   await where.getByRole('button', { name: 'Add time' }).click();
   await expect(where.getByLabel('Start time')).toBeFocused();
   await where.getByLabel('Start time').fill('15:00');
@@ -104,8 +113,14 @@ async function expectLinedUp(where: Locator) {
     expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(a.height - b.height)).toBeLessThanOrEqual(0.5);
   }
-  expect(Math.abs(clearDay!.x + clearDay!.width - (clearTime!.x + clearTime!.width))).toBeLessThanOrEqual(0.5);
+  expectClearsLinedUp(clearDay!, clearTime!, day!);
   expect(Math.abs(day!.x - from!.x)).toBeLessThanOrEqual(0.5);
+}
+
+/** Clear day over Clear time, beside their fields or under them, never taller than a field. */
+function expectClearsLinedUp(clearDay: { x: number; width: number; height: number }, clearTime: { x: number; width: number; height: number }, field: { height: number }) {
+  expect(Math.abs(clearDay.x + clearDay.width - (clearTime.x + clearTime.width)), 'Clear day over Clear time').toBeLessThanOrEqual(0.5);
+  for (const b of [clearDay, clearTime]) expect(b.height, 'a Clear button no taller than a field').toBeLessThanOrEqual(field.height + 0.5);
 }
 
 for (const theme of ['light', 'dark'] as const) {
@@ -143,6 +158,8 @@ for (const theme of ['light', 'dark'] as const) {
         return [...el.querySelectorAll('*')].filter((c) => c.getBoundingClientRect().right > right + 0.5).map((c) => c.outerHTML.slice(0, 90));
       });
       expect(past).toEqual([]);
+      const [clearDay, clearTime] = await Promise.all(['Clear day', 'Clear time'].map(async (name) => (await form.getByRole('button', { name }).boundingBox())!));
+      expectClearsLinedUp(clearDay!, clearTime!, (await form.getByLabel('Day', { exact: true }).boundingBox())!);
       await page.screenshot({ path: shots('oneoffs-form-phone-largest-text-light') });
     }
     await form.getByRole('button', { name: 'Add one off' }).click();

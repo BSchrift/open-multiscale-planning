@@ -174,7 +174,8 @@ test('a one off added with a date and a time of day lands then, said with Undo, 
   await form.getByRole('button', { name: 'Add time' }).click();
   await form.getByRole('button', { name: 'Set time' }).click();
   await form.getByLabel('Starts at', { exact: true }).fill('09:00');
-  // It ends where its estimate does, 30m on.
+  // Add end time shows where it ends: where its estimate does, 30m on.
+  await form.getByRole('button', { name: 'Add end time' }).click();
   await expect(form.getByLabel('Ends at', { exact: true })).toHaveValue('09:30');
   await shoot(page, info, 'oneoff-form');
   await form.getByRole('button', { name: 'Add one off' }).click();

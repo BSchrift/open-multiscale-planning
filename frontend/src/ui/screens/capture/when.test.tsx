@@ -316,10 +316,13 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       await opened();
       await userEvent.click(addEnd());
       expect(ends().value).toBe('15:30');
+      // The length beside Ends at, where an end typed changes it, as Time estimate may be off screen.
+      expect(ends()).toHaveAccessibleDescription(/^30m( |$)/);
       fireEvent.change(slider(), { target: { value: String(EST_STEPS.indexOf(60)) } });
       expect(ends().value).toBe('16:00');
       set(ends(), '17:00');
       expect(slider()).toHaveAttribute('aria-valuetext', '2h');
+      expect(ends()).toHaveAccessibleDescription(/^2h( |$)/);
       expect(screen.getByText('Today, 3pm to 5pm')).toBeVisible();
       set(starts(), '16:00');
       expect(ends().value).toBe('18:00');
@@ -327,7 +330,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(screen.getByText('Today, 4pm to 6pm')).toBeVisible();
     });
 
-    it('keeps an Ends at typed part by part, rounds it to 5 minutes, and puts back one not after the start, or emptied, once left', async () => {
+    it('keeps an Ends at typed part by part, rounds it to 5 minutes, puts back one not after the start once left, and goes back to Add end time emptied', async () => {
       await opened();
       await userEvent.click(addEnd());
       // As Chromium sends a time half typed: nothing until it's whole, and nothing written over it.
@@ -341,10 +344,14 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(ends().value).toBe('16:45');
       set(ends(), '14:00');
       expect(ends().value).toBe('16:45');
+      // Emptied, the end goes, and Add end time comes back: the estimate, and so the block, stay as they were.
       set(ends(), '');
-      expect(ends().value).toBe('16:45');
+      expect(screen.queryByLabelText('Ends at')).toBeNull();
+      expect(addEnd()).toBeVisible();
       expect(slider()).toHaveAttribute('aria-valuetext', '1h 45m');
       expect(screen.getByText('Today, 3pm to 4:45pm')).toBeVisible();
+      await userEvent.click(addEnd());
+      expect(ends().value).toBe('16:45');
     });
 
     it('waits for Add time: with a day alone there is no Time to choose', async () => {

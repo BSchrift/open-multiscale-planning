@@ -688,14 +688,21 @@ describe("the popup's day, deadline and time of day", () => {
     expect(within(popup).queryByLabelText('Ends at')).toBeNull();
     await userEvent.click(within(popup).getByRole('button', { name: 'Add end time' }));
     expect(ends()).toHaveFocus();
-    // With no estimate there's no end, until one is typed, which gives it one.
+    // With no estimate there's no end, until one is typed, which gives it one. Left empty, it goes again.
     expect(ends().value).toBe('');
+    expect(ends()).not.toHaveAccessibleDescription();
+    fireEvent.focusOut(ends());
+    expect(within(popup).queryByLabelText('Ends at')).toBeNull();
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add end time' }));
     fireEvent.change(ends(), { target: { value: '10:15' } });
+    // The length shows beside Ends at as it's typed, since Time estimate, at the popup's top, may be off screen.
+    expect(ends()).toHaveAccessibleDescription('45m');
     fireEvent.focusOut(ends());
     const slider = within(popup).getByRole('slider', { name: 'Time estimate' });
     expect(slider).toHaveAttribute('aria-valuetext', '45m');
     fireEvent.change(slider, { target: { value: String(EST_STEPS.indexOf(60)) } });
     expect(ends().value).toBe('10:30');
+    expect(ends()).toHaveAccessibleDescription('1h');
     // An end not after the start goes back once left.
     fireEvent.change(ends(), { target: { value: '09:00' } });
     fireEvent.focusOut(ends());

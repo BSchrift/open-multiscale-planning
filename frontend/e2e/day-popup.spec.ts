@@ -69,8 +69,20 @@ test("an Inbox item takes a day and a time range, and stays in the Inbox", async
   await expect.poll(async () => readRecord(page, 'task', 'parcel')).toMatchObject({ kind: 'inbox', next_due: '2026-11-02', between_from: 900, between_to: 1020 });
 });
 
-/** Add day, a day, then Add time and a range, with a shot at each step, Clear day and Clear time there once set. */
-async function addDayAndTime(page: Page, where: Locator, name: string, day: string) {
+/** A quiet + button's plus, where it starts and how big, and where its words start. */
+const plusOf = (button: Locator) =>
+  button.evaluate((el) => {
+    const plus = el.querySelector('svg')!.getBoundingClientRect();
+    const words = document.createRange();
+    words.selectNodeContents(el.lastChild!);
+    return { x: plus.x, size: plus.width, words: words.getBoundingClientRect().x };
+  });
+
+/**
+ * Add day, a day, then Add time and a range, with a shot at each step, Clear day and Clear time there once set. The
+ * popup has Add tag too, which lines up with them.
+ */
+async function addDayAndTime(page: Page, where: Locator, name: string, day: string, tags = false) {
   const shot = (step: string) => page.screenshot({ path: shots(`${name}-${step}`) });
   await expect(where.getByLabel('Day', { exact: true })).toHaveCount(0);
   await expect(where.getByRole('switch', { name: 'Deadline' })).toHaveCount(0);
@@ -93,6 +105,13 @@ async function addDayAndTime(page: Page, where: Locator, name: string, day: stri
     expect(Math.abs(plus.x - dayAt), `${name} flush with Day`).toBeLessThanOrEqual(1);
   }
   expect(Math.abs(addDayAt - dayAt), 'Add day flush with Day').toBeLessThanOrEqual(1);
+  // Add tag under them as they are: its plus where theirs is and as big, its words where theirs start.
+  if (tags) {
+    const [time, tag] = await Promise.all([plusOf(where.getByRole('button', { name: 'Add time' })), plusOf(where.getByRole('button', { name: 'Add tag' }))]);
+    expect(Math.abs(tag.x - time.x), 'Add tag flush with Add time').toBeLessThanOrEqual(0.5);
+    expect(Math.abs(tag.size - time.size), "Add tag's plus as big as Add time's").toBeLessThanOrEqual(0.5);
+    expect(Math.abs(tag.words - time.words), "Add tag's words where Add time's start").toBeLessThanOrEqual(0.5);
+  }
   await where.getByRole('button', { name: 'Add time' }).click();
   await expect(where.getByLabel('Start time')).toBeFocused();
   await where.getByLabel('Start time').fill('15:00');
@@ -132,7 +151,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
     await pane(page, 'Inbox').getByRole('button', { name: 'Pick up the parcel', exact: true }).click();
     const popup = popupOf(page, 'Pick up the parcel');
-    await addDayAndTime(page, popup, `popup-${info.project.name}-${theme}`, '2026-11-03');
+    await addDayAndTime(page, popup, `popup-${info.project.name}-${theme}`, '2026-11-03', true);
     if (phone) for (const name of ['Clear day', 'Clear time']) await expectTapTarget(popup.getByRole('button', { name }));
     await popup.getByRole('button', { name: 'Clear day' }).click();
     await expect(popup.getByRole('button', { name: 'Add day' })).toBeFocused();

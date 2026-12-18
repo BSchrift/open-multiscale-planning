@@ -166,6 +166,15 @@ for (const width of [390, 375]) {
         expect(at.x, `at ${body}pt`).toBeGreaterThanOrEqual(box.x);
         expect(at.x + at.width, `at ${body}pt`).toBeLessThanOrEqual(box.x + box.width);
       }
+      // At the usual size, the label on one line beside the slider and No estimate.
+      if (body === 17) {
+        const lines = await parts[0]!.evaluate((el) => {
+          const words = document.createRange();
+          words.selectNodeContents(el);
+          return new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size;
+        });
+        expect(lines, 'Time estimate on one line at 17pt').toBe(1);
+      }
       await expectTapTarget(slider);
     }
     await page.screenshot({ path: info.outputPath(`capture-time-${width}-53.png`) });

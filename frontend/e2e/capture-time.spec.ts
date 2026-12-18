@@ -75,6 +75,19 @@ async function dayAndTime(page: Page, date: string, time: string) {
   await set(starts(page), time);
 }
 
+/** How many lines Time estimate's label takes, and where the slider's track lies. */
+async function estimateRow(page: Page) {
+  const lines = await sheet(page)
+    .getByText('Time estimate', { exact: true })
+    .evaluate((el) => {
+      const words = document.createRange();
+      words.selectNodeContents(el);
+      return new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size;
+    });
+  const { x, width } = (await estimate(page).boundingBox())!;
+  return { lines, x, width };
+}
+
 /** The screen in light and dark, once nothing is moving, named as the proposal's mocks are. */
 async function shoot(page: Page, info: TestInfo, state: string) {
   for (const scheme of ['light', 'dark'] as const) {
@@ -103,6 +116,8 @@ test('opens with no day and no time: Add day shows Day, Add time Starts at, a cl
   await expect(addTime).toHaveCount(0);
   const slider = estimate(page);
   await expect(slider).toHaveAttribute('aria-valuetext', 'No estimate');
+  const none = await estimateRow(page);
+  expect(none.lines, 'Time estimate on one line').toBe(1);
   if (phone) await expectTapTarget(sheet(page).getByRole('button', { name: 'Clear day' }));
   await shoot(page, info, 'opened');
 
@@ -114,6 +129,11 @@ test('opens with no day and no time: Add day shows Day, Add time Starts at, a cl
   await expect(starts(page)).toBeFocused();
   await expect(kind(page, 'Set time')).toHaveAttribute('aria-pressed', 'true');
   await expect(slider).toHaveAttribute('aria-valuetext', '30m');
+  // The slider's track keeps its length and place whatever the value reads, and the label its one line.
+  const thirty = await estimateRow(page);
+  expect(thirty.lines, 'Time estimate on one line at 30m').toBe(1);
+  expect(Math.abs(thirty.x - none.x), "the track's start").toBeLessThanOrEqual(0.5);
+  expect(Math.abs(thirty.width - none.width), "the track's length").toBeLessThanOrEqual(0.5);
   const clearTime = sheet(page).getByRole('button', { name: 'Clear time' });
   // A set time is one time: Add end time waits for its start.
   await expect(ends(page)).toHaveCount(0);

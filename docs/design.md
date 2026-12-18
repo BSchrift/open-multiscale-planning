@@ -227,13 +227,17 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   Time's together. Add day, Add end date, Add time and Add end time are quiet buttons under what they add to. Time is
   "Time", and a `wide` `Segmented` chooses Time range or Set time. A set time is one time, Starts at, labelled over it,
   until Add end time (once there's a start) shows Ends at beside it, also labelled; a range is two times either side of
-  "to". Ends at is never kept: it's the start and the Time estimate together, and typing an end sets the estimate.
+  "to". Ends at is never kept: it's the start and the Time estimate together, and typing an end sets the estimate. Its
+  label says the length too, "Ends at · 1h", since the estimate's slider may be off screen; an Ends at emptied goes back
+  to Add end time, the estimate as it was. Add tag lines up with them, its plus as big and growing with the text alike.
   Capture shows no Deadline with a time, since its start places a block; the popup and the form keep it with a set
   time, which places itself only when that time is free. Capture's Add day stays a link in its foot, beside Add details.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
-- **Sliders**: `EstimateSlider` sets a time estimate or an aim. Every `<input type="range">` takes one look from
-  `shell.css`: a 6px `--line` track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under
-  3:1. The hour slider in Settings draws its own two handles.
+- **Sliders**: `EstimateSlider` sets a time estimate or an aim. Its value keeps the width of its none label, such as
+  No estimate, whatever it reads, so the track keeps its length and place; on phone the label takes its words' room
+  first, on one line at the usual sizes. Every `<input type="range">` takes one look from `shell.css`: a 6px `--line`
+  track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under 3:1. The hour slider in
+  Settings draws its own two handles.
 - **`Card`**: a section card named by its heading, with the section's actions beside it.
 - **`ListRow`**: a row's title and meta line, then its trailing icons in one fixed column, so a pencil and a chevron
   line up from row to row.

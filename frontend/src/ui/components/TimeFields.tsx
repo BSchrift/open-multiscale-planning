@@ -1,12 +1,13 @@
 // A task's time on its day, the one section Capture, the task popup and One offs' add form all show (docs/design.md, "A
 // task's day and time"): Time range or Set time, the fields each takes, and Clear time at the end of their line. A set
 // time is one time, Starts at, until Add end time shows Ends at beside it. The end is never kept: it's the start and the
-// estimate together, so either moving moves it, and an end typed there sets the estimate. A range is two times either
-// side of "to".
+// estimate together, so either moving moves it, and an end typed there sets the estimate; emptied, it goes back to Add
+// end time. A range is two times either side of "to".
 
 import { useId, useRef, useState } from 'react';
 import type { ComponentPropsWithRef } from 'react';
 import { fieldTime } from '../../core/captureSlot';
+import { formatMinutes } from '../../core/dates';
 import { Button } from './ds/Button';
 import { Segmented } from './ds/Controls';
 
@@ -37,7 +38,7 @@ export function TimeFields(props: {
   /** Desktop Capture's compact buttons, as its fields are. */
   compact?: boolean;
 }) {
-  const ids = { start: useId(), end: useId(), from: useId(), to: useId() };
+  const ids = { start: useId(), end: useId(), length: useId(), from: useId(), to: useId() };
   const [endShown, setEndShown] = useState(false);
   // Ends at as it's typed, until it's left: a time half typed stays, and one not after the start goes back.
   const [endTyped, setEndTyped] = useState<string | null>(null);
@@ -46,6 +47,10 @@ export function TimeFields(props: {
   const start = typeof props.fields.start.value === 'string' ? props.fields.start.value : '';
   // An end follows a start, so it waits for one: Add end time until there's a start, Ends at off while it's emptied.
   const started = fieldTime(start) !== null;
+  // The length the end gives, which is the estimate, shown beside Ends at: typing an end changes it, and the estimate's
+  // own slider may be off screen, as at the top of the task popup on phone.
+  const to = fieldTime(props.end);
+  const length = started && to !== null ? formatMinutes(to - fieldTime(start)!) : null;
   const clear = <Button variant="icon" size={props.compact ? 'compact' : 'default'} icon="close" label="Clear time" type="button" onClick={props.onClear} />;
   return (
     <div className="stack8 whenfield">
@@ -60,9 +65,15 @@ export function TimeFields(props: {
             <input id={ids.start} className="field" type="time" step={900} {...props.fields.start} />
             {endShown && (
               <>
-                <label className="small quiet" htmlFor={ids.end}>
-                  Ends at
-                </label>
+                <div className="small quiet whenlabel">
+                  <label htmlFor={ids.end}>Ends at</label>
+                  {length && (
+                    <>
+                      {' '}
+                      <span aria-hidden="true">·</span> <span id={ids.length}>{length}</span>
+                    </>
+                  )}
+                </div>
                 <input
                   id={ids.end}
                   ref={(el) => {
@@ -79,12 +90,16 @@ export function TimeFields(props: {
                   min={started ? start : undefined}
                   disabled={!started}
                   value={endTyped ?? props.end}
-                  aria-describedby={props.describedBy || undefined}
+                  aria-describedby={[length && ids.length, props.describedBy].filter(Boolean).join(' ') || undefined}
                   onChange={(e) => {
                     setEndTyped(e.target.value);
                     props.onEnd(e.target.value);
                   }}
-                  onBlur={() => setEndTyped(null)}
+                  onBlur={(e) => {
+                    setEndTyped(null);
+                    // Emptied, there's no end: Add end time again, the estimate as it was.
+                    if (!e.target.value) setEndShown(false);
+                  }}
                 />
               </>
             )}

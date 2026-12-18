@@ -168,6 +168,12 @@
   gap: var(--space-3);
 }
 
+/* The Deadline switch the sheet's width, its track at the end, as the sheet's other switches are. */
+[data-layout='phone'] .capdeadline {
+  display: flex;
+  flex-direction: column;
+}
+
 /* Add details and Add day: two links a clear gap apart, which wrap from the left at large text. */
 [data-layout='phone'] .caplinks {
   column-gap: var(--space-6);
@@ -178,11 +184,12 @@
 }
 
 /* On desktop, in the details' type, with compact fields: the labels in a column of their own, Day and Time, and the
-   fields in the next, each line as wide as the widest, a set time's two ends, so the Clear buttons line up at its end.
-   Add time and the times go under their field's column; the Deadline switch takes both. */
+   fields in the next, each line as wide as a set time's two ends, so the Clear buttons line up at its end and Day keeps
+   its width as Time comes and goes. Add time and the times go under their field's column; the Deadline switch takes
+   both. */
 [data-layout='desktop'] .capsched {
   display: grid;
-  grid-template-columns: max-content max-content;
+  grid-template-columns: max-content minmax(24em, max-content);
   align-items: center;
   gap: var(--space-2) var(--space-3);
   padding: 0 var(--space-4) var(--space-2);
@@ -199,6 +206,12 @@
 [data-layout='desktop'] .capsched > .whenadd {
   grid-column: 2;
   container-type: normal;
+}
+
+/* Time's two choices at the compact fields' height. */
+[data-layout='desktop'] .capsched .seg > button {
+  min-height: calc(var(--tap-compact) - 2 * var(--space-1));
+  padding-block: 0;
 }
 
 [data-layout='desktop'] .capsched .field {

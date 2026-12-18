@@ -90,7 +90,22 @@ async function addDayAndTime(page: Page, where: Locator, name: string, day: stri
   await where.getByLabel('End time').fill('17:00');
   for (const clear of ['Clear day', 'Clear time']) await expect(where.getByRole('button', { name: clear })).toBeVisible();
   await where.getByRole('button', { name: 'Clear time' }).scrollIntoViewIfNeeded();
+  await expectLinedUp(where);
   await shot('day-and-time');
+}
+
+/** Each field and its Clear button on one line at one height, and Clear day over Clear time, as in Capture. */
+async function expectLinedUp(where: Locator) {
+  const box = async (l: Locator) => (await l.boundingBox())!;
+  const [day, clearDay, from, to, clearTime] = await Promise.all(
+    [where.getByLabel('Day', { exact: true }), where.getByRole('button', { name: 'Clear day' }), where.getByLabel('Start time'), where.getByLabel('End time'), where.getByRole('button', { name: 'Clear time' })].map(box),
+  );
+  for (const [a, b] of [[day!, clearDay!], [from!, to!], [from!, clearTime!]] as const) {
+    expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(a.height - b.height)).toBeLessThanOrEqual(0.5);
+  }
+  expect(Math.abs(clearDay!.x + clearDay!.width - (clearTime!.x + clearTime!.width))).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(day!.x - from!.x)).toBeLessThanOrEqual(0.5);
 }
 
 for (const theme of ['light', 'dark'] as const) {

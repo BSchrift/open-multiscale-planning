@@ -173,7 +173,9 @@ test('a one off added with a date and a time of day lands then, said with Undo, 
   await form.getByLabel('Day', { exact: true }).fill('2026-12-02');
   await form.getByRole('button', { name: 'Add time' }).click();
   await form.getByRole('button', { name: 'Set time' }).click();
-  await form.getByLabel('Set time', { exact: true }).fill('09:00');
+  await form.getByLabel('Starts at', { exact: true }).fill('09:00');
+  // It ends where its estimate does, 30m on.
+  await expect(form.getByLabel('Ends at', { exact: true })).toHaveValue('09:30');
   await shoot(page, info, 'oneoff-form');
   await form.getByRole('button', { name: 'Add one off' }).click();
   await expect(page.getByText('Placed Renew passport at its set time, Wed 9am.')).toBeVisible();

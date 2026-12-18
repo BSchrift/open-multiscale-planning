@@ -319,6 +319,71 @@ p {
   background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23777' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 14px center / 12px 8px;
 }
 
+/* A task's day and time, the same in Capture, the task popup and One offs' add form: Day and Time each with its label
+   above, then its fields. */
+.whenfield {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* A field and its Clear button, on one line at one height, the button at the line's end, so Clear day and Clear time
+   line up. The field takes the room the button leaves; at the largest text, where both don't fit and the date would be
+   cut off, the button goes under it. */
+.whenline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.whenline > .field {
+  flex: 1 1 6.5em;
+  min-width: 0;
+}
+
+/* A start and an end with "to" between them and the Clear button after, the two ends sharing the line and the button at
+   its end, as Day's is. Once a time no longer fits half the line, at the larger text sizes, the end goes under the start
+   with "to" before it. */
+.whenends {
+  container-type: inline-size;
+}
+
+.whenends > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.whenends > div > span {
+  align-self: center;
+}
+
+@container (max-width: 18em) {
+  .whenends > div {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .whenends > div > .field:first-of-type {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Time's two choices, as wide as the fields under them, half each. */
+.whenkind > .seg {
+  display: flex;
+}
+
+.whenkind > .seg > button {
+  flex: 1 1 0;
+}
+
+/* Add time and Add end date: quiet, each on its own line under the field it adds to, in line with the labels. */
+.whenadd {
+  display: flex;
+}
+
 /* Inbox clear: a green check over a light, see-through veil, which pops up, holds, then quickly fades (Toast.tsx). */
 .clearveil {
   position: fixed;

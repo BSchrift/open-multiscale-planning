@@ -217,6 +217,13 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
   toggle the pills while one has focus.
 - **`Segmented`**: two or three views of one thing, such as Calendar and List.
+- **A task's day and time** (`.whenfield`, `.whenline`, `.whenends`, `.whenkind` and `.whenadd` in `shell.css`): one
+  layout in Capture, the task popup and One offs' add form. Each label sits above its fields, or on desktop's Capture in
+  a column of its own beside them. A field and its Clear button share a line and a height, the button at the line's end,
+  so Clear day sits over Clear time; a start and an end share the line either side of "to", the end going under the
+  start at the larger text sizes. Time range and Set time are a `Segmented` as wide as the fields, and Add time and Add
+  end date are quiet buttons under the field they add to. A set time's Ends at is its start and estimate together, so
+  typing an end sets the estimate.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
 - **Sliders**: `EstimateSlider` sets a time estimate or an aim. Every `<input type="range">` takes one look from
   `shell.css`: a 6px `--line` track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under

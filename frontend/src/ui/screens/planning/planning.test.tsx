@@ -19,10 +19,10 @@ describe('the planning frame', () => {
     expect(within(steps).getAllByRole('tab').map((b) => b.textContent)).toEqual(['Inbox · 1 item', 'Pick tasks', 'Schedule', 'Review']);
     const inbox = within(steps).getByRole('tab', { name: 'Inbox, 1 item' });
     expect(inbox).toHaveAttribute('aria-selected', 'true');
-    // The panel is labelled by its tab, and opens with a heading that matches it.
+    // The panel is labelled by its tab, and opens with a heading that matches it, once the Inbox has been read.
     const panel = screen.getByRole('tabpanel', { name: 'Inbox, 1 item' });
     expect(inbox).toHaveAttribute('aria-controls', panel.id);
-    expect(within(panel).getByRole('heading', { level: 2, name: 'Inbox' })).toBeInTheDocument();
+    expect(await within(panel).findByRole('heading', { level: 2, name: 'Inbox' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Previous step' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Next step' })).toBeNull();
   });

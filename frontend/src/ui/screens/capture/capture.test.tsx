@@ -822,6 +822,9 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
     // One run of text, so VoiceOver and the iPhone's UI tests read it as one line rather than three.
     expect(screen.getByText('Today, 5:45pm to 6:45pm').childNodes).toHaveLength(1);
     expect(screen.getByText('Overlaps Team sync prep by 15m.')).toBeVisible();
+    // Under the name on both layouts, where Capture's own day and time line sits.
+    for (const line of ['Today, 5:45pm to 6:45pm', 'Overlaps Team sync prep by 15m.'])
+      expect(field().compareDocumentPosition(screen.getByText(line)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The drafted time already sets the length, so Time waits in Add details here.
     expect(screen.queryByRole('slider', { name: 'Time estimate' })).toBeNull();
   });

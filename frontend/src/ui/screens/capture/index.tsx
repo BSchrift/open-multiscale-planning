@@ -628,7 +628,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // Under the name from the start, but in Add details on a draft, whose time already gives the length, and on phone
   // while the list is open, which needs the room above the keyboard.
   const [time, detailsTime] = slot || (phone && listing) ? [null, slider] : [slider, null];
-  // Under the name: when the new task's block will be, and what it overlaps or why it moved.
+  // Under the name on both layouts: when the new task's block will be, and what it overlaps or why it moved.
   const held = slot && (
     <>
       <p className="capwhen">
@@ -872,7 +872,6 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       // Its head says Capture, and where it saves is said once, over Cancel and Save, pinned at its foot.
       <Sheet title="Capture" onClose={close} className={`capture${listShown && !slot ? ' caplisting' : ''}`}>
         <form ref={form} className={`stack capform${listShown ? ' listing' : ''}`} onSubmit={submit}>
-          {held}
           <input
             id={ids.field}
             className="field"
@@ -892,6 +891,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
               typedIn('title');
             }}
           />
+          {held}
           {offer}
           {linkLines}
           {list}

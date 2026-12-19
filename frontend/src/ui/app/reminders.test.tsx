@@ -395,7 +395,8 @@ describe('reminders', () => {
     const t = await open();
     t.clock.set(at(16, 5));
     await respond(t, REMINDER_ACTION.done);
-    const prompt = await screen.findByRole('dialog', { name: 'Block ended' });
+    // On desktop's Today, in the answer strip.
+    const prompt = await screen.findByRole('group', { name: 'Block ended' });
     expect(within(prompt).getByRole('button', { name: 'Done' })).toBeVisible();
     await act(() => t.write(async () => {}));
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy();
@@ -432,7 +433,8 @@ describe('reminders', () => {
     const t = await open();
     t.clock.set(at(16, 5));
     await respond(t, REMINDER_ACTION.partly);
-    const prompt = await screen.findByRole('dialog', { name: 'How much is left?' });
+    const prompt = await screen.findByRole('group', { name: 'How much is left?' });
+    expect(prompt).toHaveFocus();
     expect(within(prompt).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '1h');
   });
 

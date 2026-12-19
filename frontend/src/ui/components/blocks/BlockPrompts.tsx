@@ -1,12 +1,12 @@
 // The questions a block asks as it happens: "Have you started?", the end-of-block prompt (Done, Partly with the
 // time left, Not done) and a practice's time logged (All, Partly with the time done, Skipped). Several missed blocks share one sheet, MissedSheet. On desktop
-// these sit in the corner over the page; on phone they're sheets. A sheet takes focus, and gives it back when it closes.
+// these sit in the corner over the page, or in the answer strip at the top of Today; on phone they're sheets. A sheet takes focus, and gives it back when it closes.
 // The corner prompt isn't modal: one that opens by itself is announced and leaves focus where it is, and Tab reaches it
 // after the page and goes on out of it; one the person asked for, from Review, a notification or Partly, takes focus.
 // One that opens while you're typing or in another dialog waits until you're done. The block's name opens its
 // popup, its task's or practice's, as it does anywhere a block is named.
 
-import { useEffect, useId, useLayoutEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { halfOfPractice, isPaused, partlyLeft, spentLine, timeLeftMs, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
@@ -58,6 +58,52 @@ function DesktopPrompt(props: { label: string; said?: string; asked?: boolean; o
   );
 }
 
+/**
+ * On desktop's Today, Week and Done, block questions sit in the answer strip at the top of the page rather than in the
+ * corner (ds AnswerStrip): a row of the strip, a group named by its question. One that arrives by itself is said once
+ * and leaves focus where it is; one the person asked for takes focus. Esc puts it away, as the corner card's does.
+ */
+export const InStrip = createContext(false);
+
+function StripPrompt(props: { label: string; said?: string; asked?: boolean; onClose(): void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Asked for, it takes focus, and gives it back to what had it if it goes while holding focus, as Esc does.
+  useLayoutEffect(() => {
+    if (!props.asked) return;
+    const from = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const row = ref.current;
+    row?.focus();
+    return () => {
+      if (from?.isConnected && row?.contains(document.activeElement)) from.focus();
+    };
+  }, [props.asked]);
+  const [said, setSaid] = useState('');
+  useEffect(() => setSaid(props.said ?? props.label), []);
+  return (
+    <>
+      <div
+        ref={ref}
+        className="striprow stack8"
+        role="group"
+        aria-label={props.label}
+        tabIndex={-1}
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape') return;
+          e.stopPropagation();
+          props.onClose();
+        }}
+      >
+        {props.children}
+      </div>
+      {!props.asked && (
+        <div className="sr" role="status">
+          {said}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Someone typing, or working in another dialog, whose keys a prompt opening on its own, or Today's P, would take. */
 export const busy = () =>
   !!document.querySelector('[aria-modal="true"]') ||
@@ -73,6 +119,7 @@ const BUSY_CHECK_MS = 250;
  */
 export function PromptFrame(props: { label: string; said?: string; asked?: boolean; onClose(): void; tall?: boolean; sheet?: string; children: ReactNode }) {
   const { layout } = useApp();
+  const inStrip = useContext(InStrip);
   const [ready, setReady] = useState(false);
   // Read only to render again when Capture or Process closes, which renders nothing else here.
   useOverlay();
@@ -90,6 +137,7 @@ export function PromptFrame(props: { label: string; said?: string; asked?: boole
     return () => clearInterval(timer);
   });
   if (!ready) return null;
+  if (inStrip && layout !== 'phone' && !props.sheet) return <StripPrompt {...props} />;
   if (layout === 'phone' || props.sheet) {
     return (
       <Sheet label={props.label} onClose={props.onClose} {...(props.tall ? { tall: true } : {})} {...(props.sheet ? { className: props.sheet } : {})}>

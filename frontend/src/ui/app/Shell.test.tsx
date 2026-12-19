@@ -233,13 +233,13 @@ describe('block prompts', () => {
     await userEvent.keyboard(' and eggs');
     expect(field).toHaveFocus();
     expect(field).toHaveValue('Buy milk and eggs');
-    expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Block ended' })).toBeNull();
     await userEvent.keyboard('{Enter}');
     // Desktop shows what it saved for a moment before closing.
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull(), { timeout: 3000 });
     expect((await listRecords(t.db, 'task')).map((r) => r.title)).toContain('Buy milk and eggs');
-    // Then it shows, announced rather than taking focus, as it isn't modal.
-    const prompt = await screen.findByRole('dialog', { name: 'Block ended' });
+    // Then it shows in Today's answer strip, announced rather than taking focus.
+    const prompt = await screen.findByRole('group', { name: 'Block ended' });
     expect(await screen.findByText('Block ended: Write the report', { selector: '[role=status]' })).toBeInTheDocument();
     expect(prompt.contains(document.activeElement)).toBe(false);
   });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DayListRow } from './dayList';
-import { dayListTitle, listCount, minutesSaid, rowWords, whenWords } from './dayWords';
-import type { Task } from './types';
+import { busyWords, dayListTitle, freeOrBusy, listCount, minutesSaid, rowWords, whenWords } from './dayWords';
+import type { CalendarEvent, Task } from './types';
 
 const WED = '2026-12-09';
 const row = (extra: Partial<DayListRow> = {}, task: Partial<Task> = {}): DayListRow => ({
@@ -96,5 +96,40 @@ describe('whenWords', () => {
   it('says nothing for no day or a repeat', () => {
     expect(whenWords({}, WED)).toBeNull();
     expect(whenWords({ schedule: { type: 'recurring', every: 1, unit: 'week', anchor: WED } }, WED)).toBeNull();
+  });
+});
+
+const CHI = 'America/Chicago';
+const at = (time: string) => {
+  const [h, m] = time.split(':').map(Number);
+  return new Date(Date.UTC(2026, 11, 9, h! + 6, m ?? 0)).toISOString();
+};
+const event = (id: string, from: string, to: string, extra: Partial<CalendarEvent> = {}): CalendarEvent => ({ id, calendar: 'g', title: id, start: at(from), end: at(to), ...extra });
+const lunch = event('Lunch', '12:30', '13:30');
+const oneOnOne = event('1:1', '16:00', '16:30');
+
+describe('busyWords', () => {
+  it("names each busy range still to come, so the free time between them shows", () => {
+    expect(busyWords([oneOnOne, lunch], Date.parse(at('11:00')), CHI)).toBe('Busy 12:30pm to 1:30pm and 4pm to 4:30pm');
+    expect(busyWords([event('a', '09:00', '10:00'), lunch, oneOnOne], Date.parse(at('08:00')), CHI)).toBe('Busy 9am to 10am, 12:30pm to 1:30pm and 4pm to 4:30pm');
+  });
+
+  it('joins ranges that touch or overlap, and leaves out those over and all-day events', () => {
+    expect(busyWords([lunch, event('Walk', '13:30', '14:00'), event('Call', '13:45', '14:15')], Date.parse(at('11:00')), CHI)).toBe('Busy 12:30pm to 2:15pm');
+    expect(busyWords([lunch, oneOnOne], Date.parse(at('14:00')), CHI)).toBe('Busy 4pm to 4:30pm');
+    expect(busyWords([lunch, event('Trip', '00:00', '23:59', { all_day: true })], Date.parse(at('15:00')), CHI)).toBeNull();
+  });
+});
+
+describe('freeOrBusy', () => {
+  it('says busy until the end of the event under way, joined with any that touch it', () => {
+    const walk = event('Walk', '13:30', '14:00');
+    expect(freeOrBusy([lunch, walk], at('15:00'), Date.parse(at('13:05')), CHI)).toEqual({ busy: true, shown: 'Busy until 2pm', until: Date.parse(at('14:00')) });
+  });
+
+  it('says free until the next block or event, whichever comes first, or for the rest of the day', () => {
+    expect(freeOrBusy([oneOnOne], at('15:00'), Date.parse(at('13:45')), CHI)).toEqual({ busy: false, shown: 'Free until 3pm', until: Date.parse(at('15:00')) });
+    expect(freeOrBusy([oneOnOne], at('17:00'), Date.parse(at('13:45')), CHI)).toMatchObject({ shown: 'Free until 4pm' });
+    expect(freeOrBusy([], null, Date.parse(at('13:45')), CHI)).toEqual({ busy: false, shown: 'Free for the rest of the day', until: null });
   });
 });

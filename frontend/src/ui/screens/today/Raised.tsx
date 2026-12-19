@@ -18,13 +18,15 @@ import { useApp, useNow } from '../../app/store';
 import { formatRange, KIND_WORD } from '../../components/blocks/describe';
 import type { BlockKind } from '../../components/blocks/describe';
 import { answerFor, WORDS } from '../../components/blocks/MissedSheet';
+import { AnswerBadge } from '../../components/ds/AnswerBadge';
 import { useBlockActions } from '../../components/blocks/useBlockActions';
 import { BlockMarks } from '../../components/ds/Block';
 import type { BlockLook, BlockState } from '../../components/ds/Block';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import type { useBlockCommands } from '../../components/blocks/useBlockCommands';
-import { MiniRing, SpentRing } from './NowCard';
+import { PauseButton, WorkedMeter } from './NowCard';
+import { ActionBar } from '../../components/ds/Bars';
 import { usePlanningNow } from './PlanningNow';
 import type { Raise } from './selection';
 
@@ -189,29 +191,45 @@ export function CardBody(props: CardProps) {
           <span className="nexttag">Next</span> in {minutesWords(until)}, {range}
         </div>
         {title}
-        <div className="rcacts">
-          <Button variant="primary" type="button" className="grow" disabled={actions.pending} onClick={() => void actions.startEarly(block)}>
-            Start early
-          </Button>
-          {details}
-        </div>
+        <ActionBar
+          className="rcacts"
+          primary={
+            <Button variant="primary" type="button" className="grow" disabled={actions.pending} onClick={() => void actions.startEarly(block)}>
+              Start early
+            </Button>
+          }
+          secondary={details}
+        />
       </>
     );
   }
+  const answered = block.result ? WORDS[block.practice_id ? 'practice' : 'task'][block.result] : null;
   return (
     <>
       <div className="rcmeta" aria-hidden="true">
+        {/* Its answer first, as its block in the lane shows it, since the card covers that block. */}
+        {answered && block.result && (
+          <>
+            <AnswerBadge answer={block.result === 'not' ? 'notdone' : block.result} />
+            {answered} ·{' '}
+          </>
+        )}
         {range}, {KIND_WORD[props.kind]}
       </div>
       {title}
-      <div className="rcacts">
-        {props.onMove && (
-          <Button type="button" className="grow" aria-haspopup="menu" onClick={(e) => props.onMove!(e.currentTarget)}>
-            Move
-          </Button>
-        )}
-        {details}
-      </div>
+      <ActionBar
+        className="rcacts"
+        secondary={
+          <>
+            {props.onMove && (
+              <Button type="button" className="grow" aria-haspopup="menu" onClick={(e) => props.onMove!(e.currentTarget)}>
+                Move
+              </Button>
+            )}
+            {details}
+          </>
+        }
+      />
     </>
   );
 }
@@ -278,7 +296,7 @@ export function InLane(props: CardProps) {
   return <NowLine block={block} />;
 }
 
-/** The block in progress in its lane: its ring, its name and its time left. */
+/** The block in progress in its lane: its name and its time left. */
 function NowLine(props: { block: BlockRow }) {
   const { block } = props;
   const now = useNow(1000);
@@ -286,7 +304,6 @@ function NowLine(props: { block: BlockRow }) {
   const said = !block.started_at ? 'Not started' : isPaused(block) ? `Paused, ${minutesWords(left)} left` : `${minutesWords(left)} left`;
   return (
     <div className="rcline" aria-hidden="true">
-      {block.started_at && <MiniRing block={block} now={now} />}
       <span className="blktitle">{block.title ?? 'Time block'}</span>
       <span className="rcleft">{said}</span>
     </div>
@@ -317,37 +334,46 @@ function NowBody(props: Parts) {
             </div>
           )}
         </div>
-        {started && <SpentRing block={block} now={now} phone onToggle={toggle} />}
       </div>
-      <div className="rcacts">
-        {started ? (
-          <>
-            <Button type="button" className="grow" disabled={actions.pending} onClick={() => void actions.markDoneNow(block, next)}>
-              Mark done now
-            </Button>
-            {block.task_id ? (
-              <Button type="button" className="grow" disabled={actions.pending} onClick={() => requestPrompt(block.id, true)}>
-                Stop for now
+      {started && <WorkedMeter block={block} now={now} />}
+      {started ? (
+        <ActionBar
+          className="rcacts"
+          secondary={
+            <>
+              <Button type="button" className="grow" disabled={actions.pending} onClick={() => void actions.markDoneNow(block, next)}>
+                Mark done now
               </Button>
-            ) : (
-              props.details
-            )}
-          </>
-        ) : (
-          <>
+              {block.task_id ? (
+                <Button type="button" className="grow" disabled={actions.pending} onClick={() => requestPrompt(block.id, true)}>
+                  Stop for now
+                </Button>
+              ) : (
+                props.details
+              )}
+              <PauseButton block={block} phone onToggle={toggle} />
+            </>
+          }
+        />
+      ) : (
+        <ActionBar
+          className="rcacts"
+          primary={
             <Button variant="primary" type="button" className="grow" disabled={actions.pending} onClick={() => void actions.start(block)}>
               Start
             </Button>
-            {next ? (
+          }
+          secondary={
+            next ? (
               <Button type="button" className="grow" disabled={actions.pending} onClick={() => void actions.swap(block, next)}>
                 Do next block instead
               </Button>
             ) : (
               props.details
-            )}
-          </>
-        )}
-      </div>
+            )
+          }
+        />
+      )}
     </>
   );
 }

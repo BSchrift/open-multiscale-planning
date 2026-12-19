@@ -24,12 +24,12 @@
 [data-layout] .tlhead { padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-bottom: 1px solid var(--hairline); }
 [data-layout='phone'] .tlhead { flex-wrap: wrap; padding: var(--space-2) var(--space-4); }
 [data-layout] .tlhead h3 { color: var(--ink); font-size: inherit; }
-[data-layout='desktop'] .tlhead + .daywrap { padding: var(--space-4) var(--space-3) calc(var(--space-4) + var(--space-1)) calc(var(--space-16) + var(--space-1)); }
+[data-layout='desktop'] .tl .calgrid > .daywrap { padding: var(--space-4) var(--space-3) calc(var(--space-4) + var(--space-1)) calc(var(--space-16) + var(--space-1)); }
 [data-layout='phone'] .tlhead + .daywrap { padding: var(--space-3) var(--space-4) var(--space-4) calc(var(--space-12) + var(--space-2)); }
 [data-layout='desktop'] .tllist { padding: 0 var(--space-3) var(--space-1); }
 [data-layout='phone'] .tllist { padding: 0 var(--space-4) var(--space-1); }
 /* An opened block's details sit in an inset panel inside the card, as an open project does in its goal's. */
-[data-layout='desktop'] .tl.card > .panel { margin: 0 var(--space-4) var(--space-4); border: 0; background: var(--wash); }
+[data-layout='desktop'] .tl.card .calgrid > .panel { margin: 0 var(--space-4) var(--space-4); border: 0; background: var(--wash); }
 /* A block on the timeline moves once held on phone, so pressing it selects nothing, and its handle still scrolls. */
 [data-layout='phone'] .cev.tlhold { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 /* Its grip stays under the block right below, which is drawn later, so a tap there opens that one. */
@@ -46,33 +46,6 @@
 /* A one off's dates open on a line of their own, under Find a time and Change date. */
 [data-layout] .oorow > .oodate { flex-basis: 100%; }
 
-/* The time-spent ring sits in the Now card's top corner, clear of the title, and is Pause and Resume. Its 64px is the
-   tap target, past 44pt. Paused, it and the countdown turn grey, and the sign inside turns to a blue triangle. */
-[data-layout] .now.timed { position: relative; }
-[data-layout] .now.timed > :first-child, [data-layout] .now.timed > h2 { padding-right: calc(var(--space-16) + var(--space-2)); }
-[data-layout] .spentring { position: absolute; top: 15px; right: 15px; width: 64px; height: 64px; padding: 0; border: 0; border-radius: var(--radius-circle); background: transparent; color: var(--ink); cursor: pointer; }
-[data-layout='desktop'] .spentring { top: 19px; right: 19px; }
-[data-layout] .spentring > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-[data-layout] .spentring circle, [data-layout] .nowkey circle { fill: none; stroke-width: 7; }
-[data-layout] .nowkey circle { stroke-width: 3; }
-[data-layout] .now .rtrack, [data-layout] .raised .rtrack { stroke: var(--wash); }
-[data-layout] .now .rfill, [data-layout] .raised .rfill { stroke: var(--accent-text); transition: stroke-dasharray var(--dur-slow) var(--ease), stroke var(--dur-slow); }
-[data-layout] .spentring.paused .rfill { stroke: var(--ink-3); }
-[data-layout] .spentring.paused .rmid { color: var(--ink-3); }
-[data-layout] .rmid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); font-size: var(--fs-meta); font-weight: var(--fw-strong); line-height: 1; }
-[data-layout] .now .sign, [data-layout] .raised .sign { flex: none; width: 10px; height: 10px; }
-[data-layout] .now .sign .bars, [data-layout] .raised .sign .bars { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
-[data-layout] .now .sign .play, [data-layout] .raised .sign .play { fill: var(--accent-text); }
-[data-layout] .nowlabel { display: flex; align-items: center; gap: var(--space-1); }
-/* The ⓘ keeps the label's line height: its target overhangs it rather than pushing the countdown down. */
-[data-layout] .nowinfo { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-1)); padding: 0; border: 0; border-radius: var(--radius-circle); background: transparent; color: var(--accent-text); }
-[data-layout='phone'] .nowinfo { width: 44px; height: 44px; margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-3)); }
-[data-layout] .nowinfo svg {width: var(--icon-md);height: var(--icon-md)}
-[data-layout] .nowkey { display: grid; gap: var(--space-2); margin: var(--space-2) 0; padding: var(--space-3) var(--space-4); border: 1.5px solid var(--hairline); border-radius: var(--radius-control); background: var(--card); font-size: var(--fs-label); }
-[data-layout] .nowkeyrow { display: flex; align-items: center; gap: var(--space-2); }
-[data-layout] .nowkey svg, [data-layout] .nowkey .sign { flex: none; width: 16px; height: 16px; }
-[data-layout] .nowkey .sign { box-sizing: border-box; padding: var(--space-1); }
-[data-layout] .nowkey svg:first-child:not(.sign) { transform: rotate(-90deg); }
 
 /* The first two lines of the block's description, without their marks. */
 [data-layout] .nownotes {
@@ -87,11 +60,9 @@
   line-clamp: 2;
 }
 /* Clear of the time-spent ring in the card's corner. */
-[data-layout] .now.timed > .nownotes { padding-right: calc(var(--space-16) + var(--space-2)); }
 
 /* The task's links, one to a line with the link icon. */
 [data-layout] .nowlinks { display: grid; margin: 0; padding: 0; list-style: none; }
-[data-layout] .now.timed > .nowlinks { padding-right: calc(var(--space-16) + var(--space-2)); }
 [data-layout] .nowlinks li { display: flex; align-items: center; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
 [data-layout] .nowlinks svg { flex: none; width: var(--icon-sm); height: var(--icon-sm); color: var(--ink-3); }
 
@@ -179,17 +150,16 @@
 [data-layout='phone'] .tdbig .sfslimbg { display: none; }
 /* With nothing under way, the next block says Next, and the now line says the time free till then. */
 [data-layout='phone'] .nexttag { margin-right: var(--space-1); font-weight: var(--fw-strong); }
-[data-layout='phone'] .nowfree { position: absolute; left: var(--space-2); margin-top: var(--space-1); color: var(--ink-3); font-size: var(--fs-caption); line-height: var(--lh-caption); pointer-events: none; }
 /* Free time on a day with nothing left to do: information only, dashed. The stretch you're in offers Start something. */
 [data-layout='phone'] .tdgap { position: absolute; left: 4px; right: 4px; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius-block); font: inherit; font-size: var(--fs-caption); line-height: var(--lh-caption); text-align: left; }
 [data-layout='phone'] .tdgap svg { flex: none; color: var(--ink-3); }
 [data-layout='phone'] .tdgap.now { z-index: var(--z-raised); align-items: center; min-height: calc(var(--tap) + var(--space-2)); padding-block: 0; color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); }
 /* The selected block, raised out of its lane as a card over both lane edges and its own hour labels. */
-[data-layout='phone'] .cev.raised { left: calc(-1 * (var(--space-8) + var(--space-1))); right: calc(-1 * var(--space-1)); z-index: calc(var(--z-raised) + 2); display: flex; flex-direction: column; padding: var(--space-3); border-radius: var(--radius-card); box-shadow: var(--shadow-3); overflow: visible; white-space: normal; font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: var(--fw-regular); cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+[data-layout='phone'] .cev.raised { left: calc(-1 * (var(--space-8) + var(--space-1))); right: calc(-1 * var(--space-1)); z-index: calc(var(--z-raised) + 2); display: flex; flex-direction: column; padding: var(--space-3); border-radius: var(--radius-block); box-shadow: var(--shadow-2); overflow: visible; white-space: normal; font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: var(--fw-regular); cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 /* A card, so the block under it doesn't show through: a kind whose fill is a wash, as Inbox and Planning's is, has that
    wash (ink at 7%) laid on the card. */
 [data-layout='phone'] .day .cev.raised:is(.k-inbox, .k-planning) { --kt: color-mix(in srgb, var(--ink) 7%, var(--card)); }
-[data-layout='phone'] .cev.raised.s-now { box-shadow: inset 0 0 0 var(--border-emphasis) var(--ink), var(--shadow-3); }
+[data-layout='phone'] .cev.raised.s-now { box-shadow: inset 0 0 0 var(--border-emphasis) var(--ink), var(--shadow-2); }
 [data-layout='phone'] .cev.raised.away { visibility: hidden; }
 /* A block selected by Today rather than a tap: within its own times, clear of the hour labels and ticks, a little wider
    to the right, unless a block or an event is beside it, and still raised, so it reads as the one Today picked. Its one
@@ -205,19 +175,16 @@
 [data-layout='phone'] .rcmini.go { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 [data-layout='phone'] .rcmini.chip { padding-block: 0; border: 0; border-radius: var(--radius-pill); font-size: var(--fs-caption); line-height: var(--lh-caption); }
 [data-layout='phone'] .rcmini::before { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, var(--tap)); height: max(100%, var(--tap)); transform: translate(-50%, -50%); }
-[data-layout='phone'] .miniring { flex: none; width: var(--icon-md); height: var(--icon-md); transform: rotate(-90deg); }
-[data-layout='phone'] .miniring circle { fill: none; stroke-width: 9; }
-[data-layout='phone'] .miniring.paused .rfill { stroke: var(--ink-3); }
 [data-layout='phone'] .cev.raised.settling { z-index: calc(var(--z-raised) + 1); pointer-events: none; }
 [data-layout='phone'] .rcin { display: flex; flex-direction: column; gap: var(--space-1); }
 [data-layout='phone'] .rcmeta { display: flex; align-items: center; gap: var(--space-1); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 [data-layout='phone'] .rctitle { overflow: hidden; color: var(--ink); font-size: var(--fs-heading); line-height: var(--lh-heading); font-weight: var(--fw-strong); white-space: nowrap; text-overflow: ellipsis; }
 [data-layout='phone'] .rcnow { display: flex; align-items: center; gap: var(--space-2); }
 [data-layout='phone'] .rcnowtxt { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-1); min-width: 0; }
-[data-layout='phone'] .raised .spentring { position: relative; top: auto; right: auto; flex: none; width: calc(var(--tap) + var(--space-2)); height: calc(var(--tap) + var(--space-2)); }
-[data-layout='phone'] .raised .rmid { gap: 0; font-size: var(--fs-caption); }
-[data-layout='phone'] .rcacts { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
+[data-layout='phone'] .rcacts { margin-top: var(--space-2); }
 [data-layout='phone'] .rcacts .btn { flex: 1 1 0; min-width: 0; padding-inline: var(--space-2); }
+/* The raised card's ActionBar keeps its buttons on one line, each as tall as the tallest, as the card's row did. */
+[data-layout='phone'] .rcacts .actionbtns { flex-wrap: nowrap; align-items: stretch; }
 [data-layout='phone'] .rcans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }
 [data-layout='phone'] .rclink { align-self: flex-start; padding-inline: 0; }
 [data-layout='phone'] .rcans .btn { gap: var(--space-1); min-width: 0; padding-inline: var(--space-1); white-space: nowrap; }
@@ -350,24 +317,20 @@
   transform: none;
 }
 
-/* Desktop: the day's list as a column beside the Now card and the timeline, from the Now card's top, held in view as the
-   page scrolls (DayListColumn.tsx). */
-[data-layout='desktop'] .wrap.today.dlgrid {
-  display: grid;
-  grid-template-columns: minmax(0, 760px) minmax(280px, 1fr);
-  column-gap: var(--space-6);
-  row-gap: var(--space-6);
+/* Desktop: the day's list, or Plan today, is the page's aside (ds PageLayout): beside the Now card and the timeline on a
+   wide window, held in view as the page scrolls, and under them below about 1100 CSS px (DayListColumn.tsx). */
+[data-layout='desktop'] .wrap.today:has(> .todaypage > .pageaside) {
   max-width: none;
-  align-items: start;
 }
-[data-layout='desktop'] .wrap.today.dlgrid > * {
-  grid-column: 1;
-}
-[data-layout='desktop'] .wrap.today.dlgrid > .dlcol {
-  grid-column: 2;
-  grid-row: 2 / span 30;
-  position: sticky;
-  top: var(--space-6);
+@media (min-width: 1100px) {
+  [data-layout='desktop'] .todaypage > .pageaside {
+    position: sticky;
+    top: var(--space-6);
+  }
+  /* Plan today is wide enough for a row's three choices on one line, the day beside it giving way. */
+  [data-layout='desktop'] .todaypage:has(> .pageaside > .ptpanel) {
+    grid-template-columns: minmax(0, 2fr) minmax(min(396px, 40%), 1fr);
+  }
 }
 [data-layout='desktop'] .dlcol {
   padding: var(--space-3) var(--space-4) var(--space-4);
@@ -437,9 +400,6 @@
 /* Desktop: Today's header holds Plan today at its end, and the panel stays in view beside the day. */
 [data-layout='desktop'] .tdhead { align-items: flex-end; }
 [data-layout='desktop'] .ptpanel { max-height: calc(100vh - 2 * var(--space-6)); overflow-y: auto; }
-/* Wide enough for a row's three choices on one line, the day beside it giving way, but in a narrow window no wider
-   than two fifths of it, nor narrower than the column it takes the place of. */
-[data-layout='desktop'] .wrap.today.dlgrid:has(> .ptpanel) { grid-template-columns: minmax(0, 760px) minmax(max(280px, min(396px, 40%)), 1fr); }
 /* Desktop's day while a row is placed by hand is the drag day Week and the Schedule step draw on phone (DragDay.tsx),
    drawn as phone.css draws it there: blocks across the day, the one being placed in the placing colour with its grip
    and bottom edge, and closed and gone-by time washed. */
@@ -451,7 +411,21 @@
 [data-layout='desktop'] .ptday .cev.dragblock { z-index: calc(var(--z-raised) + 1); overflow: visible; cursor: grab; user-select: none; font-weight: var(--fw-strong); box-shadow: var(--shadow-2); }
 [data-layout='desktop'] .ptday .cev.dragblock.draft { background: var(--placing); color: var(--on-kind); border: 2px solid var(--placing); box-shadow: inset 0 0 0 1px var(--card), var(--shadow-2); }
 [data-layout='desktop'] .ptday .cev.dragblock.beside { left: 50%; }
-[data-layout='desktop'] .ptday .cev.dragblock.lifted { box-shadow: var(--shadow-3); }
+[data-layout='desktop'] .ptday .cev.dragblock.lifted { box-shadow: var(--shadow-2); }
 [data-layout='desktop'] .ptday .dragblock:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 [data-layout='desktop'] .ptday .rz { position: absolute; right: 0; bottom: -6px; display: flex; align-items: center; justify-content: center; width: 32px; height: 12px; cursor: ns-resize; }
 [data-layout='desktop'] .ptday .rz i { display: block; width: 24px; height: 6px; border-radius: var(--radius-block); background: currentColor; border: 1px solid var(--card); }
+
+/* The raised card at the accessibility text sizes: its meta line wraps rather than cutting a time, the name takes two
+   lines before it cuts, and the badges grow with the words. Its buttons are an ActionBar, which stacks them full width
+   with the primary first. */
+:root[data-text='large'] [data-layout='phone'] .rcmeta { flex-wrap: wrap; white-space: normal; }
+:root[data-text='large'] [data-layout='phone'] .rctitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+:root[data-text='large'] [data-layout='phone'] .rcnow { flex-wrap: wrap; }
+:root[data-text='large'] [data-layout='phone'] .rcans { display: flex; flex-direction: column; align-items: stretch; }
+:root[data-text='large'] [data-layout='phone'] .rcans > * { width: 100%; }
+:root[data-text='large'] [data-layout='phone'] .raised :is(.ansbadge, .blknow) svg { width: 1em; height: 1em; }
+
+/* Desktop's timeline is the calendar page (ds CalendarPage): its head sticks, on the card, as the day scrolls. */
+[data-layout='desktop'] .tl .calhead { padding: 0; border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--card); }
+[data-layout='desktop'] .tl .calgrid { overflow: visible; }

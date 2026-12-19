@@ -46,11 +46,13 @@ const records: Seed[] = [
   block('b5', { task_id: 't4' }, MON, '13:30', '13:45'),
 ];
 
+/** On desktop, where the missed blocks wait behind the Review of Today's answer strip: it opens their dialog. */
 async function open(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
+  await page.getByRole('region', { name: /^To answer/ }).getByRole('button', { name: 'Review' }).click();
   return errors;
 }
 

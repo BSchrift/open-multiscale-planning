@@ -254,8 +254,15 @@ export function Parts() {
           more={{ label: 'Choose a time', run: () => {} }}
         />
         <div className="refstatic">
-          <NowMarker />
-          <NowMarker busyUntil="3pm" />
+          <div className="refnow">
+            <NowMarker top={12} minutes={13 * 60 + 5} />
+          </div>
+          <div className="refnow">
+            <NowMarker top={12} minutes={13 * 60 + 5} words="Busy until 1:30pm" place="below" />
+          </div>
+          <div className="refnow">
+            <NowMarker top={12} minutes={13 * 60 + 5} words="Free until 3pm" place="slot" />
+          </div>
           <PlacingBar name="Write the report" meta="Kitchen renovation · Thu 2pm to 4pm" status="Thursday, 2pm to 4pm" place="Place here" onPlace={() => {}} cancel={{ label: 'Cancel', run: () => {} }} />
           <PlacingBar name="Feed the starter" meta="Practice · Thu 7am" status="Overlaps Standup" place="Move here" canPlace={false} onPlace={() => {}} cancel={{ label: 'Skip Thursday', run: () => {} }} />
         </div>

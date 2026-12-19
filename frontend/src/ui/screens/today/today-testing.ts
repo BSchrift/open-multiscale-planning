@@ -34,7 +34,20 @@ export async function open(seed: (w: Writer) => Promise<unknown>, options: Param
   });
 }
 
-export const dialog = (name: string | RegExp) => screen.findByRole('dialog', { name });
+/**
+ * A dialog by name, or on desktop's Today a block's question in the answer strip at its top, a group of that name. The
+ * missed blocks sheet, which there waits behind the strip's Review, is opened from it.
+ */
+export async function dialog(name: string | RegExp): Promise<HTMLElement> {
+  const found = () => screen.queryByRole('dialog', { name }) ?? screen.queryByRole('group', { name });
+  await waitFor(() => {
+    const strip = found() ? null : screen.queryByRole('region', { name: /^To answer/ });
+    const review = strip && within(strip).queryByRole('button', { name: 'Review' });
+    if (review && /missed block/.test(String(name))) fireEvent.click(review);
+    expect(found()).not.toBeNull();
+  });
+  return found()!;
+}
 /**
  * On phone, the week's To schedule sheet from the strip footer's count. On today the count opens Plan today, whose link
  * leads there.

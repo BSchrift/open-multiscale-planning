@@ -260,7 +260,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // A day and time in the name dismissed, by its words, while the name holds them.
   const [timeDismissed, setTimeDismissed] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
-  const ids = { field: useId(), when: useId(), overlap: useId(), note: useId() };
+  const ids = { field: useId(), when: useId(), overlap: useId(), note: useId(), unsaved: useId() };
   const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly NewAttachment[], at: Slot | undefined, into: WeekChoice) => {
     const goal = where.startsWith(BACKLOG) ? where.slice(BACKLOG.length) : null;
     const task = goal ? await addToBacklog(w, goal, fields, clock) : await w.create('task', fields);
@@ -802,16 +802,18 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   }, [typed]);
   const leave = () => (typed ? setUnsaved(true) : close());
   const unsavedLine = unsaved && (
-    <p className="fielderr capunsaved" role="alert">
+    <p id={ids.unsaved} className="fielderr capunsaved" role="alert">
       {UNSAVED}
     </p>
   );
   // Save keeps the disabled look until there's a name; pressed then, it does nothing.
+  // Save, the way to keep what's typed, carries the unsaved line as its description while it shows.
+  const saveDescribed = [described, unsaved && ids.unsaved].filter(Boolean).join(' ');
   const saveProps = {
     type: 'submit' as const,
     disabled: !typed,
     ...(typed ? { onPointerDown: saveTapped } : {}),
-    ...(described ? { 'aria-describedby': described } : {}),
+    ...(saveDescribed ? { 'aria-describedby': saveDescribed } : {}),
   };
   // Cancel lets what was typed go and closes it, and takes away a draft waiting on the calendar.
   // Pinned at the sheet's foot as Sheet's own footer is, but in the form, so Enter in the name submits it.

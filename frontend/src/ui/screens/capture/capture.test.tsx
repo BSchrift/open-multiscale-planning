@@ -459,6 +459,8 @@ describe('Closing Capture with something typed', () => {
     const line = await screen.findByRole('alert');
     expect(line).toHaveTextContent("Your changes aren't saved.");
     expect(line.compareDocumentPosition(screen.getByRole('button', { name: 'Cancel' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Save, the way to keep it, carries the line as its description.
+    expect(screen.getByRole('button', { name: /^Save/ })).toHaveAccessibleDescription(/Your changes aren't saved\./);
     if (layout === 'phone') await userEvent.click(within(screen.getByRole('dialog', { name: 'Capture' })).getByRole('button', { name: 'Close' }));
     field().focus();
     await userEvent.keyboard('{Escape}');

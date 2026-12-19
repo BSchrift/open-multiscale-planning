@@ -151,7 +151,7 @@ export function PickPhone(props: PickProps) {
       {sheet === 'suggest' && <SuggestPreview {...props} phone onClose={closeSheet} />}
       {sheet === 'aims' && <AimsPopover {...props} phone onClose={closeSheet} />}
       {sheet === 'menu' && (
-        <Sheet key="menu" label="More" onClose={closeSheet}>
+        <Sheet key="menu" title="More" onClose={closeSheet}>
           <Button type="button" onClick={() => setSheet('aims')}>
             Change aims for this week
           </Button>
@@ -165,9 +165,6 @@ export function PickPhone(props: PickProps) {
             }}
           >
             Select
-          </Button>
-          <Button type="button" onClick={closeSheet}>
-            Close
           </Button>
         </Sheet>
       )}

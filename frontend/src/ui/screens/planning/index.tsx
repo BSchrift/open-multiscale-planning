@@ -39,9 +39,10 @@ import './planning.css';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { PlanFrame } from '../../components/planning/PlanFrame';
+import { WEEK_STEPS } from '../../components/planning/PlanCard';
 import { Sheet } from '../../components/Sheet';
 
-const STEPS = ['Inbox', 'Pick tasks', 'Schedule', 'Review'] as const;
+const STEPS = WEEK_STEPS;
 const NEXT = ['Continue to picking tasks', 'Continue to scheduling', 'Continue to review', 'Finish plan'] as const;
 
 export default function PlanningScreen(props: ScreenProps) {

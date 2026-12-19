@@ -10,11 +10,14 @@ import { blockAhead, timeLeft } from '../../../core/planning';
 import type { PlanCard as Card } from '../../../core/planning';
 import type { LocalDate, TimeBlock } from '../../../core/types';
 import { useLargeText } from '../../app/largeText';
-import { useApp } from '../../app/store';
+import { useApp, useStickyState } from '../../app/store';
 import { PlanningTimes } from './PlanningTimes';
 import { requestPlanningTimes, usePlanningActions, usePlanningRequest, usePlanningTimes } from './usePlanning';
 import './planning.css';
 import { Button } from '../ds/Button';
+
+/** Weekly planning's steps, in order: the flow's tabs, and where the card says it was left. */
+export const WEEK_STEPS = ['Inbox', 'Pick tasks', 'Schedule', 'Review'] as const;
 
 export function PlanCard(props: { card: Card }) {
   const { card } = props;
@@ -26,6 +29,7 @@ export function PlanCard(props: { card: Card }) {
   const act = usePlanningActions();
   const [choosing, setChoosing] = useState(false);
   const titleId = useId();
+  const [step] = useStickyState<number>(`planning.step.${week}`, 0);
   // The weekly reminder's Choose a time lands here.
   const request = usePlanningRequest();
   useEffect(() => {
@@ -41,9 +45,12 @@ export function PlanCard(props: { card: Card }) {
   const minutes = planning && (begun ? timeLeft(planning.estimate.minutes, p.plan?.planning_min ?? 0) : planning.estimate.minutes);
   const start = (
     <Button variant={card.state === 'card' ? 'primary' : 'quiet'} type="button" disabled={!minutes} onClick={() => minutes && void act.start(week, minutes, card.gap)}>
-      Start planning
+      {begun ? 'Keep going' : 'Start planning'}
     </Button>
   );
+  // Begun, the card says where it was left, as weekly planning keeps its step on this device.
+  // shortcut: the step's name alone, without its count such as 6 to place; add the count once the card reads the week's model.
+  const left = begun && <p className="plancounts">On {WEEK_STEPS[Math.max(0, Math.min(WEEK_STEPS.length - 1, Math.trunc(Number(step)) || 0))]}</p>;
   if (card.state === 'skipped') {
     return (
       <section className="plancard planskip" aria-label={card.title}>
@@ -65,6 +72,7 @@ export function PlanCard(props: { card: Card }) {
   return (
     <section className={big ? 'plancard big' : 'plancard'} aria-labelledby={titleId}>
       <h2 id={titleId}>{card.title}</h2>
+      {left}
       {!big && counts}
       <div className="row planacts">
         {start}

@@ -1,0 +1,1 @@
+Process opened from weekly planning now says Back to planning, and the card to plan says Keep going once you've begun.

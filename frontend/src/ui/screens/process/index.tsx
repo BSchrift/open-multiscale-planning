@@ -920,9 +920,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       </span>
     </>
   );
+  // Opened from a planning flow, the way out goes back to the step it came from, first in the top row on both layouts.
+  const inFlow = !!stretch || !!planning;
   const exit = (
-    <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" onClick={close}>
-      {stretch ? 'Back to planning' : 'Exit'}
+    <Button variant={phone || inFlow ? 'secondary' : 'link'} className={phone || inFlow ? undefined : 'small'} {...(inFlow && !phone ? { size: 'compact' as const } : {})} type="button" onClick={close}>
+      {inFlow ? 'Back to planning' : 'Exit'}
     </Button>
   );
   // A goal's backlog takes no date, which its chooser says before a goal is picked.
@@ -1271,6 +1273,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         onFocus={(event) => setInField(isField(event.target))}
       >
         <div className="pxtop">
+          {inFlow && exit}
           <Button size="compact" type="button" label="Undo and go back" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" {...keyed('Z')}>
             Undo
           </Button>
@@ -1280,7 +1283,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
             <span style={{ width: `${pct}%` }} />
           </span>
           {stretch && <span className="small quiet">{`Planning ${formatDate(stretch.start)} to ${formatDate(stretch.end)}`}</span>}
-          {exit}
+          {!inFlow && exit}
         </div>
         {item ? (
           <>

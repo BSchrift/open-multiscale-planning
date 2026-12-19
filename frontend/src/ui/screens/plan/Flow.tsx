@@ -19,7 +19,8 @@ import type { Fields, PlanProgress, Practice } from '../../../core/types';
 import { useNav, useOverlay } from '../../app/nav';
 import type { Layout } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
-import { PracticeAdd, practiceRule, ProjectAdd, useLeave } from '../../components/editors';
+import { PracticeAdd, PracticeFields, practiceRule, ProjectAdd, useLeave } from '../../components/editors';
+import type { SaidChange } from '../../components/editors';
 import { SheetOnPhone } from '../../components/editors/SheetOnPhone';
 import { processWords } from '../../components/inbox/InboxList';
 import { TagFilter, useTagFilter } from '../../components/ds';
@@ -50,7 +51,7 @@ import {
   writeFlow,
 } from './flowState';
 import type { StepKey } from './flowState';
-import { NewGoalForm, useAdd } from './GoalPicker';
+import { GoalField, NewGoalForm, useAdd } from './GoalPicker';
 import { GoalsStep, shownGoals } from './GoalsStep';
 import { InboxStep, itemCount } from './InboxStep';
 import { FitBlock, standing, stretchFitLine } from './FitBlock';
@@ -61,7 +62,6 @@ import type { Act, Fit } from './model';
 import { ProjectsStep } from './ProjectsStep';
 import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
-import { useOpenPractice } from '../../components/blocks/BlockName';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
@@ -172,48 +172,86 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
   const { data, phone, act } = props;
   const add = useAdd(act);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const addRef = useRef<HTMLButtonElement>(null);
-  // A practice opens its popup over the flow, as it does on Plan.
-  // shortcut: the popup writes with its own Undo, not planning's held line and What changed; pass planning's writes in
-  // once the practice popup takes them.
-  const openPractice = useOpenPractice();
-  // The new practice's row takes focus once it's on screen.
-  const focusRow = useRef<string | null>(null);
-  const rowRef = (id: string) => (el: HTMLButtonElement | null) => {
-    if (el && focusRow.current === id) {
-      focusRow.current = null;
+  const cardRef = useRef<HTMLDivElement>(null);
+  // The open editor's way out other than Save or Cancel, so opening another keeps its unsaved changes.
+  const leave = useRef<(() => boolean) | null>(null);
+  // The practice whose Edit takes focus once it's on screen: after Save or Cancel, or after adding, when the new one
+  // arrives.
+  const focusEdit = useRef<string | null>(null);
+  const editRef = (id: string) => (el: HTMLButtonElement | null) => {
+    if (el && focusEdit.current === id) {
+      focusEdit.current = null;
       el.focus();
     }
   };
+  const close = (id: string) => {
+    focusEdit.current = id;
+    setEditing(null);
+  };
+  const edit = (id: string) => {
+    if (leave.current && !leave.current()) return;
+    focusEdit.current = null;
+    setEditing(id);
+  };
+  // The editor takes focus as it opens, in place of the Edit that opened it.
+  useEffect(() => cardRef.current?.focus(), [editing]);
+  const write = (id: string) => (build: (w: Writer) => Promise<SaidChange>) => act(`edit-${id}`, (done) => (done as SaidChange).said, build);
   const practices = data.practices.filter((p) => p.state !== 'ended');
-  const goalOf = (p: Practice) => data.objectives.find((g) => g.id === p.objective_id);
+  const goalLine = (p: Practice) => {
+    const goal = data.objectives.find((g) => g.id === p.objective_id);
+    return goal ? `Goal: ${goal.title}` : 'No goal';
+  };
   const btn = { size: 'compact' as const };
   return (
     <div className={phone ? 'stack' : 'wrap stack'}>
       <StepHead head={props.head}>Your practices</StepHead>
-      {practices.map((p) => {
-        const goal = goalOf(p);
-        return (
-          <button
+      {practices.map((p) =>
+        editing === p.id ? (
+          <div
             key={p.id}
-            ref={rowRef(p.id)}
-            className="card rowcard"
-            type="button"
-            aria-haspopup="dialog"
-            aria-label={`${p.title}${p.state === 'paused' ? ', paused' : ''}, ${practiceRule(p, true)}, ${goal ? `goal: ${goal.title}` : 'no goal'}`}
-            onClick={() => openPractice({ practice: p.id })}
+            ref={cardRef}
+            className="card stack8"
+            role="group"
+            aria-label={`Edit ${p.title}`}
+            tabIndex={-1}
+            onKeyDown={(event) => event.key === 'Escape' && leave.current?.()}
           >
-            <span>
-              <span className="strong">{p.title}</span> {p.state === 'paused' && <Pill tone="grey">Paused</Pill>}
-            </span>
-            <span className="small quiet">{practiceRule(p)}</span>
-            <span className="small quiet">{goal ? `Goal: ${goal.title}` : 'No goal'}</span>
-          </button>
-        );
-      })}
+            <span className="strong">{p.title}</span>
+            <PracticeFields
+              practice={p}
+              goals={data.objectives}
+              goalField={(value, onChange) => (
+                <GoalField item={{ type: 'practice', id: p.id, title: p.title, goal: p.objective_id ?? null }} goals={data.objectives} act={act} value={value} onChange={onChange} />
+              )}
+              write={write(p.id)}
+              leaveRef={leave}
+              onClose={() => close(p.id)}
+              onEnded={() => {
+                setEditing(null);
+                addRef.current?.focus();
+              }}
+            />
+          </div>
+        ) : (
+          <div key={p.id} className="card between">
+            <div className="grow">
+              <div>
+                <span className="strong">{p.title}</span> {p.state === 'paused' && <Pill tone="grey">Paused</Pill>}
+              </div>
+              <div className="small quiet">{practiceRule(p)}</div>
+              <div className="small quiet">{goalLine(p)}</div>
+            </div>
+            <Button ref={editRef(p.id)} {...btn} type="button" aria-label={`Edit ${p.title}`} onClick={() => edit(p.id)}>
+              Edit
+            </Button>
+          </div>
+        ),
+      )}
       {practices.length === 0 && <p className={phone ? 'small quiet' : 'quiet'}>No practices yet.</p>}
       {adding && (
-        <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onAdded={(id) => (focusRow.current = id)} onClose={() => setAdding(false)} />
+        <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onAdded={(id) => (focusEdit.current = id)} onClose={() => setAdding(false)} />
       )}
       {/* Stays while the form is open, so closing it has somewhere to give focus back to. */}
       <div>
@@ -368,6 +406,15 @@ function FinishStep(props: {
               <span className={`strong${line.key === 'oneoffs' ? ' mhead' : ''}`}>{line.title}:</span> {line.items}
             </div>
           ))}
+        </div>
+        {/* Finish sits under the plan it saves, Finish and plan the week the filled one beside it. */}
+        <div className="row finishacts">
+          <Button type="button" onClick={() => props.onFinish(false)}>
+            Finish
+          </Button>
+          <Button variant="primary" type="button" onClick={() => props.onFinish(true)}>
+            Finish and plan the week
+          </Button>
         </div>
       </section>
       <section className="stack8" aria-label="What changed">
@@ -809,17 +856,9 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onClose={doneAdding} />
     ) : null;
 
+  // On Finish its buttons sit in the step, under the plan, so the bar keeps only Back.
   const actions =
-    step === 'finish' ? (
-      <>
-        <Button type="button" onClick={() => finish(false)}>
-          Finish
-        </Button>
-        <Button variant="primary" type="button" onClick={() => finish(true)}>
-          Finish and plan the week
-        </Button>
-      </>
-    ) : (
+    step === 'finish' ? null : (
       <Button variant="primary" type="button" label={mainProcesses ? startWords.name : undefined} onClick={main}>
         {mainLabel}
       </Button>

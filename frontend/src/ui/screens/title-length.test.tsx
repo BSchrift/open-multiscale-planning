@@ -80,6 +80,16 @@ const rows: Row[] = [
     },
   },
   {
+    name: 'a practice renamed in planning',
+    async open() {
+      const t = await flow('practices');
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit Stretch' }));
+      const editor = screen.getByRole('group', { name: 'Edit Stretch' });
+      const field = within(editor).getByRole('textbox', { name: 'Name' });
+      return { t, field, submit: () => userEvent.click(within(editor).getByRole('button', { name: 'Save' })), saved: same('practice', 'pr1') };
+    },
+  },
+  {
     name: 'a milestone added in planning',
     async open() {
       const t = await flow('projects');

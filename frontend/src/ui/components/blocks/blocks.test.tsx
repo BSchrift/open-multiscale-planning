@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { busy } from './BlockPrompts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { localToInstant } from '../../../core/dates';
 import { getRecord, weekPlanId } from '../../../core/records';
@@ -80,5 +81,17 @@ describe('what a block lands on', () => {
     expect(landsOn(blocks, 'self', { date: '2026-11-03', start: 690, end: 750 }, { date: '2026-11-03', start: 630, end: 690 }).map((x) => x.id)).toEqual(['b']);
     // A card has no old time.
     expect(landsOn(blocks, null, { date: '2026-11-03', start: 650, end: 710 }).map((x) => x.id)).toEqual(['self', 'a', 'b']);
+  });
+});
+
+describe('a block question opening on its own', () => {
+  it('waits while a flow is open over the page', () => {
+    expect(busy()).toBe(false);
+    const pane = document.createElement('div');
+    pane.className = 'flowpane';
+    document.body.append(pane);
+    expect(busy()).toBe(true);
+    pane.remove();
+    expect(busy()).toBe(false);
   });
 });

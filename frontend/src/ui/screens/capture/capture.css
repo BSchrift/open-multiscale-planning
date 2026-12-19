@@ -40,18 +40,31 @@
   margin-left: 0;
 }
 
-/* Add details opens as one column: Send to, then the description. On a draft, Time first. */
-[data-layout='desktop'] .capdetails {
-  flex-direction: column;
-  flex-wrap: nowrap;
+/* Add details goes on in the same grid: each part's label in the first column, the rest from the second, so the whole
+   body keeps one edge. The lines under the day and time take the grid's width. */
+[data-layout='desktop'] .capgrid :is(.sendto, .sendto > .textfield, .weekpills, .notesfield, .notesfield > .between, .attachments) {
+  display: contents;
 }
 
-[data-layout='desktop'] .capdetails .estslider {
-  flex: none;
-  max-width: none;
+[data-layout='desktop'] .capgrid > :not(.capwhen),
+[data-layout='desktop'] .capgrid :is(.sendto, .sendto > .textfield, .weekpills, .notesfield, .notesfield > .between, .attachments) > * {
+  grid-column: 2 / -1;
 }
 
-[data-layout='desktop'] .capdetails .notesarea {
+[data-layout='desktop'] .capgrid :is(.fieldlabel, .weeklbl, .notesname, .attachname) {
+  grid-column: 1;
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: var(--fw-regular);
+}
+
+[data-layout='desktop'] .capgrid > .capwhen {
+  grid-column: 1 / -1;
+  padding: 0;
+}
+
+[data-layout='desktop'] .capgrid .notesarea {
   color: var(--ink);
   font-size: var(--fs-body);
 }

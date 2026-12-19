@@ -13,9 +13,6 @@
 :where([data-layout='desktop']) .capture{width:100%;justify-content:flex-start;padding-inline:var(--space-3);text-align:left}
 :where([data-layout='desktop']) .capture svg{flex:none;width:var(--icon-sm);height:var(--icon-sm)}
 :where([data-layout='desktop']) .capture span.key{margin-left:auto;color:var(--ink-3);font-size:var(--fs-caption);font-weight:var(--fw-regular);white-space:nowrap}
-:where([data-layout='desktop']) .capdetails{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4);padding:var(--space-2) var(--space-4) var(--space-3);border-top:1px solid var(--hairline);font-size:var(--fs-meta);color:var(--ink-3)}
-:where([data-layout='desktop']) .capdetails label{display:flex;flex-direction:column;gap:var(--space-1)}
-:where([data-layout='desktop']) .capdetails select{min-height:36px;max-width:300px}
 :where([data-layout='desktop']) .gline{display:grid;grid-template-columns:minmax(90px,150px) minmax(0,1fr);gap:var(--space-2);align-items:center;min-height:26px;font-size:var(--fs-meta)}
 :where([data-layout='desktop']) .gtrack{position:relative;height:24px;background:var(--wash)}
 :where([data-layout='desktop']) .ghead{height:18px;background:transparent;font-size:var(--fs-caption);color:var(--ink-3)}

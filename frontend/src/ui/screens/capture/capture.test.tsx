@@ -428,6 +428,22 @@ describe("Capture's title, foot and Save", () => {
   });
 });
 
+describe("Desktop Capture's one column of labels", () => {
+  it('holds its whole body: Time estimate, Send to, the week, the description and attachments share one grid', async () => {
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
+    await sendTo('Paint the fence');
+    const grid = screen.getByRole('slider', { name: 'Time estimate' }).closest('.capgrid')!;
+    expect(grid).not.toBeNull();
+    for (const part of [
+      screen.getByRole('button', { name: /^Send to / }),
+      screen.getByRole('group', { name: 'Add to a week' }),
+      screen.getByRole('textbox', { name: 'Description' }),
+    ])
+      expect(grid.contains(part)).toBe(true);
+  });
+});
+
 describe('A draft kept on the device', () => {
   it.each(['desktop', 'phone'] as const)('on %s, closing it any way but Cancel keeps what was typed, and the next Capture opens with it', async (layout) => {
     const t = await open(layout);

@@ -934,20 +934,21 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
           {offer}
           {linkLines}
           {list}
-          {(time || row) && (
+          {/* One column of labels for the whole body, every control starting at one edge (capture.css, .capgrid). */}
+          {(time || row || details) && (
             <div className="capgrid">
               {time && <div className="captime">{time}</div>}
               {row}
-            </div>
-          )}
-          {rowLines}
-          {details && (
-            <div className="capdetails">
-              {detailsTime}
-              {sendTo}
-              {weekPills}
-              {description}
-              {attachments}
+              {rowLines}
+              {details && (
+                <>
+                  {detailsTime && <div className="captime">{detailsTime}</div>}
+                  {sendTo}
+                  {weekPills}
+                  {description}
+                  {attachments}
+                </>
+              )}
             </div>
           )}
           <div className="capfoot">

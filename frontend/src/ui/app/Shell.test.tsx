@@ -197,6 +197,29 @@ describe('block prompts', () => {
     expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
   });
 
+  it("on desktop's Today, Week and Done, asks in the page's To answer strip at its top; elsewhere in the corner", async () => {
+    const t = await renderApp({ layout: 'desktop', seed: running });
+    await screen.findByRole('region', { name: 'Current block' });
+    await userEvent.click(tab('Week'));
+    await showsPane('Week');
+    await blockEnds(t);
+    const asked = await screen.findByRole('dialog', { name: 'Block ended' });
+    const strip = screen.getByRole('region', { name: 'To answer 1' });
+    expect(strip).toContainElement(asked);
+    expect(screen.getByRole('region', { name: 'Week' })).toContainElement(strip);
+    expect(asked).not.toHaveClass('prompt stack', { exact: true });
+    // On Goals it's the corner card again.
+    await userEvent.click(tab('Goals'));
+    await showsPane('Goals');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'To answer 1' })).toBeNull());
+    expect(await screen.findByRole('dialog', { name: 'Block ended' })).toHaveClass('prompt stack', { exact: true });
+    // Back on Today it's in Today's strip, the one page shown.
+    await userEvent.click(tab('Today'));
+    await showsPane('Today');
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Today' })).toContainElement(screen.getByRole('region', { name: 'To answer 1' })));
+    expect(screen.getAllByRole('dialog', { name: 'Block ended' })).toHaveLength(1);
+  });
+
   // Screens out of sight don't read changes, but Today's prompts show on every tab, so what they ask from is read.
   it('on desktop, asks when a block made while another tab is showing ends', async () => {
     const t = await renderApp({ layout: 'desktop' });

@@ -6,6 +6,7 @@
 // headings do. The tag filter's slot after the title shows only what has the chosen tags in Done and Time worked,
 // the totals adding up only that, and Add something you did starts with those tags.
 
+import { AnswerSlot } from '../../components/blocks/BlockPrompts';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { addDays, formatDayLong, formatMinutes, formatTime } from '../../../core/dates';
@@ -250,6 +251,7 @@ export default function DoneScreen(props: ScreenProps) {
   return (
     <div ref={root} className={className}>
       {head}
+      {!phone && <AnswerSlot />}
       {phone && slot}
       {done.total.finished > 0 ? (
         <Totals done={done} />

@@ -6,16 +6,18 @@
 // One that opens while you're typing or in another dialog waits until you're done. The block's name opens its
 // popup, its task's or practice's, as it does anywhere a block is named.
 
-import { useEffect, useId, useLayoutEffect, useState } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { halfOfPractice, isPaused, partlyLeft, spentLine, timeLeftMs, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
 import { formatMinutes, instantMs, localDate } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
-import { useOverlay } from '../../app/nav';
+import { createPortal } from 'react-dom';
+import { useNav, useOverlay } from '../../app/nav';
+import { AnswerStrip } from '../ds/Answers';
 import { STILL_GOING_MIN } from '../../app/reminders';
-import { useApp, useQuery } from '../../app/store';
+import { PaneShown, useApp, useQuery } from '../../app/store';
 import { EstimateSlider } from '../EstimateSlider';
 import { Sheet } from '../Sheet';
 import { useDialogFocus } from '../useDialogFocus';
@@ -24,11 +26,14 @@ import { useBlockActions } from './useBlockActions';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
 
-function DesktopPrompt(props: { label: string; said?: string; asked?: boolean; onClose(): void; children: ReactNode }) {
+function DesktopPrompt(props: { label: string; said?: string; asked?: boolean; inStrip?: boolean; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose, { modal: false, focus: !!props.asked });
   // The corner card sits over the page, so the page gets room at its foot as tall as the card: scrolled to the end,
-  // nothing is left under it, such as an Inbox row's button or the timeline's times (shell.css, --prompt).
+  // nothing is left under it, such as an Inbox row's button or the timeline's times (shell.css, --prompt). In the answer
+  // strip it's part of the page, so it needs none.
+  const inStrip = !!props.inStrip;
   useLayoutEffect(() => {
+    if (inStrip) return;
     const el = ref.current;
     const root = el?.closest<HTMLElement>('[data-layout]');
     if (!el || !root) return;
@@ -40,13 +45,13 @@ function DesktopPrompt(props: { label: string; said?: string; asked?: boolean; o
       sized?.disconnect();
       root.style.removeProperty('--prompt');
     };
-  }, [ref]);
+  }, [ref, inStrip]);
   // Filled once the empty region is in the page, so screen readers hear the change.
   const [said, setSaid] = useState('');
   useEffect(() => setSaid(props.said ?? props.label), []);
   return (
     <>
-      <div ref={ref} className="prompt stack" role="dialog" aria-label={props.label} tabIndex={-1}>
+      <div ref={ref} className={inStrip ? 'prompt instrip stack' : 'prompt stack'} role="dialog" aria-label={props.label} tabIndex={-1} data-dock="">
         {props.children}
       </div>
       {!props.asked && (
@@ -76,6 +81,11 @@ export function PromptFrame(props: { label: string; said?: string; asked?: boole
   const [ready, setReady] = useState(false);
   // Read only to render again when Capture or Process closes, which renders nothing else here.
   useOverlay();
+  // week-03 B: on desktop's Today, Week and Done, outside a flow, the question goes in the answer strip at the top of
+  // the page, its one place for block questions; on every other page, which has no slot, it stays the corner card.
+  const { flow } = useNav();
+  const shownSlot = useShownSlot();
+  const slot = layout === 'desktop' && !props.sheet && !flow ? shownSlot : null;
   // After commit, so a prompt this one replaces has already gone. Closing a block's popup renders nothing here, so it
   // also looks again on a timer while it waits.
   useEffect(() => {
@@ -97,7 +107,42 @@ export function PromptFrame(props: { label: string; said?: string; asked?: boole
       </Sheet>
     );
   }
+  if (slot) {
+    return createPortal(
+      <AnswerStrip title="To answer" count={1}>
+        <DesktopPrompt {...props} inStrip />
+      </AnswerStrip>,
+      slot,
+    );
+  }
   return <DesktopPrompt {...props} />;
+}
+
+// The shown page's answer slot. A page draws its slot once its data is in, which can be after a question is ready, so
+// the slot says when it comes and goes rather than being looked for.
+let shownSlot: Element | null = null;
+const slotWatchers = new Set<() => void>();
+const watchSlot = (f: () => void) => {
+  slotWatchers.add(f);
+  return () => void slotWatchers.delete(f);
+};
+const useShownSlot = () => useSyncExternalStore(watchSlot, () => shownSlot);
+
+/** Where a page's answer strip goes: at its top, empty until a question fills it. Only the shown page's counts. */
+export function AnswerSlot() {
+  const shown = useContext(PaneShown) !== false;
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (!shown || !el) return;
+    shownSlot = el;
+    slotWatchers.forEach((f) => f());
+    return () => {
+      if (shownSlot !== el) return;
+      shownSlot = null;
+      slotWatchers.forEach((f) => f());
+    };
+  }, [shown, el]);
+  return <div ref={setEl} className="answerslot" />;
 }
 
 function useTask(block: BlockRow) {

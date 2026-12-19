@@ -48,13 +48,13 @@ test("Reset this week's plan asks first, takes out what's to come, and Undo puts
   const phone = info.project.name === 'phone';
   const errors = await openWeek(page, phone);
   const dialog = page.getByRole('dialog', { name: "Reset this week's plan?" });
-  // On desktop it's in Week's header ⋯, and on phone in Today's menu: focus comes back to the button that opened it.
+  // On desktop it's last in Week's More, and on phone in Today's menu: focus comes back to the button that opened it.
   const week = pane(page, 'Week');
-  const opener = phone ? page.getByRole('button', { name: 'View and week' }) : week.getByRole('button', { name: 'More' });
+  const opener = phone ? page.getByRole('button', { name: 'View and week' }) : week.getByRole('button', { name: 'More actions' });
   const reset = async () => {
     if (phone) return phoneView(page, "Reset this week's plan");
     await opener.click();
-    await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: "Reset this week's plan" }).click();
+    await page.getByRole('menu', { name: 'More actions' }).getByRole('menuitem', { name: "Reset this week's plan…" }).click();
   };
   await reset();
 

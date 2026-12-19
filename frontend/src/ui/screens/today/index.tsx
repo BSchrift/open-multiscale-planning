@@ -30,6 +30,7 @@ import { usePrompts, usePutAway } from './usePrompts';
 import type { PutAway } from './usePrompts';
 import { NextUp } from './Views';
 import { firstControl, PhoneToday } from './Phone';
+import { AnswerSlot } from '../../components/blocks/BlockPrompts';
 import './today.css';
 import { Button } from '../../components/ds/Button';
 
@@ -165,6 +166,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   return (
     <div className={`wrap stack24 today${listRows.length || before.length || planning ? ' dlgrid' : ''}`}>
       <Head date={data.date} title="Today" action={planButton} />
+      <AnswerSlot />
       {planning ? (
         <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />
       ) : (

@@ -334,9 +334,10 @@
 }
 
 /* The week's figures, after the week-fit ring. */
-[data-layout='phone'] .sfsum .fitring {
-  margin-right: var(--space-2);
-  vertical-align: text-bottom;
+/* The week's fit, one Meter: its line over its bar, as wide as the row leaves it. */
+[data-layout='phone'] .sfsum {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 [data-layout='phone'] .sfwait {

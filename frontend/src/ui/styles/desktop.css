@@ -275,3 +275,5 @@
   :where([data-layout='desktop']) .tlbusy{grid-template-columns:96px minmax(0,1fr)}
   :where([data-layout='desktop']) .hbar{grid-template-columns:96px minmax(0,1fr) 96px}
 }
+/* week-03 B: in the answer strip at the top of Today, Week and Done, the block question is part of the page. */
+:where([data-layout='desktop']) .prompt.instrip{position:static;width:auto;max-width:none;box-shadow:none;border:0;padding:0;background:transparent}

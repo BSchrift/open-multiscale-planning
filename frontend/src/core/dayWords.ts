@@ -87,8 +87,11 @@ export function listCount(rows: readonly DayListRow[]): { shown: string; said: s
   return { shown, said };
 }
 
-/** A day in a row's meta: 'Today', 'Tomorrow', 'Fri' in the six days ahead, else 'Fri Dec 18'; said in full. */
-function dayWords(d: LocalDate, today: LocalDate): { shown: string; said: string } {
+/**
+ * A day in the app's one short form, as a row's meta says it: 'Today', 'Tomorrow', 'Fri' in the six days ahead, else
+ * 'Fri Dec 18'; said in full. Later's choices and its rows say the day this way too (later.ts untilWords).
+ */
+export function dayWords(d: LocalDate, today: LocalDate): { shown: string; said: string } {
   if (d === today) return { shown: 'Today', said: 'today' };
   if (d === addDays(today, 1)) return { shown: 'Tomorrow', said: 'tomorrow' };
   if (d > today && d < addDays(today, 7)) return { shown: formatWeekday(d), said: formatWeekdayLong(d) };

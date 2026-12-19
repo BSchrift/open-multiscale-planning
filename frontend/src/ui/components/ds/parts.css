@@ -105,7 +105,8 @@
   line-height: var(--lh-meta);
 }
 
-/* TimeNav: the arrows around the dates, then This week or Today at the end of the row. */
+/* TimeNav: the arrows around the dates, then This week or Today at the end of the row. The arrows keep to their dates,
+   which wrap between them at large text; This week or Today goes under them. */
 .timenav {
   display: inline-flex;
   flex-wrap: wrap;
@@ -113,7 +114,19 @@
   gap: var(--space-2);
 }
 
+.timenavstep {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.timenavstep .btn {
+  flex: none;
+}
+
 .timenavlabel {
+  min-width: 0;
   font-weight: var(--fw-strong);
   font-variant-numeric: tabular-nums;
 }
@@ -209,6 +222,30 @@
 
 .lrowtitle {
   overflow-wrap: break-word;
+}
+
+/* At large text on phone a row stacks: its time goes above, its trailing column under the title, and a leading mark stays
+   beside it. A card's action goes under its title when they don't fit side by side. */
+:root[data-text='large'] [data-layout='phone'] .lrow,
+:root[data-text='large'] [data-layout='phone'] .lrow.lead:not(:has(> .lrowlead)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-text='large'] [data-layout='phone'] .lrow.lead:has(> .lrowlead) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+:root[data-text='large'] [data-layout='phone'] .lrow > .lrowtime {
+  grid-column: 1 / -1;
+}
+
+:root[data-text='large'] [data-layout='phone'] .lrow > .lrowtrail {
+  grid-column: -2;
+  justify-self: start;
+}
+
+:root[data-text='large'] .cardhead {
+  flex-wrap: wrap;
 }
 
 /* An empty list keeps one row's height, with no outline; the line is the list's only content. */
@@ -873,8 +910,15 @@
 
 .placingbtns {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   margin-inline-start: auto;
+}
+
+/* At large text on phone its buttons take the bar's width, one under the other. */
+:root[data-text='large'] [data-layout='phone'] .placingbtns {
+  flex: 1 1 100%;
+  flex-direction: column;
 }
 
 /* NowMarker: the line with its dot and the word Now, or Busy until. */

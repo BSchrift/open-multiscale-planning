@@ -255,7 +255,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`ListRow`**: a leading column (a check, `KindMark` or answer), the title, one meta line, and one trailing column
   with at most one control, action or chevron, visible at rest and lined up row to row. `time` makes it the timed row,
   with a leading time column. A row that opens on tap puts its open target in `title`; a control in the row is its
-  sibling, never inside it. Settings rows are ListRows.
+  sibling, never inside it. Settings rows are ListRows. At large text on phone it stacks: the time above, the trailing
+  column under the title, a leading mark still beside it; a card's action goes under its title.
 - **`TagPill`**: a tag, its name in a pill of its colour; the one way a tag is drawn. `<TagPill tag="errands"
   colour={colourOf(tag, settings)} size="meta" />`, at `meta` (rows, Next up, the Now card, Capture's Saves as line),
   `caption` (calendar blocks) or `label` (the default: fields, buttons, lists, Settings). One geometry at every size,
@@ -351,7 +352,8 @@ screen moves onto a part in its own change; until then the part's rules are what
 - **`TimeNav`**: the date label between its arrows, with This week or Today at the end of its row whenever another week
   or day shows, so the arrows never move: `<TimeNav unit="week" at={week} current={thisWeek} onGo={go} label="Dec 7
   to 13" />`. It fills PageHead's date slot on Week, phone Today, Analytics and Done, and gives the planning flows their
-  week arrows. `first` and `last` bound it; an arrow at a bound is aria-disabled.
+  week arrows. `first` and `last` bound it; an arrow at a bound is aria-disabled. At large text the dates wrap between
+  the arrows, and This week or Today goes under them.
 - **`PageLayout`**: one main column and an aside, for Today, Week's side panels and Plan: two columns from about 1100
   CSS px, the aside under the main column below that, everywhere.
 - **`FoldHeader`**: a fold's head: label, the count as Meta, then the chevron straight after, down while shut and up
@@ -413,7 +415,8 @@ screen moves onto a part in its own change; until then the part's rules are what
   edge, `--shadow-2`, `--radius-card`), opaque, carrying `data-dock`, so the toast docks above it: the task's name, its
   place and time as Meta, the time line as a polite status, Cancel (or Skip for now) and the one filled Place here or
   Move here, aria-disabled with the line saying why when the time can't be used. The corner card and its pill sit above
-  it, and the toast above both. NowMarker draws the current time's line and dot with Now, or Busy until.
+  it, and the toast above both. At large text on phone its buttons take its width, one under the other. NowMarker
+  draws the current time's line and dot with Now, or Busy until.
 - **`SheetHead`**: a sheet's head: on phone a grabber, the title centred and the word Close at the trailing edge; on
   desktop the title at the start and a chrome × named Close at the end. `close="icon"` keeps the × on phone.
 - **The layer stack** (`useDialogFocus`): every modal layer takes the next `data-layer` in the order it opened, and only

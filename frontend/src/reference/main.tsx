@@ -11,7 +11,11 @@ import './reference.css';
 const params = new URLSearchParams(location.search);
 document.documentElement.dataset.theme = params.get('theme') === 'dark' ? 'dark' : 'light';
 const layout = params.get('layout') === 'phone' ? 'phone' : 'desktop';
-if (params.get('text') === 'largest') document.documentElement.style.setProperty('--pt', layout === 'phone' ? 'calc(53px / 17)' : 'calc(25px / 15)');
+// As the app's Shell marks the root at large text, for the parts that lay out differently then.
+if (params.get('text') === 'largest') {
+  document.documentElement.style.setProperty('--pt', layout === 'phone' ? 'calc(53px / 17)' : 'calc(25px / 15)');
+  document.documentElement.dataset.text = 'large';
+}
 // The layout and a clock are all its components read from the app, for a sheet opened on phone; it has no database.
 const platform = { kind: 'web' } as Platform;
 createRoot(document.getElementById('root')!).render(

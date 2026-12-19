@@ -25,9 +25,11 @@ export function TimeNav(props: {
   const atLast = !!last && at >= last;
   return (
     <span className="timenav" role="group" aria-label={`Change ${unit}`}>
-      <Button variant="chrome" icon="chevron-left" label={`Previous ${unit}`} aria-disabled={atFirst || undefined} onClick={() => !atFirst && onGo(step(-1))} />
-      {props.label && <span className="timenavlabel">{props.label}</span>}
-      <Button variant="chrome" icon="chevron-right" label={`Next ${unit}`} aria-disabled={atLast || undefined} onClick={() => !atLast && onGo(step(1))} />
+      <span className="timenavstep">
+        <Button variant="chrome" icon="chevron-left" label={`Previous ${unit}`} aria-disabled={atFirst || undefined} onClick={() => !atFirst && onGo(step(-1))} />
+        {props.label && <span className="timenavlabel">{props.label}</span>}
+        <Button variant="chrome" icon="chevron-right" label={`Next ${unit}`} aria-disabled={atLast || undefined} onClick={() => !atLast && onGo(step(1))} />
+      </span>
       {at !== current && (
         <Button size="compact" type="button" onClick={() => onGo(current)}>
           {unit === 'week' ? 'This week' : 'Today'}

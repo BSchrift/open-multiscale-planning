@@ -86,7 +86,7 @@ test('the Inbox shows only #errands, Process walks those three, adding a tag on 
   await card(page).getByRole('button', { name: 'Show all and keep going' }).click();
   await expect(card(page).getByRole('heading', { name: /Email Dana about the offsite/, level: 1 })).toBeVisible();
   await expect(card(page).locator('.pxtop').getByText('1 of 4', { exact: true })).toBeVisible();
-  await card(page).getByRole('button', { name: 'Exit' }).click();
+  await card(page).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(card(page)).toHaveCount(0);
   // Show all there showed all here too.
   await expect(slotButton(page)).toHaveAccessibleName('Tags, showing all');

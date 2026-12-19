@@ -70,7 +70,7 @@ test('every main screen opens offline for the first time, once the app has loade
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 1 item' }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   await expect(card.getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
-  await card.getByRole('button', { name: 'Exit' }).click();
+  await card.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(card).toHaveCount(0);
   await tab(page, phone, 'Today');
   await startPlanningOnToday(page);

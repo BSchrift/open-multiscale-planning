@@ -63,7 +63,7 @@ test('an Inbox item saved as a note is found by search, opened, deleted, restore
   await expect(page.locator('.toast')).toContainText('Saved Émile’s gate code in Notes. Its block at 4pm came off the calendar.');
   await expect(card(page).getByRole('heading', { level: 1, name: 'Book the boiler service' })).toBeVisible();
   expect((await readRecord(page, 'time_block', 'b1'))?.cancelled).toBe(true);
-  await card(page).getByRole('button', { name: 'Exit' }).click();
+  await card(page).getByRole('button', { name: 'Close', exact: true }).click();
 
   const notes = await openNotes(page, phone);
   const search = notes.getByRole('searchbox', { name: 'Search notes' });

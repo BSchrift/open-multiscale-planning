@@ -117,7 +117,7 @@ export async function busyMinute(page: Page, api: StandIn, phone: boolean): Prom
     await expect(page.locator('.toast').last()).toContainText(`Marked ${title} done.`);
     await synced(api, start + 2 + i);
   }
-  await card.getByRole('button', { name: 'Exit' }).click();
+  await card.getByRole('button', { name: 'Close', exact: true }).click();
 
   await nav.getByRole('button', { name: 'Today' }).click();
   const drawn = page.getByRole(phone ? 'slider' : 'button', { name: new RegExp(`^${BLOCK_TASK}, `) });

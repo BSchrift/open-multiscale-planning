@@ -165,10 +165,13 @@ export async function processTo(page: Page, phone: boolean, place: string) {
   }
 }
 
-/** Delete, from Process's More: the app's menu on desktop, a sheet on phone. The question that follows is the caller's. */
+/** Delete…: its own button in the phone's thumb bar, in More's menu on desktop. The question that follows is the caller's. */
 export async function deleteFromProcess(page: Page) {
-  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^More for / }).click();
-  await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();
+  const card = page.getByRole('dialog', { name: 'Process Inbox' });
+  const own = card.getByRole('button', { name: 'Delete…', exact: true });
+  if (await own.count()) return own.click();
+  await card.getByRole('button', { name: /^More for / }).click();
+  await page.getByRole('menuitem', { name: 'Delete…' }).click();
 }
 
 /** Opens Process's place list, under the field on desktop and in its sheet on phone, and chooses a row in it. */

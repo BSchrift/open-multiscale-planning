@@ -60,6 +60,9 @@
 :root[data-text='large'] [data-layout] .missed .misstick { flex-wrap: wrap; }
 :root[data-text='large'] [data-layout] .missed .missbar { position: sticky; bottom: 0; flex-direction: column; align-items: stretch; background: var(--raised); }
 :root[data-text='large'] [data-layout='phone'] .missed .missbar .btn { flex: none; white-space: normal; }
+/* The sheet's foot padding sits under a bar stuck to the bottom, so the bar reaches over it: rows scrolled behind don't
+   show below it. */
+:root[data-text='large'] [data-layout='phone'] .missed .missbar { bottom: calc(-1 * var(--space-8)); margin-bottom: calc(-1 * var(--space-8)); padding-bottom: var(--space-8); }
 
 @keyframes missed-up { from { transform: translateY(calc(100% * var(--motion-distance))); } }
 @keyframes missed-in { from { opacity: 0; transform: translateY(calc(8px * var(--motion-distance))); } }

@@ -53,7 +53,7 @@ import type { GridBlock, GridGhost, PlacedBlock } from '../../../components/week
 import { DayStrip, PackedDay } from '../../../components/week/DayStrip';
 import { DragDay } from '../../week/DragDay';
 import type { PlanningData, WeekModel } from '../model';
-import { useNewTask } from '../WeekFit';
+import { ContinueSecondary, useNewTask } from '../WeekFit';
 import { pickChange } from '../pick/PickStep';
 import type { SuggestedTime } from '../pick/PickStep';
 import { scheduleModel } from './model';
@@ -629,6 +629,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
     const ghosts: GridGhost[] = others.map((o) => ({ ...o, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => moveTo(o) }));
     return (
       <>
+        {/* While a task waits, or a placed block is open, its bar's button is the one filled. */}
+        <ContinueSecondary on={!!b} />
         {/* The slot takes the step's width, above the list and the week, so its pills have room. */}
         {slot}
         <div className="planlay">
@@ -642,11 +644,6 @@ export function ScheduleStep(props: ScheduleStepProps) {
                   {noneTitle}
                 </h2>
                 {noneText && <p className="small quiet">{noneText}</p>}
-                <div>
-                  <Button variant="primary" type="button" onClick={props.onContinue}>
-                    Continue to review
-                  </Button>
-                </div>
               </div>
             )}
             <div className="stack8">
@@ -803,6 +800,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
 
   return (
     <>
+      <ContinueSecondary on={!!b} />
       <div className="scroll">
         <div className="stack8">
           {slot}

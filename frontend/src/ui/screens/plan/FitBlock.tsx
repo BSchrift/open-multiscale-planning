@@ -7,6 +7,7 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 import type { Pace } from '../../../core/analytics';
 import { formatMinutes } from '../../../core/dates';
+import { minutesSaid } from '../../../core/dayWords';
 import { plural } from '../../../core/words';
 import { Icon } from '../../components/ds/Icon';
 import { useLargeText } from '../../app/largeText';
@@ -28,6 +29,28 @@ export function standing(fit: Fit): string | null {
   const gap = Math.abs(fit.planned - fit.capacity);
   if (fit.over) return gap < 60 ? 'Over by less than 1h.' : `Over by about ${total(gap)}.`;
   return gap < 60 ? 'Fits, with less than 1h to spare.' : `Fits, with about ${total(gap)} to spare.`;
+}
+
+/** total() said in full words: '17 hours', '45 minutes'. */
+const totalSaid = (minutes: number) => {
+  const m = Math.round(minutes);
+  return minutesSaid(m < 60 ? m : Math.round(m / 60) * 60);
+};
+
+/**
+ * Does it fit's one pinned line, state first: 'Fits · 2h planned · 17h to spare at your pace', 'Over by 9h · 28h
+ * planned', and in full words for the button that opens the whole fit. Nothing until something is planned.
+ */
+export function stretchFitLine(fit: Fit): { text: string; said: string; over: boolean } | null {
+  const { planned, capacity } = fit;
+  if (planned === 0) return null;
+  if (capacity == null) return { text: `No pace yet · ${total(planned)} planned`, said: `No pace yet, ${totalSaid(planned)} planned`, over: false };
+  // Within an hour either way, it says so rather than round to none.
+  const gap = Math.abs(planned - capacity);
+  const by = gap < 60 ? 'less than 1h' : total(gap);
+  const bySaid = gap < 60 ? 'less than 1 hour' : totalSaid(gap);
+  if (fit.over) return { text: `Over by ${by} · ${total(planned)} planned`, said: `Over by ${bySaid}, ${totalSaid(planned)} planned`, over: true };
+  return { text: `Fits · ${total(planned)} planned · ${by} to spare at your pace`, said: `Fits, ${totalSaid(planned)} planned, ${bySaid} to spare at your pace`, over: false };
 }
 
 export function FitBlock(props: { fit: Fit; whole?: boolean; /** Beside how it stands, when it's over. */ onOver?: ReactNode }) {

@@ -1010,13 +1010,6 @@ export function ProjectsStep(props: {
           {looseOpen && loose.map((t, i) => <Undated key={t.id} task={t} phone={phone} act={act} onSave={() => landFrom(i)} />)}
         </section>
       )}
-      {!phone && (
-        <div>
-          <Button variant="primary" type="button" onClick={props.onNext}>
-            {props.continueLabel}
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

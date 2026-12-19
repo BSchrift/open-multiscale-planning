@@ -55,7 +55,7 @@ test.describe('phone', () => {
     ]);
     const fold = band.getByRole('button', { name: /^For today/ });
     await expect(fold).toHaveAccessibleName('For today, 6 tasks, 1 hour, 2 not estimated');
-    await expect(band.getByText('6 · 1h+')).toBeVisible();
+    await expect(band.getByText('6 · 1h · 2 not estimated')).toBeVisible();
     await expect(band.getByRole('button', { name: '3 more' })).toBeVisible();
     await expect(band.getByRole('button', { name: 'Pick up the parcel, Inbox, between 3pm and 5pm' })).toBeVisible();
     await expect(band.getByRole('button', { name: 'Return the library books, One off, carried from Monday' })).toBeVisible();
@@ -92,7 +92,7 @@ test.describe('phone', () => {
     await band.getByRole('checkbox', { name: 'Return the library books done' }).click();
     await expect(page.getByText('Marked Return the library books done.')).toBeVisible();
     await expect(band.getByRole('checkbox', { name: 'Email Sam the figures done' })).toBeFocused();
-    await expect(band.getByText('5 · 40m+')).toBeVisible();
+    await expect(band.getByText('5 · 40m · 2 not estimated')).toBeVisible();
     await expect.poll(async () => (await readRecord(page, 'task', 't-books'))?.done_at).toBeTruthy();
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(band.getByRole('checkbox', { name: 'Return the library books done' })).not.toBeChecked();
@@ -164,7 +164,7 @@ test.describe('phone', () => {
     const band = list(page);
     const fold = band.getByRole('button', { name: /^For today/ });
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
-    await expect(band.getByText('6 · 1h+')).toHaveCount(0);
+    await expect(band.getByText('6 · 1h · 2 not estimated')).toHaveCount(0);
     await expect(fold).toHaveAccessibleName('For today, 6 tasks, 1 hour, 2 not estimated');
     await expect(band).not.toHaveClass(/\bpinned\b/);
     await page.screenshot({ path: shots('phone-largest-text-folded-light') });
@@ -199,7 +199,7 @@ test.describe('desktop', () => {
       const column = list(page);
       await expect(column.getByRole('heading', { name: 'For today' })).toBeVisible();
       await expect(circles(column)).toHaveCount(6);
-      await expect(column.getByText('6 · 1h+')).toBeVisible();
+      await expect(column.getByText('6 · 1h · 2 not estimated')).toBeVisible();
       await expect(column.getByRole('button', { name: '1 done' })).toBeVisible();
       await expect(page.getByRole('region', { name: 'One offs today' })).toHaveCount(0);
       // Beside the day: right of the timeline, from about the Now card's top.
@@ -254,7 +254,7 @@ test.describe('what is left from before this week', () => {
     const band = list(page);
     const row = band.getByRole('button', { name: '2 need a new time. Open Needs a new time in planning' });
     await expect(row).toBeVisible();
-    await expect(band.getByText('8 · 1h 30m+')).toBeVisible();
+    await expect(band.getByText('8 · 1h 30m · 2 not estimated')).toBeVisible();
     await expect(band.getByRole('checkbox', { name: 'Return the drill done' })).toHaveCount(0);
     if (info.project.name === 'phone') await expectTapTarget(row);
     await page.screenshot({ path: shots(`${info.project.name}-need-a-new-time-light`) });

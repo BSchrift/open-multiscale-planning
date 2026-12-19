@@ -525,9 +525,15 @@ describe("the week's blocks on Today's day", () => {
     expect(within(popup).getByRole('button', { name: 'Delete task' })).toBeVisible();
     expect(within(popup).getByRole('button', { name: 'Start' })).toBeVisible();
     await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
-    // Half an hour in and not started, Today asks once the popup is closed; asked again later, it goes.
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Have you started?' })).getByRole('button', { name: 'Ask again in 10 minutes' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Half an hour in and not started, Today asks on the raised block itself, in place of its buttons, with no sheet
+    // opening by itself; asked again later, it goes.
+    const question = await screen.findByRole('group', { name: 'Have you started?' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(question.closest('.cev.raised')).not.toBeNull();
+    // While the + shows, it is the view's filled button, so every answer is secondary.
+    expect(within(question).getByRole('button', { name: 'Yes, started' })).not.toHaveClass('pri');
+    await userEvent.click(within(question).getByRole('button', { name: 'Ask again in 10 minutes' }));
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Have you started?' })).toBeNull());
     // This morning's block is drawn above where the day opens, an hour before the one under way.
     expect((await screen.findByRole('button', { name: /^Paint the fence, 7:30am to 8:30am/ })).className).toMatch(/\bs-(done|partly|notdone|goneby)\b/);
   });

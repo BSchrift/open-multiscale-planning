@@ -16,6 +16,11 @@ export const DAY = '2026-11-02';
 export const at = (time: string, date = DAY) => instantAt(date, time, ZONE);
 export const NOW = at('14:00');
 
+/**
+ * Reminders with the check-in off, so a block well under way and not started shows the Now card's own buttons rather
+ * than asking "Have you started?" in their place (today.prompts.test.tsx asks).
+ */
+export const noCheckIn = (w: Writer) => w.create('settings', { reminders: { block_start: true, check_in: false, check_in_delay_min: 5, block_end: true } }, 'settings');
 export const planned = (w: Writer) => w.create('week_plan', { week_start: DAY, finished_at: at('08:00') }, weekPlanId(DAY));
 export const task = (w: Writer, id: string, title: string, extra: Record<string, unknown> = {}) =>
   w.create('task', { kind: 'project', project_id: 'p', title, estimate_min: 180, ...extra }, id);
@@ -52,10 +57,10 @@ export const taskPopup = async (name: string) => {
 };
 export const slideTo = (slider: HTMLElement, minutes: number) => fireEvent.change(slider, { target: { value: String(EST_STEPS.indexOf(minutes)) } });
 /**
- * jsdom has no layout, so the day's top is at 0. The day starts at 7am: on desktop at its first zoom, 30px an hour, and
- * on phone at 72px an hour, scrolled to an hour before now.
+ * jsdom has no layout, so the day's top is at 0. The day starts at 7am: on desktop at the zoom it opens at, 48px an
+ * hour, and on phone at 72px an hour, scrolled to an hour before now.
  */
-export const dayPx = (minutes: number, layout: Layout) => (layout === 'phone' ? (minutes * 72) / 60 : minutes / 2);
+export const dayPx = (minutes: number, layout: Layout) => (minutes * (layout === 'phone' ? 72 : 48)) / 60;
 /** Opens a block from the day: one tap on desktop; on phone the first tap selects it, and a second opens it. */
 export const openFromDay = async (el: HTMLElement, layout: Layout) => {
   await userEvent.click(el);

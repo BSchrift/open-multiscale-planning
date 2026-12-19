@@ -3,8 +3,10 @@
 // screen: three rows, then "3 more" on the heading's line. Past that, or at the accessibility text sizes, it scrolls with
 // the page and opens folded. Ticked rows fold away under "N done". Its heading folds it, kept on this device. On Today,
 // what's left from before this week is one row above the list that opens planning, counted in the heading.
+// Pinned, once the day is scrolled down it folds to its heading line, as the strip folds to its slim bar, so the day gets
+// the room; never while focus is inside it. Its heading opens it again, till the page is back at the top.
 
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { DayListRow } from '../../../core/dayList';
 import { dayListTitle, listCount } from '../../../core/dayWords';
 import type { LocalDate } from '../../../core/types';
@@ -17,6 +19,10 @@ import { useRowActions } from './useRowActions';
 
 /** How many open rows show before "N more". */
 export const SHOWN_ROWS = 3;
+/** Within this of the page's top, the day counts as not scrolled. */
+const SCROLL_TOP_PX = 8;
+/** A scroll this soon after a touch, wheel or key is the person's. */
+const GESTURE_MS = 1000;
 
 export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; day: LocalDate; today: LocalDate; big: boolean }) {
   const { rows, before = [], day, today, big } = props;
@@ -31,6 +37,10 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
   const [all, setAll] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const [pinned, setPinned] = useState(!big);
+  // Folded by the day's scroll, apart from the fold kept on this device.
+  const [scrolled, setScrolled] = useState(false);
+  const [focusIn, setFocusIn] = useState(false);
+  const [reopened, setReopened] = useState(false);
 
   // Pinned while the day row and the list fit in a third of the screen. Where Today lands the day, and what the day brings
   // into view, stop clear of it then (--day-list).
@@ -55,6 +65,33 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
     };
   }, [big]);
 
+  // Only a scroll the person makes folds it, not Today landing the day at its hour as it opens.
+  const empty = !rows.length && !before.length;
+  useEffect(() => {
+    const pane = band.current?.closest<HTMLElement>('.pane');
+    if (!pane) return;
+    let touched = 0;
+    let last = pane.scrollTop;
+    const touch = () => (touched = Date.now());
+    const onScroll = () => {
+      const top = pane.scrollTop;
+      if (top <= SCROLL_TOP_PX) {
+        setScrolled(false);
+        setReopened(false);
+      } else if (top > last && Date.now() - touched < GESTURE_MS) setScrolled(true);
+      last = top;
+    };
+    const gestures = ['touchstart', 'touchmove', 'wheel', 'keydown', 'pointerdown'] as const;
+    for (const g of gestures) pane.addEventListener(g, touch, { passive: true });
+    pane.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      for (const g of gestures) pane.removeEventListener(g, touch);
+      pane.removeEventListener('scroll', onScroll);
+    };
+  }, [empty]);
+  const scrollFolded = pinned && scrolled && !focusIn && !reopened;
+  const shut = folded || scrollFolded;
+
   const actions = useRowActions(day);
   const { listed, fading, done, focus, draw } = useDayRows(rows, today, band, head, actions);
   // The row for what's left from before this week takes a row's place, so the list still fits pinned.
@@ -63,9 +100,16 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
   const count = listCount([...rows, ...before]);
   const title = dayListTitle(day, today);
 
-  if (!rows.length && !before.length) return null;
+  if (empty) return null;
   return (
-    <section ref={band} className={`dlband${pinned ? ' pinned' : ''}${big ? ' dlbig' : ''}`} aria-labelledby={titleId}>
+    <section
+      ref={band}
+      className={`dlband${pinned ? ' pinned' : ''}${big ? ' dlbig' : ''}`}
+      aria-labelledby={titleId}
+      // Its own heading apart, which only folds and opens it.
+      onFocus={(e) => e.target !== head.current && setFocusIn(true)}
+      onBlur={(e) => !band.current?.contains(e.relatedTarget as Node | null) && setFocusIn(false)}
+    >
       <div className="card">
         <div className="dlhead">
           <h2 className="dlh">
@@ -74,9 +118,9 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
               className="dlfold"
               type="button"
               aria-label={`${title}, ${count.said}`}
-              aria-expanded={!folded}
+              aria-expanded={!shut}
               aria-controls={listId}
-              onClick={() => setFolded(!folded)}
+              onClick={() => (scrollFolded ? setReopened(true) : setFolded(!folded))}
             >
               <span id={titleId} className="dlt">
                 {title}
@@ -86,10 +130,10 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
                   {count.shown}
                 </span>
               )}
-              <Icon name={folded ? 'chevron-down' : 'chevron-up'} />
+              <Icon name={shut ? 'chevron-down' : 'chevron-up'} />
             </button>
           </h2>
-          {!folded && more > 0 && (
+          {!shut && more > 0 && (
             <Button
               variant="quiet"
               className="dlmore"
@@ -104,7 +148,7 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
             </Button>
           )}
         </div>
-        {!folded && (
+        {!shut && (
           <div id={listId}>
             <NewTimeRow rows={before} today={today} />
             {shown.length > 0 && <ul className="dllist">{shown.map(draw)}</ul>}

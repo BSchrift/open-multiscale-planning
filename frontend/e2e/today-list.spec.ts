@@ -97,7 +97,7 @@ test('the List view is the day by time, with free time to fill; a tap grows a bl
   await now.click();
   const card = list(page).locator('.cev.raised');
   await expect(card).not.toHaveClass(/inlane/);
-  for (const name of ['Mark done now', 'Stop for now']) await expectTapTarget(card.getByRole('button', { name }));
+  for (const name of ['Mark done now', 'End now', 'Pause']) await expectTapTarget(card.getByRole('button', { name, exact: true }));
   // Another tap selects another, with Move and Details, and a second opens its popup.
   const passport = page.getByRole('button', { name: /^Renew passport, 3:30pm to 4pm/ });
   await passport.click();

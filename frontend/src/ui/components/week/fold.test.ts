@@ -18,11 +18,11 @@ describe("the week strip's fold on the phone's Today", () => {
 
   it('paints with transform and opacity only, so the calendar never moves faster than the finger', () => {
     const open = foldPaint(0);
-    expect(open).toMatchObject({ rowScale: 1, cardOpacity: 1, slimBgOpacity: 0, daysOpacity: 1, daysShift: 0, daysScale: 1, slimOpacity: 0, slimShift: 8, dotScale: 0.4, folded: false });
+    expect(open).toMatchObject({ rowScale: 1, cardOpacity: 1, slimBgOpacity: 0, daysOpacity: 1, daysShift: 0, daysScale: 1, slimOpacity: 0, slimShift: 8, folded: false });
     const shut = foldPaint(1);
     // 100pt to 56pt: at most 44pt of content shows while 72pt has scrolled under.
     expect(shut.rowScale).toBeCloseTo(0.56);
-    expect(shut).toMatchObject({ cardOpacity: 0, slimBgOpacity: 1, daysOpacity: 0, daysShift: -10, slimOpacity: 1, slimShift: 0, dotScale: 1, folded: true });
+    expect(shut).toMatchObject({ cardOpacity: 0, slimBgOpacity: 1, daysOpacity: 0, daysShift: -10, slimOpacity: 1, slimShift: 0, folded: true });
     expect(shut.daysScale).toBeCloseTo(0.8);
     expect(foldPaint(0.5).folded).toBe(true);
     expect(foldPaint(0.49).folded).toBe(false);

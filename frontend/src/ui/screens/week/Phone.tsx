@@ -23,7 +23,6 @@ import { DayPager } from '../../components/week/DayPager';
 import type { KeptTime } from '../../components/week/DayPager';
 import { DayStrip, PackedDay } from '../../components/week/DayStrip';
 import { StripFold } from '../../components/week/StripFold';
-import type { Dot } from '../../components/week/StripFold';
 import type { MenuEntry } from '../../components/Menu';
 import { Sheet } from '../../components/Sheet';
 import { opensPopup, popFor } from '../../components/blocks/BlockName';
@@ -486,10 +485,6 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
     const stripCtx = beside ? stripModel.ctx : ctx;
     const stripTitle = beside ? weekTitle(offset + diffDays(data.week, stripWeek) / 7) : props.title;
     const stripLabel = beside ? `${formatDate(stripWeek)} to ${formatDate(addDays(stripWeek, 6))}` : props.label;
-    const dots: Dot[] = [0, 1, 2, 3, 4, 5, 6].map((i) => {
-      const date = addDays(stripWeek, i);
-      return date === (near ?? selDay) ? 'on' : date < day0 ? 'past' : '';
-    });
     return (
       <div ref={root} className={`${host.className} week tdweek`} aria-busy={host.busy}>
         {host.head(w)}
@@ -499,12 +494,12 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
           week={
             <div className="sfwkrow">
               {/* While placing, only planning goes to another week: from this one to the week of its last day. */}
-              <Button variant="icon" icon="chevron-left" label="Previous week" type="button" disabled={!!placing && !(plan && offset > 0)} onClick={() => carryTo(-7)} />
+              <Button variant="chrome" icon="chevron-left" label="Previous week" type="button" disabled={!!placing && !(plan && offset > 0)} onClick={() => carryTo(-7)} />
               <div className="sfwktitle">
                 <span className="strong">{stripTitle}</span> <span className="quiet">{stripLabel}</span>
                 {props.planningAt && !beside && <div className="small quiet">{props.planningAt}</div>}
               </div>
-              <Button variant="icon" icon="chevron-right" label="Next week" type="button" disabled={!!placing && !(plan && addDays(data.week, 7) <= plan.last)} onClick={() => carryTo(7)} />
+              <Button variant="chrome" icon="chevron-right" label="Next week" type="button" disabled={!!placing && !(plan && addDays(data.week, 7) <= plan.last)} onClick={() => carryTo(7)} />
             </div>
           }
           days={
@@ -543,8 +538,6 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
             name: words.name,
             date: slimDate,
             label: `${words.name}, ${slimDate}. Show the week`,
-            dots,
-            slide: slid,
           }}
         />
         {!showDrag && host.band(selDay)}

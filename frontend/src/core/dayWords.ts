@@ -3,8 +3,8 @@
 
 import { betweenOf } from './dayList';
 import type { DayListRow } from './dayList';
-import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, formatWeekdayLong, isDay } from './dates';
-import type { LocalDate, Minutes, Task } from './types';
+import { addDays, formatDate, formatMinutes, formatTime, formatTimeOfDay, formatWeekday, formatWeekdayLong, instantMs, isDay } from './dates';
+import type { CalendarEvent, Instant, LocalDate, Minutes, Task } from './types';
 
 /** "For today", "For tomorrow", then "For Fri". */
 export function dayListTitle(day: LocalDate, today: LocalDate): string {
@@ -82,8 +82,10 @@ export function listCount(rows: readonly DayListRow[]): { shown: string; said: s
   const total = open.reduce((sum, r) => sum + (minutesOf(r) ?? 0), 0);
   const unknown = open.filter((r) => !minutesOf(r)).length;
   const tasks = `${open.length} task${open.length === 1 ? '' : 's'}`;
-  const shown = total ? `${open.length} · ${formatMinutes(total)}${unknown ? '+' : ''}` : `${open.length}`;
-  const said = [tasks, total ? minutesSaid(total) : '', unknown ? (unknown === open.length ? 'not estimated' : `${unknown} not estimated`) : ''].filter(Boolean).join(', ');
+  const notEstimated = unknown ? (unknown === open.length ? 'not estimated' : `${unknown} not estimated`) : '';
+  // Each part in words, so no sign stands for the rows with no estimate.
+  const shown = [`${open.length}`, total ? formatMinutes(total) : '', notEstimated].filter(Boolean).join(' · ');
+  const said = [tasks, total ? minutesSaid(total) : '', notEstimated].filter(Boolean).join(', ');
   return { shown, said };
 }
 
@@ -117,4 +119,52 @@ export function whenWords(
   }
   if (task.deadline === true) return { shown: `Due ${from.said === 'today' || from.said === 'tomorrow' ? from.said : from.shown}`, said: `due ${from.said}`, clock: false };
   return { ...from, clock: false };
+}
+
+/**
+ * The day's finishes and time worked, '2 done · 4h 30m worked', each part only when there is some, or null with neither.
+ * Done counts what Done's Done card lists; blocks answered Done or Partly add to the time worked.
+ */
+export function doneWorked(finished: number, workedMin: Minutes): { shown: string; said: string } | null {
+  if (!finished && !workedMin) return null;
+  const done = finished ? `${finished} done` : '';
+  return {
+    shown: [done, workedMin ? `${formatMinutes(workedMin)} worked` : ''].filter(Boolean).join(' · '),
+    said: [done, workedMin ? `${minutesSaid(workedMin)} worked` : ''].filter(Boolean).join(', '),
+  };
+}
+
+/** Calendar events as busy ranges in time order, those that touch or overlap joined; all-day events leave time free. */
+function busyRanges(events: readonly CalendarEvent[]): { start: number; end: number }[] {
+  const out: { start: number; end: number }[] = [];
+  const timed = events.filter((e) => !e.all_day).map((e) => ({ start: instantMs(e.start), end: instantMs(e.end) }));
+  for (const r of timed.sort((a, b) => a.start - b.start)) {
+    const last = out[out.length - 1];
+    if (last && r.start <= last.end) last.end = Math.max(last.end, r.end);
+    else out.push({ ...r });
+  }
+  return out;
+}
+
+const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`);
+
+/** 'Busy 12:30pm to 1:30pm and 4pm to 4:30pm': each busy range still to come, or null with none. */
+export function busyWords(events: readonly CalendarEvent[], now: number, zone: string): string | null {
+  const left = busyRanges(events).filter((r) => r.end > now);
+  if (!left.length) return null;
+  return `Busy ${listed(left.map((r) => `${formatTime(r.start, zone)} to ${formatTime(r.end, zone)}`))}`;
+}
+
+/**
+ * What the time from now holds, with nothing under way: busy until the end of the event on now, joined with any that
+ * touch it, or free until the next block or event, whichever comes first.
+ */
+export function freeOrBusy(events: readonly CalendarEvent[], nextBlock: Instant | null, now: number, zone: string): { busy: boolean; shown: string; until: number | null } {
+  const ranges = busyRanges(events);
+  const on = ranges.find((r) => r.start <= now && now < r.end);
+  if (on) return { busy: true, shown: `Busy until ${formatTime(on.end, zone)}`, until: on.end };
+  const ahead = [...ranges.filter((r) => r.start > now).map((r) => r.start), ...(nextBlock ? [instantMs(nextBlock)] : [])];
+  if (!ahead.length) return { busy: false, shown: 'Free for the rest of the day', until: null };
+  const until = Math.min(...ahead);
+  return { busy: false, shown: `Free until ${formatTime(until, zone)}`, until };
 }

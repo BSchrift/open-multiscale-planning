@@ -20,7 +20,6 @@ const REFOLD_PX = 8;
 /** How long the days take to open from the slim bar, before focus goes to them. */
 const OPENED_MS = 320;
 
-export type Dot = 'past' | 'on' | '';
 
 /**
  * How far the strip folded into its slim bar reaches down the page, from where it sticks under the page's top padding:
@@ -38,11 +37,8 @@ export function StripFold(props: {
   week: ReactNode;
   days: ReactNode;
   foot: ReactNode;
-  /**
-   * The slim bar: the day shown, its date, what it says to a screen reader, and a dot for each day of the week, which
-   * slide in from the side given as the week changes.
-   */
-  slim: { name: string; date: string; label: string; dots: readonly Dot[]; slide?: { week: string; from: 'next' | 'previous' | null } };
+  /** The slim bar: the day shown, its date and what it says to a screen reader. */
+  slim: { name: string; date: string; label: string };
 }) {
   const wk = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLElement>(null);
@@ -93,7 +89,6 @@ export function StripFold(props: {
       days.style.transform = `translateY(${f.daysShift.toFixed(2)}px) scale(${f.daysScale.toFixed(4)})`;
       slim.style.opacity = String(f.slimOpacity);
       slim.style.transform = `translateY(${f.slimShift.toFixed(2)}px)`;
-      for (const d of slim.querySelectorAll<HTMLElement>('.sfdot')) d.style.transform = `scale(${f.dotScale.toFixed(3)})`;
       // Screen readers and taps change over only as the fold crosses halfway.
       if (f.folded === lastHalf) return;
       lastHalf = f.folded;
@@ -231,11 +226,6 @@ export function StripFold(props: {
         <button type="button" className="sfslim" aria-expanded="false" aria-label={slim.label} tabIndex={-1} aria-hidden="true">
           <span>
             <span className="strong">{slim.name}</span> <span className="quiet">{slim.date}</span>
-          </span>
-          <span key={slim.slide?.week} className="sfdots" data-from={slim.slide?.from ?? undefined} aria-hidden="true">
-            {slim.dots.map((d, i) => (
-              <i key={i} className={`sfdot${d ? ` ${d}` : ''}`} />
-            ))}
           </span>
           <Icon name="chevron-down" size={16} />
         </button>

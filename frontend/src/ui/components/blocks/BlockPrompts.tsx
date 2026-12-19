@@ -6,11 +6,11 @@
 // One that opens while you're typing or in another dialog waits until you're done. The block's name opens its
 // popup, its task's or practice's, as it does anywhere a block is named.
 
-import { useEffect, useId, useLayoutEffect, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { halfOfPractice, isPaused, partlyLeft, spentLine, timeLeftMs, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
-import { formatMinutes, instantMs, localDate } from '../../../core/dates';
+import { formatMinutes, localDate } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
 import { useOverlay } from '../../app/nav';
@@ -20,6 +20,7 @@ import { EstimateSlider } from '../EstimateSlider';
 import { Sheet } from '../Sheet';
 import { useDialogFocus } from '../useDialogFocus';
 import { BlockName } from './BlockName';
+import { formatRange } from './describe';
 import { useBlockActions } from './useBlockActions';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
@@ -115,8 +116,10 @@ function Heading(props: { over: ReactNode; title: ReactNode }) {
 }
 
 /**
- * How much is left, for Partly. From Stop for now, on a block still going, it starts from the time spent when it was
- * pressed, offers Not done too, and either answer ends the block.
+ * How much is left, for Partly. From End now, on a block still going, it starts from the time spent when it was
+ * pressed, offers Not done too, and either answer ends the block; focus then goes to the page's Title, since End now
+ * went with the block (Today moves it on to the Done line when that takes the Now card's place). Asked for, so focus
+ * starts on the time left.
  */
 function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean }) {
   const { block, stop } = props;
@@ -126,12 +129,16 @@ function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean })
   const [left, setLeft] = useState<number | null>(null);
   const [pressed] = useState(() => clock.now());
   const value = left ?? (task ? partlyLeft(task, block, stop ? pressed : undefined) : null);
-  const answer = (said: BlockAnswer) => void (stop ? actions.stopForNow(block, said) : actions.answer(block, said)).then(props.onClose);
+  const answer = (said: BlockAnswer) =>
+    void (stop ? actions.stopForNow(block, said) : actions.answer(block, said)).then(() => {
+      props.onClose();
+      if (stop) requestAnimationFrame(() => titleOf(null)?.focus());
+    });
   return (
-    // Asked for: from Partly, Stop for now or a notification.
+    // Asked for: from Partly, End now or a notification.
     <PromptFrame label="How much is left?" asked onClose={props.onClose}>
       <Heading over={<BlockName block={block} className="rowname" />} title="How much is left?" />
-      <EstimateSlider label="Time left" value={value} noneLabel="Choose a time" onChange={setLeft} />
+      <EstimateSlider label="Time left" value={value} noneLabel="Choose a time" onChange={setLeft} autoFocus />
       <div className="row">
         <Button variant="primary" type="button" disabled={!value || actions.pending} onClick={() => answer({ result: 'partly', remaining_min: value })}>
           Save
@@ -268,15 +275,87 @@ export function EndPrompt(props: { block: BlockRow; onClose(): void; partly?: bo
   );
 }
 
-/** "Have you started?", a few minutes into a block that hasn't been started. */
-export function StartCheck(props: { block: BlockRow; next: BlockRow | undefined; onClose(): void }) {
+/** The page's Title, where focus goes once the control that had it has gone with its question. */
+export const titleOf = (from: Element | null | undefined): HTMLElement | null =>
+  (from?.closest('.pane') ?? document.querySelector('.pane:not([aria-hidden="true"])') ?? document).querySelector<HTMLElement>('h1[tabindex]');
+
+/**
+ * "Have you started?" asked on the block's own card, Today's Now card on desktop and the raised block on phone, in place
+ * of the card's buttons: a prompt, so no Cancel, a group named by its question. It arrives by itself, so it's said once
+ * and leaves focus where it was, unless it replaced the control that had focus, or was asked for from its notification,
+ * when focus moves to its heading. After an
+ * answer given from it, focus goes to the page's Title, since the question and its buttons have gone. `filled` is false
+ * on phone while the + shows, where every answer is secondary.
+ */
+export function StartQuestion(props: { block: BlockRow; next: BlockRow | undefined; filled: boolean; asked?: boolean; replaces: RefObject<HTMLElement | null>; onClose(): void }) {
+  const { block, next } = props;
+  const actions = useBlockActions();
+  const id = useId();
+  const head = useRef<HTMLHeadingElement>(null);
+  const group = useRef<HTMLDivElement>(null);
+  // Read as it first draws, while the buttons it replaces are still on the page.
+  const [took] = useState(() => {
+    if (props.asked) return true;
+    const active = document.activeElement;
+    return !!active && active !== document.body && !!props.replaces.current?.contains(active);
+  });
+  const [said, setSaid] = useState('');
+  useLayoutEffect(() => {
+    if (took) head.current?.focus();
+  }, [took]);
+  // Filled once the empty region is on the page, so screen readers hear it.
+  useEffect(() => {
+    if (!took) setSaid(block.title ? `Have you started ${block.title}?` : 'Have you started this block?');
+  }, [took, block.title]);
+  // Closed once the answer is saved, as the corner card is, so its buttons stay on the page, busy, until then.
+  const then = (done: Promise<unknown> | void) => {
+    const inside = !!group.current?.contains(document.activeElement);
+    const title = titleOf(group.current);
+    void Promise.resolve(done).then(() => {
+      props.onClose();
+      if (inside) title?.focus();
+    });
+  };
+  return (
+    <div ref={group} className="startq stack8" role="group" aria-labelledby={id}>
+      <h3 id={id} ref={head} tabIndex={-1}>
+        Have you started?
+      </h3>
+      <div className="row btnrow">
+        <Button variant={props.filled ? 'primary' : 'secondary'} type="button" disabled={actions.pending} onClick={() => then(actions.start(block))}>
+          Yes, started
+        </Button>
+        <Button type="button" onClick={() => then(actions.snooze(block))}>
+          Ask again in 10 minutes
+        </Button>
+      </div>
+      <div className="row">
+        {next && (
+          <Button variant="quiet" type="button" disabled={actions.pending} onClick={() => then(actions.swap(block, next))}>
+            Do next block instead
+          </Button>
+        )}
+        <Button variant="quiet" type="button" disabled={actions.pending} onClick={() => then(actions.skip(block))}>
+          Skip, choose a new time later
+        </Button>
+      </div>
+      {!took && (
+        <div className="sr" role="status">
+          {said}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** "Have you started?", a few minutes into a block that hasn't been started, in the corner of a page other than Today. */
+export function StartCheck(props: { block: BlockRow; next: BlockRow | undefined; asked?: boolean; onClose(): void }) {
   const { block, next } = props;
   const { clock } = useApp();
   const actions = useBlockActions();
-  const ago = Math.max(1, Math.round((clock.now() - instantMs(block.start)) / 60_000));
   return (
-    <PromptFrame label="Have you started?" said={block.title ? `Have you started ${block.title}?` : undefined} onClose={props.onClose}>
-      <Heading over={`Started ${ago} ${ago === 1 ? 'minute' : 'minutes'} ago`} title={block.title ? <>Have you started <BlockName block={block} />?</> : 'Have you started this block?'} />
+    <PromptFrame label="Have you started?" said={block.title ? `Have you started ${block.title}?` : undefined} asked={props.asked} onClose={props.onClose}>
+      <Heading over={`Now, ${formatRange(block.start, block.end, clock.zone())}`} title={block.title ? <>Have you started <BlockName block={block} />?</> : 'Have you started this block?'} />
       <div className="stack8">
         <div className="row">
           <Button variant="primary" type="button" disabled={actions.pending} onClick={() => void actions.start(block).then(props.onClose)}>

@@ -1,0 +1,1 @@
+Today's Now card now asks "Have you started?" in place of its own buttons.

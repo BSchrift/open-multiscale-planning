@@ -132,16 +132,17 @@ export function useBlockActions(say?: Say) {
         (w) => markDoneNow(w, block.id, clock),
         `Marked done${after(block)}. ${next ? `You're free until ${formatTime(next.start, clock.zone())}.` : 'Nothing else planned today.'}`,
         { name: 'Mark done now', words: `Marked done${after(block)}.`, subject: of(block) },
-        // The Mark done now button unmounts with its block, so focus would otherwise fall to the page.
-        { focusUndo: true },
+        // The Mark done now button unmounts with its block, so focus would otherwise fall to the page. On desktop, the
+        // day's last block done, Today's Done line takes the Now card's place and takes focus (screens/today/index.tsx).
+        { focusUndo: layout === 'phone' || !!next },
       ),
     /**
-     * Stop for now: the block ends now, as Mark done now ends it, answered Partly with the time left or Not done, so the
-     * task waits in To schedule. Undo puts the block and its answer back as they were.
+     * End now: the block ends now, as Mark done now ends it, answered Partly with the time left or Not done, so the task
+     * waits in To schedule. Undo puts the block and its answer back as they were. Its question puts focus where it goes
+     * next, the Done line or the page's Title, since End now goes with the block.
      */
     stopForNow: (block: BlockRow, answer: BlockAnswer) =>
-      // Its question closes and the Stop for now button goes with the block, so focus would otherwise fall to the page.
-      withUndo((w) => endNow(w, block.id, answer, clock), `Stopped${after(block)}. ${QUEUED}`, { name: 'Stop for now', words: `Stopped${after(block)}.`, subject: of(block) }, { focusUndo: true }),
+      withUndo((w) => endNow(w, block.id, answer, clock), `Ended${after(block)}. ${QUEUED}`, { name: 'End now', words: `Ended${after(block)}.`, subject: of(block) }),
     /**
      * Pause and Resume each say so, with Undo, and each toast takes the place of the other's, so the one showing always
      * matches the ring. Pause's Undo takes the pause away with the end where it was; Resume's puts the pause back, with

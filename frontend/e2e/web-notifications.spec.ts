@@ -112,5 +112,7 @@ test('the start and check-in come from the tab too, and clicking the check-in op
   await expect.poll(async () => (await shown(page)).at(-1)).toEqual({ title: 'Have you started?', body: 'Write chapter one', tag: 'reminder:b1:check_in' });
 
   await page.evaluate(() => (window as unknown as { shown: Notification[] }).shown.at(-1)!.onclick?.(new Event('click')));
-  await expect(page.getByRole('dialog', { name: 'Have you started?' })).toBeVisible();
+  // Asked for: on desktop on the Now card with focus on its question, on phone in a sheet of its own.
+  if (info.project.name === 'phone') await expect(page.getByRole('dialog', { name: 'Have you started?' })).toBeVisible();
+  else await expect(page.getByRole('region', { name: 'Current block' }).getByRole('heading', { name: 'Have you started?' })).toBeFocused();
 });

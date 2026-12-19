@@ -1,0 +1,1 @@
+Pause and Resume are now buttons on the block in progress, and Stop for now is now End now.

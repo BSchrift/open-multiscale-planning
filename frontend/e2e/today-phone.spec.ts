@@ -70,8 +70,7 @@ test('the block in progress stays within its own times and right of the hour lab
   expect(raised.y).toBeLessThan(lane.y);
   expect(raised.y + raised.height).toBeGreaterThan(lane.y + lane.height);
   expect(raised.x).toBeLessThan(gutter.x);
-  for (const name of ['Mark done now', 'Stop for now']) await expectTapTarget(card(page).getByRole('button', { name }));
-  await expectTapTarget(card(page).getByRole('button', { name: /^Pause, / }));
+  for (const name of ['Mark done now', 'End now', 'Pause']) await expectTapTarget(card(page).getByRole('button', { name, exact: true }));
 });
 
 test('a tap selects a block, which grows as the one before settles back; a second tap opens it, and empty time hands the selection back', async ({ page }) => {

@@ -78,8 +78,8 @@ test('from Today’s line to Done, where a block not marked yet is marked finish
   const phone = info.project.name === 'phone';
   const errors = await open(page);
 
-  const line = page.getByRole('button', { name: 'Done today: 4 done, 4h 30m worked' });
-  await expect(line).toHaveText('Done today · 4 · 4h 30m');
+  const line = page.getByRole('button', { name: 'Done today: 4 done, 4 hours 30 minutes worked' });
+  await expect(line).toHaveText('Done today 4 done · 4h 30m worked');
   if (phone) await expectTapTarget(line);
   await line.click();
 
@@ -165,7 +165,7 @@ test('Week’s day headings, or on phone the days gone by on Today, open Done on
 test('Add something you did writes a finished one off to the day shown, with the time it took, from the keyboard, with Undo', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page);
-  await page.getByRole('button', { name: 'Done today: 4 done, 4h 30m worked' }).click();
+  await page.getByRole('button', { name: 'Done today: 4 done, 4 hours 30 minutes worked' }).click();
   const add = done(page).getByRole('button', { name: 'Add something you did' });
   const field = done(page).getByRole('textbox', { name: 'What you did' });
   const finished = group(page, 'Done').getByRole('listitem');

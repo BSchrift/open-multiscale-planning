@@ -1,24 +1,29 @@
 // The selected block on the phone's day, raised out of its lane as a card over both lane edges: what it can do now, one
-// tap each. The block in progress shows its time left, the ring (a tap pauses) and Mark done now and Stop for now; one
-// that ended unanswered asks how it went; the next shows Start early; any other offers Move. Details opens the one
-// popup every block opens. The card's text repeats its block's name, which screen readers have already heard from the
-// block just before it, so only its buttons are read.
+// tap each. The block in progress shows its time left, the ring of time worked, and Mark done now, End now and Pause; one
+// not started asks "Have you started?" in place of its buttons once its check-in is due; one that ended unanswered asks
+// how it went; the next shows Start early; any other offers Move, its answer first on its meta line. Details opens the
+// one popup every block opens. The card's text repeats its block's name, which screen readers have already heard from
+// the block just before it, so only its buttons are read. While the + shows, every button on the card is secondary.
+// While raised, the block in its lane is drawn under it unseen, and the card carries the kind's edge itself.
 // Only a tap grows a block into the card. One Today selects by itself keeps to its own times and lane, with one line:
 // the block in progress its time left, the next block Start early, and one that ended How did it go?, which grows it.
 // It grows from the lane, its contents fading in, and the one selected before settles back into its lane: 200ms on the
 // app's curve. With reduced motion it changes at once.
 
 import { useLayoutEffect, useRef } from 'react';
+import type { RefObject } from 'react';
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { isPaused, timeLeftMs } from '../../../core/blocks';
 import { formatMinutes, formatTime, instantMs, localDate } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { requestPrompt, STILL_GOING_MIN } from '../../app/reminders';
 import { useApp, useNow } from '../../app/store';
+import { StartQuestion } from '../../components/blocks/BlockPrompts';
 import { formatRange, KIND_WORD } from '../../components/blocks/describe';
 import type { BlockKind } from '../../components/blocks/describe';
 import { answerFor, WORDS } from '../../components/blocks/MissedSheet';
 import { useBlockActions } from '../../components/blocks/useBlockActions';
+import { AnswerBadge } from '../../components/ds/AnswerBadge';
 import { BlockMarks } from '../../components/ds/Block';
 import type { BlockLook, BlockState } from '../../components/ds/Block';
 import { Button } from '../../components/ds/Button';
@@ -27,6 +32,7 @@ import type { useBlockCommands } from '../../components/blocks/useBlockCommands'
 import { MiniRing, SpentRing } from './NowCard';
 import { usePlanningNow } from './PlanningNow';
 import type { Raise } from './selection';
+import type { StartAsk } from './usePrompts';
 
 /** "50 min", "1h 30m": the mock's words for a time left or to go. */
 export const minutesWords = (n: number) => (n < 60 ? `${n} min` : formatMinutes(n));
@@ -76,6 +82,8 @@ export interface RaisedProps {
   /** In its lane, too short for a button on its line, which is then a chip. */
   short?: boolean;
   onSelect?(): void;
+  /** "Have you started?", due on this block. */
+  ask?: StartAsk | null | undefined;
 }
 
 export function Raised(props: RaisedProps) {
@@ -108,7 +116,7 @@ export function Raised(props: RaisedProps) {
   };
   return (
     <div ref={ref} className={`cev raised r-${raise} ${props.cls}${props.inLane ? ' inlane' : ''}${props.away ? ' away' : ''}`} style={props.style} data-raised={block.id} onClick={open} onPointerDown={props.onHold}>
-      <div className="rcin">{props.inLane ? <InLane {...props} /> : <CardBody {...props} />}</div>
+      <div className="rcin">{props.inLane ? <InLane {...props} /> : <CardBody {...props} card={ref} />}</div>
     </div>
   );
 }
@@ -129,7 +137,10 @@ export function Settling(props: { id: string; cls: string; style: CSSProperties;
 }
 
 /** What the card holds, on the calendar or in the list (DayTimeline's List view). */
-export type CardProps = Pick<RaisedProps, 'block' | 'raise' | 'kind' | 'look' | 'actions' | 'next' | 'onMove' | 'onDetails' | 'short' | 'onSelect'>;
+export type CardProps = Pick<RaisedProps, 'block' | 'raise' | 'kind' | 'look' | 'actions' | 'next' | 'onMove' | 'onDetails' | 'short' | 'onSelect' | 'ask'> & {
+  /** The card, whose buttons "Have you started?" replaces. */
+  card?: RefObject<HTMLElement | null>;
+};
 
 export function CardBody(props: CardProps) {
   const { block, raise, actions } = props;
@@ -163,7 +174,7 @@ export function CardBody(props: CardProps) {
           How did it go?
         </div>
         <div className="rcans">
-          <Button variant="primary" type="button" disabled={asked.pending} onClick={() => answer('done')}>
+          <Button type="button" disabled={asked.pending} onClick={() => answer('done')}>
             <Icon name="done" size={16} />
             {words.done}
           </Button>
@@ -190,7 +201,7 @@ export function CardBody(props: CardProps) {
         </div>
         {title}
         <div className="rcacts">
-          <Button variant="primary" type="button" className="grow" disabled={actions.pending} onClick={() => void actions.startEarly(block)}>
+          <Button type="button" className="grow" disabled={actions.pending} onClick={() => void actions.startEarly(block)}>
             Start early
           </Button>
           {details}
@@ -198,9 +209,17 @@ export function CardBody(props: CardProps) {
       </>
     );
   }
+  const answered = block.result ? WORDS[block.practice_id ? 'practice' : 'task'][block.result] : null;
   return (
     <>
       <div className="rcmeta" aria-hidden="true">
+        {/* Its answer first, as its block in the lane shows it, since the card covers that block. */}
+        {answered && block.result && (
+          <>
+            <AnswerBadge answer={block.result === 'not' ? 'notdone' : block.result} />
+            {answered} ·{' '}
+          </>
+        )}
         {range}, {KIND_WORD[props.kind]}
       </div>
       {title}
@@ -259,7 +278,7 @@ export function InLane(props: CardProps) {
     return (
       <div className="rcline">
         {title}
-        <button className={`${mini} go`} type="button" disabled={actions.pending} onClick={() => void actions.startEarly(block)}>
+        <button className={mini} type="button" disabled={actions.pending} onClick={() => void actions.startEarly(block)}>
           Start early
         </button>
       </div>
@@ -271,6 +290,16 @@ export function InLane(props: CardProps) {
         {title}
         <button className={mini} type="button" onClick={props.onSelect}>
           How did it go?
+        </button>
+      </div>
+    );
+  }
+  if (props.ask?.block.id === block.id && !block.started_at) {
+    return (
+      <div className="rcline">
+        {title}
+        <button className={mini} type="button" onClick={props.onSelect}>
+          Have you started?
         </button>
       </div>
     );
@@ -302,6 +331,8 @@ function NowBody(props: Parts) {
   const paused = isPaused(block);
   const left = Math.max(0, Math.ceil(timeLeftMs(block, now) / 60_000));
   const toggle = () => void (paused ? actions.resume(block) : actions.pause(block));
+  const asking = !started && props.ask?.block.id === block.id ? props.ask : null;
+  const buttons = useRef<HTMLDivElement>(null);
   return (
     <>
       <div className="rcnow">
@@ -317,37 +348,42 @@ function NowBody(props: Parts) {
             </div>
           )}
         </div>
-        {started && <SpentRing block={block} now={now} phone onToggle={toggle} />}
+        {started && <SpentRing block={block} now={now} />}
       </div>
-      <div className="rcacts">
-        {started ? (
-          <>
-            <Button type="button" className="grow" disabled={actions.pending} onClick={() => void actions.markDoneNow(block, next)}>
-              Mark done now
-            </Button>
-            {block.task_id ? (
-              <Button type="button" className="grow" disabled={actions.pending} onClick={() => requestPrompt(block.id, true)}>
-                Stop for now
+      {asking ? (
+        <StartQuestion key={String(asking.asked)} block={block} next={asking.next} filled={false} asked={asking.asked} replaces={props.card ?? buttons} onClose={asking.close} />
+      ) : (
+        <div ref={buttons} className="rcacts">
+          {started ? (
+            <>
+              <Button type="button" className="grow" disabled={actions.pending} onClick={() => void actions.markDoneNow(block, next)}>
+                Mark done now
               </Button>
-            ) : (
-              props.details
-            )}
-          </>
-        ) : (
-          <>
-            <Button variant="primary" type="button" className="grow" disabled={actions.pending} onClick={() => void actions.start(block)}>
-              Start
-            </Button>
-            {next ? (
-              <Button type="button" className="grow" disabled={actions.pending} onClick={() => void actions.swap(block, next)}>
-                Do next block instead
+              {block.task_id && (
+                <Button type="button" className="grow" disabled={actions.pending} onClick={() => requestPrompt(block.id, true)}>
+                  End now
+                </Button>
+              )}
+              <Button type="button" className="grow" onClick={toggle}>
+                {paused ? 'Resume' : 'Pause'}
               </Button>
-            ) : (
-              props.details
-            )}
-          </>
-        )}
-      </div>
+            </>
+          ) : (
+            <>
+              <Button type="button" className="grow" disabled={actions.pending} onClick={() => void actions.start(block)}>
+                Start
+              </Button>
+              {next ? (
+                <Button type="button" className="grow" disabled={actions.pending} onClick={() => void actions.swap(block, next)}>
+                  Do next block instead
+                </Button>
+              ) : (
+                props.details
+              )}
+            </>
+          )}
+        </div>
+      )}
     </>
   );
 }

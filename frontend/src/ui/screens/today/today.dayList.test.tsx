@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getRecord, outcomeId, setWeekPick } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { listRecords } from '../../../core/records';
-import { holdDown } from '../../app/testing';
-import { DAY, at, block, dayPx, dialog, open, task } from './today-testing';
+import { holdDown, renderApp } from '../../app/testing';
+import { DAY, ZONE, at, block, dayPx, dialog, open, planned, task } from './today-testing';
 
 afterEach(cleanup);
 
@@ -37,7 +37,7 @@ describe("Today's list on phone", () => {
     const fold = within(list).getByRole('button', { name: /^For today/ });
     expect(fold).toHaveAttribute('aria-expanded', 'true');
     expect(fold).toHaveAccessibleName('For today, 5 tasks, 1 hour 15 minutes, 1 not estimated');
-    expect(within(list).getByText('5 · 1h 15m+')).toBeVisible();
+    expect(within(list).getByText('5 · 1h 15m · 1 not estimated')).toBeVisible();
     expect(within(list).getByRole('button', { name: 'Book a haircut, Inbox' })).toBeVisible();
     expect(within(list).getByRole('button', { name: 'Pay the electricity bill, One off, 15 minutes' })).toBeVisible();
     // The day's tasks are here, not as chips above the day.
@@ -50,6 +50,49 @@ describe("Today's list on phone", () => {
     expect(within(list).queryByRole('button', { name: /more$/ })).toBeNull();
   });
 
+  it('folds to its heading line once the day is scrolled by hand, never with focus inside, and its heading opens it again', async () => {
+    await renderApp({
+      now: at('14:00'),
+      zone: ZONE,
+      layout: 'phone',
+      seed: async (w) => {
+        await planned(w);
+        await day(w);
+      },
+    });
+    const list = await band();
+    const pane = list.closest<HTMLElement>('.pane')!;
+    const fold = within(list).getByRole('button', { name: /^For today/ });
+    const scroll = (top: number) => {
+      pane.scrollTop = top;
+      fireEvent.scroll(pane);
+    };
+    // Today landing the day at its hour folds nothing: no touch, wheel or key came first.
+    scroll(300);
+    expect(fold).toHaveAttribute('aria-expanded', 'true');
+    // The heading line keeps its count and chevron.
+    expect(fold).toHaveTextContent('For today5 · 1h 15m · 1 not estimated');
+    fireEvent.touchStart(pane);
+    scroll(400);
+    await waitFor(() => expect(fold).toHaveAttribute('aria-expanded', 'false'));
+    expect(fold).toHaveAccessibleName('For today, 5 tasks, 1 hour 15 minutes, 1 not estimated');
+    await userEvent.click(fold);
+    expect(fold).toHaveAttribute('aria-expanded', 'true');
+    expect(names(list)).toEqual(['Pay the electricity bill done', 'Email Sam the figures done', 'Book a haircut done']);
+    // Opened by hand, it stays open as the day scrolls on, until the page is back at its top.
+    fireEvent.touchStart(pane);
+    scroll(500);
+    expect(fold).toHaveAttribute('aria-expanded', 'true');
+    scroll(0);
+    // With focus inside, a scroll leaves it open.
+    within(list).getByRole('checkbox', { name: 'Pay the electricity bill done' }).focus();
+    fireEvent.touchStart(pane);
+    scroll(400);
+    expect(fold).toHaveAttribute('aria-expanded', 'true');
+    // Kept as it was on this device: the fold by scrolling isn't.
+    expect(localStorage.getItem('multiscale.today.listFolded')).not.toBe('true');
+  });
+
   it('ticks a row done with Undo: it fades into "1 done", focus goes to the next circle, and Undo puts it back', async () => {
     const t = await open(day, { layout: 'phone' });
     const list = await band();
@@ -59,7 +102,7 @@ describe("Today's list on phone", () => {
     act(() => fade(list));
     await waitFor(() => expect(names(list)).toEqual(['Email Sam the figures done', 'Book a haircut done', 'Buy stamps done']));
     expect(within(list).getByRole('checkbox', { name: 'Email Sam the figures done' })).toHaveFocus();
-    expect(within(list).getByText('4 · 1h+')).toBeVisible();
+    expect(within(list).getByText('4 · 1h · 1 not estimated')).toBeVisible();
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'a1'))?.done_at).toBeNull());
@@ -109,7 +152,7 @@ describe("Today's list on phone", () => {
     await userEvent.click(within(list).getByRole('button', { name: /^For today/ }));
     expect(within(list).getByRole('button', { name: /^For today/ })).toHaveAttribute('aria-expanded', 'false');
     expect(within(list).queryAllByRole('checkbox')).toEqual([]);
-    expect(within(list).getByText('5 · 1h 15m+')).toBeVisible();
+    expect(within(list).getByText('5 · 1h 15m · 1 not estimated')).toBeVisible();
     cleanup();
     await open(day, { layout: 'phone' });
     expect(within(await band()).getByRole('button', { name: /^For today/ })).toHaveAttribute('aria-expanded', 'false');
@@ -165,7 +208,7 @@ describe('what is left from before this week', () => {
   it.each(['phone', 'desktop'] as const)('is one row that opens planning at Pick tasks, counted in the heading, on %s', async (layout) => {
     const t = await open(left, { layout });
     const list = await band();
-    expect(within(list).getByText('2 · 20m+')).toBeVisible();
+    expect(within(list).getByText('2 · 20m · 1 not estimated')).toBeVisible();
     expect(within(list).queryAllByRole('checkbox')).toEqual([]);
     await userEvent.click(within(list).getByRole('button', { name: '2 need a new time. Open Needs a new time in planning' }));
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: DAY, step: 'pick' } });
@@ -181,7 +224,7 @@ describe('what is left from before this week', () => {
     );
     const list = await band();
     expect(names(list)).toEqual(['Pay the electricity bill done', 'Email Sam the figures done']);
-    expect(within(list).getByText('7 · 1h 35m+')).toBeVisible();
+    expect(within(list).getByText('7 · 1h 35m · 2 not estimated')).toBeVisible();
     expect(within(list).getByRole('button', { name: '3 more' })).toBeVisible();
   });
 });
@@ -192,7 +235,7 @@ describe("Today's list on desktop", () => {
     const list = await band();
     expect(names(list)).toEqual(['Pay the electricity bill done', 'Email Sam the figures done', 'Book a haircut done', 'Buy stamps done', 'Renew the passport done']);
     expect(within(list).getByRole('heading', { name: 'For today' })).toBeVisible();
-    expect(within(list).getByText('5 · 1h 15m+')).toBeVisible();
+    expect(within(list).getByText('5 · 1h 15m · 1 not estimated')).toBeVisible();
     expect(within(list).queryByRole('button', { name: /more$/ })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'One offs today' })).toBeNull();
 

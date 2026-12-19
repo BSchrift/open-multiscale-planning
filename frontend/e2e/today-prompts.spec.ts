@@ -1,5 +1,5 @@
 // The Now card's other answers and the questions a block asks as it happens: Do next block instead, Start early, Mark
-// done now with nothing after, Stop for now, Start now on another block, "Have you started?" and the end-of-block
+// done now with nothing after, End now, Start now on another block, "Have you started?" and the end-of-block
 // prompt's Not done, Answer later and Still going. today.spec.ts has Start, the ring, Mark done now with a block after,
 // and Partly. On phone the Now card is the block raised on the day, and a block that ended asks on itself there.
 
@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded } from './seed';
 import type { Seed } from './seed';
-import { askOnBlock, nowCard, openBlock, showNow, waitingSheet } from './today';
+import { askOnBlock, nowCard, openBlock, showNow, startCheck, waitingSheet } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -118,26 +118,29 @@ test('Mark done now with nothing after says the time spent and that nothing else
   expect(errors).toEqual([]);
 });
 
-test('Stop for now asks how much is left, ends the block with that, and Undo brings the block back as it was', async ({ page }, info) => {
+test('End now asks how much is left, ends the block with that, and Undo brings the block back as it was', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, project, report, block('b1', 't1', '13:38', '14:38', { started_at: at('13:38') })]);
   const now = await showNow(page, phone);
   const left = () => (phone ? expect(now.getByText('38 min left')).toBeVisible() : expect(now.getByRole('timer')).toHaveText('38:00'));
   await left();
-  const stop = now.getByRole('button', { name: 'Stop for now' });
+  const stop = now.getByRole('button', { name: 'End now' });
   if (phone) for (const button of [stop, now.getByRole('button', { name: 'Mark done now' })]) await expectTapTarget(button);
   // Reached from the keyboard, as the rest of the card is.
   await stop.focus();
   await page.keyboard.press('Enter');
 
-  // 3h estimated, 22m spent.
+  // 3h estimated, 22m spent. Asked for, so focus starts on the time left.
   const prompt = page.getByRole('dialog', { name: 'How much is left?' });
-  await expect(prompt.getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h 38m');
+  const slider = prompt.getByRole('slider', { name: 'Time left' });
+  await expect(slider).toHaveAttribute('aria-valuetext', '2h 38m');
+  await expect(slider).toBeFocused();
   const save = prompt.getByRole('button', { name: 'Save' });
   if (phone) for (const button of [save, prompt.getByRole('button', { name: 'Not done' })]) await expectTapTarget(button);
   await save.click();
-  await expect(page.getByText('Stopped after 22m. Added to To schedule.')).toBeVisible();
-  if (!phone) await expect(now.getByText('Nothing else planned today.')).toBeVisible();
+  await expect(page.getByText('Ended after 22m. Added to To schedule.')).toBeVisible();
+  // Nothing else today, so on desktop the Done line takes the Now card's place, and focus.
+  if (!phone) await expect(page.locator('.doneline')).toBeFocused();
   await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Partly, Write the report, 1:38pm to 2:38pm, Project\./ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -196,9 +199,12 @@ test('Start now on another block stops the one counting, Undo puts both back, an
 test('a block not started a few minutes in asks whether it has; Do next block instead swaps it with the next one', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, report, fence, block('b1', 't1', '13:50', '15:00'), block('b2', 't2', '16:00', '17:00')]);
-  const check = page.getByRole('dialog', { name: 'Have you started?' });
-  await expect(check.getByText('Started 10 minutes ago')).toBeVisible();
-  await expect(check.getByText('Have you started Write the report?')).toBeVisible();
+  // Asked on the block's own card, in place of its buttons.
+  const check = await startCheck(page, phone);
+  const card = nowCard(page, phone);
+  await expect(times(card, phone, '1:50pm to 3pm')).toBeVisible();
+  await named(card, phone, 'Write the report');
+  await expect(page.getByRole('dialog', { name: 'Have you started?' })).toHaveCount(0);
   if (phone) {
     for (const name of ['Yes, started', 'Ask again in 10 minutes', 'Do next block instead', 'Skip, choose a new time later']) await expectTapTarget(check.getByRole('button', { name }));
   }
@@ -220,9 +226,11 @@ test("on desktop, the corner card never keeps a page's rows out of reach: scroll
   test.skip(info.project.name !== 'desktop', 'The corner card is desktop’s; phone asks in a sheet or on the block.');
   const inbox = Array.from({ length: 14 }, (_, i): Seed => ({ type: 'task', id: `i${i}`, fields: { kind: 'inbox', title: `Inbox item ${i + 1}`, order: i } }));
   await open(page, [planned, report, fence, block('b1', 't1', '13:50', '15:00'), ...inbox]);
+  // Today asks on its Now card; other pages in the corner card.
+  await startCheck(page, false);
   const check = page.getByRole('dialog', { name: 'Have you started?' });
-  await expect(check).toBeVisible();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
+  await expect(check).toBeVisible();
   const row = page.locator('.inboxrow').last();
   await expect(row).toContainText('Inbox item 14');
   await page.evaluate(() => {
@@ -237,6 +245,10 @@ test("on desktop, the corner card never keeps a page's rows out of reach: scroll
 test('a corner prompt that opens by itself leaves focus where it was, lets Tab reach the page and back out, and is announced', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The corner prompt is the desktop layout; the phone asks in a sheet.');
   const errors = await open(page, [planned, report, fence, block('b1', 't1', '13:50', '15:00'), block('b2', 't2', '16:00', '17:00')]);
+  // Today asks on its Now card, so this is the corner card on another page, from the top of that page.
+  await startCheck(page, false);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   const check = page.getByRole('dialog', { name: 'Have you started?' });
   await expect(check.getByText('Have you started Write the report?')).toBeVisible();
   // Said once, politely, rather than by taking focus.
@@ -269,7 +281,7 @@ test('a corner prompt that opens by itself leaves focus where it was, lets Tab r
 test('Skip, choose a new time later takes the block off the calendar into To schedule, and Undo puts it back', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, project, report, fence, block('b1', 't1', '13:50', '15:00'), block('b2', 't2', '16:00', '17:00')]);
-  const check = page.getByRole('dialog', { name: 'Have you started?' });
+  const check = await startCheck(page, phone);
   await check.getByRole('button', { name: 'Skip, choose a new time later' }).click();
   await expect(check).toHaveCount(0);
   await expect(page.getByText(`Removed Write the report from the calendar. It's in ${phone ? 'To schedule' : 'To schedule on Week'}.`)).toBeVisible();

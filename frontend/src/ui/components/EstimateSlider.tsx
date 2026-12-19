@@ -36,6 +36,8 @@ export function EstimateSlider(props: {
   kind?: 'estimate' | 'aim';
   /** The longest time that can be typed, 99h 55m unless given. */
   max?: Minutes;
+  /** Takes focus as it opens, for a question's step that asks only this. */
+  autoFocus?: boolean;
 }) {
   const id = useId();
   const value = props.value ?? 0;
@@ -166,6 +168,7 @@ export function EstimateSlider(props: {
         ref={input}
         id={id}
         type="range"
+        autoFocus={props.autoFocus}
         min={0}
         max={EST_STEPS.length - 1}
         step={1}

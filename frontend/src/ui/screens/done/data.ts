@@ -1,7 +1,7 @@
 // What Done reads, and Today's line, Week's day headings and More with it, all from core/done.ts.
 
 import type { Clock } from '../../../core/clock';
-import { formatMinutes, today, weekDates } from '../../../core/dates';
+import { today, weekDates } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { doneOn, loadDone } from '../../../core/done';
 import type { DoneDay } from '../../../core/done';
@@ -26,9 +26,3 @@ export async function loadDoneWeek(sql: Sql, clock: Clock, week: LocalDate): Pro
   return Object.fromEntries(days.map((d) => [d, doneOn(d, records, clock).total.finished]));
 }
 
-/** Today's line after the first finish, '· 4 · 4h 30m', or null before it. */
-export function todayLine(day: DoneDay): string | null {
-  const { finished, worked_min } = day.total;
-  if (!finished) return null;
-  return worked_min ? `· ${finished} · ${formatMinutes(worked_min)}` : `· ${finished}`;
-}

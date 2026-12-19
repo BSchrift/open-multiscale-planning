@@ -1,4 +1,4 @@
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { extendBlock, markDoneNow, moveBlock, removeBlock, startBlock, swapBlocks } from '../../core/blocks';
 import { fixedClock } from '../../core/clock';
@@ -434,6 +434,17 @@ describe('reminders', () => {
     await respond(t, REMINDER_ACTION.partly);
     const prompt = await screen.findByRole('dialog', { name: 'How much is left?' });
     expect(within(prompt).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '1h');
+  });
+
+  it("a tap on the check-in opens Today on its question, asked, with focus on it", async () => {
+    const t = await open({ initial: { area: 'week', params: {} } });
+    t.clock.set(at(15, 5));
+    await respond(t, null, 'check_in');
+    const now = await screen.findByRole('region', { name: 'Current block' });
+    await waitFor(() => expect(within(now).getByRole('heading', { name: 'Have you started?' })).toHaveFocus());
+    fireEvent.click(within(now).getByRole('button', { name: 'Yes, started' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.started_at).toBe(at(15, 5)));
+    await waitFor(() => expect(within(now).queryByRole('heading', { name: 'Have you started?' })).toBeNull());
   });
 
   it("Do next block instead trades this block's work with the next block's, and each keeps its time", async () => {

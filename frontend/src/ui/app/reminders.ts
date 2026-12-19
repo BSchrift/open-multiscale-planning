@@ -104,6 +104,8 @@ function changedSince(reminderId: string, block: Pick<TimeBlock, 'start' | 'end'
 }
 
 const isHeadsUp = (reminderId: string) => ['before_start', 'before_end'].includes(reminderId.split(' ')[1] ?? '');
+/** "Have you started?", by the app's id, `<id> check_in …`, or the web's, `reminder:<block>:check_in`. */
+const isCheckIn = (reminderId: string) => /\bcheck_in\b/.test(reminderId);
 
 const STALE = 'stale';
 /** Mark done from a notification: what the toast says, and what its Undo puts back. */
@@ -112,7 +114,8 @@ type Finished = { finished: string; task: string; done: Recorded };
 const SYNC_WAIT_MS = 2000;
 
 // A notification's Partly needs the app to ask for the time left, so it asks Today to open that block's prompt. The Now
-// card's Stop for now asks the same with `stop`, whose answer also ends the block then.
+// card's End now asks the same with `stop`, whose answer also ends the block then. A tap on the check-in asks for its
+// question, "Have you started?".
 type PromptRequest = { blockId: string; stop: boolean };
 let promptRequest: PromptRequest | null = null;
 const requestListeners = new Set<() => void>();
@@ -122,7 +125,7 @@ export function requestPrompt(blockId: string | null, stop = false): void {
   for (const notify of requestListeners) notify();
 }
 
-/** The block a notification or Stop for now asked to answer in the app, if any. Clear it with requestPrompt(null). */
+/** The block a notification or End now asked to answer in the app, if any. Clear it with requestPrompt(null). */
 export function usePromptRequest(): PromptRequest | null {
   return useSyncExternalStore(
     (notify) => {
@@ -298,7 +301,8 @@ export function useReminders(): void {
     // Done from a notification delivered before it was taken off opens the app to ask, rather than finishing the task.
     if (response.action_id === null || response.action_id === REMINDER_ACTION.partly || response.action_id === REMINDER_ACTION.done) {
       nav.go('today');
-      if (response.action_id === REMINDER_ACTION.partly) requestPrompt(response.block_id);
+      // Tapped, the check-in is asked for: Today asks it with focus on it, as a sheet on phone.
+      if (response.action_id === REMINDER_ACTION.partly || (response.action_id === null && isCheckIn(response.reminder_id))) requestPrompt(response.block_id);
       if (isHeadsUp(response.reminder_id)) requestShowBlock(response.block_id);
       return;
     }

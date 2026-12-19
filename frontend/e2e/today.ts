@@ -164,6 +164,21 @@ export async function askOnBlock(page: Page, name: RegExp): Promise<Locator> {
 }
 
 /**
+ * "Have you started?", asked on the block's own card in place of its buttons: desktop's Now card, or on phone the block
+ * in progress, raised on the day, whose "Have you started?" a tap grows into the question.
+ */
+export async function startCheck(page: Page, phone: boolean): Promise<Locator> {
+  const question = page.getByRole('group', { name: 'Have you started?' });
+  if (phone) {
+    const ask = nowCard(page, true).getByRole('button', { name: 'Have you started?' });
+    await expect(ask.or(question)).toBeVisible();
+    if ((await ask.count()) > 0) await ask.click();
+  }
+  await expect(question).toBeVisible();
+  return question;
+}
+
+/**
  * Puts off the question a block that ended unanswered asks: desktop's prompt has Answer later. On phone the block asks
  * on itself, raised on the day, so there's nothing to put off, only Today to wait for.
  */

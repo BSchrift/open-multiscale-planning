@@ -845,8 +845,13 @@ test('phone: the Capture sheet drags down from its top to close as a tap outside
   expect(Math.round((await sheet.boundingBox())!.y)).toBe(Math.round(rest));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-  // Far enough down, it slides the rest of the way out and closes as a tap outside does: nothing is saved, focus goes
-  // back to the button that opened it, and Capture opens empty again.
+  // Far enough down with something typed, it stays and says the changes aren't saved, above Cancel and Save; emptied,
+  // it slides the rest of the way out and closes as a tap outside does: nothing is saved, focus goes back to the button
+  // that opened it, and Capture opens empty again.
+  await fingerOnGrabber(page, [100, 240], { down: true, up: true });
+  await expect(sheet.getByRole('alert')).toHaveText("Your changes aren't saved.");
+  await expect(field).toHaveValue('Return the books');
+  await field.fill('');
   expect(await fingerOnGrabber(page, [100, 240], { down: true, up: true })).toBe(1);
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Capture a task' })).toBeFocused();

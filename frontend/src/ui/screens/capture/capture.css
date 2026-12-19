@@ -410,3 +410,13 @@
   display: flex;
   align-items: center;
 }
+
+/* The changes aren't saved: its own line at the top of the foot, above Cancel and Save. */
+.capunsaved {
+  flex: 1 0 100%;
+  margin: 0;
+}
+
+[data-layout='desktop'] .capfoot:has(> .capunsaved) {
+  flex-wrap: wrap;
+}

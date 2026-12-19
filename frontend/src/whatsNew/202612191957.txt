@@ -1,1 +1,1 @@
-Capture keeps what you typed when you close it, and brings it back next time.
+While something is typed, only Cancel or Save closes Capture.

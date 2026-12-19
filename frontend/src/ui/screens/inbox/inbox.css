@@ -1,13 +1,20 @@
 /* Inbox: what the shared styles and its list don't cover. */
 
-[data-layout='desktop'] .inboxintro {
-  margin-bottom: var(--space-2);
-}
-
 /* Room for the docked Process button, so it never covers the last row: the button's height as drawn (--tray, from the
    page), which grows with the text, or its least height (52px) until the page has measured it, and 20px under the row. */
 [data-layout='phone'] .inboxdocked {
   padding-bottom: calc(var(--tray, calc(var(--space-12) + var(--space-1))) + var(--space-4) + var(--space-1));
+}
+
+/* Process's bar takes the width the + leaves it, on an opaque backing so no row shows around it, and the + steps aside
+   for it; Capture is then the last button of the row under the title. */
+[data-layout='phone'] .inboxdocked > .tray.go {
+  right: var(--space-4);
+  box-shadow: var(--shadow-2), 0 0 0 var(--space-2) var(--ground);
+}
+
+[data-layout='phone']:has(.pane[aria-hidden='false'] .inboxdocked > .tray.go) .fab {
+  display: none;
 }
 
 /* While selecting, the list's own actions are the ones to use, so Process steps aside. */
@@ -30,10 +37,19 @@
   margin-bottom: calc(-1 * (var(--space-16) + var(--space-8)));
 }
 
-/* Desktop: the tag filter's slot after the title, on its line. */
-[data-layout='desktop'] .inboxtitle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  min-width: 0;
+/* Desktop: Process at its label's width and a standard button's size, under the title's row. */
+[data-layout='desktop'] .inboxpage .pxstart {
+  align-self: flex-start;
+  width: auto;
+  min-height: var(--tap);
+  font-size: var(--fs-label);
+}
+
+/* Capture ends the row under the title on phone. */
+[data-layout='phone'] .inboxbar > .btn.icon:last-child {
+  margin-left: auto;
+}
+
+[data-layout='phone'] .inboxbar > .inboxtoggle:has(+ .btn.icon) {
+  margin-left: 0;
 }

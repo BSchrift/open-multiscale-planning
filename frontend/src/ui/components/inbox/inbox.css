@@ -43,12 +43,17 @@
   border-top: 0;
 }
 
-/* Select mode. Above the list: Select, or while selecting Select all, the count and Cancel, then the actions, kept in
-   view on a long list. */
+/* Select mode. Above the list: the page's own controls, such as its title and Tags, then Select, or while selecting
+   Select all, the count and Cancel, then the actions, kept in view on a long list. */
 [data-layout] .inboxbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+[data-layout] .inboxbar > h1 {
+  margin-right: var(--space-2);
 }
 
 [data-layout] .inboxcount {
@@ -116,9 +121,10 @@
   accent-color: var(--accent);
 }
 
-/* On phone each control is a full tap target, the project picker takes its own row, and the other two share the next. */
-[data-layout='phone'] .inboxbar .link {
-  min-width: var(--tap);
+/* The tag filter's slot takes what the row leaves, so a chosen tag shows in full and wraps as a whole. */
+[data-layout] .inboxbar > .tagslot {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 [data-layout='phone'] .inboxlist > .inboxtick {
@@ -144,9 +150,65 @@
   flex: 1 1 0;
 }
 
-/* Delete's question takes its own line, over its two answers. */
-[data-layout='phone'] .inboxacts > .strong {
+/* A question takes the whole bar or row in place of what it asks about. */
+[data-layout] .inboxacts > .confirmq,
+[data-layout] .inboxasking > .confirmq {
   flex: 1 1 100%;
+}
+
+[data-layout] .inboxlist > .inboxasking {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--hairline);
+}
+
+/* At the large text sizes, Delete… goes after the rows. */
+[data-layout] .inboxafter {
+  display: flex;
+}
+
+/* Add to…'s place picker: One offs, then each goal's projects under its name. */
+[data-layout] .inboxaddto {
+  position: relative;
+}
+
+[data-layout] .placelist {
+  max-height: min(360px, 50vh);
+  overflow-y: auto;
+}
+
+[data-layout] .placelist > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-layout] .placegroup {
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-strong);
+}
+
+[data-layout] .placeopt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-block);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  [data-layout] .placeopt:hover {
+    background: var(--wash);
+  }
 }
 
 /* The whole row opens the item's popup, as its name does; a ring shows on it when its name has keyboard focus. */
@@ -165,6 +227,11 @@
   outline: 2px solid var(--focus);
   outline-offset: -2px;
   border-radius: var(--radius-block);
+}
+
+/* One ring: the row's, so the name drops its own. */
+[data-layout] .inboxrow.whole .rowname:focus-visible {
+  outline: none;
 }
 
 /* Desktop: the name with the pencil after it on its line, and an estimate under the name. */

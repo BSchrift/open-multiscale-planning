@@ -953,9 +953,9 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         {showPinned && (
           <div className="flowdock plundo" data-dock>
             <span className="small grow">{pinned.text}</span>
-            <Button type="button" aria-label={`Undo: ${pinned.text}`} onClick={() => void undo(pinned.key)}>
+            <button className="toastact" type="button" aria-label={`Undo: ${pinned.text}`} onClick={() => void undo(pinned.key)}>
               Undo
-            </Button>
+            </button>
           </div>
         )}
         {step === 'finish' && (
@@ -1017,9 +1017,9 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
           {showPinned && (
             <div className="planundo">
               <span className="grow">{pinned.text}</span>
-              <Button size="compact" type="button" aria-label={`Undo: ${pinned.text}`} onClick={() => void undo(pinned.key)}>
+              <button className="toastact" type="button" aria-label={`Undo: ${pinned.text}`} onClick={() => void undo(pinned.key)}>
                 Undo
-              </Button>
+              </button>
             </div>
           )}
         </div>

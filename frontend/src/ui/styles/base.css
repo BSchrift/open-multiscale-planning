@@ -3,11 +3,10 @@
 .ghead span{position:absolute;top:0;white-space:nowrap}
 .gtick{position:absolute;top:0;bottom:0;width:1px;background:var(--hairline)}
 .gbar span{display:block;height:100%;background:var(--project)}
-.gbar.whole{background:var(--pressed)}
-.gbar.whole span{background:var(--ink-2)}
 .gbar.late{background:var(--danger-tint)}
 .gbar.late span{background:var(--danger)}
-.gtoday{position:absolute;top:-1px;bottom:-1px;z-index:calc(var(--z-raised) + 1);width:2px;margin-left:-1px;background:var(--ink)}
+/* The today line keeps --ink, with a 1px edge in the card's colour each side, so it reads where it crosses a fill. */
+.gtoday{position:absolute;top:-1px;bottom:-1px;z-index:calc(var(--z-raised) + 1);width:2px;margin-left:-1px;background:var(--ink);box-shadow:-1px 0 0 var(--card),1px 0 0 var(--card)}
 .ctband{position:absolute;top:0;bottom:0;background:var(--accent-tint);border-left:1px solid var(--project);border-right:1px solid var(--project)}
 .cttoday{position:absolute;top:0;bottom:0;width:1px;background:var(--ink-3);pointer-events:none}
 .pband{position:absolute;top:0;bottom:0;background:var(--wash);border-left:1px solid var(--line);border-right:1px solid var(--line)}
@@ -98,7 +97,13 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .gdia.met,.msdia.met,:where([data-layout='desktop']) .pdot.met{border-color:var(--line);background:var(--line)}
 .gdia.late,.msdia.late,:where([data-layout='desktop']) .pdot.late{border-color:var(--danger);background:var(--card)}
 .gdia.late.on,.msdia.late.on,:where([data-layout='desktop']) .pdot.late.on{background:var(--danger)}
-.gdia.done,.msdia.done,:where([data-layout='desktop']) .pdot.done{box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--accent)}
+/* Project end is ringed on every layout: a 2px gap in the card's colour, then a 2px --accent ring, 3:1 on the card. */
+.gdia.done,.msdia.done,:where([data-layout='desktop']) .pdot.done{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--accent)}
+/* TimelineKey: the one key for every timeline. */
+.tlkey{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-4);color:var(--ink-2)}
+.tlkey span{display:inline-flex;align-items:center}
+.tlkey .msdia.done{margin-left:var(--space-2)}
+.tlkeytoday{display:inline-block;width:2px;height:var(--space-3);margin-right:var(--space-2);background:var(--ink)}
 
 /* Finish or Drop's box that moves open tasks to the goal's backlog: the whole label is the target. */
 [data-layout] .movecheck {

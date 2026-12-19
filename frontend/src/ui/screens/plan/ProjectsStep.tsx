@@ -36,6 +36,7 @@ import { closeProject, isOpenTask, scheduledWork } from '../../../core/tasks';
 import type { Fields, LocalDate, Milestone, Objective, Task } from '../../../core/types';
 import { useApp } from '../../app/store';
 import { CloseQuestion, DateForm, ProjectAdd, UNSAVED, useLeave } from '../../components/editors';
+import { TimelineKey } from '../../components/MilestoneDiamond';
 import { OneOffDateForm } from '../../components/oneoff';
 import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';
@@ -996,7 +997,7 @@ export function ProjectsStep(props: {
         {adding && <ProjectAdd objectiveId={null} end={st.end} write={add.project} onClose={() => setAdding(false)} />}
         {later.length > 0 && <Caret open={laterOpen} label={`Paused or starting later (${later.length})`} onToggle={() => setLaterOpen(!laterOpen)} phone={phone} />}
         {laterOpen && later.map(row)}
-        <Legend phone={phone} />
+        <Legend />
       </section>
       {(oneOffs.length > 0 || loose.length > 0) && (
         <section ref={oneOffsRef} className="card" aria-label="One offs in this plan">
@@ -1025,24 +1026,9 @@ export function ProjectsStep(props: {
   );
 }
 
-function Legend(props: { phone: boolean }) {
-  const key = (cls: string, label: string) => (
-    <span>
-      <Diamond cls={cls} phone={props.phone} />
-      {label}
-    </span>
-  );
-  return (
-    <div className={props.phone ? 'legend plankey' : 'ctkey small quiet plankey'}>
-      {key('on', 'In this plan')}
-      {key('', 'Not in this plan')}
-      {key('on done', 'Project end')}
-      {key('met', 'Done')}
-      {key('late', 'Overdue')}
-      <span>
-        <i aria-hidden="true" />
-        Today
-      </span>
-    </div>
-  );
+/** Every mark the step's tracks draw, so the key lists them all. */
+const LEGEND_MARKS = [{ on: true }, {}, { met: true }, { on: true, late: true }, { on: true, done: true }];
+
+function Legend() {
+  return <TimelineKey marks={LEGEND_MARKS} today />;
 }

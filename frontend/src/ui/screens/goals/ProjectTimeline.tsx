@@ -8,7 +8,7 @@ import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import type { ProjectStatus } from '../../../core/status';
 import type { Task } from '../../../core/types';
 import { diamondFor, doneDiamond } from '../../components/editors';
-import { MilestoneDiamond, TimelineDiamond } from '../../components/MilestoneDiamond';
+import { MilestoneDiamond, TimelineDiamond, TimelineKey } from '../../components/MilestoneDiamond';
 import type { DiamondState } from '../../components/MilestoneDiamond';
 import { axisMonths, axisPercent } from '../../components/TimelineBar';
 
@@ -129,24 +129,7 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
           </div>
         ))}
       </div>
-      <div className="ctkey small quiet" aria-hidden="true">
-        <span>
-          <MilestoneDiamond state={{ on: true }} />
-          In this plan
-        </span>
-        <span>
-          <MilestoneDiamond />
-          Not in this plan
-        </span>
-        <span>
-          <MilestoneDiamond state={{ met: true }} />
-          Done
-        </span>
-        <span>
-          <MilestoneDiamond state={{ late: true }} />
-          Overdue
-        </span>
-      </div>
+      <TimelineKey marks={rows.flatMap((r) => (r.diamond ? [r.diamond] : []))} today={todayAt != null} />
     </div>
   );
 }

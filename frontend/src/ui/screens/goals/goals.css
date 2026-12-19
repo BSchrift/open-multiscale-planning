@@ -184,16 +184,6 @@
   top: 7px;
 }
 
-[data-layout='phone'] .ctkey {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-}
-
-[data-layout] .ctkey .msdia {
-  margin-left: 0;
-}
-
 /* Desktop: Project settings ends the row of add buttons. */
 [data-layout='desktop'] .projectbody {
   flex-flow: row wrap;

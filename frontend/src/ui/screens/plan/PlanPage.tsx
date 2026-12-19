@@ -156,14 +156,18 @@ function AimBar(props: { aim: WeekAim }) {
   );
 }
 
-/** Every project in the stretch's plan on one timeline. A row opens its project: its page on phone, in place on desktop. */
-function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext; phone: boolean; wk: WeekOnPlan | null }) {
-  const { data, st, ctx, phone, wk } = props;
+/**
+ * Every project in the stretch's plan on one timeline. A row opens its project: its page on phone, in place on desktop.
+ * The axis is the range shown, which for a first plan starts from when it was begun.
+ */
+function StretchProjects(props: { data: PlanData; st: Stretch; axis: Stretch; ctx: PlanContext; phone: boolean; wk: WeekOnPlan | null }) {
+  const { data, ctx, phone, wk } = props;
+  const st = props.axis;
   const nav = useNav();
   const on = useToday();
   const { clock } = useApp();
   const [open, setOpen] = useState<string | null>(null);
-  const rows = stretchRows(data, st, ctx);
+  const rows = stretchRows(data, props.st, ctx);
   const others = data.plans.filter((p) => p.project.state === 'active' || p.project.state === 'paused').length - rows.length;
   const week = thisWeek(clock);
   // On desktop, aims this week get a column of their own after the timeline.
@@ -420,7 +424,7 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
   ];
 
   const counts = cur && stretchCounts(data, cur, ctx);
-  const week = cur && stretchWeek(cur, on);
+  const week = shown && stretchWeek(shown, on);
   const name = cur ? 'This stretch' : cadence || planned ? 'Next stretch' : ever ? 'No stretch now' : 'No stretch yet';
   const card = (
     <section className="card stcard" aria-label={name}>
@@ -443,7 +447,9 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
                   </>
                 )}
               </p>
-              <p className="small">{cadence && (planned || !lastWeek) ? `Next planning ${dayDate(planningOpens(planned ? next : cur))}` : `Ends ${dayDate(cur.end)}`}</p>
+              <p className="small">
+                {firstPlan ? 'Not planned yet' : cadence && (planned || !lastWeek) ? `Next planning ${dayDate(planningOpens(planned ? next : cur))}` : `Ends ${dayDate(cur.end)}`}
+              </p>
             </>
           ) : (
             <p className="small">{`Starts ${dayDate(next.start)}`}</p>
@@ -527,7 +533,7 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
           {wk && <ThisWeek wk={wk} phone={false} />}
         </div>
       )}
-      {cur && <StretchProjects data={data} st={cur} ctx={ctx} phone={phone} wk={wk} />}
+      {cur && <StretchProjects data={data} st={cur} axis={shown ?? cur} ctx={ctx} phone={phone} wk={wk} />}
       {cur && <OneOffsAndPractices data={data} st={cur} wk={wk} />}
       {planned && next.start !== cur?.start && <NextPlan data={data} st={next} phone={phone} />}
     </div>

@@ -100,8 +100,9 @@ describe('Plan page', () => {
       const t = await page(layout, { seed: withOneOff });
       expect(await screen.findByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
       const card = await screen.findByRole('region', { name: 'This stretch' });
-      expect(within(card).getByRole('heading', { level: 2, name: 'Oct 1 to Dec 31' })).toBeVisible();
-      expect(card).toHaveTextContent('This stretch · Calendar quarters');
+      // Every section is a card titled at Heading, the range and cadence its one Meta line.
+      expect(within(card).getByRole('heading', { level: 2, name: 'This stretch' })).toBeVisible();
+      expect(card).toHaveTextContent('Oct 1 to Dec 31 · Calendar quarters');
       expect(card).toHaveTextContent('Week 5 of 14 · 0 of 2 milestones done · 2 overdue');
       expect(card).toHaveTextContent('Next planning Thu Dec 24');
       expect(within(card).queryByRole('button')).toBeNull();
@@ -114,6 +115,10 @@ describe('Plan page', () => {
         'Train for the race, 1 task. Past end date. End date Oct 20 · 3h left. Ended Tue Oct 20',
       ]);
       expect(rows[0]).toHaveTextContent('3 tasks');
+      expect(within(projects).getByRole('heading', { level: 2, name: 'Projects' })).not.toHaveClass('sttitle');
+      // Each project's own row carries its KindMark; the task count is Meta, not a link's colour.
+      expect(rows[0]!.querySelector('.kindmark.k-project')).not.toBeNull();
+      expect(rows[0]!.querySelector('.sttasks .ico')).toHaveAttribute('data-icon', layout === 'phone' ? 'chevron-right' : 'chevron-down');
       // The timeline says nothing to a screen reader: each row's name has its words.
       expect(projects.querySelector('.sttrack')).toHaveAttribute('aria-hidden', 'true');
       expect(projects.querySelector('.tlkey')).toHaveAttribute('aria-hidden', 'true');
@@ -134,6 +139,11 @@ describe('Plan page', () => {
     it('a one off opens its popup and a practice opens the practice', async () => {
       const t = await page(layout, { seed: withOneOff });
       const oneOffs = await screen.findByRole('region', { name: 'One offs' });
+      // One offs are work, so their rows take the dotted edge; a practice's own row its KindMark. No dots.
+      expect(within(oneOffs).getByRole('heading', { level: 2, name: 'One offs' })).toBeVisible();
+      expect(within(oneOffs).getByRole('button', { name: /^Renew the passport/ })).toHaveClass('k-oneoff');
+      expect(screen.getByRole('region', { name: 'Practices' }).querySelector('.kindmark.k-practice')).not.toBeNull();
+      expect(document.querySelector('.stdot')).toBeNull();
       await userEvent.click(within(oneOffs).getByRole('button', { name: /^Renew the passport/ }));
       expect(t.nav().overlay).toEqual({ area: 'task', params: { task: 'o3' } });
       act(() => t.nav().closeOverlay());
@@ -166,7 +176,7 @@ describe('Plan page', () => {
       expect(within(editor).getByText('Next stretch: Jan 1 to Feb 11')).toBeVisible();
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
       expect(await screen.findByText('Your new cadence starts Jan 1.')).toBeVisible();
-      await waitFor(() => expect(stretchCard()).toHaveTextContent('This stretch · Every 6 weeks'));
+      await waitFor(() => expect(stretchCard()).toHaveTextContent(/ · Every 6 weeks/));
       const settings = await getSettings(t.db);
       expect(settings.plan_cadence).toEqual({ every: 6, unit: 'weeks', anchor: '2027-01-01' });
       expect(settings.plan_stretch.one_offs).toEqual([{ start: '2026-10-01', end: '2026-12-31' }]);
@@ -174,7 +184,7 @@ describe('Plan page', () => {
       // Undo puts the cadence and this stretch back as they were, as Cmd+Z does once the toast has gone.
       expect(t.history.next().undo).toBe('Change planning cadence');
       expect((await t.history.undo()).kind).toBe('done');
-      await waitFor(() => expect(stretchCard()).toHaveTextContent('This stretch · Calendar quarters'));
+      await waitFor(() => expect(stretchCard()).toHaveTextContent(/ · Calendar quarters/));
       const back = await getSettings(t.db);
       expect(back.plan_cadence).toEqual(before.plan_cadence);
       expect(back.plan_stretch).toEqual(before.plan_stretch);
@@ -187,7 +197,7 @@ describe('Plan page', () => {
       await userEvent.selectOptions(within(editor).getByRole('combobox', { name: 'How often' }), 'every');
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
       await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
-      await waitFor(() => expect(stretchCard()).toHaveTextContent('This stretch · Calendar quarters'));
+      await waitFor(() => expect(stretchCard()).toHaveTextContent(/ · Calendar quarters/));
       const after = await getSettings(t.db);
       expect([after.plan_cadence, after.plan_stretch]).toEqual([before.plan_cadence, before.plan_stretch]);
     });
@@ -202,10 +212,10 @@ describe('Plan page', () => {
       expect((await getSettings(t.db)).plan_cadence).toBeNull();
       // This stretch runs to its end date.
       await waitFor(() => expect(stretchCard()).not.toHaveTextContent('Calendar quarters'));
-      expect(within(stretchCard()).getByRole('heading', { name: 'Oct 1 to Dec 31' })).toBeVisible();
+      expect(stretchCard()).toHaveTextContent('Oct 1 to Dec 31');
       expect(stretchCard()).toHaveTextContent('Ends Thu Dec 31');
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-      await waitFor(() => expect(stretchCard()).toHaveTextContent('This stretch · Calendar quarters'));
+      await waitFor(() => expect(stretchCard()).toHaveTextContent(/ · Calendar quarters/));
     });
 
     it('ends this plan now and starts again, straight into planning', async () => {
@@ -217,13 +227,12 @@ describe('Plan page', () => {
       expect(t.nav().flow?.area).toBe('plan');
     });
 
-    it('with no cadence and no stretch, says so, explains stretches, and Plan your first stretch sets one', async () => {
+    it('with no cadence and no stretch, says so, with no explanation, and Plan your first stretch sets one', async () => {
       const t = await page(layout, { seed: async (w) => (await unplanned(w), updateSettings(w, { plan_cadence: null })) });
       const card = await screen.findByRole('region', { name: 'No stretch yet' });
-      const about = within(card).getByRole('button', { name: 'About stretches' });
-      await userEvent.click(about);
-      expect(about).toHaveAttribute('aria-expanded', 'true');
-      expect(within(card).getByText(/^A stretch is the time between planning ahead\./)).toBeVisible();
+      expect(within(card).getByRole('heading', { level: 2, name: 'No stretch yet' })).toBeVisible();
+      expect(within(card).queryByRole('button', { name: 'About stretches' })).toBeNull();
+      expect(within(card).queryByText(/time between planning ahead/)).toBeNull();
       await userEvent.click(within(card).getByRole('button', { name: 'Plan your first stretch' }));
       await waitFor(async () => expect((await getSettings(t.db)).plan_cadence).toEqual({ every: 1, unit: 'quarters', anchor: '2026-11-03' }));
       expect(t.nav().flow?.area).toBe('plan');
@@ -259,7 +268,8 @@ describe('Plan page', () => {
     it('never planned, asks at once for a first plan of this stretch from today', async () => {
       const t = await page(layout, { seed: unplanned });
       const card = await screen.findByRole('region', { name: 'This stretch' });
-      expect(within(card).getByRole('heading', { level: 2, name: 'Nov 2 to Dec 31' })).toBeVisible();
+      expect(within(card).getByRole('heading', { level: 2, name: 'This stretch' })).toBeVisible();
+      expect(card).toHaveTextContent('Nov 2 to Dec 31');
       await userEvent.click(within(card).getByRole('button', { name: 'Plan your first stretch' }));
       expect(t.nav().flow?.area).toBe('plan');
     });
@@ -267,8 +277,8 @@ describe('Plan page', () => {
     it('before the first stretch starts, shows it with Plan your first stretch', async () => {
       await page(layout, { seed: async (w) => (await unplanned(w), updateSettings(w, { plan_cadence: { every: 1, unit: 'quarters', anchor: '2026-11-03' } })) });
       const card = await screen.findByRole('region', { name: 'Next stretch' });
-      expect(card).toHaveTextContent('Next stretch · Calendar quarters');
-      expect(within(card).getByRole('heading', { level: 2, name: 'Nov 3 to Dec 31' })).toBeVisible();
+      expect(within(card).getByRole('heading', { level: 2, name: 'Next stretch' })).toBeVisible();
+      expect(card).toHaveTextContent('Nov 3 to Dec 31 · Calendar quarters');
       expect(card).toHaveTextContent('Starts Tue Nov 3');
       expect(within(card).getByRole('button', { name: 'Plan your first stretch' })).toBeVisible();
     });
@@ -399,6 +409,7 @@ describe('This week on Plan', () => {
   it('on desktop, This week is a card beside the stretch, with Open Week and the missed count as its own link', async () => {
     const t = await page('desktop', { seed: week });
     const card = await screen.findByRole('region', { name: 'This week' });
+    expect(within(card).getByRole('heading', { level: 2, name: 'This week' })).toBeVisible();
     expect(card).toHaveTextContent('Nov 2 to 8 · Planned');
     expect(card).toHaveTextContent('Due: Bake a test loaf, Fri Nov 6');
     expect(screen.getByRole('region', { name: 'This stretch' }).parentElement).toBe(card.parentElement);
@@ -417,7 +428,8 @@ describe('This week on Plan', () => {
     const projects = await screen.findByRole('region', { name: 'Projects in this stretch' });
     expect(projects.closest('.planpage')).toHaveClass('wide');
     const head = [...projects.querySelector('.sthead')!.children];
-    expect(head.map((c) => c.textContent)).toEqual(['Projects', expect.stringContaining('Oct'), 'This week']);
+    // This week heads the shaded column once; the aims column is Aim this week.
+    expect(head.map((c) => c.textContent)).toEqual(['Projects', expect.stringContaining('Oct'), 'Aim this week']);
     // Name, timeline, then the week: the aim's meter and its words.
     const cells = [...within(projects).getByRole('button', { name: /^Bake a sourdough loaf, / }).children];
     expect(cells).toHaveLength(3);
@@ -1683,7 +1695,7 @@ describe('Planning ahead, shared with your other devices', () => {
     it('once another device has planned the stretch, has nothing here to continue', async () => {
       writeFlow({ begun: true, for: '2027-01-01', stepKey: 'projects', step: 2, at: '2026-11-02T19:00:00.000Z' });
       await page(layout, { seed: async (w) => (await seed(w), updateSettings(w, { plan_stretch: { last_planned: '2027-01-01' }, plan_progress: elsewhere })) });
-      expect(await screen.findByRole('region', { name: 'This stretch' })).toHaveTextContent('This stretch · Calendar quarters');
+      expect(await screen.findByRole('region', { name: 'This stretch' })).toHaveTextContent(/ · Calendar quarters/);
       expect(screen.queryByRole('button', { name: 'Keep planning the stretch' })).toBeNull();
     });
   });

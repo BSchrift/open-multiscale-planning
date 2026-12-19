@@ -23,6 +23,7 @@ import { useOpenTask } from '../../components/task/TaskName';
 import { axisMonths, axisPercent } from '../../components/TimelineBar';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { KindMark } from '../../components/ds/Parts';
 import { usePlanningActions } from '../../components/planning/usePlanning';
 import { useStretchPlanning } from '../../components/planning/useStretchPlanning';
 import { ProjectBody } from '../goals/ProjectView';
@@ -70,7 +71,10 @@ function NextPlan(props: { data: PlanData; st: Stretch; phone: boolean }) {
   const label = `Next stretch, ${range(props.st)}`;
   return (
     <section className="card stack8" aria-label={label}>
-      <h2>{label}</h2>
+      <div className="cardhead">
+        <h2>Next stretch</h2>
+      </div>
+      <p className="small quiet">{range(props.st)}</p>
       {groups.length ? <GroupList groups={groups} phone={props.phone} /> : <p className="small quiet">No milestones in this plan.</p>}
     </section>
   );
@@ -167,11 +171,11 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
   return (
     <section className={`card stproj${aims ? ' staims' : ''}`} aria-label="Projects in this stretch">
       <div className="sthead">
-        <h2 className="sttitle">Projects</h2>
+        <h2>Projects</h2>
         <Axis st={st} week={week} />
         {aims && (
-          <span className="sttitle stweekhead" aria-hidden="true">
-            This week
+          <span className="stweekhead" aria-hidden="true">
+            Aim this week
           </span>
         )}
       </div>
@@ -193,10 +197,14 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
             >
               <span className="stname">
                 <span className="stline">
-                  <span className="strong grow">{project.title}</span>{' '}
+                  <span className="strong grow">
+                    <KindMark kind="project" />
+                    {project.title}
+                  </span>{' '}
                   <span className="sttasks">
                     {plural(row.tasks, 'task')}
-                    <Icon name={!phone && isOpen ? 'chevron-down' : 'chevron-right'} size="text" />
+                    {/* Phone opens the project's page; desktop opens it in place, under the row. */}
+                    <Icon name={phone ? 'chevron-right' : isOpen ? 'chevron-up' : 'chevron-down'} size="text" />
                   </span>
                 </span>{' '}
                 <span className="stnext">
@@ -247,30 +255,31 @@ function OneOffsAndPractices(props: { data: PlanData; st: Stretch; wk: WeekOnPla
   const openPractice = useOpenPractice();
   const oneOffs = oneOffsIn(props.data.oneOffs, props.st);
   const practices = props.data.practices.filter((p) => p.state === 'active');
-  const row = (key: string, dot: string, name: string, meta: string, onClick: () => void) => (
-    <button key={key} type="button" className="stitem" aria-label={`${name}, ${meta}`} onClick={onClick}>
-      <i className={`stdot ${dot}`} aria-hidden="true" />
+  // A one off is work, so its row takes the dotted kind edge; a practice's own row leads with its KindMark.
+  const row = (key: string, kind: 'oneoff' | 'practice', name: string, meta: string, onClick: () => void) => (
+    <button key={key} type="button" className={`stitem k-${kind}`} aria-label={`${name}, ${meta}`} onClick={onClick}>
+      {kind === 'practice' && <KindMark kind="practice" />}
       <span className="stitemtext">
         <span className="grow">{name}</span>{' '}
         <span className="small quiet">{meta}</span>
       </span>
-      <Icon name="chevron-right" size={16} />
+      <Icon name="chevron-right" size="text" />
     </button>
   );
   return (
     <div className="stpair">
       {oneOffs.length > 0 && (
         <section className="card stlist" aria-label="One offs">
-          <h2 className="sttitle">One offs</h2>
-          {oneOffs.map((t) => row(t.id, 'oo', t.title, oneOffWhen(t), () => openTask(t.id)))}
+          <h2>One offs</h2>
+          {oneOffs.map((t) => row(t.id, 'oneoff', t.title, oneOffWhen(t), () => openTask(t.id)))}
         </section>
       )}
       {practices.length > 0 && (
         <section className="card stlist" aria-label="Practices">
-          <h2 className="sttitle">Practices</h2>
+          <h2>Practices</h2>
           {practices.map((p) => {
             const week = props.wk?.practices[p.id];
-            return row(p.id, 'pr', p.title, `${practiceRule(p)}${week ? ` · ${week}` : ''}`, () => openPractice({ practice: p.id }));
+            return row(p.id, 'practice', p.title, `${practiceRule(p)}${week ? ` · ${week}` : ''}`, () => openPractice({ practice: p.id }));
           })}
         </section>
       )}
@@ -293,11 +302,12 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
       {`${wk.due} `}
     </span>
   ) : (
-    <span className="stdue">Nothing due </span>
+    <span className="stdue small">Nothing due </span>
   );
+  // On phone the card is one button, so its title is drawn at Heading, not a heading inside it.
   const head = (
-    <span>
-      <span className="strong">This week</span> <span className="quiet">{meta}</span>{' '}
+    <span className="stweekname">
+      <span className="stweektitle">This week</span> <span className="small quiet">{meta}</span>{' '}
     </span>
   );
   if (phone) {
@@ -328,12 +338,13 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
   }
   return (
     <section className="card stweekcard" aria-label="This week">
-      <div className="stweektop">
-        {head}
+      <div className="cardhead">
+        <h2>This week</h2>
         <Button type="button" onClick={() => nav.go('week')}>
           Open Week
         </Button>
       </div>
+      <p className="small quiet">{meta}</p>
       {due}
       {missed && (
         <span className="stmissed">
@@ -358,7 +369,6 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
   const flow = withProgress(usePlanFlow(), settings, on);
   const where = whereNow(settings, on, flow);
   const [editing, setEditing] = useState(props.params.cadence === 'edit');
-  const [about, setAbout] = useState(false);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number; from: HTMLElement } | null>(null);
   const save = useMutation((w, fields: Fields<'settings'>) => updateSettings(w, fields));
   const planning = useStretchPlanning();
@@ -416,8 +426,10 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
     <section className="card stcard" aria-label={name}>
       {cur || cadence || planned ? (
         <>
-          <div className="stlabel small">{`${cur ? 'This stretch' : 'Next stretch'}${cadence ? ` · ${cadenceLabel(settings.plan_cadence)}` : ''}`}</div>
-          <h2>{range(shown ?? next)}</h2>
+          <div className="cardhead">
+            <h2>{cur ? 'This stretch' : 'Next stretch'}</h2>
+          </div>
+          <p className="small quiet">{`${range(shown ?? next)}${cadence ? ` · ${cadenceLabel(settings.plan_cadence)}` : ''}`}</p>
           {cur && week && counts ? (
             <>
               <p className="small">
@@ -440,15 +452,9 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
         </>
       ) : (
         <>
-          <div className="row stnone">
+          <div className="cardhead">
             <h2>{name}</h2>
-            {!ever && (
-              <button type="button" className="stinfo" aria-label="About stretches" aria-expanded={about} onClick={() => setAbout(!about)}>
-                <Icon name="info" />
-              </button>
-            )}
           </div>
-          {about && <p className="small quiet">A stretch is the time between planning ahead. Projects keep their own dates, and changing this never moves one.</p>}
         </>
       )}
       {editing ? (

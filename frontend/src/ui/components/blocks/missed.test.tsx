@@ -1,5 +1,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { localToInstant } from '../../../core/dates';
 import { getRecord, outcomeId, weekPlanId } from '../../../core/records';
@@ -133,6 +135,12 @@ describe('the blocks to answer sheet', () => {
     await userEvent.click(within(await sheet(4)).getByRole('button', { name: 'Not done: Email the editor' }));
     // A practice's first answer, Did it, is its Done.
     expect(filled(await sheet(3))).toEqual(['Did it: Piano']);
+  });
+
+  it('at the largest text, the bar stuck to the foot of the sheet covers its padding (ts-01 B)', () => {
+    // jsdom draws no layout, so the rule itself is what's checked; the largest-text screenshots show it drawn.
+    const css = readFileSync(join(__dirname, 'missed.css'), 'utf8');
+    expect(css).toMatch(/\[data-layout='phone'\] \.missed \.missbar \{ bottom: calc\(-1 \* var\(--space-8\)\); margin-bottom: calc\(-1 \* var\(--space-8\)\); padding-bottom: var\(--space-8\); \}/);
   });
 
   it('Partly asks for the time left inside the sheet, from what was left, and Back saves nothing', async () => {

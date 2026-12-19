@@ -90,7 +90,7 @@ export function SelectRow(props: { task: Task; picked: boolean; onPick(): void; 
   );
 }
 
-/** "Learn to bake bread, No project", for sentences and accessible names. */
+/** "Learn to bake bread: Tasks", for sentences and accessible names. */
 export const backlogFor = (goal: Pick<Objective, 'title'>) => backlogTitle(goal.title);
 
 /** "5 tasks, 4h 30m", or "No tasks" while it has none open. */

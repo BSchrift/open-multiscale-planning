@@ -4,7 +4,7 @@
 // when one needs you, and an open one asks "Still a goal?" as its first row when nothing is active and nothing under it
 // has changed for a cadence. Add goal follows the last goal. Dropped goals, then done and dropped projects, wait under
 // Archived, each with Restore. A practice's row opens the practice's popup, the one its sessions open everywhere, with no
-// block. A link to a project or a goal's No project opens it here in place, scrolled to and focused.
+// block. A link to a project or a goal's Tasks opens it here in place, scrolled to and focused.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -126,7 +126,7 @@ function DeleteGoal(props: { goal: Objective; onClose(): void; onDeleted(): void
   );
 }
 
-/** show: a goal, practice or project to open; backlog: a goal whose No project opens, as desktop's links open them in place. */
+/** show: a goal, practice or project to open; backlog: a goal whose Tasks opens, as desktop's links open them in place. */
 export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: string; backlog?: string }) {
   const { data, ctx } = props;
   const { layout, clock } = useApp();
@@ -189,8 +189,8 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     });
   };
 
-  // A link to a practice, goal or project, or to a goal's No project, such as from Search or what an Inbox item became,
-  // opens it here: a project or No project in place under its goal, scrolled into view with focus on its row.
+  // A link to a practice, goal or project, or to a goal's Tasks, such as from Search or what an Inbox item became,
+  // opens it here: a project or Tasks in place under its goal, scrolled into view with focus on its row.
   useEffect(() => {
     const practice = practices.find((p) => p.id === props.show);
     const plan = plans.find((p) => p.project.id === props.show);
@@ -317,7 +317,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
 
   const addButtons = (goal: string | null, withProject: boolean, backlogGoal?: Objective, backlogShown = false) => (
     <div className="row addrow">
-      {/* On desktop Add task lives inside No project while it has tasks; on phone No project is a page away, so the card
+      {/* On desktop Add task lives inside Tasks while it has tasks; on phone Tasks is a page away, so the card
           keeps Add task. */}
       {backlogGoal && (phone || !backlogShown) && (
         <Button variant="quiet" icon="plus" type="button" aria-label={`Add task to ${backlogFor(backlogGoal)}`} onClick={() => setAddingTo(backlogGoal)}>

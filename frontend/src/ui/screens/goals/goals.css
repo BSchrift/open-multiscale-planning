@@ -352,7 +352,7 @@
   margin: 0.1em 0 0;
 }
 
-/* No project carries no mark, so its words still start in the titles' column. */
+/* Tasks carries no mark, so its words still start in the titles' column. */
 [data-layout] .backlogbtn,
 [data-layout] .backlogrow > .prowbtn {
   padding-left: calc(var(--edge) + var(--space-3));

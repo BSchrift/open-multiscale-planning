@@ -1,7 +1,7 @@
 import { expect, test } from '../platform';
 import { planCard, startPlanningOnToday } from '../seed';
 import { askOnBlock, showNow, waitingSheet } from '../today';
-import { addMilestones, addProject, addTasks, chicago, firstRun, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
+import { addMilestones, addProject, addTasks, chicago, firstRun, jumpTo, openProject, pane, processTo, slide, start, tab, TZ } from './journey';
 
 // From an empty first run to a planned week, then the day itself: check-in, end-of-block answers, and rescheduling.
 
@@ -144,14 +144,8 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   ended = await endOf('Write the opening scene');
   await expect(ended.getByText('Write the opening scene')).toBeVisible();
   await ended.getByRole('button', { name: 'Partly' }).click();
-  const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('group', { name: 'How much is left?' });
-  // Down the estimate's steps to 45 minutes, each press checked before the next.
-  for (let i = 0; i < 40 && (await left.getByRole('status').textContent()) !== '45 minutes left'; i++) {
-    const was = await left.getByRole('status').textContent();
-    await left.getByRole('button', { name: / less$/ }).click();
-    await expect(left.getByRole('status')).not.toHaveText(was ?? '');
-  }
-  await expect(left.getByRole('status')).toHaveText('45 minutes left');
+  const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' });
+  await slide(left, 9, '45m');
   await page.getByRole('dialog', { name: 'How much is left?' }).getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText(/^Answered .*: partly, 45 minutes left in To schedule\.$/)).toBeVisible();
 

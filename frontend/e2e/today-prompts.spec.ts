@@ -132,7 +132,7 @@ test('Stop for now asks how much is left, ends the block with that, and Undo bri
 
   // 3h estimated, 22m spent.
   const prompt = page.getByRole('dialog', { name: 'How much is left?' });
-  await expect(prompt.getByRole('group', { name: 'How much is left?' }).getByRole('status')).toHaveText('2 hours 38 minutes left');
+  await expect(prompt.getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h 38m');
   const save = prompt.getByRole('button', { name: 'Save' });
   if (phone) for (const button of [save, prompt.getByRole('button', { name: 'Not done' })]) await expectTapTarget(button);
   await save.click();
@@ -182,7 +182,7 @@ test('Start now on another block stops the one counting, Undo puts both back, an
   if (!phone) await expect(prompt.getByText('22m spent.')).toBeVisible();
   await prompt.getByRole('button', { name: 'Partly' }).click();
   // 3h estimated, 22m spent.
-  await expect(page.getByRole('dialog', { name: 'How much is left?' }).getByRole('status')).toHaveText('2 hours 38 minutes left');
+  await expect(page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h 38m');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Answered Write the report: partly, 2 hours 38 minutes left in To schedule.')).toBeVisible();
   if (phone) await expect(page.getByRole('slider', { name: /^Now, Paint the fence, 2pm to 3pm, One off\./ })).toBeVisible();
@@ -346,7 +346,7 @@ test('Still going adds half an hour to a block just ended, which carries on in t
   expect(errors).toEqual([]);
 });
 
-test('a practice session that ended offers Did it, Some or Skipped, logs less when Some and its stepper say so, and shows done on the timeline', async ({ page }, info) => {
+test('a practice session that ended offers Did it, Some or Skipped, logs less when Some and its slider say so, and shows done on the timeline', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const piano: Seed = { type: 'practice', id: 'pr', fields: { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' } };
   const session: Seed = { type: 'time_block', id: 'b1', fields: { practice_id: 'pr', start: at('13:00'), end: at('13:30'), tz: 'America/Chicago' } };
@@ -359,7 +359,7 @@ test('a practice session that ended offers Did it, Some or Skipped, logs less wh
   }
   const prompt = page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Piano practice')).toBeVisible();
-  // Did it, Some or Skipped first; Some asks how much, from half the session, on a stepper.
+  // Did it, Some or Skipped first; Some asks how much, from half the session, on the estimate's slider.
   await expect(prompt.getByRole('button', { name: 'Did it' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('practice-prompt.png') });
   const some = prompt.getByRole('button', { name: 'Some' });
@@ -369,14 +369,12 @@ test('a practice session that ended offers Did it, Some or Skipped, logs less wh
     await expectTapTarget(prompt.getByRole('button', { name: 'Skipped' }));
   }
   await some.click();
-  const amount = prompt.getByRole('group', { name: 'How much did you do?' });
-  await expect(amount.getByRole('status')).toHaveText('15 minutes done');
+  const amount = prompt.getByRole('slider', { name: 'Minutes done' });
+  await expect(amount).toHaveAttribute('aria-valuetext', '15m');
   await expect(amount).toBeFocused();
-  const more = amount.getByRole('button', { name: '5 minutes more' });
-  if (phone) await expectTapTarget(more);
-  for (const text of ['20 minutes done', '25 minutes done']) {
-    await more.click();
-    await expect(amount.getByRole('status')).toHaveText(text);
+  for (const text of ['20m', '25m']) {
+    await page.keyboard.press('ArrowRight');
+    await expect(amount).toHaveAttribute('aria-valuetext', text);
   }
   await page.screenshot({ path: info.outputPath('practice-partly.png') });
   await prompt.getByRole('button', { name: 'Save' }).click();

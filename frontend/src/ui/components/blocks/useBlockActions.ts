@@ -14,6 +14,7 @@ import {
   swapBlocks,
   timeSpentMs,
   unscheduleBlock,
+  workMinutes,
 } from '../../../core/blocks';
 import type { BlockAnswer, BlockAnswerFor } from '../../../core/blocks';
 import { formatMinutes, formatTime, formatWeekday, instantMs, localDate, weekStart } from '../../../core/dates';
@@ -82,15 +83,14 @@ export function useBlockActions(say?: Say) {
     pending,
     /**
      * The end-of-block answer, with Undo. Done on work says so, as the day's Done does; Partly or Not done says where it
-     * went; a practice says what was logged.
+     * went; a practice says its answer as every other surface does (saidOf): did it, the time logged, or skipped.
      */
     answer: async (block: BlockRow, answer: BlockAnswer) => {
       const done = await run((w) => answerBlock(w, block.id, answer, clock));
       if (!done) return;
+      const logged = answer.logged_min ?? 0;
       const message = block.practice_id
-        ? answer.result === 'done'
-          ? `Logged ${formatMinutes(answer.logged_min ?? 0)}`
-          : "Skipped. It doesn't need a new time."
+        ? saidOf(block, answer.result === 'not' ? 'not' : logged < workMinutes(block) ? 'partly' : 'done', logged, 0)
         : answer.result === 'done'
           ? saidOf(block, 'done', 0, 0)
           : QUEUED;

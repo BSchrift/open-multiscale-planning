@@ -49,7 +49,10 @@ function GroupList(props: { groups: PlanGroup[]; phone: boolean }) {
     <>
       {props.groups.map((g) => (
         <div key={g.key} className="planshow">
-          <h3 className={g.oneOffs ? 'mhead' : undefined}>{g.title}</h3>
+          <h3>
+            <KindMark kind={g.oneOffs ? 'oneoff' : 'project'} />
+            {g.title}
+          </h3>
           {g.items.map((it) => (
             <div key={it.key} className="planshowrow small">
               <Diamond cls={g.oneOffs ? 'oo' : diamondClass(it.state)} phone={props.phone} />
@@ -454,6 +457,7 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
           ) : (
             <p className="small">{`Starts ${dayDate(next.start)}`}</p>
           )}
+          {planned && cur && next.start !== cur.start && <p className="small">{`Next stretch planned: ${range(next)}`}</p>}
           {planning.at && <p className="small">{planning.at}</p>}
         </>
       ) : (
@@ -532,9 +536,10 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
           {wk && <ThisWeek wk={wk} phone={false} />}
         </div>
       )}
+      {/* A planned next stretch sits under the top row, where it's seen. */}
+      {planned && next.start !== cur?.start && <NextPlan data={data} st={next} phone={phone} />}
       {cur && <StretchProjects data={data} st={cur} axis={shown ?? cur} ctx={ctx} phone={phone} wk={wk} />}
       {cur && <OneOffsAndPractices data={data} st={cur} wk={wk} />}
-      {planned && next.start !== cur?.start && <NextPlan data={data} st={next} phone={phone} />}
     </div>
   );
 }

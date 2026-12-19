@@ -175,7 +175,7 @@ export function ToScheduleSection(props: { id: string }) {
       {!asking && item.note && <p className="small quiet">{item.note}</p>}
       <div className="row">
         {!asking && !nav.flow && (
-          <Button variant="quiet" size="compact" type="button" onClick={choose}>
+          <Button size="compact" type="button" onClick={choose}>
             Choose a time
           </Button>
         )}

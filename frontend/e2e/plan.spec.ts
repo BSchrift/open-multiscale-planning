@@ -89,9 +89,10 @@ test("This week's missed blocks open Today's To schedule, where they wait to be 
   // Today lands on its To schedule card, where the missed blocks wait, rather than asking again by themselves.
   const card = page.getByRole('region', { name: 'To schedule' });
   await expect(card).toBeFocused();
-  await expect(card.getByText('2 blocks to answer')).toBeVisible();
+  // With nothing to go today it shows its head line, where they wait as a quiet count (ts-10 A2).
+  await expect(card.getByText('2 blocks to answer')).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await card.getByRole('button', { name: /^Answer/ }).click();
+  await card.getByRole('button', { name: '2 to answer' }).click();
   await expect(page.getByRole('dialog', { name: '2 blocks to answer' })).toBeVisible();
 });
 

@@ -318,8 +318,8 @@ describe('when the week is not planned', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
     expect(await screen.findByText('Nov 2 to 8 not planned')).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
-    // Still there to answer, from To schedule's Answer row.
-    await userEvent.click(await screen.findByRole('button', { name: /^Answer/ }));
+    // Still there to answer, from To schedule's head line, with nothing to go today (ts-10 A2).
+    await userEvent.click(await screen.findByRole('button', { name: /^\d+ to answer$/ }));
     expect(await dialog('Block ended')).toBeVisible();
   });
 
@@ -479,12 +479,13 @@ describe('To schedule on Today', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Write the report, .*, Project, to schedule$/ })).toBeNull());
   });
 
-  it("once the week is planned, Change this week's plan is a quiet button at the foot of To schedule, to the plan's Schedule step (ts-17 A1)", async () => {
+  it("once the week is planned, Change this week's plan is a quiet button in Today's title row beside Plan today, not in To schedule (ts-17 A2)", async () => {
     const t = await open(picks);
     const lane = await screen.findByRole('region', { name: 'To schedule' });
-    const change = within(lane).getByRole('button', { name: "Change this week's plan" });
+    expect(within(lane).queryByRole('button', { name: "Change this week's plan" })).toBeNull();
+    const change = screen.getByRole('button', { name: "Change this week's plan" });
     expect(change).toHaveClass('plain');
-    expect(screen.getAllByRole('button', { name: "Change this week's plan" })).toHaveLength(1);
+    expect(change.parentElement).toContainElement(screen.getByRole('button', { name: 'Plan today' }));
     await userEvent.click(change);
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-02', step: 'schedule' } });
   });

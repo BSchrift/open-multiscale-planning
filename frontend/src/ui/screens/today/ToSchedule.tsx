@@ -140,9 +140,8 @@ export function ToSchedule(props: {
   };
   const rows = items.filter((x) => x.kind !== 'planning');
   const open = !props.folded && rows.length > 0;
-  // A planned week changes in planning, on Schedule; one part-way through planning keeps going there (ts-17 A1).
-  const partWay = !!plan?.planning_started_at && !plan.finished_at;
-  const toPlace = model.cards.filter((x) => !x.carried).length;
+  // Head line only, Since you planned's rows go, and its blocks to answer are a quiet button in the head (ts-10 A2).
+  const answer = !open && props.missed ? props.missed : null;
   const meta = (
     <span className="tsmeta">
       {rows.length > 0 && <span>{rows.length} today</span>}
@@ -150,6 +149,12 @@ export function ToSchedule(props: {
       {waiting > 0 && (
         <Button variant="quiet" size="compact" type="button" onClick={() => nav.go('week')}>
           {waiting} this week
+        </Button>
+      )}
+      {answer && waiting > 0 && <span aria-hidden="true"> · </span>}
+      {answer && (
+        <Button variant="quiet" size="compact" type="button" onClick={answer.review}>
+          {answer.count} to answer
         </Button>
       )}
     </span>
@@ -165,7 +170,7 @@ export function ToSchedule(props: {
         <h2 id="tosched-head">To schedule</h2>
         {meta}
       </div>
-      {!props.folded && sinceRows}
+      {open && sinceRows}
       {open && (
         <>
           <ul className="tslist" aria-label="Can go today">
@@ -173,20 +178,6 @@ export function ToSchedule(props: {
               <ToScheduleRow key={x.id} item={x} ctx={model.ctx} draggable onDrop={(slot) => void dropCard(x, slot)} onDragging={setDragging} />
             ))}
           </ul>
-          {model.thisPlanned ? (
-            <Button variant="quiet" size="compact" className="tschange" type="button" onClick={() => nav.openFlow('planning', { week, step: 'schedule' })}>
-              Change this week's plan
-            </Button>
-          ) : (
-            partWay && (
-              <div className="row tschange">
-                <Button variant="quiet" size="compact" type="button" onClick={() => nav.openFlow('planning', { week, step: 'schedule' })}>
-                  Keep going
-                </Button>
-                {toPlace > 0 && <span className="small quiet">{toPlace} to place</span>}
-              </div>
-            )
-          )}
         </>
       )}
       {asking}

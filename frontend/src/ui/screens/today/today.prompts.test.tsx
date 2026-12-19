@@ -60,7 +60,7 @@ describe('the end-of-block prompt', () => {
     await userEvent.click(ring);
     await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: at('13:22'), end: at('13:50') }));
     expect(screen.queryByText(/^Resumed/)).toBeNull();
-    expect(await screen.findByRole('button', { name: /^Answer/ })).toBeVisible();
+    expect(await screen.findByRole('button', { name: /^\d+ to answer$/ })).toBeVisible();
   });
 
   it('Partly sets the time left on a stepper that starts at what is left, and the toast says it in words', async () => {
@@ -145,7 +145,7 @@ describe('the end-of-block prompt', () => {
     expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.deleted_at).toBeTruthy();
 
     // Asked again, Partly's time left goes back too.
-    await userEvent.click(await screen.findByRole('button', { name: /^Answer/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^\d+ to answer$/ }));
     await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Partly' }));
     await less(await dialog('How much is left?'), 6);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -186,7 +186,7 @@ describe('the end-of-block prompt', () => {
     await open(ended);
     await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Answer later' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await userEvent.click(await screen.findByRole('button', { name: /^Answer/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^\d+ to answer$/ }));
     expect(await dialog('Block ended')).toBeVisible();
   });
 
@@ -288,20 +288,24 @@ describe('the end-of-block prompt', () => {
     expect(await dialog('2 blocks to answer')).toBeVisible();
   });
 
-  it('on desktop, missed blocks put off wait in the To schedule card, not an alert of their own', async () => {
+  it("on desktop, missed blocks put off wait in the To schedule card, not an alert of their own: with nothing to go today, a quiet count in its head line (ts-10 A2)", async () => {
     await open(earlier);
     await userEvent.click(within(await dialog('2 blocks to answer')).getByRole('button', { name: 'Later' }));
     const card = await screen.findByRole('region', { name: 'To schedule' });
-    expect(await within(card).findByText('2 blocks to answer')).toBeVisible();
+    // Head line only: Since you planned's rows go, and the head says how many wait for an answer.
+    const answer = await within(card).findByRole('button', { name: '2 to answer' });
+    expect(answer).toHaveClass('plain');
+    expect(within(card).queryByText('2 blocks to answer')).toBeNull();
+    expect(within(card).queryByText(/^Since you planned/)).toBeNull();
     expect(screen.queryAllByRole('status').filter((s) => /to answer/.test(s.textContent ?? ''))).toEqual([]);
-    await userEvent.click(within(card).getByRole('button', { name: /^Answer/ }));
+    await userEvent.click(answer);
     expect(await dialog('2 blocks to answer')).toBeVisible();
   });
 
   it("on desktop, opened from Plan for what this week missed, Today lands on the To schedule card and the missed blocks wait in it", async () => {
     await open(earlier, { params: { open: 'to-schedule' } });
     const card = await screen.findByRole('region', { name: 'To schedule' });
-    expect(await within(card).findByText('2 blocks to answer')).toBeVisible();
+    expect(await within(card).findByRole('button', { name: '2 to answer' })).toBeVisible();
     await waitFor(() => expect(card).toHaveFocus());
     expect(screen.queryByRole('dialog')).toBeNull();
   });

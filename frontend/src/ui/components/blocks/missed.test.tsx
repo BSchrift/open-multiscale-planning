@@ -305,7 +305,7 @@ describe('the blocks to answer sheet', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await outcome(t, 'pb')).toBeUndefined();
 
-    // Put away, they wait in To schedule's Since you planned, with Answer.
+    // Put away, they wait in To schedule's Since you planned, with Answer, under Email the editor, now to schedule.
     await userEvent.click(within(await screen.findByRole('region', { name: 'To schedule' })).getByRole('button', { name: /^Answer/ }));
     await sheet(4);
     await waitFor(() => expect(focusedRow()).toBe('Draft chapter five'));
@@ -316,11 +316,12 @@ describe('the blocks to answer sheet', () => {
     expect(await outcome(t, 'b4')).toMatchObject({ result: 'done' });
   });
 
-  it('Later puts it away for the session, and Answer brings it back', async () => {
+  it("Later puts it away for the session, and To schedule's count brings it back", async () => {
     await open();
     await userEvent.click(within(await sheet()).getByRole('button', { name: 'Later' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await userEvent.click(await screen.findByRole('button', { name: /^Answer/ }));
+    // With nothing to go today, To schedule shows its head line, where they wait as a quiet count (ts-10 A2).
+    await userEvent.click(await screen.findByRole('button', { name: '5 to answer' }));
     expect(await sheet()).toBeVisible();
   });
 

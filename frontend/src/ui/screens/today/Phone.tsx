@@ -614,7 +614,6 @@ function WaitingSheet(props: {
   const { data, missed, connect, onClose } = props;
   const lane = useToSchedule(props.day);
   const { clock } = useApp();
-  const nav = useNav();
   const act = useWeekActions();
   // Held, a row lifts and the sheet steps aside, so it can be let go on the day; dropped there, it's placed.
   const [aside, setAside] = useState(false);
@@ -623,8 +622,6 @@ function WaitingSheet(props: {
   const behind = useOverlay() !== null;
   const { landing, takeOff, asking } = useLanding(lane?.model.blocks ?? [], lane?.week ?? data.date);
   const all = lane?.days.flatMap((g) => g.items) ?? [];
-  const plan = lane?.data.weekPlans.find((p) => p.week_start === lane.week);
-  const partWay = !!plan?.planning_started_at && !plan.finished_at;
   // The footer's count, with the time it all takes.
   const total = lane?.model.toSchedule;
   const on = today(clock);
@@ -704,21 +701,7 @@ function WaitingSheet(props: {
           </Button>
         )}
       </div>
-      {/* A planned week changes in planning, on Schedule; one part-way through planning keeps going there (ts-17 A1). */}
-      {lane && !other && all.length > 0 && (lane.model.thisPlanned ? (
-        <Button variant="quiet" className="tschange" type="button" onClick={() => nav.openFlow('planning', { week: lane.week, step: 'schedule' })}>
-          Change this week's plan
-        </Button>
-      ) : (
-        partWay && (
-          <div className="row tschange">
-            <Button variant="quiet" type="button" onClick={() => nav.openFlow('planning', { week: lane.week, step: 'schedule' })}>
-              Keep going
-            </Button>
-            <span className="small quiet">{all.filter((x) => !x.carried).length} to place</span>
-          </div>
-        )
-      ))}
+      {/* Changing the week's plan is in the View and week menu, Today's only way in on phone (ts-17 A2). */}
       {connect && (
         <div className="attn tdrow">
           <div className="grow">

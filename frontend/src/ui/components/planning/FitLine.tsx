@@ -13,7 +13,7 @@ export function FitLine(props: {
   text: string;
   said: string;
   over?: boolean;
-  /** The meter's fill and whole: planned against what's open, or against your pace. */
+  /** The meter's fill and whole: planned against what's open, or against your pace; with no whole, no meter. */
   now: number;
   max: number;
   /** The meter's line in full words, in the sheet. */
@@ -34,7 +34,7 @@ export function FitLine(props: {
       <button ref={opener} className={`fitline${props.over ? ' isover' : ''}`} type="button" aria-haspopup="dialog" aria-label={props.said} onClick={() => setOpen(true)}>
         {props.over && <Icon name="warning" size="text" className="fwarn" />}
         <span className="fittext">{props.text}</span>
-        <Meter now={props.over ? props.now : Math.min(props.now, props.max)} max={props.over ? props.now : props.max} apart />
+        {props.max > 0 && <Meter now={props.over ? props.now : Math.min(props.now, props.max)} max={props.over ? props.now : props.max} apart />}
         {props.note && (
           <span key={props.note} className="fdelta" aria-hidden="true">
             {props.note}
@@ -43,9 +43,13 @@ export function FitLine(props: {
       </button>
       {open && (
         <Sheet title="Does it fit?" onClose={close}>
-          <Meter label="Planned" now={props.now} max={props.over ? props.now : props.max} said={props.meterSaid}>
-            {props.text}
-          </Meter>
+          {props.max > 0 ? (
+            <Meter label="Planned" now={props.now} max={props.over ? props.now : props.max} said={props.meterSaid}>
+              {props.text}
+            </Meter>
+          ) : (
+            <p>{props.text}</p>
+          )}
           {props.children}
         </Sheet>
       )}

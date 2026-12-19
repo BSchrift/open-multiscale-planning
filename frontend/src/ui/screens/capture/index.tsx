@@ -22,6 +22,8 @@
 // the name is only ever offered, and fills them once taken. While Day shows, the list of tasks you have is closed: the
 // row is for the new task, and picking another would drop its day.
 // On phone it's a sheet, which a drag down from its top closes, as a tap outside it does.
+// What's typed stays on the device until it's saved or Cancel clears it: a tap outside, a drag down, Close and Esc close
+// Capture and keep the name, the details and the links taken, and the next Capture opens with them.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FocusEvent, FormEvent, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react';
@@ -46,7 +48,7 @@ import type { Slot, WorkKind } from '../../../core/slots';
 import type { Fields, LocalDate, Minutes } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import type { Layout, ScreenProps } from '../../app/registry';
-import { useApp, useMutation, useQuery, useToday } from '../../app/store';
+import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
 import { DraftAttachments, recordOf } from '../../components/attachments/Attachments';
 import { dragToClose } from '../../components/dragToClose';
@@ -175,6 +177,15 @@ export default function Screen(props: ScreenProps) {
   return <Capture layout={props.layout} close={props.close} finder={useOwnFinder()} />;
 }
 
+/** What Capture keeps on the device between opens, until it's saved or cancelled. */
+interface Kept {
+  text: string;
+  notes: string;
+  where: string;
+  milestone: string;
+  links: { found: FoundLink; taken?: { was: string; now: string } }[];
+}
+
 export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSlot | undefined; finder?: TaskFinder | undefined }) {
   const { layout, close, slot } = props;
   const today = useToday();
@@ -182,10 +193,16 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const { platform, clock } = useApp();
   const projects = useQuery((sql) => listRecords(sql, 'project'), []).data?.filter((p) => p.state === 'active' && !isBacklog(p)) ?? [];
   const goals = useQuery((sql) => listRecords(sql, 'objective'), []).data?.filter((g) => g.state !== 'archived') ?? [];
-  const [text, setText] = useState('');
+  // shortcut: attachments, the estimate and the day and time aren't kept; keep them too if people miss them.
+  const [kept, setKept] = useStickyState<Kept | null>('captureDraft', null);
+  const [was] = useState(kept);
+  const [text, setText] = useState(was?.text ?? '');
   const finder = slot ? slot.finder : props.finder;
   // While the finder places a task, which may first ask about a block it lands on, Capture stands aside.
   const [picking, setPicking] = useState(false);
+  useEffect(() => {
+    if (was?.text) slot?.onName?.(was.text);
+  }, []);
   const type = (value: string) => {
     setText(value);
     setNotice('');
@@ -193,9 +210,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     slot?.onName?.(value);
     perf.stopAfterPaint('capture.key');
   };
-  const [details, setDetails] = useState(false);
-  const [where, setWhere] = useState('');
-  const [milestone, setMilestone] = useState('');
+  const [details, setDetails] = useState(!!(was?.notes || was?.where));
+  const [where, setWhere] = useState(was?.where ?? '');
+  const [milestone, setMilestone] = useState(was?.milestone ?? '');
   // Once Send to is a project or One offs, the task can go in this week or next too. An Inbox item gets its week when
   // it's processed, a backlog task waits for its project, and one captured into a time on the calendar has its time.
   const [week, setWeek] = useState<WeekChoice>(null);
@@ -235,17 +252,29 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     setEstimate(timeKind === 'at' ? Math.max(GRID, minutes) : minutes);
     if (sched) say(SAY_WHEN_MS);
   };
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(was?.notes ?? '');
   const [drafts, setDrafts] = useState<NewAttachment[]>([]);
   // Web addresses in the name or description, offered as links one at a time, each taken or dismissed here: one taken
   // has the name as it was and as the site's name left it. Saved with the task, the links taken and every one answered.
-  const [links, setLinks] = useState<{ found: FoundLink; taken?: { was: string; now: string } }[]>([]);
+  const [links, setLinks] = useState<Kept['links']>(was?.links ?? []);
   // The field typed in last, while it has focus, where an address at the end may still be being typed. A paste ends it.
   const [typing, setTyping] = useState<'title' | 'notes' | null>(null);
   const pasted = useRef(false);
   const typedIn = (field: 'title' | 'notes') => {
     setTyping(pasted.current ? null : field);
     pasted.current = false;
+  };
+  // Kept as it changes, so however Capture closes, even with the app, nothing typed is lost.
+  useEffect(() => {
+    const empty = !text.trim() && !notes.trim() && !where && links.length === 0;
+    if (!empty) setKept({ text, notes, where, milestone, links });
+    else if (kept) setKept(null);
+  }, [text, notes, where, milestone, links]);
+  // Cancel and Save are the only ways that let it go.
+  const forget = () => setKept(null);
+  const cancel = () => {
+    forget();
+    close();
   };
   const nameRef = useRef<HTMLInputElement>(null);
   const linkRef = useRef<HTMLButtonElement>(null);
@@ -499,6 +528,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     const dated = dayAlone ? { ...fields, ...dayFields(dayAlone, null, { between, deadline }) } : fields;
     const done = await save.run(answered.length ? { ...dated, link_offers_answered: answered.slice(-MAX_ANSWERED) } : dated, [...drafts, ...taken], at, chosenWeek);
     if (done === undefined) return perf.cancel('capture.save');
+    forget();
     const { kept, task, undo } = done;
     for (const [id, file] of kept) await platform.files.put(id, file);
     // Capture closes at once, and the app's toast says what was saved and where, with the day and time once set, and Undo.
@@ -874,10 +904,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
               {attachments}
             </>
           )}
-          {/* Cancel closes it as a tap outside or a drag down does, and takes away a draft waiting on the calendar. It's
-              the way to close that a screen reader or a switch can reach. */}
+          {/* Cancel clears what was typed and closes it, and takes away a draft waiting on the calendar; a tap outside or a
+              drag down closes it and keeps what was typed. */}
           <div className="capbtns">
-            <Button type="button" onClick={close}>
+            <Button type="button" onClick={cancel}>
               Cancel
             </Button>
             <Button variant="primary" type="submit" onPointerDown={saveTapped} {...(described ? { 'aria-describedby': described } : {})}>
@@ -897,8 +927,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       className={`capoverlay${slot ? ' beside' : ''}`}
       onPointerDown={(e) => onDraft(e) && slot?.onGrab?.(e)}
       onPointerMove={(e) => (e.currentTarget.style.cursor = { move: 'grab', resize: 'ns-resize', none: '' }[onDraft(e) ?? 'none'])}
-      // A press on the draft keeps Capture open, and the name field its focus.
-      onMouseDown={(e) => (onDraft(e) ? e.preventDefault() : e.target === e.currentTarget && !text.trim() && close())}
+      // A press on the draft keeps Capture open, and the name field its focus; a press anywhere else closes it, keeping
+      // what was typed.
+      onMouseDown={(e) => (onDraft(e) ? e.preventDefault() : e.target === e.currentTarget && close())}
     >
       <DesktopSheet onClose={close} {...(slot?.anchor ? { anchor: slot.anchor } : {})}>
         <form ref={form} onSubmit={submit}>
@@ -959,10 +990,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
                   {addDayButton('capact capsetwhen')}
                 </span>
                 <span className="row capkeys">
-                  <button className="capact" type="button" onClick={close}>
-                    <kbd className="keycap" aria-hidden="true">
-                      esc
-                    </kbd>
+                  <button className="capact" type="button" onClick={cancel}>
                     Cancel
                   </button>
                   <button className={`capact${text.trim() ? ' ready' : ''}`} type="submit" onPointerDown={saveTapped} {...(described ? { 'aria-describedby': described } : {})}>

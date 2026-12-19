@@ -78,7 +78,7 @@ describe('Capture on desktop', () => {
     await waitFor(async () => expect((await tasks(t.db))[0]?.title).toHaveLength(2000));
   });
 
-  it('saves nothing when empty, and Esc cancels', async () => {
+  it('saves nothing when empty, and Esc closes it', async () => {
     const t = await open();
     await userEvent.type(field(), '{Enter}');
     expect(await tasks(t.db)).toEqual([]);
@@ -364,6 +364,56 @@ describe('Capture on phone', () => {
       expect(sheet().style.transform).toBe('');
       expect(t.close).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('A draft kept on the device', () => {
+  it.each(['desktop', 'phone'] as const)('on %s, closing it any way but Cancel keeps what was typed, and the next Capture opens with it', async (layout) => {
+    const t = await open(layout);
+    await userEvent.type(field(), 'Half a thought');
+    await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Description' }), 'More of it');
+    // A press outside it, the scrim on phone and the page around it on desktop.
+    fireEvent.mouseDown(document.querySelector(layout === 'phone' ? '.scrim' : '.capoverlay')!);
+    fireEvent.click(document.querySelector(layout === 'phone' ? '.scrim' : '.capoverlay')!);
+    expect(t.close).toHaveBeenCalled();
+    expect(await tasks(t.db)).toEqual([]);
+    cleanup();
+    await open(layout);
+    expect(field()).toHaveValue('Half a thought');
+    expect(screen.getByRole('group', { name: 'Description' })).toHaveTextContent('More of it');
+  });
+
+  it('Esc closes it and keeps it', async () => {
+    const t = await open();
+    await userEvent.type(field(), 'Half a thought');
+    await userEvent.keyboard('{Escape}');
+    expect(t.close).toHaveBeenCalled();
+    cleanup();
+    await open();
+    expect(field()).toHaveValue('Half a thought');
+  });
+
+  it.each(['desktop', 'phone'] as const)('on %s, Cancel clears it, and carries no key', async (layout) => {
+    const t = await open(layout);
+    await userEvent.type(field(), 'Half a thought');
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancel).not.toHaveAttribute('aria-keyshortcuts');
+    expect(cancel.querySelector('.keycap')).toBeNull();
+    await userEvent.click(cancel);
+    expect(t.close).toHaveBeenCalled();
+    cleanup();
+    await open(layout);
+    expect(field()).toHaveValue('');
+  });
+
+  it('is gone once saved', async () => {
+    const t = await open();
+    await userEvent.type(field(), 'Call the bank{Enter}');
+    await waitFor(() => expect(t.close).toHaveBeenCalled());
+    cleanup();
+    await open();
+    expect(field()).toHaveValue('');
   });
 });
 

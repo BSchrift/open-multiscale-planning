@@ -162,11 +162,16 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   await expect.poll(() => inbox(page)).toEqual([{ title: 'Paint the fence' }]);
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length)).toBe(1);
 
-  // Opens again with an empty field.
+  // Opens again with an empty field. Esc puts it away and keeps what was typed, which the next press brings back.
   await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
   await expect(field).toHaveValue('');
+  await field.fill('Half a thought');
   await field.press('Escape');
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length)).toBe(1);
+  await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
+  await expect(field).toHaveValue('Half a thought');
+  await field.fill('');
+  await field.press('Escape');
 
   const outbox = await page.evaluate(() =>
     (window.multiscaleElectron as ElectronBridge).db.all("SELECT field FROM outbox WHERE field = 'title'", []),

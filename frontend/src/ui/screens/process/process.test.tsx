@@ -1103,8 +1103,9 @@ describe('Process on desktop', () => {
       expect(m.animated.map((a) => a.el)).toEqual([copy, card().querySelector('.pxitem')]);
       expect(m.animated[0]!.keyframes.at(-1)).toEqual({ opacity: 0, transform: 'scale(.6)' });
       expect(m.animated[0]!.options.duration).toBe(200);
-      expect(m.animated[1]!.keyframes).toEqual([{ opacity: 0 }, { opacity: 0, offset: 320 / 440 }, { opacity: 1 }]);
-      expect(m.animated[1]!.options.duration).toBe(440);
+      // Linear as a whole, so the hold ends at its offset in real time; only the fade in takes the easing.
+      expect(m.animated[1]!.keyframes).toEqual([{ opacity: 0 }, { opacity: 0, offset: 320 / 440, easing: expect.any(String) }, { opacity: 1 }]);
+      expect(m.animated[1]!.options).toMatchObject({ duration: 440, easing: 'linear' });
       // The chip says where it went, in One offs' look, and is decoration only.
       expect(m.mark()).toHaveTextContent('One offs');
       expect(m.mark()).toHaveClass('pxleave-one_off');
@@ -1148,7 +1149,7 @@ describe('Process on desktop', () => {
       expect(m.ghost().keyframes.at(-1)).toEqual({ opacity: 0, transform: 'translateY(16px) scale(.96)' });
       expect(m.ghost().el.parentElement).toBe(card().parentElement);
       expect(m.ghost().el).toHaveClass('pxghost-skip');
-      expect(m.animated.at(-1)!.keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+      expect(m.animated.at(-1)!.keyframes).toEqual([{ opacity: 0, easing: expect.any(String) }, { opacity: 1 }]);
       // Mark done: the title struck through, with the Done badge beside it, then it lifts away.
       await userEvent.click(btn('Mark done'));
       await screen.findByRole('heading', { name: 'Return the books' });

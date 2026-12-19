@@ -102,7 +102,7 @@ describe('Plan page', () => {
       const card = await screen.findByRole('region', { name: 'This stretch' });
       expect(within(card).getByRole('heading', { level: 2, name: 'Oct 1 to Dec 31' })).toBeVisible();
       expect(card).toHaveTextContent('This stretch · Calendar quarters');
-      expect(card).toHaveTextContent('Week 5 of 14 · 0 of 2 milestones done · 2 late');
+      expect(card).toHaveTextContent('Week 5 of 14 · 0 of 2 milestones done · 2 overdue');
       expect(card).toHaveTextContent('Next planning Thu Dec 24');
       expect(within(card).queryByRole('button')).toBeNull();
       expect(screen.queryByText('Plan the next stretch.')).toBeNull();
@@ -110,7 +110,7 @@ describe('Plan page', () => {
       const projects = screen.getByRole('region', { name: 'Projects in this stretch' });
       const rows = within(projects).getAllByRole('button', { name: /^[^,]+, \d+ tasks?\. / });
       expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual([
-        'Bake a sourdough loaf, 3 tasks. Overdue. Make a starter, 8 days late. Runs past Dec 31',
+        'Bake a sourdough loaf, 3 tasks. Overdue. Make a starter, due Oct 25. Runs past Dec 31',
         'Train for the race, 1 task. Past end date. End date Oct 20 · 3h left. Ended Tue Oct 20',
       ]);
       expect(rows[0]).toHaveTextContent('3 tasks');
@@ -357,7 +357,7 @@ describe('This week on Plan', () => {
       await page(layout, { seed: week });
       const projects = await screen.findByRole('region', { name: 'Projects in this stretch' });
       expect(within(projects).getByRole('button', { name: /^Bake a sourdough loaf, / })).toHaveAccessibleName(
-        'Bake a sourdough loaf, 3 tasks. Overdue. Make a starter, 8 days late. 2h of 4h this week · 1h more planned. Runs past Dec 31',
+        'Bake a sourdough loaf, 3 tasks. Overdue. Make a starter, due Oct 25. 2h of 4h this week · 1h more planned. Runs past Dec 31',
       );
       expect(projects).toHaveTextContent('2h of 4h this week · 1h more planned');
       // A project with no aim has no week line.
@@ -638,7 +638,8 @@ describe('Planning ahead', () => {
       expect(within(bread).getByRole('heading', { level: 3, name: 'Learn to bake bread' })).toBeVisible();
       expect(within(bread).getByText('2h this stretch')).toBeVisible();
       expect(within(bread).getByRole('button', { name: 'Open project Bake a sourdough loaf' })).toBeVisible();
-      expect(within(bread).getByText('1 project late')).toBeVisible();
+      // The project's own Overdue pill says it: no line of its own.
+      expect(within(bread).queryByText('1 project late')).toBeNull();
       expect(within(bread).getByRole('button', { name: 'Add project to Learn to bake bread' })).toBeVisible();
       expect(within(bread).getByRole('button', { name: 'Add practice to Learn to bake bread' })).toBeVisible();
       expect(within(screen.getByRole('region', { name: 'Paint the house' })).getByText('No practices or projects')).toBeVisible();
@@ -662,10 +663,11 @@ describe('Planning ahead', () => {
       const sheet = screen.getByRole('dialog', { name: 'Bake a sourdough loaf' });
       expect(within(sheet).getByRole('heading', { name: 'Bake a sourdough loaf' })).toBeVisible();
       expect(within(sheet).getByText('Goal: Learn to bake bread. Runs Oct 1 to Jun 30.')).toBeVisible();
-      expect(within(sheet).getByText('Overdue', { selector: '.pill' })).toBeVisible();
+      // The project's pill, then the same pill on its overdue milestone's timeline row.
+      expect(within(sheet).getAllByText('Overdue', { selector: '.pill' })).toHaveLength(2);
       expect(within(sheet).getByText('Make a starter was due 8 days ago')).toBeVisible();
       // The project page's own timeline: progress, then each milestone.
-      expect(within(sheet).getByRole('img', { name: /Whole project, .* done, .* left\. Milestone Make a starter, overdue since Oct 25\./ })).toBeVisible();
+      expect(within(sheet).getByRole('img', { name: /Whole project, .* done, .* left\. Milestone Make a starter, Overdue, due Oct 25\./ })).toBeVisible();
 
       // Closing comes back to the same block, on the same step, with nothing left.
       await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
@@ -936,7 +938,7 @@ describe('Planning ahead', () => {
       const overdue = screen.getByRole('region', { name: 'Overdue (2)' });
       expect(within(overdue).getByRole('heading', { name: 'Overdue (2)' })).toBeVisible();
       expect(within(overdue).getByText('Was due to end Oct 20. 3h of tasks still open.')).toBeVisible();
-      expect(within(overdue).getByText("In Bake a sourdough loaf. Was due Oct 25 and isn't marked done.")).toBeVisible();
+      expect(within(overdue).getByText('In Bake a sourdough loaf. Due Oct 25.')).toBeVisible();
       expect(screen.queryByRole('region', { name: 'Needs a call' })).toBeNull();
       const projects = screen.getByRole('region', { name: 'Projects in this plan' });
       expect(within(projects).getByRole('button', { name: 'Bake a sourdough loaf: Pause, Mark done, Drop' })).toBeVisible();
@@ -1402,7 +1404,7 @@ describe('Planning ahead', () => {
       expect(within(screen.getByRole('region', { name: 'What changed' })).getByText('You kept everything as it was.')).toBeVisible();
       const overdue = screen.getByRole('region', { name: 'Projects · 2 overdue' });
       expect(within(overdue).getByText('Train for the race. Was due to end Oct 20. 3h of tasks still open.')).toBeVisible();
-      expect(within(overdue).getByText("Make a starter. In Bake a sourdough loaf. Was due Oct 25 and isn't marked done.")).toBeVisible();
+      expect(within(overdue).getByText('Make a starter. In Bake a sourdough loaf. Due Oct 25.')).toBeVisible();
       expect(screen.queryByText(/needs a call/i)).toBeNull();
       expect(screen.getByText('Nothing planned for Run a 10k, Paint the house.')).toBeVisible();
       expect(screen.getByText('Next planning: Mar 24.')).toBeVisible();

@@ -11,7 +11,7 @@ import type { FormEvent } from 'react';
 import { addDays, formatDate, formatMinutes, localDate, nowInstant, today } from '../../../core/dates';
 import { backlogId, backlogTitle, projectFromBacklog, untouchedSince } from '../../../core/backlog';
 import { bringBack, isLater } from '../../../core/later';
-import { applyPlanChange, cadenceBefore, lateMilestone, minutesLeft } from '../../../core/plan';
+import { applyPlanChange, cadenceBefore, minutesLeft } from '../../../core/plan';
 import type { PlanContext, ProjectPlan, Stretch } from '../../../core/plan';
 import { shortWord, status } from '../../../core/status';
 import { colourOf, tagsOf } from '../../../core/tags';
@@ -443,7 +443,6 @@ export function GoalsStep(props: {
     const changed = data.changed[g.id];
     const quiet = changed !== undefined && localDate(changed, ctx.clock.zone()) <= cadenceBefore(ctx.settings, on);
     const asks = !has && (g.state === 'not_now' || quiet);
-    const late = projects.filter((p) => p.project.state === 'active' && (p.project.end < on || lateMilestone(p, ctx))).length;
     const time = behind ? hours(g.id) : 0;
     const titleId = `goal-${g.id}`;
     return (
@@ -508,7 +507,6 @@ export function GoalsStep(props: {
         )}
         {backlogBlock(g, asks)}
         {!has && <div className="small quiet">No practices or projects</div>}
-        {late > 0 && <div className="small overtext">{plural(late, 'project')} late</div>}
         {asks && (
           <div className="row" role="group" aria-label={`Still a goal: ${g.title}?`}>
             <span className="small quiet grow">Nothing active. Still a goal?</span>

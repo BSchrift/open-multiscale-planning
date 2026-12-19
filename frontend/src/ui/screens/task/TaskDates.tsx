@@ -1,10 +1,11 @@
 // A task's dates in its popup, for wherever Belongs to has it going, with the rules One offs and Process use: a one off
 // repeats or has a day or a run of days, as the add form sets them; a project's task or an Inbox item has a day or a run
 // and never repeats; and a goal's backlog has none, as Belongs to's note says. One day can be a deadline, or have a time
-// range, and a one off's a set time. They save with the rest of the popup, on Save.
+// range, and a one off's a set time, which ends where the popup's Time estimate does. They save with the rest of the
+// popup, on Save.
 
 import { sameSchedule, scheduledDue, setOnceDates } from '../../../core/schedule';
-import type { Fields, LocalDate, Task } from '../../../core/types';
+import type { Fields, LocalDate, Minutes, Task } from '../../../core/types';
 import { draftSchedule, scheduleError, whenFields } from '../../components/oneoff/draft';
 import type { OneOffDraft } from '../../components/oneoff/draft';
 import { RepeatFields } from '../../components/oneoff/OneOffForm';
@@ -60,13 +61,23 @@ const NONE: Partial<Record<DatesFor, string>> = {
   backlog: 'Tasks with no project have no date.',
 };
 
-export function TaskDates(props: { kind: DatesFor; draft: OneOffDraft; put(patch: Partial<OneOffDraft>): void; said?: boolean }) {
+export function TaskDates(props: {
+  kind: DatesFor;
+  draft: OneOffDraft;
+  put(patch: Partial<OneOffDraft>): void;
+  said?: boolean;
+  /** The popup's Time estimate, which a set time's end shows and sets. */
+  estimate: Minutes;
+  onEstimate(minutes: Minutes): void;
+}) {
   const { kind, draft, put } = props;
   const none = NONE[kind];
   if (none && props.said) return null;
   return (
     <div className="stack8 taskpopdates">
-      {none ? <p className="small quiet">{none}</p> : <RepeatFields draft={kind === 'one_off' ? draft : onceOf(draft)} put={put} onceOnly={kind !== 'one_off'} />}
+      {none ? <p className="small quiet">{none}</p> : (
+        <RepeatFields draft={kind === 'one_off' ? draft : onceOf(draft)} put={put} onceOnly={kind !== 'one_off'} estimate={props.estimate} onEstimate={props.onEstimate} />
+      )}
     </div>
   );
 }

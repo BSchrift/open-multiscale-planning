@@ -115,7 +115,7 @@ describe('OneOffForm', () => {
     expect(onSave).not.toHaveBeenCalled();
 
     fireEvent.change(field('End date'), { target: { value: '2026-11-05' } });
-    fireEvent.change(field('Time'), { target: { value: String(EST_STEPS.indexOf(45)) } });
+    fireEvent.change(field('Time estimate'), { target: { value: String(EST_STEPS.indexOf(45)) } });
     await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
     expect(onSave).toHaveBeenCalledWith({
       kind: 'one_off',
@@ -224,7 +224,7 @@ describe('OneOffForm', () => {
     const onCancel = vi.fn();
     await inApp(<OneOffForm onSave={onSave} onCancel={onCancel} />);
     await userEvent.type(field('Title'), 'Collect the parcel');
-    await typeTime(document.body, 'Time', '45', () => {
+    await typeTime(document.body, 'Time estimate', '45', () => {
       expect(onSave).not.toHaveBeenCalled();
       expect(onCancel).not.toHaveBeenCalled();
     });

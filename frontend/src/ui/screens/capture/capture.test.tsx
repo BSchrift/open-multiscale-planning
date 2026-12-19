@@ -41,7 +41,7 @@ describe('Capture on desktop', () => {
     await open();
     expect(screen.getByRole('dialog', { name: 'Capture' })).toBeInTheDocument();
     expect(await screen.findByRole('combobox', { name: 'Capture to Inbox' })).toHaveFocus();
-    expect(screen.getByRole('slider', { name: 'Estimate' })).toHaveAttribute('aria-valuetext', 'No estimate');
+    expect(screen.getByRole('slider', { name: 'Time estimate' })).toHaveAttribute('aria-valuetext', 'No estimate');
     expect(screen.getByText('Saves to Inbox')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add details' })).toHaveAttribute('aria-expanded', 'false');
     expect(field()).toHaveAttribute('aria-expanded', 'false');
@@ -92,7 +92,7 @@ describe('Capture on desktop', () => {
 
   it('keeps a time estimate set without opening the details, and Enter saves it with the task', async () => {
     const t = await open();
-    fireEvent.change(screen.getByRole('slider', { name: 'Estimate' }), { target: { value: String(EST_STEPS.indexOf(120)) } });
+    fireEvent.change(screen.getByRole('slider', { name: 'Time estimate' }), { target: { value: String(EST_STEPS.indexOf(120)) } });
     await userEvent.type(field(), 'Fix the gate{Enter}');
     await screen.findByText(/Saved to Inbox/);
     expect(await tasks(t.db)).toMatchObject([{ kind: 'inbox', title: 'Fix the gate', estimate_min: 120 }]);
@@ -101,7 +101,7 @@ describe('Capture on desktop', () => {
   it('takes a typed time, where Esc and Enter stop at the field rather than closing or saving, and saves it with the task', async () => {
     const t = await open();
     await userEvent.type(field(), 'Fix the gate');
-    await typeTime(screen.getByRole('dialog', { name: 'Capture' }), 'Estimate', '1.5h', async () => {
+    await typeTime(screen.getByRole('dialog', { name: 'Capture' }), 'Time estimate', '1.5h', async () => {
       expect(t.close).not.toHaveBeenCalled();
       expect(await tasks(t.db)).toEqual([]);
     });
@@ -171,7 +171,7 @@ describe('Capture on desktop', () => {
   it('adds to this week with a project, at its estimate; the pills go, and the choice with them, when Send to is the Inbox', async () => {
     const t = await open();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    fireEvent.change(screen.getByRole('slider', { name: 'Estimate' }), { target: { value: String(EST_STEPS.indexOf(120)) } });
+    fireEvent.change(screen.getByRole('slider', { name: 'Time estimate' }), { target: { value: String(EST_STEPS.indexOf(120)) } });
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
     await userEvent.click(screen.getByRole('button', { name: 'Add to this week' }));
     expect(screen.getByText('Saves to Paint the fence, this week')).toBeInTheDocument();
@@ -255,7 +255,7 @@ describe('Capture on phone', () => {
   it('shows Time under the name before Add details, and Save keeps what it says', async () => {
     const t = await open('phone');
     expect(screen.getByRole('button', { name: 'Add details' })).toHaveAttribute('aria-expanded', 'false');
-    const slider = screen.getByRole('slider', { name: 'Estimate' });
+    const slider = screen.getByRole('slider', { name: 'Time estimate' });
     fireEvent.change(slider, { target: { value: String(EST_STEPS.indexOf(45)) } });
     await waitFor(() => expect(slider).toHaveAttribute('aria-valuetext', '45m'));
     await userEvent.type(field(), 'Call the bank');
@@ -378,11 +378,11 @@ describe("Capture's details", () => {
   for (const layout of ['desktop', 'phone'] as const) {
     it(`open under Time with Send to, then Milestone and Description, and Time shows once (${layout})`, async () => {
       const t = await open(layout);
-      expect(order(screen.getByRole('dialog', { name: 'Capture' }))).toEqual(['Estimate']);
+      expect(order(screen.getByRole('dialog', { name: 'Capture' }))).toEqual(['Time estimate']);
       await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
       await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
       await screen.findByRole('combobox', { name: 'Milestone' });
-      expect(order(screen.getByRole('dialog', { name: 'Capture' }))).toEqual(['Estimate', 'Send to', 'Milestone', 'Formatting', 'Description']);
+      expect(order(screen.getByRole('dialog', { name: 'Capture' }))).toEqual(['Time estimate', 'Send to', 'Milestone', 'Formatting', 'Description']);
       await userEvent.type(field(), 'Buy brushes');
       await userEvent.type(screen.getByRole('textbox', { name: 'Description' }), 'Two **wide** ones{Enter}and a narrow one');
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -395,11 +395,11 @@ describe("Capture's details", () => {
       await open(layout);
       field().focus();
       await userEvent.tab();
-      expect(screen.getByRole('slider', { name: 'Estimate' })).toHaveFocus();
+      expect(screen.getByRole('slider', { name: 'Time estimate' })).toHaveFocus();
       await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
       field().focus();
       await userEvent.tab();
-      expect(screen.getByRole('slider', { name: 'Estimate' })).toHaveFocus();
+      expect(screen.getByRole('slider', { name: 'Time estimate' })).toHaveFocus();
     });
   }
 
@@ -429,7 +429,7 @@ describe('Capture in the app', () => {
   it('opens from the phone + button and lands in the Inbox count', async () => {
     await renderApp({ layout: 'phone' });
     await userEvent.click(await screen.findByRole('button', { name: 'Capture a task' }));
-    expect(await screen.findByRole('slider', { name: 'Estimate' })).toBeVisible();
+    expect(await screen.findByRole('slider', { name: 'Time estimate' })).toBeVisible();
     await userEvent.type(await screen.findByRole('combobox', { name: 'Capture to Inbox' }), 'Call the bank');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('button', { name: 'Inbox, 1 to sort' })).toBeInTheDocument();
@@ -444,7 +444,7 @@ describe('Capture in the app', () => {
     await renderApp();
     await screen.findByRole('navigation', { name: 'Main' });
     act(() => void fireEvent.keyDown(window, { code: 'Space', key: ' ', shiftKey: true, metaKey: true }));
-    expect(await screen.findByRole('slider', { name: 'Estimate' })).toBeVisible();
+    expect(await screen.findByRole('slider', { name: 'Time estimate' })).toBeVisible();
     await userEvent.type(await screen.findByRole('combobox', { name: 'Capture to Inbox' }), 'Call the bank{Enter}');
     expect(await screen.findByText('Saved to Inbox, 1 waiting')).toBeInTheDocument();
   });
@@ -633,17 +633,17 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
       : 'Time stays under the list while it’s open',
     async () => {
       await find();
-      expect(screen.getByRole('slider', { name: 'Estimate' })).toBeVisible();
+      expect(screen.getByRole('slider', { name: 'Time estimate' })).toBeVisible();
       await userEvent.type(search(), 'stretch');
       await screen.findByRole('listbox');
       if (layout === 'phone') {
-        expect(screen.queryByRole('slider', { name: 'Estimate' })).toBeNull();
+        expect(screen.queryByRole('slider', { name: 'Time estimate' })).toBeNull();
         await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-        expect(screen.getAllByRole('slider', { name: 'Estimate' })).toHaveLength(1);
+        expect(screen.getAllByRole('slider', { name: 'Time estimate' })).toHaveLength(1);
         await userEvent.click(screen.getByRole('button', { name: 'Hide details' }));
         await userEvent.clear(search());
       }
-      expect(screen.getByRole('slider', { name: 'Estimate' })).toBeVisible();
+      expect(screen.getByRole('slider', { name: 'Time estimate' })).toBeVisible();
     },
   );
 });
@@ -726,7 +726,7 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
     expect(screen.getByText('Today, 5:45pm to 6:45pm').childNodes).toHaveLength(1);
     expect(screen.getByText('Overlaps Team sync prep by 15m.')).toBeVisible();
     // The drafted time already sets the length, so Time waits in Add details here.
-    expect(screen.queryByRole('slider', { name: 'Estimate' })).toBeNull();
+    expect(screen.queryByRole('slider', { name: 'Time estimate' })).toBeNull();
   });
 
   it('saves an Inbox item with its block at that time, its length as its time, and Undo takes both away', async () => {
@@ -745,8 +745,8 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
   it('its Time slider, in Add details, starts at the draft’s length and changes it as it moves, never under 15 minutes, and saves that length', async () => {
     const t = await hold();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    expect(screen.getAllByRole('slider', { name: 'Estimate' })).toHaveLength(1);
-    const slider = screen.getByRole('slider', { name: 'Estimate' });
+    expect(screen.getAllByRole('slider', { name: 'Time estimate' })).toHaveLength(1);
+    const slider = screen.getByRole('slider', { name: 'Time estimate' });
     expect(slider).toHaveAttribute('aria-valuetext', '1h');
     fireEvent.change(slider, { target: { value: String(EST_STEPS.indexOf(90)) } });
     expect(draft()).toHaveTextContent('5:45pm to 7:15pm');

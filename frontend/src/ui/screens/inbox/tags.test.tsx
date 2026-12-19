@@ -74,6 +74,8 @@ describe.each(['desktop', 'phone'] as const)('tags in the Inbox, on %s', (layout
     await userEvent.click(within(picker).getByRole('option', { name: '#errands, 3 here' }));
     expect(names()).toEqual(['Book the car service', 'Pick up the dry cleaning', 'Drop off the donations']);
     expect(status()).toHaveTextContent('Showing only tag errands, 3 of 7');
+    // The chosen tag is never cut: on phone its pill is whole, wrapping as one.
+    expect(slotButton().querySelector('.tagpill')!.classList.contains('whole')).toBe(layout === 'phone');
     expect(screen.getByText('3 of 7')).toBeInTheDocument();
     // The chosen tag is left out of the rows, which show only their others.
     expect(pills(row('Book the car service'))).toEqual(['#calls']);

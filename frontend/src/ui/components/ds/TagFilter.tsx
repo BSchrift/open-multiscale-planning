@@ -118,9 +118,9 @@ export function TagFilter(props: {
     setQ('');
   };
 
-  // The button's pills: two joined on desktop, then "or 2 more"; on phone the first, then "or 1 more", so the slot
-  // keeps one line.
-  const pill = (tag: string) => <TagPill key={tag} tag={tag} colour={props.colourOf(tag)} />;
+  // The button's pills: two joined on desktop, then "or 2 more"; on phone the first, then "or 1 more". A chosen tag is
+  // never cut: on phone the button takes the row and its pill wraps whole.
+  const pill = (tag: string) => <TagPill key={tag} tag={tag} colour={props.colourOf(tag)} whole={phone} />;
   let held = null;
   if (filter) {
     const two = !phone && filter.tags.length === 2;

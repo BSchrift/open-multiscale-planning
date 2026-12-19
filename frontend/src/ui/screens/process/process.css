@@ -1056,18 +1056,16 @@
   padding: 0;
 }
 
-/* Phone: the top bar wraps, so the chip lies over the bar's end, just before Undo, rather than taking room that would
-   push Undo onto a line of its own. */
-[data-layout='phone'] .pxtop {
-  position: relative;
+/* Phone: the top bar wraps, so the chip takes the progress bar's place while it shows, and grows from nothing into what
+   the line has left, rather than adding to the line and pushing Undo onto a line of its own. */
+[data-layout='phone'] .pxtop:has(> .pxleave) > .pxbar {
+  display: none;
 }
 
 [data-layout='phone'] .pxtop > .pxleave {
-  position: absolute;
-  top: calc(var(--tap) / 2);
-  right: calc(var(--tap) + var(--space-3));
-  max-width: 55%;
-  translate: 0 -50%;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: max-content;
 }
 
 @keyframes pxleave {

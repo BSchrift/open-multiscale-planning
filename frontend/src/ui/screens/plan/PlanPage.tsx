@@ -53,7 +53,8 @@ function GroupList(props: { groups: PlanGroup[]; phone: boolean }) {
             <div key={it.key} className="planshowrow small">
               <Diamond cls={g.oneOffs ? 'oo' : diamondClass(it.state)} phone={props.phone} />
               <span className="grow">{it.name}</span>
-              <span className={it.late ? 'latetext' : 'quiet'}>{it.when}</span>
+              {it.late && <Pill tone="red">Overdue</Pill>}
+              <span className="quiet">{it.when}</span>
             </div>
           ))}
         </div>
@@ -200,7 +201,7 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
                 </span>{' '}
                 <span className="stnext">
                   <Pill tone={row.st.tone}>{row.st.pill}</Pill>{' '}
-                  <span className={row.next.late ? 'latetext' : undefined}>{row.next.text}</span>
+                  <span>{row.next.text}</span>
                 </span>{' '}
                 {phone && aim && <span className="stweekline">{aim.text}</span>}
               </span>{' '}
@@ -426,7 +427,7 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
                 {counts.total > 0 && !(lastWeek && !planned) && counts.late > 0 && (
                   <>
                     {' · '}
-                    <span className="latetext">{`${counts.late} late`}</span>
+                    <Pill tone="red">{`${counts.late} overdue`}</Pill>
                   </>
                 )}
               </p>

@@ -706,7 +706,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
           ) : (
             <span className="projmark" aria-hidden="true" />
           )}
-          <span className="strong">{call.title}</span>
+          <span className="strong">{call.title}</span> {m && <Pill tone="red">Overdue</Pill>}
         </div>
         <div className="small quiet">{call.sub}</div>
       </div>

@@ -62,11 +62,11 @@ test('with no cadence, Plan your first stretch asks how often first, and the fir
   await expect(page.getByText('Your first stretch: Nov 3 to Dec 31')).toBeVisible();
   await card.getByRole('radio', { name: 'Every few weeks or months' }).click();
   await expect(page.getByText('Your first stretch: Nov 3 to Dec 2')).toBeVisible();
-  await card.getByRole('radio', { name: 'Weeks' }).click();
+  await card.getByRole('radio', { name: 'Weeks', exact: true }).click();
   await card.getByRole('slider', { name: 'Every' }).fill('6');
   await expect(card.getByRole('slider', { name: 'Every' })).toHaveAttribute('aria-valuetext', 'Every 6 weeks');
   await expect(page.getByText('Your first stretch: Nov 3 to Dec 14')).toBeVisible();
-  if (phone) for (const name of ['Calendar quarters', 'Weeks']) await expectTapTarget(card.getByRole('radio', { name }));
+  if (phone) for (const name of ['Calendar quarters', 'Weeks']) await expectTapTarget(card.getByRole('radio', { name, exact: true }));
   if (phone) await expectTapTarget(card.getByRole('button', { name: 'Starting Tue Nov 3' }));
   await main(page, phone, 'Continue').click();
   await expect(heading(page, 'Step 2 of 6, Goals. Are these still your goals?')).toBeFocused();

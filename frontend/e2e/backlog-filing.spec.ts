@@ -25,7 +25,7 @@ test("Capture saves straight to a goal's backlog, which it makes", async ({ page
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/capture-backlog-${info.project.name}.png` });
   await capture.getByRole('combobox', { name: /Capture to/ }).fill('Buy a banneton');
   await capture.getByRole('combobox', { name: /Capture to/ }).press('Enter');
-  await expect(page.getByText(/^Saved .+ to Learn to bake bread, No project\.$/)).toBeVisible();
+  await expect(page.getByText(/^Saved to Learn to bake bread, No project\.$/)).toBeVisible();
   expect(await readRecord(page, 'project', 'backlog:g1')).toMatchObject({ objective_id: 'g1', state: 'active', title: 'Learn to bake bread, No project' });
 });
 

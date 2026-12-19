@@ -594,7 +594,7 @@ test('Time under the name and Add details send a task with its time straight to 
   await expect(capture.getByRole('button', { name: 'Send to One offs' })).toBeVisible();
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
   else await field.press('Enter');
-  await expect(toast(page)).toContainText('Saved Return the books to One offs.');
+  await expect(toast(page)).toContainText('Saved to One offs.');
   await expect(capture).toHaveCount(0);
 
   await expect(rows(page)).toHaveCount(3);

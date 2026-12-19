@@ -1,7 +1,7 @@
 import UIKit
 import UniformTypeIdentifiers
 
-/// Saves what was shared, shows a tick with what it saved where for a moment, and closes, so sharing takes one tap.
+/// Saves what was shared, shows a tick with where it saved it for a moment, and closes, so sharing takes one tap.
 class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -9,18 +9,12 @@ class ShareViewController: UIViewController {
             do {
                 guard let text = await sharedText() else { throw CocoaError(.fileReadUnknown) }
                 try ShareQueue.add(text)
-                await showSaved(Self.savedWords(text))
+                await showSaved("Saved to Inbox.")
                 extensionContext?.completeRequest(returningItems: nil)
             } catch {
                 extensionContext?.cancelRequest(withError: error)
             }
         }
-    }
-
-    /// The app's toast's words for a save, naming it by its first line, which the Inbox titles it by.
-    static func savedWords(_ text: String) -> String {
-        let name = text.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? text
-        return "Saved \(name) to Inbox."
     }
 
     /// A tick and the words, which VoiceOver reads out, held long enough to read before the sheet goes. Nothing fades.

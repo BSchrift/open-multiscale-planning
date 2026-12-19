@@ -15,10 +15,10 @@ async function save() {
   saving = true;
   problem.hidden = true;
   try {
-    const title = await multiscaleCapture.save(field.value);
+    await multiscaleCapture.save(field.value);
     field.value = '';
     // The same words as the app's toast, in a status VoiceOver reads, then the panel goes.
-    saved.textContent = `Saved ${title} to Inbox.`;
+    saved.textContent = 'Saved to Inbox.';
     document.body.classList.add('saved');
     going = window.setTimeout(() => void multiscaleCapture.dismiss(), SAVED_MS);
   } catch {
@@ -31,8 +31,9 @@ async function save() {
 
 field.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') void save();
-  // Esc puts the panel away and keeps what was typed for the next time it opens, as a click elsewhere does.
+  // Esc cancels: what was typed goes, and the panel is put away. A click elsewhere puts it away and keeps the text.
   if (event.key === 'Escape') {
+    field.value = '';
     problem.hidden = true;
     void multiscaleCapture.dismiss();
   }

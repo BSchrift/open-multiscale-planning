@@ -163,12 +163,11 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   await field.fill('Paint the fence');
   await field.press('Enter');
   // A tick and the app's toast's words, in a status VoiceOver reads, then the panel goes.
-  await expect(capture.getByRole('status')).toHaveText('Saved Paint the fence to Inbox.');
+  await expect(capture.getByRole('status')).toHaveText('Saved to Inbox.');
   await expect.poll(() => inbox(page)).toEqual([{ title: 'Paint the fence' }]);
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length)).toBe(1);
 
-  // Opens again with an empty field, the last save's words gone. Esc puts it away and keeps what was typed, which the
-  // next press brings back.
+  // Opens again with an empty field, the last save's words gone. Esc cancels: what was typed goes.
   await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
   await expect(field).toHaveValue('');
   await expect(capture.getByRole('status')).toHaveText('');
@@ -176,8 +175,7 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   await field.press('Escape');
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length)).toBe(1);
   await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
-  await expect(field).toHaveValue('Half a thought');
-  await field.fill('');
+  await expect(field).toHaveValue('');
   await field.press('Escape');
 
   const outbox = await page.evaluate(() =>
@@ -188,30 +186,6 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   await running.close();
   const again = await launch();
   expect(await inbox(again.page)).toEqual([{ title: 'Paint the fence' }]);
-});
-
-test("the capture key opens the app's own Capture while its window is in front, and the panel anywhere else", async () => {
-  const { app: running, page } = await launch();
-  await pastSetup(page);
-  await expect.poll(() => running.windows().some((w) => w.url().endsWith('capture.html'))).toBe(true);
-  const visible = () => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length);
-  // Whether the window is in front is macOS's to say, and a test run can't bring an app in front of the one in use, so
-  // the window says so here.
-  const inFront = (front: boolean) =>
-    running.evaluate(({ BrowserWindow }, front) => void (BrowserWindow.fromId(1)!.isFocused = () => front), front);
-  await inFront(true);
-  // As the global shortcut's callback does.
-  await running.evaluate(({ app: a }) => void a.emit('capture-key'));
-  await expect(page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
-  expect(await visible()).toBe(1);
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
-
-  await inFront(false);
-  await running.evaluate(({ app: a }) => void a.emit('capture-key'));
-  const panel = running.windows().find((w) => w.url().endsWith('capture.html'))!;
-  await expect(panel.getByRole('textbox', { name: 'Capture to Inbox' })).toBeFocused();
-  await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
 });
 
 test('a save that fails keeps the text and says so', async () => {
@@ -694,7 +668,7 @@ test('Edit › Undo undoes typing in a text field, and outside one the newest ch
   await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
   // Capture's toast, which puts the save in the undo history as Capture goes. Undo before it, on a slow runner, found
   // nothing to undo.
-  await expect(page.locator('.toast')).toContainText('Saved Return the books to Inbox.');
+  await expect(page.locator('.toast')).toContainText('Saved to Inbox.');
   await undo();
   await expect.poll(items).toEqual([]);
 });

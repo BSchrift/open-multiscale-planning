@@ -174,9 +174,9 @@ test('opens with no day and no time: Add day shows Day, Add time Starts at, a cl
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
   const toast = page.locator('.toast');
-  await expect(toast).toContainText('Saved Call the bank to Inbox, 2pm to 2:30pm.');
+  await expect(toast).toContainText('Saved to Inbox, 2pm to 2:30pm.');
   await expect(toast.getByRole('button', { name: 'Undo' })).toBeFocused();
-  await expect(toast.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription(/^Saved Call the bank to Inbox, 2pm to 2:30pm\. ?Beside Team sync\.$/);
+  await expect(toast.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription(/^Saved to Inbox, 2pm to 2:30pm\. ?Beside Team sync\.$/);
   const placed = page.getByRole('region', { name: "Today's timeline" }).getByText('Call the bank').first();
   await expect(placed).toBeVisible();
   await placed.scrollIntoViewIfNeeded();
@@ -207,7 +207,7 @@ test('Time opens on Set time, and Time range saves a time range on the day, with
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
   const toast = page.locator('.toast');
-  await expect(toast).toContainText(/Saved .+ to Inbox, Fri Dec 4, between 3pm and 5pm\./);
+  await expect(toast).toContainText(/Saved to Inbox, Fri Dec 4, between 3pm and 5pm\./);
   await expect(toast.getByRole('button', { name: 'Undo' })).toBeFocused();
 });
 
@@ -294,7 +294,7 @@ test("an end on the estimate's 5 minutes, such as 3:50pm, saves as the block's e
   await expect(estimate(page)).toHaveAttribute('aria-valuetext', '50m');
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(page.locator('.toast')).toContainText(/Saved .+ to Inbox, Fri Dec 4, 3pm to 3:50pm\./);
+  await expect(page.locator('.toast')).toContainText(/Saved to Inbox, Fri Dec 4, 3pm to 3:50pm\./);
 });
 
 test('phone at the largest text: Time and the range’s two ends stack in the sheet, with no sideways scroll', async ({ page }, info) => {
@@ -343,7 +343,7 @@ test('a day and time typed in the name is offered, and taking it fills Day and S
   await expect(starts(page)).toHaveValue('15:00');
   await expect(name(page)).toHaveValue('Dentist');
   await sheet(page).getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.toast')).toContainText(/Saved .+ to Inbox, Thu Dec 3, 3pm to 3:30pm\./);
+  await expect(page.locator('.toast')).toContainText(/Saved to Inbox, Thu Dec 3, 3pm to 3:30pm\./);
 });
 
 test('a deadline typed in the name is offered, and taken fills Day with Deadline on and no time, and saves it', async ({ page }, info) => {
@@ -368,7 +368,7 @@ test('a deadline typed in the name is offered, and taken fills Day with Deadline
   if (phone) await expectTapTarget(deadline);
   await shoot(page, info, 'deadline');
   await sheet(page).getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.toast')).toContainText(/Saved .+ to Inbox, due Fri Dec 4\./);
+  await expect(page.locator('.toast')).toContainText(/Saved to Inbox, due Fri Dec 4\./);
 });
 
 test('a time range typed in the name is offered with its hours, and taken opens Time range on them', async ({ page }, info) => {
@@ -388,7 +388,7 @@ test('a time range typed in the name is offered with its hours, and taken opens 
   await expect(name(page)).toHaveValue('Pick up the parcel');
   await shoot(page, info, 'offer-between-taken');
   await sheet(page).getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.toast')).toContainText(/Saved .+ to Inbox, today, between 3pm and 5pm\./);
+  await expect(page.locator('.toast')).toContainText(/Saved to Inbox, today, between 3pm and 5pm\./);
 
   // After 2pm: a range with one end.
   await capture(page, phone);
@@ -440,7 +440,7 @@ test('sent to One offs with a day and time, the one off takes the day as its dat
   await expect(sheet(page).getByText('Tomorrow, 10am to 10:30am', { exact: true })).toBeVisible();
   await shoot(page, info, 'oneoff');
   await sheet(page).getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.toast')).toContainText(/Saved .+ to One offs, Tomorrow, 10am to 10:30am\./);
+  await expect(page.locator('.toast')).toContainText(/Saved to One offs, Tomorrow, 10am to 10:30am\./);
   const nav = page.getByRole('navigation', { name: 'Main' });
   if (phone) {
     await nav.getByRole('button', { name: 'More' }).click();
@@ -609,5 +609,5 @@ test('desktop: Day and Starts at take a date and time typed part by part, as Chr
   await expect(day(page)).toHaveValue('2027-01-05');
   await expect(starts(page)).toHaveValue('14:45');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.toast')).toContainText(/^Saved .+ to Inbox, Tue Jan 5.*, 2:45pm to 3:15pm/);
+  await expect(page.locator('.toast')).toContainText(/^Saved to Inbox, Tue Jan 5.*, 2:45pm to 3:15pm/);
 });

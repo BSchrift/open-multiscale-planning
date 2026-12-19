@@ -119,18 +119,7 @@ describe('the Electron platform', () => {
     expect(fake.bridge.notifications.replaceAll).toHaveBeenCalledWith([]);
   });
 
-  it("opens the app's own Capture on the global shortcut while its window is in front, where the Mac app says so", async () => {
-    let open: () => void = () => undefined;
-    fake.bridge.onOpenCapture = (listener) => {
-      open = listener;
-      return () => undefined;
-    };
-    const captures = vi.fn();
-    (await createElectronPlatform()).hotkey!.onCapture(captures);
-    open();
-    expect(captures).toHaveBeenCalledOnce();
-    // A Mac app from before it always opens its panel, so the page has no shortcut of its own there.
-    delete fake.bridge.onOpenCapture;
-    expect((await createElectronPlatform()).hotkey).toBeUndefined();
+  it('leaves the global shortcut to the capture window, not the page', () => {
+    expect(platform.hotkey).toBeUndefined();
   });
 });

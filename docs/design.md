@@ -285,12 +285,12 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   in its foot. Capture's Day shows its day in words (Today, Tomorrow, Thu Dec 17) and opens the platform's date picker;
   Clear day and Clear time are chrome buttons with no box.
 - **Capture** (`screens/capture`): one filled button, Save, last in the foot, which keeps its disabled look until there's
-  a name. Its field says "Type a thought" and is named "Capture to {place}"; "Saves to {place}" shows once, in Meta
+  a name. No button holds a key: on desktop the keys sit in one quiet line under Cancel and Save, as Process's do. Its field says "Type a thought" and is named "Capture to {place}"; "Saves to {place}" shows once, in Meta
   `--ink-3` above the buttons, until Add details shows Send to. Send to is a `FieldButton` showing the place with its
   `KindMark`, opening the place picker under it on desktop and as a sheet on phone: the Inbox, One offs, each goal's
-  backlog, then the projects, each with its open milestones under it. A tap outside, a drag down, the × and Esc close
-  Capture and keep what was typed on the device for the next Capture; Cancel clears it. Saving closes it at once, and
-  the toast says "Saved {name} to {place}." with the day and time when set, and Undo. The Mac panel and the iPhone
+  backlog, then the projects, each with its open milestones under it. While something is typed a tap outside leaves
+  Capture open; Cancel, Esc, the × and a drag down close it and let it go. Saving closes it at once, and the toast says
+  "Saved to {place}." with the day and time when set, and Undo. The Mac panel and the iPhone
   share sheet say the same words beside a tick before they go, and the panel draws with copies of the tokens that
   `tokens.test.ts` keeps the same. The palette's frame is the 1px `--line` edge, not a kind's colour.
 - **`TextField`**: a field with its label above in Label at the regular weight in `--ink-2`, and help and error text tied

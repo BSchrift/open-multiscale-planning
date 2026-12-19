@@ -65,7 +65,7 @@ export function Prompt(props: { question: string; asked?: boolean; children: Rea
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <div className={`prompt${props.className ? ` ${props.className}` : ''}`} role="group" aria-labelledby={id}>
+    <div className={`promptq${props.className ? ` ${props.className}` : ''}`} role="group" aria-labelledby={id}>
       <h2 id={id} ref={heading} tabIndex={-1}>
         {props.question}
       </h2>

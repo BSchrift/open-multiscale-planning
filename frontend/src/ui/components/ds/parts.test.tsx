@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { systemClock } from '../../../core/clock';
 import type { Platform } from '../../../platform/types';
-import { AppProvider } from '../../app/store';
+import { AppProvider, PaneShown } from '../../app/store';
 import type { Layout } from '../../app/registry';
 import { Sheet } from '../Sheet';
 import {
@@ -505,6 +505,48 @@ describe('the layer stack', () => {
     expect((container.querySelector('[data-live]') as HTMLElement).inert).toBeFalsy();
     act(() => void fireEvent.keyDown(sheet, { key: 'Escape' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(main.inert).toBe(false);
+  });
+
+  it('leaves the page live while a sheet steps aside for a drag, or is out of sight with its pane', () => {
+    function Page(props: { aside: boolean }) {
+      return (
+        <>
+          <main>
+            <button type="button">Day</button>
+          </main>
+          <Sheet label="To schedule" aside={props.aside} onClose={() => {}}>
+            <p>Sheet</p>
+          </Sheet>
+        </>
+      );
+    }
+    const { container, rerender } = render(
+      <On>
+        <Page aside={false} />
+      </On>,
+    );
+    const main = container.querySelector('main')!;
+    expect(main.inert).toBe(true);
+    rerender(
+      <On>
+        <Page aside />
+      </On>,
+    );
+    expect(main.inert).toBe(false);
+    rerender(
+      <On>
+        <Page aside={false} />
+      </On>,
+    );
+    expect(main.inert).toBe(true);
+    rerender(
+      <On>
+        <PaneShown.Provider value={false}>
+          <Page aside={false} />
+        </PaneShown.Provider>
+      </On>,
+    );
     expect(main.inert).toBe(false);
   });
 });

@@ -603,7 +603,7 @@ function WaitingSheet(props: {
   const daySaid = (date: LocalDate) => dayName(date).replace(/^(Today|Tomorrow|Yesterday)$/, (n) => n.toLowerCase());
   return (
     <>
-    <Sheet label={other ? `To schedule ${weekSaid(other, current)}` : 'To schedule'} onClose={onClose} tall className={`tdsheet${aside ? ' aside' : ''}`}>
+    <Sheet label={other ? `To schedule ${weekSaid(other, current)}` : 'To schedule'} onClose={onClose} tall aside={aside} className={`tdsheet${aside ? ' aside' : ''}`}>
       <div className="between">
         <div>
           <h2>To schedule</h2>

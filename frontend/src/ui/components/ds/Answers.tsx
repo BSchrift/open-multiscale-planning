@@ -74,7 +74,7 @@ export function Stepper(props: {
   const atMin = value - step < min;
   const atMax = value + step > max;
   return (
-    <div className="stepper" role="group" aria-label={props.label} aria-labelledby={props.labelledBy}>
+    <div className="numstepper" role="group" aria-label={props.label} aria-labelledby={props.labelledBy}>
       <Button variant="icon" icon="minus" label={`${props.less}${of}`} aria-disabled={atMin || undefined} autoFocus={props.autoFocus} onClick={() => !atMin && props.onChange(value - step)} />
       <span className="stepvalue">
         <span aria-hidden="true">{props.shown(value)}</span>

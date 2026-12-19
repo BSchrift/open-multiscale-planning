@@ -53,6 +53,17 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
   // Read while rendering, before an autoFocus field inside can take focus. A menu's item goes as it's chosen, so a
   // dialog it opens goes back to where the menu's opener put focus instead.
   const [returnTo] = useState(() => (pressed?.isConnected && !pressed.closest('[role="menu"]') ? pressed : (document.activeElement as HTMLElement | null)));
+  // Before the effect below, so on close inert lifts before focus goes back. It follows `inert` as it changes: a sheet
+  // out of sight with its pane, or stepped aside for a drag onto the page, leaves the page live.
+  const inert = modal && !!opts.inert;
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || !inert) return;
+    const set = inertAround(element);
+    return () => {
+      for (const el of set) el.inert = false;
+    };
+  }, [inert]);
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
@@ -61,7 +72,6 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
         element.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'),
       );
     if (modal) element.dataset.layer = String(++opened);
-    const inerted = modal && opts.inert ? inertAround(element) : [];
     // The dialog itself takes focus unless something inside asked for it with autoFocus, so Enter can't fire a button.
     if (focus && !element.contains(document.activeElement)) element.focus();
     const onKey = (event: KeyboardEvent) => {
@@ -91,7 +101,6 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
     element.addEventListener('keydown', onKey);
     return () => {
       element.removeEventListener('keydown', onKey);
-      for (const el of inerted) el.inert = false;
       // Only once the dialog has gone: StrictMode also runs this cleanup on mount, with the dialog still there. And
       // only if focus went with it, so a dialog closing on its own (a sync answered it) leaves your typing alone.
       const lost = !document.activeElement || document.activeElement === document.body;

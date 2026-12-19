@@ -15,11 +15,14 @@ export function Sheet(props: {
   tall?: boolean;
   /** Another class for the sheet, for one that sizes itself. */
   className?: string;
+  /** Stepped out of sight while something from it is dragged onto the page behind, which stays live meanwhile. */
+  aside?: boolean;
   children: ReactNode;
 }) {
   const { layout } = useApp();
-  const ref = useDialogFocus<HTMLDivElement>(props.onClose, { inert: true });
   const shown = useContext(PaneShown);
+  // The rest of the screen is inert while it's open, but not while it's out of sight with its pane or stepped aside.
+  const ref = useDialogFocus<HTMLDivElement>(props.onClose, { inert: shown !== false && !props.aside });
   const flow = useContext(FlowFrame);
   // Opened from a page, it's drawn at the layout's root, so no sticky header or other stacking context there can hold
   // it under the tab bar or the + button, and the layout's styles still reach it. In a flow, it's drawn at the top of

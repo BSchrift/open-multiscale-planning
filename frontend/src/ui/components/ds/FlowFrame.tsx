@@ -39,7 +39,7 @@ export function FlowFrame(props: {
   const id = useId();
   return (
     <div className="flowframe">
-      <PinnedBar edge="top" className="flowtop">
+      <PinnedBar edge="top" className="frametop">
         <div className="flowtoprow">
           {props.exit}
           <h1 className="flowtitle">

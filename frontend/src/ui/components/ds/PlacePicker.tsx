@@ -27,7 +27,7 @@ export function PlacePicker(props: { label: string; groups: readonly PlaceGroup[
   const groups = props.groups.map((g) => ({ ...g, places: g.places.filter((p) => !q || p.name.toLowerCase().includes(q) || g.label?.toLowerCase().includes(q)) })).filter((g) => g.places.length);
   return (
     <div className="placepicker">
-      <input className="field" type="search" aria-label={`Search ${props.label.toLowerCase()}`} aria-controls={id} value={query} onChange={(e) => setQuery(e.target.value)} />
+      <input className="field" type="search" aria-label={`Search ${props.label.toLowerCase()}`} placeholder="Search" aria-controls={id} value={query} onChange={(e) => setQuery(e.target.value)} />
       <div id={id} className="placelist" role="group" aria-label={props.label}>
         {groups.map((g, i) => (
           <ul key={g.label ?? i} aria-label={g.label}>

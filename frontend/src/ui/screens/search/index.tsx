@@ -5,7 +5,7 @@
 // the same row lit when they close; a goal, project or practice on its page. On desktop it's a dialog near the top,
 // built like Capture's.
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { backlogGoal, isBacklog } from '../../../core/backlog';
 import { today } from '../../../core/dates';
@@ -15,7 +15,7 @@ import { readQuery, searchList } from '../../../core/search';
 import type { Group, Hit, Place, SearchKind } from '../../../core/search';
 import { colourOf } from '../../../core/tags';
 import { AreaScreen } from '../../app/Shell';
-import { useNav } from '../../app/nav';
+import { PaneShown, useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
 import type { ScreenProps } from '../../app/registry';
 import { AnswerBadge, Chip, Icon, TagFills, TagPills } from '../../components/ds';
@@ -292,7 +292,8 @@ export default function SearchScreen(props: ScreenProps) {
 }
 
 function SearchDialog(props: { onClose(): void; children: ReactNode }) {
-  const ref = useDialogFocus<HTMLDivElement>(props.onClose, { inert: true });
+  // Not while out of sight with its pane: the page shown then stays live.
+  const ref = useDialogFocus<HTMLDivElement>(props.onClose, { inert: useContext(PaneShown) !== false });
   return (
     <div ref={ref} className="capsheet srsheet" role="dialog" aria-modal="true" aria-label="Search" tabIndex={-1}>
       {props.children}

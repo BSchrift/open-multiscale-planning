@@ -23,7 +23,7 @@
 // params.stretchStart and stretchEnd are the stretch being planned: its projects come first, new projects end with it,
 // and the week isn't offered, since weekly planning follows.
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import { addWeeks, formatDate, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
 import { backlogTitle, fileToBacklog } from '../../../core/backlog';
@@ -47,7 +47,7 @@ import { useLater } from '../../app/laterSetting';
 import { useProcessKeys } from '../../app/processKeys';
 import type { ScreenProps } from '../../app/registry';
 import { useCutShares } from '../../app/shareImport';
-import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
+import { PaneShown, useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
 import { undoMessage } from '../../app/undoHistory';
 import type { UndoStep } from '../../app/undoHistory';
 import { HomeForm } from '../../components/editors';
@@ -346,7 +346,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     else if ((addRef.current && document.activeElement === addRef.current) || document.activeElement?.closest('.pkms')) focusPicker();
     else if (isField(document.activeElement)) focusTitle();
     else close();
-  }, { inert: true });
+    // Not while out of sight with its pane: the page shown then stays live.
+  }, { inert: useContext(PaneShown) !== false });
   // Focus is passed on explicitly, once what it goes to is drawn: a key that opened a form left it on the card.
   useEffect(() => {
     const to = refocus.current;

@@ -317,7 +317,7 @@
   box-shadow: inset var(--border-emphasis) 0 0 var(--line);
 }
 
-.keyswatch.info {
+.keyswatch.information {
   border: var(--border-hairline) dashed var(--line);
 }
 
@@ -560,14 +560,14 @@
 
 /* ConfirmQuestion, Prompt and RowQuestion. */
 .confirmq,
-.prompt {
+.promptq {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
 }
 
 .confirmq h2,
-.prompt h2 {
+.promptq h2 {
   margin: 0;
   font-size: var(--fs-heading);
   line-height: var(--lh-heading);
@@ -628,13 +628,13 @@
 }
 
 /* Stepper: minus and plus at least the tap size, growing with the text, with the value in place between them. */
-.stepper {
+.numstepper {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.stepper .btn.btn-icon {
+.numstepper .btn.btn-icon {
   min-width: max(var(--tap), 2.5em);
   min-height: max(var(--tap), 2.5em);
 }
@@ -943,7 +943,7 @@
   min-height: 0;
 }
 
-.flowtop {
+.frametop {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);

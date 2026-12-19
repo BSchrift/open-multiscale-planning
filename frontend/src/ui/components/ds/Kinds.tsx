@@ -14,7 +14,7 @@ const KINDS = [
   ['oneoff', 'One off'],
   ['inbox', 'Inbox item'],
   ['event', 'Event'],
-  ['info', 'Information'],
+  ['information', 'Information'],
 ] as const;
 
 const STRIP = [

@@ -8,7 +8,7 @@ import { formatTimeOfDay, localMinutes, weekStart } from '../../../core/dates';
 import { DRAWN_DAY, GRID } from '../../../core/slots';
 import type { LocalDate } from '../../../core/types';
 import { useApp } from '../../app/store';
-import { Button } from '../../components/ds/Button';
+import { PlacingBar as Bar } from '../../components/ds/Calendar';
 import type { LaneItem } from '../week/data';
 import { useLanding } from '../week/landing';
 import { useWeekActions } from '../week/useWeekActions';
@@ -24,23 +24,16 @@ export const whereOf = (item: Pick<LaneItem, 'kind' | 'task'>, projects: Readonl
 
 export function PlacingBar(props: { placing: DayPlacing }) {
   const { item, at, where } = props.placing;
+  // The design system's placing bar (ts-08 B): what it is, the time it's at, then Cancel and the one filled Place here.
   return (
-    <div className="card placingbar" role="group" aria-label={`Placing ${item.title}`}>
-      <div className="placingwhat">
-        <span className="strong">{item.title}</span>
-        <span className="lrowmeta">
-          {where} · {formatTimeOfDay(at.start)} to {formatTimeOfDay(at.end)}
-        </span>
-      </div>
-      <div className="row">
-        <Button variant="primary" size="compact" type="button" onClick={() => props.placing.place(at)}>
-          Place here
-        </Button>
-        <Button size="compact" type="button" onClick={props.placing.cancel}>
-          Cancel
-        </Button>
-      </div>
-    </div>
+    <Bar
+      name={item.title}
+      meta={where}
+      status={`${formatTimeOfDay(at.start)} to ${formatTimeOfDay(at.end)}`}
+      place="Place here"
+      onPlace={() => props.placing.place(at)}
+      cancel={{ label: 'Cancel', run: props.placing.cancel }}
+    />
   );
 }
 

@@ -302,7 +302,7 @@ test('a finished block put off with Answer later waits under Answer, and Not don
     const card = await askOnBlock(page, /^Write the report, 12pm to 1pm/);
     for (const name of ['Done', 'Partly', 'Not done']) await expectTapTarget(card.getByRole('button', { name, exact: true }));
     await card.getByRole('button', { name: 'Not done', exact: true }).click();
-    await expect(page.getByText('Answered Write the report: not done, in To schedule.')).toBeVisible();
+    await expect(page.getByText('Answered Write the report: not done.')).toBeVisible();
     await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Not done, Write the report, 12pm to 1pm, Project\./ })).toBeVisible();
     await expect((await waitingSheet(page)).getByRole('button', { name: /^Write the report, .*Not done today, Project, to schedule$/ })).toBeVisible();
     expect(errors).toEqual([]);
@@ -319,7 +319,7 @@ test('a finished block put off with Answer later waits under Answer, and Not don
   await toSchedule.getByRole('button', { name: /^Answer/ }).click();
   await prompt.getByRole('button', { name: 'Not done', exact: true }).click();
   await expect(prompt).toHaveCount(0);
-  await expect(page.getByText('Answered Write the report: not done, in To schedule.')).toBeVisible();
+  await expect(page.getByText('Answered Write the report: not done.')).toBeVisible();
 
   const timeline = page.getByRole('region', { name: "Today's timeline" });
   await expect(timeline.getByRole('button', { name: 'Not done, Write the report, 12pm to 1pm, Project.' })).toBeVisible();

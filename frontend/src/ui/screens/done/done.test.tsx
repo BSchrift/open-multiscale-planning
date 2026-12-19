@@ -165,7 +165,7 @@ describe('Done', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Answer: Fix the login redirect' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: '1 block to answer' })).getByRole('button', { name: 'Not done: Fix the login redirect' }));
-    expect(await screen.findByText('Answered Fix the login redirect: not done, in To schedule.')).toBeVisible();
+    expect(await screen.findByText('Answered Fix the login redirect: not done.')).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('region', { name: 'To answer' })).toBeNull());
     expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
   });

@@ -25,7 +25,9 @@ import { useBlockActions } from './useBlockActions';
 import './missed.css';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
-import { Stepper as Steps } from '../ds/Answers';
+import { AnswerButtons as Answers, Stepper as Steps } from '../ds/Answers';
+import { ActionBar } from '../ds/Bars';
+import { answeredSaid } from '../../../core/answered';
 
 type Choice = BlockAnswer['result'];
 export const CHOICES: readonly Choice[] = ['done', 'partly', 'not'];
@@ -64,10 +66,9 @@ export function answerFor(b: BlockRow, choice: Choice, minutes: Minutes): BlockA
  * 'Answered Draft chapter five: partly, 45 minutes left in To schedule.', 'Answered Piano: some, 20 minutes done.'
  */
 export function saidOf(b: BlockRow, choice: Choice, minutes: Minutes, freed: number): string {
-  const said = `Answered ${nameOf(b)}`;
-  if (b.practice_id) return { done: `${said}: did it.`, partly: `${said}: some, ${spokenMinutes(minutes)} done.`, not: `${said}: skipped.` }[choice];
-  if (choice === 'done') return `${said}: done${andLater(freed)}.`;
-  return choice === 'partly' ? `${said}: partly, ${spokenMinutes(minutes)} left in To schedule.` : `${said}: not done, in To schedule.`;
+  // The one sentence every answer toasts (core/answered.ts), with any later blocks it removed (ts-14 B).
+  const said = answeredSaid(nameOf(b), choice === 'not' ? 'notdone' : choice, { practice: !!b.practice_id, minutes });
+  return freed ? said.replace(/\.$/, `${andLater(freed)}.`) : said;
 }
 
 /** saidOf for an answer as it's saved: a practice's minutes say whether it was all of it or some. */
@@ -185,7 +186,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
   // The step takes focus on its first stepper, named by the step's question, as main's autoFocus did (foundation 8).
   const openStep = (gone: readonly string[], from: 'row' | 'bar') => {
     setStep({ ids: gone, from });
-    land(() => list.current?.querySelector<HTMLElement>('.stepper') ?? title.current);
+    land(() => list.current?.querySelector<HTMLElement>('.numstepper') ?? title.current);
   };
   const back = () => {
     const from = step;
@@ -383,7 +384,17 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
                     </div>
                     {spent(b) && <div className="small quiet">{spent(b)}</div>}
                   </div>
-                  <AnswerButtons block={b} filled={i === 0} disabled={actions.pending} onAnswer={(c) => answerRow(b, c, `[data-answer="${c}"]`)} />
+                  {/* The design system's answers (ts-02 B): the top row's Done holds the sheet's fill. */}
+                  <Answers
+                    name={nameOf(b)}
+                    practice={!!b.practice_id}
+                    compact
+                    {...(i === 0 ? { filled: 'done' as const } : {})}
+                    onAnswer={(a) => {
+                      const c: Choice = a === 'notdone' ? 'not' : a;
+                      answerRow(b, c, `[data-answer="${a}"]`);
+                    }}
+                  />
                 </>
               )}
             </div>
@@ -391,67 +402,44 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
         )}
       </div>
 
-      <div className="missbar">
-        {stepping ? (
-          <>
-            <Button key="back" type="button" onClick={back}>
+      {/* The view's buttons, through the design system's ActionBar, which stacks them at the large text sizes (ts-01 B). */}
+      {stepping ? (
+        <ActionBar
+          className="missbar"
+          secondary={
+            <Button type="button" onClick={back}>
               Back
             </Button>
-            <Button key="save" type="button" variant="primary" className="grow" disabled={actions.pending} onClick={save}>
+          }
+          primary={
+            <Button type="button" variant="primary" disabled={actions.pending} onClick={save}>
               {stepRows.length > 1 ? `Save ${stepRows.length} answers` : 'Save'}
             </Button>
-          </>
-        ) : selecting ? (
-          <>
-            {selected.some((b) => b.practice_id) && <p key="note" className="small quiet missnote">For a practice, Done counts as Did it.</p>}
-            {CHOICES.map((c) => (
-              <Button
-                key={c}
-                type="button"
-                className="grow"
-                data-answer={c}
-                disabled={selected.length === 0 || actions.pending}
-                onClick={() => answerSelected(c)}
-              >
+          }
+        />
+      ) : selecting ? (
+        <>
+          {selected.some((b) => b.practice_id) && <p className="small quiet missnote">For a practice, Done counts as Did it.</p>}
+          <ActionBar
+            className="missbar"
+            secondary={CHOICES.map((c) => (
+              <Button key={c} type="button" data-answer={c === 'not' ? 'notdone' : c} disabled={selected.length === 0 || actions.pending} onClick={() => answerSelected(c)}>
                 <Icon name={c === 'not' ? 'not-done' : c} size={16} />
                 {WORDS.task[c]}
               </Button>
             ))}
-          </>
-        ) : (
-          <button key="later" type="button" className="link misslater" onClick={props.onClose}>
-            Later
-          </button>
-        )}
-      </div>
+          />
+        </>
+      ) : (
+        <ActionBar
+          className="missbar"
+          quiet={
+            <button type="button" className="link misslater" onClick={props.onClose}>
+              Later
+            </button>
+          }
+        />
+      )}
     </>
-  );
-}
-
-/**
- * A row's answers (ts-02 A1): compact buttons, each its icon and its word, on a line under the row's name, named word
- * first with the block ('Done: Write the report'). The top row's Done is the sheet's one filled button.
- */
-export function AnswerButtons(props: { block: BlockRow; filled: boolean; disabled: boolean; onAnswer(choice: Choice): void }) {
-  const { block } = props;
-  const words = WORDS[block.practice_id ? 'practice' : 'task'];
-  return (
-    <div className="missanswers">
-      {CHOICES.map((c) => (
-        <Button
-          key={c}
-          variant={props.filled && c === 'done' ? 'primary' : 'secondary'}
-          size="compact"
-          type="button"
-          data-answer={c}
-          icon={c === 'not' ? 'not-done' : c}
-          aria-label={`${words[c]}: ${nameOf(block)}`}
-          disabled={props.disabled}
-          onClick={() => props.onAnswer(c)}
-        >
-          {words[c]}
-        </Button>
-      ))}
-    </div>
   );
 }

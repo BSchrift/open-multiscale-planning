@@ -10,6 +10,9 @@ import { ZONE, DAY, at, NOW, task, block, open, dialog, taskPopup, dinner, weekS
 
 afterEach(cleanup);
 
+/** A popup's suggested times, without Choose a time, which the design system's TimeOffers puts last among them (ts-08 B). */
+const offers = (group: HTMLElement) => within(group).getAllByRole('button').filter((b) => b.textContent !== 'Choose a time');
+
 describe('a conflict with the calendar', () => {
   const day = async (w: Writer) => {
     await dinner(w);
@@ -146,7 +149,7 @@ describe('work that needs a new time waits in To schedule', () => {
   it('opened, it offers open times, and placing one takes the card away until Undo', async () => {
     const t = await open(missed(at('09:00')));
     const times = within(await opened()).getByRole('group', { name: 'Suggested times for Rake the leaves' });
-    await userEvent.click(within(times).getAllByRole('button')[0]!);
+    await userEvent.click(offers(times)[0]!);
     expect(await screen.findByText(/^Placed Rake the leaves, /)).toBeVisible();
     const placed = async () => (await listRecords(t.db, 'time_block')).filter((b) => b.task_id === 't3' && b.id !== 'old');
     expect(await placed()).toHaveLength(1);
@@ -170,7 +173,7 @@ describe('work that needs a new time waits in To schedule', () => {
     });
     const times = within(await opened()).getByRole('group', { name: 'Suggested times for Rake the leaves' });
     // Today's says its time alone, any other day's its day first: none after the due date.
-    expect(within(times).getAllByRole('button')[0]).not.toHaveTextContent(/^(Fri|Sat|Sun) /);
+    expect(offers(times)[0]).not.toHaveTextContent(/^(Fri|Sat|Sun) /);
   });
 
   it('offers no time on a day Shift days kept free', async () => {
@@ -179,16 +182,16 @@ describe('work that needs a new time waits in To schedule', () => {
       await w.create('week_plan', { week_start: DAY, kept_free_days: ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'] }, weekPlanId(DAY));
     });
     const times = within(await opened()).getByRole('group', { name: 'Suggested times for Rake the leaves' });
-    expect(within(times).getAllByRole('button')[0]).toHaveTextContent(/^Fri /);
-    for (const b of within(times).getAllByRole('button')) expect(b).not.toHaveTextContent(/^(Mon|Tue|Wed|Thu) /);
+    expect(offers(times)[0]).toHaveTextContent(/^Fri /);
+    for (const b of offers(times)) expect(b).not.toHaveTextContent(/^(Mon|Tue|Wed|Thu) /);
   });
 
   it("when nothing fits this week, offers next week's first open time", async () => {
     // Sunday at 9:30pm: the day closes at 10pm, too soon for an hour.
     await open(missed(at('09:00')), { now: at('21:30', '2026-11-08') });
     const times = within(await opened()).getByRole('group', { name: 'Suggested times for Rake the leaves' });
-    expect(within(times).getAllByRole('button')).toHaveLength(1);
-    expect(within(times).getByRole('button')).toHaveTextContent(/^Mon Nov 9 \S+$/);
+    expect(offers(times)).toHaveLength(1);
+    expect(offers(times)[0]).toHaveTextContent(/^Mon Nov 9 \S+$/);
   });
 
   it("when nothing fits this week, next week's time isn't on a day Shift days kept free there", async () => {
@@ -200,7 +203,7 @@ describe('work that needs a new time waits in To schedule', () => {
       { now: at('21:30', '2026-11-08') },
     );
     const times = within(await opened()).getByRole('group', { name: 'Suggested times for Rake the leaves' });
-    expect(within(times).getByRole('button')).toHaveTextContent(/^Tue Nov 10 \S+$/);
+    expect(offers(times)[0]).toHaveTextContent(/^Tue Nov 10 \S+$/);
   });
 
   it('asks Still want this? about work passed over at the last planning: Keep, then times; Drop, each with Undo', async () => {
@@ -461,7 +464,7 @@ describe('To schedule on Today', () => {
     // Right above the timeline.
     expect(lane.nextElementSibling?.querySelector('.day, .daywrap')).not.toBeNull();
     await userEvent.click(within(lane).getByRole('button', { name: /^Write the report, 2h, Project/ }));
-    await userEvent.click(within(await screen.findByRole('group', { name: 'Suggested times for Write the report' })).getAllByRole('button')[0]!);
+    await userEvent.click(offers(await screen.findByRole('group', { name: 'Suggested times for Write the report' }))[0]!);
     await waitFor(async () => expect(await live(t, 't1')).toHaveLength(1));
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Write the report, .*, Project, to schedule$/ })).toBeNull());
   });
@@ -509,7 +512,7 @@ describe('To schedule on Today', () => {
     if (layout === 'phone') await weekSheet(/2 this week/);
     await userEvent.click(await screen.findByRole('button', { name: 'Morning run, 30m, usually 7:30am, Practice on Tuesday, to schedule' }));
     const panel = await dialog('Morning run');
-    const times = within(within(panel).getByRole('group', { name: 'Suggested times for Morning run' })).getAllByRole('button');
+    const times = offers(within(panel).getByRole('group', { name: 'Suggested times for Morning run' }));
     // Today's time says its start alone; another day's, its day first (ts-08 A).
     expect(times[0]).toHaveTextContent(/^7:30am$/);
     expect(times[0]).toHaveAccessibleName('7:30am today: Morning run');
@@ -517,7 +520,7 @@ describe('To schedule on Today', () => {
     await userEvent.click(within(panel).getByRole('button', { name: 'Choose a time' }));
     if (layout === 'desktop') {
       // Over desktop Today, Today's own day places it, under the placing bar.
-      expect(await screen.findByRole('group', { name: 'Placing Morning run' })).toBeVisible();
+      expect(await screen.findByRole('region', { name: 'Placing Morning run' })).toBeVisible();
       expect(t.nav().route.area).toBe('today');
     } else {
       // On phone Week is Today's, which places it over its day (weekOnToday.test.tsx).

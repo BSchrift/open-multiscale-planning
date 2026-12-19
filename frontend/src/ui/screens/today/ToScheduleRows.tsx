@@ -4,10 +4,15 @@
 // day when the popup is over it, else on Week (ts-08 A, ts-18 A).
 
 import { useContext, useId, useSyncExternalStore } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { Kind } from '../../components/ds/Kinds';
+import { ToScheduleList } from '../../components/ds/ToScheduleList';
 import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, today, weekStart } from '../../../core/dates';
 import type { Slot, SlotContext } from '../../../core/slots';
 import type { LocalDate } from '../../../core/types';
 import { useNav } from '../../app/nav';
+import { TimeOffers } from '../../components/ds/Calendar';
+import { RowQuestion } from '../../components/ds/Questions';
 import { useApp } from '../../app/store';
 import { LeavePopup } from '../../components/blocks/BlockSection';
 import { DAY_NAMES } from '../../components/editors/PracticeSchedule';
@@ -51,42 +56,53 @@ function RowMeta(props: { item: LaneItem }) {
   const { item } = props;
   if (item.why && item.dates) {
     return (
-      <span className="lrowmeta lanewarn">
+      <span className="lanewarn">
         <Icon name="warning" size={16} />
         {`${formatWeekday(item.dates.from)} · ${whySaid(item.why, false)}`}
       </span>
     );
   }
-  return <span className="lrowmeta">{item.line}</span>;
+  return <>{item.line}</>;
 }
 
+const KIND: Record<LaneItem['kind'], Kind> = { project: 'project', practice: 'practice', one_off: 'oneoff', planning: 'project' };
+
 /**
- * One item waiting for a time, as a full-width row. Its name opens its popup; the row drags onto a day (held first on
- * phone), and let go over a day's band on Week it's given that day.
+ * Items waiting for a time, through the design system's To schedule list (ts-11 B): full-width rows, each with its
+ * KindMark (ts-03 B), its name opening its popup and its meta beside it. A row drags onto a day (held first on phone),
+ * and let go over a day's band on Week it's given that day.
  */
-export function ToScheduleRow(props: {
-  item: LaneItem;
+export function ToScheduleRows(props: {
+  label: string;
+  items: readonly LaneItem[];
   ctx: SlotContext;
   draggable: boolean;
-  onDrop(slot: Slot): void;
-  onPreview?(slot: Slot | null): void;
+  onDrop(item: LaneItem, slot: Slot): void;
   onLift?(): void;
   onPut?(): void;
   /** As a drag starts and ends: the list shows where it can go only meanwhile. */
   onDragging?(on: boolean): void;
 }) {
-  const { item } = props;
   const { platform } = useApp();
   const open = useOpenScheduled();
+  const byId = new Map(props.items.map((x) => [x.id, x]));
   return (
-    <li
-      className={`tsrow ${KIND_CLASS[item.kind]}`}
-      onPointerDown={
-        props.draggable
-          ? (event) =>
+    <ToScheduleList
+      label={props.label}
+      groups={[{ items: props.items.map((x) => ({ id: x.id, title: x.title, kind: KIND[x.kind], meta: <RowMeta item={x} /> })) }]}
+      empty="Nothing is waiting."
+      name={(row) => (
+        <button className="taskname tsname" type="button" aria-label={laneName(byId.get(row.id)!)} onClick={() => open(byId.get(row.id)!)}>
+          {row.title}
+        </button>
+      )}
+      {...(props.draggable
+        ? {
+            onPress: (row: { id: string }, event: ReactPointerEvent<HTMLLIElement>) => {
+              const item = byId.get(row.id)!;
               dragCard(event, item, props.ctx, {
-                preview: props.onPreview ?? (() => undefined),
-                drop: props.onDrop,
+                preview: () => undefined,
+                drop: (slot) => props.onDrop(item, slot),
                 haptic: platform.haptic,
                 lift: () => {
                   props.onDragging?.(true);
@@ -96,15 +112,11 @@ export function ToScheduleRow(props: {
                   props.onDragging?.(false);
                   props.onPut?.();
                 },
-              })
-          : undefined
-      }
-    >
-      <button className="taskname tsname" type="button" aria-label={laneName(item)} onClick={() => open(item)}>
-        {item.title}
-      </button>
-      <RowMeta item={item} />
-    </li>
+              });
+            },
+          }
+        : {})}
+    />
   );
 }
 
@@ -149,36 +161,28 @@ export function ToScheduleSection(props: { id: string }) {
         {/* Passed over at the last planning, it says why, as Still want this? asks below. */}
         To schedule <span className="quiet">{item.carried?.stale ? `${formatMinutes(item.left)} · ${item.carried.reason}` : item.line}</span>
       </h3>
+      {/* The design system's row question and suggested times (ts-19, ts-08 B); Choose a time is the times' quiet more. */}
       {asking ? (
-        <div className="row" role="group" aria-label="Still want this?">
-          <span className="small">Still want this?</span>
-          <Button size="compact" type="button" onClick={() => void act.keep(item.carried!)}>
-            Keep
-          </Button>
-          <Button variant="destructive" size="compact" type="button" onClick={run(() => act.drop(item.carried!, item.task))}>
-            Drop
-          </Button>
-        </div>
+        <RowQuestion question="Still want this?" keep="Keep" drop="Drop" onKeep={() => void act.keep(item.carried!)} onDrop={run(() => act.drop(item.carried!, item.task))} />
       ) : (
-        <div className="row" role="group" aria-label={`Suggested times for ${item.title}`}>
-          {item.offers.map((o) => {
-            const words = offerWords(o, on);
-            return (
-              <Button key={`${o.date}${o.start}`} size="compact" type="button" aria-label={`${words}${o.date === on ? ' today' : ''}: ${item.title}`} onClick={run(() => act.place(item, o))}>
-                {words}
-              </Button>
-            );
-          })}
+        <>
+          <TimeOffers
+            label={`Suggested times for ${item.title}`}
+            offers={item.offers.map((o) => {
+              const words = offerWords(o, on);
+              return { id: `${o.date}T${o.start}`, short: words, said: `${words}${o.date === on ? ' today' : ''}: ${item.title}` };
+            })}
+            onPick={(id) => {
+              const o = item.offers.find((x) => `${x.date}T${x.start}` === id);
+              if (o) run(() => act.place(item, o))();
+            }}
+            {...(!nav.flow ? { more: { label: 'Choose a time', run: choose } } : {})}
+          />
           {item.offers.length === 0 && <p className="small">{s ? `No open time on ${DAY_NAMES[s.day]}.` : 'No open time fits it this week.'}</p>}
-        </div>
+        </>
       )}
       {!asking && item.note && <p className="small quiet">{item.note}</p>}
       <div className="row">
-        {!asking && !nav.flow && (
-          <Button variant="quiet" size="compact" type="button" onClick={choose}>
-            Choose a time
-          </Button>
-        )}
         {s && (
           <Button size="compact" type="button" onClick={run(() => act.skipDay(item, lane.week))}>
             Skip {DAY_NAMES[s.day]}

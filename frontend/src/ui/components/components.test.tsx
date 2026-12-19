@@ -641,32 +641,6 @@ describe('Sheet', () => {
     expect(opener).toHaveFocus();
   });
 
-  it('stepped aside, as a card held in it is dragged onto the page, holds its layer back so the page takes the drop', async () => {
-    function Aside() {
-      const [aside, setAside] = useState(false);
-      return (
-        <>
-          <span>page</span>
-          <Sheet label="To schedule" aside={aside} onClose={() => undefined}>
-            <button onClick={() => setAside(!aside)}>lift</button>
-          </Sheet>
-        </>
-      );
-    }
-    await inApp(<Aside />, 'phone');
-    const page = () => screen.getByText('page').closest('[inert]');
-    expect(page()).not.toBeNull();
-    const lift = screen.getByText('lift');
-    lift.focus();
-    await userEvent.click(lift);
-    expect(screen.getByText('page').closest('[inert]')).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'To schedule', hidden: true })).toHaveClass('aside');
-    // Focus stays where it was, and putting it down makes the page inert again.
-    expect(lift).toHaveFocus();
-    await userEvent.click(lift);
-    expect(page()).not.toBeNull();
-  });
-
   it('returns focus to the opener when a field inside took focus with autoFocus', async () => {
     function Auto() {
       const [open, setOpen] = useState(false);

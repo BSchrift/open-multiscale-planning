@@ -538,7 +538,7 @@ describe("the week's blocks on Today's day", () => {
     const popup = await screen.findByRole('dialog', { name: 'Paint the fence' });
     const asks = within(popup).getByRole('group', { name: 'How did it go?' });
     await userEvent.click(within(asks).getByRole('button', { name: 'Not done' }));
-    expect(await screen.findByText('Answered Paint the fence: not done, in To schedule.')).toBeVisible();
+    expect(await screen.findByText('Answered Paint the fence: not done.')).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b3')))?.result).toBe('not'));
     // Answered, the question goes and the section says how it went.
     await waitFor(() => expect(within(popup).queryByRole('group', { name: 'How did it go?' })).toBeNull());

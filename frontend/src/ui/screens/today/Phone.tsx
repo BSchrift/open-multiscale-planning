@@ -28,6 +28,7 @@ import { StretchRow } from '../../components/planning/StretchRow';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { ListRow } from '../../components/ds/Layout';
 import { DoneLine } from '../done/DoneLine';
 import { TodaysNotes } from '../notes/NoteList';
 import { useCalendarCall } from '../settings/useCalendarCall';
@@ -48,7 +49,7 @@ import { defaultSelection, openMinute, raiseOf } from './selection';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { useToSchedule } from './ToSchedule';
 import type { byDay } from './ToSchedule';
-import { ToScheduleRow } from './ToScheduleRows';
+import { ToScheduleRows } from './ToScheduleRows';
 import { PlanTodaySheet } from './PlanToday';
 import { useLargeText } from '../../app/largeText';
 import { beforeThisWeek, dayList } from '../../../core/dayList';
@@ -536,18 +537,24 @@ function TodayFoot(props: {
           Shift days
         </Button>
       )}
+      {/* The design system's ListRow (ts-06 B): the words open the sheet, and the whole row is their tap target. */}
       {label && (
-        <button
-          className="sfwait"
-          type="button"
-          aria-haspopup="dialog"
-          // The dots are read as pauses; the words, in the order shown (WCAG 2.5.3 Label in Name).
-          aria-label={parts.length ? parts.join(', ') : undefined}
-          onClick={() => props.onWaiting(!!(waiting || answer))}
-        >
-          <span className="sfwords">{label}</span>
-          <Icon name="chevron-right" size={16} />
-        </button>
+        <ListRow
+          className="sfrow"
+          title={
+            <button
+              className="sfwait"
+              type="button"
+              aria-haspopup="dialog"
+              // The dots are read as pauses; the words, in the order shown (WCAG 2.5.3 Label in Name).
+              aria-label={parts.length ? parts.join(', ') : undefined}
+              onClick={() => props.onWaiting(!!(waiting || answer))}
+            >
+              <span className="sfwords">{label}</span>
+            </button>
+          }
+          trailing={<Icon name="chevron-right" size={16} />}
+        />
       )}
     </>
   );
@@ -670,27 +677,25 @@ function WaitingSheet(props: {
                 {name}
                 {day && <> <span className="quiet">{formatDate(day)}</span></>}
               </h3>
-              <ul className="card tslist">
-                {g.items.map((x) => (
-                  <ToScheduleRow
-                    key={x.id}
-                    item={x}
-                    ctx={lane.model.ctx}
-                    draggable={g.here}
-                    onLift={() => setAside(true)}
-                    onPut={() => setAside(false)}
-                    onDrop={(slot) => {
-                      // Still aside while a landing on a block asks first; placed, the sheet's done.
-                      setAside(true);
-                      void landing(x.title, slot).then(async ({ go, off }) => {
-                        if (!go) return setAside(false);
-                        if (await act.place(x, slot)) takeOff(off);
-                        onClose();
-                      });
-                    }}
-                  />
-                ))}
-              </ul>
+              <div className="card tslist">
+                <ToScheduleRows
+                  label={name}
+                  items={g.items}
+                  ctx={lane.model.ctx}
+                  draggable={g.here}
+                  onLift={() => setAside(true)}
+                  onPut={() => setAside(false)}
+                  onDrop={(x, slot) => {
+                    // Still aside while a landing on a block asks first; placed, the sheet's done.
+                    setAside(true);
+                    void landing(x.title, slot).then(async ({ go, off }) => {
+                      if (!go) return setAside(false);
+                      if (await act.place(x, slot)) takeOff(off);
+                      onClose();
+                    });
+                  }}
+                />
+              </div>
             </section>
           );
         })}

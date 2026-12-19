@@ -17,8 +17,9 @@ import { useLanding } from '../week/landing';
 import type { Slot } from '../../../core/slots';
 import { sincePlanned } from '../../../core/queue';
 import { Button } from '../../components/ds/Button';
+import { Card } from '../../components/ds/Layout';
 import { SinceGroup } from '../../components/planning/SincePlanned';
-import { ToScheduleRow } from './ToScheduleRows';
+import { ToScheduleRows } from './ToScheduleRows';
 
 type Item = WeekModel['unscheduled'][number];
 
@@ -155,24 +156,18 @@ export function ToSchedule(props: {
     </span>
   );
   return (
-    <section
+    // The design system's Card (ts-10 B), its meta what can go today and what's left this week.
+    <Card
       ref={card}
-      className={`card tosched tscard stack8${dragging ? ' drop' : ''}${open ? '' : ' folded'}`}
-      aria-labelledby="tosched-head"
-      tabIndex={props.landing ? -1 : undefined}
+      className={`tosched tscard stack8${dragging ? ' drop' : ''}${open ? '' : ' folded'}`}
+      title="To schedule"
+      meta={meta}
+      {...(props.landing ? { tabIndex: -1 } : {})}
     >
-      <div className="cardhead">
-        <h2 id="tosched-head">To schedule</h2>
-        {meta}
-      </div>
       {!props.folded && sinceRows}
       {open && (
         <>
-          <ul className="tslist" aria-label="Can go today">
-            {rows.map((x) => (
-              <ToScheduleRow key={x.id} item={x} ctx={model.ctx} draggable onDrop={(slot) => void dropCard(x, slot)} onDragging={setDragging} />
-            ))}
-          </ul>
+          <ToScheduleRows label="Can go today" items={rows} ctx={model.ctx} draggable onDrop={(x, slot) => void dropCard(x, slot)} onDragging={setDragging} />
           {model.thisPlanned ? (
             <Button variant="quiet" size="compact" className="tschange" type="button" onClick={() => nav.openFlow('planning', { week, step: 'schedule' })}>
               Change this week's plan
@@ -190,6 +185,6 @@ export function ToSchedule(props: {
         </>
       )}
       {asking}
-    </section>
+    </Card>
   );
 }

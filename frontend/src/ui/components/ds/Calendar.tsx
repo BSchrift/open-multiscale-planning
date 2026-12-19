@@ -48,8 +48,12 @@ export function PlacingBar(props: {
         </span>
       </div>
       <div className="placingbtns">
-        {props.cancel && <Button onClick={props.cancel.run}>{props.cancel.label}</Button>}
-        <Button variant="primary" aria-disabled={!can || undefined} onClick={() => can && props.onPlace()}>
+        {props.cancel && (
+          <Button type="button" onClick={props.cancel.run}>
+            {props.cancel.label}
+          </Button>
+        )}
+        <Button variant="primary" type="button" aria-disabled={!can || undefined} onClick={() => can && props.onPlace()}>
           {props.place}
         </Button>
       </div>
@@ -80,12 +84,12 @@ export function TimeOffers(props: { label: string; offers: readonly TimeOffer[];
   return (
     <div className="timeoffers" role="group" aria-label={props.label}>
       {props.offers.map((o) => (
-        <Button key={o.id} size="compact" aria-label={o.said} onClick={() => props.onPick(o.id)}>
+        <Button key={o.id} size="compact" type="button" aria-label={o.said} onClick={() => props.onPick(o.id)}>
           {o.short}
         </Button>
       ))}
       {props.more && (
-        <Button variant="quiet" size="compact" onClick={props.more.run}>
+        <Button variant="quiet" size="compact" type="button" onClick={props.more.run}>
           {props.more.label}
         </Button>
       )}

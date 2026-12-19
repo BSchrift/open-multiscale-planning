@@ -32,7 +32,9 @@ const morning = async (w: Writer) => {
 
 const open = (layout: Layout = 'desktop') => renderScreen('today', { now: at(14), zone: ZONE, layout, seed: morning });
 const sheet = (count = 5) => screen.findByRole('dialog', { name: `${count} ${count === 1 ? 'block' : 'blocks'} to answer` });
-const rows = (dialog: HTMLElement) => within(dialog).getAllByRole('group').map((g) => g.getAttribute('aria-label'));
+/** The rows by name: each row is a group, holding its answers' own group (ts-02 B). */
+const rowEls = (dialog: HTMLElement) => [...dialog.querySelectorAll<HTMLElement>('.missrow, .missstep')];
+const rows = (dialog: HTMLElement) => rowEls(dialog).map((g) => g.getAttribute('aria-label'));
 const outcome = (t: Awaited<ReturnType<typeof open>>, id: string) => getRecord(t.db, 'block_outcome', outcomeId(id));
 
 describe('the blocks to answer sheet', () => {
@@ -40,7 +42,7 @@ describe('the blocks to answer sheet', () => {
     await open();
     const dialog = await sheet();
     expect(rows(dialog)).toEqual(['Draft chapter five', 'Email the editor', 'Piano', 'Draft chapter five', 'Pay the water bill']);
-    const first = within(dialog).getAllByRole('group')[0]!;
+    const first = rowEls(dialog)[0]!;
     // Its name, which opens its popup, then its three answers.
     expect(within(first).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
       'Draft chapter five',
@@ -73,7 +75,7 @@ describe('the blocks to answer sheet', () => {
         await w.set('time_block', 'b3', { started_at: at(12), end: at(13, 9), paused_min: 9 });
       },
     });
-    const row = within(await sheet()).getAllByRole('group')[3]!;
+    const row = rowEls(await sheet())[3]!;
     expect(within(row).getByText('1h spent, 9 min paused.')).toBeVisible();
   });
 
@@ -98,7 +100,7 @@ describe('the blocks to answer sheet', () => {
     expect(rows(dialog)).toEqual(['Email the editor', 'Piano', 'Pay the water bill']);
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(at(10));
     // Focus moves on to the row that took its place.
-    await waitFor(() => expect(document.activeElement?.closest('[role="group"]')).toHaveAccessibleName('Email the editor'));
+    await waitFor(() => expect(document.activeElement?.closest('.missrow')).toHaveAccessibleName('Email the editor'));
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(rows(await sheet())).toHaveLength(5);
@@ -109,7 +111,7 @@ describe('the blocks to answer sheet', () => {
   it('Not done and Skipped save at once, each with its own words', async () => {
     const t = await open();
     await userEvent.click(within(await sheet()).getByRole('button', { name: 'Not done: Email the editor' }));
-    expect(await screen.findByText('Answered Email the editor: not done, in To schedule.')).toBeVisible();
+    expect(await screen.findByText('Answered Email the editor: not done.')).toBeVisible();
     await userEvent.click(within(await sheet(4)).getByRole('button', { name: 'Skipped: Piano' }));
     expect(await screen.findByText('Answered Piano: skipped.')).toBeVisible();
     expect(await outcome(t, 'b2')).toMatchObject({ result: 'not' });
@@ -262,7 +264,7 @@ describe('the blocks to answer sheet', () => {
     await open();
     const dialog = await sheet();
     expect(within(dialog).queryByRole('button', { name: 'What the icons mean' })).toBeNull();
-    const first = within(dialog).getAllByRole('group')[0]!;
+    const first = rowEls(dialog)[0]!;
     expect(within(first).getByRole('button', { name: 'Done: Draft chapter five' })).toHaveTextContent('Done');
     expect(within(first).getByRole('button', { name: 'Partly: Draft chapter five' })).toHaveTextContent('Partly');
     expect(within(first).getByRole('button', { name: 'Not done: Draft chapter five' })).toHaveTextContent('Not done');
@@ -274,12 +276,12 @@ describe('the blocks to answer sheet', () => {
   it('works from the keyboard', async () => {
     const t = await open();
     const dialog = await sheet();
-    const focusedRow = () => document.activeElement?.closest('[role="group"]')?.getAttribute('aria-label');
+    const focusedRow = () => document.activeElement?.closest('.missrow')?.getAttribute('aria-label');
     await waitFor(() => expect(focusedRow()).toBe('Draft chapter five'));
     await userEvent.keyboard('{ArrowDown}');
     expect(focusedRow()).toBe('Email the editor');
     await userEvent.keyboard('3');
-    expect(await screen.findByText('Answered Email the editor: not done, in To schedule.')).toBeVisible();
+    expect(await screen.findByText('Answered Email the editor: not done.')).toBeVisible();
     await waitFor(() => expect(focusedRow()).toBe('Piano'));
 
     await userEvent.keyboard('s');

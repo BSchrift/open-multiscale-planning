@@ -90,10 +90,10 @@ export function RowQuestion(props: { question: string; keep: string; drop: strin
       <span id={id} className="rowqtext">
         {props.question}
       </span>
-      <Button size="compact" onClick={props.onKeep}>
+      <Button size="compact" type="button" onClick={props.onKeep}>
         {props.keep}
       </Button>
-      <Button size="compact" variant="destructive" onClick={props.onDrop}>
+      <Button size="compact" variant="destructive" type="button" onClick={props.onDrop}>
         {props.drop}
       </Button>
     </div>

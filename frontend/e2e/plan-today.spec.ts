@@ -103,9 +103,11 @@ test('Choose a time lowers Plan today to the day, where the block drags to any t
   if (phone) await expect(page.getByRole('dialog', { name: 'Plan today' })).toHaveCount(0);
   else {
     // The placing bar over the day says what's placed, with Place here its one filled button (ts-08 A).
-    const bar = page.getByRole('group', { name: 'Placing Buy stamps' });
+    const bar = page.getByRole('region', { name: 'Placing Buy stamps' });
     await expect(bar).toBeVisible();
-    await expect(bar.getByText(/^One offs · \d/)).toBeVisible();
+    // The design system's placing bar: what it is, then the time it's at, said as it moves (ts-08 B).
+    await expect(bar.getByText(/^One offs$/)).toBeVisible();
+    await expect(bar.getByRole('status')).toHaveText(/^\d/);
     await expect(page.locator('.btn.pri')).toHaveText(['Place here']);
   }
   const block = page.getByRole('slider', { name: /^Time for Buy stamps, being placed/ });

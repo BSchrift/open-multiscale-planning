@@ -33,6 +33,7 @@ export function AnswerButtons(props: { name: string; practice?: boolean; onAnswe
             size={props.compact ? 'compact' : 'default'}
             icon={ICONS[a]}
             aria-label={`${word}: ${props.name}`}
+            data-answer={a}
             onClick={() => props.onAnswer(a)}
           >
             {word}
@@ -70,7 +71,7 @@ export function Stepper(props: {
   autoFocus?: boolean;
   /** Uneven steps, such as an estimate's, in place of `step`'s even ones. */
   steps?: readonly number[];
-  /** The group, for a step that takes focus on it. */
+  /** The group, which takes focus (tabindex -1) when a step opens on it. */
   ref?: Ref<HTMLDivElement>;
 }) {
   const { value, step, min, max } = props;
@@ -80,15 +81,15 @@ export function Stepper(props: {
   const atMin = down === undefined || down < min;
   const atMax = up === undefined || up > max;
   return (
-    <div ref={props.ref} className="numstepper" role="group" aria-label={props.label} aria-labelledby={props.labelledBy} tabIndex={props.ref ? -1 : undefined}>
-      <Button variant="icon" icon="minus" label={`${props.less}${of}`} aria-disabled={atMin || undefined} autoFocus={props.autoFocus} onClick={() => !atMin && props.onChange(down!)} />
+    <div ref={props.ref} className="numstepper" role="group" aria-label={props.label} aria-labelledby={props.labelledBy} tabIndex={-1}>
+      <Button variant="icon" icon="minus" type="button" label={`${props.less}${of}`} aria-disabled={atMin || undefined} autoFocus={props.autoFocus} onClick={() => !atMin && props.onChange(down!)} />
       <span className="stepvalue">
         <span aria-hidden="true">{props.shown(value)}</span>
         <span className="sr" role="status">
           {props.said(value)}
         </span>
       </span>
-      <Button variant="icon" icon="plus" label={`${props.more}${of}`} aria-disabled={atMax || undefined} onClick={() => !atMax && props.onChange(up!)} />
+      <Button variant="icon" icon="plus" type="button" label={`${props.more}${of}`} aria-disabled={atMax || undefined} onClick={() => !atMax && props.onChange(up!)} />
     </div>
   );
 }

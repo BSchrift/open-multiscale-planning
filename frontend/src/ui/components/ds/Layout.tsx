@@ -2,7 +2,7 @@
 // list row, and what a list shows when it's empty or couldn't load.
 
 import { useId } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Button } from './Button';
 import { Icon } from './Icon';
 
@@ -25,13 +25,22 @@ export function PageLayout(props: { aside?: ReactNode; asideLabel?: string; chil
 
 /**
  * A section card on the ground, named by its heading at Heading size, with one meta line under it and one trailing
- * action beside it. `actions` is the older name for the trailing slot.
+ * action beside it. `actions` is the older name for the trailing slot. `ref` and `tabIndex` let focus land on it.
  */
-export function Card(props: { title?: string; meta?: ReactNode; action?: ReactNode; actions?: ReactNode; className?: string; children: ReactNode }) {
+export function Card(props: {
+  title?: string;
+  meta?: ReactNode;
+  action?: ReactNode;
+  actions?: ReactNode;
+  className?: string;
+  ref?: Ref<HTMLElement>;
+  tabIndex?: number;
+  children: ReactNode;
+}) {
   const id = useId();
   const action = props.action ?? props.actions;
   return (
-    <section className={`card${props.className ? ` ${props.className}` : ''}`} aria-labelledby={props.title ? id : undefined}>
+    <section ref={props.ref} tabIndex={props.tabIndex} className={`card${props.className ? ` ${props.className}` : ''}`} aria-labelledby={props.title ? id : undefined}>
       {(props.title || action) && (
         <div className="cardhead">
           <div className="cardheadtext">

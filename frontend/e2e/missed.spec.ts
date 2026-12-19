@@ -160,7 +160,7 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   }
 
   await dialog.getByRole('button', { name: 'Not done: Email the editor' }).click();
-  await expect(page.getByText('Answered Email the editor: not done, in To schedule.')).toBeVisible();
+  await expect(page.getByText('Answered Email the editor: not done.')).toBeVisible();
   const four = sheet(page, 4);
   await expect(four.getByRole('group')).toHaveCount(4);
 

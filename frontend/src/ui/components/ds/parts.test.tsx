@@ -31,6 +31,7 @@ import {
   SheetHead,
   Stepper,
   TimeNav,
+  ToScheduleList,
   Toggle,
   Tooltip,
 } from '.';
@@ -332,6 +333,47 @@ describe('answering', () => {
     await userEvent.click(screen.getByRole('button', { name: '5 minutes more: Write the report' }));
     expect(within(group).getByRole('status')).toHaveTextContent('50 minutes left');
     expect(screen.getByRole('button', { name: '5 minutes more: Write the report' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('Stepper takes uneven steps, as an estimate does, and inside a form its buttons never submit it (ts-14 B)', async () => {
+    const submit = vi.fn((event: { preventDefault(): void }) => event.preventDefault());
+    function Step() {
+      const [v, setV] = useState(60);
+      return (
+        <form onSubmit={submit}>
+          <Stepper value={v} onChange={setV} step={5} steps={[15, 30, 60, 120]} min={15} max={120} shown={(m) => `${m}m`} said={(m) => `${m} minutes left`} less="Less" more="More" label="Time left" />
+        </form>
+      );
+    }
+    render(<Step />);
+    const group = screen.getByRole('group', { name: 'Time left' });
+    await userEvent.click(within(group).getByRole('button', { name: 'More' }));
+    expect(within(group).getByRole('status')).toHaveTextContent('120 minutes left');
+    expect(within(group).getByRole('button', { name: 'More' })).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(within(group).getByRole('button', { name: 'Less' }));
+    await userEvent.click(within(group).getByRole('button', { name: 'Less' }));
+    expect(within(group).getByRole('status')).toHaveTextContent('30 minutes left');
+    expect(submit).not.toHaveBeenCalled();
+  });
+});
+
+describe('ToScheduleList', () => {
+  it('takes a name as the tap path of each row, with no trailing action, and a pointer press for a held drag (ts-11 B)', () => {
+    const press = vi.fn();
+    render(
+      <ToScheduleList
+        label="Can go today"
+        groups={[{ items: [{ id: 't1', title: 'Rake the leaves', kind: 'oneoff', meta: '1h' }] }]}
+        name={(item) => <button type="button">{item.title}</button>}
+        onPress={(item) => press(item.id)}
+        empty="Nothing is waiting."
+      />,
+    );
+    const list = screen.getByRole('group', { name: 'Can go today' });
+    expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual(['Rake the leaves']);
+    expect(list.querySelector('.lrowtrail')).toBeNull();
+    fireEvent.pointerDown(within(list).getByRole('listitem'));
+    expect(press).toHaveBeenCalledWith('t1');
   });
 });
 

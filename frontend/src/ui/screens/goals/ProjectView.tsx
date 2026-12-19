@@ -122,6 +122,8 @@ export function ProjectBody(props: {
   filter?: Filter | null;
   onClosed?(): void;
   onMoved?(goal: string | null): void;
+  /** Opened under its row on Plan, whose track already draws it: no timeline of its own. */
+  inPlace?: boolean;
 }) {
   const { plan, ctx } = props;
   const filter = props.filter ?? null;
@@ -382,7 +384,7 @@ export function ProjectBody(props: {
       </div>
 
       {/* The tasks come first; the timeline and the questions about the project follow them. */}
-      <ProjectProgress plan={plan} ctx={ctx} st={st} />
+      {!props.inPlace && <ProjectProgress plan={plan} ctx={ctx} st={st} />}
 
       <OverdueFix plan={plan} ctx={ctx} />
 

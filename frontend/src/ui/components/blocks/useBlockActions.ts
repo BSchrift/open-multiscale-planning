@@ -81,13 +81,13 @@ export function useBlockActions(say?: Say) {
   return {
     pending,
     /**
-     * The end-of-block answer, with Undo, said in the one form every answer takes (saidOf): 'Answered Write the report:
+     * The end-of-block answer, with Undo, said in the one form every answer takes (saidOf): 'Checked in on Write the report:
      * partly, 45 minutes left in To schedule.'
      */
     answer: async (block: BlockRow, answer: BlockAnswer) => {
       const done = await run((w) => answerBlock(w, block.id, answer, clock));
       if (!done) return;
-      toast.show(saidOfAnswer(block, answer), { step: { name: 'Answer', subject: of(block), ...done } });
+      toast.show(saidOfAnswer(block, answer), { step: { name: 'Check in', subject: of(block), ...done } });
     },
     /**
      * Answers from the missed blocks sheet, one row or several, in one transaction with one Undo. The message hears
@@ -101,7 +101,7 @@ export function useBlockActions(say?: Say) {
         return answered;
       });
       const first = answers[0];
-      if (done && first) toast.show(message(freed), { step: { name: 'Answer', subject: { type: 'time_block', id: first.blockId }, ...done } });
+      if (done && first) toast.show(message(freed), { step: { name: 'Check in', subject: { type: 'time_block', id: first.blockId }, ...done } });
       return !!done;
     },
     /**

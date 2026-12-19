@@ -1023,11 +1023,11 @@ describe('Since you planned, on desktop Week', () => {
   it("the summary card ends with what changed since the week was planned, with Answer and Process", async () => {
     const t = await open({ seed: since });
     const used = await screen.findByRole('region', { name: "How this week's time is used" });
-    expect(await within(used).findByText('Since you planned, Mon Nov 2: 1 block to answer, 1 new in the Inbox')).toBeVisible();
-    await userEvent.click(within(used).getByRole('button', { name: 'Answer: 1 block to answer' }));
-    expect(await screen.findByRole('dialog', { name: '1 block to answer' })).toBeVisible();
+    expect(await within(used).findByText('Since you planned, Mon Nov 2: 1 missed block, 1 new in the Inbox')).toBeVisible();
+    await userEvent.click(within(used).getByRole('button', { name: 'Check in: 1 missed block' }));
+    expect(await screen.findByRole('dialog', { name: '1 missed block' })).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: '1 block to answer' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '1 missed block' })).toBeNull());
     await userEvent.click(within(used).getByRole('button', { name: 'Process 1 new' }));
     const id = (await listRecords(t.db, 'task')).find((x) => x.title === 'Call the plumber')!.id;
     await waitFor(() => expect(t.nav().overlay).toEqual({ area: 'process', params: { item: id } }));

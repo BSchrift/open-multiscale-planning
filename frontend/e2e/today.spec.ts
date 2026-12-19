@@ -235,7 +235,7 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
     await expect(left.getByRole('status')).toHaveText(`${text} left`);
   }
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Answered Write the report: partly, 1 hour 30 minutes left in To schedule.')).toBeVisible();
+  await expect(page.getByText('Checked in on Write the report: partly, 1 hour 30 minutes left in To schedule.')).toBeVisible();
 
   // It waits in To schedule, saying why: on phone in the sheet behind the waiting row. Its name, a whole tap target on
   // phone, opens its popup, whose To schedule section offers times.

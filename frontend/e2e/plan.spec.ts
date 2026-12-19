@@ -78,21 +78,21 @@ test("This week's missed blocks open Today's To schedule, where they wait to be 
     block('b2', '2026-11-02T16:00:00.000Z', '2026-11-02T17:00:00.000Z'),
   ]);
   // On desktop the missed blocks sheet opens by itself on Today; Later puts it away.
-  if (!phone) await page.getByRole('dialog', { name: '2 blocks to answer' }).getByRole('button', { name: 'Later' }).click();
+  if (!phone) await page.getByRole('dialog', { name: '2 missed blocks' }).getByRole('button', { name: 'Later' }).click();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   if (phone) {
-    await page.getByRole('button', { name: /^This week, .* 2 blocks to answer\. Today, with To schedule$/ }).click();
-    await expect(page.getByRole('dialog', { name: 'To schedule' }).getByText('2 blocks to answer')).toBeVisible();
+    await page.getByRole('button', { name: /^This week, .* 2 missed blocks\. Today, with To schedule$/ }).click();
+    await expect(page.getByRole('dialog', { name: 'To schedule' }).getByText('2 missed blocks')).toBeVisible();
     return;
   }
-  await page.getByRole('region', { name: 'This week' }).getByRole('button', { name: '2 blocks to answer' }).click();
+  await page.getByRole('region', { name: 'This week' }).getByRole('button', { name: '2 missed blocks' }).click();
   // Today lands on its To schedule card, where the missed blocks wait, rather than asking again by themselves.
   const card = page.getByRole('region', { name: 'To schedule' });
   await expect(card).toBeFocused();
-  await expect(card.getByText('2 blocks to answer')).toBeVisible();
+  await expect(card.getByText('2 missed blocks')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await card.getByRole('button', { name: /^Answer/ }).click();
-  await expect(page.getByRole('dialog', { name: '2 blocks to answer' })).toBeVisible();
+  await card.getByRole('button', { name: /^Check in/ }).click();
+  await expect(page.getByRole('dialog', { name: '2 missed blocks' })).toBeVisible();
 });
 
 test('plans the next stretch: a milestone in by name and by dragging, then Finish', async ({ page }, info) => {

@@ -191,7 +191,7 @@ describe('the card, once the week has started unplanned', () => {
     const c = await card('Plan Nov 4 to 8');
     expect(within(c).getByText('5 days left')).toBeVisible();
     expect(within(c).getByText('1 in your Inbox')).toBeVisible();
-    expect(within(c).getByText('1 to answer')).toBeVisible();
+    expect(within(c).getByText('1 missed')).toBeVisible();
     expect(within(c).getAllByRole('button').map((b) => b.textContent)).toEqual(['Start planning', 'Skip for now']);
   });
 

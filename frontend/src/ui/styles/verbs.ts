@@ -58,9 +58,9 @@ const CONTROL_ROLES = /^(?:button|link|menuitem|menuitemcheckbox|menuitemradio|t
 /** Whether a string reads as words someone sees: it has a capital, or two words. */
 const prose = (s: string) => /[A-Z]|\S \S/.test(s);
 
-// A block that ended with no answer is To answer, and is answered with Answer (pc-11 A1), on the screens that show
-// blocks and the card to plan: never missed, Check in, Not marked yet or Mark how it went.
-const BLOCK_WORDS = /\bmissed\b|\bcheck in\b|\bnot marked yet\b|\bmark how it went\b/i;
+// A block that ended with no answer is a missed block, answered with Check in (pc-11 A2), on the screens that show
+// blocks and the card to plan: never Not marked yet or Mark how it went.
+const BLOCK_WORDS = /\bnot marked yet\b|\bmark how it went\b/i;
 const BLOCK_SURFACES = /(^|\/)(?:screens\/(?:today|week|done)|components\/(?:blocks|planning))\/|(^|\/)core\/(?:planning|queue)\.ts$/;
 
 /** Whether words use a retired verb. */

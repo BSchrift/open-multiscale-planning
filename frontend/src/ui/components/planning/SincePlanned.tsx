@@ -1,11 +1,11 @@
-// What changed since the week was planned (core/queue.ts sincePlanned): the blocks to answer and what's new in the
+// What changed since the week was planned (core/queue.ts sincePlanned): the missed blocks and what's new in the
 // Inbox. It's the first group of To schedule and of Plan today on both layouts, and the last line of desktop Week's
 // summary card. No new row anywhere, and nothing opens by itself.
 
 import type { ReactNode } from 'react';
 import { localDate } from '../../../core/dates';
 import type { SincePlanned } from '../../../core/queue';
-import { toAnswer } from '../../../core/words';
+import { missedBlocks } from '../../../core/words';
 import { useNav } from '../../app/nav';
 import { useApp } from '../../app/store';
 import { dayName } from '../blocks/describe';
@@ -36,17 +36,17 @@ export function SinceGroup(props: { since: SincePlanned | null; missed: { title:
   const checkIn = missed && (
     <div className="attn tdrow">
       <span>{missed.title}</span>
-      {/* Quiet, as Process is: it opens the blocks to answer first (foundation 5). */}
+      {/* Quiet, as Process is: it opens the missed blocks first (foundation 5). */}
       <Button
         variant="quiet"
         type="button"
-        aria-label={`Answer: ${missed.title}`}
+        aria-label={`Check in: ${missed.title}`}
         onClick={() => {
           onLeave();
           missed.review();
         }}
       >
-        Answer
+        Check in
       </Button>
     </div>
   );
@@ -85,20 +85,20 @@ function Group(props: { since: SincePlanned; children: ReactNode }) {
   );
 }
 
-/** The foot of desktop Week's summary card: "Since you planned, Mon Nov 2: 2 blocks to answer, 3 new in the Inbox". */
+/** The foot of desktop Week's summary card: "Since you planned, Mon Nov 2: 2 missed blocks, 3 new in the Inbox". */
 export function SinceLine(props: { since: SincePlanned; onCheckIn(): void }) {
   const { since } = props;
   const title = useSinceTitle(since);
   const process = useProcess(since);
   const inbox = since.inbox.length;
-  const counts = [since.missed ? toAnswer(since.missed) : '', inbox ? newWords(inbox) : ''].filter(Boolean);
+  const counts = [since.missed ? missedBlocks(since.missed) : '', inbox ? newWords(inbox) : ''].filter(Boolean);
   if (!counts.length) return null;
   return (
     <div className="row">
       <span className="small">{`${title}: ${counts.join(', ')}`}</span>
       {since.missed > 0 && (
-        <Button variant="quiet" size="compact" type="button" aria-label={`Answer: ${toAnswer(since.missed)}`} onClick={props.onCheckIn}>
-          Answer
+        <Button variant="quiet" size="compact" type="button" aria-label={`Check in: ${missedBlocks(since.missed)}`} onClick={props.onCheckIn}>
+          Check in
         </Button>
       )}
       {inbox > 0 && (

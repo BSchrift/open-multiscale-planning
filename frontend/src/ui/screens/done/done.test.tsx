@@ -65,7 +65,7 @@ describe('Done', () => {
     await open();
     expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12', level: 1 })).toBeVisible();
     // Each group one level under the page's heading, skipping none.
-    for (const name of ['Done', 'Time worked', 'To answer']) expect(screen.getByRole('heading', { name, level: 2 })).toBeVisible();
+    for (const name of ['Done', 'Time worked', 'Missed']) expect(screen.getByRole('heading', { name, level: 2 })).toBeVisible();
     expect(screen.getByText('4 done')).toBeVisible();
     expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
     expect(screen.getByRole('img', { name: '3h projects, 30m practices, 30m one offs, 30m planning' })).toBeVisible();
@@ -80,8 +80,8 @@ describe('Done', () => {
       '11amOutline chapter 3Write the report, 11am to 12:30pm1h 30m1h left',
       '2pmPlan next weekPlanning, 2pm to 2:30pm30m',
     ]);
-    expect(rows('To answer')).toEqual(['3:30pmFix the login redirectWebsite refresh, 3:30pm to 4:30pmAnswer']);
-    expect(screen.getByRole('button', { name: 'Answer: Fix the login redirect' })).toBeVisible();
+    expect(rows('Missed')).toEqual(['3:30pmFix the login redirectWebsite refresh, 3:30pm to 4:30pmCheck in']);
+    expect(screen.getByRole('button', { name: 'Check in: Fix the login redirect' })).toBeVisible();
     // Today is as far as it goes.
     expect(screen.getByRole('button', { name: 'Next day' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
@@ -90,9 +90,9 @@ describe('Done', () => {
   it('on phone, keeps its lines short, as the mockups draw them', async () => {
     await open('phone');
     expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12', level: 2 })).toBeVisible();
-    for (const name of ['Done', 'Time worked', 'To answer']) expect(screen.getByRole('heading', { name, level: 3 })).toBeVisible();
+    for (const name of ['Done', 'Time worked', 'Missed']) expect(screen.getByRole('heading', { name, level: 3 })).toBeVisible();
     expect(rows('Time worked')[0]).toBe('8:30amPiano practicePractice30m');
-    expect(rows('To answer')).toEqual(['3:30pmFix the login redirectWebsite refresh, until 4:30pmAnswer']);
+    expect(rows('Missed')).toEqual(['3:30pmFix the login redirectWebsite refresh, until 4:30pmCheck in']);
   });
 
   it('steps a day at a time, with Today to come back, and opens a day with nothing done', async () => {
@@ -133,35 +133,35 @@ describe('Done', () => {
 
   it('Answer asks the end-of-block question, and Done moves the block into the list, with Undo', async () => {
     const t = await open();
-    await userEvent.click(await screen.findByRole('button', { name: 'Answer: Fix the login redirect' }));
-    const dialog = await screen.findByRole('dialog', { name: '1 block to answer' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Check in: Fix the login redirect' }));
+    const dialog = await screen.findByRole('dialog', { name: '1 missed block' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Done: Fix the login redirect' }));
-    expect(await screen.findByText('Answered Fix the login redirect: done.')).toBeVisible();
+    expect(await screen.findByText('Checked in on Fix the login redirect: done.')).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(rows('Done')).toContain('4:30pmFix the login redirectWebsite refresh3:30pm to 4:30pm · 1h');
-    expect(screen.queryByRole('region', { name: 'To answer' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Missed' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('5 done · 5h 30m worked');
     // Focus follows the row it moved.
     await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^4:30pmFix the login redirect/));
     expect((await getRecord(t.db, 'task', 'login'))?.done_at).toBe(at('16:30'));
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(await screen.findByRole('button', { name: 'Answer: Fix the login redirect' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Check in: Fix the login redirect' })).toBeVisible();
     expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
     expect((await getRecord(t.db, 'task', 'login'))?.done_at).toBeFalsy();
   });
 
   it('Not done takes the block off the list, and Later leaves it waiting', async () => {
     await open('phone');
-    await userEvent.click(await screen.findByRole('button', { name: 'Answer: Fix the login redirect' }));
-    await userEvent.click(within(await screen.findByRole('dialog', { name: '1 block to answer' })).getByRole('button', { name: 'Later' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Check in: Fix the login redirect' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: '1 missed block' })).getByRole('button', { name: 'Later' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByRole('button', { name: 'Answer: Fix the login redirect' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Check in: Fix the login redirect' })).toBeVisible();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Answer: Fix the login redirect' }));
-    await userEvent.click(within(await screen.findByRole('dialog', { name: '1 block to answer' })).getByRole('button', { name: 'Not done: Fix the login redirect' }));
-    expect(await screen.findByText('Answered Fix the login redirect: not done, in To schedule.')).toBeVisible();
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'To answer' })).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: 'Check in: Fix the login redirect' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: '1 missed block' })).getByRole('button', { name: 'Not done: Fix the login redirect' }));
+    expect(await screen.findByText('Checked in on Fix the login redirect: not done, in To schedule.')).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Missed' })).toBeNull());
     expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
   });
 

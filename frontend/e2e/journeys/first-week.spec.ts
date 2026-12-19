@@ -153,7 +153,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   }
   await expect(left.getByRole('status')).toHaveText('45 minutes left');
   await page.getByRole('dialog', { name: 'How much is left?' }).getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText(/^Answered .*: partly, 45 minutes left in To schedule\.$/)).toBeVisible();
+  await expect(page.getByText(/^Checked in on .*: partly, 45 minutes left in To schedule\.$/)).toBeVisible();
 
   // It waits in To schedule: give it a new time. On phone, behind Today's row of what's waiting for a time.
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });

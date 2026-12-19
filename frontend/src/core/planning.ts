@@ -369,7 +369,7 @@ export function planCard(input: PlanCardInput, clock: Clock): PlanCard | null {
   const due = oneOffCandidates(input.tasks, { weekStart: week, picks: [], blocks: [] }, ctx).filter((c) => taskDue(c.task, null, week, ctx).dueDay != null).length;
   const work = input.tasks.some((t) => t.kind !== 'planning' && !t.done_at && !t.cancelled_at && !t.deleted_at) || input.practices.some((x) => x.state === 'active' && !x.deleted_at);
   if (!input.inbox && !need && !missed && !work) return null;
-  const parts = [input.inbox ? `${input.inbox} in your Inbox` : '', need ? `${need} ${need === 1 ? 'needs' : 'need'} a new time` : '', missed ? `${missed} to answer` : ''];
+  const parts = [input.inbox ? `${input.inbox} in your Inbox` : '', need ? `${need} ${need === 1 ? 'needs' : 'need'} a new time` : '', missed ? `${missed} missed` : ''];
   const counts = on > week ? [plural(diffDays(on, addDays(week, 6)) + 1, 'day left', 'days left'), ...parts] : [...parts, due ? `${plural(due, 'one off', 'one offs')} due` : ''];
   return { ...base, state: 'card', title, counts: counts.filter(Boolean) };
 }

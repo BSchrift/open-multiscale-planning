@@ -157,7 +157,7 @@ function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean })
 const ended = (block: BlockRow) => (block.title ? `Block ended: ${block.title}` : 'Block ended');
 
 /**
- * A practice's three answers, as the blocks to answer sheet gives them: Did it, Some and Skipped, each its icon and its
+ * A practice's three answers, as the missed blocks sheet gives them: Did it, Some and Skipped, each its icon and its
  * word. Some then asks how much was done, a step of the same prompt, with a Stepper and its own Save.
  */
 function PracticeLog(props: { block: BlockRow; asked?: boolean; onClose(): void }) {

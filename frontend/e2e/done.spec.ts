@@ -89,18 +89,18 @@ test('from Today’s line to Done, where a block not marked yet is marked finish
   await expect(group(page, 'Done').getByRole('listitem')).toHaveText([/^10:30amDraft the summary/, /^10:30amDraft chapters/, /^1:30pmPay the water bill/, /^4:52pmWater the plants/]);
   await expect(group(page, 'Time worked').getByRole('listitem')).toHaveText([/^8:30amPiano practice/, /^11amOutline chapter 3.*1h 30m1h left$/, /^2pmPlan next week/]);
 
-  const mark = done(page).getByRole('button', { name: 'Answer: Fix the login redirect' });
+  const mark = done(page).getByRole('button', { name: 'Check in: Fix the login redirect' });
   if (phone) {
     await expectTapTarget(mark);
     await expectTapTarget(done(page).getByRole('button', { name: 'Previous day' }));
     await expectTapTarget(done(page).getByRole('button', { name: 'Next day' }));
   }
   await mark.click();
-  const sheet = page.getByRole('dialog', { name: '1 block to answer' });
+  const sheet = page.getByRole('dialog', { name: '1 missed block' });
   await sheet.getByRole('button', { name: 'Done: Fix the login redirect', exact: true }).click();
-  await expect(page.getByText('Answered Fix the login redirect: done.')).toBeVisible();
+  await expect(page.getByText('Checked in on Fix the login redirect: done.')).toBeVisible();
   await expect(sheet).toHaveCount(0);
-  await expect(group(page, 'To answer')).toHaveCount(0);
+  await expect(group(page, 'Missed')).toHaveCount(0);
   await expect(group(page, 'Done').getByRole('listitem').last()).toHaveText(/^4:52pmWater the plants/);
   await expect(group(page, 'Done').getByRole('listitem').filter({ hasText: 'Fix the login redirect' })).toHaveText(/^4:30pmFix the login redirectWebsite refresh3:30pm to 4:30pm · 1h$/);
   await expect(done(page).getByRole('region', { name: 'Totals' })).toContainText('5 done · 5h 30m worked');

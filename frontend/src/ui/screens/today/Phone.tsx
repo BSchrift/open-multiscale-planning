@@ -497,7 +497,7 @@ function OtherDay(props: { date: LocalDate; week: WeekData; phoneDay: PhoneDay }
 
 /**
  * The strip footer's row (ts-06 A): what waits, in ink words, start-aligned, with its chevron in a fixed trailing column.
- * On today, '4 today · 7 this week · 2 to answer', which opens Plan today; on another day, '7 this week', which opens the
+ * On today, '4 today · 7 this week · 2 missed', which opens Plan today; on another day, '7 this week', which opens the
  * week's To schedule sheet.
  */
 function TodayFoot(props: {
@@ -526,7 +526,7 @@ function TodayFoot(props: {
   const parts = [
     canToday ? `${canToday} today` : '',
     waiting ? `${waiting} ${weekSaid(weekStart(props.day), thisWeek(clock))}` : '',
-    answer ? `${answer} to answer` : '',
+    answer ? `${answer} missed` : '',
   ].filter(Boolean);
   const label = parts.join(' · ') || (props.connect ? 'Connect Google Calendar' : '');
   return (

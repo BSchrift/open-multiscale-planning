@@ -274,12 +274,12 @@ describe('Week on desktop', () => {
     expect(zoom.closest('.wkgrid')).not.toBeNull();
     expect(screen.getByRole('group', { name: 'Week calendar' })).not.toContainElement(zoom);
     const [zoomOut, zoomIn] = [within(zoom).getByRole('button', { name: 'Zoom out' }), within(zoom).getByRole('button', { name: 'Zoom in' })];
-    // The drawn day is 17 hours, 26px an hour at first, as before.
+    // The drawn day is 17 hours, 40px an hour at first, as Today's.
     const day = () => document.querySelector<HTMLElement>('.colbody')!.style.height;
     const report = () => screen.getByRole('button', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm/ });
-    expect(day()).toBe(`${17 * 26}px`);
+    expect(day()).toBe(`${17 * 40}px`);
     expect(zoomOut).toBeDisabled();
-    for (const hr of [42, 62, 83]) {
+    for (const hr of [64, 96, 128]) {
       await userEvent.click(zoomIn);
       expect(day()).toBe(`${17 * hr}px`);
       // The block keeps its time: 6pm is 12 hours below 6am.
@@ -287,22 +287,22 @@ describe('Week on desktop', () => {
     }
     expect(zoomIn).toBeDisabled();
     await userEvent.click(zoomOut);
-    expect(day()).toBe(`${17 * 62}px`);
+    expect(day()).toBe(`${17 * 96}px`);
 
     // Next week and back keep it, though each week draws afresh.
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
     expect(await screen.findByText('Nov 9 to Nov 15')).toBeVisible();
-    expect(day()).toBe(`${17 * 62}px`);
+    expect(day()).toBe(`${17 * 96}px`);
     await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
     await screen.findByText('Nov 2 to Nov 8');
-    expect(day()).toBe(`${17 * 62}px`);
-
-    // Moving a block draws its taller hours at the same step: 2.4 times 40px.
-    await chooseTime(/^Draft the summary, Tue Nov 3, 6pm to 7pm/);
     expect(day()).toBe(`${17 * 96}px`);
+
+    // Moving a block draws its taller hours at the same step: 2.4 times 48px.
+    await chooseTime(/^Draft the summary, Tue Nov 3, 6pm to 7pm/);
+    expect(day()).toBe(`${17 * 115}px`);
     expect(screen.getByRole('group', { name: 'Calendar zoom' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(day()).toBe(`${17 * 62}px`));
+    await waitFor(() => expect(day()).toBe(`${17 * 96}px`));
   });
 
   it('mid-week, counts only time still ahead: a past day shows what happened, never free or packed', async () => {
@@ -414,7 +414,7 @@ describe('Week on desktop', () => {
     expect(await screen.findByText('Nov 2 to Nov 8')).toBeVisible();
     t.clock.set('2026-11-16T15:00:00Z');
     await t.write((w) => w.create('task', { kind: 'inbox', title: 'Anything else' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Next week' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next week' })).not.toHaveAttribute('aria-disabled'));
     expect(screen.getByText('Nov 2 to Nov 8')).toBeVisible();
   });
 
@@ -657,8 +657,8 @@ describe('Week on desktop', () => {
     const line = await screen.findByRole('img', { name: /^Now, \d/ });
     expect(container.querySelectorAll('.nowline')).toHaveLength(1);
     expect(container.querySelectorAll('.colbody')[0]).toContainElement(line);
-    // 2pm is 8 hours after 6am, at 26px an hour.
-    expect(line).toHaveStyle({ top: `${8 * 26}px` });
+    // 2pm is 8 hours after 6am, at 40px an hour.
+    expect(line).toHaveStyle({ top: `${8 * 40}px` });
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
     expect(await screen.findByText('Nov 9 to Nov 15')).toBeVisible();
     expect(container.querySelectorAll('.nowline')).toHaveLength(0);
@@ -745,9 +745,9 @@ describe("Week's band", () => {
     const wed = row.closest<HTMLElement>('[data-drop-date]')!;
     expect(within(row).getByRole('checkbox', { name: 'Pick up the parcel done' })).toBeVisible();
     expect(within(row).getByRole('button', { name: 'Pick up the parcel, Inbox, between 3pm and 5pm' })).toHaveAttribute('title', 'Pick up the parcel');
-    // 26px an hour from 6am: 3pm is 234px down, two hours 52px.
+    // 40px an hour from 6am: 3pm is 360px down, two hours 80px.
     const rail = wed.querySelector<HTMLElement>('.rngrail.k-inbox')!;
-    expect([rail.style.top, rail.style.height]).toEqual(['234px', '52px']);
+    expect([rail.style.top, rail.style.height]).toEqual(['360px', '80px']);
     expect(screen.getByText('Time range', { selector: '.wklegend span' })).toBeVisible();
   });
 
@@ -1106,12 +1106,12 @@ describe('placing planning from Choose another time, on desktop', () => {
   it('carries to next week, as far as the week it plans, and is placed there', async () => {
     const t = await placing();
     await handle();
-    expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Previous week' })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
     expect(await screen.findByText('Nov 9 to Nov 15')).toBeVisible();
     // It keeps its day of the week and its time.
     expect(await handle()).toHaveAccessibleName(/^Plan the week of Nov 9, Fri Nov 13, 6pm to 6:45pm, /);
-    expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next week' })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
     expect(await screen.findByText('Planning scheduled for Fri 6pm.')).toBeVisible();
     await waitFor(async () => expect(await blocksOf(t)).toMatchObject([{ start: at('18:00', '2026-11-13'), end: at('18:45', '2026-11-13') }]));
@@ -1149,7 +1149,7 @@ describe('placing planning from Choose another time, on desktop', () => {
     const stretch = { stretch: { start: '2026-10-26', end: '2026-11-07' }, first: true };
     const t = await placing({ for: stretch, minutes: 60, both: '2026-11-09', at: { date: FRI, start: 18 * 60, end: 19 * 60 } });
     await handle('Plan Oct 26 to Nov 7 and the week of Nov 9');
-    expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next week' })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.keyboard('{ArrowRight}{ArrowRight}');
     expect(await screen.findByText('Too late: plan it by Sat Nov 7.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Place here' })).toBeDisabled();
@@ -1168,10 +1168,10 @@ describe('hold to create on Week', () => {
   const kind = (layout: 'desktop' | 'phone') => (layout === 'phone' ? 'touch' : 'mouse');
   const press = (el: Element, y: number, layout: 'desktop' | 'phone', x = 20) => fireEvent.pointerDown(el, { clientX: x, clientY: y, button: 0, pointerType: kind(layout), pointerId: 1 });
   const letGo = (y: number, layout: 'desktop' | 'phone', x = 20) => fireEvent.pointerUp(window, { clientX: x, clientY: y, pointerType: kind(layout), pointerId: 1 });
-  // jsdom has no layout. The desktop grid starts at 6am at the top of each day's column, 26px an hour, or 40px while
+  // jsdom has no layout. The desktop grid starts at 6am at the top of each day's column, 40px an hour, or 48px while
   // editing.
   const column = (date: string) => document.querySelector<HTMLElement>(`.colbody[data-drop-date="${date}"]`)!;
-  const gridY = (minutes: number, hr = 26) => ((minutes - 360) * hr) / 60;
+  const gridY = (minutes: number, hr = 40) => ((minutes - 360) * hr) / 60;
 
   describe('on desktop', () => {
     it('a mouse held on empty time drafts an hour there with a ring, and letting go opens Capture on it; Save puts an Inbox item and its block there, with Undo', async () => {
@@ -1303,13 +1303,13 @@ describe('hold to create on Week', () => {
       const zoomIn = await screen.findByRole('button', { name: 'Zoom in' });
       await userEvent.click(zoomIn);
       await userEvent.click(zoomIn);
-      // 2.4 times the usual hour: 62px.
-      press(column('2026-11-05'), gridY(16 * 60, 62) + 1, 'desktop');
+      // 2.4 times the usual hour: 96px.
+      press(column('2026-11-05'), gridY(16 * 60, 96) + 1, 'desktop');
       await pass(450);
       expect(draft()).toHaveAttribute('title', '4pm to 5pm');
-      fireEvent.pointerMove(window, { clientX: 20, clientY: gridY(17 * 60, 62) + 1, pointerType: 'mouse', pointerId: 1 });
+      fireEvent.pointerMove(window, { clientX: 20, clientY: gridY(17 * 60, 96) + 1, pointerType: 'mouse', pointerId: 1 });
       await waitFor(() => expect(draft()).toHaveAttribute('title', '5pm to 6pm'));
-      letGo(gridY(17 * 60, 62) + 1, 'desktop');
+      letGo(gridY(17 * 60, 96) + 1, 'desktop');
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(draft()).toBeNull());
     });

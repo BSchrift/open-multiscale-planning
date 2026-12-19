@@ -29,10 +29,10 @@ never by how it looks, and never add a colour for one screen.
 | --- | --- | --- | --- |
 | `--ground` | `#efefea` | `#0d0e10` | The page. Page titles and section labels sit on it. |
 | `--card` | `#fff` | `#1d1f22` | Section cards and list groups. |
-| `--raised` | `#fff` | `#2a2c30` | Dialogs, sheets, popovers and the tab bar. In dark, a step above the card. |
+| `--raised` | `#fff` | `#303338` | Dialogs, sheets, popovers and the tab bar. In dark, a clear step above the card. |
 | `--ink` | `#1e2126` | `#e4e5e1` | Main text, and the toast's surface. |
 | `--ink-2` | `#3d424a` | `#c3c6c9` | Secondary text and icons. |
-| `--ink-3` | `#5e646e` | `#9ea3aa` | Meta text, hour labels and chevrons. |
+| `--ink-3` | `#5e646e` | `#a6abb2` | Meta text, hour labels and chevrons. |
 | `--line` | `#85877f` | `#787d84` | Control boundaries at 3:1: fields, checkboxes, outlined buttons, the slider's track. |
 | `--accent` | `#1f5f8b` | `#72b3e3` | The one filled button. |
 | `--on-accent` | `#fff` | `#1d1f22` | Text and icons on the accent. |
@@ -44,8 +44,8 @@ never by how it looks, and never add a colour for one screen.
 | `--project-ink`, `--practice-ink`, `--oneoff-ink` | | | Text on a kind's tint. |
 | `--on-kind` | `#fff` | `#1d1f22` | Text on a solid kind fill. |
 | `--placing` | `#c2410c` | `#f5944d` | The block being placed, whatever its kind. |
-| `--danger` | `#b3261e` | `#f08a80` | Overdue, Past end date, Delete. |
-| `--warn` | `#8a5300` | `#e0a040` | Behind, No tasks. Never Not done. |
+| `--danger` | `#b3261e` | `#f39990` | Overdue, Past end date, Delete. |
+| `--warn` | `#8a5300` | `#e8ad50` | Behind, No tasks. Never Not done. |
 | `--ok` | `#1e6b3e` | `#6fcf97` | On track; the tick of the clear check. |
 | `--ink-action` | `#bfe0f5` | `#1f5f8b` | Undo, and the focus ring, on the toast. |
 
@@ -78,6 +78,20 @@ recipe. Most are a colour at a strength, written as eight hex digits, so they re
 | `--danger-tint`, `--warn-tint`, `--ok-tint` | the tone at 14% | Status pills. |
 | `--placing-tint` | placing at 16% | The block being placed. |
 
+**Colours by job** are roles under the name of their job, so a chosen or disabled control never picks a colour of its
+own. They're set once, in `:root`, and follow the theme with the role they name (`tokens.test.ts` checks each names a
+role).
+
+| Token | Names | For |
+| --- | --- | --- |
+| `--chosen-fill`, `--chosen-edge`, `--chosen-ink` | `--accent-tint`, `--accent-text`, `--accent-text` | A chosen chip, segment, toggle, tab or place. |
+| `--disabled-ink`, `--disabled-edge` | `--ink-3`, `--hairline` | A control that can't be used yet: aria-disabled, still in the Tab order. |
+
+**Dark** steps up from the ground to cards to raised sheets: `--raised` is `#303338`, a clear step over the card, and
+cards carry a 1px highlight along their top edge in `--shadow-1`. The scrim is darker (65%) so a sheet's edge reads.
+On `#303338` the line still passes 3:1 (3.06:1), and `--ink-3`, `--danger` and `--warn` were raised so their text keeps
+4.5:1 on their tints over it; each tint keeps its strength over its new colour.
+
 **Contrast** is computed from the tokens in both themes by `tokens.test.ts`: text at 4.5:1 on what it sits on, and
 icons that carry meaning, focus rings, control boundaries, kind edges, bars and meters at 3:1. A new pairing goes into
 its list in the same change.
@@ -89,7 +103,7 @@ One family, Instrument Sans, self-hosted. Seven text styles at two weights, 400 
 
 | Style | Desktop | Phone | Apple text style | For |
 | --- | --- | --- | --- | --- |
-| Display | 40 / 44 | 40 / 44 | Scales with the others | The clock and free-time totals, with tabular numerals. |
+| Display | 40 / 44 | 40 / 44 | 12pt over Title | The clock and free-time totals, with tabular numerals. |
 | Title | 24 / 30 | 28 / 34 | Title 1 | Page titles. |
 | Heading | 17 / 24 | 17 / 24 | Headline | Card titles, the Now card's title. |
 | Body | 15 / 22 | 17 / 24 | Body | Rows and descriptions. |
@@ -97,9 +111,14 @@ One family, Instrument Sans, self-hosted. Seven text styles at two weights, 400 
 | Meta | 13 / 18 | 15 / 20 | Subheadline | Times, estimates and meta lines. |
 | Caption | 12 / 16 | 12 / 16 | Caption 1 | Eyebrows, hour labels and keycaps. Nothing is smaller. |
 
-Phone sizes are set under `[data-layout='phone']`. In the iPhone app they're in points that follow the phone's text-size
-setting: the root takes Body's size from the phone (`font: -apple-system-body`, 17pt at the default setting) and every
-style keeps its ratio to it, so at the default each matches its Apple text style. Layouts must survive text at 200%.
+Every size is in points, `--pt`, on every surface, so one setting scales them all: a pixel at the default, larger at a
+larger Text size on desktop and in the Mac app, and in the iPhone app a seventeenth of the Body size the phone chose.
+Phone sizes are set under `[data-layout='phone']`. In the iPhone app the root takes Body's size from the phone (`font:
+-apple-system-body`, 17pt at the default setting) and every style keeps its ratio to it, so at the default each matches
+its Apple text style. Titles grow on the iPhone's curve, slower than Body once text is large, as Apple's Title 1 does:
+28, 34 and 58pt at Body 17, 23 and 53pt; Display sits 12pt over Title. Only the Text size setting changes type, and it
+never switches layout: the layout follows the window's width in CSS px, so page zoom reflows (WCAG 1.4.10). Layouts
+must survive text at 200%.
 Bars of fixed columns, the tab bar and the days of Today's week strip, take Caption only as far as its size at 23pt
 Body, the largest of the usual sizes, as iOS's own bars do; past it their words would run into each other. Each of their
 controls' names says its words in full.
@@ -107,7 +126,10 @@ controls' names says its words in full.
 ## Space, shape and depth
 
 - **Spacing:** eight steps on a 4px grid, named by their multiple of 4: `--space-1` (4px), `-2` (8), `-3` (12), `-4`
-  (16), `-6` (24), `-8` (32), `-12` (48), `-16` (64). A hairline nudge of 1px is the only raw value allowed.
+  (16), `-6` (24), `-8` (32), `-12` (48), `-16` (64). A hairline nudge of 1px is the only raw value allowed. Three
+  more name a step by its job, and every page spaces with them: `--pad-card` (16: a card's padding), `--gap-section`
+  (24 desktop, 16 phone: between a page's sections, from its head to the first card) and `--gap-stack` (8: between the
+  items of a stack).
 - **Radii by role:** `--radius-block` (6px: blocks and chips), `--radius-control` (8px: buttons and fields),
   `--radius-card` (12px desktop, 14px phone), `--radius-sheet` (16px), `--radius-pill`, `--radius-circle`.
 - **Borders:** `--border-hairline` (1px), `--border-emphasis` (2px: a selected or in-progress frame) and `--edge`
@@ -115,9 +137,14 @@ controls' names says its words in full.
 - **Elevation:** `--shadow-1` for cards, `--shadow-2` for popovers, corner cards, floating buttons and the tab bar,
   `--shadow-3` for dialogs and sheets, and `--scrim` behind them. A ring drawn as a shadow (`0 0 0 2px var(--focus)`)
   or an inset edge (`inset 3px 0 0 var(--oneoff)`) is a border, not a shadow, and takes a colour token.
-- **Sizes:** `--tap` (44px, every phone target and desktop primary), `--tap-compact` (36px, desktop only), icons at
-  `--icon-sm` (16px), `--icon-md` (20px) and `--icon-lg` (24px) on one stroke, `--icon-stroke` (1.75), and `--mark`
-  (64pt, growing with the text up to 96px: the clear check).
+- **Sizes:** `--tap` (44px, every phone target and desktop primary), `--tap-compact` (36px, desktop only),
+  `--commit-h` (56px, a flow's one commit button and every button in its bar), icons at `--icon-sm` (16px),
+  `--icon-md` (20px) and `--icon-lg` (24px) on one stroke, `--icon-stroke` (1.75), and `--mark` (64pt, growing with
+  the text up to 96px: the clear check). On phone the icons grow with the text to twice their size; the fixed bars
+  keep theirs, as they cap Caption.
+- **Calendars:** one hour on Today, Week and planning's Schedule step: `--hour-rest` (40px) at rest and `--hour-edit`
+  (48px) while blocks are being moved, at the first zoom. `zoom.ts` keeps the same two numbers for the drawing's
+  arithmetic (`HOUR_REST`, `HOUR_EDIT`), and `tokens.test.ts` keeps them the same.
 - **Layers, lowest first:** `--z-raised` (a lift within a component), `--z-sticky`, `--z-nav`, `--z-overlay` (scrims
   and sheets), `--z-dialog`, `--z-toast`.
 - **Motion:** `--dur-fast` (120ms: hover and press), `--dur-medium` (200ms: things that appear), `--dur-slow` (250ms:
@@ -217,14 +244,18 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   in a form whose labels sit above their fields, `className="stacked"` puts "Add to" above the pills in the label style.
   It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
   toggle the pills while one has focus.
-- **`Segmented`**: two or three views of one thing, such as Calendar and List.
+- **`Segmented`**: two or three views of one thing, such as Calendar and List. New choices use `ChoiceField`.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
 - **Sliders**: `EstimateSlider` sets a time estimate or an aim. Every `<input type="range">` takes one look from
   `shell.css`: a 6px `--line` track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under
   3:1. The hour slider in Settings draws its own two handles.
-- **`Card`**: a section card named by its heading, with the section's actions beside it.
-- **`ListRow`**: a row's title and meta line, then its trailing icons in one fixed column, so a pencil and a chevron
-  line up from row to row.
+- **`Card`**: a section card named by its heading at Heading size, with one meta line under it and one trailing action
+  beside it: `<Card title="To schedule" meta="3 to place" action={<Button variant="quiet">Plan today</Button>}>`.
+  Padded at `--pad-card`; a card whose rows run edge to edge pads only its head. No card inside a card.
+- **`ListRow`**: a leading column (a check, `KindMark` or answer), the title, one meta line, and one trailing column
+  with at most one control, action or chevron, visible at rest and lined up row to row. `time` makes it the timed row,
+  with a leading time column. A row that opens on tap puts its open target in `title`; a control in the row is its
+  sibling, never inside it. Settings rows are ListRows.
 - **`TagPill`**: a tag, its name in a pill of its colour; the one way a tag is drawn. `<TagPill tag="errands"
   colour={colourOf(tag, settings)} size="meta" />`, at `meta` (rows, Next up, the Now card, Capture's Saves as line),
   `caption` (calendar blocks) or `label` (the default: fields, buttons, lists, Settings). One geometry at every size,
@@ -283,8 +314,116 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   only, so a list to search or one with a second line per row is a `SearchList` in a `Popover` instead. It's drawn at
   a point over the page, so the reference page doesn't hold it; its component test does.
 
+### The shared parts
+
+Each of these replaces the hand-built versions screens drew for themselves, so no screen can drift from the rest. A
+screen moves onto a part in its own change; until then the part's rules are what that change brings.
+
+- **Buttons, by job.** The chrome icon button (`variant="chrome"`) is page chrome's one icon button: the week and day
+  arrows, the zoom pair, More, a sheet's ×: a tonal `--wash` circle on `--radius-circle`, the icon in `--ink-2`, 44pt on
+  phone and 36px on desktop. A quiet button on phone is a `--wash` capsule at control height on `--radius-control`,
+  never the pill's radius, so it can't read as a neutral state pill, which stays a small, unfocusable `--wash` pill with
+  its icon and word on `--radius-pill` (`<Pill tone="grey" icon="done">Done</Pill>`). Disabled is `aria-disabled`,
+  never the disabled attribute, so the control stays in the Tab order: no fill, `--disabled-ink`, and `--disabled-edge`
+  only where it draws an edge at rest.
+- **`Toggle`**: a toggle that grows with its words, such as a filter: a control-height button on `--radius-control`. On,
+  it takes the chosen look and a leading tick; off, the 3:1 `--line` on `--card`. So an on toggle never looks like the
+  small `--wash` Done pill. Chip stays for equal day choices.
+- **`ActionBar`**: a view's buttons, `quiet`, `secondary` and one `primary`, in that order; at an accessibility text
+  size they stack full width with the primary first in the DOM (never CSS order), so focus and reading order match.
+  `message` is the form-wide line above them, said at once (role=alert). `commit` is a flow's single commit button
+  (Process, the Inbox, Finish): Heading type, at least `--commit-h`, growing with its words, and every button in the
+  bar takes the same height, so no bar mixes heights. It's Sheet's footer, the popups' footers, Capture's foot, first
+  run's bar and FlowFrame's bottom bar.
+- **`PinnedBar`**: a head or foot pinned to its scroller's edge (`edge="top"` or `"bottom"`). It measures itself,
+  writes `--pinned-top` and `--pinned-bottom` and its scroller's scroll padding, so a focused field is never under it
+  (WCAG 2.4.11), and carries `data-dock` while a foot floats, so the toast docks above it. When all pinned bars would
+  take over half the window, as at the largest text, feet unpin first, then heads (`PINNED_BUDGET`).
+- **`FlowFrame`**: every flow's frame: weekly and stretch planning, first run and Process, which becomes a page on
+  desktop. The way out (`exit`), the title with tappable `dates`, `add` as an outlined icon in the top row, the steps
+  as a tablist with their counts, the pinned `fit` line, and the buttons: an ActionBar pinned at the bottom on phone,
+  and on desktop the primary at the end of the pinned tab row.
+- **`PageHead`**: a page's title (an h1 that takes focus, tabIndex -1), at most one `meta` line (a date or range, never a
+  description), the `date` slot TimeNav fills, and one ordered `actions` list. Desktop shows the first two as compact
+  secondary buttons at the end of the title row and the rest under More; phone puts every one in its page menu, in the
+  same order. A danger action goes last after a separator. On phone `onCapture` puts Capture first in the action slot,
+  a secondary button with the plus icon, on every main page, so nothing floats over the content.
+- **`TimeNav`**: the date label between its arrows, with This week or Today at the end of its row whenever another week
+  or day shows, so the arrows never move: `<TimeNav unit="week" at={week} current={thisWeek} onGo={go} label="Dec 7
+  to 13" />`. It fills PageHead's date slot on Week, phone Today, Analytics and Done, and gives the planning flows their
+  week arrows. `first` and `last` bound it; an arrow at a bound is aria-disabled.
+- **`PageLayout`**: one main column and an aside, for Today, Week's side panels and Plan: two columns from about 1100
+  CSS px, the aside under the main column below that, everywhere.
+- **`FoldHeader`**: a fold's head: label, the count as Meta, then the chevron straight after, down while shut and up
+  while open, in `--ink-3`, with no box. A button with aria-expanded, named by label and count, and by its list where a
+  page has several: "Done, 3: Kitchen renovation".
+- **`Empty`** and **`ErrorState`**: an empty list is one sentence-case line with a full stop, at one row's height with
+  no outline, so the list keeps its shape (a dashed edge means the Inbox kind, and information in CalendarKey), with at
+  most one quiet action. An error says what failed as the screen's heading, with one action.
+- **`KindMark`**: a short bar in a kind's edge, solid for a project, double for a practice, dotted for a one off and
+  dashed for Inbox, on a project's or practice's own row and on a chosen place.
+- **`CalendarKey`**: every key a calendar needs, opened by its Key button: the kinds as 12x16 mini blocks in em, named
+  in the singular, then with `strip` the day strip's and placing's states.
+- **`Meter`**: one `--wash` track, the kind fill at full strength, pill ends, 12px tall on desktop and 8px on phone. A
+  kind-stacked bar keeps projects, practices and one offs in that order with a 2px gap in the surface's colour. One
+  role=meter named by what it measures, valued 0 to the whole (past full, the value for both, so it reads full), with
+  `valueText` its line in full words and the short line shown hidden from screen readers. A bar with no words beside it
+  gives its track a 1px `--line`.
+- **`BarColumns`**: N equal fixed columns that never wrap, each named in full; their Caption caps at its 23pt size, with
+  an optional second line. A chosen column is drawn by a 2px ink rule and strong words, and says ", selected".
+- **`Timeline`** and **`TimelineKey`**: for Plan, planning's Projects step and Goals: the weeks' axis, a track per row
+  with its span in its kind, milestone diamonds (filled in this plan, hollow not, red overdue, ringed project end), the
+  today line and this week's column; the key names the diamonds once.
+- **`ConfirmQuestion`**: the question an ellipsis control asks before it acts: the question as heading, one `line` of
+  what goes, Yes by its verb (`destructive` and filled for Drop, Delete and Switch accounts; primary for the rest) and a
+  secondary Cancel. An alertdialog labelled by its question; focus starts on Cancel, so Enter cancels, and Esc backs out.
+  `choice` is its one optional choice, drawn as ChoiceField's stacked form.
+- **`Prompt`**: a question the app raises itself, such as "Have you started?", answered with glossary words and no
+  Cancel: a group labelled by its question. One that arrives by itself is said once and leaves focus where it was; one
+  the person opened (`asked`) takes focus on its heading.
+- **`RowQuestion`**: a question on a row of work, such as "Still want this?": its keep answer compact secondary, its
+  drop answer destructive outlined, no fill and no arrival status.
+- **`Tooltip`**: the one tooltip, on the toast's inverse look (`--ink` with `--card` words at Caption, on
+  `--radius-block`). It shows on hover and on keyboard focus, stays while hovered, and Esc hides it without moving focus
+  (WCAG 1.4.13). No title attribute stands in for it.
+- **`AnswerButtons`**: the one answer set: Done, Partly, Not done, or for a practice Did it, Some, Skipped, each with
+  its icon and named word first with the block, "Done: Write the report". `filled` is the answer that holds the view's
+  fill, when the set holds it. Every answer toasts one sentence from `answeredSaid` (core/answered.ts): "Answered Write
+  the report: partly, 45 minutes left in To schedule."
+- **`Stepper`**: minus and plus named in full ("5 minutes less", with the row's name after a colon in a list of several),
+  at least the tap size and growing with the text, aria-disabled at the ends; between them a polite status always holds
+  the current value in full words ("45 minutes left"), its change said, and the short value shown is hidden.
+- **`AnswerStrip`**: on desktop, the one place on Today, Week and Done for block questions and blocks to answer, titled
+  in the owner's words for them. Phone keeps the corner card's place.
+- **`TimeOffers`**: every list of suggested times: a group of compact buttons in the order offered, each named in full.
+- **`ChoiceField`**: the one way to choose one of several values, replacing the native selects: up to three short ones
+  are an inline Segmented on its `--wash` track; options that read as sentences, and every Segmented at large text, the
+  stacked form, one 44pt option per line; more than three a field button named by its label then its value ("Day
+  Tuesday") that opens a list, a sheet on phone and a popover on desktop. Every form is one radio group, the arrows
+  choosing, one tab stop.
+- **`FormRow`** and **`FieldError`**: the label above the field (Label size, `--ink-2`), help under it, and the error with
+  the warning icon, tied to the field by aria-describedby; invalid, the field draws a 2px `--danger` edge.
+- **`PlacePicker`**: where work goes: Inbox and One offs first, then each goal over its projects, their milestones and
+  its own tasks, with a search over every name.
+- **`ToScheduleList`**: the work still to place: one row each with its KindMark, grouped, each a drag source with its
+  Schedule… tap path, and one empty line; `variant="card"` for Week's one-row band and the Schedule step.
+- **`CalendarPage`**, **`PlacingBar`** and **`NowMarker`**: one calendar page for desktop Today, Week and the Schedule
+  step (a compact sticky head, the grid filling the window as a named region that scrolls, sticky day headings). The
+  placing bar is pinned to the bottom of every calendar on both layouts in the floating look (`--raised`, a 1px `--line`
+  edge, `--shadow-2`, `--radius-card`), opaque, carrying `data-dock`, so the toast docks above it: the task's name, its
+  place and time as Meta, the time line as a polite status, Cancel (or Skip for now) and the one filled Place here or
+  Move here, aria-disabled with the line saying why when the time can't be used. The corner card and its pill sit above
+  it, and the toast above both. NowMarker draws the current time's line and dot with Now, or Busy until.
+- **`SheetHead`**: a sheet's head: on phone a grabber, the title centred and the word Close at the trailing edge; on
+  desktop the title at the start and a chrome × named Close at the end. `close="icon"` keeps the × on phone.
+- **The layer stack** (`useDialogFocus`): every modal layer takes the next `data-layer` in the order it opened, and only
+  the newest answers Esc. A sheet, Process and Search pass `inert`: while open, everything beside them up to the
+  layout's root is inert, sparing the scrim and live regions (`data-live`, such as the toast's), so nothing behind can be
+  reached by any means. Each layer lifts only what it set, before focus goes back to its opener.
+
 Everything is imported from `components/ds`. **The reference page** draws every component and every block state:
-`npm run dev`, then `/reference.html?theme=dark&layout=phone` (or `light`, `desktop`). It's never shipped; the build's
+`npm run dev`, then `/reference.html?theme=dark&layout=phone` (or `light`, `desktop`), with `&text=largest` for the
+largest text (AX5 on phone, the largest Text size on desktop). It's never shipped; the build's
 only page is `index.html`. `e2e/reference.spec.ts` screenshots it in both themes at both sizes and CI compares the
 screenshots, so a change to how anything looks shows in review. After a deliberate change, `scripts/reference-shots.sh`
 redraws them on Linux, as CI runs; other systems skip the comparison.

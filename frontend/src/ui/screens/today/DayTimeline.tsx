@@ -67,6 +67,8 @@ export const PHONE_ZOOM = 72;
 const HOUR_PX = HOUR_REST;
 /** An hour's height at each of the zoom buttons' steps: 40, 64, 96 and 128px. */
 export const ZOOM = LEVELS.map((z) => hourHeight(HOUR_PX, z));
+/** The phone's day keeps its own steps, from 30pt, which it opens partway along: 30, 48, 72 and 96pt. */
+export const PHONE_STEPS = LEVELS.map((z) => hourHeight(30, z));
 /**
  * What the phone's Today hands its day: the header's view and zoom, the block raised out of its lane and how a tap
  * changes it, where today opens, and Start something.

@@ -106,12 +106,12 @@ test('Choose another time: the block waits on the calendar to drag beside what i
     const block = page.getByRole('group', { name: /^Plan the week of Nov 9, .*Enter places it\.$/ });
     await expect(block).toBeFocused();
     const was = (await block.getAttribute('aria-label'))!;
-    // A day later and an hour later: one column right, and 40px down at 40px an hour.
+    // A day later and an hour later: one column right, and 48px down at 48px an hour.
     const box = (await block.boundingBox())!;
     const column = (await page.locator('.colbody:visible').first().boundingBox())!;
     await grabMouse(page, { x: box.x + box.width / 2, y: box.y + 8 });
     await page.mouse.move(box.x + box.width / 2 + column.width / 2, box.y + 30, { steps: 4 });
-    await page.mouse.move(box.x + box.width / 2 + column.width + 2, box.y + 48, { steps: 4 });
+    await page.mouse.move(box.x + box.width / 2 + column.width + 2, box.y + 56, { steps: 4 });
     await page.mouse.up();
     await expect(block).not.toHaveAttribute('aria-label', was);
     when = (await block.getAttribute('aria-label'))!;

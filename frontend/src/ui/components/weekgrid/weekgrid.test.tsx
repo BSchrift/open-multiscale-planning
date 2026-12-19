@@ -181,8 +181,8 @@ describe('the week grid', () => {
       expect(container.querySelectorAll('.nowline')).toHaveLength(1);
       expect(line).toHaveClass('nowline');
       expect(container.querySelectorAll('.colbody')[2]).toContainElement(line);
-      // 8 hours after 6am, at 26px an hour, or 40 while editing.
-      expect(line).toHaveStyle({ top: `${8 * (editing ? 40 : 26)}px` });
+      // 8 hours after 6am, at 40px an hour, or 48 while editing.
+      expect(line).toHaveStyle({ top: `${8 * (editing ? 48 : 40)}px` });
     });
 
     it.each([false, true])('is drawn over closed time but before events, blocks and suggestions, so it passes behind them, editing %s', (editing) => {
@@ -238,7 +238,7 @@ describe('the week grid', () => {
 
   it('a dropped block stays where it landed until the new position arrives, no longer lifted', () => {
     const t = draw({ editing: true });
-    drag(block(/^Write the report/), { x: 50, y: 100 }, { x: 50, y: 140 });
+    drag(block(/^Write the report/), { x: 50, y: 100 }, { x: 50, y: 148 });
     expect(t.onChange).toHaveBeenCalledWith('b1', { date: '2026-11-05', start: 18 * 60, end: 19 * 60 });
     expect(block(/^Write the report/)).toHaveAccessibleName(/6pm to 7pm/);
     // Let go, it's put down, so a hold on it straight away is a hold of its own.
@@ -247,13 +247,13 @@ describe('the week grid', () => {
 
   it('a dropped block stays put while its caller redraws the old position, until a new one arrives', () => {
     const t = draw({ editing: true });
-    drag(block(/^Write the report/), { x: 50, y: 100 }, { x: 50, y: 140 });
+    drag(block(/^Write the report/), { x: 50, y: 100 }, { x: 50, y: 148 });
     const redraw = (blocks: GridBlock[]) => t.rerender(<WeekGrid ctx={ctx()} blocks={blocks} editing onChange={t.onChange} />);
     // Callers build a new list on every render, such as when the save starts, before it lands.
     redraw([{ ...report }, piano, fence]);
     expect(block(/^Write the report/)).toHaveAccessibleName(/6pm to 7pm/);
     // So the bottom edge grabbed now lengthens it where it landed, not where it was.
-    drag(block(/^Write the report/).querySelector('.evh')!, { x: 50, y: 100 }, { x: 50, y: 120 });
+    drag(block(/^Write the report/).querySelector('.evh')!, { x: 50, y: 100 }, { x: 50, y: 124 });
     expect(t.onChange).toHaveBeenLastCalledWith('b1', { date: '2026-11-05', start: 18 * 60, end: 19 * 60 + 30 });
     redraw([{ ...report, start: 20 * 60, end: 21 * 60 }, piano, fence]);
     expect(block(/^Write the report/)).toHaveAccessibleName(/8pm to 9pm/);
@@ -261,15 +261,15 @@ describe('the week grid', () => {
 
   it('a block grabbed again before its last drop is saved stays lifted when that save lands', () => {
     const t = draw({ editing: true });
-    drag(block(/^Write the report/), { x: 50, y: 100 }, { x: 50, y: 140 });
+    drag(block(/^Write the report/), { x: 50, y: 100 }, { x: 50, y: 148 });
     holdDown(block(/^Write the report/).querySelector('.evh')!, { clientX: 50, clientY: 100 });
-    fireEvent.pointerMove(window, { clientX: 50, clientY: 110 });
+    fireEvent.pointerMove(window, { clientX: 50, clientY: 112 });
     expect(block(/^Write the report/)).toHaveClass('lifted');
     // The first drop's save lands while the edge is still held.
     t.rerender(<WeekGrid ctx={ctx()} blocks={[{ ...report, start: 18 * 60, end: 19 * 60 }, piano, fence]} editing onChange={t.onChange} />);
     expect(block(/^Write the report/)).toHaveClass('lifted');
     expect(block(/^Write the report/)).toHaveAccessibleName(/6pm to 7:15pm/);
-    fireEvent.pointerUp(window, { clientX: 50, clientY: 110 });
+    fireEvent.pointerUp(window, { clientX: 50, clientY: 112 });
     expect(t.onChange).toHaveBeenLastCalledWith('b1', { date: '2026-11-05', start: 18 * 60, end: 19 * 60 + 15 });
   });
 
@@ -284,7 +284,7 @@ describe('the week grid', () => {
     const t = draw({ editing: true });
     const el = block(/^Write the report/);
     holdDown(el, { clientX: 50, clientY: 100 });
-    // 40px an hour while editing: 22px down is 33 minutes, so 30 on the grid; 100px right is a day.
+    // 48px an hour while editing: 22px down is 27.5 minutes, so 30 on the grid; 100px right is a day.
     fireEvent.pointerMove(window, { clientX: 150, clientY: 122 });
     expect(t.onChange).not.toHaveBeenCalled();
     expect(block(/^Write the report/)).toHaveAccessibleName(/Fri Nov 6, 5:30pm to 6:30pm/);
@@ -294,8 +294,8 @@ describe('the week grid', () => {
   });
 
   it.each([
-    [false, 1.6, 42],
-    [true, 2.4, 96],
+    [false, 1.6, 64],
+    [true, 2.4, 115],
   ])('zoomed, editing %s, draws its hours taller, labels each one once there is room, and a drag counts by the hour as drawn', (editing, zoom, hr) => {
     const t = draw({ editing, zoom, now: { date: '2026-11-04', minutes: 14 * 60 } });
     expect(screen.getByRole('img', { name: /^Now, \d/ })).toHaveStyle({ top: `${8 * hr}px` });
@@ -314,7 +314,7 @@ describe('the week grid', () => {
   it('snaps to a suggested time within 20 minutes', () => {
     const t = draw({ editing: true, ghosts: [{ date: '2026-11-05', start: 19 * 60, end: 20 * 60, label: 'Thu Nov 5, 7pm', onAccept: vi.fn() }] });
     // 100 minutes down lands on 6:45pm, 15 minutes from the suggestion.
-    drag(block(/^Write the report/), { x: 50, y: 100 }, { x: 50, y: 100 + (100 * 40) / 60 });
+    drag(block(/^Write the report/), { x: 50, y: 100 }, { x: 50, y: 100 + (100 * 48) / 60 });
     expect(t.onChange).toHaveBeenCalledWith('b1', { date: '2026-11-05', start: 19 * 60, end: 20 * 60 });
   });
 

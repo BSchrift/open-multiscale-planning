@@ -138,12 +138,12 @@ test("desktop: Move…'s Choose a time drags a block to another day and time and
   await expect(page.getByRole('group', { name: /Arrow keys move it/ })).toHaveCount(1);
   const box = (await block.boundingBox())!;
   const column = (await page.locator('.colbody').first().boundingBox())!;
-  // One column right and 40px down: a day later and an hour later, at 40px an hour. Held by its left side, where the
+  // One column right and 48px down: a day later and an hour later, at 48px an hour. Held by its left side, where the
   // grip is.
   const grab = box.x + box.width / 4;
   await grabMouse(page, { x: grab, y: box.y + 8 });
   await page.mouse.move(grab + column.width / 2, box.y + 30, { steps: 4 });
-  await page.mouse.move(grab + column.width + 2, box.y + 48, { steps: 4 });
+  await page.mouse.move(grab + column.width + 2, box.y + 56, { steps: 4 });
   await page.mouse.up();
   await expect(page.getByRole('group', { name: /^Draft the summary, Wed Nov 4, 7pm to 8pm, Project\./ })).toBeVisible();
 
@@ -255,32 +255,33 @@ test("desktop: zoom draws the week's hours taller and back, as Today's does, blo
   const summary = page.getByRole('button', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm/ });
   await expect(summary).toBeVisible();
   await expect(zoomOut).toBeDisabled();
-  expect(await drawn(summary)).toEqual({ top: 12 * 26, height: 26 });
-  // 1.6, 2.4 and 3.2 times the usual hour, as Today's 30, 48, 72 and 96px.
-  for (const hr of [42, 62, 83]) {
+  expect(await drawn(summary)).toEqual({ top: 12 * 40, height: 40 });
+  // 1.6, 2.4 and 3.2 times the usual hour, 40px, which Today shares.
+  for (const hr of [64, 96, 128]) {
     await zoomIn.click();
     await expect.poll(() => drawn(summary)).toEqual({ top: 12 * hr, height: hr });
   }
   await expect(zoomIn).toBeDisabled();
-  for (const hr of [62, 42, 26]) {
+  for (const hr of [96, 64, 40]) {
     await zoomOut.click();
     await expect.poll(() => drawn(summary)).toEqual({ top: 12 * hr, height: hr });
   }
   await expect(zoomOut).toBeDisabled();
 
-  // Two steps in, then moving a block by hand: 96px an hour. One column right and 96px down is a day and an hour later.
+  // Two steps in, then moving a block by hand: 2.4 times 48px, 115px an hour. One column right and 115px down is a day
+  // and an hour later.
   await zoomIn.click();
   await zoomIn.click();
   const block = await moveByHand(page, summary, 'Draft the summary');
   await block.scrollIntoViewIfNeeded();
-  expect((await drawn(block)).height).toBe(96);
+  expect((await drawn(block)).height).toBe(115);
   const box = (await block.boundingBox())!;
   const column = (await tuesday.boundingBox())!;
   // Held by its left side, where the grip is.
   const grab = box.x + box.width / 4;
   await grabMouse(page, { x: grab, y: box.y + 8 });
   await page.mouse.move(grab + column.width / 2, box.y + 50, { steps: 4 });
-  await page.mouse.move(grab + column.width + 2, box.y + 8 + 96, { steps: 4 });
+  await page.mouse.move(grab + column.width + 2, box.y + 8 + 115, { steps: 4 });
   await page.mouse.up();
   await expect(page.getByRole('group', { name: /^Draft the summary, Wed Nov 4, 7pm to 8pm, Project\./ })).toBeVisible();
   await page.getByRole('button', { name: 'Move here' }).click();
@@ -646,11 +647,11 @@ test('to schedule: picked work waits above the week, a suggestion places it, Und
   await expect(card).toBeVisible();
 
   if (!phone) {
-    // Dragged by the mouse onto Thursday, 26px an hour from 6am: 8am.
+    // Dragged by the mouse onto Thursday, 40px an hour from 6am: 8am.
     const thu = (await page.locator('[data-drop-date="2026-11-05"]').boundingBox())!;
     const from = (await card.boundingBox())!;
     await grabMouse(page, { x: from.x + 20, y: from.y + 10 });
-    await page.mouse.move(thu.x + thu.width / 2, thu.y + 26 * 2 + 1, { steps: 8 });
+    await page.mouse.move(thu.x + thu.width / 2, thu.y + 40 * 2 + 1, { steps: 8 });
     await page.mouse.up();
     await expect(page.getByRole('button', { name: /^Draft the summary, Thu Nov 5, 8am to 10am, Project\./ })).toBeVisible();
     await expect(card).toHaveCount(0);

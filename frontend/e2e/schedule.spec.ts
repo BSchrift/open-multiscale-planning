@@ -47,12 +47,12 @@ test('desktop: drag the task to a time, place it, then place the rest with Undo'
   await expect(page.getByRole('group', { name: /^Morning stretch, Tue Nov 3, 7am to 7:30am, Practice\./ })).toBeVisible();
   await page.screenshot({ path: info.outputPath('schedule-desktop.png') });
 
-  // One column right and 40px down: a day later and an hour later, at 40px an hour.
+  // One column right and 48px down: a day later and an hour later, at 48px an hour.
   const box = (await draft.boundingBox())!;
   const column = (await page.locator('.colbody').first().boundingBox())!;
   await grabMouse(page, { x: box.x + box.width / 2, y: box.y + 8 });
   await page.mouse.move(box.x + box.width / 2 + column.width / 2, box.y + 30, { steps: 4 });
-  await page.mouse.move(box.x + box.width / 2 + column.width + 2, box.y + 48, { steps: 4 });
+  await page.mouse.move(box.x + box.width / 2 + column.width + 2, box.y + 56, { steps: 4 });
   await page.mouse.up();
   await expect(page.getByRole('group', { name: /^Collect the sources, Tue Nov 3, 3pm to 5pm, Project\./ })).toBeVisible();
   await expect(page.getByText('Tue Nov 3, 3pm to 5pm (2h)')).toBeVisible();
@@ -97,12 +97,12 @@ test('desktop: the draft floats over a placed block, which stays put, and Place 
   const was = await session.boundingBox();
   const draft = page.getByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm, Project\. Being placed\./ });
 
-  // One column right and 280px up: a day later and seven hours earlier, at 40px an hour.
+  // One column right and 336px up: a day later and seven hours earlier, at 48px an hour.
   const box = (await draft.boundingBox())!;
   const column = (await page.locator('.colbody').first().boundingBox())!;
   await grabMouse(page, { x: box.x + box.width / 2, y: box.y + 8 });
-  await page.mouse.move(box.x + box.width / 2 + column.width / 2, box.y - 140, { steps: 4 });
-  await page.mouse.move(box.x + box.width / 2 + column.width + 2, box.y - 272, { steps: 4 });
+  await page.mouse.move(box.x + box.width / 2 + column.width / 2, box.y - 168, { steps: 4 });
+  await page.mouse.move(box.x + box.width / 2 + column.width + 2, box.y - 328, { steps: 4 });
   await page.mouse.up();
   await expect(page.getByRole('group', { name: /^Collect the sources, Tue Nov 3, 7am to 9am, Project\. Being placed\./ })).toBeVisible();
   await expect(page.getByText(/^Overlaps Morning stretch, /)).toBeVisible();
@@ -373,12 +373,12 @@ test('desktop: a task moved by hand stays where it was put when it is clicked, a
   const errors = await openSchedule(page, false);
   const now = page.getByRole('region', { name: 'Now' });
   const draft = page.getByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm, Project\. Being placed\./ });
-  // One column right and 40px down: a day later and an hour later, at 40px an hour.
+  // One column right and 48px down: a day later and an hour later, at 48px an hour.
   const box = (await draft.boundingBox())!;
   const column = (await page.locator('.colbody').first().boundingBox())!;
   await grabMouse(page, { x: box.x + box.width / 2, y: box.y + 8 });
   await page.mouse.move(box.x + box.width / 2 + column.width / 2, box.y + 30, { steps: 4 });
-  await page.mouse.move(box.x + box.width / 2 + column.width + 2, box.y + 48, { steps: 4 });
+  await page.mouse.move(box.x + box.width / 2 + column.width + 2, box.y + 56, { steps: 4 });
   await page.mouse.up();
   const moved = page.getByRole('group', { name: /^Collect the sources, Tue Nov 3, 3pm to 5pm, Project\. Being placed\./ });
   await expect(moved).toBeVisible();
@@ -538,8 +538,8 @@ test('desktop: a right-click on empty time offers New task here while a task wai
   const errors = await openSchedule(page, false);
   const now = page.getByRole('region', { name: 'Now' });
   await expect(now.getByRole('heading', { name: 'Collect the sources' })).toBeVisible();
-  // Wednesday on the editing grid, 4pm: ten hours after 6am at 40px an hour.
-  await page.locator('.colbody[data-drop-date="2026-11-04"]').click({ button: 'right', position: { x: 20, y: 401 } });
+  // Wednesday on the editing grid, 4pm: ten hours after 6am at 48px an hour.
+  await page.locator('.colbody[data-drop-date="2026-11-04"]').click({ button: 'right', position: { x: 20, y: 481 } });
   const menu = page.getByRole('menu', { name: 'Wed Nov 4, 4pm' });
   await expectOnTop(menu.getByRole('menuitem', { name: 'New task here' }));
   await page.screenshot({ path: info.outputPath('schedule-new-task-menu.png') });

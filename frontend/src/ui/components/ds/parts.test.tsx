@@ -73,7 +73,7 @@ describe('ActionBar', () => {
   });
 
   it('gives a commit bar the class that sets every button to the commit height', () => {
-    const { container } = render(<ActionBar commit primary={<Button variant="primary">Finish and plan the week</Button>} secondary={<Button>Back</Button>} />);
+    const { container } = render(<ActionBar commit primary={<Button variant="primary">Choose where it goes…</Button>} secondary={<Button>Back</Button>} />);
     expect(container.querySelector('.actionbar')).toHaveClass('commit');
   });
 });

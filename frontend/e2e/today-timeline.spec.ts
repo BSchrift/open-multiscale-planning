@@ -193,7 +193,7 @@ test('a block still to come changes its length from its bottom edge, held first 
   await settled(page);
   const b = page.getByRole(phone ? 'slider' : 'button', { name: /^Write the report, 4pm to 5pm/ });
   await b.scrollIntoViewIfNeeded();
-  // Desktop's first zoom draws 30px an hour, so 15px down is half an hour longer; the phone's day 72pt, so 36.
+  // Desktop's first zoom draws 40px an hour, so 20px down is half an hour longer; the phone's day 72pt, so 36.
   if (phone) {
     const grip = b.locator('.rz');
     const box = (await grip.boundingBox())!;
@@ -202,8 +202,8 @@ test('a block still to come changes its length from its bottom edge, held first 
     const edge = (await b.locator('.evh').boundingBox())!;
     const x = edge.x + edge.width / 2;
     await grabMouse(page, { x, y: edge.y + edge.height / 2 });
-    await page.mouse.move(x, edge.y + edge.height / 2 + 8, { steps: 3 });
-    await page.mouse.move(x, edge.y + edge.height / 2 + 15, { steps: 3 });
+    await page.mouse.move(x, edge.y + edge.height / 2 + 10, { steps: 3 });
+    await page.mouse.move(x, edge.y + edge.height / 2 + 20, { steps: 3 });
     await page.mouse.up();
   }
   await expect(page.getByText('Write the report is now 4pm to 5:30pm.')).toBeVisible();
@@ -257,8 +257,8 @@ test('the block under way keeps its start and changes only its end, from its edg
     const edge = (await b.locator('.evh').boundingBox())!;
     const x = edge.x + edge.width / 2;
     await grabMouse(page, { x, y: edge.y + edge.height / 2 });
-    await page.mouse.move(x, edge.y + edge.height / 2 + 8, { steps: 3 });
-    await page.mouse.move(x, edge.y + edge.height / 2 + 15, { steps: 3 });
+    await page.mouse.move(x, edge.y + edge.height / 2 + 10, { steps: 3 });
+    await page.mouse.move(x, edge.y + edge.height / 2 + 20, { steps: 3 });
     await page.mouse.up();
   }
   await expect(page.getByText('Paint the fence is now 1:30pm to 3:30pm.')).toBeVisible();
@@ -318,11 +318,11 @@ test('a block held on phone lifts with one light tap from the device; a mouse dr
   const b = page.getByRole(phone ? 'slider' : 'button', { name: /^Write the report, 4pm to 5pm/ });
   await b.scrollIntoViewIfNeeded();
   const box = (await b.boundingBox())!;
-  // Desktop's first zoom draws 30px an hour, so 15px down is half an hour later; the phone's day 72pt, so 36.
+  // Desktop's first zoom draws 40px an hour, so 20px down is half an hour later; the phone's day 72pt, so 36.
   if (phone) await touchDrag(page, b, { x: box.x + box.width / 2, y: box.y + box.height / 2 + 36 });
   else {
     await grabMouse(page, { x: box.x + box.width / 3, y: box.y + box.height / 2 });
-    await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2 + 15, { steps: 4 });
+    await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2 + 20, { steps: 4 });
     await page.mouse.up();
   }
   await expect(page.getByText('Write the report is now 4:30pm to 5:30pm.')).toBeVisible();
@@ -359,12 +359,12 @@ test('a mouse pressed on empty time and dragged draws the draft at once, down or
     return;
   }
 
-  // The point on the day at a time, from 7am at 30px an hour, measured as it's used.
+  // The point on the day at a time, from 7am at 40px an hour, measured as it's used.
   await page.locator('.day').evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const point = async (time: string, dx = 0) => {
     const [h, m] = time.split(':').map(Number);
     const box = (await page.locator('.day').boundingBox())!;
-    return { x: box.x + box.width * 0.6 + dx, y: box.y + ((h! * 60 + m! - 420) / 60) * 30 };
+    return { x: box.x + box.width * 0.6 + dx, y: box.y + ((h! * 60 + m! - 420) / 60) * 40 };
   };
   const drag = async (from: string, to: string, dx = 0) => {
     const a = await point(from);

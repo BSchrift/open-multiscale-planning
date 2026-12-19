@@ -41,7 +41,7 @@ import { BAR } from '../../components/week/fold';
 import type { HostWeek } from '../week/Phone';
 import { dayOfWeek, todayCard } from './data';
 import type { TodayData } from './data';
-import { DayTimeline, PHONE_ZOOM, ZOOM } from './DayTimeline';
+import { DayTimeline, PHONE_STEPS, PHONE_ZOOM } from './DayTimeline';
 import type { PhoneDay } from './DayTimeline';
 import { spoken } from './NowCard';
 import { minutesWords } from './Raised';
@@ -265,8 +265,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
     (shownDay?.querySelector<HTMLElement>(`[data-block="${selected}"]`) ?? document.querySelector<HTMLElement>('.tdphone .sfslim'))?.focus({ preventScroll: true });
   });
 
-  const zoomIn = ZOOM.find((z) => z > ph);
-  const zoomOut = [...ZOOM].reverse().find((z) => z < ph);
+  const zoomIn = PHONE_STEPS.find((z) => z > ph);
+  const zoomOut = [...PHONE_STEPS].reverse().find((z) => z < ph);
   const viewMenu: MenuEntry[] = [
     ...(view === 'calendar' && zoomIn ? [{ id: 'in', label: 'Zoom in', icon: 'zoom-in' as const }] : []),
     ...(view === 'calendar' && zoomOut ? [{ id: 'out', label: 'Zoom out', icon: 'zoom-out' as const }] : []),

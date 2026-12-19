@@ -255,7 +255,7 @@ test('schedules the week offline: one task by hand, then the rest, with Undo', a
   await expect(placed(1)).toBeVisible();
 
   // The first task by hand: on Tuesday, then a quarter hour later by key on phone; a day and an hour later by mouse on
-  // desktop, one column right and 40px down at 40px an hour.
+  // desktop, one column right and 48px down at 48px an hour.
   let start: string;
   if (phone) {
     await page.getByRole('group', { name: 'Compare days' }).getByRole('button', { name: /^Tue Nov 3, .*, 7:30am suggested(,|$)/ }).click();
@@ -273,7 +273,7 @@ test('schedules the week offline: one task by hand, then the rest, with Undo', a
     const column = (await page.locator('.colbody').first().boundingBox())!;
     await grabMouse(page, { x: box.x + box.width / 2, y: box.y + 8 });
     await page.mouse.move(box.x + box.width / 2 + column.width / 2, box.y + 30, { steps: 4 });
-    await page.mouse.move(box.x + box.width / 2 + column.width + 2, box.y + 48, { steps: 4 });
+    await page.mouse.move(box.x + box.width / 2 + column.width + 2, box.y + 56, { steps: 4 });
     await page.mouse.up();
     await expect(page.getByRole('group', { name: /^Collect the sources, Tue Nov 3, 3pm to 5pm, Project\./ })).toBeVisible();
     start = at(3, '15:00');

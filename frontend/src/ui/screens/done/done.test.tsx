@@ -83,7 +83,7 @@ describe('Done', () => {
     expect(rows('Not marked yet')).toEqual(['3:30pmFix the login redirectWebsite refresh, 3:30pm to 4:30pmMark how it went']);
     expect(screen.getByRole('button', { name: 'Mark how it went: Fix the login redirect' })).toBeVisible();
     // Today is as far as it goes.
-    expect(screen.getByRole('button', { name: 'Next day' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next day' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
   });
 
@@ -101,7 +101,7 @@ describe('Done', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Previous day' }));
     expect(await screen.findByRole('heading', { name: 'Wednesday, Nov 11' })).toBeVisible();
     expect(rows('Done')).toEqual(['6:10pmEmail the landlorddeletedOne off']);
-    expect(screen.getByRole('button', { name: 'Next day' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Next day' })).not.toHaveAttribute('aria-disabled');
     await userEvent.click(screen.getByRole('button', { name: 'Previous day' }));
     expect(await screen.findByRole('heading', { name: 'Tuesday, Nov 10' })).toBeVisible();
     expect(screen.getByText('Nothing done on Tuesday')).toBeVisible();

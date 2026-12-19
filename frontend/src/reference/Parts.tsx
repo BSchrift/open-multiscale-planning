@@ -193,7 +193,7 @@ export function Parts() {
             { id: 'b', name: 'Bake bread, Dec 7 to Jan 3', kind: 'practice', from: '2026-12-07', to: '2027-01-03', marks: [{ at: '2026-12-24', state: {}, name: 'First loaf' }] },
           ]}
         />
-        <TimelineKey />
+        <TimelineKey marks={[{ on: true }, {}, { on: true, late: true }, { done: true }]} today />
       </Part>
 
       <Part title="Questions">

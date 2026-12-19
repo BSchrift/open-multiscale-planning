@@ -36,7 +36,7 @@ import { closeProject, isOpenTask, scheduledWork } from '../../../core/tasks';
 import type { Fields, LocalDate, Milestone, Objective, Task } from '../../../core/types';
 import { useApp } from '../../app/store';
 import { CloseQuestion, DateForm, ProjectAdd, UNSAVED, useLeave } from '../../components/editors';
-import { TimelineKey } from '../../components/MilestoneDiamond';
+import { TimelineKey } from '../../components/ds';
 import { OneOffDateForm } from '../../components/oneoff';
 import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';

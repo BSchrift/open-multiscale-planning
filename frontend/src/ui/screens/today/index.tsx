@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { formatDayLong, instantMs, thisWeek } from '../../../core/dates';
+import { useNav } from '../../app/nav';
 import { perf } from '../../../core/perf';
 import { useDrawn, useDrawnMark } from '../../app/drawn';
 import type { ScreenProps } from '../../app/registry';
@@ -107,6 +108,7 @@ function Head(props: { date: string; title: string; action?: ReactNode }) {
 function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAway; toSchedule: boolean }) {
   const { data, unplanned } = props;
   const { clock, layout, sync } = useApp();
+  const nav = useNav();
   const land = useFocusLanding();
   useDrawnMark('today', true, data);
   const { prompt, missed } = usePrompts(data, props.putAway, { quiet: props.toSchedule });
@@ -162,10 +164,23 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   const planning = panel === 'plan';
   // Like the phone's row, it waits while the card to plan the week is full size.
   const planToday = !planning && shown?.state !== 'card' ? () => setPanel('plan') : undefined;
-  const planButton = planToday && (
-    <Button type="button" onClick={planToday}>
-      Plan today
+  // Changing the week's plan is a quiet button in the title row, beside Plan today (ts-17 A2): Change this week's plan
+  // once it's planned, Keep going while planning it is part-way. Before that, the card to plan is the way in.
+  const thisPlan = data.planning.this.plan;
+  const changeWeek = thisPlan?.finished_at || thisPlan?.planning_started_at ? (
+    <Button variant="quiet" type="button" onClick={() => nav.openFlow('planning', { week: data.planning.this.week, step: 'schedule' })}>
+      {thisPlan.finished_at ? "Change this week's plan" : 'Keep going'}
     </Button>
+  ) : null;
+  const planButton = (planToday || changeWeek) && (
+    <div className="row">
+      {changeWeek}
+      {planToday && (
+        <Button type="button" onClick={planToday}>
+          Plan today
+        </Button>
+      )}
+    </div>
   );
   return (
     <PlacingHolds.Provider value={!!placing}>

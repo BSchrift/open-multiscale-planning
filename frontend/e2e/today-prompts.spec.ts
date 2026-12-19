@@ -313,10 +313,9 @@ test('a finished block put off with Answer later waits under Answer, and Not don
   await prompt.getByRole('button', { name: 'Answer later' }).click();
   await expect(prompt).toHaveCount(0);
 
-  // Put off, it keeps a way back, in To schedule.
+  // Put off, it keeps a way back, in To schedule: with nothing to go today, a quiet count in its head line (ts-10 A2).
   const toSchedule = page.getByRole('region', { name: 'To schedule' });
-  await expect(toSchedule.getByText('1 block to answer')).toBeVisible();
-  await toSchedule.getByRole('button', { name: /^Answer/ }).click();
+  await toSchedule.getByRole('button', { name: '1 to answer' }).click();
   await prompt.getByRole('button', { name: 'Not done', exact: true }).click();
   await expect(prompt).toHaveCount(0);
   await expect(page.getByText('Answered Write the report: not done, in To schedule.')).toBeVisible();

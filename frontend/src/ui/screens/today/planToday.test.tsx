@@ -133,10 +133,10 @@ describe('Plan today', () => {
     const sheet = await plan('phone');
     const choices = () =>
       [timeOf(sheet, 'Buy rye flour'), within(sheet).getByRole('button', { name: 'Any time: Buy rye flour' }), within(sheet).getByRole('button', { name: 'Choose a time: Buy rye flour' })];
-    // The design system's button, the same size on each; a row's own classes only place it. The one-press choices are
-    // outlined and Choose a time, which leads on to placing by hand, is quiet (ts-19 A).
+    // The design system's button, the same size on each; a row's own classes only place it. All three are outlined,
+    // Choose a time as well, the look Plan today's reviews settled (ts-19 A2).
     const looks = choices().map((b) => b.className.replace(/\bpt\w+/g, '').trim());
-    expect(looks).toEqual(['btn sm', 'btn sm', 'btn plain sm']);
+    expect(looks).toEqual(['btn sm', 'btn sm', 'btn sm']);
     expect(choices().map((b) => b.querySelector('[data-icon]'))).toEqual([null, null, null]);
     const row = choices()[0]!.closest('li')!;
     expect(within(row).getByText('Learn to bake bread · 15m')).toBeVisible();

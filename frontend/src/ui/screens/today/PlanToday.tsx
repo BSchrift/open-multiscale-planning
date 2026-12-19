@@ -296,8 +296,8 @@ function PlanRow(props: { plan: PlanTodayModel; row: Row; onChoose(row: Row): vo
               </Button>
             )}
             {!done.placed && (
-              // Quiet: it leads to placing by hand, where the one-press choices beside it are outlined (ts-19 A).
-              <Button variant="quiet" size="compact" className="ptchoose" type="button" aria-label={`Choose a time: ${x.title}`} onClick={once(() => props.onChoose(row))}>
+              // Outlined, as the one-press choices beside it are, the look Plan today's reviews settled (ts-19 A2).
+              <Button size="compact" className="ptchoose" type="button" aria-label={`Choose a time: ${x.title}`} onClick={once(() => props.onChoose(row))}>
                 Choose a time
               </Button>
             )}

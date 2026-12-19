@@ -34,7 +34,7 @@ import type { PlanChange, RecordWrite, Stretch } from '../../../core/plan';
 import type { InboxRow } from '../../../core/queries';
 import { getRecord, setWeekPick, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { isRepeating, onceWhen, projectDates } from '../../../core/schedule';
+import { onceWhen, projectDates } from '../../../core/schedule';
 import { saveAsNote } from '../../../core/memos';
 import { colourOf, hereCounts, matchesFilter, setTags, tagsOf } from '../../../core/tags';
 import type { TagChange, TagFilter as Filter } from '../../../core/tags';
@@ -77,6 +77,7 @@ import { homeName, ONE_OFFS, Picker, placeKey, placeName } from './Picker';
 import type { Place } from './Picker';
 import './process.css';
 import { Button } from '../../components/ds/Button';
+import { ConfirmQuestion } from '../../components/ds/Parts';
 import { WeekPills } from '../../components/ds/WeekPills';
 import type { WeekChoice } from '../../components/ds/WeekPills';
 import { nothingTagged, tagsNamed, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
@@ -245,7 +246,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const addRef = useRef<HTMLButtonElement | null>(null);
   const dateRef = useRef<HTMLButtonElement | null>(null);
   const detailsRef = useRef<HTMLButtonElement | null>(null);
-  const cancelRef = useRef<HTMLButtonElement | null>(null);
   // Where focus goes back to once the delete question is answered no: More, or wherever Option D was pressed.
   const backRef = useRef<HTMLElement | null>(null);
   // A toast's Undo can come after Process has closed, or after the step it reports has been stepped back over.
@@ -283,7 +283,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const near = day === 'Today' || day === 'Tomorrow';
   const onCalendar = block && `On the calendar ${near ? day!.toLowerCase() : day}, ${formatRange(block.start, block.end, zone)}.`;
   const blockAt = block && `${day === 'Today' ? '' : ` ${near ? day!.toLowerCase() : `on ${day}`}`} at ${formatTime(block.start, zone)}`;
-  const stays = block ? ` Its block${blockAt} stays.` : '';
   /** Runs what closes the item, noting whether that took its block off. */
   let freed = false;
   const closing = (run: (w: Writer) => Promise<PlanChange>) => async (w: Writer) => {
@@ -310,8 +309,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const carriedPlace = !firstRun && s.last !== null && cleared !== item?.id ? placeOf(s.last) : undefined;
   const shown = note ? undefined : picked !== undefined ? picked : s.made ? placeOf(s.made.id) : carriedPlace;
   const carried = !note && picked === undefined && !s.made && carriedPlace !== undefined;
-  // Later sends the item to One offs, so not while a project or a note is chosen for it.
-  const canLater = laterOn && !!item && !note && !shown;
+  // Later sends the item to One offs as Later over any place or note chosen for it, so it keeps its slot for the whole run
+  // and nothing moves under the thumb.
+  const canLater = laterOn && !!item;
   useEffect(() => setLatering(false), [item?.id]);
   // What's typed in the place field, which a new practice or goal from P or G is named by.
   const typedRef = useRef('');
@@ -352,7 +352,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   useEffect(() => {
     const to = refocus.current;
     if (!to || form || (refocusFor.current !== undefined && refocusFor.current !== item?.id)) return;
-    const targets: Record<string, RefObject<HTMLElement | null>> = { pick: pickRef, add: addRef, date: dateRef, card: ref, more: moreRef, cancel: cancelRef, back: backRef };
+    const targets: Record<string, RefObject<HTMLElement | null>> = { pick: pickRef, add: addRef, date: dateRef, card: ref, more: moreRef, back: backRef };
     const el = !item || to === 'title' ? titleRef.current : (targets[to]?.current ?? (to === 'date' ? detailsRef.current : null));
     if (!el) return;
     refocus.current = null;
@@ -545,7 +545,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const done = step.sorted + step.closed;
     const left = queue.length - done;
     const items = `${done} ${done === 1 ? 'item' : 'items'} processed`;
-    if (left > 0) toast.check(items, `${left} still in your Inbox`, false);
+    if (left > 0) toast.check(items, `${left} to sort`, false);
     else toast.check('Inbox clear', items, true, INBOX_CHECK);
     close();
   };
@@ -645,12 +645,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       const where = `${placeName(dest)}${under}${once ? `, for ${onceWhen(once)}` : ''}`;
       return `Added ${latest?.title ?? name} to ${where}${s.week ? ` ${weekWords}` : ''}.`;
     };
-    const says = () => {
-      const repeatGoes = dest && latest && isRepeating(latest) ? " Repeats stay with One offs, so it won't repeat." : '';
-      return `${added()}${repeatGoes}${stays}`;
-    };
     const change = { name: 'Add', words: added };
-    return commit(run, () => ({ sorted: s.sorted + 1, last: placeKey(dest) }), says, { change, merge: !!made, look: () => ({ look: dest ? 'project' : 'one_off', text: placeName(dest) }) }).then((done) => {
+    return commit(run, () => ({ sorted: s.sorted + 1, last: placeKey(dest) }), added, { change, merge: !!made, look: () => ({ look: dest ? 'project' : 'one_off', text: placeName(dest) }) }).then((done) => {
       if (!done) return done;
       setLastKey(placeKey(dest));
       if (dest) setLastMs((all) => ({ ...all, [dest.plan.project.id]: madeMs ?? (ms && 'id' in ms ? ms.id : null) }));
@@ -669,7 +665,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const pick = home.kind === 'goal' ? null : home.goal;
     const goal = pick ? ('title' in pick ? pick.title : (data.goals.find((g) => g.id === pick.id)?.title ?? null)) : null;
     const filing = home.kind === 'goal' && !!home.backlog;
-    const once = filing && current?.schedule?.type === 'once' && current.schedule.from;
     const run = closing(async (w: Writer): Promise<PlanChange> => {
       const result = await makeHome(w, item.id, home, clock, filing ? { estimate_min: est || null } : {});
       made = result.made;
@@ -677,7 +672,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     });
     const says = () =>
       filing
-        ? `Added ${name} to ${backlogTitle(home.title)}${s.week ? `, ${weekWords}` : ''}.${once ? ' Tasks with no project have no date, so its date was cleared.' : ''}${stays}`
+        ? `Added ${name} to ${backlogTitle(home.title)}${s.week ? `, ${weekWords}` : ''}.`
         : `${homeLine(home, name, goal)}${cameOff()}`;
     const done = await commit(
       run,
@@ -716,16 +711,14 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const goal = data.backlogs.find((g) => g.id === goalId);
     if (!item || !goal) return Promise.resolve(false);
     const minutes = est || 60;
-    const once = current?.schedule?.type === 'once' && current.schedule.from;
     const run = async (w: Writer): Promise<PlanChange> => {
       const filed = await fileToBacklog(w, goalId, [item.id], clock, { estimate_min: est || null });
       return s.week ? addToWeek(w, minutes, filed) : filed;
     };
     const added = () => `Added ${name} to ${backlogTitle(goal.title)}${s.week ? `, ${weekWords}` : ''}.`;
-    const says = () => `${added()}${once ? ' Tasks with no project have no date, so its date was cleared.' : ''}${stays}`;
     setChoosing(false);
     const change = { name: 'Add', words: added };
-    return commit(run, () => ({ sorted: s.sorted + 1 }), says, { change, look: () => ({ look: 'backlog', text: backlogTitle(goal.title) }) }).then((done) => {
+    return commit(run, () => ({ sorted: s.sorted + 1 }), added, { change, look: () => ({ look: 'backlog', text: backlogTitle(goal.title) }) }).then((done) => {
       if (done) setLastBacklog(goalId);
       return done;
     });
@@ -745,7 +738,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       const marked = await setLater(w, [item.id], until, clock);
       return { writes: [...marked.writes, ...filed.writes] };
     });
-    const added = () => `Added ${name} to Later in One offs.`;
+    const added = () => `Moved ${name} to Later.`;
     // Like a goal's backlog, it leaves the place carried to the next card as it was.
     void commit(run, () => ({ sorted: s.sorted + 1 }), () => `${added()}${cameOff()}`, {
       change: { name: 'Later', words: added },
@@ -764,7 +757,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     openForm(kind, made.name, made.keep);
   };
 
-  const skip = () => item && void commit(null, () => ({}), () => `Skipped ${name}. It stays in your Inbox.`, { look: () => ({ look: 'skip' }) });
+  const skip = () => item && void commit(null, () => ({}), () => `Skipped ${name}.`, { look: () => ({ look: 'skip' }) });
   // Done finishes the item as any task finishes, so Done lists it; Delete asks first and leaves no trace there.
   // shortcut: an item that repeats, which only a field-by-field merge from another device can make, fails to finish as
   // done and says so; give Done a repeat's own finish if that ever turns up.
@@ -791,7 +784,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     void commit(
       closing((w) => saveAsNote(w, item.id, clock, home)),
       () => ({ sorted: s.sorted + 1 }),
-      () => `${saved()}${s.week ? " Notes aren't added to the week." : ''}${cameOff()}`,
+      () => `${saved()}${cameOff()}`,
       { change: { name: 'Save as a note', words: saved }, look: () => ({ look: 'note', text: home ? option.label : 'In Notes' }) },
     );
   };
@@ -813,7 +806,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
 
   // More, from its button: macOS's own menu in the Mac app, else the app's Menu below it on desktop, a sheet on phone.
   const keyFor = (k: string) => (keysOn ? k : `Alt+${k}`);
-  const moreEntries: MenuEntry[] = [{ id: 'delete', label: 'Delete…', icon: 'bin', tone: 'danger', shortcut: keyFor('D') }, 'separator', { id: 'keys', label: 'All keys', shortcut: keyFor('H') }];
+  // No icons, since no other item has one.
+  const moreEntries: MenuEntry[] = [{ id: 'keys', label: 'All keys', shortcut: keyFor('H') }, 'separator', { id: 'delete', label: 'Delete…', tone: 'danger', shortcut: keyFor('D') }];
   const openMore = (from: HTMLElement) => {
     if (!phone && platform.showMenu) {
       void platform.showMenu(nativeMenu(moreEntries)).then((id) => (id === 'delete' ? askDelete() : id === 'keys' ? setAllKeys(true) : undefined));
@@ -852,7 +846,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       setMore(false);
       fn();
     };
-    if (delAsk && !command && ((k === 'd' && (keysOn || event.altKey)) || (k === 'enter' && target.tagName !== 'BUTTON'))) return run(remove);
+    // While it asks, D says yes; Return goes to the focused button, Cancel to start with.
+    if (delAsk && !command && k === 'd' && (keysOn || event.altKey)) return run(remove);
     // In Add to, Cmd or Ctrl and Z steps back only while nothing is typed, else it's the field's own undo.
     if (delAsk || (isField(target) && !(inPicker && (event.altKey || (command && !target.dataset.typed))))) return;
     if (command) return k === 'z' && !event.shiftKey && !event.altKey ? run(undo) : undefined;
@@ -864,7 +859,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       e: () => setEditing('title'),
       s: skip,
       f: markDone,
-      // Asked with focus on the card, as from More, so Enter says yes there rather than adding from the place field.
       d: () => askDelete(target),
       h: () => setAllKeys(true),
       p: () => openHome('practice'),
@@ -920,11 +914,34 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       </span>
     </>
   );
+  // The way out keeps what's typed in an open title, date or description, as every move on does.
+  const leaveProcess = async () => {
+    if (pending.current && !(await pending.current())) return;
+    close();
+  };
   const exit = (
-    <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" onClick={close}>
-      {stretch ? 'Back to planning' : 'Exit'}
+    <Button size="compact" className="pxclose" type="button" onClick={() => void leaveProcess()}>
+      {stretch ? 'Back to planning' : 'Close'}
     </Button>
   );
+  const undoButton = <Button variant="chrome" icon="undo" label="Undo and go back" className="pxundo" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} {...keyed('Z')} />;
+  /**
+   * A press outside the desktop card closes only the innermost thing open, as Esc steps back: the place list, the delete
+   * question, an editor with nothing typed; and Process only when nothing is open. An editor holding typed changes, or a
+   * new home's form, stays, so a stray press never drops what's typed.
+   */
+  const pressOutside = () => {
+    if (more) return closeMore();
+    const field = pickRef.current;
+    if (field && ref.current?.querySelector('.pklist')) return void field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    if (form || (editing && pending.current)) return;
+    if (noting) return closeNoting();
+    if (editing) return closeEditing();
+    if (delAsk) return cancelDelete();
+    if (choosing) return closeChooser();
+    if (latering) return closeLater();
+    void leaveProcess();
+  };
   // A goal's backlog takes no date, which its chooser says before a goal is picked.
   const once = onceOf(current);
   const dateOff = once ? onceWhen(once) : null;
@@ -1029,14 +1046,16 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const goLabel = note
     ? `Save as a note${note.home ? ` on ${note.label}` : ''}`
     : shown === undefined
-      ? 'Choose where it goes'
+      ? 'Choose where it goes…'
       : `Add to ${placeName(shown)}${carried ? ' again' : ''}${s.week ? (weekNames ? (s.week === 'next' ? ` and ${afterSaid}` : ' and the plan') : ` and ${s.week} week`) : ''}`;
   const openPicker = () => {
     pickRef.current?.focus();
     pickRef.current?.click();
   };
+  // One filled button in the view: while the delete question or an editor is open, its Yes or Save takes the fill.
+  const stepsDown = delAsk || editing === 'title' || editing === 'notes' || editing === 'date';
   const goButton = item && (
-    <Button ref={addRef} variant="primary" className="pxgo" type="button" {...(phone ? {} : { 'aria-keyshortcuts': 'Enter' })} onClick={() => (note ? saveNote(note) : shown === undefined ? openPicker() : void send(shown))}>
+    <Button ref={addRef} variant={stepsDown ? 'secondary' : 'primary'} className="pxgo" type="button" {...(phone ? {} : { 'aria-keyshortcuts': 'Enter' })} onClick={() => (note ? saveNote(note) : shown === undefined ? openPicker() : void send(shown))}>
       {/* Drawn again when the label changes, which fades it in place. */}
       <span key={goLabel} className="pxgolabel">
         {goLabel}
@@ -1088,34 +1107,37 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     setMore(false);
     setDelAsk(true);
     backRef.current = from;
-    // On desktop, on the card itself, where Enter says yes and Esc no; a phone has neither, so its Cancel. No puts focus
-    // back on More, or where Option D was pressed.
-    refocus.current = phone ? 'cancel' : 'card';
+    // The question puts focus on its Cancel, so a stray Enter cancels. No puts focus back on Delete… or More, or where
+    // Option D was pressed.
+    refocus.current = null;
   };
   const cancelDelete = () => {
     setDelAsk(false);
     refocus.current = backRef.current?.isConnected ? 'back' : 'more';
   };
-  // Outlined, as every choice but the one filled button is.
+  // In the choices' slot: Yes, delete is the view's one filled button while it asks.
   const deleteAsk = (
-    <span className={phone ? 'pxacts' : 'row pxchoices'} role="alert">
-      <span className="strong grow">Delete this item?</span>
-      <Button variant="destructive" size="compact" type="button" onClick={remove}>
-        Yes, delete
-      </Button>
-      <Button ref={cancelRef} size="compact" type="button" onClick={cancelDelete}>
-        Cancel
-      </Button>
-    </span>
+    <ConfirmQuestion
+      question={`Delete ${name}?`}
+      line={block ? `It goes from the Inbox, and its block${blockAt} comes off the calendar.` : 'It goes from the Inbox.'}
+      yes="Yes, delete"
+      verb="destructive"
+      onYes={remove}
+      onCancel={cancelDelete}
+    />
   );
-  const moreButton = (
+  // On phone a menu of one item would be that item, so Delete… takes More's slot; desktop's More also holds All keys.
+  const moreButton = phone ? (
+    <Button ref={moreRef} variant="destructive" size="compact" type="button" onClick={(event) => askDelete(event.currentTarget)}>
+      Delete…
+    </Button>
+  ) : (
     <Button
       ref={moreRef}
       size="compact"
-      icon="more"
       type="button"
       aria-label={`More for ${name}`}
-      aria-haspopup={phone ? 'dialog' : 'menu'}
+      aria-haspopup="menu"
       aria-expanded={more}
       onClick={(event) => openMore(event.currentTarget)}
     >
@@ -1123,7 +1145,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     </Button>
   );
   const markDoneButton = (
-    <Button size="compact" icon="done" type="button" {...keyed('F')} onClick={markDone}>
+    <Button size="compact" type="button" {...keyed('F')} onClick={markDone}>
       Mark done
     </Button>
   );
@@ -1185,6 +1207,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           <span className="pxbar" aria-hidden="true">
             <span style={{ width: `${pct}%` }} />
           </span>
+          {item && undoButton}
         </div>
         {item ? (
           <>
@@ -1198,10 +1221,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
               {delAsk ? (
                 deleteAsk
               ) : (
-                // With Later, its four choices sit two by two.
+                // Fixed slots for the whole run, words only, so nothing moves under the thumb: with Later, two by two.
                 <div className={laterButton ? 'pxacts pxacts4' : 'pxacts'}>
-                  {/* Four with icons don't fit a phone's width, so Undo keeps only its icon. */}
-                  <Button variant="icon" label="Undo and go back" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" />
                   {skipButton}
                   {markDoneButton}
                   {laterButton}
@@ -1222,17 +1243,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
                 {attachList}
               </Sheet>
             )}
-            {more && (
-              <Sheet label={`More for ${name}`} onClose={() => setMore(false)}>
-                <h2>More</h2>
-                <Button variant="destructive" icon="bin" type="button" onClick={() => askDelete()}>
-                  Delete…
-                </Button>
-                <Button type="button" onClick={() => setMore(false)}>
-                  Cancel
-                </Button>
-              </Sheet>
-            )}
             {homeForm}
           </>
         ) : (
@@ -1243,11 +1253,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     );
   }
 
+  // While Delete asks, Return goes to the focused Cancel, whose esc shows inside it; only D's own yes is listed.
   const legend: (readonly [string, string])[] = delAsk
-    ? [
-        ['↩', 'Yes, delete'],
-        ['esc', 'Cancel'],
-      ]
+    ? [[cap('D'), 'Yes, delete']]
     : [
         ['↩', note ? 'Save' : shown === undefined ? 'Choose' : 'Add'],
         [cap('S'), 'Skip'],
@@ -1257,8 +1265,15 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         [cap('H'), 'All keys'],
       ];
   return (
-    // A press on the veil around the card closes Process, as Exit does.
-    <div className="pxwrap" onMouseDown={(event) => event.target === event.currentTarget && close()}>
+    <div
+      className="pxwrap"
+      onMouseDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        // Focus stays where it is, so the place list closes by its own Esc rather than by losing focus.
+        event.preventDefault();
+        pressOutside();
+      }}
+    >
       <div
         ref={ref}
         className="pxcard"
@@ -1271,16 +1286,14 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         onFocus={(event) => setInField(isField(event.target))}
       >
         <div className="pxtop">
-          <Button size="compact" type="button" label="Undo and go back" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" {...keyed('Z')}>
-            Undo
-          </Button>
+          {exit}
           {slot}
           {counter}
           <span className="pxbar" aria-hidden="true">
             <span style={{ width: `${pct}%` }} />
           </span>
           {stretch && <span className="small quiet">{`Planning ${formatDate(stretch.start)} to ${formatDate(stretch.end)}`}</span>}
-          {exit}
+          {item && undoButton}
         </div>
         {item ? (
           <>

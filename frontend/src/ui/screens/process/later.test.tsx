@@ -100,7 +100,7 @@ describe('Later in Process, desktop', () => {
           level: 1,
         }),
       ).toBeInTheDocument();
-      expect(toast()).toHaveTextContent('Added Try the new climbing gym to Later in One offs.');
+      expect(toast()).toHaveTextContent('Moved Try the new climbing gym to Later.');
       expect(await getRecord(t.db, 'task', 'i1')).toMatchObject({
         kind: 'one_off',
         project_id: null,
@@ -155,7 +155,7 @@ describe('Later in Process, desktop', () => {
     });
   });
 
-  it('takes off a date the item came with, as it says, and is not offered with a project chosen', async () => {
+  it('takes off a date the item came with, as it says, and keeps its slot with a project chosen', async () => {
     laterOn();
     const t = await open('desktop', (w) =>
       w.set('task', 'i1', {
@@ -180,10 +180,11 @@ describe('Later in Process, desktop', () => {
 
     await userEvent.type(picker(), 'Paint the fence{Enter}');
     expect(btn('Add to Paint the fence')).toBeInTheDocument();
-    expect(within(card()).queryByRole('button', { name: 'Later' })).toBeNull();
+    // Later keeps its slot with a place chosen, and sends the item to Later over it.
+    expect(btn('Later')).toBeInTheDocument();
+    expect(legend()).toContain('Alt+LLater');
     fireEvent.keyDown(title(), { key: '¬', code: 'KeyL', altKey: true });
-    expect(within(card()).queryByRole('group', { name: 'Later, in One offs' })).toBeNull();
-    expect(legend()).not.toContain('Alt+LLater');
+    expect(within(card()).getByRole('group', { name: 'Later, in One offs' })).toBeInTheDocument();
   });
 
   it("lists L in All keys, and says what a goal's backlog is, in a person's first runs, by the words Later leaves it", async () => {
@@ -207,7 +208,7 @@ describe('Later in Process, desktop', () => {
 });
 
 describe('Later in Process, phone', () => {
-  it('sits with Skip, Mark done and More two by two, and opens a sheet of the choices, each of which adds it', async () => {
+  it('sits with Skip, Mark done and Delete… two by two, and opens a sheet of the choices, each of which adds it', async () => {
     laterOn();
     const t = await open('phone');
     await first();
@@ -217,7 +218,7 @@ describe('Later in Process, phone', () => {
       within(acts as HTMLElement)
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label') ?? b.textContent),
-    ).toEqual(['Undo and go back', 'Skip', 'Mark done', 'Later', 'More for Try the new climbing gym']);
+    ).toEqual(['Skip', 'Mark done', 'Later', 'Delete…']);
     await userEvent.click(btn('Later'));
     const sheet = await screen.findByRole('dialog', { name: 'Later' });
     expect([...sheet.querySelectorAll('.pxlaterrow')].map((b) => b.getAttribute('aria-label'))).toEqual([

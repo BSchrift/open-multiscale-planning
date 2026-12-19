@@ -306,16 +306,26 @@
   flex: none;
 }
 
-/* Phone: the place line keeps two lines' height whether or not there's anything to say, the milestone and Change (a
-   44pt target), then what Add will change, so the thumb bar never changes height within a run. */
+/* Phone: the place line takes room only when it has something to say, the milestone and Change, then what Add will
+   change; the choices under it keep their slots whatever it holds. */
 [data-layout='phone'] .pxline {
-  min-height: calc(var(--tap) + var(--space-2) + var(--lh-meta));
+  min-height: 0;
+}
+
+[data-layout='phone'] .pxline:has(> .pxlinemain:empty) {
+  display: none;
 }
 
 /* Desktop: the card sits at the top, as tall as it needs, leaving a band at the foot of the window for the toast. */
 [data-layout='desktop'] .pxwrap {
   align-items: flex-start;
   padding-bottom: calc(var(--space-16) + var(--space-8));
+}
+
+/* A dialog, on the floating recipe: raised, with a 1px edge that lifts it off the scrim where shadows don't show. */
+[data-layout='desktop'] .pxcard {
+  border: var(--border-hairline) solid var(--line);
+  background: var(--raised);
 }
 
 [data-layout='desktop'] .pxcard {
@@ -774,9 +784,10 @@
   width: 100%;
 }
 
-[data-layout='desktop'] .pxgo {
-  min-height: 56px;
-  font-size: var(--fs-heading);
+/* The one filled button at the size and type of every other: a tap tall, in the Label style. */
+[data-layout] .pxgo {
+  min-height: var(--tap);
+  font-size: var(--fs-label);
 }
 
 /* The label fades in place as it changes, so nothing jumps. */
@@ -920,10 +931,6 @@
   flex: 1 1 auto;
 }
 
-[data-layout='phone'] .pxgo {
-  min-height: 48px;
-}
-
 /* Each choice as wide as its words, so Mark done keeps to one line beside Skip and More; at the largest text sizes the
    row wraps rather than pushing More off the screen. */
 [data-layout='phone'] .pxthumb .pxacts {
@@ -936,21 +943,20 @@
   white-space: nowrap;
 }
 
-/* With Later there are four choices, two by two beside Undo's icon, so none drops to a row of its own in the pinned
-   bar. At the accessibility text sizes the bar follows the card, and the row wraps as it does without Later. */
+/* With Later there are four choices, two by two in slots that stay put for the whole run. At the accessibility text
+   sizes the bar follows the card, and the row wraps as it does without Later. */
 [data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts.pxacts4 {
   display: grid;
-  grid-template-columns: auto 1fr 1fr;
+  grid-template-columns: 1fr 1fr;
 }
 
-[data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts.pxacts4 .btn-icon {
-  grid-row: span 2;
-  align-self: stretch;
-  height: auto;
-}
-
-[data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts.pxacts4 .btn:not(.btn-icon) {
+[data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts.pxacts4 .btn {
   white-space: normal;
+}
+
+/* Undo at the top bar's end, after the progress. */
+[data-layout] .pxtop > .pxundo {
+  flex: none;
 }
 
 /* While a field on the card has the keyboard up, the bar steps out of the way. */
@@ -967,7 +973,7 @@
 
 /* Made into a home: the new kind's edge and tint, before it shrinks. */
 [data-layout] .pxghost-home {
-  border-left: 3px solid var(--project);
+  border-left: var(--edge) solid var(--project);
   background: var(--project-tint);
 }
 
@@ -994,7 +1000,7 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  border-left: 3px solid var(--line);
+  border-left: var(--edge) solid var(--line);
   border-radius: var(--radius-control);
   background: var(--raised);
   color: var(--ink);
@@ -1012,7 +1018,7 @@
 }
 
 [data-layout] .pxleave-one_off {
-  border-left: 3px dotted var(--oneoff);
+  border-left: var(--edge) dotted var(--oneoff);
   background: var(--oneoff-tint);
   color: var(--oneoff-ink);
 }
@@ -1098,4 +1104,9 @@
 
 [data-layout='desktop'] .pxend {
   align-items: flex-start;
+}
+
+/* The copy of an item leaving the desktop card takes the card's raised fill. */
+[data-layout='desktop'] .pxghost {
+  background: var(--raised);
 }

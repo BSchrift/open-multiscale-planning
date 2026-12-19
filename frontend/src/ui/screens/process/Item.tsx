@@ -8,7 +8,7 @@
 // so one Undo puts the item back as it arrived.
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { keyFace, RETURN } from '../../components/ds/Button';
+import { keyFace } from '../../components/ds/Button';
 import type { FormEvent, ReactNode, RefObject } from 'react';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { nowInstant } from '../../../core/dates';
@@ -319,7 +319,7 @@ export function Item(props: {
       )}
     </div>
   );
-  const title = editing === 'title' ? <TitleForm title={task.title} phone={phone} cap={plainCap} pending={props.pending} onSave={(title) => props.save({ title })} onClose={() => setEditing(null)} /> : heading;
+  const title = editing === 'title' ? <TitleForm title={task.title} phone={phone} pending={props.pending} onSave={(title) => props.save({ title })} onClose={() => setEditing(null)} /> : heading;
   const description =
     editing === 'notes' ? (
       <div className="pxnotes stack8">
@@ -332,9 +332,8 @@ export function Item(props: {
             Save
             {plainCap(saveNotesKey())}
           </Button>
-          <Button size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => setEditing(null)}>
+          <Button size="compact" className={phone ? 'grow' : undefined} type="button" keys={phone ? undefined : 'esc'} onClick={() => setEditing(null)}>
             Cancel
-            {plainCap('esc')}
           </Button>
         </div>
       </div>
@@ -407,7 +406,6 @@ function Description(props: { id: string; text: string; cut: boolean; onEdit(): 
 function TitleForm(props: {
   title: string;
   phone: boolean;
-  cap(key: string): ReactNode;
   pending: { current: (() => Promise<boolean>) | null };
   onSave(title: string): Promise<boolean>;
   onClose(): void;
@@ -446,13 +444,11 @@ function TitleForm(props: {
         </div>
       )}
       <div className="row">
-        <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="submit">
+        <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="submit" keys={phone ? undefined : 'return'}>
           Save
-          {props.cap(RETURN)}
         </Button>
-        <Button size="compact" className={phone ? 'grow' : undefined} type="button" onClick={props.onClose}>
+        <Button size="compact" className={phone ? 'grow' : undefined} type="button" keys={phone ? undefined : 'esc'} onClick={props.onClose}>
           Cancel
-          {props.cap('esc')}
         </Button>
         {!phone && <span className="small quiet">{`Up to ${number.format(MAX_TITLE)} characters.`}</span>}
       </div>

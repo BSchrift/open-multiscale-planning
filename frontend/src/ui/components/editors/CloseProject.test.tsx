@@ -106,6 +106,15 @@ describe('Mark done or Drop with open tasks', () => {
     await userEvent.keyboard('base');
     expect(within(again).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Build the garden shed, Lay the base']);
     expect(screen.getByRole('combobox', { name: 'Search places' })).toHaveAttribute('aria-activedescendant', within(again).getByRole('option').id);
+    // Each word typed finds a word from its start, as every search does, and is bold there.
+    const places = () => within(screen.getByRole('listbox', { name: 'Places' })).queryAllByRole('option');
+    await userEvent.clear(screen.getByRole('combobox', { name: 'Search places' }));
+    await userEvent.keyboard('ase');
+    expect(places()).toEqual([]);
+    await userEvent.clear(screen.getByRole('combobox', { name: 'Search places' }));
+    await userEvent.keyboard('garden la');
+    expect(places().map((o) => o.getAttribute('aria-label'))).toEqual(['Build the garden shed, Lay the base']);
+    expect([...places()[0]!.querySelectorAll('b')].map((b) => b.textContent)).toEqual(['garden', 'La']);
   });
 
   it('with no goal, offers no backlog', async () => {

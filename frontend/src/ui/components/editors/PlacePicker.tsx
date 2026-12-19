@@ -2,10 +2,12 @@
 // under the row, or over it where there's no room below, and on phone a sheet named for the task, as Belongs to's.
 // Search is a combobox over the list, focused on desktop. Nothing is lit as it opens: the arrows or typing light a row,
 // and the place the row has now is ticked, the only one selected. Mark done and Delete stay pinned at the foot. Picking
-// a place closes the list and gives focus back to the row; Esc closes just the list.
+// a place closes the list and gives focus back to the row; Esc closes just the list. Typing finds each word from a
+// word's start (core/search.ts).
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
+import { matcher } from '../../../core/search';
 import { useApp } from '../../app/store';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
@@ -50,14 +52,14 @@ export function PlacePicker(props: {
   const [q, setQ] = useState('');
   const [at, setAt] = useState<number | null>(null);
   const typed = q.trim();
-  const matches = (o: PlaceOption) => o.label.toLowerCase().includes(typed.toLowerCase());
+  const m = matcher(q);
   // Typed, a milestone is named in full, since its project may not match.
   const groups: ChoiceGroup[] = props.groups
     .map((g) => ({
       key: g.key,
       ...(g.label ? { label: g.label } : {}),
       ...(g.pinned ? { pinned: true } : {}),
-      choices: g.options.filter((o) => !typed || matches(o)).map((o) => choice(o, typed)),
+      choices: g.options.filter((o) => m.test([o.label])).map((o) => choice(o, typed)),
     }))
     .filter((g) => g.choices.length);
   // In the order SearchList draws them: the pinned group last.

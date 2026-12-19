@@ -373,9 +373,9 @@
 
 /* Above the close dialog's sheet on phone, its scrim with it. */
 [data-layout='phone'] .sheet.plsheet {
-  z-index: calc(var(--z-sticky) + 2);
+  z-index: calc(var(--z-overlay) + 3);
 }
 
 [data-layout='phone'] .scrim:has(+ .sheet.plsheet) {
-  z-index: calc(var(--z-sticky) + 1);
+  z-index: calc(var(--z-overlay) + 2);
 }

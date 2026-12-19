@@ -61,6 +61,7 @@ import type { SchedRow } from './model';
 import './schedule.css';
 import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
 import { Icon } from '../../../components/ds/Icon';
+import { CalendarKey } from '../../../components/ds/Parts';
 
 interface ScheduleStepProps {
   /** The Monday being planned. */
@@ -106,6 +107,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   // Forgotten on leaving the step, so the guided list starts fresh.
   const [skipped, setSkipped] = useState<readonly string[]>([]);
   const [ask, setAsk] = useState<{ blockId: string; wasMin: Minutes } | null>(null);
+  const [keyOpen, setKeyOpen] = useState(false);
   const both = useBothAsk();
   // A task's block made shorter asks what about the rest, until answered or another block is chosen.
   const [split, setSplit] = useState<Shortened | null>(null);
@@ -736,6 +738,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             )}
           </div>
           <div className="planright card">
+            <CalendarKey />
             <HoldWeekGrid
               ctx={ctx}
               blocks={gridBlocks}
@@ -808,21 +811,12 @@ export function ScheduleStep(props: ScheduleStepProps) {
           {slot}
           <div className="weektop">
             <div className="card stack8">
-              {/* Each key keeps its words together when the legend wraps. */}
-              <div className="small wkkeys" aria-hidden="true">
-                {[
-                  ['free', 'free'],
-                  ['planned', 'planned'],
-                  ['busy', 'busy'],
-                  ['closed', 'unavailable'],
-                  ['draft', 'this task'],
-                  ['sug', 'suggested'],
-                ].map(([look, words]) => (
-                  <span key={look} className="keyitem">
-                    <span className={`skey ${look}`} />
-                    {words}
-                  </span>
-                ))}
+              <div className="schkey">
+                <Button variant="quiet" size="compact" type="button" aria-expanded={keyOpen} onClick={() => setKeyOpen(!keyOpen)}>
+                  Key
+                  <Icon name={keyOpen ? 'chevron-up' : 'chevron-down'} size="text" />
+                </Button>
+                {keyOpen && <CalendarKey strip />}
               </div>
               <DayStrip
                 week={week}

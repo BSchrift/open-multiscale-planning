@@ -79,6 +79,13 @@ describe('Schedule on desktop', () => {
     ]);
   });
 
+  it('keys the week beside it, in sentence case', async () => {
+    await open();
+    await screen.findByRole('region', { name: 'Placing' });
+    const kinds = within(document.querySelector<HTMLElement>('.planright')!).getByRole('list', { name: 'Kinds' });
+    expect(within(kinds).getAllByRole('listitem')[0]!.textContent).toMatch(/^[A-Z]/);
+  });
+
   it("the current task's name opens the task's popup, and Esc brings focus back to it", async () => {
     await open();
     const name = within(await screen.findByRole('region', { name: 'Placing' })).getByRole('button', { name: 'Collect the sources' });
@@ -745,6 +752,22 @@ describe('Schedule on phone', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
     await waitFor(async () => expect(await blocks(t, 't1')).toEqual([[at(WEEK, 14), at(WEEK, 16)]]));
     expect(await screen.findByRole('button', { name: 'All picked tasks, 1 of 3 placed' })).toBeInTheDocument();
+  });
+
+  it("keeps the strip's key behind Key, in sentence case, and stacks each day's free hours over its minutes", async () => {
+    await phone();
+    const strip = await screen.findByRole('group', { name: 'Compare days' });
+    for (const day of within(strip).getAllByRole('button')) {
+      const parts = [...day.querySelector('.wfree')!.children].map((c) => c.textContent);
+      expect(parts.length).toBeGreaterThan(0);
+      for (const part of parts) expect(part).toMatch(/^\d+(h|m)$/);
+    }
+    expect(document.querySelector('.wkkeys')).toBeNull();
+    const key = screen.getByRole('button', { name: 'Key' });
+    expect(key).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(key);
+    expect(key).toHaveAttribute('aria-expanded', 'true');
+    expect(within(screen.getByRole('list', { name: 'Day strip' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Free', 'Planned', 'Busy', 'Unavailable', 'This task', 'Suggested']);
   });
 
   it('says why a set time is taken in the dock, offers Skip for its day, and lists the sessions at their set times', async () => {

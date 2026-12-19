@@ -804,8 +804,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const datesLabel = first ? 'Your first stretch' : data.settings.plan_cadence ? 'Next stretch' : 'Planning for';
   const dates = !where.first && (
     <button className="framedates" type="button" aria-expanded={changing} aria-haspopup={phone ? 'dialog' : undefined} onClick={() => setChanging(!changing)}>
-      <span className="sr">{datesLabel}: </span>
-      {range(st)}
+      <span className="sr">{datesLabel}:</span> {range(st)}
       <Icon name="chevron-down" size="text" />
     </button>
   );

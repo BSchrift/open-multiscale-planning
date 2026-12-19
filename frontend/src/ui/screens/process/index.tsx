@@ -58,6 +58,7 @@ import { LateWarning, lateText } from '../../components/LateWarning';
 import { Menu, nativeMenu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
 import { dayDraft, emptyDraft, oneOffFields } from '../../components/oneoff';
+import { FlowFrame } from '../../components/ds/FlowFrame';
 import { useDialogFocus } from '../../components/useDialogFocus';
 import { useToast } from '../../components/Toast';
 import { BacklogChooser, BacklogSheet } from './BacklogChooser';
@@ -811,12 +812,24 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     setWeekSaid(next ? (weekNames?.[next === 'next' ? 1 : 0] ?? (next === 'this' ? 'This week' : 'Next week')) : 'No week');
   };
 
-  // More, from its button: macOS's own menu in the Mac app, else the app's Menu below it on desktop, a sheet on phone.
+  // More, from its button: macOS's own menu in the Mac app, else the app's Menu below it. It holds Later and Delete…,
+  // words only, so the row under the card is three: Skip, Mark done and More.
   const keyFor = (k: string) => (keysOn ? k : `Alt+${k}`);
-  const moreEntries: MenuEntry[] = [{ id: 'delete', label: 'Delete…', icon: 'bin', tone: 'danger', shortcut: keyFor('D') }, 'separator', { id: 'keys', label: 'All keys', shortcut: keyFor('H') }];
+  const moreEntries: MenuEntry[] = [
+    ...(canLater ? [{ id: 'later', label: 'Later', ...(phone ? {} : { shortcut: keyFor('L') }) }] : []),
+    { id: 'delete', label: 'Delete…', tone: 'danger', ...(phone ? {} : { shortcut: keyFor('D') }) },
+    ...(phone ? [] : (['separator', { id: 'keys', label: 'All keys', shortcut: keyFor('H') }] as MenuEntry[])),
+  ];
+  const chooseMore = (id: string | null | undefined) => {
+    if (id === 'later') {
+      setMore(false);
+      setLatering(true);
+    } else if (id === 'delete') askDelete();
+    else if (id === 'keys') openAllKeys();
+  };
   const openMore = (from: HTMLElement) => {
     if (!phone && platform.showMenu) {
-      void platform.showMenu(nativeMenu(moreEntries)).then((id) => (id === 'delete' ? askDelete() : id === 'keys' ? setAllKeys(true) : undefined));
+      void platform.showMenu(nativeMenu(moreEntries)).then(chooseMore);
       return;
     }
     moreAt.current = below(from);
@@ -921,8 +934,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     </>
   );
   const exit = (
-    <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" onClick={close}>
-      {stretch ? 'Back to planning' : 'Exit'}
+    <Button size="compact" className="pxclose" type="button" onClick={close}>
+      {stretch ? 'Back to planning' : 'Close'}
     </Button>
   );
   // A goal's backlog takes no date, which its chooser says before a goal is picked.
@@ -1112,10 +1125,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     <Button
       ref={moreRef}
       size="compact"
-      icon="more"
       type="button"
       aria-label={`More for ${name}`}
-      aria-haspopup={phone ? 'dialog' : 'menu'}
+      aria-haspopup="menu"
       aria-expanded={more}
       onClick={(event) => openMore(event.currentTarget)}
     >
@@ -1123,15 +1135,12 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     </Button>
   );
   const markDoneButton = (
-    <Button size="compact" icon="done" type="button" {...keyed('F')} onClick={markDone}>
+    <Button size="compact" type="button" {...keyed('F')} onClick={markDone}>
       Mark done
     </Button>
   );
-  const laterButton = canLater && (
-    <Button size="compact" type="button" {...keyed('L')} onClick={() => setLatering(true)}>
-      Later
-    </Button>
-  );
+  const undoButton = <Button variant="chrome" icon="undo" label="Undo and go back" className="pxundo" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} {...keyed('Z')} />;
+  const moreMenu = more && <Menu label={`More for ${name}`} entries={moreEntries} at={moreAt.current} onChoose={chooseMore} onClose={closeMore} />;
   const skipButton = (
     <Button size="compact" type="button" {...keyed('S')} onClick={skip}>
       Skip
@@ -1177,7 +1186,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       </div>
     );
     return (
-      <div ref={ref} className={big ? 'pxflow big' : 'pxflow'} role="dialog" aria-modal="true" aria-label="Process Inbox" aria-describedby={slotted ? statusId : undefined} tabIndex={-1} onKeyDown={onKeyDown}>
+      <div ref={ref} className={big ? 'pxflow big' : 'pxflow'} role="dialog" aria-label="Process Inbox" aria-describedby={slotted ? statusId : undefined} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className="pxtop">
           {exit}
           {slot}
@@ -1185,6 +1194,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           <span className="pxbar" aria-hidden="true">
             <span style={{ width: `${pct}%` }} />
           </span>
+          {item && undoButton}
         </div>
         {item ? (
           <>
@@ -1198,13 +1208,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
               {delAsk ? (
                 deleteAsk
               ) : (
-                // With Later, its four choices sit two by two.
-                <div className={laterButton ? 'pxacts pxacts4' : 'pxacts'}>
-                  {/* Four with icons don't fit a phone's width, so Undo keeps only its icon. */}
-                  <Button variant="icon" label="Undo and go back" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" />
+                // One row of three, words only: Later and Delete… are in More.
+                <div className="pxacts">
                   {skipButton}
                   {markDoneButton}
-                  {laterButton}
                   {moreButton}
                 </div>
               )}
@@ -1222,17 +1229,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
                 {attachList}
               </Sheet>
             )}
-            {more && (
-              <Sheet label={`More for ${name}`} onClose={() => setMore(false)}>
-                <h2>More</h2>
-                <Button variant="destructive" icon="bin" type="button" onClick={() => askDelete()}>
-                  Delete…
-                </Button>
-                <Button type="button" onClick={() => setMore(false)}>
-                  Cancel
-                </Button>
-              </Sheet>
-            )}
+            {moreMenu}
             {homeForm}
           </>
         ) : (
@@ -1257,72 +1254,61 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         [cap('H'), 'All keys'],
       ];
   return (
-    // A press on the veil around the card closes Process, as Exit does.
-    <div className="pxwrap" onMouseDown={(event) => event.target === event.currentTarget && close()}>
-      <div
-        ref={ref}
-        className="pxcard"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Process Inbox"
-        aria-describedby={slotted ? statusId : undefined}
-        tabIndex={-1}
-        onKeyDownCapture={onEnter}
-        onKeyDown={onKeyDown}
-        onFocus={(event) => setInField(isField(event.target))}
-      >
-        <div className="pxtop">
-          <Button size="compact" type="button" label="Undo and go back" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" {...keyed('Z')}>
-            Undo
-          </Button>
-          {slot}
-          {counter}
-          <span className="pxbar" aria-hidden="true">
-            <span style={{ width: `${pct}%` }} />
-          </span>
-          {stretch && <span className="small quiet">{`Planning ${formatDate(stretch.start)} to ${formatDate(stretch.end)}`}</span>}
-          {exit}
+    // A page in the shared flow frame, not a dialog over the Inbox: nothing around it to press. It still takes the layer
+    // stack's focus and inert, through useDialogFocus, so nothing here sets aria-modal or inert by hand.
+    <div
+      ref={ref}
+      className="pxpage"
+      role="dialog"
+      aria-label="Process Inbox"
+      aria-describedby={slotted ? statusId : undefined}
+      tabIndex={-1}
+      onKeyDownCapture={onEnter}
+      onKeyDown={onKeyDown}
+      onFocus={(event) => setInField(isField(event.target))}
+    >
+      <FlowFrame exit={exit} title="Process Inbox" titleAs="div" dates={stretch ? `${formatDate(stretch.start)} to ${formatDate(stretch.end)}` : undefined} steps={[]} step="" onStep={() => {}}>
+        <div className="pxcard">
+          <div className="pxtop">
+            {slot}
+            {counter}
+            <span className="pxbar" aria-hidden="true">
+              <span style={{ width: `${pct}%` }} />
+            </span>
+            {item && undoButton}
+          </div>
+          {item ? (
+            <>
+              {itemCard()}
+              {homeForm || chooser || noter || laterChooser || (
+                <>
+                  <h2 className="pxask">Where does it go?</h2>
+                  {picker}
+                  {placeLine}
+                  {goButton}
+                  <div className="pxfoot">
+                    {delAsk ? (
+                      deleteAsk
+                    ) : (
+                      <div className="row pxchoices">
+                        {skipButton}
+                        {markDoneButton}
+                        {moreButton}
+                      </div>
+                    )}
+                    <Legend keys={legend} />
+                  </div>
+                </>
+              )}
+            </>
+          ) : (
+            ended
+          )}
+          {moreMenu}
+          {allKeysSheet}
+          {leaveMark}
         </div>
-        {item ? (
-          <>
-            {itemCard()}
-            {homeForm || chooser || noter || laterChooser || (
-              <>
-                <h2 className="pxask">Where does it go?</h2>
-                {picker}
-                {placeLine}
-                {goButton}
-                <div className="pxfoot">
-                  {delAsk ? (
-                    deleteAsk
-                  ) : (
-                    <div className="row pxchoices">
-                      {skipButton}
-                      {markDoneButton}
-                      {laterButton}
-                      {moreButton}
-                    </div>
-                  )}
-                  <Legend keys={legend} />
-                </div>
-              </>
-            )}
-          </>
-        ) : (
-          ended
-        )}
-        {more && (
-          <Menu
-            label={`More for ${name}`}
-            entries={moreEntries}
-            at={moreAt.current}
-            onChoose={(id) => (id === 'delete' ? askDelete() : openAllKeys())}
-            onClose={closeMore}
-          />
-        )}
-        {allKeysSheet}
-        {leaveMark}
-      </div>
+      </FlowFrame>
     </div>
   );
 }

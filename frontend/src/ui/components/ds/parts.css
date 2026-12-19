@@ -68,6 +68,22 @@
   border-top: var(--border-hairline) solid var(--hairline);
 }
 
+/* PageHead's slot: the page's own controls, on the title row on desktop and on the row under it on phone. */
+.pageheadslot {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* On phone a pinned foot sits just above the tab bar, as the docked tray did. A sticky bar stops at its pane's padding,
+   which clears the tab bar and the home indicator and leaves room for that tray, so the bar drops into the tray's room. */
+[data-layout='phone'] .pane .pinnedbar[data-pinned='bottom']:not([data-unpinned]) {
+  bottom: calc(var(--space-2) - (var(--space-16) + var(--space-6) + var(--space-1)));
+}
+
 /* PageHead: the title row, with the date slot and the actions at its end. */
 .pagehead {
   display: flex;

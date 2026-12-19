@@ -245,8 +245,9 @@ describe('Process on desktop', () => {
     for (const [name, k] of [['Undo and go back', 'Z'], ['Skip', 'S'], ['Mark done', 'F']]) expect(btn(name!)).toHaveAttribute('aria-keyshortcuts', `Alt+${k}`);
     expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-keyshortcuts', 'Alt+W');
     expect(screen.getByRole('button', { name: 'Add to next week' })).toHaveAttribute('aria-keyshortcuts', 'Alt+N');
-    // Undo says its word, and its name in full.
-    expect(btn('Undo and go back')).toHaveTextContent(/^Undo$/);
+    // Undo is the top bar's icon at its end, named in full.
+    expect(btn('Undo and go back')).toHaveTextContent('');
+    expect(btn('Undo and go back').closest('.pxtop')!.lastElementChild).toBe(btn('Undo and go back'));
     expect(btn('Undo and go back')).toBeDisabled();
     // The card no longer reports what happened: the toast does.
     expect(within(card()).queryByRole('status')).toBeNull();
@@ -354,7 +355,7 @@ describe('Process on desktop', () => {
     firstRuns(2);
     await open({ close });
     await screen.findByRole('heading', { name: 'Call the bank' });
-    await userEvent.click(btn('Exit'));
+    await userEvent.click(btn('Close'));
     expect(localStorage.getItem('multiscale.processRuns')).toBe('2');
     cleanup();
     await open();
@@ -619,17 +620,20 @@ describe('Process on desktop', () => {
     expect(btn('Choose where it goes')).toBeInTheDocument();
   });
 
-  it('closes Process on a click outside the card, as Exit does, keeping what was saved on it', async () => {
+  it('is a page in the flow frame, with nothing around it to press, and Close at its top start leaves it', async () => {
     const close = vi.fn();
     const t = await open({ close });
     await screen.findByRole('heading', { name: 'Call the bank' });
     await slide(90);
     await waitFor(async () => expect((await task(t.db, 'i1'))?.estimate_min).toBe(90));
-    // A press on the card, or one that starts there and ends outside, leaves it open.
-    fireEvent.mouseDown(title());
+    expect(card()).toHaveClass('pxpage');
+    expect(card()).not.toHaveAttribute('aria-modal');
+    expect(card().querySelector('.flowframe .frametop .flowtoprow')!.firstElementChild).toBe(btn('Close'));
+    // A page card, not a sheet.
+    expect(card().querySelector('.pxcard')).toBeInTheDocument();
     fireEvent.mouseDown(card());
     expect(close).not.toHaveBeenCalled();
-    fireEvent.mouseDown(card().parentElement!);
+    await userEvent.click(btn('Close'));
     expect(close).toHaveBeenCalledOnce();
     expect((await task(t.db, 'i1'))?.estimate_min).toBe(90);
   });
@@ -782,23 +786,24 @@ describe('Process on desktop', () => {
     expect(within(card()).getByText('1 of 5')).toBeInTheDocument();
   });
 
-  it('draws Mark done plain with a tick, keeps Delete in More, red with its bin, and asks in place of the choices', async () => {
+  it('draws Mark done in words only, keeps Delete in More, red, and asks in place of the choices', async () => {
     await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     expect(btn('Mark done').className).toBe('btn sm');
-    expect(btn('Mark done').querySelector('[data-icon="done"]')).not.toBeNull();
+    expect(btn('Mark done').querySelector('[data-icon]')).toBeNull();
     expect(btn('Skip').className).toBe('btn sm');
     expect(within(card()).queryByRole('button', { name: /^Delete/ })).toBeNull();
     expect(btn('More for Call the bank')).toHaveAttribute('aria-haspopup', 'menu');
     await userEvent.click(btn('More for Call the bank'));
     const menu = screen.getByRole('menu', { name: 'More for Call the bank' });
     expect(within(menu).getAllByRole('menuitem').map((m) => [m.textContent, m.getAttribute('aria-keyshortcuts')])).toEqual([
+      ['LaterAlt+L', 'Alt+L'],
       ['Delete…Alt+D', 'Alt+D'],
       ['All keysAlt+H', 'Alt+H'],
     ]);
     const del = within(menu).getByRole('menuitem', { name: 'Delete…' });
     expect(del).toHaveClass('mdanger');
-    expect(del.querySelector('[data-icon="bin"]')).not.toBeNull();
+    expect(del.querySelector('[data-icon="bin"]')).toBeNull();
     // Esc closes the menu, back on More.
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
@@ -1146,7 +1151,7 @@ describe('Process on desktop', () => {
       await userEvent.click(btn('Skip'));
       await screen.findByRole('heading', { name: 'Buy stamps' });
       expect(m.ghost().keyframes.at(-1)).toEqual({ opacity: 0, transform: 'translateY(16px) scale(.96)' });
-      expect(m.ghost().el.parentElement).toBe(card().parentElement);
+      expect(m.ghost().el.parentElement).toBe(card());
       expect(m.ghost().el).toHaveClass('pxghost-skip');
       expect(m.animated.at(-1)!.keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
       // Mark done: the title struck through, with the Done badge beside it, then it lifts away.
@@ -1302,7 +1307,7 @@ describe('Once Process closes', () => {
     await waitFor(async () => expect((await task(t.db, 'i3'))?.estimate_min).toBe(45));
     expect(t.history.next().undo).toBeNull();
 
-    await userEvent.click(btn('Exit'));
+    await userEvent.click(btn('Close'));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Process Inbox' })).toBeNull());
     expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Save', words: 'Saved Read the article.' } });
     expect((await task(t.db, 'i3'))?.estimate_min).toBeFalsy();
@@ -1325,7 +1330,7 @@ describe('Once Process closes', () => {
     await userEvent.type(within(links()).getByRole('textbox', { name: 'Address' }), 'https://bank.example.com/loans{Enter}');
     await within(links()).findByRole('link', { name: 'bank.example.com' });
     await userEvent.click(within(links()).getByRole('button', { name: 'Close' }));
-    await userEvent.click(btn('Exit'));
+    await userEvent.click(btn('Close'));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Process Inbox' })).toBeNull());
     expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Save' } });
     expect(await listRecords(t.db, 'attachment')).toEqual([]);
@@ -1339,7 +1344,7 @@ describe('Once Process closes', () => {
     await newProject('Japan trip');
     await userEvent.click(await within(card()).findByRole('button', { name: 'Add to Japan trip' }));
     await screen.findByRole('heading', { name: 'Fix the gate' });
-    await userEvent.click(btn('Exit'));
+    await userEvent.click(btn('Close'));
     const [project] = await t.db.all<{ id: string }>("SELECT id FROM project WHERE title = 'Japan trip'");
     await applyRemote(t.db, [remoteTask(project!.id)]);
     expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Add' } });
@@ -2176,7 +2181,6 @@ describe('Editing the item on the card', () => {
       'Choose where it goes',
       'Skip',
       'Mark done',
-      'Later',
       'More for Call the bank',
     ]);
   });
@@ -2644,7 +2648,7 @@ describe('Process for planning a stretch', () => {
     await userEvent.keyboard('{Escape}');
     key('w');
     expect(within(card()).queryByRole('button', { name: /^Adding/ })).toBeNull();
-    expect(within(card()).getByText('Planning Jan 1 to Mar 31')).toBeInTheDocument();
+    expect(within(card()).getByText('Jan 1 to Mar 31')).toBeInTheDocument();
     await userEvent.click(btn('Back to planning'));
     expect(close).toHaveBeenCalled();
   });
@@ -2671,12 +2675,13 @@ describe('Process on phone', () => {
     );
   const thumb = () => card().querySelector<HTMLElement>('.pxthumb')!;
 
-  it('puts the item under the progress row, and pins the whole decision in the thumb bar on a tall phone: the place, the week, the filled button, then Undo, Skip, Mark done and More', async () => {
+  it('puts the item under the progress row, and pins the whole decision in the thumb bar on a tall phone: the place, the week, the filled button, then Skip, Mark done and More', async () => {
     screenSize(390, 844);
     await open({ layout: 'phone' });
     await screen.findByRole('heading', { name: 'Call the bank' });
     expect(order()).toEqual([
-      'Exit',
+      'Close',
+      'Undo and go back',
       'title',
       'Call the bank',
       'Time',
@@ -2686,18 +2691,16 @@ describe('Process on phone', () => {
       'Add to this week',
       'Add to next week',
       'Choose where it goes',
-      'Undo and go back',
       'Skip',
       'Mark done',
-      'Later',
       'More for Call the bank',
     ]);
     expect(within(thumb()).getByRole('button', { name: 'Where it goes: Search projects or One offs' })).toBeInTheDocument();
     expect(within(thumb()).getByRole('group', { name: 'Add to a week' })).toBeInTheDocument();
-    // Four buttons with icons don't fit a phone's width, so Undo keeps its icon and drops its word, named in full.
+    // Undo is the top bar's icon, named in full; the row's three are words only.
     expect(btn('Undo and go back')).toHaveTextContent('');
-    expect(btn('Undo and go back').querySelector('[data-icon="undo"]')).not.toBeNull();
-    expect(btn('Mark done').querySelector('[data-icon="done"]')).not.toBeNull();
+    expect(btn('Undo and go back').closest('.pxtop')).not.toBeNull();
+    expect(btn('Mark done').querySelector('[data-icon]')).toBeNull();
     // A phone shows no keys.
     expect(card().querySelector('.pxlegend, .keycap, [aria-keyshortcuts]')).toBeNull();
     await waitFor(() => expect(btn('Where it goes: Search projects or One offs')).toHaveFocus());
@@ -2717,10 +2720,8 @@ describe('Process on phone', () => {
     expect(within(thumb()).queryByRole('button', { name: 'Where it goes: Search projects or One offs' })).toBeNull();
     expect(within(thumb()).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
       'Choose where it goes',
-      'Undo and go back',
       'Skip',
       'Mark done',
-      'Later',
       'More for Call the bank',
     ]);
     const scroll = card().querySelector<HTMLElement>('.pxscroll')!;
@@ -2728,15 +2729,15 @@ describe('Process on phone', () => {
     expect(order().indexOf('Where it goes: Search projects or One offs')).toBeGreaterThan(order().indexOf('Time'));
   });
 
-  it('keeps Delete in More, a sheet of its own, and asks in place of the bottom row', async () => {
+  it('keeps Delete in More, a menu as on desktop, and asks in place of the bottom row', async () => {
     const t = await open({ layout: 'phone' });
     await screen.findByRole('heading', { name: 'Call the bank' });
-    expect(btn('More for Call the bank')).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(btn('More for Call the bank')).toHaveAttribute('aria-haspopup', 'menu');
     await userEvent.click(btn('More for Call the bank'));
-    const sheet = screen.getByRole('dialog', { name: 'More for Call the bank' });
-    expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(['Delete…', 'Cancel']);
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('dialog', { name: 'More for Call the bank' })).toBeNull();
+    const menu = screen.getByRole('menu', { name: 'More for Call the bank' });
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Later', 'Delete…']);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('menu', { name: 'More for Call the bank' })).toBeNull();
     await askDelete();
     expect(within(card()).getByRole('alert')).toHaveTextContent('Delete this item?');
     expect(within(card()).queryByRole('button', { name: 'Skip' })).toBeNull();

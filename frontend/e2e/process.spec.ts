@@ -38,7 +38,7 @@ async function open(page: Page, phone: boolean) {
 
 /** Leaves Process: Exit on phone; on desktop Esc leaves Add to, where focus starts, then closes the card. */
 async function exit(page: Page, phone: boolean) {
-  if (phone) await card(page).getByRole('button', { name: 'Exit' }).click();
+  if (phone) await card(page).getByRole('button', { name: 'Close', exact: true }).click();
   else {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
@@ -73,7 +73,8 @@ test('an Inbox item with a block shows its time on its row and its card, and fil
   await expect(card(page).getByText('On the calendar today, 5:45pm to 6:45pm.', { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('process-card-with-block.png') });
   await processTo(page, phone, 'One offs');
-  await expect(toast(page)).toContainText('Added Book dentist to One offs. Its block at 5:45pm stays.');
+  await expect(toast(page)).toHaveText(/^Added Book dentist to One offs\./);
+  await expect(toast(page)).not.toContainText('stays');
 
   await expect(title(page, 'Call the plumber')).toBeVisible();
   await deleteFromProcess(page);
@@ -98,7 +99,8 @@ test("Skip keeps an item for later, Delete's Cancel keeps it too, and leaving pa
   await expect(title(page, 'Call the bank')).toBeVisible();
   await expect(card(page).getByText('1 of 3')).toBeVisible();
   await card(page).getByRole('button', { name: 'Skip' }).click();
-  await expect(toast(page)).toContainText('Skipped Call the bank. It stays in your Inbox.');
+  await expect(toast(page)).toContainText('Skipped Call the bank.');
+  await expect(toast(page)).not.toContainText('stays');
 
   await expect(title(page, 'Fix the gate')).toBeVisible();
   await expect(card(page).getByText('2 of 3')).toBeVisible();
@@ -127,7 +129,7 @@ test('Undo steps back over each card in turn, a skip as well as an add, until th
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
-  const undo = card(page).getByRole('button', { name: phone ? 'Undo' : 'Undo and go back' });
+  const undo = card(page).getByRole('button', { name: 'Undo and go back', exact: true });
   // Nothing has happened yet, so there's nothing to step back over.
   await expect(undo).toBeDisabled();
   await processTo(page, phone, 'Paint the fence');
@@ -317,13 +319,13 @@ test('desktop: W, E and G do what their buttons do, D asks and Enter or a second
   const picker = page.getByRole('combobox', { name: 'Where it goes' });
   await expect(picker).toBeFocused();
 
-  // From Add to, Enter answers the question.
+  // From the place field, Enter answers the question.
   await page.keyboard.press('Alt+KeyD');
   await expect(card(page).getByRole('alert')).toContainText('Delete this item?');
   await page.keyboard.press('Enter');
   await expect(toast(page)).toContainText('Deleted Call the bank.');
   await expect(title(page, 'Fix the gate')).toBeVisible();
-  // Focus is back in Add to with nothing typed, so the shortcut steps back rather than undoing typing.
+  // Focus is back in the place field with nothing typed, so the shortcut steps back rather than undoing typing.
   await expect(picker).toBeFocused();
   await page.keyboard.press('ControlOrMeta+KeyZ');
   await expect(toast(page)).toContainText('Call the bank is back.');
@@ -364,13 +366,13 @@ test('desktop: W, E and G do what their buttons do, D asks and Enter or a second
   expect(errors).toEqual([]);
 });
 
-test('Mark done is plain with a tick, Delete waits in More, red with a bin, and Yes, delete is outlined red', async ({ page }, info) => {
+test('Mark done is plain words, Later and Delete… wait in More, Delete… red, and Yes, delete is outlined red', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
   const done = card(page).getByRole('button', { name: 'Mark done', exact: true });
   const more = card(page).getByRole('button', { name: 'More for Call the bank' });
-  const remove = page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: 'More for Call the bank' }).getByRole('button', { name: 'Delete…' }));
+  const remove = page.getByRole('menuitem', { name: 'Delete…' });
   // A token as the page has it now, as the rgb() a computed style gives.
   const token = (name: string) =>
     page.evaluate((n) => {
@@ -383,12 +385,13 @@ test('Mark done is plain with a tick, Delete waits in More, red with a bin, and 
     }, name);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    // Neutral: it finishes the task, and isn't the loudest thing on the card.
+    // Neutral: it finishes the task, and isn't the loudest thing on the card. Fixed choices are words only.
     await expect(done).toHaveCSS('color', await token('--ink'));
-    await expect(done.locator('[data-icon="done"]')).toBeVisible();
+    await expect(done.locator('[data-icon]')).toHaveCount(0);
     await more.click();
+    await expect(page.getByRole('menuitem', { name: 'Later' })).toHaveCount(0);
     await expect(remove).toHaveCSS('color', await token('--danger'));
-    await expect(remove.locator('[data-icon="bin"]')).toBeVisible();
+    await expect(remove.locator('[data-icon="bin"]')).toHaveCount(0);
     await page.screenshot({ path: info.outputPath(`process-more-${scheme}.png`) });
     await page.keyboard.press('Escape');
     await expect(remove).toHaveCount(0);
@@ -403,14 +406,16 @@ test('Mark done is plain with a tick, Delete waits in More, red with a bin, and 
     await expect(title(page, 'Call the bank')).toBeVisible();
   }
   if (phone) {
-    // Undo keeps its icon and drops its word, still named for VoiceOver, and every button still fits the row.
-    const undo = card(page).getByRole('button', { name: 'Undo and go back', exact: true });
-    await expect(undo).toHaveText('');
-    for (const button of [undo, card(page).getByRole('button', { name: 'Skip', exact: true }), done, more]) await expectTapTarget(button);
+    // One row of three, each a full tap target inside the bar.
+    for (const button of [card(page).getByRole('button', { name: 'Skip', exact: true }), done, more]) await expectTapTarget(button);
     const row = (await card(page).locator('.pxacts').boundingBox())!;
     const end = (await more.boundingBox())!;
     expect(end.x + end.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
   }
+  // Undo is chrome at the top bar's end.
+  const undo = card(page).getByRole('button', { name: 'Undo and go back', exact: true });
+  await expect(undo).toHaveText('');
+  await expect(card(page).locator('.pxtop > .pxundo')).toHaveCount(1);
   await more.click();
   await remove.click();
   const yes = card(page).getByRole('button', { name: 'Yes, delete' });
@@ -709,7 +714,7 @@ test('phone: the decision is pinned in a thumb bar, whole on a tall phone and on
   await expect(thumb).toBeHidden();
   await card(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(thumb).toBeVisible();
-  await card(page).getByRole('button', { name: 'Exit' }).click();
+  await card(page).getByRole('button', { name: 'Close', exact: true }).click();
 
   // The iPhone SE and the larger of the usual text sizes pin only the filled button and the bottom row; the field follows
   // the card. At the accessibility sizes the bar follows it too. Landscape is the unit tests': this wide, the browser
@@ -724,7 +729,7 @@ test('phone: the decision is pinned in a thumb bar, whole on a tall phone and on
     if (body !== 17) await followsCard();
     else await pinnedInView();
     await page.screenshot({ path: info.outputPath(`process-phone-compact-${size.width}x${size.height}-${body}.png`) });
-    await card(page).getByRole('button', { name: 'Exit' }).click();
+    await card(page).getByRole('button', { name: 'Close', exact: true }).click();
   }
   expect(errors).toEqual([]);
 });

@@ -45,6 +45,11 @@ const open = (layout: 'desktop' | 'phone' = 'desktop', more: (w: Writer) => Prom
 const card = () => screen.getByRole('dialog', { name: 'Process Inbox' });
 const title = () => screen.getByRole('heading', { level: 1 });
 const btn = (name: string | RegExp) => within(card()).getByRole('button', { name });
+/** Later, from More: the row under the card is Skip, Mark done and More. */
+const openLater = async () => {
+  await userEvent.click(btn(/^More for /));
+  await userEvent.click(screen.getByRole('menuitem', { name: /^Later/ }));
+};
 const picker = () => screen.getByRole('combobox', { name: 'Where it goes' });
 const legend = () => [...card().querySelectorAll('.pxlegend > span')].map((k) => k.textContent);
 const choices = () => within(card()).getByRole('group', { name: 'Later, in One offs' });
@@ -69,8 +74,11 @@ describe('Later in Process, desktop', () => {
       within(row as HTMLElement)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Skip', 'Mark done', 'Later', 'More']);
-    expect(btn('Later')).toHaveAttribute('aria-keyshortcuts', 'Alt+L');
+    ).toEqual(['Skip', 'Mark done', 'More']);
+    // Later is in More, its key beside it and in the legend.
+    await userEvent.click(btn(/^More for /));
+    expect(screen.getByRole('menuitem', { name: /^Later/ })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
     expect(legend()).toEqual(['↩Choose', 'Alt+SSkip', 'Alt+FMark done', 'Alt+LLater', 'Alt+ZUndo', 'Alt+HAll keys']);
   });
 
@@ -82,7 +90,6 @@ describe('Later in Process, desktop', () => {
       keysOn();
       const t = await open();
       await first();
-      expect(btn('Later')).toHaveAttribute('aria-keyshortcuts', 'L Alt+L');
       fireEvent.keyDown(title(), { key: 'l', code: 'KeyL' });
       expect(screen.queryByRole('combobox', { name: 'Where it goes' })).toBeNull();
       const rows = within(choices())
@@ -126,10 +133,10 @@ describe('Later in Process, desktop', () => {
     fireEvent.keyDown(title(), { key: '¬', code: 'KeyL', altKey: true });
     fireEvent.keyDown(choices(), { key: 'Escape' });
     await waitFor(() => expect(picker()).toHaveFocus());
-    await userEvent.click(btn('Later'));
+    await openLater();
     await userEvent.click(within(choices()).getByRole('button', { name: /^Back/ }));
     await waitFor(() => expect(picker()).toHaveFocus());
-    await userEvent.click(btn('Later'));
+    await openLater();
     fireEvent.keyDown(choices(), { key: '2', code: 'Digit2', altKey: true });
     await screen.findByRole('heading', { name: 'Book a haircut', level: 1 });
     expect(await getRecord(t.db, 'task', 'i1')).toMatchObject({
@@ -142,7 +149,7 @@ describe('Later in Process, desktop', () => {
     laterOn();
     const t = await open();
     await first();
-    await userEvent.click(btn('Later'));
+    await openLater();
     await userEvent.click(within(choices()).getByRole('button', { name: 'Until a date…' }));
     const day = within(choices()).getByLabelText('Until');
     await waitFor(() => expect(day).toHaveFocus());
@@ -164,7 +171,7 @@ describe('Later in Process, desktop', () => {
       }),
     );
     await first();
-    await userEvent.click(btn('Later'));
+    await openLater();
     for (const row of within(choices())
       .getAllByRole('button')
       .filter((b) => b.dataset.later))
@@ -207,18 +214,18 @@ describe('Later in Process, desktop', () => {
 });
 
 describe('Later in Process, phone', () => {
-  it('sits with Skip, Mark done and More two by two, and opens a sheet of the choices, each of which adds it', async () => {
+  it('sits in More beside Skip and Mark done, and opens a sheet of the choices, each of which adds it', async () => {
     laterOn();
     const t = await open('phone');
     await first();
     const acts = card().querySelector('.pxacts')!;
-    expect(acts).toHaveClass('pxacts4');
+    // One row of three, words only; Later is in More.
     expect(
       within(acts as HTMLElement)
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label') ?? b.textContent),
-    ).toEqual(['Undo and go back', 'Skip', 'Mark done', 'Later', 'More for Try the new climbing gym']);
-    await userEvent.click(btn('Later'));
+    ).toEqual(['Skip', 'Mark done', 'More for Try the new climbing gym']);
+    await openLater();
     const sheet = await screen.findByRole('dialog', { name: 'Later' });
     expect([...sheet.querySelectorAll('.pxlaterrow')].map((b) => b.getAttribute('aria-label'))).toEqual([
       'No date',
@@ -242,7 +249,7 @@ describe('Later in Process, phone', () => {
   it('keeps the three choices on one row while the setting is off', async () => {
     await open('phone');
     await first();
-    expect(card().querySelector('.pxacts')).not.toHaveClass('pxacts4');
-    expect(within(card()).queryByRole('button', { name: 'Later' })).toBeNull();
+    await userEvent.click(btn(/^More for /));
+    expect(screen.queryByRole('menuitem', { name: /^Later/ })).toBeNull();
   });
 });

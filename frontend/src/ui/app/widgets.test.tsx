@@ -60,7 +60,7 @@ describe('the widget snapshot, written by the app', () => {
   it('is rewritten when iOS wakes the app to refresh the widgets, after a sync', async () => {
     const widgets = memoryWidgets();
     const order: string[] = [];
-    const sync = { syncNow: vi.fn(async () => void order.push('sync')), onCalendarConnect: () => () => {} } as unknown as AppSync;
+    const sync = { syncNow: vi.fn(async () => void order.push('sync')), settled: async () => {}, onCalendarConnect: () => () => {} } as unknown as AppSync;
     await renderApp({ seed, widgets, kind: 'ios', layout: 'phone', sync });
     await waitFor(() => expect(widgets.written.length).toBe(1), { timeout: 3000 });
     const write = widgets.write;
@@ -116,7 +116,7 @@ describe('what the widget’s buttons queued', () => {
   it('is applied when the app comes back to the front, after a sync', async () => {
     const rev = await firstRev('now');
     const widgets = memoryWidgets();
-    const sync = { syncNow: vi.fn(async () => undefined), onCalendarConnect: () => () => {} } as unknown as AppSync;
+    const sync = { syncNow: vi.fn(async () => undefined), settled: async () => {}, onCalendarConnect: () => () => {} } as unknown as AppSync;
     const t = await renderApp({ seed, widgets, kind: 'ios', layout: 'phone', sync });
     await waitFor(() => expect(widgets.written.length).toBe(1), { timeout: 3000 });
     sync.syncNow = vi.fn(async () => undefined);

@@ -1099,3 +1099,55 @@
 [data-layout='desktop'] .pxend {
   align-items: flex-start;
 }
+
+/* Desktop: Process is a page in the shared flow frame, opaque over the window, with nothing around it to press. Its card
+   is a page card. */
+[data-layout='desktop'] .pxpage {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dialog);
+  overflow-y: auto;
+  background: var(--ground);
+}
+
+[data-layout='desktop'] .pxpage > .flowframe {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 var(--space-6) calc(var(--space-16) + var(--space-8));
+}
+
+[data-layout='desktop'] .pxpage .pxcard {
+  max-height: none;
+  overflow: visible;
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
+
+[data-layout='desktop']:has(.pxpage) .menucatch {
+  z-index: var(--z-dialog);
+}
+
+/* Undo is the top bar's last control on both layouts. */
+[data-layout] .pxtop > .pxundo {
+  flex: none;
+  margin-left: auto;
+}
+
+/* The place list opens in the card, in place of the actions under it, as the backlog and Later choosers do: it pushes
+   nothing off the window and never hangs over the card's edge. */
+[data-layout='desktop'] .pxpage .pklist {
+  position: static;
+  margin-top: var(--space-2);
+  box-shadow: none;
+}
+
+[data-layout='desktop'] .pxpage .pxcard:has(.pklist) :is(.pxgo, .pxfoot, .pxline) {
+  display: none;
+}
+
+/* Phone: one row of three, words only. */
+[data-layout='phone'] .pxthumb .pxacts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}

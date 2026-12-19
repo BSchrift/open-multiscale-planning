@@ -287,7 +287,7 @@ export function Item(props: {
   );
 
   const tagField = readable && (tags.length > 0 || editing === 'tags') && (
-    <TagField key={task.id} tags={tags} known={props.known} colourOf={props.colourOf} phone={phone} open={editing === 'tags'} onChange={props.onTags} />
+    <TagField key={`tags-${task.id}`} tags={tags} known={props.known} colourOf={props.colourOf} phone={phone} open={editing === 'tags'} onChange={props.onTags} />
   );
 
   const heading = (
@@ -338,7 +338,7 @@ export function Item(props: {
         </div>
       </div>
     ) : (
-      task.notes && <Description key={task.id} id={ids.desc} text={task.notes} cut={!!props.cut} onEdit={openNotes} />
+      task.notes && <Description key={`desc-${task.id}`} id={ids.desc} text={task.notes} cut={!!props.cut} onEdit={openNotes} />
     );
   const onCalendar = props.when && (
     <p className="pxwhen">

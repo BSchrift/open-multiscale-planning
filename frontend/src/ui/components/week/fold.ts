@@ -32,7 +32,6 @@ export interface FoldPaint {
   daysScale: number;
   slimOpacity: number;
   slimShift: number;
-  dotScale: number;
   /** Past halfway: the bar, not the seven days, is what taps and screen readers reach. */
   folded: boolean;
 }
@@ -49,7 +48,6 @@ export function foldPaint(p: number): FoldPaint {
     daysScale: 1 - 0.2 * p,
     slimOpacity: q,
     slimShift: 8 * (1 - q),
-    dotScale: 0.4 + 0.6 * q,
     folded: p >= 0.5,
   };
 }

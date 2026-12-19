@@ -93,7 +93,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const land = useFocusLanding();
   const day = useToday();
   const shown = useContext(PaneShown);
-  const { prompt, missed } = usePrompts(data, props.putAway, { onItself: true });
+  const { prompt, missed, start: ask } = usePrompts(data, props.putAway, { onItself: true });
   const { call } = useCalendarCall();
   const [panel, setPanel] = useState<{ kind: 'shift' | 'start' | 'shiftDays' } | { kind: 'waiting' | 'plan'; day: LocalDate; add(): void; place: HostWeek['place'] } | null>(null);
   // Opened from Plan for what this week missed, To schedule opens first, once.
@@ -302,7 +302,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
         head: (w) => (
           <>
             <div className="tdhead" data-own-top>
-              <h1>{w.heading.name}</h1>
+              <h1 tabIndex={-1}>{w.heading.name}</h1>
               <span className="tddate">{w.heading.date}</span>
               {/* Together at the end, on a line of their own when the title's words don't leave room. */}
               <span className="tdacts">
@@ -319,7 +319,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                   </Button>
                 )}
                 <Button
-                  variant="icon"
+                  variant="chrome"
                   icon="more"
                   label="View and week"
                   aria-haspopup="menu"
@@ -402,6 +402,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               phoneDay={{
                 ...phoneDay(w, current),
                 selected,
+                ask,
                 tapped: !!picked && picked === selected,
                 select: setPicked,
                 open: current ? open : null,
@@ -457,7 +458,6 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                   <Button variant="icon" icon="close" label="Close" type="button" onClick={() => setPanel(null)} />
                 </div>
                 <NextUp data={data} onStarted={() => setPanel(null)} />
-                <p className="small quiet">Start puts it on the calendar from now, with Undo.</p>
               </Sheet>
             )}
             {menuAt && (

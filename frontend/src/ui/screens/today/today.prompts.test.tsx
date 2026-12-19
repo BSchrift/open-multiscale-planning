@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { getRecord, listRecords, outcomeId, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { requestPrompt } from '../../app/reminders';
-import { typeTime } from '../../app/testing';
-import { ZONE, DAY, at, NOW, task, block, open, dialog, slideTo, raisedCard, taskPopup } from './today-testing';
+import { renderApp, typeTime } from '../../app/testing';
+import { ZONE, DAY, at, NOW, planned, task, block, open, dialog, slideTo, raisedCard, taskPopup } from './today-testing';
 
 afterEach(cleanup);
 
@@ -49,11 +49,12 @@ describe('the end-of-block prompt', () => {
     expect(within(prompt).queryByRole('button', { name: /Still going/ })).toBeNull();
     await userEvent.click(within(prompt).getByRole('button', { name: 'Resume, 28m left' }));
     const now = screen.getByRole('region', { name: 'Current block' });
-    const ring = await within(now).findByRole('button', { name: 'Pause, 22 minutes spent, 44% of the block' });
+    const pause = await within(now).findByRole('button', { name: 'Pause' });
+    expect(within(now).getByRole('meter', { name: 'Time worked' })).toHaveAttribute('aria-valuetext', '22 minutes worked of 50 minutes planned');
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: null, paused_min: 38, end: at('14:28') });
     expect(await screen.findByText('Resumed. It now ends at 2:28pm.')).toBeVisible();
-    // Pressed by mistake, a tap on the ring takes it back: paused from the same moment, and the block missed again.
-    await userEvent.click(ring);
+    // Pressed by mistake, Pause takes it back: paused from the same moment, and the block missed again.
+    await userEvent.click(pause);
     await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: at('13:22'), end: at('13:50') }));
     expect(screen.queryByText(/^Resumed/)).toBeNull();
     expect(await screen.findByRole('button', { name: 'Review' })).toBeVisible();
@@ -306,25 +307,87 @@ describe('the start check-in', () => {
     await task(w, 't1', 'Write the report');
     await block(w, 'b1', 't1', '13:50', '15:00');
   };
+  // A request left by a failed test would ask in the next.
+  afterEach(() => requestPrompt(null));
+  /** Asked on desktop Today inside the Now card, in place of its buttons, rather than in a corner card beside it. */
+  const asked = async () => within(await screen.findByRole('region', { name: 'Current block' })).findByRole('group', { name: 'Have you started?' });
 
-  it('asks a few minutes in, and Yes, started starts it', async () => {
+  it('asks a few minutes in, once, inside the Now card in place of its buttons, and Yes, started starts it', async () => {
     const t = await open(late);
+    const question = await asked();
+    const now = screen.getByRole('region', { name: 'Current block' });
+    // No corner card asks the same beside it, and the card's own Start has given way: one filled button, Yes, started.
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(within(now).queryByRole('button', { name: 'Start' })).toBeNull();
+    expect(within(now).getByText('Now, 1:50pm to 3pm')).toBeVisible();
+    expect(within(question).getByRole('button', { name: 'Yes, started' })).toHaveClass('pri');
+    expect(within(question).getAllByRole('button').filter((b) => b.classList.contains('pri'))).toHaveLength(1);
+    // A prompt, not a question that backs out: no Cancel. Arriving by itself, it's said once and leaves focus be.
+    expect(within(question).queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(await within(question).findByRole('status')).toHaveTextContent('Have you started Write the report?');
+    expect(question).not.toContainElement(document.activeElement as HTMLElement);
+    await userEvent.click(within(question).getByRole('button', { name: 'Yes, started' }));
+    await waitFor(() => expect(within(now).queryByRole('group', { name: 'Have you started?' })).toBeNull());
+    expect((await getRecord(t.db, 'time_block', 'b1'))?.started_at).toBe(NOW);
+    // The answer went with the question, so focus goes to the page's Title.
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toHaveFocus());
+  });
+
+  it("replacing the Now card's Start while it has focus, moves focus to its heading", async () => {
+    const t = await open(async (w) => {
+      await task(w, 't1', 'Write the report');
+      await block(w, 'b1', 't1', '13:58', '15:00');
+    });
+    const now = await screen.findByRole('region', { name: 'Current block' });
+    within(now).getByRole('button', { name: 'Start' }).focus();
+    t.clock.set(at('14:04'));
+    await act(() => t.write((w) => w.create('task', { kind: 'inbox', title: 'Rake the leaves' })));
+    const question = await asked();
+    await waitFor(() => expect(within(question).getByRole('heading', { name: 'Have you started?' })).toHaveFocus());
+  });
+
+  it('asks in the corner card on another page, while Today stays behind it', async () => {
+    await renderApp({
+      now: NOW,
+      zone: ZONE,
+      seed: async (w) => {
+        await planned(w);
+        await late(w);
+      },
+    });
+    await asked();
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Week' }));
     const prompt = await dialog('Have you started?');
+    expect(prompt).toHaveTextContent('Now, 1:50pm to 3pm');
     expect(prompt).toHaveTextContent('Have you started Write the report?');
-    // Its name opens the task's popup, as it does anywhere.
-    expect(within(prompt).getByRole('button', { name: 'Write the report' })).toHaveClass('taskname');
-    await userEvent.click(within(prompt).getByRole('button', { name: 'Yes, started' }));
+  });
+
+  it('asked for, from its notification, takes focus on the Now card, and on phone opens in a sheet of its own', async () => {
+    await open(late);
+    await asked();
+    act(() => requestPrompt('b1'));
+    const now = screen.getByRole('region', { name: 'Current block' });
+    await waitFor(() => expect(within(now).getByRole('heading', { name: 'Have you started?' })).toHaveFocus());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    act(() => requestPrompt(null));
+    cleanup();
+
+    const t = await open(late, { layout: 'phone' });
+    act(() => requestPrompt('b1'));
+    const sheet = await dialog('Have you started?');
+    expect(screen.queryAllByRole('group', { name: 'Have you started?' })).toEqual([]);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Yes, started' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect((await getRecord(t.db, 'time_block', 'b1'))?.started_at).toBe(NOW);
   });
 
   it('Ask again in 10 minutes waits, and Skip takes it off the calendar into To schedule, with Undo', async () => {
     const t = await open(late);
-    await userEvent.click(within(await dialog('Have you started?')).getByRole('button', { name: 'Ask again in 10 minutes' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(within(await asked()).getByRole('button', { name: 'Ask again in 10 minutes' }));
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Have you started?' })).toBeNull());
     t.clock.set(at('14:10'));
     await act(() => t.write((w) => w.create('task', { kind: 'inbox', title: 'Rake the leaves' })));
-    await userEvent.click(within(await dialog('Have you started?')).getByRole('button', { name: 'Skip, choose a new time later' }));
+    await userEvent.click(within(await asked()).getByRole('button', { name: 'Skip, choose a new time later' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBe(true));
     // Not answered, so it isn't crossed off or sent to Needs a new time: it waits in To schedule.
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toBeUndefined();
@@ -340,6 +403,7 @@ describe('the start check-in', () => {
     });
     await screen.findByRole('region', { name: 'Current block' });
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Have you started?' })).toBeNull();
   });
 });
 

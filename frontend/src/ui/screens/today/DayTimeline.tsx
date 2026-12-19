@@ -51,6 +51,10 @@ import type { Offered } from './PlanToday';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { ZoomButtons } from '../../components/CalendarZoom';
+import { Popover } from '../../components/Popover';
+import { CalendarKey } from '../../components/ds/Parts';
+import { freeOrBusy } from '../../../core/dayWords';
+import type { StartAsk } from './usePrompts';
 import { rangesOn } from '../../../core/dayList';
 import { RangeRail } from '../../components/day/RangeRail';
 import { useDayTick } from '../../components/day/useDayTick';
@@ -67,6 +71,10 @@ export const PHONE_ZOOM = 72;
 const HOUR_PX = 30;
 /** An hour's height at each of the zoom buttons' steps: 30, 48, 72 and 96px. */
 export const ZOOM = LEVELS.map((z) => hourHeight(HOUR_PX, z));
+/** Desktop opens at 48px an hour, a label every hour and a half-hour block a target's height, until a zoom is chosen. */
+const OPEN_ZOOM = ZOOM[1]!;
+/** No block on desktop is drawn shorter than a target, 24px, with its 1px gap below; those that then meet sit side by side. */
+const BLOCK_MIN_PX = 24;
 /**
  * What the phone's Today hands its day: the header's view and zoom, the block raised out of its lane and how a tap
  * changes it, where today opens, and Start something.
@@ -98,6 +106,8 @@ export interface PhoneDay {
   length?(id: string): ReactNode;
   /** Pinching the day (usePinchZoom), in place of the steps between the zoom buttons' sizes. */
   pinch?: Pick<HTMLAttributes<HTMLDivElement>, 'onTouchStart' | 'onTouchMove' | 'onTouchEnd' | 'onTouchCancel'>;
+  /** "Have you started?", asked on the block it's due on. */
+  ask?: StartAsk | null;
 }
 
 /** Where a block's menu opens: on phone, this far below the block held; from the keys, this far in from its left. */
@@ -141,7 +151,10 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const phone = layout === 'phone';
   const pd = phone ? props.phoneDay : undefined;
   const [stickyView, setView] = useStickyState<'calendar' | 'list'>('today.view', 'calendar');
-  const [localPh, setLocalPh] = useState(ZOOM[0]!);
+  // Kept on this device, so Today opens at the zoom last chosen. Its own key: the phone's pinch keeps 'today.zoom' as a
+  // share of its own hour.
+  const [localPh, setLocalPh] = useStickyState('today.desktopZoom', OPEN_ZOOM);
+  const [keyOpen, setKeyOpen] = useState(false);
   const view = pd?.view ?? stickyView;
   const ph = pd?.ph ?? localPh;
   const setPh = pd?.setPh ?? setLocalPh;
@@ -248,7 +261,21 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     };
   });
   // Blocks at the same time sit side by side, laid out where they're saved, so one being dragged keeps its column.
-  const lanes = overlapGroups(blockItems.map((i) => ({ id: i.id, title: i.title, kind: i.kind!, start: minutesOf(i.block!.start, 0), end: minutesOf(i.block!.end, 1440) })));
+  // On desktop a block is laid out as far as it's drawn, at least a target tall, so short ones that would then meet go
+  // side by side.
+  // Each keeps its own times after, for the words that name it and what it overlaps.
+  const drawnMin = phone ? 0 : ((BLOCK_MIN_PX + 1) * 60) / ph;
+  const lanes = overlapGroups(
+    blockItems.map((i) => {
+      const start = minutesOf(i.block!.start, 0);
+      const end = minutesOf(i.block!.end, 1440);
+      return { id: i.id, title: i.title, kind: i.kind!, start, end: Math.max(end, start + drawnMin), own: end };
+    }),
+  ).map((group) => {
+    const items = group.items.map((c) => ({ ...c, item: { ...c.item, end: c.item.own } }));
+    for (const c of items) c.with = items.filter((o) => o !== c && o.item.start < c.item.end && c.item.start < o.item.end).map((o) => o.item);
+    return { ...group, items };
+  });
   const laneOf = new Map(lanes.flatMap((group) => group.items.map((c) => [c.item.id, { col: c.col, with: c.with, group }] as const)));
   // By start, an event before a block, and blocks at the same time by column: the order they're read in.
   const items: Item[] = [
@@ -572,6 +599,14 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     wasInLane.current = raisedInLane;
   }, [shownRaised, raisedInLane]);
 
+  // What the time from now holds, said on the now line with nothing under way: busy until an event on now ends, else
+  // free until the next block or event. On phone its words sit under the line where no block or event is drawn there,
+  // else in the slot at the line's end; desktop's Now card shows them, so there only the line's name says them.
+  const nowSaid = isToday && !cur && (nextUp || events.length) ? freeOrBusy(events, nextUp && localDate(nextUp.start, zone) === data.date ? nextUp.start : null, clock.now(), zone) : null;
+  const nowWords = nowSaid && (nowSaid.busy || nowSaid.until !== null) ? nowSaid.shown : undefined;
+  // The free time from now, drawn as its own row, says them already, so then only the line's name does.
+  const covered = items.some((i) => i.from <= nowMin + 30 && i.to > nowMin);
+  const nowPlace = !nowWords || !pd || gaps.some((g) => g.now) ? undefined : covered ? ('slot' as const) : ('below' as const);
   const calendar = (
     <div
       className="daywrap"
@@ -612,12 +647,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         ))}
         {/* Before the blocks, so it passes behind them and never strikes through the one under way. Only its dot is
             drawn in front. */}
-        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} minutes={nowMin} />}
-        {nextTagged && nextUp && nowMin >= from && nowMin <= to && (
-          <span className="nowfree" style={{ top: y(nowMin) }}>
-            {`Free until ${formatTime(nextUp.start, zone)}`}
-          </span>
-        )}
+        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} minutes={nowMin} words={nowWords} place={nowPlace} />}
         {gaps.map((g) =>
           g.now ? (
             <div key={g.start} className="tdgap now blk k-info" style={{ top: y(g.start), height: y(g.end) - y(g.start) - 1 }}>
@@ -667,8 +697,10 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         ))}
         {items.map((i) => {
           const top = i.from;
-          const height = Math.max(13, y(i.to) - y(top) - 1);
-          const compact = height < 24 ? ' compact' : '';
+          const own = y(i.to) - y(top) - 1;
+          const height = Math.max(phone ? 13 : BLOCK_MIN_PX, own);
+          // Read from its own times, not the floor: one line, and too short for an edge to drag.
+          const compact = own < 24 ? ' compact' : '';
           const apart = overlaps(i);
           const lane = laneOf.get(i.id);
           const shape = lane && shapes.get(lane.group);
@@ -714,7 +746,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const drawn = (
             <Tag
               key={i.id}
-              className={`cev ${cls}${compact}${phone ? (resize ? ' tlhold' : '') : move ? ' evdrag' : ''}${lifted ? ' lifted' : ''}${railed(i) ? ' railclear' : ''}`}
+              className={`cev ${cls}${compact}${phone ? (resize ? ' tlhold' : '') : move ? ' evdrag' : ''}${lifted ? ' lifted' : ''}${railed(i) ? ' railclear' : ''}${pd && view === 'calendar' && pd.selected === i.id ? ' underraised' : ''}`}
               {...(slider
                 ? {
                     role: 'slider',
@@ -764,6 +796,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const lanes = inLane(i);
           const raised = pd && view === 'calendar' && pd.selected === i.id && (
             <Raised
+              ask={pd.ask}
               inLane={lanes}
               short={lanes && height < MINI_PX}
               onSelect={() => pd.select(i.id)}
@@ -1017,9 +1050,22 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         <div className="between tlhead">
           <h3>Timeline</h3>
           <div className="row">
-            {/* Beside Calendar and List, out of the calendar, so they never cover a block. */}
-            {view === 'calendar' && <ZoomButtons zoom={ph / HOUR_PX} onZoom={(z) => setPh(hourHeight(HOUR_PX, z))} />}
             <Segmented label="Timeline view" options={[['calendar', 'Calendar'], ['list', 'List']]} value={view} onChange={setView} />
+            {/* The zoom pair and Key together at the head's trailing end, apart from the view's track and out of the
+                calendar, so they never cover a block. */}
+            {view === 'calendar' && (
+              <span className="tlzoom editrow">
+                <ZoomButtons zoom={ph / HOUR_PX} onZoom={(z) => setPh(hourHeight(HOUR_PX, z))} />
+                <Button variant="quiet" size="compact" type="button" aria-haspopup="dialog" aria-expanded={keyOpen} onClick={() => setKeyOpen(!keyOpen)}>
+                  Key
+                </Button>
+                {keyOpen && (
+                  <Popover label="Key" onClose={() => setKeyOpen(false)}>
+                    <CalendarKey />
+                  </Popover>
+                )}
+              </span>
+            )}
           </div>
         </div>
       )}

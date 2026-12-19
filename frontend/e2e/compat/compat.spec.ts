@@ -697,7 +697,7 @@ test.describe('one device', () => {
     let page = await launch(context, 'new', errors);
     await openSeeded(page, week);
     const now = () => page.getByRole('region', { name: 'Current block' });
-    await now().getByRole('button', { name: /^Pause, / }).click();
+    await now().getByRole('button', { name: 'Pause', exact: true }).click();
     await expect(now().getByText('Ends at 11:30am unless you resume.')).toBeVisible();
 
     // It fails its trial. The bundle before knows nothing of pauses, so the block reads as still running, and it
@@ -711,7 +711,7 @@ test.describe('one device', () => {
 
     // Updated again, the block is still paused, and ends where the old bundle put it.
     page = await relaunch(page, 'new', errors);
-    await expect(now().getByRole('button', { name: /^Resume, / })).toBeVisible();
+    await expect(now().getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
     await expect(now().getByText('Ends at 11:45am unless you resume.')).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -1055,7 +1055,7 @@ test('an old and a new device of one user: a block the new one paused runs on in
   };
 
   await today(newDevice);
-  await now(newDevice).getByRole('button', { name: /^Pause, / }).click();
+  await now(newDevice).getByRole('button', { name: 'Pause', exact: true }).click();
   const ends = now(newDevice).getByText(/^Ends at .* unless you resume\.$/);
   await expect(ends).toBeVisible();
   const endedAt = await ends.textContent();
@@ -1078,7 +1078,7 @@ test('an old and a new device of one user: a block the new one paused runs on in
 
   // The new device still has it paused, ending where the old one put it.
   await today(newDevice);
-  await expect(now(newDevice).getByRole('button', { name: /^Resume, / })).toBeVisible();
+  await expect(now(newDevice).getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
   await expect(ends).not.toHaveText(endedAt!);
 
   // Nothing stays live for a deployment's test user.

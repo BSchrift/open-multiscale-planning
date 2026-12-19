@@ -23,7 +23,7 @@ describe("a calendar's zoom", () => {
     expect(hourLabelStep(128)).toBe(1);
   });
 
-  it('steps in and out a step at a time with named buttons, each stopping at its end, from wherever a pinch left it', async () => {
+  it('steps in and out a step at a time with named chrome icon buttons, each stopping at its end, from wherever a pinch left it', async () => {
     let seen = 0;
     function Zoomed(props: { from: number }) {
       const [zoom, setZoom] = useState(props.from);
@@ -36,17 +36,20 @@ describe("a calendar's zoom", () => {
     expect(group).toContainElement(zoomOut);
     expect(zoomOut).toHaveAttribute('title', 'Zoom out');
     expect(zoomIn).toHaveAttribute('title', 'Zoom in');
-    expect(zoomOut).toBeDisabled();
+    // Page chrome: no outline or box of its own; at an end it says so and stays in the Tab order.
+    expect(zoomOut).toHaveClass('chrome');
+    expect(zoomIn).toHaveClass('chrome');
+    expect(zoomOut).toHaveAttribute('aria-disabled', 'true');
     for (const step of [1.6, 2.4, 3.2]) {
       await userEvent.click(zoomIn);
       expect(seen).toBe(step);
     }
-    expect(zoomIn).toBeDisabled();
+    expect(zoomIn).toHaveAttribute('aria-disabled', 'true');
     for (const step of [2.4, 1.6, 1]) {
       await userEvent.click(zoomOut);
       expect(seen).toBe(step);
     }
-    expect(zoomOut).toBeDisabled();
+    expect(zoomOut).toHaveAttribute('aria-disabled', 'true');
     cleanup();
     // Between steps, as a pinch leaves it, each button goes to the next step its way.
     render(<Zoomed from={2} />);

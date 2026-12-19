@@ -46,33 +46,33 @@
 /* A one off's dates open on a line of their own, under Find a time and Change date. */
 [data-layout] .oorow > .oodate { flex-basis: 100%; }
 
-/* The time-spent ring sits in the Now card's top corner, clear of the title, and is Pause and Resume. Its 64px is the
-   tap target, past 44pt. Paused, it and the countdown turn grey, and the sign inside turns to a blue triangle. */
+/* The ring of time worked sits in the Now card's top corner, clear of the title: one continuous arc with round ends on
+   the --wash track, its fill in --accent-text at 3:1 or more against track and card. It's a meter, not a control; Pause
+   is the named button. On desktop a mouse can also press the pause or play sign drawn over it (fine pointers only).
+   Paused, it and the countdown turn grey. */
 [data-layout] .now.timed { position: relative; }
 [data-layout] .now.timed > :first-child, [data-layout] .now.timed > h2 { padding-right: calc(var(--space-16) + var(--space-2)); }
-[data-layout] .spentring { position: absolute; top: 15px; right: 15px; width: 64px; height: 64px; padding: 0; border: 0; border-radius: var(--radius-circle); background: transparent; color: var(--ink); cursor: pointer; }
+[data-layout] .spentring { position: absolute; top: 15px; right: 15px; width: 64px; height: 64px; color: var(--ink); }
 [data-layout='desktop'] .spentring { top: 19px; right: 19px; }
-[data-layout] .spentring > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-[data-layout] .spentring circle, [data-layout] .nowkey circle { fill: none; stroke-width: 7; }
-[data-layout] .nowkey circle { stroke-width: 3; }
-[data-layout] .now .rtrack, [data-layout] .raised .rtrack { stroke: var(--wash); }
-[data-layout] .now .rfill, [data-layout] .raised .rfill { stroke: var(--accent-text); transition: stroke-dasharray var(--dur-slow) var(--ease), stroke var(--dur-slow); }
+[data-layout] .ringmeter { position: absolute; inset: 0; }
+[data-layout] .ringmeter > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+[data-layout] .spentring circle { fill: none; stroke-width: 7; }
+[data-layout] .now .rtrack, [data-layout] .raised .rtrack, [data-layout] .miniring .rtrack { stroke: var(--wash); }
+[data-layout] .now .rfill, [data-layout] .raised .rfill, [data-layout] .miniring .rfill { stroke: var(--accent-text); stroke-linecap: round; transition: stroke-dasharray var(--dur-slow) var(--ease), stroke var(--dur-slow); }
 [data-layout] .spentring.paused .rfill { stroke: var(--ink-3); }
 [data-layout] .spentring.paused .rmid { color: var(--ink-3); }
-[data-layout] .rmid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); font-size: var(--fs-meta); font-weight: var(--fw-strong); line-height: 1; }
-[data-layout] .now .sign, [data-layout] .raised .sign { flex: none; width: 10px; height: 10px; }
-[data-layout] .now .sign .bars, [data-layout] .raised .sign .bars { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
-[data-layout] .now .sign .play, [data-layout] .raised .sign .play { fill: var(--accent-text); }
+[data-layout] .rmid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: var(--fs-meta); font-weight: var(--fw-strong); line-height: 1; }
+[data-layout] .ringsign { display: none; }
+@media (pointer: fine) {
+  [data-layout='desktop'] .rmid.signed { padding-bottom: var(--space-4); }
+  [data-layout='desktop'] .ringsign { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 var(--space-3); border: 0; border-radius: var(--radius-circle); background: transparent; color: var(--ink-2); cursor: pointer; }
+  [data-layout='desktop'] .ringsign:hover { color: var(--ink); }
+  [data-layout='desktop'] .ringsign svg { width: var(--icon-md); height: var(--icon-md); }
+}
 [data-layout] .nowlabel { display: flex; align-items: center; gap: var(--space-1); }
-/* The ⓘ keeps the label's line height: its target overhangs it rather than pushing the countdown down. */
-[data-layout] .nowinfo { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-1)); padding: 0; border: 0; border-radius: var(--radius-circle); background: transparent; color: var(--accent-text); }
-[data-layout='phone'] .nowinfo { width: 44px; height: 44px; margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-3)); }
-[data-layout] .nowinfo svg {width: var(--icon-md);height: var(--icon-md)}
-[data-layout] .nowkey { display: grid; gap: var(--space-2); margin: var(--space-2) 0; padding: var(--space-3) var(--space-4); border: 1.5px solid var(--hairline); border-radius: var(--radius-control); background: var(--card); font-size: var(--fs-label); }
-[data-layout] .nowkeyrow { display: flex; align-items: center; gap: var(--space-2); }
-[data-layout] .nowkey svg, [data-layout] .nowkey .sign { flex: none; width: 16px; height: 16px; }
-[data-layout] .nowkey .sign { box-sizing: border-box; padding: var(--space-1); }
-[data-layout] .nowkey svg:first-child:not(.sign) { transform: rotate(-90deg); }
+/* "Have you started?" in place of a card's buttons. */
+[data-layout] .startq h3 { font-size: var(--fs-body); line-height: var(--lh-body); }
+
 
 /* The first two lines of the block's description, without their marks. */
 [data-layout] .nownotes {
@@ -179,7 +179,14 @@
 [data-layout='phone'] .tdbig .sfslimbg { display: none; }
 /* With nothing under way, the next block says Next, and the now line says the time free till then. */
 [data-layout='phone'] .nexttag { margin-right: var(--space-1); font-weight: var(--fw-strong); }
-[data-layout='phone'] .nowfree { position: absolute; left: var(--space-2); margin-top: var(--space-1); color: var(--ink-3); font-size: var(--fs-caption); line-height: var(--lh-caption); pointer-events: none; }
+/* Free or busy from now, inside the now line's image: under the line where nothing is drawn there, else in the slot at
+   its end, on the card, so it's never printed over a block or event. */
+[data-layout='phone'] .nowfree { position: absolute; color: var(--ink-2); font-size: var(--fs-caption); line-height: var(--lh-caption); white-space: nowrap; pointer-events: none; }
+[data-layout='phone'] .nowfree.below { top: var(--space-1); left: calc(6px + var(--space-2)); }
+[data-layout='phone'] .nowfree.slot { right: 0; bottom: 2px; z-index: calc(var(--z-raised) + 1); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--card); box-shadow: 0 0 0 1px var(--hairline); }
+/* The block under its raised card isn't seen, so the card reads as the one block; it stays in place for screen readers,
+   which hear its name before the card's buttons. */
+[data-layout='phone'] .cev.underraised { opacity: 0; }
 /* Free time on a day with nothing left to do: information only, dashed. The stretch you're in offers Start something. */
 [data-layout='phone'] .tdgap { position: absolute; left: 4px; right: 4px; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius-block); font: inherit; font-size: var(--fs-caption); line-height: var(--lh-caption); text-align: left; }
 [data-layout='phone'] .tdgap svg { flex: none; color: var(--ink-3); }
@@ -243,8 +250,13 @@
 [data-layout='phone'] .pane:has(.sffold) { scroll-padding-top: 100px; }
 [data-layout='phone'] .pane:has(.tdphone) {
   scroll-padding-top: calc(var(--pane-start) + var(--fold-band, 56px) + var(--space-2));
+  /* The floating +, 60px over the tab bar with 12px between, and a gap: what the day brings into view, and its end,
+     stop clear of it, so no handle or button is left under it. The page's padding already reaches past it. */
+  scroll-padding-bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 12px + 60px + var(--space-4));
   overflow-anchor: none;
 }
+/* Start something follows the free time's words, away from the corner the + floats over. */
+[data-layout='phone'] .tdgap.now { justify-content: flex-start; gap: var(--space-3); }
 
 /* The day's list under the strip's day row (DayListBand.tsx), stuck there while the two fit in a third of the screen,
    which sets --day-list on the page to its height for what's placed under it. What the day brings into view stops clear
@@ -271,17 +283,23 @@
   padding: 0 var(--space-3) var(--space-1);
   box-shadow: var(--shadow-1);
 }
+/* "3 more" sits at the end of the heading's line. A count too long for the line beside it is cut short, since the
+   heading's name says it whole. */
 .dlhead {
-  position: relative;
-}
-.dlh {
-  margin: 0;
-}
-.dlfold {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  width: 100%;
+}
+.dlh {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.dlfold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
   min-height: var(--tap);
   padding: 0;
   border: 0;
@@ -292,26 +310,27 @@
   cursor: pointer;
 }
 .dlfold .dlt {
+  flex: none;
   font-size: var(--fs-heading);
   line-height: var(--lh-heading);
   font-weight: var(--fw-strong);
 }
 .dlfold .dlcount {
+  min-width: 0;
+  overflow: hidden;
   color: var(--ink-3);
   font-size: var(--fs-meta);
   line-height: var(--lh-meta);
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
+/* FoldHeader's look: the label, its count as Meta, the chevron straight after. */
 .dlfold .ico {
-  margin-left: auto;
+  flex: none;
   color: var(--ink-3);
 }
-/* "3 more" sits at the end of the heading's line, before the fold's chevron. */
 .dlhead .dlmore {
-  position: absolute;
-  top: 50%;
-  right: calc(var(--icon-md) + var(--space-2));
-  transform: translateY(-50%);
+  flex: none;
 }
 .dlband .dldone {
   align-self: flex-start;
@@ -345,9 +364,8 @@
 .dlbig .dlfold {
   flex-wrap: wrap;
 }
-.dlbig .dlhead .dlmore {
-  position: static;
-  transform: none;
+.dlbig .dlhead {
+  display: block;
 }
 
 /* Desktop: the day's list as a column beside the Now card and the timeline, from the Now card's top, held in view as the
@@ -455,3 +473,27 @@
 [data-layout='desktop'] .ptday .dragblock:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 [data-layout='desktop'] .ptday .rz { position: absolute; right: 0; bottom: -6px; display: flex; align-items: center; justify-content: center; width: 32px; height: 12px; cursor: ns-resize; }
 [data-layout='desktop'] .ptday .rz i { display: block; width: 24px; height: 6px; border-radius: var(--radius-block); background: currentColor; border: 1px solid var(--card); }
+
+/* Desktop's zoom pair and Key, together at the timeline head's trailing end. */
+[data-layout='desktop'] .tlzoom { position: relative; display: flex; align-items: center; gap: var(--space-1); }
+
+/* A narrow window, such as half a screen or 200% zoom: the main column keeps 400px, and below about 1100px For today
+   stacks under the Now card. Under 640px the phone layout takes over. */
+[data-layout='desktop'] .wrap.today.dlgrid { grid-template-columns: minmax(400px, 760px) minmax(280px, 1fr); }
+@media (max-width: 1100px) {
+  [data-layout='desktop'] .wrap.today.dlgrid,
+  [data-layout='desktop'] .wrap.today.dlgrid:has(> .ptpanel) { grid-template-columns: minmax(0, 1fr); }
+  [data-layout='desktop'] .wrap.today.dlgrid > .dlcol,
+  [data-layout='desktop'] .wrap.today.dlgrid > .ptpanel { grid-column: 1; grid-row: auto; position: static; }
+}
+
+/* The raised card at the accessibility text sizes: its meta line wraps rather than cutting a time, the name takes two
+   lines before it cuts, the buttons stack full width with the primary first, and the badges grow with the words. */
+:root[data-text='large'] [data-layout='phone'] .rcmeta { flex-wrap: wrap; white-space: normal; }
+:root[data-text='large'] [data-layout='phone'] .rctitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+:root[data-text='large'] [data-layout='phone'] .rcnow { flex-wrap: wrap; }
+:root[data-text='large'] [data-layout='phone'] :is(.rcacts, .rcans) { display: flex; flex-direction: column; align-items: stretch; }
+:root[data-text='large'] [data-layout='phone'] :is(.rcacts, .rcans) > * { width: 100%; }
+:root[data-text='large'] [data-layout='phone'] .raised :is(.ansbadge, .blknow) svg { width: 1em; height: 1em; }
+:root[data-text='large'] [data-layout='phone'] .raised .spentring { width: calc(2 * var(--tap)); height: calc(2 * var(--tap)); }
+:root[data-text='large'] [data-layout='phone'] .raised .rmid { font-size: var(--fs-caption); }

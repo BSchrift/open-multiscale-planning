@@ -254,10 +254,7 @@
 :where([data-layout='desktop']) .num{font-size:var(--fs-title);font-weight:var(--fw-strong);line-height:1.1}
 :where([data-layout='desktop']) .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:var(--space-4)}
 :where([data-layout='desktop']) .daywrap{padding:var(--space-2) 0 var(--space-2) calc(var(--space-12) + var(--space-2))}
-:where([data-layout='desktop']) .zoomgroup{display:flex;gap:var(--space-1);padding:var(--space-1);border:1px solid var(--line);border-radius:var(--radius-control);background:var(--card)}
-:where([data-layout='desktop']) .zoombtn{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;border-radius:var(--radius-block);background:transparent}
-:where([data-layout='desktop']) .zoombtn:hover{background:var(--wash)}
-:where([data-layout='desktop']) .zoombtn svg{width:var(--icon-md);height:var(--icon-md)}
+:where([data-layout='desktop']) .zoomgroup{display:flex;gap:var(--space-1)}
 :where([data-layout='desktop']) .weeknav{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
 :where([data-layout='desktop']) .trend{min-width:560px}
 :where([data-layout='desktop']) .trow{display:grid;grid-template-columns:130px repeat(8,minmax(0,1fr)) 136px;gap:0 var(--space-1);align-items:end;padding:var(--space-2) 0;border-top:1px solid var(--hairline);font-size:var(--fs-label)}

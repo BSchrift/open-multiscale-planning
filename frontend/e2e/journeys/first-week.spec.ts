@@ -1,6 +1,6 @@
 import { expect, test } from '../platform';
 import { planCard, startPlanningOnToday } from '../seed';
-import { askOnBlock, showNow, waitingSheet } from '../today';
+import { askOnBlock, showNow, startCheck, waitingSheet } from '../today';
 import { addMilestones, addProject, addTasks, chicago, firstRun, jumpTo, openProject, pane, processTo, slide, start, tab, TZ } from './journey';
 
 // From an empty first run to a planned week, then the day itself: check-in, end-of-block answers, and rescheduling.
@@ -111,10 +111,19 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   /** A block that ended asks how it went: in its prompt, and on phone on the block itself, once a tap selects it. */
   const endOf = async (title: string) => (phone ? askOnBlock(page, new RegExp(`^${title}, `)) : page.getByRole('dialog', { name: 'Block ended' }));
 
+  /**
+   * The start check-in, asked on the block's own card in place of its buttons. On phone, Today tapped again hands the
+   * selection to the block under way, from one answered before.
+   */
+  const asks = async (title: string) => {
+    if (phone) await tab(page, phone, 'Today');
+    await expect(now).toContainText(title);
+    return startCheck(page, phone);
+  };
+
   // A few minutes in, the start check-in asks; Yes starts the countdown.
   await jumpTo(page, chicago('2026-11-02', '17:06'));
-  const check = page.getByRole('dialog', { name: 'Have you started?' });
-  await expect(check.getByText('Have you started Sketch the chapter list?')).toBeVisible();
+  let check = await asks('Sketch the chapter list');
   await check.getByRole('button', { name: 'Yes, started' }).click();
   await expect(check).toHaveCount(0);
   await counting();
@@ -128,13 +137,12 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   await expect(page.getByRole('dialog', { name: 'Block ended' })).toHaveCount(0);
   // The next block's check-in can wait ten minutes, and then asks again.
   await jumpTo(page, chicago('2026-11-02', '18:06'));
-  await expect(check.getByText('Have you started Write the opening scene?')).toBeVisible();
+  check = await asks('Write the opening scene');
   await check.getByRole('button', { name: 'Ask again in 10 minutes' }).click();
   await expect(check).toHaveCount(0);
   await jumpTo(page, chicago('2026-11-02', '18:17'));
+  check = await asks('Write the opening scene');
   await check.getByRole('button', { name: 'Yes, started' }).click();
-  // On phone the block answered before stays selected; Today tapped again hands the selection back to the one under way.
-  if (phone) await tab(page, phone, 'Today');
   await (phone ? expect(now).toContainText('Write the opening scene') : expect(now.getByRole('heading', { name: 'Write the opening scene' })).toBeVisible());
   // Saved before the clock moves on, or the block would have started at the later time.
   await counting();

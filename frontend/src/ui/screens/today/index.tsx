@@ -1,9 +1,11 @@
 // Today: the card to plan while the week isn't planned, the block in progress or next, what needs attention, one offs
-// due today and the day's timeline, then a line into Done. Phone has its own Today, the day's calendar first
+// due today and the day's timeline, then a line into Done. With nothing left on a planned day, the line into Done takes
+// the Now card's place, as on phone. Phone has its own Today, the day's calendar first
 // (Phone.tsx), with the same card above the day.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import { currentBlock, nextBlock } from '../../../core/blocks';
 import { formatDayLong, instantMs, thisWeek } from '../../../core/dates';
 import { perf } from '../../../core/perf';
 import { useDrawn, useDrawnMark } from '../../app/drawn';
@@ -89,7 +91,7 @@ function Head(props: { date: string; title: string; action?: ReactNode }) {
   const head = (
     <div>
       <div className={layout === 'phone' ? 'small quiet' : 'date'}>{formatDayLong(props.date)}</div>
-      <h1>{props.title}</h1>
+      <h1 tabIndex={-1}>{props.title}</h1>
     </div>
   );
   return props.action ? (
@@ -108,7 +110,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   const { clock, layout, sync } = useApp();
   const land = useFocusLanding();
   useDrawnMark('today', true, data);
-  const { prompt, missed } = usePrompts(data, props.putAway, { quiet: props.toSchedule });
+  const { prompt, missed, start } = usePrompts(data, props.putAway, { quiet: props.toSchedule });
   const { call } = useCalendarCall();
   const [panel, setPanel] = useState<'shift' | 'plan' | null>(null);
   // The times Plan today offers, which the day draws dashed beside it.
@@ -150,6 +152,24 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   const stretchShown = !shown && !!stretch && stretchRow(stretch, clock);
   // An unplanned day with nothing on it but planning that's over offers Next up, as an empty day does.
   const work = data.blocks.some((b) => b.task_kind !== 'planning' || (!b.ended_at && instantMs(b.end) > clock.now()));
+  // The evening of a planned day: nothing left on it, so the line into Done takes the Now card's place.
+  const evening = !unplanned && !currentBlock(data.blocks, clock) && !nextBlock(data.blocks, clock) && data.blocks.some((b) => b.task_kind !== 'planning');
+  // The Now card gone with the day's last block, focus goes to the line that took its place, not the page: from the
+  // card's own buttons, or from the page's Title, where End now's question left it. Only once the line has loaded, and
+  // never when Today opens in the evening.
+  const nowCard = useRef<HTMLDivElement>(null);
+  const [doneLine, setDoneLine] = useState<HTMLButtonElement | null>(null);
+  const nowHadFocus = useRef(false);
+  const cardWasShown = useRef(false);
+  useLayoutEffect(() => {
+    if (!evening) cardWasShown.current = true;
+    if (!evening || !doneLine || !cardWasShown.current) return;
+    const active = document.activeElement;
+    const lost = !active || active === document.body || (active.tagName === 'H1' && !!doneLine.closest('.today')?.contains(active));
+    if (lost || nowHadFocus.current) doneLine.focus();
+    nowHadFocus.current = false;
+    cardWasShown.current = false;
+  }, [evening, doneLine]);
 
   // The day's tasks with no time, in a column beside the day, where Plan today goes while it's open.
   const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock);
@@ -165,18 +185,23 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   return (
     <div className={`wrap stack24 today${listRows.length || before.length || planning ? ' dlgrid' : ''}`}>
       <Head date={data.date} title="Today" action={planButton} />
-      {planning ? (
-        <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />
-      ) : (
-        <DayListColumn rows={listRows} before={before} today={data.date} />
-      )}
       {shown && <PlanCard card={shown} />}
       <Alerts alerts={alerts} />
       {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
       {unplanned && !work ? (
         <NextUp data={data} />
+      ) : evening ? (
+        <DoneLine ref={setDoneLine} />
       ) : (
-        <NowCard blocks={data.blocks} layout={layout} />
+        <div ref={nowCard} className="nowslot" onFocus={() => (nowHadFocus.current = true)} onBlur={(e) => (nowHadFocus.current = !!e.relatedTarget && !!nowCard.current?.contains(e.relatedTarget as Node))}>
+          <NowCard blocks={data.blocks} events={data.events} layout={layout} ask={start} />
+        </div>
+      )}
+      {/* After the Now card, where it stacks under it on a narrow window; on a wide one it's the column beside. */}
+      {planning ? (
+        <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />
+      ) : (
+        <DayListColumn rows={listRows} before={before} today={data.date} />
       )}
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
       <ToSchedule date={data.date} onPlan={planToday} missed={missed} landing={props.toSchedule} />
@@ -186,8 +211,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       ) : (
         (work || !unplanned) && <DayTimeline data={data} events={data.events} offered={planning ? offered : undefined} />
       )}
-      <DoneLine />
-      {data.connected && <p className="small quiet">Blocks mirror to the Time blocks calendar in Google, one-way. Edit them here.</p>}
+      {!evening && <DoneLine />}
       {prompt}
     </div>
   );

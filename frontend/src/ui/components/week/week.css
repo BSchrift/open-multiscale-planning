@@ -251,53 +251,8 @@
 
 [data-layout='phone'] .sfslim .ico {
   flex: none;
-  color: var(--ink-3);
-}
-
-[data-layout='phone'] .sfdots {
-  display: flex;
-  gap: var(--space-2);
   margin-left: auto;
-}
-
-[data-layout='phone'] .sfdots[data-from='next'] {
-  animation: sf-dots-next var(--dur-slow) var(--ease);
-}
-
-[data-layout='phone'] .sfdots[data-from='previous'] {
-  animation: sf-dots-previous var(--dur-slow) var(--ease);
-}
-
-@keyframes sf-dots-next {
-  from {
-    transform: translateX(50%);
-    opacity: 0;
-  }
-}
-
-@keyframes sf-dots-previous {
-  from {
-    transform: translateX(-50%);
-    opacity: 0;
-  }
-}
-
-[data-layout='phone'] .sfdot {
-  display: block;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-circle);
-  background: var(--ink-2);
-  will-change: transform;
-}
-
-[data-layout='phone'] .sfdot.past {
-  background: var(--ink-3);
-}
-
-[data-layout='phone'] .sfdot.on {
-  background: var(--accent);
-  box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--accent);
+  color: var(--ink-3);
 }
 
 /* Opened from the slim bar over the day: the days' card gets its bottom edge and lifts. */
@@ -350,7 +305,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-layout='phone'] .sfdot,
   [data-layout='phone'] .sfslim,
   [data-layout='phone'] .sfdays {
     will-change: auto;

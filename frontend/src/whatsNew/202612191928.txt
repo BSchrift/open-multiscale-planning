@@ -1,0 +1,1 @@
+Today's calendar opens taller and keeps the zoom you chose, with its key beside the zoom.

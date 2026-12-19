@@ -148,7 +148,7 @@ describe("Today's day as a list, on phone", () => {
     await userEvent.click(screen.getByRole('button', { name: /^Now, Paint the fence, 1:30pm to 3pm/ }));
     await waitFor(() => expect(document.querySelector('.tdlist .cev.raised')).not.toHaveClass('inlane'));
     expect(within(await card()).getByRole('button', { name: 'Mark done now' })).toBeVisible();
-    expect(within(await card()).getByRole('button', { name: 'Stop for now' })).toBeVisible();
+    expect(within(await card()).getByRole('button', { name: 'End now' })).toBeVisible();
     // An event that has ended recedes, as a block gone by does; one to come keeps its stripes.
     expect(within(el).getByText('Lunch').closest('.tlcard')).toHaveClass('past');
     expect(within(el).getByText('Team call').closest('.tlcard')).not.toHaveClass('past');

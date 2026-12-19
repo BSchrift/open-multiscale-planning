@@ -62,37 +62,33 @@ test('the Now card: Start counts down, Mark done now frees the time, and Undo pu
   expect(errors).toEqual([]);
 });
 
-test('the time-spent ring pauses and resumes the block under way, each with a toast, and a tap soon after Resume takes it back', async ({ page }, info) => {
+test('Pause in words pauses and resumes the block under way, each with a toast, and a tap soon after Resume takes it back', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const shot = (name: string) => page.screenshot({ path: info.outputPath(`${name}-${info.project.name}.png`) });
   const errors = await open(page, [planned, report, fence, block('b1', 't1', '13:38', '14:38', { started_at: at('13:38') }), block('b2', 't2', '16:00', '17:00')]);
   await page.clock.setFixedTime(NOW);
-  // On phone, the block raised on the day carries the ring and its time left; the countdown and the ring's key are
-  // desktop's Now card's.
+  // On phone, the block raised on the day carries the ring and its time left; the countdown is desktop's Now card's.
   const now = await showNow(page, phone);
   const times = (range: string) => now.getByText(phone ? range : `Now, ${range}`);
 
-  const ring = now.getByRole('button', { name: 'Pause, 22 minutes spent, 37% of the block' });
-  await expect(ring).toBeVisible();
-  // The middle shows the percent; the name says the time spent as well.
+  // The ring is a meter of the time worked, not a control; Pause is a button in words beside Mark done now.
+  const ring = now.getByRole('meter', { name: 'Time worked' });
+  await expect(ring).toHaveAttribute('aria-valuetext', '22 minutes worked of 1 hour planned');
   await expect(ring).toHaveText('37%');
+  const pause = now.getByRole('button', { name: 'Pause', exact: true });
   await shot('ring-under-way');
   if (phone) {
     await expect(now.getByText('38 min left')).toBeVisible();
-    await expectTapTarget(ring);
+    await expectTapTarget(pause);
+    await expect(now.locator('.ringsign')).toHaveCount(0);
   } else {
     await expect(now.getByRole('timer')).toHaveText('38:00');
-    const key = now.getByRole('button', { name: 'What the ring means' });
-    await key.click();
-    await expect(now.getByRole('group', { name: 'Key' })).toContainText('Tap the ring or press Alt+P to pause the countdown');
-    await shot('ring-key');
-    await key.click();
-    await expect(now.getByRole('group', { name: 'Key' })).toHaveCount(0);
+    await expect(now.getByRole('button', { name: 'What the ring means' })).toHaveCount(0);
   }
 
-  await ring.click();
-  const resume = now.getByRole('button', { name: 'Resume, 22 minutes spent, 37% of the block' });
-  // Focus stays on the ring. WebKit doesn't focus a button on a tap, so there's none to keep on phone.
+  await pause.click();
+  const resume = now.getByRole('button', { name: 'Resume', exact: true });
+  // Focus stays on the button. WebKit doesn't focus a button on a tap, so there's none to keep on phone.
   await (phone ? expect(resume).toBeVisible() : expect(resume).toBeFocused());
   await expect(now.getByText(phone ? 'Paused, 38 min left' : 'Ends at 2:38pm unless you resume.')).toBeVisible();
   const toast = page.locator('.toast');
@@ -106,15 +102,15 @@ test('the time-spent ring pauses and resumes the block under way, each with a to
   }
   await shot('ring-paused');
 
-  // Resume moves the end on by the pause and says so, in the toast's one place: a tap on the ring straight after
-  // takes it back, and Pause's toast takes the place of Resume's.
-  await now.getByRole('button', { name: /^Resume, / }).click();
+  // Resume moves the end on by the pause and says so, in the toast's one place: a tap on Pause straight after takes it
+  // back, and Pause's toast takes the place of Resume's.
+  await resume.click();
   await expect(times('1:38pm to 2:44pm')).toBeVisible();
-  await expect(now.getByRole('button', { name: /^Pause, 22 minutes spent/ })).toBeVisible();
+  await expect(pause).toBeVisible();
   await expect(toast).toHaveCount(1);
   await expect(toast).toHaveText(/^Resumed\. It now ends at 2:44pm\.\s*Undo$/);
   await shot('ring-resumed');
-  await now.getByRole('button', { name: /^Pause, / }).click();
+  await pause.click();
   await expect(times('1:38pm to 2:38pm')).toBeVisible();
   if (!phone) await expect(now.getByText('Paused for 6 min')).toBeVisible();
   await expect(toast).toHaveCount(1);
@@ -129,19 +125,19 @@ test("on desktop, P pauses and resumes the block under way, and each toast's Und
   const errors = await open(page, [planned, report, block('b1', 't1', '13:38', '14:38', { started_at: at('13:38') })]);
   await page.clock.setFixedTime(NOW);
   const now = page.getByRole('region', { name: 'Current block' });
-  await expect(now.getByRole('button', { name: /^Pause, / })).toHaveAttribute('aria-keyshortcuts', 'P Alt+P');
+  await expect(now.getByRole('button', { name: 'Pause', exact: true })).toHaveAttribute('aria-keyshortcuts', 'P Alt+P');
 
   await page.keyboard.press('p');
-  await expect(now.getByRole('button', { name: /^Resume, / })).toBeVisible();
+  await expect(now.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
   await expect(page.locator('.toast')).toContainText('Paused Write the report');
   await page.screenshot({ path: info.outputPath('pause-key-desktop.png') });
   await page.clock.setFixedTime(NOW.getTime() + 6 * 60_000);
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(now.getByRole('button', { name: /^Pause, / })).toBeVisible();
+  await expect(now.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
   await expect(now.getByText('Now, 1:38pm to 2:38pm')).toBeVisible();
 
   await page.keyboard.press('p');
-  await expect(now.getByRole('button', { name: /^Resume, / })).toBeVisible();
+  await expect(now.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
   await page.clock.setFixedTime(NOW.getTime() + 12 * 60_000);
   await page.keyboard.press('p');
   await expect(now.getByText('Now, 1:38pm to 2:44pm')).toBeVisible();
@@ -151,7 +147,7 @@ test("on desktop, P pauses and resumes the block under way, and each toast's Und
   await expect(toast).toContainText('Resumed. It now ends at 2:44pm.');
   await page.screenshot({ path: info.outputPath('resume-key-desktop.png') });
   await toast.getByRole('button', { name: 'Undo' }).click();
-  await expect(now.getByRole('button', { name: /^Resume, / })).toBeVisible();
+  await expect(now.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
   await expect(now.getByText('Now, 1:38pm to 2:38pm')).toBeVisible();
   await expect(now.getByText('Paused for 6 min')).toBeVisible();
   await expect(toast).toHaveCount(0);
@@ -167,8 +163,8 @@ test('the ring changes without animating under reduced motion, and reads in dark
   // The app's reduced-motion rule cuts every transition to a hundredth of a millisecond.
   expect(await page.locator('.spentring .rfill').evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThan(0.001);
   await page.screenshot({ path: info.outputPath(`ring-dark-${info.project.name}.png`) });
-  await page.getByRole('button', { name: /^Pause, / }).click();
-  await expect(page.getByRole('button', { name: /^Resume, / })).toBeVisible();
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath(`ring-dark-paused-${info.project.name}.png`) });
   expect(errors).toEqual([]);
 });
@@ -188,7 +184,8 @@ test('a pause running to the end asks the end question, whose Resume runs into t
   await expect(page.locator('.toast')).toContainText('Resumed. It now ends at 2:28pm.');
   const now = await showNow(page, phone);
   await expect(now.getByText(phone ? '1pm to 2:28pm' : 'Now, 1pm to 2:28pm')).toBeVisible();
-  await expect(now.getByRole('button', { name: 'Pause, 22 minutes spent, 44% of the block' })).toBeVisible();
+  await expect(now.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await expect(now.getByRole('meter', { name: 'Time worked' })).toHaveAttribute('aria-valuetext', '22 minutes worked of 50 minutes planned');
 
   await expect(page.getByText('Paint the fence conflicts with Write the report.')).toBeVisible();
   await page.getByRole('button', { name: 'Shift rest of today' }).click();
@@ -342,7 +339,8 @@ test('the current-time line passes behind the block under way, its dot in front,
     return { z: rect('[aria-label="Calendar zoom"]'), v: rect('[aria-label="Timeline view"]'), day: rect('.day') };
   });
   expect(Math.abs(z.y + z.height / 2 - (v.y + v.height / 2))).toBeLessThan(4);
-  expect(z.x + z.width).toBeLessThanOrEqual(v.x);
+  // After the view buttons, apart from their track, at the head's trailing end.
+  expect(v.x + v.width).toBeLessThanOrEqual(z.x);
   expect(z.y + z.height).toBeLessThanOrEqual(day.y);
   await zoom.getByRole('button', { name: 'Zoom in' }).click();
   await zoom.getByRole('button', { name: 'Zoom in' }).click();

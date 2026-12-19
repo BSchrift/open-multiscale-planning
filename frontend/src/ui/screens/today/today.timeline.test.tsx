@@ -409,12 +409,37 @@ describe('the timeline', () => {
     await taskPopup('Write the report');
   });
 
-  it('zooms in and out', async () => {
+  it('opens at 48px an hour, labelled every hour, zooms in and out, and keeps the zoom chosen on this device', async () => {
     await open(day);
-    const out = await screen.findByRole('button', { name: 'Zoom out' });
-    expect(out).toBeDisabled();
+    const height = () => parseFloat(screen.getByRole('button', { name: /^Write the report, 4pm to 5pm/ }).style.height);
+    await screen.findByRole('button', { name: /^Write the report, 4pm to 5pm/ });
+    // An hour's block, less its 1px gap.
+    expect(height()).toBe(47);
+    expect([...document.querySelectorAll('.dayhr')].map((h) => h.textContent).slice(0, 3)).toEqual(['7am', '8am', '9am']);
+    const out = screen.getByRole('button', { name: 'Zoom out' });
+    await userEvent.click(out);
+    await waitFor(() => expect(height()).toBe(29));
+    expect(out).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
-    expect(out).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    await waitFor(() => expect(height()).toBe(71));
+    cleanup();
+    await open(day);
+    await waitFor(() => expect(height()).toBe(71));
+  });
+
+  it('on desktop, draws no block under 24px, and short ones that would then meet sit side by side', async () => {
+    await open(async (w) => {
+      await day(w);
+      await task(w, 't2', 'Call the editor');
+      await block(w, 'b2', 't2', '17:00', '17:15');
+      await block(w, 'b3', 't1', '17:15', '17:30');
+    });
+    const call = await screen.findByRole('button', { name: /^Call the editor, 5pm to 5:15pm/ });
+    const next = screen.getByRole('button', { name: /^Write the report, 5:15pm to 5:30pm/ });
+    expect(parseFloat(call.style.height)).toBe(24);
+    expect(parseFloat(next.style.height)).toBe(24);
+    expect(call.style.left).not.toBe(next.style.left);
   });
 
   it("on phone, the zoom and the list are in Today's menu, so nothing sits over the day", async () => {
@@ -436,16 +461,25 @@ describe('the timeline', () => {
     expect(await screen.findByRole('slider', { name: /^Write the report, 4pm to 5pm/ })).toBeVisible();
   });
 
-  it('on desktop, the zoom buttons sit beside Calendar and List, out of the calendar, and only with it', async () => {
+  it('on desktop, the zoom buttons and Key sit together at the end of the timeline head, out of the calendar, and only with it', async () => {
     const layout = 'desktop';
     await open(day, { layout });
     const zoom = await screen.findByRole('group', { name: 'Calendar zoom' });
     expect(within(zoom).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Zoom out', 'Zoom in']);
-    // In the timeline's heading row with the view buttons, so they never cover a block.
+    // In the timeline's heading row with the view buttons, after them and apart from their track, so they never cover
+    // a block; the Key comes straight after and opens the calendar's key.
     const view = screen.getByRole('radiogroup', { name: 'Timeline view' });
     expect(zoom.closest('.tlhead')).not.toBeNull();
     expect(zoom.closest('.tlhead')).toBe(view.closest('.tlhead'));
+    expect(view.compareDocumentPosition(zoom) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(view).not.toContainElement(zoom);
     expect(document.querySelector('.day')).not.toContainElement(zoom);
+    const key = screen.getByRole('button', { name: 'Key' });
+    expect(zoom.nextElementSibling).toBe(key);
+    await userEvent.click(key);
+    const shown = await screen.findByRole('dialog', { name: 'Key' });
+    expect(within(shown).getByText('One off')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(within(view).getByRole('radio', { name: 'List' }));
     expect(screen.queryByRole('group', { name: 'Calendar zoom' })).toBeNull();
     await userEvent.click(within(view).getByRole('radio', { name: 'Calendar' }));

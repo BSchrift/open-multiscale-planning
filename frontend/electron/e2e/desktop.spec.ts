@@ -139,8 +139,8 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   const capture = await captureWindow(running);
   const field = capture.getByRole('textbox', { name: 'Capture' });
   await expect(field).toBeFocused();
-  // On macOS's popover material: the window itself is clear, and the page over it too until Reduce transparency.
-  expect(await running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('capture.html'))!.getBackgroundColor())).toBe('#00000000');
+  // On macOS's popover material: the page is clear over it until Reduce transparency or Increase contrast.
+  expect(await capture.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   // This window gets no database of its own.
   expect(await capture.evaluate(() => Object.keys((window as unknown as { multiscaleCapture: object }).multiscaleCapture))).toEqual(['save', 'dismiss']);
   expect(await capture.evaluate(() => 'multiscaleElectron' in window)).toBe(false);

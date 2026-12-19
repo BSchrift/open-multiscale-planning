@@ -194,6 +194,25 @@
   color: var(--ink);
 }
 
+/* A sheet's fit: never taller than the window below where it opens, or the window beside a draft. The form scrolls and
+   its foot, a PinnedBar, stays at the bottom, so Cancel and Save are in reach at 200% and in a short window. */
+[data-layout='desktop'] .capsheet {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 18vh - var(--space-4));
+  max-height: calc(100dvh - 18dvh - var(--space-4));
+}
+
+[data-layout='desktop'] .capoverlay.beside .capsheet {
+  max-height: calc(100vh - var(--space-4));
+  max-height: calc(100dvh - var(--space-4));
+}
+
+[data-layout='desktop'] .capsheet > form {
+  min-height: 0;
+  overflow-y: auto;
+}
+
 /* The foot: the saved place, then the ActionBar, the adders quiet before Cancel and Save, all pinned to the palette's
    scroller as a sheet's foot is. A long place wraps above the buttons. */
 [data-layout='desktop'] .capfoot {
@@ -327,6 +346,7 @@
 }
 
 .sendtofield > .kindmark {
+  flex: none;
   margin-right: 0;
 }
 

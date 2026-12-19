@@ -242,6 +242,28 @@ test("the Now card, or on phone a selected block's Details, a To schedule card a
   await expect(popup).toBeVisible();
 });
 
+// At 200% zoom or in a short window the desktop palette still fits: its body scrolls and Cancel and Save stay in reach.
+test('in a short window the desktop palette fits it, its body scrolling while Save stays put', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'the palette is desktop Capture');
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, records);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ }).click();
+  const capture = page.getByRole('dialog', { name: 'Capture' });
+  await capture.getByRole('combobox', { name: /^Capture to/ }).fill('Draft the appendix');
+  await capture.getByRole('button', { name: 'Add details' }).click();
+  await expect(capture.getByRole('textbox', { name: 'Description' })).toBeAttached();
+  const box = (await capture.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(400);
+  const save = capture.getByRole('button', { name: /^Save/ });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  const at = (await save.boundingBox())!.y;
+  const body = capture.locator('form').first();
+  await body.evaluate((f) => f.scrollTo(0, f.scrollHeight));
+  await expect.poll(() => body.evaluate((f) => f.scrollTop)).toBeGreaterThan(0);
+  expect((await save.boundingBox())!.y).toBe(at);
+});
+
 test("Capture shows Time under the name, and Add details opens under it with Send to, takes a description, and keeps Save in reach", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await page.clock.install({ time: NOW });

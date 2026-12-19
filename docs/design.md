@@ -264,10 +264,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   platform's date picker; Clear day and Clear time are chrome buttons.
 - **Capture** (`screens/capture`): on phone a `Sheet` with `SheetHead`, whose title names the field, "Capture to
   {place}", and drags it down to close; on desktop a palette that joins the layer stack as a sheet does, the rest of the
-  screen inert, and scrolls in its overlay as a sheet does. Its foot is an `ActionBar` in a `PinnedBar`. Send to is a
-  `FormRow` whose field shows the place with its `KindMark` and opens `PlacePicker` with its search, under the field on
-  desktop and as a sheet on phone; milestones sit under their projects there. The list of tasks you have shows only while
-  what's typed matches one. The Mac panel sits on macOS's popover material, opaque under Reduce transparency or Increase
+  screen inert, and never taller than the window, its form scrolling as a sheet's does. Its foot is an `ActionBar` in a
+  `PinnedBar`. Send to is a `FormRow` whose field shows the place with its `KindMark` and opens `PlacePicker` with its
+  search, under the field on desktop and as a sheet on phone; milestones sit under their projects there. The list of
+  tasks you have shows only while what's typed matches one. The Mac panel sits on macOS's popover material, opaque under Reduce transparency or Increase
   contrast.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
 - **Sliders**: `EstimateSlider` sets a time estimate or an aim. Its value keeps the width of its none label, such as

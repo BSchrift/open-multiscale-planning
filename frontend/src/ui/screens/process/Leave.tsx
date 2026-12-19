@@ -88,7 +88,9 @@ export function leave(card: HTMLElement | null, look: Look, kind?: Leaving['kind
   const chip = look !== 'skip' && look !== 'delete';
   const total = chip ? medium + 2 * fast : medium;
   const wait = chip ? (medium + fast) / total : under ? 0 : 0.5;
-  item.animate(wait ? [{ opacity: 0 }, { opacity: 0, offset: wait }, { opacity: 1 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: total, easing: ease });
+  // Linear as a whole, so the hold ends at its offset in real time; an easing on the effect would bend the timeline and
+  // show the item while the chip still holds over it. Only the fade in eases.
+  item.animate(wait ? [{ opacity: 0 }, { opacity: 0, offset: wait, easing: ease }, { opacity: 1 }] : [{ opacity: 0, easing: ease }, { opacity: 1 }], { duration: total, easing: 'linear' });
   return at;
 }
 

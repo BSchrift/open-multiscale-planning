@@ -241,3 +241,19 @@ describe('tags on the card, on phone', () => {
     expect(btn('Add tag')).toBeInTheDocument();
   });
 });
+
+describe.each(['desktop', 'phone'] as const)('an item with tags and a description, on %s', (layout) => {
+  it('shows its Tags field once, also after its title is edited', async () => {
+    const both = async (w: Writer) => {
+      await w.create('task', { kind: 'inbox', title: 'Fix the gate', tags: ['home', 'weekend'], notes: 'The latch sticks; get a new hinge too.' }, 'i1');
+      await w.create('task', { kind: 'inbox', title: 'Buy stamps' }, 'i2');
+    };
+    await open({ layout, seed: both });
+    await screen.findByText('The latch sticks; get a new hinge too.', undefined, { timeout: 5000 });
+    expect(card().querySelectorAll('.pxitem .tagfieldsec')).toHaveLength(1);
+    await userEvent.click(within(title()).getByRole('button'));
+    await userEvent.type(within(card()).getByRole('textbox', { name: 'Title' }), ' latch{Enter}');
+    await within(card()).findByRole('heading', { name: 'Fix the gate latch', level: 1 });
+    expect(card().querySelectorAll('.pxitem .tagfieldsec')).toHaveLength(1);
+  });
+});

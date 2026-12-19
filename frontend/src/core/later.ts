@@ -11,7 +11,8 @@
 
 import { isBacklog } from './backlog';
 import type { Clock } from './clock';
-import { addDays, formatDate, formatWeekday, formatWeekdayLong, nowInstant, thisWeek, today, weekStart } from './dates';
+import { addDays, formatWeekday, formatWeekdayLong, nowInstant, thisWeek, today, weekStart } from './dates';
+import { dayWords } from './dayWords';
 import { applyPlanChange, nextStretch } from './plan';
 import type { CadenceSettings, PlanChange, RecordWrite } from './plan';
 import { futureBlocks, futurePicks } from './queries';
@@ -93,8 +94,16 @@ export function bringBack(w: Writer, ids: readonly string[]): Promise<PlanChange
   });
 }
 
-/** Its line where its estimate would follow: when it comes back, as "Until Mar 1", or "No date". */
-export const untilWords = (until: LocalDate | null | undefined) => (until ? `Until ${formatDate(until)}` : 'No date');
+/**
+ * Its line where its estimate would follow: when it comes back, in the one short form of a day (dayWords), as
+ * "Until Mon Mar 1" or "Until tomorrow", or "No date". Later's choices name the day the same way.
+ */
+export function untilWords(until: LocalDate | null | undefined, on: LocalDate): string {
+  if (!until) return 'No date';
+  const day = dayWords(until, on);
+  // Mid-sentence, today and tomorrow take no capital.
+  return `Until ${day.said === 'today' || day.said === 'tomorrow' ? day.said : day.shown}`;
+}
 
 /** "Back today", then "Back since Mon" for the rest of its week, and spoken with the whole weekday. */
 export function backWords(since: LocalDate, on: LocalDate): { text: string; spoken: string } {
@@ -115,17 +124,7 @@ export function laterChoices(settings: CadenceSettings, on: LocalDate): { until:
   const stretch = settings.plan_cadence || pinned ? nextStretch(settings, on).start : null;
   return [
     { until: null, label: 'No date' },
-    {
-      until: monday,
-      label: `Until ${formatWeekday(monday)}, ${formatDate(monday)}`,
-    },
-    ...(stretch
-      ? [
-          {
-            until: stretch,
-            label: `Until ${formatDate(stretch)}, next stretch`,
-          },
-        ]
-      : []),
+    { until: monday, label: `${untilWords(monday, on)}, next week` },
+    ...(stretch ? [{ until: stretch, label: `${untilWords(stretch, on)}, next stretch` }] : []),
   ];
 }

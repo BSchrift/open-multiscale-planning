@@ -52,6 +52,8 @@ test('the Inbox shows only #errands, Process walks those three, adding a tag on 
   const errors = await open(page, phone);
   const first = rows(page).filter({ hasText: 'Book the car service' });
   await expect(first.locator('.tagpill')).toHaveText(['#errands', '#calls']);
+  // Tags shares its row with Select, and on phone Capture, every one whole in the window.
+  for (const name of [/^Tags, showing/, /^Select$/]) await expect(pane(page, 'Inbox').getByRole('button', { name })).toBeInViewport({ ratio: 1 });
 
   await showOnly(page, phone, '#errands, 3 here');
   await expect(rows(page)).toHaveCount(3);
@@ -86,7 +88,7 @@ test('the Inbox shows only #errands, Process walks those three, adding a tag on 
   await card(page).getByRole('button', { name: 'Show all and keep going' }).click();
   await expect(card(page).getByRole('heading', { name: /Email Dana about the offsite/, level: 1 })).toBeVisible();
   await expect(card(page).locator('.pxtop').getByText('1 of 4', { exact: true })).toBeVisible();
-  await card(page).getByRole('button', { name: 'Exit' }).click();
+  await card(page).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(card(page)).toHaveCount(0);
   // Show all there showed all here too.
   await expect(slotButton(page)).toHaveAccessibleName('Tags, showing all');

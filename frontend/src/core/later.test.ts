@@ -376,8 +376,11 @@ describe('for now wins', () => {
 
 describe('words', () => {
   it('says when a Later task comes back, and Back with the weekday it came back on', () => {
-    expect(untilWords('2027-03-01')).toBe('Until Mar 1');
-    expect(untilWords(null)).toBe('No date');
+    // In the one short form of a day (dayWords), the same in the choice and in the row.
+    expect(untilWords('2027-03-01', TODAY)).toBe('Until Mon Mar 1');
+    expect(untilWords('2026-12-10', TODAY)).toBe('Until tomorrow');
+    expect(untilWords('2026-12-14', TODAY)).toBe('Until Mon');
+    expect(untilWords(null, TODAY)).toBe('No date');
     expect(backWords(TODAY, TODAY)).toEqual({
       text: 'Back today',
       spoken: 'Back today',
@@ -388,22 +391,26 @@ describe('words', () => {
     });
   });
 
-  it("offers no date, next week's Monday and the next stretch's start", () => {
+  it("offers no date, next week's Monday and the next stretch's start, each named with the day in one form and which it is", () => {
     const cadence = {
       plan_cadence: { every: 1, unit: 'quarters' as const },
       plan_stretch: {},
     };
     expect(laterChoices(cadence, TODAY)).toEqual([
       { until: null, label: 'No date' },
-      { until: '2026-12-14', label: 'Until Mon, Dec 14' },
-      { until: '2027-01-01', label: 'Until Jan 1, next stretch' },
+      { until: '2026-12-14', label: 'Until Mon, next week' },
+      { until: '2027-01-01', label: 'Until Fri Jan 1, next stretch' },
     ]);
     // Without stretches there's no next one to come back at.
-    expect(laterChoices({ plan_cadence: null, plan_stretch: {} }, TODAY).map((c) => c.label)).toEqual(['No date', 'Until Mon, Dec 14']);
-    // On a Sunday, next week starts tomorrow.
+    expect(laterChoices({ plan_cadence: null, plan_stretch: {} }, TODAY).map((c) => c.label)).toEqual(['No date', 'Until Mon, next week']);
+    // On a Sunday, next week starts tomorrow; on a Monday, a week on.
     expect(laterChoices(cadence, '2026-12-13')[1]).toEqual({
       until: '2026-12-14',
-      label: 'Until Mon, Dec 14',
+      label: 'Until tomorrow, next week',
+    });
+    expect(laterChoices(cadence, '2026-12-07')[1]).toEqual({
+      until: '2026-12-14',
+      label: 'Until Mon Dec 14, next week',
     });
   });
 });

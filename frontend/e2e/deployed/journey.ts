@@ -98,7 +98,7 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   if (!(await added.isVisible())) await add.click();
   await expect(added).toBeVisible();
   // The second check is on the card now, for the cleanup below to delete.
-  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Exit' }).click();
+  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Close', exact: true }).click();
 
   // Week: it waits in To schedule; a suggestion places it, and Undo brings it back.
   await nav.getByRole('button', { name: 'Week' }).click();
@@ -170,6 +170,15 @@ export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Co
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('button', { name: /Inbox/ }).click();
   const process = page.getByRole('dialog', { name: 'Process Inbox' });
+  // From this release a desktop row has no Process button of its own: its menu's Delete… asks in the row's place.
+  const leftRows = page.locator('.inboxrow.whole .rowname').filter({ hasText: new RegExp(`^${checks}`) });
+  while (!(await page.getByRole('button', { name: new RegExp(`^(Assign|Process) ${checks}`) }).count()) && (await leftRows.count())) {
+    const name = (await leftRows.first().innerText()).trim();
+    await leftRows.first().click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Delete…' }).click();
+    await page.getByRole('button', { name: 'Yes, delete' }).click();
+    await expect(page.getByRole('button', { name: rowButton(name) })).toHaveCount(0);
+  }
   for (let left = page.getByRole('button', { name: new RegExp(`^(Assign|Process) ${checks}`) }); await left.count(); ) {
     const name = (await left.first().getAttribute('aria-label'))!.replace(/^(Assign|Process) /, '');
     const row = page.getByRole('button', { name: rowButton(name) });
@@ -195,7 +204,7 @@ export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Co
       await expect(card).toHaveCount(0);
     }
     // The last one closes this release's Process by itself.
-    if (await process.count()) await process.getByRole('button', { name: 'Exit' }).click();
+    if (await process.count()) await process.getByRole('button', { name: 'Close', exact: true }).click();
     // On a long history the Inbox can read the delete back after this looks again, and its row, still there, would be
     // pressed again: Process opens on an item it no longer has, so on the rest of the Inbox once it has read it, over
     // the page after this has moved on. That's the page 11 of the first 14 staging runs of the history journey failed

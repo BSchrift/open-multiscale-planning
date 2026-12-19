@@ -131,7 +131,7 @@ describe('Save as note in Process', () => {
     await fromList();
     await userEvent.keyboard('{Enter}');
     await userEvent.keyboard('{Enter}');
-    expect(await screen.findByText("Saved Paint for the hall: Pale Oat in Notes. Notes aren't added to the week.")).toBeInTheDocument();
+    expect(await screen.findByText("Saved Paint for the hall: Pale Oat in Notes.")).toBeInTheDocument();
     expect(await getRecord(t.db, 'week_pick', 'pick:2026-11-02:i1')).toBeUndefined();
   });
 });

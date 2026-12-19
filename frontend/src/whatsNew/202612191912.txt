@@ -1,0 +1,1 @@
+Select in the Inbox adds to One offs or a project from one list, and asks before it deletes.

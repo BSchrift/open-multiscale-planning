@@ -458,7 +458,7 @@ export function BacklogBody(props: {
           {laterOpen && (
             <div id={laterId} className="backlogtasks" role="group" aria-label={`Later in ${list}`}>
               {laterTasks.map((t) => {
-                const until = untilWords(asLater.get(t.id)!.later_until);
+                const until = untilWords(asLater.get(t.id)!.later_until, on);
                 return (
                   <div key={t.id} className="taskline editrow backlogline">
                     <label className="taskcheck">

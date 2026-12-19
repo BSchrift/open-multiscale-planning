@@ -1,6 +1,8 @@
 // The Inbox: everything captured, in added order, waiting for a home. Its main action is Process, which opens the
-// cards over the page; a single row opens them on that item. The tag filter's slot after the title shows only the items
-// with the chosen tags, and Process then walks only those.
+// cards over the page; a single row opens them on that item. The tag filter's slot shows only the items with the chosen
+// tags, and Process then walks only those. On desktop the title, Tags and Select share one row, with Process under it; on
+// phone Tags and Select share the row under the title, and Process is the bar over the tab bar, where the floating +
+// steps aside for it, so the row ends with Capture. An empty Inbox shows only its title and Inbox clear.
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
@@ -49,8 +51,9 @@ export default function Screen(props: ScreenProps) {
   const tagColour = (tag: string) => colourOf(tag, settings);
   const n = shown.length;
   const { text: startText, name: startName } = processWords(n, filter);
-  const slotted = known.length > 0 || !!filter;
-  const slot = (
+  // Nothing to filter in an empty Inbox, so no slot.
+  const slotted = rows.length > 0 && (known.length > 0 || !!filter);
+  const slot = slotted && (
     <TagFilter
       filter={filter}
       onChange={setFilter}
@@ -70,16 +73,24 @@ export default function Screen(props: ScreenProps) {
     </h1>
   );
   const nothing = filter && rows.length > 0 && n === 0 && <p className="quiet">{nothingTagged('the Inbox', filter)}</p>;
-  const list = <InboxList rows={shown} phone={phone} onOpen={process} colourOf={tagColour} filter={filter} />;
+
+  if (rows.length === 0) {
+    return (
+      <div className={phone ? 'stack inboxempty' : 'wrap stack8 inboxempty'}>
+        {title}
+        <InboxClear />
+      </div>
+    );
+  }
 
   if (phone) {
+    // While Process's bar shows, the + steps aside for it, so the row under the title ends with Capture.
+    const capture = n > 0 && <Button variant="icon" icon="plus" label="Capture" type="button" onClick={() => nav.openOverlay('capture')} />;
     return (
-      <div className={rows.length ? 'stack inboxdocked' : 'stack inboxempty'} style={tray ? ({ '--tray': `${tray}px` } as CSSProperties) : undefined}>
+      <div className="stack inboxdocked" style={tray ? ({ '--tray': `${tray}px` } as CSSProperties) : undefined}>
         {title}
-        {slot}
-        {rows.length === 0 && <InboxClear />}
+        <InboxList rows={shown} phone onOpen={process} colourOf={tagColour} filter={filter} lead={(selecting) => !selecting && slot} trail={capture} />
         {nothing}
-        {list}
         {n > 0 && (
           <button ref={start} className="tray go" type="button" aria-label={startName} onClick={() => process()}>
             {startText}
@@ -90,22 +101,27 @@ export default function Screen(props: ScreenProps) {
   }
 
   return (
-    <div className={rows.length ? 'wrap stack8' : 'wrap stack8 inboxempty'}>
-      <div className="inboxtitle">
-        {title}
-        {slot}
-      </div>
-      <p className="quiet inboxintro">Things you've captured.</p>
-      {rows.length === 0 ? (
-        <InboxClear />
-      ) : (
-        nothing || (
-          <Button ref={start} variant="primary" className="pxstart" type="button" label={startName} onClick={() => process()}>
-            {startText}
-          </Button>
-        )
-      )}
-      {list}
+    <div className="wrap stack8 inboxpage">
+      <InboxList
+        rows={shown}
+        phone={false}
+        onOpen={process}
+        colourOf={tagColour}
+        filter={filter}
+        lead={() => (
+          <>
+            {title}
+            {slot}
+          </>
+        )}
+        under={
+          nothing || (
+            <Button ref={start} variant="primary" className="pxstart" type="button" label={startName} onClick={() => process()}>
+              {startText}
+            </Button>
+          )
+        }
+      />
     </div>
   );
 }

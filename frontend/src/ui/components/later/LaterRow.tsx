@@ -5,7 +5,7 @@ import type { Ref } from 'react';
 import { formatMinutes } from '../../../core/dates';
 import { backWords, untilWords } from '../../../core/later';
 import type { LocalDate, Minutes, Task } from '../../../core/types';
-import { useApp } from '../../app/store';
+import { useApp, useToday } from '../../app/store';
 import { Button } from '../ds/Button';
 import { spokenMinutes } from '../planning/usePlanning';
 import { useOpenTask } from '../task/TaskName';
@@ -37,7 +37,8 @@ export function LaterRow(props: { task: Task; onToggle(box: HTMLInputElement): v
   const { task } = props;
   const { layout } = useApp();
   const openTask = useOpenTask();
-  const until = untilWords(task.later_until);
+  const day = useToday();
+  const until = untilWords(task.later_until, day);
   return (
     <TaskRow
       title={task.title}

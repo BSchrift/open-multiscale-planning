@@ -89,8 +89,8 @@ describe('Later in Process, desktop', () => {
         .getAllByRole('button')
         .filter((b) => b.dataset.later);
       // Each named by the words it shows.
-      expect(rows.map((b) => b.getAttribute('aria-label'))).toEqual(['No date', 'Until Mon, Nov 9, Next week', 'Until Jan 1, Next stretch', 'Until a date…']);
-      expect(rows.map((b) => b.textContent)).toEqual(['1No date', '2Until Mon, Nov 9Next week', '3Until Jan 1Next stretch', '4Until a date…']);
+      expect(rows.map((b) => b.getAttribute('aria-label'))).toEqual(['No date', 'Until Mon Nov 9, next week', 'Until Fri Jan 1, next stretch', 'Until a date…']);
+      expect(rows.map((b) => b.textContent)).toEqual(['1No date', '2Until Mon Nov 9Next week', '3Until Fri Jan 1Next stretch', '4Until a date…']);
       expect(rows.map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual(['1 Alt+1', '2 Alt+2', '3 Alt+3', '4 Alt+4']);
       await waitFor(() => expect(rows[0]).toHaveFocus());
       await userEvent.keyboard('{Enter}');
@@ -100,7 +100,7 @@ describe('Later in Process, desktop', () => {
           level: 1,
         }),
       ).toBeInTheDocument();
-      expect(toast()).toHaveTextContent('Added Try the new climbing gym to Later in One offs.');
+      expect(toast()).toHaveTextContent('Moved Try the new climbing gym to Later.');
       expect(await getRecord(t.db, 'task', 'i1')).toMatchObject({
         kind: 'one_off',
         project_id: null,
@@ -155,7 +155,7 @@ describe('Later in Process, desktop', () => {
     });
   });
 
-  it('takes off a date the item came with, as it says, and is not offered with a project chosen', async () => {
+  it('takes off a date the item came with, as it says, and keeps its slot with a project chosen', async () => {
     laterOn();
     const t = await open('desktop', (w) =>
       w.set('task', 'i1', {
@@ -180,13 +180,14 @@ describe('Later in Process, desktop', () => {
 
     await userEvent.type(picker(), 'Paint the fence{Enter}');
     expect(btn('Add to Paint the fence')).toBeInTheDocument();
-    expect(within(card()).queryByRole('button', { name: 'Later' })).toBeNull();
+    // Later keeps its slot with a place chosen, and sends the item to Later over it.
+    expect(btn('Later')).toBeInTheDocument();
+    expect(legend()).toContain('Alt+LLater');
     fireEvent.keyDown(title(), { key: '¬', code: 'KeyL', altKey: true });
-    expect(within(card()).queryByRole('group', { name: 'Later, in One offs' })).toBeNull();
-    expect(legend()).not.toContain('Alt+LLater');
+    expect(within(card()).getByRole('group', { name: 'Later, in One offs' })).toBeInTheDocument();
   });
 
-  it("lists L in All keys, and says what a goal's backlog is, in a person's first runs, by the words Later leaves it", async () => {
+  it("lists L in All keys, and names a goal's own list once, with no label, in a person's first runs", async () => {
     laterOn();
     localStorage.setItem('multiscale.processRuns', '0');
     await open();
@@ -202,12 +203,13 @@ describe('Later in Process, desktop', () => {
     ]);
     await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     await userEvent.click(picker());
-    expect(screen.getByRole('option', { name: 'A goal, no project…' })).toHaveAccessibleDescription('A goal, no project');
+    // A goal's own list is named once, under its goal, with no label after it.
+    expect(screen.getByRole('option', { name: /^No project, / })).not.toHaveAttribute('aria-describedby');
   });
 });
 
 describe('Later in Process, phone', () => {
-  it('sits with Skip, Mark done and More two by two, and opens a sheet of the choices, each of which adds it', async () => {
+  it('sits with Skip, Mark done and Delete… two by two, and opens a sheet of the choices, each of which adds it', async () => {
     laterOn();
     const t = await open('phone');
     await first();
@@ -217,18 +219,18 @@ describe('Later in Process, phone', () => {
       within(acts as HTMLElement)
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label') ?? b.textContent),
-    ).toEqual(['Undo and go back', 'Skip', 'Mark done', 'Later', 'More for Try the new climbing gym']);
+    ).toEqual(['Skip', 'Mark done', 'Later', 'Delete…']);
     await userEvent.click(btn('Later'));
     const sheet = await screen.findByRole('dialog', { name: 'Later' });
     expect([...sheet.querySelectorAll('.pxlaterrow')].map((b) => b.getAttribute('aria-label'))).toEqual([
       'No date',
-      'Until Mon, Nov 9, Next week',
-      'Until Jan 1, Next stretch',
+      'Until Mon Nov 9, next week',
+      'Until Fri Jan 1, next stretch',
       'Until a date…',
     ]);
     await userEvent.click(
       within(sheet).getByRole('button', {
-        name: 'Until Mon, Nov 9, Next week',
+        name: 'Until Mon Nov 9, next week',
       }),
     );
     expect(await screen.findByRole('heading', { name: 'Book a haircut', level: 1 })).toBeInTheDocument();

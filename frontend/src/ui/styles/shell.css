@@ -875,6 +875,10 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   background: var(--raised);
 }
 
+[data-layout='phone'] .sheethead {
+  touch-action: none;
+}
+
 .sheethead[data-scrolled] {
   border-bottom-color: var(--hairline);
 }

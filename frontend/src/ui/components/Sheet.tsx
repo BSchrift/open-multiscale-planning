@@ -85,7 +85,8 @@ export function Sheet(props: {
         </div>
       )}
       {props.title && (
-        <div ref={head} className="sheethead">
+        // On phone the head drags the sheet down too, as its grabber does, but for its Close.
+        <div ref={head} className="sheethead" onPointerDown={phone ? (event) => !(event.target as Element).closest('button') && dragToClose(event, leave) : undefined}>
           <h2 id={headingId}>{props.title}</h2>
           {CLOSE_AS === 'icon' ? (
             <Button variant="chrome" type="button" icon="close" label="Close" onClick={leave} />

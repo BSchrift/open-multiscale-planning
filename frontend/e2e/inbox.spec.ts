@@ -778,7 +778,7 @@ for (const [width, height, keyboard] of [
     await sheet.getByRole('button', { name: 'Add details' }).click();
     await sheet.evaluate((e) => e.scrollTo(0, e.scrollHeight));
     await expect.poll(() => sheet.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
-    expect(Math.round((await sheet.locator('.capgrab').boundingBox())!.y)).toBe(Math.round((await sheet.boundingBox())!.y));
+    expect(Math.abs((await sheet.locator('.sheethead').boundingBox())!.y - (await sheet.boundingBox())!.y)).toBeLessThanOrEqual(1);
   });
 }
 
@@ -790,7 +790,7 @@ for (const [width, height, keyboard] of [
 function fingerOnGrabber(page: Page, moves: number[], o: { down?: boolean; up?: boolean }) {
   return page
     .getByRole('dialog', { name: 'Capture' })
-    .locator('.capgrabber')
+    .locator('.grabber')
     .evaluate(
       (grabber, { moves, down, up }) => {
         const box = grabber.getBoundingClientRect();
@@ -820,9 +820,9 @@ test('phone: the Capture sheet drags down from its top to close as a tap outside
   const sheet = page.getByRole('dialog', { name: 'Capture' });
   const field = sheet.getByRole('combobox', { name: 'Capture to Inbox' });
   await field.fill('Return the books');
-  // The grabber and the heading are one strip across the top, a tap target tall.
-  await expectTapTarget(sheet.locator('.capgrab'));
-  // Cancel closes it too, for a screen reader or switch, which can't drag or reach the page behind.
+  // The head, under the grabber, drags it down too, a tap target tall.
+  await expectTapTarget(sheet.locator('.sheethead'));
+  // Cancel and the head's Close close it too, for a screen reader or switch, which can't drag or reach the page behind.
   await expectTapTarget(sheet.getByRole('button', { name: 'Cancel' }));
   const rest = (await sheet.boundingBox())!.y;
   const scrim = () => sheet.evaluate((e) => Number(getComputedStyle(e.previousElementSibling!).opacity));
@@ -885,7 +885,7 @@ test.describe('at phone size, with a real finger', () => {
 
     // A slow drag from the heading: from the first move, in each move's frame, the sheet is as far down as the finger.
     // The drag's first frame puts the sheet and the scrim on layers of their own, and from then on nothing is painted.
-    const heading = (await sheet.locator('.capgrab label').boundingBox())!;
+    const heading = (await sheet.locator('.sheethead h2').boundingBox())!;
     const [x, y] = [heading.x + heading.width / 2, heading.y + heading.height / 2];
     const browser = page.context().browser()!;
     await browser.startTracing(page, { categories: ['devtools.timeline'] });
@@ -922,7 +922,7 @@ test.describe('at phone size, with a real finger', () => {
     await expect(field).toHaveValue('Return the books');
 
     // A quick flick of 24px from the grabber closes it, as a tap outside does.
-    const grabber = (await sheet.locator('.capgrabber').boundingBox())!;
+    const grabber = (await sheet.locator('.grabber').boundingBox())!;
     const [gx, gy] = [grabber.x + grabber.width / 2, grabber.y + grabber.height / 2];
     await touch('touchStart', gx, gy);
     // Sent at once, as fast as a finger flicks.

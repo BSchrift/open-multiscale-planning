@@ -51,7 +51,6 @@ import type { Layout, ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
 import { DraftAttachments, recordOf } from '../../components/attachments/Attachments';
-import { dragToClose } from '../../components/dragToClose';
 import { dayWord } from '../../components/blocks/describe';
 import type { NewAttachment } from '../../components/attachments/Attachments';
 import { keepFocus, LinkOffer } from '../../components/attachments/LinkOffer';
@@ -840,27 +839,48 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     </button>
   );
 
+  // Where it saves, said once: over Cancel and Save, or in Send to while the details are open.
+  const savesLine = !details && <span className="capsaves">{`Saves to ${savesTo}`}</span>;
+  // Save keeps the disabled look until there's a name; pressed then, it does nothing.
+  const saveProps = {
+    type: 'submit' as const,
+    disabled: !typed,
+    ...(typed ? { onPointerDown: saveTapped } : {}),
+    ...(described ? { 'aria-describedby': described } : {}),
+  };
+  // Cancel clears what was typed and closes it, and takes away a draft waiting on the calendar; a tap outside, a drag
+  // down, Close and Esc close it and keep what was typed.
+  // Pinned at the sheet's foot as Sheet's own footer is, but in the form, so Enter in the name submits it.
+  const phoneFoot = (
+    <div className="sheetfoot capfootp" data-dock>
+      {savesLine}
+      <div className="capbtns">
+        <Button type="button" onClick={cancel}>
+          Cancel
+        </Button>
+        <Button variant="primary" {...saveProps}>
+          Save
+        </Button>
+      </div>
+    </div>
+  );
+
   if (picking) return null;
   if (phone) {
     return (
       // Listing on its own, it may rise higher above the keyboard; a draft's sheet keeps clear of the draft above it.
-      <Sheet label="Capture" onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
+      // Its head says Capture, and where it saves is said once, over Cancel and Save, pinned at its foot.
+      <Sheet title="Capture" onClose={close} className={`capture${listShown && !slot ? ' caplisting' : ''}`}>
         <form ref={form} className={`stack capform${listShown ? ' listing' : ''}`} onSubmit={submit}>
-          {/* Its top, the grabber and the heading, drags the sheet down to close it. */}
-          <div className="capgrab" onPointerDown={(e) => dragToClose(e, close)}>
-            <div className="capgrabber" aria-hidden="true" />
-            <label className="strong" htmlFor={ids.field}>
-              Capture to {place}
-            </label>
-          </div>
           {held}
           <input
             id={ids.field}
             className="field"
             autoFocus
+            aria-label={`Capture to ${place}`}
             maxLength={MAX_TITLE}
             value={text}
-            placeholder="What's on your mind?"
+            placeholder="Type a thought"
             {...combo}
             ref={nameRef}
             onFocus={opened}
@@ -904,16 +924,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
               {attachments}
             </>
           )}
-          {/* Cancel clears what was typed and closes it, and takes away a draft waiting on the calendar; a tap outside or a
-              drag down closes it and keeps what was typed. */}
-          <div className="capbtns">
-            <Button type="button" onClick={cancel}>
-              Cancel
-            </Button>
-            <Button variant="primary" type="submit" onPointerDown={saveTapped} {...(described ? { 'aria-describedby': described } : {})}>
-              Save
-            </Button>
-          </div>
+          {phoneFoot}
         </form>
       </Sheet>
     );
@@ -983,24 +994,19 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             </div>
           )}
           <div className="capfoot">
-            <>
-                <span className="row">
-                  <span>Saves to {savesTo}</span>
-                  {detailsToggle('capact')}
-                  {addDayButton('capact capsetwhen')}
-                </span>
-                <span className="row capkeys">
-                  <button className="capact" type="button" onClick={cancel}>
-                    Cancel
-                  </button>
-                  <button className={`capact${text.trim() ? ' ready' : ''}`} type="submit" onPointerDown={saveTapped} {...(described ? { 'aria-describedby': described } : {})}>
-                    <kbd className="keycap" aria-hidden="true">
-                      <Icon name="return" size="text" />
-                    </kbd>
-                    Save
-                  </button>
-                </span>
-            </>
+            <span className="row">
+              {savesLine}
+              {detailsToggle('capact')}
+              {addDayButton('capact capsetwhen')}
+            </span>
+            <span className="row capkeys">
+              <Button size="compact" type="button" onClick={cancel}>
+                Cancel
+              </Button>
+              <Button variant="primary" size="compact" keys="return" {...saveProps}>
+                Save
+              </Button>
+            </span>
           </div>
         </form>
       </DesktopSheet>
@@ -1128,7 +1134,7 @@ function DesktopSheet(props: { onClose(): void; anchor?(): DOMRect | undefined; 
     el.style.top = `${Math.max(BESIDE_PX, Math.min(y, innerHeight - h - BESIDE_PX))}px`;
   });
   return (
-    <div ref={ref} className="capsheet" role="dialog" aria-label="Capture" tabIndex={-1}>
+    <div ref={ref} className="capsheet capdesk" role="dialog" aria-label="Capture" tabIndex={-1}>
       {props.children}
     </div>
   );

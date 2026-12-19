@@ -6,6 +6,9 @@ let pressed: HTMLElement | null = null;
 document.addEventListener('pointerdown', (event) => void (pressed = (event.target as Element).closest?.<HTMLElement>('button,a[href]') ?? null), true);
 document.addEventListener('keydown', () => void (pressed = null), true);
 
+/** What opened whatever is opening now: the last button pressed, else what has focus. */
+export const opener = (): Element | null => (pressed?.isConnected ? pressed : document.activeElement);
+
 /**
  * Traps Tab inside a dialog, but for a toast's Undo, closes on Esc, and returns focus to where it was on close. A modal
  * dialog is a layer (layers.ts): the rest of the screen is inert while it's open, lifted before focus goes back. A

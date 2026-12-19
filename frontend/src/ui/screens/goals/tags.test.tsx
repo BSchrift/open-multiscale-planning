@@ -34,25 +34,26 @@ const rowOf = (title: string) => screen.getByText(title).closest<HTMLElement>('.
 const tasks = () => [...document.querySelectorAll('.taskline .rowbtn > .grow')].map((n) => n.textContent);
 const notes = () => [...document.querySelectorAll('.homenotes .ntitle')].map((n) => n.textContent);
 
-describe.each(['desktop', 'phone'] as const)('tags in Goals, on %s', (layout) => {
+// Only phone has a project's page and a backlog's: desktop opens both in place on the list of goals, which has no slot.
+describe.each(['phone'] as const)('tags in Goals, on %s', (layout) => {
   it("shows a project's tasks and notes with their tags, and the slot after its page's title", async () => {
     await renderScreen('goals', { seed, layout, params: { project: 'p1' } });
     const heading = await screen.findByRole('heading', { name: 'Rye bread', level: 1 });
     expect(pills(rowOf('Buy rye flour'))).toEqual(['#errands', '#kitchen']);
     expect(rowOf('Buy rye flour').querySelector('.tagmore')).toHaveTextContent('+1');
-    expect(within(rowOf('Buy rye flour')).getByRole('button', { name: /^Edit task Buy rye flour, 30m, tags: errands, kitchen, town$/ })).toBeInTheDocument();
+    expect(within(rowOf('Buy rye flour')).getByRole('button', { name: /^Buy rye flour, 30 minutes, tags: errands, kitchen, town$/ })).toBeInTheDocument();
     expect(pills(rowOf('Read about hydration'))).toEqual([]);
     expect(pills(screen.getByText('Starter notes').closest('li')!)).toEqual(['#kitchen', '#recipes']);
     // On phone, under the title and its goal.
     const slot = slotButton().closest('.tagslot')!;
-    expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : heading.parentElement!.nextElementSibling === slot).toBe(true);
+    expect(heading.parentElement!.nextElementSibling === slot).toBe(true);
   });
 
   it("with a tag chosen, a project's page shows only its tasks and notes with it, counted, without that tag on them", async () => {
     await renderScreen('goals', { seed, layout, params: { project: 'p1' } });
     const heading = await screen.findByRole('heading', { name: 'Rye bread', level: 1 });
     await userEvent.click(slotButton());
-    const picker = screen.getByRole('dialog', { name: layout === 'phone' ? 'Tags' : 'Show only a tag' });
+    const picker = screen.getByRole('dialog', { name: 'Tags' });
     await userEvent.click(within(picker).getByRole('option', { name: '#kitchen, 2 here' }));
     await userEvent.keyboard('{Escape}');
     expect(tasks()).toEqual(['Feed the starter', 'Buy rye flour']);

@@ -5,7 +5,6 @@ import type { Ref } from 'react';
 import { formatMinutes } from '../../../core/dates';
 import { backWords, untilWords } from '../../../core/later';
 import type { LocalDate, Minutes, Task } from '../../../core/types';
-import { useApp } from '../../app/store';
 import { Button } from '../ds/Button';
 import { spokenMinutes } from '../planning/usePlanning';
 import { useOpenTask } from '../task/TaskName';
@@ -32,10 +31,9 @@ export function BackLine(props: { since: LocalDate; today: LocalDate; estimate?:
   return <Line text={words.text} spoken={words.spoken} estimate={props.estimate} className="laterback" />;
 }
 
-/** A row of a Later group: its circle, when it comes back, and Bring back where a live row has Add date. */
+/** A row of a Later group: its circle, when it comes back, and Bring back as its one trailing action. */
 export function LaterRow(props: { task: Task; onToggle(box: HTMLInputElement): void; onBringBack(): void; bringBackRef?: Ref<HTMLButtonElement> }) {
   const { task } = props;
-  const { layout } = useApp();
   const openTask = useOpenTask();
   const until = untilWords(task.later_until);
   return (
@@ -46,19 +44,12 @@ export function LaterRow(props: { task: Task; onToggle(box: HTMLInputElement): v
       details={!!task.notes}
       onOpen={() => openTask(task.id)}
       onToggle={(_, box) => props.onToggle(box)}
-    >
-      <div>
-        <Button
-          ref={props.bringBackRef}
-          variant={layout === 'phone' ? 'quiet' : 'link'}
-          className={layout === 'phone' ? undefined : 'small'}
-          type="button"
-          aria-label={`Bring back, ${task.title}`}
-          onClick={props.onBringBack}
-        >
+      trailing={
+        // One press changes the record, so it's compact secondary; repeated down the list, it names its row after a colon.
+        <Button ref={props.bringBackRef} size="compact" type="button" aria-label={`Bring back, ${task.title}`} onClick={props.onBringBack}>
           Bring back
         </Button>
-      </div>
-    </TaskRow>
+      }
+    />
   );
 }

@@ -93,8 +93,8 @@ export function bringBack(w: Writer, ids: readonly string[]): Promise<PlanChange
   });
 }
 
-/** Its line where its estimate would follow: when it comes back, as "Until Mar 1", or "No date". */
-export const untilWords = (until: LocalDate | null | undefined) => (until ? `Until ${formatDate(until)}` : 'No date');
+/** Its line where its estimate would follow: when it comes back, with its weekday, as "Until Mon, Mar 1", or "No date". */
+export const untilWords = (until: LocalDate | null | undefined) => (until ? `Until ${formatWeekday(until)}, ${formatDate(until)}` : 'No date');
 
 /** "Back today", then "Back since Mon" for the rest of its week, and spoken with the whole weekday. */
 export function backWords(since: LocalDate, on: LocalDate): { text: string; spoken: string } {

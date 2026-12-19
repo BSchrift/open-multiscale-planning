@@ -10,7 +10,7 @@ import { useDialogFocus } from './useDialogFocus';
 /** The gap it keeps from the window's edge. */
 const EDGE = 16;
 
-function Anchored(props: { label: string; onClose(): void; children: ReactNode }) {
+function Anchored(props: { label: string; onClose(): void; footer?: ReactNode; children: ReactNode }) {
   // A popover, not a layer: the page beside it stays live.
   const ref = useDialogFocus<HTMLDivElement>(props.onClose, { layer: false });
   const { onClose } = props;
@@ -49,15 +49,17 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
   return (
     <div ref={ref} className="panel stack8 qpop popover" role="dialog" aria-label={props.label} tabIndex={-1}>
       {props.children}
+      {props.footer && <div className="popfoot">{props.footer}</div>}
     </div>
   );
 }
 
-export function Popover(props: { label: string; onClose(): void; children: ReactNode }) {
+/** footer: its buttons, at the foot of the popover, and pinned at the sheet's foot on phone. */
+export function Popover(props: { label: string; onClose(): void; footer?: ReactNode; children: ReactNode }) {
   const { layout } = useApp();
   if (layout === 'phone') {
     return (
-      <Sheet label={props.label} onClose={props.onClose}>
+      <Sheet label={props.label} onClose={props.onClose} footer={props.footer}>
         {props.children}
       </Sheet>
     );

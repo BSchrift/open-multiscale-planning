@@ -634,6 +634,34 @@
   background: var(--accent);
 }
 
+/* A meter's tick, such as expected by now: a 2px --ink line 3px past the bar each way, edged 1px in the surface's colour
+   on each side, so it reads at least 3:1 against both the fill and the track. */
+.metertrack {
+  --meter-surface: var(--card);
+  position: relative;
+  display: flex;
+  flex: 1 1 8em;
+}
+
+.metertrack > .meter {
+  flex: 1 1 auto;
+}
+
+.sheet .metertrack,
+.popover .metertrack {
+  --meter-surface: var(--raised);
+}
+
+.metertick {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--meter-surface);
+}
+
 /* KindMark: a short bar in the kind's edge pattern, solid project, double practice, dotted one off, dashed Inbox. Sized in
    em, its fixed size the least. */
 .kindmark {

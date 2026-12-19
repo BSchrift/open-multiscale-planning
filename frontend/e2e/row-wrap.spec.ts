@@ -74,8 +74,8 @@ async function expectFirstLine(row: Locator, short: Locator, parts: (row: Locato
 }
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const taskRow = (scope: Locator, name: string) => scope.locator('.taskline').filter({ has: scope.page().getByRole('button', { name: new RegExp(`^Edit task ${escape(name)},`) }) });
-const rowParts = (row: Locator) => [row.locator('.taskcheck'), row.locator('.rowbtn > .small'), row.locator('.editcue')];
+const taskRow = (scope: Locator, name: string) => scope.locator('.taskline').filter({ has: scope.page().getByRole('button', { name: new RegExp(`^${escape(name)},`) }) });
+const rowParts = (row: Locator) => [row.locator('.taskcheck'), row.locator('.rowbtn > .small')];
 const rowName = (row: Locator) => row.locator('.rowbtn > .grow');
 
 async function open(page: Page, phone: boolean) {

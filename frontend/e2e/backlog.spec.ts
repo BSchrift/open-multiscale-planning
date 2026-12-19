@@ -66,8 +66,8 @@ test('a goal backlog on Goals: add a task, tick one done and drag one to a new p
   await expect(ticks(page)).toHaveCount(2);
 
   // Drag the second above the first: by its handle on desktop, by holding the row on phone.
-  const first = page.getByRole('button', { name: /^Edit task Ask Sam/ });
-  const second = page.getByRole('button', { name: /^Edit task Watch a shaping video/ });
+  const first = page.getByRole('button', { name: /^Ask Sam/ });
+  const second = page.getByRole('button', { name: /^Watch a shaping video, / });
   const target = (await first.boundingBox())!;
   if (phone) {
     await touchDrag(page, second, { x: target.x + target.width / 2, y: target.y + target.height / 2 });

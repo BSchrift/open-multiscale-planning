@@ -29,7 +29,7 @@ test('each action makes one measure: Today interactive, opening capture, typing,
   await expect.poll(() => counts(page)).toEqual({ 'capture.key': 3 });
   await clear(page);
   await page.keyboard.press('Enter');
-  await expect(page.getByText(/Saved to Inbox/).first()).toBeVisible();
+  await expect(page.getByText(/Saved Buy to Inbox/).first()).toBeVisible();
   await expect.poll(() => counts(page)).toEqual({ 'capture.save': 1 });
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);

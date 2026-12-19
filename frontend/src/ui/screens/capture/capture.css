@@ -293,9 +293,3 @@
   position: absolute;
   width: min(420px, calc(100vw - var(--space-4)));
 }
-
-@media (prefers-reduced-motion: reduce) {
-  [data-layout='desktop'] .capsheet {
-    transition: none;
-  }
-}

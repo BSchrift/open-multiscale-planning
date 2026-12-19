@@ -154,7 +154,7 @@ test("Capture's Add details offers the weeks once Send to is One offs, and the t
     await expect(capture.getByText('Saves to One offs, next week')).toBeVisible();
     await capture.getByRole('combobox', { name: 'Capture to One offs' }).press('Enter');
   }
-  await expect(phone ? page.locator('.toast') : capture.getByRole('status')).toContainText('Saved to One offs, next week');
+  await expect(page.locator('.toast')).toContainText(/Saved .+ to One offs, next week\./);
   await expect(capture).toHaveCount(0);
 
   // Waiting in next week to be scheduled, not in this one.

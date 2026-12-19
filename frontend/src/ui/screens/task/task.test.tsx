@@ -680,7 +680,7 @@ describe("the popup's day, deadline and time of day", () => {
     await userEvent.click(within(popup).getByRole('button', { name: 'Add time' }));
     await userEvent.click(within(popup).getByRole('radio', { name: 'Set time' }));
     // Time and its choice share one name, as in Capture and One offs' add form.
-    expect(within(popup).getByRole('group', { name: 'Time' })).toBeInTheDocument();
+    expect(within(popup).getByRole('radiogroup', { name: 'Time' })).toBeInTheDocument();
     const ends = () => within(popup).getByLabelText<HTMLInputElement>('Ends at');
     // A set time is one time until Add end time, which waits for a start.
     expect(within(popup).queryByRole('button', { name: 'Add end time' })).toBeNull();

@@ -654,14 +654,11 @@ test('Edit › Undo undoes typing in a text field, and outside one the newest ch
   await field.pressSequentially('Return the books');
   await page.keyboard.press('Enter');
   await expect.poll(items).toEqual([{ title: 'Return the books' }]);
-  // Capture says it saved once the save is done, and only then does closing it hand the save to the app's toast. The
-  // row is in the database a moment before that, so Escape as soon as it's there could close Capture with no toast.
-  await expect(page.getByRole('dialog', { name: 'Capture' }).getByRole('status')).toContainText('Saved to Inbox');
-  await page.keyboard.press('Escape');
+  // Capture closes once the save is done, as the app's toast says what it saved.
   await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
   // Capture's toast, which puts the save in the undo history as Capture goes. Undo before it, on a slow runner, found
   // nothing to undo.
-  await expect(page.locator('.toast')).toContainText('Saved to Inbox');
+  await expect(page.locator('.toast')).toContainText('Saved Return the books to Inbox.');
   await undo();
   await expect.poll(items).toEqual([]);
 });

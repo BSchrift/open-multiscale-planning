@@ -38,7 +38,7 @@ test('captures to the Inbox from the button and the keyboard', async ({ page }, 
   await field.fill('Return the books');
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
   else await field.press('Enter');
-  if (!phone) await expect(capture.getByRole('status')).toHaveText(/^\s*Saved to Inbox, 4 waiting$/);
+  await expect(page.locator('.toast')).toContainText('Saved Return the books to Inbox.');
   await expect(capture).toHaveCount(0);
   await expect(inboxPane(page).locator('.inboxrow, .morerow').last()).toContainText('Return the books');
 

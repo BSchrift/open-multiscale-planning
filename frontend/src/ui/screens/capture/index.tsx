@@ -40,7 +40,6 @@ import { dayFields, validateBetween } from '../../../core/dayList';
 import type { Between } from '../../../core/dayList';
 import { NO_ESTIMATE_MIN } from '../../../core/plan';
 import type { PlanChange, RecordWrite } from '../../../core/plan';
-import { inboxCount } from '../../../core/queries';
 import { dueBlockId, listRecords, setWeekPick } from '../../../core/records';
 import { DRAWN_DAY, GRID, slotInstants, weekContext } from '../../../core/slots';
 import type { Slot, WorkKind } from '../../../core/slots';
@@ -62,7 +61,6 @@ import { NotesField } from '../../components/notes/NotesField';
 import { emptyDraft, oneOffFields } from '../../components/oneoff/draft';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
-import type { ToastStep } from '../../components/Toast';
 import { useDialogFocus } from '../../components/useDialogFocus';
 import './capture.css';
 import { Button } from '../../components/ds/Button';
@@ -75,9 +73,6 @@ import { useOwnFinder, useTaskSearch } from './TaskSearch';
 const ONE_OFFS = 'oneoffs';
 /** A goal's backlog in the Send to choice: `b:<goal id>`. */
 const BACKLOG = 'b:';
-/** How long desktop shows what it saved before it fades and closes. */
-const SAVED_MS = 700;
-const FADE_MS = 120;
 /** How long typing pauses before a screen reader hears the count, so it isn't talked over by each key's. */
 const SAY_MS = 500;
 /** How long the day and time rest before a screen reader hears the line, so a wheel turning isn't read at each step. */
@@ -265,18 +260,6 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // A day and time in the name dismissed, by its words, while the name holds them.
   const [timeDismissed, setTimeDismissed] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
-  const [saved, setSaved] = useState<string | null>(null);
-  const [fade, setFade] = useState(false);
-  // On desktop the app's toast says it again with Undo as Capture closes, so the two never show at once. Closed sooner,
-  // it says so then.
-  const unsaid = useRef<{ message: string; step: ToastStep } | null>(null);
-  const sayUnsaid = useRef<() => void>(() => undefined);
-  sayUnsaid.current = () => {
-    const said = unsaid.current;
-    unsaid.current = null;
-    if (said) toast.show(said.message, { step: said.step });
-  };
-  useEffect(() => () => sayUnsaid.current(), []);
   const ids = { field: useId(), where: useId(), milestone: useId(), when: useId(), overlap: useId(), note: useId() };
   const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly NewAttachment[], at: Slot | undefined, into: WeekChoice) => {
     const goal = where.startsWith(BACKLOG) ? where.slice(BACKLOG.length) : null;
@@ -304,7 +287,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
         { type: 'task', id: task, fields: gone },
       ],
     };
-    return { waiting: await inboxCount(w.sql), kept, task, undo: await recorded(w.sql, undo) };
+    return { kept, task, undo: await recorded(w.sql, undo) };
   });
 
   const project = projects.find((p) => p.id === where)?.title;
@@ -354,7 +337,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     const timer = setTimeout(() => setRested(text), SAY_MS);
     return () => clearTimeout(timer);
   }, [text]);
-  const found = !slot && !sched && !saved ? findWhen(rested, earliest) : null;
+  const found = !slot && !sched ? findWhen(rested, earliest) : null;
   const offered = found && found.words !== timeDismissed && offerWords(found, today);
   const offerAction = found?.deadline ? 'Add this deadline' : 'Add this day and time';
 
@@ -499,22 +482,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     setFocusTo('row');
   };
 
-  useEffect(() => {
-    if (!saved) return;
-    const timers = [
-      setTimeout(() => setFade(true), SAVED_MS),
-      setTimeout(() => {
-        sayUnsaid.current();
-        close();
-      }, SAVED_MS + FADE_MS),
-    ];
-    return () => timers.forEach(clearTimeout);
-  }, [saved, close]);
-
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const title = captureTitle(text);
-    if (!title || saved || save.pending) return;
+    if (!title || save.pending) return;
     // A range that ends before it starts waits, the line under it saying why.
     if (rangeError) return void refs.end.current?.focus();
     // The row's time as the clock now has it, so a start the clock has passed while Capture was open moves on. With no
@@ -528,42 +499,26 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     const dated = dayAlone ? { ...fields, ...dayFields(dayAlone, null, { between, deadline }) } : fields;
     const done = await save.run(answered.length ? { ...dated, link_offers_answered: answered.slice(-MAX_ANSWERED) } : dated, [...drafts, ...taken], at, chosenWeek);
     if (done === undefined) return perf.cancel('capture.save');
-    const { waiting, kept, task, undo } = done;
+    const { kept, task, undo } = done;
     for (const [id, file] of kept) await platform.files.put(id, file);
-    if (at || dayAlone) {
-      const word = dayAlone && dayWord(dayAlone, today);
-      const message = at
-        ? `Saved to ${place}, ${at.date === today ? '' : `${dayWord(at.date, today)}, `}${slotRange(at)}`
-        : deadline
-          ? `Saved to ${place}, due ${dueDay(dayAlone!, today)}`
-          : `Saved to ${place}, ${word === 'Today' || word === 'Tomorrow' ? word.toLowerCase() : word}${between ? `, ${betweenWords(between)}` : ''}`;
-      const step = { name: 'Save', subject: { type: 'task' as const, id: task }, ...undo };
-      if (slot) toast.show(message, { step });
-      else {
-        // The control that saved goes with Capture, so focus moves to Undo, which holds the toast until the next tap,
-        // and a screen reader hears what was placed, and beside what.
-        const beside = at && weekCtx && firstOverlap(at, weekCtx)?.title;
-        toast.show(message, { step, focusUndo: true, spoken: beside ? `${title}, beside ${beside}.` : `${title}.` });
-      }
-      perf.stopAfterPaint('capture.save');
-      close();
-      return;
-    }
-    const message = where ? `Saved to ${savesTo}` : phone ? 'Saved to Inbox' : `Saved to Inbox, ${waiting} waiting`;
+    // Capture closes at once, and the app's toast says what was saved and where, with the day and time once set, and Undo.
+    const word = dayAlone && dayWord(dayAlone, today);
+    const when = at
+      ? `, ${at.date === today ? '' : `${dayWord(at.date, today)}, `}${slotRange(at)}`
+      : dayAlone
+        ? deadline
+          ? `, due ${dueDay(dayAlone, today)}`
+          : `, ${word === 'Today' || word === 'Tomorrow' ? word.toLowerCase() : word}${between ? `, ${betweenWords(between)}` : ''}`
+        : '';
+    const message = `Saved ${title} to ${savesTo}${when}.`;
     const step = { name: 'Save', subject: { type: 'task' as const, id: task }, ...undo };
-    if (phone) {
-      toast.show(message, { step });
-      close();
-    } else {
-      unsaid.current = { message, step };
-      setText('');
-      setNotes('');
-      setDrafts([]);
-      setLinks([]);
-      setTimeDismissed(null);
-      setSched(null);
-      setSaved(message);
-    }
+    if ((at || dayAlone) && !slot) {
+      // The control that saved goes with Capture, so focus moves to Undo, which holds the toast until the next tap,
+      // and a screen reader hears what the block is beside.
+      const beside = at && weekCtx && firstOverlap(at, weekCtx)?.title;
+      toast.show(message, { step, focusUndo: true, ...(beside ? { spoken: `Beside ${beside}.` } : {}) });
+    } else toast.show(message, { step });
+    close();
     perf.stopAfterPaint('capture.save');
   };
 
@@ -621,11 +576,11 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // The next address not yet answered here, once it's ended, while the task has room for another attachment.
   const answeredKeys = new Set([...links.map((l) => l.found.key), ...drafts.flatMap((d) => (d.kind === 'link' ? [addressKey(d.url)] : []))]);
   const roomForLink = drafts.length + links.filter((l) => l.taken).length < protocol.attachments.maxPerTask;
-  const linkOffer = (!saved && roomForLink && findLinks(text, notes, { title: typing === 'title', notes: typing === 'notes' }).find((f) => !answeredKeys.has(f.key))) || null;
+  const linkOffer = (roomForLink && findLinks(text, notes, { title: typing === 'title', notes: typing === 'notes' }).find((f) => !answeredKeys.has(f.key))) || null;
   const search = useTaskSearch({
     finder,
     typed,
-    active: !details && !saved && !sched,
+    active: !details && !sched,
     show: (total) => !!slot || (!!typed && (listed || total > 0)),
     newWords,
     onNew: () => form.current?.requestSubmit(),
@@ -705,7 +660,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       </span>
     </>
   );
-  const row = sched && !saved && (
+  const row = sched && (
     <ScheduleRow
       fields={sched}
       end={rowEnd}
@@ -945,13 +900,12 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       // A press on the draft keeps Capture open, and the name field its focus.
       onMouseDown={(e) => (onDraft(e) ? e.preventDefault() : e.target === e.currentTarget && !text.trim() && close())}
     >
-      <DesktopSheet fade={fade} onClose={close} {...(slot?.anchor ? { anchor: slot.anchor } : {})}>
+      <DesktopSheet onClose={close} {...(slot?.anchor ? { anchor: slot.anchor } : {})}>
         <form ref={form} onSubmit={submit}>
           <input
             className="capinput"
             autoFocus
             aria-label={`Capture to ${place}`}
-            readOnly={!!saved}
             maxLength={MAX_TITLE}
             value={text}
             placeholder="Type a thought"
@@ -977,7 +931,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             </div>
           )}
           {rowLines}
-          {details && !saved && (
+          {details && (
             <div className="capdetails">
               {detailsTime}
               <div className="capplace">
@@ -998,17 +952,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             </div>
           )}
           <div className="capfoot">
-            {/* Mounted empty from the start: screen readers skip a live region that arrives already filled. */}
-            <span className="capstatus" role="status">
-              {saved && (
-                <>
-                  <Icon name="done" size={16} />{' '}
-                  {saved}
-                </>
-              )}
-            </span>
-            {!saved && (
-              <>
+            <>
                 <span className="row">
                   <span>Saves to {savesTo}</span>
                   {detailsToggle('capact')}
@@ -1028,8 +972,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
                     Save
                   </button>
                 </span>
-              </>
-            )}
+            </>
           </div>
         </form>
       </DesktopSheet>
@@ -1135,7 +1078,7 @@ function ScheduleRow(props: {
   );
 }
 
-function DesktopSheet(props: { fade: boolean; onClose(): void; anchor?(): DOMRect | undefined; children: ReactNode }) {
+function DesktopSheet(props: { onClose(): void; anchor?(): DOMRect | undefined; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   // Beside the draft, on the side with room, its top level with the draft's. A draft too wide for either side, as on
   // Today's timeline, has it below, or above where there's no room below. Kept on screen, and placed again after each
@@ -1157,7 +1100,7 @@ function DesktopSheet(props: { fade: boolean; onClose(): void; anchor?(): DOMRec
     el.style.top = `${Math.max(BESIDE_PX, Math.min(y, innerHeight - h - BESIDE_PX))}px`;
   });
   return (
-    <div ref={ref} className={`capsheet${props.fade ? ' fade' : ''}`} role="dialog" aria-label="Capture" tabIndex={-1}>
+    <div ref={ref} className="capsheet" role="dialog" aria-label="Capture" tabIndex={-1}>
       {props.children}
     </div>
   );

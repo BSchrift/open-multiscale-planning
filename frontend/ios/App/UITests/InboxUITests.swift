@@ -262,7 +262,7 @@ final class InboxUITests: ShellTestCase {
         let save = app.webButton("Save")
         app.clearOfTheKeyboard([save])
         save.tap()
-        exists(app.webText("Saved to Bake a sourdough loaf, A starter that rises"))
+        exists(app.webText("Saved Draft the summary to Bake a sourdough loaf, A starter that rises."))
         gone(sending)
 
         // It's under the milestone, its description formatted.

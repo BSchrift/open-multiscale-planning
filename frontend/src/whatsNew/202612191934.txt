@@ -1,0 +1,1 @@
+Plan's sections are cards with headings, and each row shows what kind of work it is.

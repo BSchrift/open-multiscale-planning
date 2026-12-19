@@ -118,7 +118,7 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   await actions.getByRole('button', { name: 'Schedule…' }).click();
   await menu.getByRole('menuitem', { name: 'Choose a time…' }).click();
   await expect(popup).toHaveCount(0);
-  await expect(phone ? page.getByText(/^Placing Return the drill, /) : page.getByRole('group', { name: 'Placing Return the drill' })).toBeVisible();
+  await expect(phone ? page.getByText(/^Placing Return the drill, /) : page.getByRole('region', { name: 'Placing Return the drill' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

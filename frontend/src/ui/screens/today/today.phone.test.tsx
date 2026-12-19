@@ -196,8 +196,8 @@ describe("Today on phone, with the week's strip over the day", () => {
     await open(week, { layout: 'phone' });
     await heading('Today');
     expect(within(await strip()).getByRole('button', { name: /^Mon Nov 2/ })).toHaveAttribute('aria-pressed', 'true');
-    // Under each day, its hours planned.
-    expect(within(await strip()).getByRole('button', { name: /^Wed Nov 4.*1h planned/ })).toBeVisible();
+    // Under each day still to come, its free time.
+    expect(within(await strip()).getByRole('button', { name: /^Wed Nov 4, W 4, \d+h( \d+m)? free/ })).toBeVisible();
     // Folded away only once the day scrolls: until then the seven days are what's reached, not the slim bar.
     expect(screen.queryByRole('button', { name: /Show the week$/ })).toBeNull();
 

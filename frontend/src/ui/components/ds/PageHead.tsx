@@ -3,7 +3,7 @@
 // under More; phone puts every one under its header menu, in the same order. On phone Capture comes first in the
 // action slot, as a secondary button with the plus icon, since nothing floats over the page.
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
 import { useApp } from '../../app/store';
 import { Menu } from '../Menu';
@@ -34,10 +34,12 @@ export function actionEntries(actions: readonly PageAction[]): MenuEntry[] {
 
 function MoreMenu(props: { label: string; actions: readonly PageAction[] }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
   if (!props.actions.length) return null;
   return (
     <>
       <Button
+        ref={button}
         variant="chrome"
         icon="more"
         label={props.label}
@@ -55,6 +57,8 @@ function MoreMenu(props: { label: string; actions: readonly PageAction[] }) {
           at={at}
           onChoose={(id) => {
             setAt(null);
+            // Back on More first, so a dialog the action opens gives focus back to it on closing.
+            button.current?.focus();
             props.actions.find((a) => a.id === id)?.run();
           }}
           onClose={() => setAt(null)}

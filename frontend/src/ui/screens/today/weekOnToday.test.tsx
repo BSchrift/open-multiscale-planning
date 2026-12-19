@@ -413,12 +413,13 @@ describe("the week's strip and figures on Today", () => {
     await midweek(open, { seed: planned });
     const days = await strip();
     // Only what's still ahead: today's block and four piano sessions still to place.
-    expect(screen.getByText('6h 30m planned')).toBeVisible();
-    expect(screen.getByText('42h 30m free of 49h')).toBeVisible();
-    expect(screen.getByText('6h 30m planned').closest('.sfsum')!.querySelector('.fitring')).toHaveClass('calm');
-    // Today has only its evening left, so it's packed. Under each day, its hours planned.
+    expect(screen.getByText('6h 30m planned · 42h 30m free')).toBeVisible();
+    // Its fit, one Meter of the kinds stacked, in place of the ring.
+    expect(screen.getByRole('meter', { name: "Planned of the week's free time" })).toHaveAttribute('aria-valuetext', '6h 30m planned, 42h 30m free');
+    expect(document.querySelector('.sfsum .fitring')).toBeNull();
+    // Today has only its evening left, so it's packed. Under each day still to come, its free time.
     expect(days[2]).toHaveAttribute('aria-pressed', 'true');
-    expect(days[2]).toHaveAccessibleName('Wed Nov 4, W 4, 5h planned, 30m free, packed');
+    expect(days[2]).toHaveAccessibleName('Wed Nov 4, W 4, 30m free, packed');
     expect(days[2]).toHaveClass('tight');
     expect(screen.getByText('Wed Nov 4 is packed')).toBeVisible();
     expect(screen.getByText('30m free of 5h available that day.')).toBeVisible();
@@ -459,7 +460,7 @@ describe("the week's strip and figures on Today", () => {
     await heading('Today');
     await userEvent.click(await screen.findByRole('button', { name: 'Next week' }));
     expect(await screen.findByText('Nov 9 to Nov 15')).toBeVisible();
-    expect(screen.getByText('61h 30m free of 65h')).toBeVisible();
+    expect(screen.getByText(/ planned · 61h 30m free$/)).toBeVisible();
   });
 
   it('the strip draws each kind of block in its own colour', async () => {
@@ -619,7 +620,8 @@ describe("the week's blocks on Today's day", () => {
     await userEvent.click(within(await within(popup).findByRole('region', { name: 'Time block' })).getByRole('button', { name: 'Move…' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Move to' })).getByRole('menuitem', { name: 'Choose a time…' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(await screen.findByText('Moving Draft the summary, 1h, from Tue 6pm')).toBeVisible();
+    // The placing bar pinned to the foot says it politely.
+    expect(await screen.findByText(/^Moving Draft the summary, 1h, from Tue 6pm/, { selector: '[role=status]' })).toBeVisible();
     await userEvent.click((await strip())[5]!);
     await userEvent.click(screen.getByRole('button', { name: 'Move here' }));
     await waitFor(async () => expect((await block('b1')(t))?.start).toBe(at('18:00', '2026-11-07')));
@@ -892,8 +894,8 @@ describe('placing planning from Choose another time, on Today', () => {
     await handle('Plan Oct 26 to Nov 7 and the week of Nov 9');
     expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
     await userEvent.click((await strip())[6]!);
-    expect(await screen.findByText('Too late: plan it by Sat Nov 7.')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Place here' })).toBeDisabled();
+    expect(await screen.findByText(/Too late: plan it by Sat Nov 7\.$/, { selector: '[role=status]' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Place here' })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click((await strip())[5]!);
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
     expect(await screen.findByText(/^Planning scheduled for Sat /)).toBeVisible();
@@ -1011,7 +1013,7 @@ describe("Reset this week's plan, from Today's menu", () => {
 
   it('shows only while the week has something to reset, and never on a past week', async () => {
     await today();
-    await fromMenu("Reset this week's plan");
+    await fromMenu("Reset this week's plan…");
     await userEvent.click(within(screen.getByRole('dialog', { name: "Reset this week's plan?" })).getByRole('button', { name: 'Cancel' }));
     await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
     await screen.findByText('Past weeks can be viewed but not changed.');
@@ -1026,7 +1028,7 @@ describe("Reset this week's plan, from Today's menu", () => {
 
   it('asks first, saying what goes and what stays, and Cancel changes nothing', async () => {
     const t = await today();
-    await fromMenu("Reset this week's plan");
+    await fromMenu("Reset this week's plan…");
     const dialog = screen.getByRole('dialog', { name: "Reset this week's plan?" });
     expect(dialog).toHaveAccessibleDescription(
       'This takes out: 2 tasks picked for this week. 2 blocks still to come, 1 of them a practice session. ' +
@@ -1043,7 +1045,7 @@ describe("Reset this week's plan, from Today's menu", () => {
   it('takes the plan out on Reset plan, says so with Undo, and Undo puts it all back', async () => {
     localStorage.setItem(`multiscale.planning.step.${WEEK}`, '3');
     const t = await today();
-    await fromMenu("Reset this week's plan");
+    await fromMenu("Reset this week's plan…");
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset plan' }));
 
     expect(await screen.findByText("Reset this week's plan: 2 tasks and 2 blocks removed.")).toBeVisible();
@@ -1067,7 +1069,7 @@ describe("Reset this week's plan, from Today's menu", () => {
     expect(localStorage.getItem(`multiscale.planning.step.${WEEK}`)).toBe('3');
     // The menu offers it again.
     await waitFor(() => expect(screen.queryByText('Not planned yet')).toBeNull());
-    expect(await resets()).toEqual(["Reset this week's plan"]);
+    expect(await resets()).toEqual(["Reset this week's plan…"]);
   });
 
   it("offers Reset next week's plan on next week, which leaves this week alone", async () => {
@@ -1081,7 +1083,7 @@ describe("Reset this week's plan, from Today's menu", () => {
     await heading('Today');
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
     await screen.findByText('Nov 9 to Nov 15');
-    await fromMenu("Reset next week's plan");
+    await fromMenu("Reset next week's plan…");
     const dialog = screen.getByRole('dialog', { name: "Reset next week's plan?" });
     expect(dialog).toHaveAccessibleDescription(
       'This takes out: 1 task picked for next week. It keeps: Your tasks and practices themselves. ' +

@@ -637,13 +637,13 @@
   overflow-wrap: anywhere;
 }
 
+/* The task count is Meta, not a link's colour: the whole row is the one button. */
 [data-layout] .sttasks {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  color: var(--accent-text);
-  font-size: var(--fs-label);
-  font-weight: var(--fw-strong);
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
   white-space: nowrap;
 }
 

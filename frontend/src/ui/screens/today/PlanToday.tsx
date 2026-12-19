@@ -29,6 +29,7 @@ import type { BlockKind } from '../../components/blocks/describe';
 import { Button } from '../../components/ds/Button';
 import { blockClass, LOOK } from '../../components/ds/Block';
 import { Icon } from '../../components/ds/Icon';
+import { RowQuestion } from '../../components/ds/Questions';
 import { SinceGroup } from '../../components/planning/SincePlanned';
 import { Sheet } from '../../components/Sheet';
 import { TaskName } from '../../components/task/TaskName';
@@ -233,7 +234,10 @@ function PlanRow(props: { plan: PlanTodayModel; row: Row; onChoose(row: Row): vo
     ? `${away ? `${away}, ` : ''}${formatTimeOfDay(done.placed.slot.start)} to ${formatTimeOfDay(done.placed.slot.end)} · ${row.where}`
     : done.given
       ? `Any time today · ${row.where}`
-      : `${row.where} · ${row.list === 'day' ? formatMinutes(x.left) : x.line}${!slot && !asking ? ' · No open time today' : ''}`;
+      : asking
+        ? // The question is the row question's own words, under it (ts-19 B).
+          `${row.where} · ${formatMinutes(x.left)}`
+        : `${row.where} · ${row.list === 'day' ? formatMinutes(x.left) : x.line}${!slot ? ' · No open time today' : ''}`;
   const time = slot && formatTimeOfDay(slot.start);
   // Every row's choices stay as they are while a tap saves, so nothing dims and focus stays on the one pressed.
   const once = (fn: () => unknown) => () => {
@@ -254,55 +258,45 @@ function PlanRow(props: { plan: PlanTodayModel; row: Row; onChoose(row: Row): vo
         <div className="small quiet">{meta}</div>
       </div>
       {/* Its time, Any time and Choose a time each keep a column of their own in every row, so they line up down the
-          list, and one lit keeps its words and its place. Asked Still want this? on its line, Keep and Drop take the
-          first two. */}
-      {/* Asked, the line of buttons is a row question (foundation 8): the group named by its question, which the row's
-          line says, Keep outlined and Drop in danger, neither filled. */}
-      <div className="ptacts" role={asking ? 'group' : undefined} aria-label={asking ? `Still want this? ${x.title}` : undefined}>
-        {asking ? (
-          <>
-            <Button size="compact" type="button" aria-label={`Keep ${x.title}`} onClick={once(() => plan.act.keep(x.carried!))}>
-              Keep
+          list, and one lit keeps its words and its place. Asked Still want this?, the row question takes their place. */}
+      {/* Asked, the design system's RowQuestion (ts-19 B): the question, then Keep outlined and Drop in danger, neither
+          filled, each named for the row. */}
+      {asking ? (
+        <RowQuestion question="Still want this?" name={x.title} keep="Keep" drop="Drop" onKeep={once(() => plan.act.keep(x.carried!))} onDrop={once(() => plan.act.drop(x.carried!, task))} />
+      ) : (
+        <div className="ptacts">
+          {slot && (
+            <Button
+              size="compact"
+              className="pttime"
+              type="button"
+              aria-pressed={!!done.placed}
+              aria-label={`${time}${away ? ` ${away}` : ''}: ${x.title}`}
+              onClick={once(() => (done.placed ? plan.takeBack(row, done.placed) : plan.place(row, slot)))}
+            >
+              {time}
             </Button>
-            <Button variant="destructive" size="compact" type="button" aria-label={`Drop ${x.title}`} onClick={once(() => plan.act.drop(x.carried!, task))}>
-              Drop
+          )}
+          {offersAny && !done.placed && (
+            <Button
+              size="compact"
+              className="ptany"
+              type="button"
+              aria-pressed={!!done.given}
+              aria-label={`Any time: ${x.title}`}
+              onClick={once(() => (done.given ? plan.takeBackDay(row, done.given) : plan.give(row, task)))}
+            >
+              Any time
             </Button>
-          </>
-        ) : (
-          <>
-            {slot && (
-              <Button
-                size="compact"
-                className="pttime"
-                type="button"
-                aria-pressed={!!done.placed}
-                aria-label={`${time}${away ? ` ${away}` : ''}: ${x.title}`}
-                onClick={once(() => (done.placed ? plan.takeBack(row, done.placed) : plan.place(row, slot)))}
-              >
-                {time}
-              </Button>
-            )}
-            {offersAny && !done.placed && (
-              <Button
-                size="compact"
-                className="ptany"
-                type="button"
-                aria-pressed={!!done.given}
-                aria-label={`Any time: ${x.title}`}
-                onClick={once(() => (done.given ? plan.takeBackDay(row, done.given) : plan.give(row, task)))}
-              >
-                Any time
-              </Button>
-            )}
-            {!done.placed && (
-              // Quiet: it leads to placing by hand, where the one-press choices beside it are outlined (ts-19 A).
-              <Button variant="quiet" size="compact" className="ptchoose" type="button" aria-label={`Choose a time: ${x.title}`} onClick={once(() => props.onChoose(row))}>
-                Choose a time
-              </Button>
-            )}
-          </>
-        )}
-      </div>
+          )}
+          {!done.placed && (
+            // Quiet: it leads to placing by hand, where the one-press choices beside it are outlined (ts-19 A).
+            <Button variant="quiet" size="compact" className="ptchoose" type="button" aria-label={`Choose a time: ${x.title}`} onClick={once(() => props.onChoose(row))}>
+              Choose a time
+            </Button>
+          )}
+        </div>
+      )}
     </li>
   );
 }

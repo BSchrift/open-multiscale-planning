@@ -150,7 +150,7 @@ describe('Plan today', () => {
     expect(choices().map((b) => b.querySelector('[data-icon]'))).toEqual([null, null, null]);
   });
 
-  it('asks Still want this? on the line under its name, with only Keep and Drop below it, each named for the task', async () => {
+  it('asks Still want this? as the design system's row question under its name, Keep and Drop each named for the task (ts-19 B)', async () => {
     await open(
       async (w) => {
         await morning(w);
@@ -160,13 +160,13 @@ describe('Plan today', () => {
       { layout: 'phone' },
     );
     const sheet = await plan('phone');
-    const question = within(list(sheet, 'To schedule')).getByText('One offs · 45m · Still want this?');
-    const row = question.closest('li')!;
-    // The question is the row's own line; the line of buttons holds only buttons.
-    expect(question.closest('.ptname')).not.toBeNull();
-    expect(row.querySelector('.ptacts')!.children).toHaveLength(2);
-    expect([...row.querySelector('.ptacts')!.children].every((c) => c.tagName === 'BUTTON')).toBe(true);
-    expect(within(row).getByRole('group', { name: 'Still want this? Renew the passport' })).toBe(row.querySelector('.ptacts'));
+    const row = within(list(sheet, 'To schedule')).getByText('One offs · 45m').closest('li')!;
+    // The question is the row question's own words, so the row's line doesn't say it again, and no times are offered.
+    const asks = within(row).getByRole('group', { name: 'Still want this? Renew the passport' });
+    expect(asks).toHaveClass('rowq');
+    expect(within(asks).getByText('Still want this?')).toBeVisible();
+    expect(row.querySelector('.ptacts')).toBeNull();
+    expect(within(asks).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep', 'Drop']);
     expect(within(row).getByRole('button', { name: 'Keep Renew the passport' })).toHaveTextContent(/^Keep$/);
     // Neither filled: Keep outlined, Drop in danger.
     expect(within(row).getByRole('button', { name: 'Keep Renew the passport' })).not.toHaveClass('pri');

@@ -357,6 +357,15 @@ describe('answering', () => {
   });
 });
 
+describe('RowQuestion', () => {
+  it('in a list of several, names its group and each button for its row (ts-19 B)', () => {
+    render(<RowQuestion question="Still want this?" name="Renew the passport" keep="Keep" drop="Drop" onKeep={() => undefined} onDrop={() => undefined} />);
+    const asks = screen.getByRole('group', { name: 'Still want this? Renew the passport' });
+    expect(within(asks).getByRole('button', { name: 'Keep Renew the passport' })).toHaveTextContent(/^Keep$/);
+    expect(within(asks).getByRole('button', { name: 'Drop Renew the passport' })).toHaveClass('danger');
+  });
+});
+
 describe('ToScheduleList', () => {
   it('takes a name as the tap path of each row, with no trailing action, and a pointer press for a held drag (ts-11 B)', () => {
     const press = vi.fn();

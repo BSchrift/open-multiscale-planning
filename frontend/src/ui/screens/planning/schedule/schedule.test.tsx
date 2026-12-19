@@ -50,7 +50,7 @@ const row = (title: string) => screen.getAllByText(title, { selector: '.subline'
 /** A row's button in the list, rather than the same task's name under Now, which opens its popup. */
 const rowButton = (name: RegExp) => within(screen.getByRole('list', { name: 'Tasks' })).getByRole('button', { name });
 /** On desktop, the task or practice being placed, pinned at the top of the list. */
-const now = () => screen.getByRole('region', { name: 'Now' });
+const now = () => screen.getByRole('region', { name: 'Placing' });
 /** Esc out of the task popup a task opens. */
 async function closePopup() {
   await waitFor(() => expect(document.querySelector('.taskpop')).not.toBeNull());
@@ -81,7 +81,7 @@ describe('Schedule on desktop', () => {
 
   it("the current task's name opens the task's popup, and Esc brings focus back to it", async () => {
     await open();
-    const name = within(await screen.findByRole('region', { name: 'Now' })).getByRole('button', { name: 'Collect the sources' });
+    const name = within(await screen.findByRole('region', { name: 'Placing' })).getByRole('button', { name: 'Collect the sources' });
     await userEvent.click(name);
     const popup = await screen.findByRole('dialog', { name: 'Collect the sources' });
     expect(within(popup).getByRole('button', { name: 'Delete task' })).toBeVisible();

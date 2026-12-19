@@ -62,7 +62,7 @@ test('desktop: drag the task to a time, place it, then place the rest with Undo'
   // The row in the list, rather than the same task's name under Now, which opens its popup.
   await expect(page.getByRole('list', { name: 'Tasks' }).getByRole('button', { name: /^Write chapter one/ })).toHaveAttribute('aria-current', 'step');
   // Now moves on to the next task, and focus with it, at the top of the list rather than falling to the page.
-  await expect(page.getByRole('region', { name: 'Now' }).getByRole('heading', { name: 'Write chapter one' })).toBeFocused();
+  await expect(page.getByRole('region', { name: 'Placing' }).getByRole('heading', { name: 'Write chapter one' })).toBeFocused();
 
   await page.getByRole('button', { name: 'Place the rest at suggested times' }).click();
   await expect(page.getByText('Nothing left to place · 2 at their set times')).toBeVisible();
@@ -255,7 +255,7 @@ test('desktop: in a long list the one being placed stays at the top under Now, a
   test.skip(info.project.name !== 'desktop', 'The list beside the week is the desktop layout');
   await page.setViewportSize({ width: 1280, height: 800 });
   const errors = await openSchedule(page, false, longWeek);
-  const now = page.getByRole('region', { name: 'Now' });
+  const now = page.getByRole('region', { name: 'Placing' });
   const title = now.getByRole('heading', { level: 4 });
   // Practices are up first, in a list of their own above the tasks, and those at their set times are ticked below them.
   await expect(page.getByText('19 to place · 2 at their set times')).toBeVisible();
@@ -371,7 +371,7 @@ test('phone: All tasks lists practices first, and a task comes out of this week 
 test('desktop: a task moved by hand stays where it was put when it is clicked, and a click on a task or its block opens its popup', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
   const errors = await openSchedule(page, false);
-  const now = page.getByRole('region', { name: 'Now' });
+  const now = page.getByRole('region', { name: 'Placing' });
   const draft = page.getByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm, Project\. Being placed\./ });
   // One column right and 40px down: a day later and an hour later, at 40px an hour.
   const box = (await draft.boundingBox())!;
@@ -536,7 +536,7 @@ test("Mark done on a placed task's card finishes the task and takes its block of
 test('desktop: a right-click on empty time offers New task here while a task waits, and Capture saves it there', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout; phone has New task');
   const errors = await openSchedule(page, false);
-  const now = page.getByRole('region', { name: 'Now' });
+  const now = page.getByRole('region', { name: 'Placing' });
   await expect(now.getByRole('heading', { name: 'Collect the sources' })).toBeVisible();
   // Wednesday on the editing grid, 4pm: ten hours after 6am at 40px an hour.
   await page.locator('.colbody[data-drop-date="2026-11-04"]').click({ button: 'right', position: { x: 20, y: 401 } });

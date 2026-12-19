@@ -3,7 +3,7 @@
 // and Skip for its day. Each waits as a block at
 // its best time with other suggested times; it drags anywhere on a 15-minute grid and snaps to a suggestion. Place here
 // puts it on the week, taking any block it lands on off to place again, and a shorter block leaves the rest to place.
-// Desktop places on the week grid beside the list, with the current task pinned above it under Now; phone compares days
+// Desktop places on the week grid beside the list, with the current task pinned above it in the placing bar; phone compares days
 // in a strip over one day, with the current task in a dock. A task can be taken out of this week from the list, and a
 // placed task's block can finish the task, as Done does in Today's block popup. A task's row, block or name opens its
 // popup, and a row or block is chosen behind it; nothing moves until it's dragged or placed. A new task can be made
@@ -128,7 +128,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const nowBox = useRef<HTMLElement>(null);
   const listBox = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
-  // Desktop: a row focused while scrolled under the pinned Now stops clear of it, so focus is never hidden behind it.
+  // Desktop: a row focused while scrolled under the placing bar stops clear of it, so focus is never hidden behind it.
   useLayoutEffect(() => listBox.current?.style.setProperty('--now-h', `${nowBox.current?.offsetHeight ?? 0}px`));
   // The app's toast sits under a phone flow, so phone says it above the dock, as Pick tasks does.
   const [flash, setFlash] = useState<{ text: string; undo?: () => unknown } | null>(null);
@@ -568,36 +568,38 @@ export function ScheduleStep(props: ScheduleStepProps) {
     </div>
   );
 
+  // On desktop the placing bar's buttons are compact, so the bar stays one band over the list.
+  const size = phone ? {} : ({ size: 'compact' } as const);
   const buttons = (cls: string) =>
     editB ? (
       <div className="row schacts">
         {/* Not Done: that marks a task done wherever else a block offers it, and this only stops changing the block. */}
-        <Button variant="primary" className={cls} type="button" onClick={done}>
+        <Button variant="primary" className={cls} {...size} type="button" onClick={done}>
           Done editing
         </Button>
         {editB.task_id && isTaskBlock(editB.kind) && !editB.ended && (
-          <Button className={cls} type="button" onClick={() => void markDone(editB)}>
+          <Button className={cls} {...size} type="button" onClick={() => void markDone(editB)}>
             <Icon name="done" size={16} />
             Mark done
           </Button>
         )}
-        <Button className={cls} type="button" onClick={() => void remove(editB)}>
+        <Button className={cls} {...size} type="button" onClick={() => void remove(editB)}>
           Remove from calendar
         </Button>
       </div>
     ) : (
       <div className="row">
         {draftSlot && (
-          <Button variant="primary" className={cls} type="button" onClick={() => void place()}>
+          <Button variant="primary" className={cls} {...size} type="button" onClick={() => void place()}>
             Place here
           </Button>
         )}
         {skipDay ? (
-          <Button className={cls} type="button" onClick={() => void skipThatDay()}>
+          <Button className={cls} {...size} type="button" onClick={() => void skipThatDay()}>
             Skip {DAY_NAMES[weekday(skipDay)]}
           </Button>
         ) : (
-          <Button className={cls} type="button" onClick={skip}>
+          <Button className={cls} {...size} type="button" onClick={skip}>
             Skip for now
           </Button>
         )}
@@ -653,7 +655,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
               {cur && (
                 <section key={cur.id} ref={nowBox} className={`schednow card${kindCls(cur)}`} aria-labelledby={`${groupId}now`}>
                   <h3 id={`${groupId}now`} className="schedgh">
-                    Now
+                    Placing
                   </h3>
                   <div className="scheddetail stack8">
                     <h4 ref={nowRef} className="schedtitle" tabIndex={-1}>

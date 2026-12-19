@@ -17,9 +17,9 @@
 [data-layout='phone'] .planning .weektop > .card { padding: var(--space-3) var(--space-3); }
 [data-layout='phone'] .planning .card > .daywrap { padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-12) + var(--space-3)); }
 [data-layout='phone'] .planning .card .dragday { margin-bottom: 0; }
-/* The task being placed, pinned under Now above the list, below the pinned Does it fit bar, so its controls stay in reach
+/* The placing bar: the task being placed, pinned above the list, under the frame's pinned tabs and fit line, so its controls stay in reach
    however long the list is. A popover from a row below still opens over it. */
-[data-layout='desktop'] .planning .schednow { position: sticky; top: 16px; z-index: var(--z-raised); padding: var(--space-2) var(--space-3) var(--space-3); background: var(--accent-tint); }
+[data-layout='desktop'] .planning .schednow { position: sticky; top: calc(var(--framepin, 0px) + var(--space-2)); z-index: var(--z-raised); padding: var(--space-2) var(--space-3) var(--space-3); background: var(--accent-tint); }
 [data-layout='desktop'] .planning .schedcard button { scroll-margin-top: calc(var(--now-h, 0px) + 48px); }
 [data-layout] .planning .schedgh { margin: 0; padding: var(--space-2) var(--space-2) var(--space-1); font-size: var(--fs-caption); font-weight: var(--fw-strong); color: var(--ink-3); }
 [data-layout='desktop'] .planning .schednow .schedgh { padding: 0 0 var(--space-1); }

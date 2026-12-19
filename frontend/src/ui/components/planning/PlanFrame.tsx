@@ -8,7 +8,7 @@
 // The steps follow the tabs pattern with manual activation: a step swaps the whole panel and the primary, so Left and
 // Right (Home, End) only move focus along the tabs, and Enter or Space opens the focused one.
 
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode, Ref } from 'react';
 import { useLargeText } from '../../app/largeText';
 import { Button } from '../ds/Button';
@@ -59,6 +59,18 @@ export function PlanFrame(props: {
   const tabId = (key: string) => `${id}tab-${key}`;
   const panelId = `${id}panel`;
   const list = useRef<HTMLDivElement>(null);
+  // How tall the pinned tabs are on desktop, so what a step pins itself, as Schedule's placing bar, sits under them.
+  const pin = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = pin.current;
+    const frame = el?.closest<HTMLElement>('.planframe');
+    if (!el || !frame || phone) return;
+    const measure = () => frame.style.setProperty('--framepin', `${el.offsetHeight}px`);
+    measure();
+    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    sized?.observe(el);
+    return () => sized?.disconnect();
+  }, [phone]);
   // The tab that holds the Tab stop: the open step's, until the arrows move focus along.
   const [roving, setRoving] = useState<string | null>(null);
   const stop = roving && steps.some((s) => s.key === roving) ? roving : step;
@@ -153,7 +165,7 @@ export function PlanFrame(props: {
           {add}
         </div>
         {props.under}
-        <div className="framepin">
+        <div ref={pin} className="framepin">
           <div className="frametabrow">
             {tabs}
             {!phone && (back || props.actions) && (

@@ -310,6 +310,7 @@
   cursor: pointer;
 }
 .dlfold .dlt {
+  flex: none;
   font-size: var(--fs-heading);
   line-height: var(--lh-heading);
   font-weight: var(--fw-strong);

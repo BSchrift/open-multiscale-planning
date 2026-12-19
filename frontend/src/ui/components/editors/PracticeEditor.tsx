@@ -361,19 +361,20 @@ export function PracticeFields(props: {
         </div>
       )}
       <div className="row">
-        <Button ref={saveRef} {...btn} variant="primary" type="button" onClick={() => void save()}>
-          Save
+        <Button size="compact" type="button" onClick={() => void pause()}>
+          {p.state === 'paused' ? 'Resume' : 'Pause'}
+        </Button>
+      </div>
+      {/* In the practice popup's order: Drop practice at the start, then Cancel and Save. */}
+      <div className="row taskpopbar">
+        <Button variant="destructive" size="compact" className="taskpopdelete" type="button" onClick={end}>
+          Drop practice
         </Button>
         <Button {...btn} type="button" onClick={() => props.onClose()}>
           Cancel
         </Button>
-      </div>
-      <div className="row">
-        <Button size="compact" type="button" onClick={() => void pause()}>
-          {p.state === 'paused' ? 'Resume' : 'Pause'}
-        </Button>
-        <Button size="compact" type="button" onClick={end}>
-          Drop practice
+        <Button ref={saveRef} {...btn} variant="primary" type="button" onClick={() => void save()}>
+          Save
         </Button>
       </div>
       <HomeNotes home={{ type: 'practice', id: p.id }} />

@@ -1,7 +1,7 @@
 // The steps for installing the new Mac app by hand, for an app too old to replace itself. Settings › Updates and the
-// sidebar's notice open it. What's behind it is inert while it's open: VoiceOver doesn't reliably keep to aria-modal.
+// sidebar's notice open it. Its sheet is a layer, so what's behind it is inert while it's open.
 
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../app/store';
 import { Sheet } from './Sheet';
@@ -9,14 +9,6 @@ import { Button } from './ds/Button';
 
 export function HowToUpdate(props: { download: string; onClose(): void }) {
   const { platform } = useApp();
-  // Before the dialog's own focus handling gives focus back on close, which it can't to an inert button.
-  useLayoutEffect(() => {
-    const behind = Array.from(document.querySelectorAll<HTMLElement>('[data-layout] > .side, [data-layout] > .mainarea'));
-    for (const element of behind) element.setAttribute('inert', '');
-    return () => {
-      for (const element of behind) element.removeAttribute('inert');
-    };
-  }, []);
   // If what opened it has gone, as when a check finds the update can be taken after all, focus goes to the current page.
   useEffect(
     () => () =>

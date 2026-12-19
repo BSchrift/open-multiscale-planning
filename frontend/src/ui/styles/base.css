@@ -15,7 +15,8 @@
 .paceline{padding:var(--space-1) 0;border-top:2px dashed var(--warn);color:var(--warn);font-size:var(--fs-meta)}
 .pxbar{flex:1 1 auto;height:4px;border-radius:var(--radius-block);background:var(--wash)}
 .pxbar span{display:block;height:100%;border-radius:var(--radius-block);background:var(--project)}
-.fielderr{color:var(--danger);font-size:var(--fs-meta)}
+.fielderr{display:flex;align-items:flex-start;gap:var(--space-1);color:var(--danger);font-size:var(--fs-meta)}
+.fielderr>.ico{margin-top:calc((var(--lh-meta) - max(var(--icon-sm), 1em)) / 2)}
 /* .subhead draws a heading of another level as an h3. */
 h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(--ink-3)}
 .stack8{display:flex;flex-direction:column;gap:var(--space-2)}
@@ -45,7 +46,8 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .signing{display:flex;align-items:center;gap:var(--space-3);color:var(--ink-2)}
 .spinner{flex:none;width:20px;height:20px;border:2px solid var(--hairline);border-top-color:var(--accent);border-radius:var(--radius-circle);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.spinner{animation-duration:var(--dur-slow)}}
+/* With less motion the spinner turns slowly, at twice its period, rather than flickering at the reset's all-but-zero duration. */
+@media (prefers-reduced-motion:reduce){.spinner{animation:spin 1.6s linear infinite !important}}
 .paxis span{position:absolute;top:0;white-space:nowrap}
 .ptick{position:absolute;top:0;bottom:0;width:1px;background:var(--hairline)}
 .pweekband{position:absolute;top:0;bottom:0;background:var(--project-tint)}

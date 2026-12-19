@@ -236,15 +236,14 @@ p {
   bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 84px);
 }
 
-/* Over a sheet or Process there's no tab bar, and the bottom is busy, so the toast drops from the top. */
+/* Over a sheet or Process there's no tab bar: the toast sits at the foot of the screen, never over a sheet's head. */
 [data-layout='phone']:has(.sheet, .pxflow) .toast {
-  top: calc(env(safe-area-inset-top) + var(--space-2));
-  bottom: auto;
+  bottom: max(var(--space-2), env(safe-area-inset-bottom));
 }
 
-/* Above a bar docked at the foot, such as Process's buttons or a flow's Continue, by its height as Toast.tsx measures it.
-   Over a sheet it still drops from the top. */
-[data-layout]:not(:has(.sheet)) .toast[data-docked] {
+/* Above a bar docked at the foot, such as Process's buttons, a flow's Continue or an open sheet's pinned footer, by its
+   height as Toast.tsx measures it. */
+[data-layout] .toast[data-docked] {
   top: auto;
   bottom: calc(var(--dock) + var(--space-2));
   /* At the largest text sizes it scrolls rather than run off the top of the screen. */
@@ -721,6 +720,7 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
@@ -732,4 +732,131 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* A field's placeholder: --ink-3 at full strength, as browsers fade it by default. */
+::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+/* An invalid field: a 2px --danger edge, its error under it with the warning icon, tied by aria-describedby. */
+:is(.field, input, textarea, select)[aria-invalid='true'] {
+  border-color: var(--danger);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--danger);
+}
+
+/* Sheet (Sheet.tsx). Its panel sets the ink and Body size, so no sheet takes the grey or Label size of what it opens
+   from. It opens with a short rise, multiplied by --motion-distance, and ends with no transform, so a sheet opened inside
+   it is never held in its box. */
+.sheet {
+  color: var(--ink);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  animation: sheet-in var(--dur-medium) var(--ease);
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--space-6) * var(--motion-distance)));
+  }
+}
+
+/* Its head: the title at Heading in ink at the start, the way out at the end, a hairline only while the body scrolls. */
+.sheet.headed {
+  padding-top: 0;
+}
+
+.sheethead {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-raised);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--space-4));
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  border-bottom: 1px solid transparent;
+  background: var(--raised);
+}
+
+.sheethead[data-scrolled] {
+  border-bottom-color: var(--hairline);
+}
+
+.sheethead > h2 {
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-strong);
+  overflow-wrap: break-word;
+}
+
+/* The sheet head's close is a tap on both layouts. */
+[data-layout] .sheethead > .btn {
+  flex: none;
+  min-width: var(--tap);
+  min-height: var(--tap);
+}
+
+/* Its pinned footer, on --raised, marked data-dock. */
+.sheet:has(> .sheetfoot) {
+  padding-bottom: 0;
+}
+
+.sheetfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-raised);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--space-4));
+  padding: var(--space-2) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--hairline);
+  background: var(--raised);
+}
+
+/* The phone's grabber, the strip a finger drags the sheet down by. */
+.sheetgrab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--space-4);
+  margin-top: calc(-1 * var(--space-3));
+  touch-action: none;
+}
+
+.sheet.headed > .sheetgrab {
+  margin-top: 0;
+}
+
+.grabber {
+  width: var(--space-8);
+  height: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--line);
+}
+
+/* A sheet over a sheet dims the one below: each later scrim and its sheet rise over the sheet before. */
+[data-layout='phone'] .sheet ~ .scrim {
+  z-index: calc(var(--z-overlay) + 2);
+}
+
+[data-layout='phone'] .sheet ~ .scrim + .sheet {
+  z-index: calc(var(--z-overlay) + 3);
+}
+
+/* Editors open tall; pickers at their content's height, capped at the window less gutters, the body scrolling. */
+[data-layout='phone'] .sheet.tall {
+  height: min(86vh, var(--sheet-room));
+  height: min(86dvh, var(--sheet-room));
+}
+
+[data-layout='desktop'] .sheet.tall {
+  height: min(88vh, 820px);
+  overflow-y: auto;
 }

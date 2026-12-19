@@ -924,12 +924,10 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     ) : adding === 'practice' ? (
       <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onClose={doneAdding} />
     ) : null;
-  // Behind Process or the capture form, the flow is inert: VoiceOver on iPhone doesn't reliably keep to aria-modal.
-  const inert = !!overlay || undefined;
 
   if (phone) {
     return (
-      <div ref={root} className="planflow" inert={inert}>
+      <div ref={root} className="planflow">
         <h1 className="sr">{title}</h1>
         <div className="flowtop two">
           <Button type="button" onClick={exit}>
@@ -983,7 +981,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   }
 
   return (
-    <div ref={root} className="wide stack24 planflow" inert={inert}>
+    <div ref={root} className="wide stack24 planflow">
       <div className="between">
         <div className="stack8">
           <h1>{title}</h1>

@@ -154,7 +154,7 @@ describe('a one off at a time of day', () => {
     expect(within(form).getByRole('switch', { name: 'Deadline' })).toBeInTheDocument();
     fireEvent.change(within(form).getByLabelText('Day'), { target: { value: '2026-11-04' } });
     await userEvent.click(addTime()!);
-    await userEvent.click(within(form).getByRole('button', { name: 'Set time' }));
+    await userEvent.click(within(form).getByRole('radio', { name: 'Set time' }));
     expect(time()).toHaveAccessibleDescription("With a time, it's placed then by itself when that time is free.");
     await userEvent.click(within(form).getByRole('button', { name: 'Add end date' }));
     fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '2026-11-05' } });

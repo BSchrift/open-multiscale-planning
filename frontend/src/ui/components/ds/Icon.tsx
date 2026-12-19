@@ -1,5 +1,6 @@
 // The app's one icon set: a 24px grid, stroked in currentColor at --icon-stroke with round caps and joins, drawn at
-// 16, 20 or 24px in a fixed slot so icons line up with each other and with text (docs/design.md). Filled shapes (class
+// 16, 20 or 24px in a fixed slot so icons line up with each other and with text, or at 'text' size, growing with the
+// words beside it from --icon-sm, inside buttons, meta lines, back links, chevrons and fold headers (docs/design.md). Filled shapes (class
 // fc) only where a state needs one: the selected tab, the live dot, the Done badge.
 
 import type { ReactNode } from 'react';
@@ -163,13 +164,15 @@ const PATHS = {
     </>
   ),
   live: <circle className="fc" cx="12" cy="12" r="4.5" />,
+  pause: <path d="M9 6v12M15 6v12" />,
+  play: <path d="M8 5.5v13l10.5-6.5z" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;
 export const ICON_NAMES = Object.keys(PATHS) as IconName[];
 
 /** An icon, hidden from screen readers: the control around it carries the name. */
-export function Icon(props: { name: IconName; size?: 16 | 20 | 24; className?: string }) {
+export function Icon(props: { name: IconName; size?: 16 | 20 | 24 | 'text'; className?: string }) {
   const { name, size = 20, className } = props;
   return (
     <svg className={`ico s${size}${className ? ` ${className}` : ''}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon={name}>

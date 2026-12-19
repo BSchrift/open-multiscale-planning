@@ -1,8 +1,9 @@
-// The design system's smaller controls (docs/design.md): a toggle chip, a switch, a segmented control and a labelled
-// text field. Each keeps the native element and its keyboard behaviour; the look is in ds.css.
+// The design system's smaller controls (docs/design.md): a toggle chip, a switch, a segmented control, a field button
+// and a labelled text field. Each keeps the native element and its keyboard behaviour; the look is in ds.css.
 
 import { useId } from 'react';
-import type { ComponentPropsWithRef, ReactNode } from 'react';
+import { Icon } from './Icon';
+import type { ComponentPropsWithRef, KeyboardEvent, ReactNode } from 'react';
 
 /** A toggle chip, such as a day or a filter: a button that says whether it's on. */
 export function Chip(props: Omit<ComponentPropsWithRef<'button'>, 'type'> & { pressed: boolean }) {
@@ -38,12 +39,41 @@ export function Switch(props: {
   );
 }
 
-/** Two or three views of one thing, such as Calendar and List: a group of buttons with the chosen one pressed. */
-export function Segmented<T extends string>(props: { label: string; options: readonly (readonly [NoInfer<T>, string])[]; value: T; onChange(value: T): void }) {
+/**
+ * One choice of two or three values, such as Calendar | List, or of options longer than a few words in its stacked form,
+ * one option a line: a radio group with one tab stop, the arrow keys moving the choice. At the large text sizes every
+ * Segmented stacks (the large-text stylesheet), still one radio group.
+ */
+export function Segmented<T extends string>(props: {
+  label: string;
+  options: readonly (readonly [NoInfer<T>, string])[];
+  value: T;
+  onChange(value: T): void;
+  /** One option a line, for options longer than a few words, at every text size. */
+  stacked?: boolean;
+}) {
+  const { options, value, onChange } = props;
+  const at = options.findIndex(([v]) => v === value);
+  const move = (event: KeyboardEvent<HTMLButtonElement>, from: number) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    const to = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : step === undefined ? -1 : (from + step + options.length) % options.length;
+    if (to < 0) return;
+    event.preventDefault();
+    onChange(options[to]![0]);
+    (event.currentTarget.parentElement?.children[to] as HTMLElement | undefined)?.focus();
+  };
   return (
-    <div className="seg" role="group" aria-label={props.label}>
-      {props.options.map(([value, text]) => (
-        <button key={value} type="button" aria-pressed={props.value === value} onClick={() => props.onChange(value)}>
+    <div className={`seg${props.stacked ? ' stacked' : ''}`} role="radiogroup" aria-label={props.label}>
+      {options.map(([v, text], i) => (
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={v === value}
+          tabIndex={i === (at < 0 ? 0 : at) ? 0 : -1}
+          onClick={() => onChange(v)}
+          onKeyDown={(event) => move(event, i)}
+        >
           {text}
         </button>
       ))}
@@ -62,6 +92,27 @@ export function useFieldError(error: unknown) {
   return { field, message: { id } };
 }
 
+/**
+ * A field whose value is chosen from a list: a button named by its label, then its value ('Day Tomorrow'), drawn as the
+ * label above and the value in the field's box. It opens a sheet of 44pt rows on phone and a popover on desktop, which
+ * the caller draws; aria-haspopup says so.
+ */
+export function FieldButton(props: Omit<ComponentPropsWithRef<'button'>, 'type' | 'children'> & { label: string; value: ReactNode; open?: boolean; popup?: 'dialog' | 'listbox' | 'menu' }) {
+  const { label, value, open, popup = 'dialog', className, ...rest } = props;
+  const id = useId();
+  return (
+    <div className={`textfield${className ? ` ${className}` : ''}`}>
+      <span className="fieldlabel" id={`${id}-label`} aria-hidden="true">
+        {label}
+      </span>
+      <button {...rest} type="button" className="field fieldbtn" aria-haspopup={popup} aria-expanded={open} aria-labelledby={`${id}-label ${id}-value`}>
+        <span id={`${id}-value`}>{value}</span>
+        <Icon name="chevron-down" size="text" />
+      </button>
+    </div>
+  );
+}
+
 /** A text field with its label above, and help and error text tied to it for screen readers. */
 export function TextField(props: Omit<ComponentPropsWithRef<'input'>, 'onChange'> & { label: string; onChange(value: string): void; help?: string; error?: string }) {
   const { label, onChange, help, error, className, ...rest } = props;
@@ -78,6 +129,7 @@ export function TextField(props: Omit<ComponentPropsWithRef<'input'>, 'onChange'
       )}
       {error && (
         <span id={`${id}-error`} className="fielderr">
+          <Icon name="warning" size="text" />
           {error}
         </span>
       )}

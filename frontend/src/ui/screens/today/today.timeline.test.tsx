@@ -400,8 +400,8 @@ describe('the timeline', () => {
 
   it('switches to a list and remembers it', async () => {
     await open(day);
-    await userEvent.click(await screen.findByRole('button', { name: 'List' }));
-    expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(await screen.findByRole('radio', { name: 'List' }));
+    expect(screen.getByRole('radio', { name: 'List' })).toHaveAttribute('aria-checked', 'true');
     // A row opens the task's popup, as its block on the calendar does.
     const row = screen.getByRole('button', { name: /^4pm to 5pm/ });
     expect(row).toHaveAttribute('aria-haspopup', 'dialog');
@@ -421,7 +421,7 @@ describe('the timeline', () => {
     await open(day, { layout: 'phone' });
     await screen.findByRole('slider', { name: /^Write the report, 4pm to 5pm/ });
     expect(screen.queryByRole('group', { name: 'Calendar zoom' })).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Timeline view' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Timeline view' })).toBeNull();
     const height = () => parseFloat(screen.getByRole('slider', { name: /^Write the report/ }).style.height);
     // 72pt an hour opening: an hour's block is 71px, then 96pt.
     expect(height()).toBe(71);
@@ -442,13 +442,13 @@ describe('the timeline', () => {
     const zoom = await screen.findByRole('group', { name: 'Calendar zoom' });
     expect(within(zoom).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Zoom out', 'Zoom in']);
     // In the timeline's heading row with the view buttons, so they never cover a block.
-    const view = screen.getByRole('group', { name: 'Timeline view' });
+    const view = screen.getByRole('radiogroup', { name: 'Timeline view' });
     expect(zoom.closest('.tlhead')).not.toBeNull();
     expect(zoom.closest('.tlhead')).toBe(view.closest('.tlhead'));
     expect(document.querySelector('.day')).not.toContainElement(zoom);
-    await userEvent.click(within(view).getByRole('button', { name: 'List' }));
+    await userEvent.click(within(view).getByRole('radio', { name: 'List' }));
     expect(screen.queryByRole('group', { name: 'Calendar zoom' })).toBeNull();
-    await userEvent.click(within(view).getByRole('button', { name: 'Calendar' }));
+    await userEvent.click(within(view).getByRole('radio', { name: 'Calendar' }));
     expect(await screen.findByRole('group', { name: 'Calendar zoom' })).toBeInTheDocument();
   });
 
@@ -566,7 +566,7 @@ describe.each(['desktop', 'phone'] as const)('blocks at the same time on the tim
   it('in the list, each says what it overlaps', async () => {
     await open(together, { layout });
     if (layout === 'phone') await phoneView('Show as a list');
-    else await userEvent.click(await screen.findByRole('button', { name: 'List' }));
+    else await userEvent.click(await screen.findByRole('radio', { name: 'List' }));
     if (layout === 'phone') {
       const piano = screen.getByRole('button', { name: 'Piano practice, 4pm to 4:30pm, Practice. Overlaps Write the report.' });
       // Its length, then what it overlaps.
@@ -642,7 +642,7 @@ describe.each(['desktop', 'phone'] as const)('blocks gone by on the timeline, on
   it('in the list, strikes through only what was done; Partly and Not done say so in words instead', async () => {
     await open(morning, { layout });
     if (layout === 'phone') await phoneView('Show as a list');
-    else await userEvent.click(await within(await timeline()).findByRole('button', { name: 'List', hidden: true }));
+    else await userEvent.click(await within(await timeline()).findByRole('radio', { name: 'List', hidden: true }));
     const title = async (name: string) => within(await timeline()).findByText(name);
     const row = async (name: string) => (await title(name)).closest('.tlbtn') as HTMLElement;
     expect(await title('Write the report')).toHaveClass('done');

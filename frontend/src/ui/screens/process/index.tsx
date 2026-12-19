@@ -1176,7 +1176,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       </div>
     );
     return (
-      <div ref={ref} className={big ? 'pxflow big' : 'pxflow'} role="dialog" aria-modal="true" aria-label="Process Inbox" aria-describedby={slotted ? statusId : undefined} tabIndex={-1} onKeyDown={onKeyDown}>
+      <div ref={ref} className={big ? 'pxflow big' : 'pxflow'} role="dialog" aria-label="Process Inbox" aria-describedby={slotted ? statusId : undefined} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className="pxtop">
           {exit}
           {slot}
@@ -1262,7 +1262,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         ref={ref}
         className="pxcard"
         role="dialog"
-        aria-modal="true"
         aria-label="Process Inbox"
         aria-describedby={slotted ? statusId : undefined}
         tabIndex={-1}

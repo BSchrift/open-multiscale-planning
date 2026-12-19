@@ -174,7 +174,7 @@ describe.each(['phone', 'desktop'] as const)('a practice editor on %s', (layout)
     expect(within(editor()).getByRole('alert')).toHaveTextContent(unsaved);
     expect(within(editor()).getByRole('button', { name: 'Save' })).toHaveFocus();
     // The backdrop on phone, and the close button on desktop, too.
-    await userEvent.click(layout === 'phone' ? screen.getAllByRole('button', { name: 'Close' })[0]! : within(editor()).getByRole('button', { name: 'Close' }));
+    await userEvent.click(layout === 'phone' ? document.querySelector<HTMLElement>('.scrim')! : within(editor()).getByRole('button', { name: 'Close' }));
     expect(screen.getByRole('dialog', { name: 'Stretch' })).toBeVisible();
     expect(within(editor()).getByLabelText('Name')).toHaveValue('Stretch daily');
     expect((await getRecord(t.db, 'practice', 'pr1'))?.title).toBe('Stretch');
@@ -211,7 +211,7 @@ describe.each(['desktop', 'phone'] as const)('Edit milestone on %s', (layout) =>
     await userEvent.keyboard('{Escape}');
     expect(within(editor()).getByRole('alert')).toHaveTextContent(unsaved);
     expect(within(editor()).getByRole('button', { name: 'Save' })).toHaveFocus();
-    if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    if (layout === 'phone') await userEvent.click(document.querySelector<HTMLElement>('.scrim')!);
     else fireEvent.pointerDown(document.body);
     expect(within(editor()).getByLabelText('Name')).toHaveValue('Buy the paint and brushes');
     await userEvent.click(within(editor()).getByRole('button', { name: 'Cancel' }));

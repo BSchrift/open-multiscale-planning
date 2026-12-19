@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Card, Chip, Icon, ListRow, Segmented, Switch, TextField } from '.';
+import { Card, Chip, FieldButton, Icon, ListRow, Segmented, Switch, TextField } from '.';
 
 afterEach(cleanup);
 const css = readFileSync(join(import.meta.dirname, 'ds.css'), 'utf8');
@@ -51,6 +51,11 @@ describe('TextField', () => {
     const field = screen.getByRole('textbox', { name: 'Title' });
     expect(field).toHaveAccessibleDescription('Short and specific Give it a title');
     expect(field).toHaveAttribute('aria-invalid', 'true');
+    // The error carries the warning icon, and the field a 2px --danger edge.
+    expect(screen.getByText('Give it a title').querySelector('[data-icon="warning"]')).not.toBeNull();
+    const shell = readFileSync(join(import.meta.dirname, '../../styles/shell.css'), 'utf8');
+    expect(shell).toMatch(/\[aria-invalid='true'\] \{[^}]*border-color: var\(--danger\);[^}]*box-shadow: inset 0 0 0 var\(--border-hairline\) var\(--danger\)/);
+    expect(shell).toMatch(/::placeholder \{[^}]*color: var\(--ink-3\);[^}]*opacity: 1/);
   });
 });
 
@@ -69,13 +74,40 @@ describe('Switch', () => {
 });
 
 describe('Segmented', () => {
-  it('is a group of buttons, the chosen one pressed', async () => {
-    const onChange = vi.fn();
-    render(<Segmented label="Timeline view" options={[['calendar', 'Calendar'], ['list', 'List']]} value="calendar" onChange={onChange} />);
-    const group = screen.getByRole('group', { name: 'Timeline view' });
+  it('is a radio group with one tab stop, the arrow keys choosing', async () => {
+    function View() {
+      const [view, setView] = useState<'calendar' | 'list'>('calendar');
+      return <Segmented<'calendar' | 'list'> label="Timeline view" options={[['calendar', 'Calendar'], ['list', 'List']]} value={view} onChange={setView} />;
+    }
+    render(<View />);
+    const group = screen.getByRole('radiogroup', { name: 'Timeline view' });
     expect(group).toHaveClass('seg');
-    expect(screen.getByRole('button', { name: 'Calendar' })).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(screen.getByRole('button', { name: 'List' }));
-    expect(onChange).toHaveBeenCalledWith('list');
+    const [calendar, list] = [screen.getByRole('radio', { name: 'Calendar' }), screen.getByRole('radio', { name: 'List' })];
+    expect(calendar).toHaveAttribute('aria-checked', 'true');
+    expect(list).toHaveAttribute('tabindex', '-1');
+    await userEvent.tab();
+    expect(calendar).toHaveFocus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(list).toHaveFocus();
+    expect(list).toHaveAttribute('aria-checked', 'true');
+    await userEvent.keyboard('{ArrowDown}');
+    expect(calendar).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(list);
+    expect(list).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('stacks its options one a line, for sentence options and at the large text sizes, with Chip’s chosen look', () => {
+    render(<Segmented<'end' | 'now'> stacked label="When should it start?" options={[['end', 'When this plan ends, Dec 21'], ['now', 'End this plan now and start again']]} value="end" onChange={() => {}} />);
+    expect(screen.getByRole('radiogroup', { name: 'When should it start?' })).toHaveClass('seg stacked');
+    expect(css).toMatch(/\.seg\.stacked,\s*:root\[data-text='large'\] \.seg \{[^}]*flex-direction: column/);
+    expect(css).toMatch(/\.seg > button\[aria-checked='true'\] \{[^}]*background: var\(--accent-tint\)/);
+  });
+});
+
+describe('FieldButton', () => {
+  it('is named by its label, then its value, and says it opens a popup', () => {
+    render(<FieldButton label="Day" value="Tomorrow" onClick={() => {}} />);
+    const field = screen.getByRole('button', { name: 'Day Tomorrow' });
+    expect(field).toHaveAttribute('aria-haspopup', 'dialog');
   });
 });

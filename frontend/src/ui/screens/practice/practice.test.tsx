@@ -74,7 +74,7 @@ describe("a practice's popup", () => {
       // On phone the first tap selects it, and the second opens it.
       if (layout === 'phone') await userEvent.click(session);
       const popup = await popupOf('Piano practice');
-      expect(popup).toHaveAttribute('aria-modal', 'true');
+      expect(popup).toHaveAttribute('data-layer');
       await waitFor(() => expect(within(popup).getByRole('heading', { name: 'Piano practice' })).toHaveFocus());
       expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
       expect(buttonsIn(sectionOf(popup))).toEqual(['Start now', 'Mark done', 'Move…', 'Remove from calendar', 'Change its set times']);
@@ -100,7 +100,7 @@ describe("a practice's popup", () => {
 
   it("opens the same from Today's list, rather than in place", async () => {
     await open('today', later);
-    await userEvent.click(await screen.findByRole('button', { name: 'List' }));
+    await userEvent.click(await screen.findByRole('radio', { name: 'List' }));
     const row = screen.getByRole('button', { name: /^4pm to 4:30pm\s*Piano practice/ });
     expect(row).toHaveAttribute('aria-haspopup', 'dialog');
     await userEvent.click(row);

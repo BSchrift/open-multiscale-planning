@@ -356,12 +356,16 @@ export function ToastProvider(props: { children: ReactNode }) {
     };
   }, [showing]);
 
-  // Above a bar docked at the foot of the screen, marked data-dock, such as Process's buttons or a flow's Continue, never
-  // over it, whatever its height at the text size in use. Only a bar in view counts: not one under a flow opened over it.
+  // Above a bar docked at the foot of the screen, marked data-dock, such as Process's buttons, a flow's Continue, a sheet's
+  // pinned footer or the corner card, never over it, whatever its height at the text size in use. Only a bar in view
+  // counts: not one under a flow opened over it. Read again whenever a dock appears, goes or drops data-dock. Its own
+  // height goes on the root as --toast-h, so a scroller's end padding keeps a focused row clear of it.
   useLayoutEffect(() => {
     const el = toastEl.current;
     if (!showing || !el) return;
-    const docks = [...document.querySelectorAll<HTMLElement>('[data-dock]')];
+    const rootStyle = document.documentElement.style;
+    let docks: HTMLElement[] = [];
+    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => place());
     const place = () => {
       const tops = docks.flatMap((dock) => {
         const r = dock.getBoundingClientRect();
@@ -370,14 +374,23 @@ export function ToastProvider(props: { children: ReactNode }) {
       });
       if (tops.length) el.style.setProperty('--dock', `${window.innerHeight - Math.min(...tops)}px`);
       el.toggleAttribute('data-docked', tops.length > 0);
+      rootStyle.setProperty('--toast-h', `${el.offsetHeight}px`);
     };
-    place();
-    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
-    docks.forEach((dock) => watch?.observe(dock));
+    const read = () => {
+      sized?.disconnect();
+      docks = [...document.querySelectorAll<HTMLElement>('[data-dock]')];
+      for (const dock of [el, ...docks]) sized?.observe(dock);
+      place();
+    };
+    read();
+    const changed = typeof MutationObserver === 'undefined' ? null : new MutationObserver(read);
+    changed?.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-dock'] });
     window.addEventListener('resize', place);
     return () => {
-      watch?.disconnect();
+      sized?.disconnect();
+      changed?.disconnect();
       window.removeEventListener('resize', place);
+      rootStyle.removeProperty('--toast-h');
     };
   }, [current, showing]);
 
@@ -392,7 +405,7 @@ export function ToastProvider(props: { children: ReactNode }) {
     <ToastContext.Provider value={api}>
       {props.children}
       {/* The live region stays mounted so screen readers announce what appears inside it. */}
-      <div role="status" aria-live="polite">
+      <div role="status" aria-live="polite" data-live>
         {check && (
           // The tap that puts it away lands on it, so nothing under it is pressed, and keeps focus where it was.
           <div className={`clearveil${check.leaving ? ' leaving' : ''}`} onMouseDown={(event) => event.preventDefault()} onClick={leave}>

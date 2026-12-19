@@ -52,7 +52,7 @@ describe('the task popup', () => {
     it(`shows the task top to bottom, with focus on its name (${layout})`, async () => {
       await open('t1', { layout });
       const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
-      expect(popup).toHaveAttribute('aria-modal', 'true');
+      expect(popup).toHaveAttribute('data-layer');
       expect(popup).toHaveClass('taskpop');
       // Read as the heading, so the phone's keyboard stays down until a field is tapped.
       await waitFor(() => expect(within(popup).getByRole('heading', { name: 'Draft the summary' })).toHaveFocus());
@@ -239,7 +239,7 @@ describe('the task popup', () => {
       expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved. Save them, or Cancel to drop them.");
       expect(within(popup).getByRole('button', { name: 'Save' })).toHaveFocus();
       // Desktop's close icon, phone's backdrop.
-      await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+      await userEvent.click(layout === 'phone' ? document.querySelector<HTMLElement>('.scrim')! : screen.getByRole('button', { name: 'Close' }));
       expect(close).not.toHaveBeenCalled();
       expect((await record(t, 't1'))?.estimate_min).toBe(120);
       await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
@@ -630,7 +630,7 @@ describe("the popup's day, deadline and time of day", () => {
     expect(within(popup2).queryByLabelText('Start time')).toBeNull();
     await userEvent.click(within(popup2).getByRole('button', { name: 'Add time' }));
     // A one off's time is a time range unless it's set to a set time.
-    expect(within(popup2).getByRole('button', { name: 'Time range' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(popup2).getByRole('radio', { name: 'Time range' })).toHaveAttribute('aria-checked', 'true');
     expect(within(popup2).getByLabelText('Start time')).toHaveFocus();
     // A time range is a must already, so the switch goes.
     expect(within(popup2).queryByRole('switch', { name: 'Deadline' })).toBeNull();
@@ -666,7 +666,7 @@ describe("the popup's day, deadline and time of day", () => {
     const { t } = await open('o1');
     const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
     await userEvent.click(within(popup).getByRole('button', { name: 'Add time' }));
-    await userEvent.click(within(popup).getByRole('button', { name: 'Set time' }));
+    await userEvent.click(within(popup).getByRole('radio', { name: 'Set time' }));
     expect(within(popup).queryByLabelText('Start time')).toBeNull();
     fireEvent.change(within(popup).getByLabelText('Set time'), { target: { value: '09:30' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
@@ -697,7 +697,7 @@ describe("the popup's day, deadline and time of day", () => {
     const repeat = await screen.findByRole('dialog', { name: 'Water the plants' });
     expect(within(repeat).queryByRole('button', { name: 'Add day' })).toBeNull();
     await userEvent.click(within(repeat).getByRole('button', { name: 'Add time' }));
-    expect(within(repeat).queryByRole('button', { name: 'Time range' })).toBeNull();
+    expect(within(repeat).queryByRole('radio', { name: 'Time range' })).toBeNull();
     expect(within(repeat).getByLabelText('Set time')).toHaveFocus();
   });
 
@@ -708,7 +708,7 @@ describe("the popup's day, deadline and time of day", () => {
     fireEvent.change(within(popup).getByLabelText('Day'), { target: { value: '2026-11-04' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Add time' }));
     // Only a one off has a set time.
-    expect(within(popup).queryByRole('button', { name: 'Set time' })).toBeNull();
+    expect(within(popup).queryByRole('radio', { name: 'Set time' })).toBeNull();
     fireEvent.change(within(popup).getByLabelText('End time'), { target: { value: '16:00' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved Call the bank.');

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { openLayer, ownsKey, topLayer } from './layers';
 
 // WebKit doesn't focus a button you tap, so the opener is the last button pressed, until a key is used instead.
 let pressed: HTMLElement | null = null;
@@ -6,16 +7,25 @@ document.addEventListener('pointerdown', (event) => void (pressed = (event.targe
 document.addEventListener('keydown', () => void (pressed = null), true);
 
 /**
- * Traps Tab inside a dialog, but for a toast's Undo, closes on Esc, and returns focus to where it was on close. A
+ * Traps Tab inside a dialog, but for a toast's Undo, closes on Esc, and returns focus to where it was on close. A modal
+ * dialog is a layer (layers.ts): the rest of the screen is inert while it's open, lifted before focus goes back. A
  * dialog that isn't modal, such as desktop's corner prompt, passes `modal: false`: Tab goes in and out of it as the
- * page's order has it, and it takes focus only with `focus`, when the person asked for it.
+ * page's order has it, and it takes focus only with `focus`, when the person asked for it. `layer: false` holds the
+ * layer back while the dialog is out of sight, as a sheet is with the pane it opened from.
  */
-export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts: { modal?: boolean; focus?: boolean } = {}) {
+export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts: { modal?: boolean; focus?: boolean; layer?: boolean } = {}) {
   const modal = opts.modal ?? true;
   const focus = opts.focus ?? modal;
+  const layer = modal && (opts.layer ?? true);
   const ref = useRef<E>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  // Declared before the focus effect, so on close its cleanup runs first: inert lifts before focus returns.
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || !layer) return;
+    return openLayer(element);
+  }, [layer]);
   // Read while rendering, before an autoFocus field inside can take focus. A menu's item goes as it's chosen, so a
   // dialog it opens goes back to where the menu's opener put focus instead.
   const [returnTo] = useState(() => (pressed?.isConnected && !pressed.closest('[role="menu"]') ? pressed : (document.activeElement as HTMLElement | null)));
@@ -29,6 +39,8 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
     // The dialog itself takes focus unless something inside asked for it with autoFocus, so Enter can't fire a button.
     if (focus && !element.contains(document.activeElement)) element.focus();
     const onKey = (event: KeyboardEvent) => {
+      // A layer inside this one, such as a sheet drawn in place in an overlay, has its keys to itself.
+      if (!ownsKey(element, event)) return;
       if (event.key === 'Escape') {
         event.stopPropagation();
         close.current();
@@ -59,7 +71,7 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
         if (returnTo?.isConnected) returnTo.focus?.();
         // What opened it can be gone, such as a card drawn again, or take no focus: focus then stays in the dialog
         // under this one, if there is one.
-        if (!document.activeElement || document.activeElement === document.body) [...document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')].at(-1)?.focus();
+        if (!document.activeElement || document.activeElement === document.body) topLayer()?.focus();
       }
     };
   }, []);

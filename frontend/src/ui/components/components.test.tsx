@@ -626,7 +626,7 @@ describe('Sheet', () => {
     const opener = screen.getByText('open');
     opener.focus();
     await userEvent.click(opener);
-    expect(screen.getByRole('dialog', { name: 'Edit' })).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('dialog', { name: 'Edit' })).toHaveAttribute('data-layer');
     expect(screen.getByRole('dialog')).toHaveFocus();
     await userEvent.tab();
     expect(screen.getByText('first')).toHaveFocus();
@@ -762,7 +762,7 @@ describe('Popover', () => {
         <Popover label="Add task" onClose={onClose}>
           <button>inside</button>
         </Popover>
-        <div role="dialog" aria-modal="true" aria-label="Revise chapter three">
+        <div role="dialog" data-layer="1" aria-label="Revise chapter three">
           <button>in the popup</button>
         </div>
         <div className="toast">
@@ -778,7 +778,7 @@ describe('Popover', () => {
   it('closes on a press elsewhere in the dialog it is in', async () => {
     const onClose = vi.fn();
     await inApp(
-      <div role="dialog" aria-modal="true" aria-label="Process Inbox">
+      <div role="dialog" data-layer="1" aria-label="Process Inbox">
         <button>on the card</button>
         <Popover label="Links and photos" onClose={onClose}>
           <button>inside</button>

@@ -348,3 +348,12 @@ export async function renderApp(options: HarnessOptions & { initial?: Route } = 
     throw new Error('Use the rendered navigation in renderApp tests');
   });
 }
+
+/**
+ * One filled button per view (docs/design.md): fails when more than one filled button shows in `view`, outside what's
+ * inert behind an open layer. A destructive Yes, filled, counts as the view's one.
+ */
+export function expectOnePrimary(view: ParentNode = document.body): void {
+  const filled = [...view.querySelectorAll<HTMLElement>('.btn.pri')].filter((b) => !b.closest('[inert], [hidden], [aria-hidden="true"]'));
+  if (filled.length > 1) throw new Error(`Two filled buttons in one view: ${filled.map((b) => `"${b.textContent?.trim() || b.getAttribute('aria-label')}"`).join(', ')}`);
+}

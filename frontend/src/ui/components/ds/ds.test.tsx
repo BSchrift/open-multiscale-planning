@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from './Button';
 import { DoneCheck } from './DoneCheck';
 import { Icon, ICON_NAMES } from './Icon';
+import { Tooltip } from './Tooltip';
 
 afterEach(cleanup);
 
@@ -66,7 +67,9 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: 'Yes, delete' }).className).toBe('btn pri danger');
     const small = screen.getByRole('button', { name: 'Small' });
     expect(small.className).toBe('btn sm extra');
-    expect((small as HTMLButtonElement).disabled).toBe(true);
+    // Disabled is aria-disabled, never the attribute, so it stays in the Tab order.
+    expect((small as HTMLButtonElement).disabled).toBe(false);
+    expect(small.getAttribute('aria-disabled')).toBe('true');
     // A link is text in a line, never a btn: compact means nothing to it.
     expect(screen.getByRole('button', { name: 'Show all' }).className).toBe('link');
   });
@@ -85,6 +88,64 @@ describe('Button', () => {
     const close = screen.getByRole('button', { name: 'Close' });
     expect(close.className).toBe('btn btn-icon');
     expect(close.getAttribute('aria-label')).toBe('Close');
+    // Beside words, an icon grows with them; alone, it keeps its slot.
+    expect(capture.querySelector('svg')!.classList.contains('stext')).toBe(true);
+    expect(close.querySelector('svg')!.classList.contains('s20')).toBe(true);
+  });
+
+  it('draws page chrome as the chrome icon button: one part, no outline', () => {
+    render(<Button variant="chrome" icon="more" label="More" />);
+    expect(screen.getByRole('button', { name: 'More' }).className).toBe('btn btn-icon chrome');
+    const css = readFileSync(join(import.meta.dirname, 'ds.css'), 'utf8');
+    expect(css).toMatch(/\.btn\.chrome \{[^}]*border-color: transparent;[^}]*background: transparent;[^}]*color: var\(--ink-2\)/);
+  });
+
+  it('ignores a press while disabled or busy, staying focusable, and keeps a busy label and look', async () => {
+    const onClick = vi.fn();
+    const onSubmit = vi.fn((e: { preventDefault(): void }) => e.preventDefault());
+    render(
+      <form onSubmit={onSubmit}>
+        <Button disabled onClick={onClick}>Place here</Button>
+        <Button variant="primary" busy type="submit" onClick={onClick}>Sign in</Button>
+      </form>,
+    );
+    const place = screen.getByRole('button', { name: 'Place here' });
+    const sign = screen.getByRole('button', { name: 'Sign in' });
+    await userEvent.click(place);
+    await userEvent.click(sign);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+    sign.blur();
+    await userEvent.tab();
+    expect(place).toHaveFocus();
+    expect(sign.className).toBe('btn pri');
+    expect(sign.getAttribute('aria-busy')).toBe('true');
+    expect(sign.getAttribute('aria-disabled')).toBe('true');
+    expect(sign.querySelector('.spinner')!.getAttribute('aria-hidden')).toBe('true');
+    expect(sign).toHaveTextContent('Sign in');
+  });
+
+  it('draws its key inside its end, Return as an icon and esc as text, named by aria-keyshortcuts', () => {
+    render(
+      <>
+        <Button variant="primary" keys="return">Save</Button>
+        <Button keys="esc">Cancel</Button>
+      </>,
+    );
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save.getAttribute('aria-keyshortcuts')).toBe('Enter');
+    expect(save.lastElementChild!.matches('kbd.keycap')).toBe(true);
+    expect(save.querySelector('kbd [data-icon="return"]')).not.toBeNull();
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancel.getAttribute('aria-keyshortcuts')).toBe('Escape');
+    expect(cancel.querySelector('kbd')!.textContent).toBe('esc');
+  });
+
+  it('draws the disabled look from its own tokens, and a spinner in the button’s own ink', () => {
+    const css = readFileSync(join(import.meta.dirname, 'ds.css'), 'utf8');
+    expect(css).toMatch(/\.btn\[aria-disabled='true'\]:not\(\[aria-busy='true'\]\)[^{]*\{[^}]*color: var\(--disabled-ink\)/);
+    expect(css).toMatch(/\.btn \.spinner \{[^}]*width: max\(var\(--icon-sm\), 1em\)[^}]*border-top-color: currentColor/);
+    expect(css).toMatch(/\.ico\.stext \{[^}]*width: max\(var\(--icon-sm\), 1em\)/);
   });
 
   it('is 44px tall, 36px compact on desktop only, with one radius on both layouts', () => {
@@ -119,5 +180,41 @@ describe('DoneCheck', () => {
     expect(css).toMatch(/\.doneck \{[^}]*width: var\(--mark\);[^}]*height: var\(--mark\)/);
     expect(css).toMatch(/\.doneck circle,\s*\.doneck path \{[^}]*stroke: var\(--ok\)/);
     expect(css).toMatch(/\.doneck\.quiet circle \{[^}]*stroke: var\(--ink-3\)/);
+  });
+});
+
+describe('Tooltip', () => {
+  it('shows on hover and keyboard focus, stays while hovered, and Esc hides it without moving focus', async () => {
+    const onKey = vi.fn();
+    render(
+      <div onKeyDown={onKey}>
+        <Tooltip text="Write the quarterly report for the board">
+          <button type="button">Write the quarterly…</button>
+        </Tooltip>
+      </div>,
+    );
+    const button = screen.getByRole('button', { name: 'Write the quarterly…' });
+    const tip = screen.getByRole('tooltip', { hidden: true });
+    expect(tip).not.toBeVisible();
+    expect(button).toHaveAccessibleDescription('Write the quarterly report for the board');
+    await userEvent.hover(button);
+    expect(tip).toBeVisible();
+    // Moving onto the tooltip itself keeps it.
+    await userEvent.hover(tip);
+    expect(tip).toBeVisible();
+    await userEvent.unhover(tip);
+    await userEvent.unhover(button);
+    expect(tip).not.toBeVisible();
+    await userEvent.tab();
+    expect(button).toHaveFocus();
+    expect(tip).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    expect(tip).not.toBeVisible();
+    expect(button).toHaveFocus();
+    // Esc was the tooltip's: nothing under it heard it.
+    expect(onKey).not.toHaveBeenCalledWith(expect.objectContaining({ key: 'Escape' }));
+    // On the toast's inverse recipe.
+    const css = readFileSync(join(import.meta.dirname, 'ds.css'), 'utf8');
+    expect(css).toMatch(/\.tooltip \{[^}]*background: var\(--ink\);[^}]*color: var\(--card\);[^}]*font-size: var\(--fs-caption\)/);
   });
 });

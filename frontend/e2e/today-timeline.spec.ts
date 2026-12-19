@@ -67,15 +67,15 @@ test('the timeline switches to a list of the day in order, whose practice opens 
     block('b3', { practice_id: 'pr' }, '18:00', '18:30'),
   ]);
   const timeline = page.getByRole('region', { name: "Today's timeline" });
-  const views = timeline.getByRole('group', { name: 'Timeline view' });
-  const [calendarView, listView] = [views.getByRole('button', { name: 'Calendar' }), views.getByRole('button', { name: 'List' })];
+  const views = timeline.getByRole('radiogroup', { name: 'Timeline view' });
+  const [calendarView, listView] = [views.getByRole('radio', { name: 'Calendar' }), views.getByRole('radio', { name: 'List' })];
   // On phone the view is in Today's menu.
   if (phone) await phoneView(page, 'Show as a list');
   else {
-    await expect(calendarView).toHaveAttribute('aria-pressed', 'true');
+    await expect(calendarView).toHaveAttribute('aria-checked', 'true');
     await listView.click();
-    await expect(listView).toHaveAttribute('aria-pressed', 'true');
-    await expect(calendarView).toHaveAttribute('aria-pressed', 'false');
+    await expect(listView).toHaveAttribute('aria-checked', 'true');
+    await expect(calendarView).toHaveAttribute('aria-checked', 'false');
   }
   await expect(timeline.getByRole('group', { name: 'Calendar zoom' })).toHaveCount(0);
 
@@ -112,13 +112,13 @@ test('the timeline switches to a list of the day in order, whose practice opens 
 
   // The choice is kept on this device.
   await page.reload();
-  if (!phone) await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
+  if (!phone) await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('radio', { name: 'List' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('region', { name: "Today's timeline" }).locator(phone ? '.tdlist > .tlrow' : '.tllist > *')).toHaveCount(phone ? 8 : 4);
   if (phone) {
     await phoneView(page, 'Show as a calendar');
     await expect(page.getByRole('region', { name: "Today's timeline" }).locator('.day')).toBeVisible();
   } else {
-    await page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: 'Calendar' }).click();
+    await page.getByRole('region', { name: "Today's timeline" }).getByRole('radio', { name: 'Calendar' }).click();
     await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('group', { name: 'Calendar zoom' })).toBeVisible();
   }
   expect(errors).toEqual([]);
@@ -129,7 +129,7 @@ test("Calendar | List keeps its height once every screen's code has loaded, so t
   const errors = await open(page, [planned, fence, block('b2', { task_id: 't2' }, '16:00', '17:00')]);
   await settled(page);
   // On phone the view is in Today's menu, so it's the day itself that mustn't move.
-  const view = phone ? page.locator('.day') : page.getByRole('region', { name: "Today's timeline" }).getByRole('group', { name: 'Timeline view' });
+  const view = phone ? page.locator('.day') : page.getByRole('region', { name: "Today's timeline" }).getByRole('radiogroup', { name: 'Timeline view' });
   const height = async () => (phone ? (await view.boundingBox())!.y : (await view.boundingBox())!.height);
   const first = await height();
   // The app loads each screen's code after it draws, and each brings its styles; Process's once made this 10px taller.

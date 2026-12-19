@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { localToInstant } from '../../../core/dates';
 import { listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { holdTimers, pass, renderApp, renderScreen } from '../../app/testing';
+import { holdTimers, pass, renderApp, renderScreen, sendTo } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
 // Capture's own day and time: it opens with neither, Add day shows Day and, once a day is chosen, Add time shows Starts
@@ -89,6 +89,38 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     await screen.findByRole('combobox', { name: 'Capture to Inbox' });
     return { ...t, close };
   };
+  it('Day says its day in words, Today, Tomorrow or Thu Dec 3, and a press opens the platform picker', async () => {
+    await open();
+    await userEvent.click(addDay());
+    const words = () => day().closest('.dayfield')!.querySelector('.daywords')!;
+    expect(words()).toHaveTextContent('Choose a day');
+    for (const [date, said] of [['2026-12-01', 'Today'], ['2026-12-02', 'Tomorrow'], ['2026-12-03', 'Thu Dec 3']] as const) {
+      set(day(), date);
+      expect(words()).toHaveTextContent(said);
+    }
+    // The words are drawn for the eye; the field itself, over them, is what's pressed and read.
+    expect(words()).toHaveAttribute('aria-hidden', 'true');
+    const showPicker = vi.fn();
+    Object.assign(day(), { showPicker });
+    await userEvent.click(day());
+    expect(showPicker).toHaveBeenCalled();
+  });
+
+  it('Add day and Add details are quiet buttons with their icons, and Clear day and Clear time have no box', async () => {
+    await open();
+    for (const name of ['Add day', 'Add details']) {
+      const adder = screen.getByRole('button', { name });
+      // B's quiet button: text on desktop, a wash capsule on phone.
+      expect(adder).toHaveClass('btn', 'plain');
+      expect(adder.querySelector('svg')).not.toBeNull();
+    }
+    await userEvent.click(addDay());
+    set(day(), '2026-12-01');
+    await userEvent.click(addTime());
+    expect(clearDay()).toHaveClass('chrome');
+    expect(clearTime()).toHaveClass('chrome');
+  });
+
   /** Today at 3pm, as a person gives it: Add day, the day, Add time, the time. */
   const opened = async () => {
     const t = await open();
@@ -427,7 +459,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       await userEvent.click(addDay());
       set(day(), '2026-12-02');
       await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+      await sendTo('One offs');
       await userEvent.type(field(), 'Renew passport');
       await userEvent.click(save());
       expect(await screen.findByText('Saved to One offs, tomorrow')).toBeVisible();
@@ -500,7 +532,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
   it('places it in a project chosen in Send to', async () => {
     const t = await opened();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
+    await sendTo('Paint the fence');
     await userEvent.type(field(), 'Buy brushes');
     await userEvent.click(save());
     expect(await screen.findByText('Saved to Paint the fence, 3pm to 3:30pm')).toBeVisible();
@@ -514,7 +546,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     set(day(), '2026-12-02');
     set(starts(), '09:00');
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+    await sendTo('One offs');
     await userEvent.type(field(), 'Renew passport');
     await userEvent.click(save());
     expect(await screen.findByText('Saved to One offs, Tomorrow, 9am to 9:30am')).toBeVisible();

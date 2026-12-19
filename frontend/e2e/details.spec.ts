@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { expectBelongs, expectTapTarget, go, openSeeded, pane } from './seed';
+import { expectBelongs, expectTapTarget, go, openSeeded, pane, sendTo } from './seed';
 import { closeWaiting, nowCard, openBlock, phoneView, waitingSheet } from './today';
 import type { Seed } from './seed';
 
@@ -272,14 +272,11 @@ test("Capture shows Time under the name, and Add details opens under it with Sen
     await expect(time).toBeFocused();
   }
   const top = async (l: Locator) => (await l.boundingBox())!.y;
-  const order = [capture.getByRole('slider', { name: 'Time estimate' }), capture.getByLabel('Send to')];
-  await capture.getByLabel('Send to').selectOption({ label: 'Report' });
-  order.push(capture.getByRole('combobox', { name: 'Milestone' }), capture.getByRole('textbox', { name: 'Description' }));
-  await capture.getByRole('combobox', { name: 'Milestone' }).selectOption({ label: 'Drafts' });
+  await sendTo(page, 'Report, Drafts');
+  const order = [capture.getByRole('slider', { name: 'Time estimate' }), capture.getByRole('button', { name: 'Send to', exact: true }), capture.getByRole('textbox', { name: 'Description' })];
   const tops = [];
   for (const l of order) tops.push(await top(l));
-  if (phone) expect(tops).toEqual([...tops].sort((a, b) => a - b));
-  else expect(tops[0]! < tops[1]! && tops[1] === tops[2] && tops[2]! < tops[3]!).toBe(true);
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
   const description = capture.getByRole('textbox', { name: 'Description' });
   await description.fill('Use the **Q3 numbers** first.');
   if (phone) {

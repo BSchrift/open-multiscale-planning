@@ -348,3 +348,27 @@ export async function renderApp(options: HarnessOptions & { initial?: Route } = 
     throw new Error('Use the rendered navigation in renderApp tests');
   });
 }
+
+/**
+ * Capture's Send to: opens its place list and picks a place, by its name, or by its group's or project's name and its
+ * own: "Learn to bake bread, No project" is a goal's backlog, "Paint the fence, Primer on" a milestone.
+ */
+export async function sendTo(name: string): Promise<void> {
+  await userEvent.click(screen.getByRole('button', { name: 'Send to' }));
+  const list = within(screen.getByRole('dialog', { name: 'Send to' })).getByRole('group', { name: 'Send to' });
+  const own = name.split(', ').at(-1)!;
+  const group = name.includes(', ') ? within(list).queryByRole('list', { name: name.split(', ')[0] }) : null;
+  await userEvent.click((group ? within(group) : within(list)).getAllByRole('button', { name: own })[0]!);
+}
+
+/** The places Send to's list holds, in order, by name; the list is closed again after. */
+export async function sendToPlaces(): Promise<string[]> {
+  await userEvent.click(screen.getByRole('button', { name: 'Send to' }));
+  const list = within(screen.getByRole('dialog', { name: 'Send to' })).getByRole('group', { name: 'Send to' });
+  const names = within(list)
+    .getAllByRole('button')
+    .map((b) => b.textContent ?? '');
+  await userEvent.keyboard('{Escape}');
+  return names;
+}
+

@@ -7,7 +7,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page, TestInfo } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane, textSize } from './seed';
+import { expectTapTarget, openSeeded, pane, sendTo, textSize } from './seed';
 import type { Seed } from './seed';
 import { todayRead } from './today';
 
@@ -434,7 +434,7 @@ test('sent to One offs with a day and time, the one off takes the day as its dat
   await capture(page, phone);
   await name(page).fill('Renew the car tax');
   await sheet(page).getByRole('button', { name: 'Add details' }).click();
-  await sheet(page).getByRole('combobox', { name: 'Send to' }).selectOption({ label: 'One offs' });
+  await sendTo(page, 'One offs');
   await sheet(page).getByRole('button', { name: 'Hide details' }).click();
   await dayAndTime(page, '2026-12-02', '10:00');
   await expect(sheet(page).getByText('Tomorrow, 10am to 10:30am', { exact: true })).toBeVisible();
@@ -530,14 +530,13 @@ test('phone at the largest text: the clash wraps with no sideways scroll, Day an
   }
   const save = sheet(page).getByRole('button', { name: 'Save' });
   await expect(save).toBeInViewport();
-  // Scrolled partway, what runs under Cancel and Save doesn't show in the sheet's foot below them: their row's shadow,
-  // in the sheet's colour, reaches the sheet's bottom edge.
-  const uncovered = await save.evaluate((el) => {
-    const row = el.closest('.capbtns')!;
-    const [, y, , spread] = getComputedStyle(row).boxShadow.match(/-?[\d.]+px/g)!.map(parseFloat);
-    return el.closest('.sheet')!.getBoundingClientRect().bottom - (row.getBoundingClientRect().bottom + y! + spread!);
+  // Scrolled partway, what runs under Cancel and Save doesn't show below them: their PinnedBar, opaque, holds the foot.
+  const bar = await save.evaluate((el) => {
+    const pinned = el.closest<HTMLElement>('.pinnedbar')!;
+    return { pinned: pinned.dataset.pinned, unpinned: pinned.hasAttribute('data-unpinned'), bg: getComputedStyle(pinned).backgroundColor };
   });
-  expect(uncovered).toBeLessThanOrEqual(0.5);
+  expect(bar.pinned).toBe('bottom');
+  expect(bar.bg).not.toBe('rgba(0, 0, 0, 0)');
   await page.screenshot({ path: info.outputPath('capture-time-clash-largest-phone-light.png') });
   // Scrolled to its end, the last action ends above Save rather than under it.
   await s.evaluate((el) => (el.scrollTop = el.scrollHeight));
@@ -582,8 +581,7 @@ test('desktop with a long project and milestone in Send to and the row open: Can
   await name(page).fill('Measure the wall');
   await dayAndTime(page, '2026-12-01', '15:00');
   await sheet(page).getByRole('button', { name: 'Add details' }).click();
-  await sheet(page).getByRole('combobox', { name: 'Send to' }).selectOption('Kitchen renovation');
-  await sheet(page).getByRole('combobox', { name: 'Milestone' }).selectOption('Order the cabinets');
+  await sendTo(page, 'Kitchen renovation, Order the cabinets');
   await sheet(page).getByRole('button', { name: 'Hide details' }).click();
   await expect(sheet(page).getByText('Saves to Kitchen renovation, Order the cabinets')).toBeVisible();
   const cancel = (await sheet(page).getByRole('button', { name: 'Cancel' }).boundingBox())!;

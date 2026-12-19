@@ -259,7 +259,16 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   label says the length too, "Ends at · 1h", since the estimate's slider may be off screen; an Ends at emptied goes back
   to Add end time, the estimate as it was. Add tag lines up with them, its plus as big and growing with the text alike.
   Capture shows no Deadline with a time, since its start places a block; the popup and the form keep it with a set
-  time, which places itself only when that time is free. Capture's Add day stays a link in its foot, beside Add details.
+  time, which places itself only when that time is free. Capture's Add day and Add details are quiet buttons with a plus,
+  in its foot's ActionBar on desktop. Capture's Day shows its day in words (Today, Tomorrow, Thu Dec 3) and opens the
+  platform's date picker; Clear day and Clear time are chrome buttons.
+- **Capture** (`screens/capture`): on phone a `Sheet` with `SheetHead`, whose title names the field, "Capture to
+  {place}", and drags it down to close; on desktop a palette that joins the layer stack as a sheet does, the rest of the
+  screen inert, and scrolls in its overlay as a sheet does. Its foot is an `ActionBar` in a `PinnedBar`. Send to is a
+  `FormRow` whose field shows the place with its `KindMark` and opens `PlacePicker` with its search, under the field on
+  desktop and as a sheet on phone; milestones sit under their projects there. The list of tasks you have shows only while
+  what's typed matches one. The Mac panel sits on macOS's popover material, opaque under Reduce transparency or Increase
+  contrast.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
 - **Sliders**: `EstimateSlider` sets a time estimate or an aim. Its value keeps the width of its none label, such as
   No estimate, whatever it reads, so the track keeps its length and place; on phone the label takes its words' room

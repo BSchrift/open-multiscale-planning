@@ -1,0 +1,1 @@
+On the Mac, the capture panel shows what's behind it, blurred, unless Reduce transparency is on.

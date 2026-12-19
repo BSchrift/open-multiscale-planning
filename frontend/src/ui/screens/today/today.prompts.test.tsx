@@ -4,12 +4,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { getRecord, listRecords, outcomeId, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { requestPrompt } from '../../app/reminders';
-import { ZONE, DAY, at, NOW, task, block, open, dialog, raisedCard, taskPopup } from './today-testing';
+import { ZONE, DAY, at, NOW, task, block, open, dialog, raisedCard, slideTo, taskPopup } from './today-testing';
 
-/** Presses a minutes stepper's minus `times` times, one step of the estimate's each. */
-async function less(question: HTMLElement, times: number) {
-  for (let i = 0; i < times; i++) await userEvent.click(within(question).getByRole('button', { name: /^\d.* less$/ }));
-}
+/** The time left, or a practice's minutes done, on the EstimateSlider every amount uses (ts-14 A2). */
+const amount = (question: HTMLElement) => within(question).getByRole('slider', { name: /^(Time left|Minutes done)/ });
 
 afterEach(cleanup);
 
@@ -63,27 +61,26 @@ describe('the end-of-block prompt', () => {
     expect(await screen.findByRole('button', { name: /^Answer/ })).toBeVisible();
   });
 
-  it('Partly sets the time left on a stepper that starts at what is left, and the toast says it in words', async () => {
+  it('Partly sets the time left on a slider that starts at what is left, and the toast says it in words', async () => {
     const t = await open(ended);
     await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Partly' }));
     const question = await dialog('How much is left?');
-    const stepper = within(question).getByRole('group', { name: 'How much is left?' });
-    expect(stepper).toHaveFocus();
-    expect(within(stepper).getByRole('status')).toHaveTextContent('2 hours left');
-    await less(question, 6);
-    expect(within(stepper).getByRole('status')).toHaveTextContent('1 hour 30 minutes left');
+    expect(amount(question)).toHaveFocus();
+    expect(amount(question)).toHaveAttribute('aria-valuetext', '2h');
+    slideTo(amount(question), 90);
+    expect(amount(question)).toHaveAttribute('aria-valuetext', '1h 30m');
     await userEvent.click(within(question).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Answered Write the report: partly, 1 hour 30 minutes left in To schedule.')).toBeVisible();
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toMatchObject({ result: 'partly', remaining_min: 90 });
     expect((await getRecord(t.db, 'task', 't1'))?.remaining_min).toBe(90);
   });
 
-  it("Partly's stepper goes up the estimate's steps, and nothing is answered until Save", async () => {
+  it("Partly's slider goes up the estimate's steps, and nothing is answered until Save", async () => {
     const t = await open(ended);
     await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Partly' }));
     const question = await dialog('How much is left?');
-    await userEvent.click(within(question).getByRole('button', { name: '30 minutes more' }));
-    expect(within(question).getByRole('status')).toHaveTextContent('2 hours 30 minutes left');
+    slideTo(amount(question), 150);
+    expect(amount(question)).toHaveAttribute('aria-valuetext', '2h 30m');
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toBeUndefined();
     await userEvent.click(within(question).getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.remaining_min).toBe(150));
@@ -93,13 +90,13 @@ describe('the end-of-block prompt', () => {
     const t = await open(ended);
     await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Partly' }));
     const question = await dialog('How much is left?');
-    await less(question, 6);
+    slideTo(amount(question), 90);
     const name = within(question).getByRole('button', { name: 'Write the report' });
     expect(name).toHaveClass('taskname');
     await userEvent.click(name);
     await userEvent.click(within(await taskPopup('Write the report')).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Write the report' })).toBeNull());
-    expect(within(await dialog('How much is left?')).getByRole('status')).toHaveTextContent('1 hour 30 minutes left');
+    expect(amount(await dialog('How much is left?'))).toHaveAttribute('aria-valuetext', '1h 30m');
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toBeUndefined();
   });
 
@@ -147,7 +144,7 @@ describe('the end-of-block prompt', () => {
     // Asked again, Partly's time left goes back too.
     await userEvent.click(await screen.findByRole('button', { name: /^Answer/ }));
     await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Partly' }));
-    await less(await dialog('How much is left?'), 6);
+    slideTo(amount(await dialog('How much is left?')), 90);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.remaining_min).toBe(90));
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -196,16 +193,15 @@ describe('the end-of-block prompt', () => {
       await w.create('time_block', { practice_id: 'pr', start: at('13:00'), end: at('13:30'), tz: ZONE }, 'pb');
     });
     const prompt = await dialog('Block ended');
-    // Its name, which opens its popup, then three answers, as the blocks to answer sheet gives them: no stepper until
+    // Its name, which opens its popup, then three answers, as the blocks to answer sheet gives them: no slider until
     // Some.
     expect(within(prompt).getAllByRole('button').map((b) => b.textContent)).toEqual(['Piano practice', 'Did it', 'Some', 'Skipped']);
-    expect(within(prompt).queryByRole('group', { name: 'How much did you do?' })).toBeNull();
+    expect(within(prompt).queryByRole('slider')).toBeNull();
     await userEvent.click(within(prompt).getByRole('button', { name: 'Some' }));
     // From half the block, on the 5-minute steps.
-    const stepper = within(prompt).getByRole('group', { name: 'How much did you do?' });
-    await waitFor(() => expect(stepper).toHaveFocus());
-    expect(within(stepper).getByRole('status')).toHaveTextContent('15 minutes done');
-    await userEvent.click(within(stepper).getByRole('button', { name: '5 minutes more' }));
+    await waitFor(() => expect(amount(prompt)).toHaveFocus());
+    expect(amount(prompt)).toHaveAttribute('aria-valuetext', '15m');
+    slideTo(amount(prompt), 20);
     await userEvent.click(within(prompt).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Answered Piano practice: some, 20 minutes done.')).toBeVisible();
     expect(await getRecord(t.db, 'block_outcome', outcomeId('pb'))).toMatchObject({ result: 'done', logged_min: 20 });

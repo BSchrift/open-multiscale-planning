@@ -217,8 +217,8 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   await prompt.getByRole('button', { name: 'Partly' }).click();
 
   const question = page.getByRole('dialog', { name: 'How much is left?' });
-  const left = question.getByRole('group', { name: 'How much is left?' });
-  await expect(left.getByRole('status')).toHaveText('2 hours left');
+  const left = question.getByRole('slider', { name: 'Time left' });
+  await expect(left).toHaveAttribute('aria-valuetext', '2h');
   // The block's name opens its task's popup, as in the other steps. Closed, the question is still there, unanswered.
   const named = question.getByRole('button', { name: 'Write the report', exact: true });
   if (phone) await expectTapTarget(named);
@@ -228,11 +228,12 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   await expect(popup.getByRole('button', { name: 'Delete task' })).toBeVisible();
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toBeHidden();
-  await expect(left.getByRole('status')).toHaveText('2 hours left');
-  // Five minutes a step, each checked before the next.
-  for (const text of ['1 hour 55 minutes', '1 hour 50 minutes', '1 hour 45 minutes', '1 hour 40 minutes', '1 hour 35 minutes', '1 hour 30 minutes']) {
-    await left.getByRole('button', { name: '5 minutes less' }).click();
-    await expect(left.getByRole('status')).toHaveText(`${text} left`);
+  await expect(left).toHaveAttribute('aria-valuetext', '2h');
+  // One key at a time, each checked before the next.
+  await left.focus();
+  for (const text of ['1h 55m', '1h 50m', '1h 45m', '1h 40m', '1h 35m', '1h 30m']) {
+    await page.keyboard.press('ArrowLeft');
+    await expect(left).toHaveAttribute('aria-valuetext', text);
   }
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Answered Write the report: partly, 1 hour 30 minutes left in To schedule.')).toBeVisible();

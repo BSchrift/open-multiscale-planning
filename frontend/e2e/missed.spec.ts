@@ -109,8 +109,12 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   await dialog.getByRole('group').first().focus();
   await page.keyboard.press('2');
   await expect(dialog.getByRole('heading', { name: 'How much is left?' })).toBeVisible();
-  await expect(dialog.getByText('2h left')).toBeVisible();
-  await dialog.getByRole('button', { name: '30 minutes more' }).click();
+  // On the estimate's slider, which takes focus: one step up is the estimate's next, 2h 30m.
+  const left = dialog.getByRole('slider', { name: 'Time left' });
+  await expect(left).toHaveAttribute('aria-valuetext', '2h');
+  await expect(left).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(left).toHaveAttribute('aria-valuetext', '2h 30m');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Answered Draft chapter five: partly, 2 hours 30 minutes left in To schedule.')).toBeVisible();
   await expect(sheet(page, 5)).toBeVisible();
@@ -169,7 +173,7 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   await four.getByRole('checkbox', { name: 'Book the dentist' }).check();
   await expect(four.getByRole('status')).toHaveText('2 selected');
   await four.getByRole('button', { name: 'Partly', exact: true }).click();
-  await expectTapTarget(four.getByRole('button', { name: / more: Book the dentist$/ }));
+  await expectTapTarget(four.getByRole('slider', { name: 'Time left: Book the dentist' }));
   // Each row's name opens its task's popup, and closed, the sheet is still asking, with nothing answered.
   const name = four.getByRole('button', { name: 'Book the dentist', exact: true });
   await expectTapTarget(name);

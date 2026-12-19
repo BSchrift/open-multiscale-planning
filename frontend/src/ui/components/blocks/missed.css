@@ -9,9 +9,15 @@
 
 [data-layout] .missed .misslist { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 /* A row: its name and meta, then its answers on a line under them, each an icon and its word (ts-02 A1). */
-[data-layout] .missed .missrow { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); min-height: 56px; padding: var(--space-3) var(--space-1); border-bottom: 1px solid var(--hairline); }
+[data-layout] .missed .missrow { display: flex; flex-direction: row; align-items: center; gap: var(--space-2); min-height: 56px; padding: var(--space-3) var(--space-1); border-bottom: 1px solid var(--hairline); }
 [data-layout] .missed .missrow:has(.misstick) { flex-direction: row; align-items: center; }
-[data-layout] .missed .missanswers { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* Round answers in three columns under their heads (ts-02 A2), each a tap wide with room for its head's word. */
+[data-layout] .missed { --misscol: calc(var(--tap) + var(--space-6)); }
+[data-layout] .missed .missanswers { display: grid; grid-template-columns: repeat(3, var(--misscol)); justify-items: center; flex: none; }
+[data-layout] .missed .misscols { display: flex; justify-content: flex-end; padding: 0 var(--space-1); }
+[data-layout] .missed .misscols > div { display: grid; grid-template-columns: repeat(3, var(--misscol)); justify-items: center; text-align: center; }
+[data-layout] .missed .missround { border-radius: var(--radius-circle); }
+[data-layout] .missed .missword { display: none; }
 [data-layout] .missed .missrow:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-block); }
 [data-layout] .missed .missname { overflow-wrap: break-word; min-width: 0; }
 [data-layout] .missed .misstick { display: flex; align-items: center; gap: var(--space-3); flex: 1; min-width: 0; min-height: 44px; cursor: pointer; }
@@ -50,7 +56,11 @@
 :root[data-text='large'] [data-layout='phone'] .sheet.missed { height: var(--sheet-room); max-height: var(--sheet-room); }
 :root[data-text='large'] [data-layout] .missed .misslist { flex: 1 0 auto; overflow: visible; }
 :root[data-text='large'] [data-layout] .missed .misshead { flex-wrap: wrap; }
-:root[data-text='large'] [data-layout] .missed .missanswers { flex-direction: column; align-items: stretch; }
+:root[data-text='large'] [data-layout] .missed .missrow { flex-direction: column; align-items: stretch; }
+:root[data-text='large'] [data-layout] .missed .misscols { display: none; }
+:root[data-text='large'] [data-layout] .missed .missanswers { display: flex; flex-direction: column; align-items: stretch; }
+:root[data-text='large'] [data-layout] .missed .missround { border-radius: var(--radius-control); padding: var(--space-2) var(--space-4); }
+:root[data-text='large'] [data-layout] .missed .missword { display: inline; }
 /* The minutes' stepper wraps at the largest text, its value on a line of its own over minus and plus, so the row's
    name and value stay on the page (ts-01 A). */
 :root[data-text='large'] [data-layout] .missed .missstep { grid-template-columns: minmax(0, 1fr); }

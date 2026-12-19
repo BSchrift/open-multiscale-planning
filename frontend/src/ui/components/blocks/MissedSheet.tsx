@@ -10,13 +10,13 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, Ref } from 'react';
 import { halfOfPractice, partlyLeft, spentLine, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
-import { formatMinutes, formatTime, formatWeekday, localDate } from '../../../core/dates';
+import { formatTime, formatWeekday, localDate } from '../../../core/dates';
 import { plural, spokenMinutes, toAnswer } from '../../../core/words';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
 import type { Minutes } from '../../../core/types';
 import { useApp, useQuery } from '../../app/store';
-import { EST_STEPS } from '../EstimateSlider';
+import { EstimateSlider } from '../EstimateSlider';
 import { useFocusLanding } from '../useFocusLanding';
 import { BlockName } from './BlockName';
 import { PromptFrame } from './BlockPrompts';
@@ -25,7 +25,6 @@ import { useBlockActions } from './useBlockActions';
 import './missed.css';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
-import { Stepper as Steps } from '../ds/Parts';
 
 type Choice = BlockAnswer['result'];
 export const CHOICES: readonly Choice[] = ['done', 'partly', 'not'];
@@ -44,12 +43,6 @@ const blocks = (n: number) => plural(n, 'block');
 const andLater = (freed: number) => (freed ? `, ${plural(freed, 'later block')} removed` : '');
 /** The toast for several rows at once: 'Answered 2 blocks.' */
 export const answeredMany = (n: number, freed: number) => `Answered ${blocks(n)}${andLater(freed)}.`;
-
-/** Time left moves through the estimate's steps; a practice's minutes done move in 5s up to its length. */
-function stepsFor(b: BlockRow): readonly Minutes[] {
-  if (!b.practice_id) return EST_STEPS.filter((m) => m > 0);
-  return Array.from({ length: Math.max(1, Math.floor(workMinutes(b) / 5)) }, (_, i) => (i + 1) * 5);
-}
 
 export function answerFor(b: BlockRow, choice: Choice, minutes: Minutes): BlockAnswer {
   if (b.practice_id) {
@@ -79,31 +72,30 @@ export function saidOfAnswer(b: BlockRow, answer: BlockAnswer, freed = 0): strin
 }
 
 /**
- * Partly's time left, or Some's minutes done: the foundation's Stepper through the estimate's steps, or a practice's
- * fives, named by the step's heading (labelledBy) and, in a list of several, by its row's name too.
+ * Partly's time left, or Some's minutes done, on the EstimateSlider every amount in the app uses (ts-14 A2), up to a
+ * practice's length for its minutes. Its label is said only: the step's heading (labelledBy) shows the question. In a
+ * list of several it says its row's name too. Focus given to it goes to the slider.
  */
 export function Stepper(props: { block: BlockRow; value: Minutes; labelledBy: string; several?: boolean; onChange(minutes: Minutes): void; focusRef?: Ref<HTMLDivElement> }) {
-  const { block, value } = props;
-  const steps = stepsFor(block);
-  const less = steps.filter((m) => m < value).at(-1);
-  const more = steps.find((m) => m > value);
-  const what = block.practice_id ? 'done' : 'left';
+  const { block } = props;
+  const what = block.practice_id ? 'Minutes done' : 'Time left';
   return (
-    <Steps
+    <div
       ref={props.focusRef}
-      labelledBy={props.labelledBy}
-      value={value}
-      min={steps[0]!}
-      max={steps.at(-1)!}
-      step={5}
-      steps={steps}
-      onChange={props.onChange}
-      shown={(m) => `${formatMinutes(m)} ${what}`}
-      said={(m) => `${spokenMinutes(m)} ${what}`}
-      less={`${spokenMinutes(value - (less ?? value - 5))} less`}
-      more={`${spokenMinutes((more ?? value + 5) - value)} more`}
-      {...(props.several ? { row: nameOf(block) } : {})}
-    />
+      className="missslider"
+      role="group"
+      aria-labelledby={props.labelledBy}
+      tabIndex={-1}
+      onFocus={(event) => event.target === event.currentTarget && event.currentTarget.querySelector<HTMLInputElement>('input[type="range"]')?.focus()}
+    >
+      <EstimateSlider
+        label={props.several ? `${what}: ${nameOf(block)}` : what}
+        hideLabel
+        value={props.value}
+        onChange={(m) => props.onChange(block.practice_id ? Math.min(Math.max(5, m), workMinutes(block)) : Math.max(5, m))}
+        {...(block.practice_id ? { max: workMinutes(block) } : {})}
+      />
+    </div>
   );
 }
 
@@ -182,10 +174,10 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
       return next;
     });
 
-  // The step takes focus on its first stepper, named by the step's question, as main's autoFocus did (foundation 8).
+  // The step takes focus on its first slider, under the step's question, as main's autoFocus did (foundation 8).
   const openStep = (gone: readonly string[], from: 'row' | 'bar') => {
     setStep({ ids: gone, from });
-    land(() => list.current?.querySelector<HTMLElement>('.stepper') ?? title.current);
+    land(() => list.current?.querySelector<HTMLElement>('.missslider input[type="range"]') ?? title.current);
   };
   const back = () => {
     const from = step;
@@ -346,6 +338,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
         </div>
       </div>
 
+      {!stepping && !selecting && <AnswerHeads rows={rows} />}
       <div className="misslist" ref={list}>
         {stepping ? (
           <>
@@ -440,18 +433,34 @@ export function AnswerButtons(props: { block: BlockRow; filled: boolean; disable
       {CHOICES.map((c) => (
         <Button
           key={c}
-          variant={props.filled && c === 'done' ? 'primary' : 'secondary'}
-          size="compact"
+          variant="icon"
+          filled={props.filled && c === 'done'}
+          className="missround"
           type="button"
           data-answer={c}
           icon={c === 'not' ? 'not-done' : c}
-          aria-label={`${words[c]}: ${nameOf(block)}`}
+          label={`${words[c]}: ${nameOf(block)}`}
           disabled={props.disabled}
           onClick={() => props.onAnswer(c)}
         >
-          {words[c]}
+          {/* Shown only at the large text sizes, where the column heads go (ts-02 A2). */}
+          <span className="missword">{words[c]}</span>
         </Button>
       ))}
+    </div>
+  );
+}
+
+/** The heads over the answers' columns: a practice's words when every row is a practice. Said by each button instead. */
+function AnswerHeads(props: { rows: readonly BlockRow[] }) {
+  const words = WORDS[props.rows.every((b) => b.practice_id) ? 'practice' : 'task'];
+  return (
+    <div className="misscols small quiet" aria-hidden="true">
+      <div>
+        {CHOICES.map((c) => (
+          <span key={c}>{words[c]}</span>
+        ))}
+      </div>
     </div>
   );
 }

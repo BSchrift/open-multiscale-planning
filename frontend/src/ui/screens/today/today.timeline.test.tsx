@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CALENDAR_ID, getRecord, listRecords, outcomeId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { ZONE, at, NOW, task, block, open, dialog, taskPopup, openFromDay, raisedCard, dinner } from './today-testing';
+import { ZONE, at, NOW, task, block, open, dialog, taskPopup, openFromDay, raisedCard, dinner, slideTo } from './today-testing';
 
 afterEach(cleanup);
 
@@ -102,7 +102,7 @@ describe('the timeline', () => {
       expect(within(prompt).queryByRole('button', { name: /Still going/ })).toBeNull();
       await userEvent.click(within(prompt).getByRole('button', { name: 'Partly' }));
       // 3h estimated, 1h spent.
-      expect(within(await dialog('How much is left?')).getByRole('status')).toHaveTextContent('2 hours left');
+      expect(within(await dialog('How much is left?')).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h');
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(await screen.findByText('Answered Paint the fence: partly, 2 hours left in To schedule.')).toBeVisible();
       expect(await getRecord(t.db, 'block_outcome', outcomeId('b0'))).toMatchObject({ result: 'partly', remaining_min: 120 });
@@ -125,10 +125,10 @@ describe('the timeline', () => {
     expect([...popup.querySelectorAll('.btn.pri')].map((b) => b.textContent)).toEqual(['Save']);
     await userEvent.click(within(asks).getByRole('button', { name: 'Partly' }));
     // 3 hours estimated, an hour of it done.
-    expect(within(asks).getByText('2h left')).toBeVisible();
+    expect(within(asks).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h');
     // Its Save answer takes the popup's fill while it asks, and Save steps down (foundation 5).
     expect([...popup.querySelectorAll('.btn.pri')].map((b) => b.textContent)).toEqual(['Save answer']);
-    await userEvent.click(within(asks).getByRole('button', { name: '30 minutes more' }));
+    slideTo(within(asks).getByRole('slider', { name: 'Time left' }), 150);
     await userEvent.click(within(asks).getByRole('button', { name: 'Save answer' }));
     expect(await screen.findByText('Answered Write the report: partly, 2 hours 30 minutes left in To schedule.')).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b0')))?.result).toBe('partly'));

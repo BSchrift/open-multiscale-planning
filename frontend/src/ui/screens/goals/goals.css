@@ -120,6 +120,15 @@
   text-align: right;
 }
 
+/* At the accessibility sizes a row's state drops under its name, at full width, so neither breaks mid-word. */
+:root[data-text='large'] [data-layout='phone'] .glabel {
+  flex-direction: column;
+}
+
+:root[data-text='large'] [data-layout='phone'] .glabel .gstate {
+  text-align: start;
+}
+
 [data-layout] .mstasks {
   display: flex;
   flex-direction: column;

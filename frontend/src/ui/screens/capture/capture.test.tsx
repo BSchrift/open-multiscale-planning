@@ -620,10 +620,10 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
     await userEvent.clear(search());
     await userEvent.type(search(), 'fit stretch');
     await waitFor(() => expect(names()).toEqual(['New Inbox task: fit stretch', 'Stretch every morning, Get fit, No project, 15m']));
-    // Not from the middle of a word: "t" opened the list, which keeps only the new task.
+    // Not from the middle of a word: "t" opened the list, which closes with only the new task left.
     await userEvent.clear(search());
     await userEvent.type(search(), 'tretch');
-    await waitFor(() => expect(names()).toEqual(['New Inbox task: tretch']));
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
   });
 
   it('shows no list while nothing typed has matched, says nothing of it, and saves the new task as ever', async () => {
@@ -639,19 +639,16 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
     await waitFor(async () => expect((await tasks(t.db)).filter((x) => x.title === 'Quiz night')).toMatchObject([{ kind: 'inbox' }]));
   });
 
-  it('once the list has opened it stays as you type on, down to the new task alone, until the field is cleared', async () => {
+  it('the list closes once only the new task is left in it, and opens again on a match', async () => {
     await find();
     await userEvent.type(search(), 'stretch');
     await screen.findByRole('listbox');
     await userEvent.type(search(), ' my calves after the run');
-    expect(names()).toEqual(['New Inbox task: stretch my calves after the run']);
-    expect(search()).toHaveAttribute('aria-expanded', 'true');
-    expect(await within(heard() as HTMLElement).findByText('No matches')).toBeInTheDocument();
-    // Nothing on screen says how to use it.
-    expect(screen.getByRole('listbox').textContent).toBe('New Inbox task: stretch my calves after the run');
-    await userEvent.clear(search());
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(search()).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.clear(search());
+    await userEvent.type(search(), 'stretch');
+    expect(await screen.findByRole('listbox')).toBeVisible();
   });
 
   it('finds a task by its project’s or goal’s name only from the start of a word, and never by the Inbox’s or One offs’', async () => {

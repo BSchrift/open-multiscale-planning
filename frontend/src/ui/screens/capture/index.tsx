@@ -8,10 +8,9 @@
 // There the field is also a search of the tasks you have: its list starts on the new task, which Enter saves as ever,
 // then lists the tasks the calendar's finder offers, and picking one has the finder put that task in the time instead.
 // Time waits there in Add details, first: the drafted time already gives the length, and the list is under the name.
-// On its own, Capture searches the tasks you have too, but lists them only once what's typed matches one, so a new
-// thought meets no list until then; once open, the list stays, down to the new task alone, until the field is cleared,
-// so the sheet changes size once rather than on each key. On phone Time then waits in Add details, as on a draft, so
-// the sheet fits above the keyboard. Picking one opens it in its popup, in Capture's place, rather than making a
+// On its own, Capture searches the tasks you have too, but lists them only while what's typed matches one, so a new
+// thought meets no list, and the list closes once only the new task is left in it. On phone Time then waits in Add
+// details, as on a draft, so the sheet fits above the keyboard. Picking one opens it in its popup, in Capture's place, rather than making a
 // duplicate.
 // On its own, it opens with no day and no time, as the task popup does: Add day shows Day under Time estimate, and once
 // a day is chosen Add time shows Time, on Set time, its Starts at empty until filled, with Clear day taking both away and
@@ -592,10 +591,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     </select>
   );
   // The search: the new task first, then the tasks you have that match, which details fold away, as they're only for a
-  // new task. From a calendar it's there from the start; on its own, from when what's typed first matches until the
-  // field is cleared. Matches are only found while the list can show.
+  // new task. From a calendar it's there from the start; on its own, while what's typed matches a task. Matches are only
+  // found while the list can show.
   const typed = text.trim();
-  const [listed, setListed] = useState(false);
   const newWords = where ? `New task in ${place}` : 'New Inbox task';
   const pick = async (key: string) => {
     if (!finder || picking) return;
@@ -610,7 +608,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     finder,
     typed,
     active: !details && !sched,
-    show: (total) => !!slot || (!!typed && (listed || total > 0)),
+    show: (total) => !!slot || (!!typed && total > 0),
     newWords,
     onNew: () => form.current?.requestSubmit(),
     onPick: (key) => void pick(key),
@@ -620,8 +618,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
         .filter(Boolean)
         .join(' '),
   });
-  const listing = !!finder && (!!slot || (!sched && !!typed && (listed || search.total > 0)));
-  if (!slot && listing !== listed) setListed(listing);
+  const listing = !!finder && (!!slot || (!sched && !!typed && search.total > 0));
   const listShown = search.shown;
   // With a time to follow, the line or the draft takes each step as the thumb moves.
   const slider = <EstimateSlider label="Time estimate" value={est} onChange={setTime} {...(slot || sched ? { onMove: setTime } : {})} />;
@@ -711,13 +708,13 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   );
   // Add day, beside Add details until Day shows in the row, whose Clear day brings it back. It waits while a day and
   // time found in the name is offered.
-  const addDayButton = (className: string) =>
+  const addDayButton = () =>
     !slot &&
     !sched &&
     !offered && (
-      <button className={className} type="button" ref={addDayRef} onClick={addDay}>
+      <Button variant="quiet" size="compact" type="button" icon="plus" ref={addDayRef} onClick={addDay}>
         Add day
-      </button>
+      </Button>
     );
   // Typed on since the line was read, the name may no longer hold it: then the line is left to change.
   const takeOffer = () => {
@@ -833,10 +830,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   };
   const combo = search.combo;
   const list = search.list;
-  const detailsToggle = (className: string) => (
-    <button className={className} type="button" aria-expanded={details} onClick={() => setDetails(!details)}>
+  const detailsToggle = () => (
+    <Button variant="quiet" size="compact" type="button" icon={details ? 'minus' : 'plus'} aria-expanded={details} onClick={() => setDetails(!details)}>
       {details ? 'Hide details' : 'Add details'}
-    </button>
+    </Button>
   );
 
   // Where it saves, said once: over Cancel and Save, or in Send to while the details are open.
@@ -899,8 +896,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
           {row}
           {rowLines}
           <div className="row caplinks">
-            {detailsToggle('link')}
-            {addDayButton('link')}
+            {detailsToggle()}
+            {addDayButton()}
           </div>
           {details && (
             <>
@@ -996,8 +993,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
           <div className="capfoot">
             <span className="row">
               {savesLine}
-              {detailsToggle('capact')}
-              {addDayButton('capact capsetwhen')}
+              {detailsToggle()}
+              {addDayButton()}
             </span>
             <span className="row capkeys">
               <Button size="compact" type="button" onClick={cancel}>
@@ -1083,8 +1080,25 @@ function ScheduleRow(props: {
           Day
         </label>
         <div className="whenline">
-          <input id={dateId} className="field" type="date" min={props.today} ref={refs.day} {...field('date')} />
-          <Button variant="icon" size="compact" icon="close" label="Clear day" type="button" onClick={props.onClearDay} />
+          {/* The day in words, Today, Tomorrow or Thu Dec 3, under the field itself, which is pressed and read and opens
+              the platform's own picker. */}
+          <span className="field dayfield">
+            <span className="daywords" aria-hidden="true">
+              {isDay(fields.date) ? dayWord(fields.date, props.today) : 'Choose a day'}
+            </span>
+            <Icon name="calendar" size="text" />
+            <input
+              id={dateId}
+              className="dayinput"
+              type="date"
+              min={props.today}
+              ref={refs.day}
+              {...field('date')}
+              onClick={(e) => showPicker(e.currentTarget)}
+              onKeyDown={(e) => e.key === ' ' && (e.preventDefault(), showPicker(e.currentTarget))}
+            />
+          </span>
+          <Button variant="chrome" size="compact" icon="close" label="Clear day" type="button" onClick={props.onClearDay} />
         </div>
       </div>
       {fields.kind === 'none'
@@ -1110,6 +1124,15 @@ function ScheduleRow(props: {
       {deadline && <div className="capdeadline">{deadline}</div>}
     </div>
   );
+}
+
+/** The platform's own date picker, where the browser can open it from code; elsewhere the field's own press does. */
+function showPicker(input: HTMLInputElement) {
+  try {
+    input.showPicker?.();
+  } catch {
+    // Not from a press, or not allowed here: the field still takes the press itself.
+  }
 }
 
 function DesktopSheet(props: { onClose(): void; anchor?(): DOMRect | undefined; children: ReactNode }) {

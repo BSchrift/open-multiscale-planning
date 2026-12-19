@@ -89,6 +89,37 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     await screen.findByRole('combobox', { name: 'Capture to Inbox' });
     return { ...t, close };
   };
+  it('Day says its day in words, Today, Tomorrow or Thu Dec 3, and a press opens the platform picker', async () => {
+    await open();
+    await userEvent.click(addDay());
+    const words = () => day().closest('.dayfield')!.querySelector('.daywords')!;
+    expect(words()).toHaveTextContent('Choose a day');
+    for (const [date, said] of [['2026-12-01', 'Today'], ['2026-12-02', 'Tomorrow'], ['2026-12-03', 'Thu Dec 3']] as const) {
+      set(day(), date);
+      expect(words()).toHaveTextContent(said);
+    }
+    // The words are drawn for the eye; the field itself, over them, is what's pressed and read.
+    expect(words()).toHaveAttribute('aria-hidden', 'true');
+    const showPicker = vi.fn();
+    Object.assign(day(), { showPicker });
+    await userEvent.click(day());
+    expect(showPicker).toHaveBeenCalled();
+  });
+
+  it('Add day and Add details are quiet buttons with their icons, and Clear day and Clear time have no box', async () => {
+    await open();
+    for (const name of ['Add day', 'Add details']) {
+      const adder = screen.getByRole('button', { name });
+      expect(adder).toHaveClass('btn', 'plain');
+      expect(adder.querySelector('.ico')).not.toBeNull();
+    }
+    await userEvent.click(addDay());
+    set(day(), '2026-12-01');
+    await userEvent.click(addTime());
+    expect(clearDay()).toHaveClass('chrome');
+    expect(clearTime()).toHaveClass('chrome');
+  });
+
   /** Today at 3pm, as a person gives it: Add day, the day, Add time, the time. */
   const opened = async () => {
     const t = await open();

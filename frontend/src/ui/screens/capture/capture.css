@@ -232,9 +232,51 @@
   color: var(--ink);
 }
 
-/* In the foot, the same gap between Add details and Add day as before Add details. */
-[data-layout='desktop'] .capfoot .capact + .capsetwhen {
-  margin-left: calc(-1 * var(--space-2));
+/* Day: its words drawn in the field's box, with the date field over them, unseen, taking the press and the focus, which
+   rings the box. */
+.dayfield {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.daywords {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.dayfield > .ico {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.dayinput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.dayinput:focus-visible {
+  outline: none;
+}
+
+.dayfield:has(> .dayinput:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The adders in desktop's foot keep its Meta type, flush with the place before them. */
+[data-layout='desktop'] .capfoot .btn.plain {
+  font-size: var(--fs-meta);
 }
 
 /* Three actions share the foot, so a long Send to ("Saves to Kitchen renovation, Order the cabinets") takes two lines:

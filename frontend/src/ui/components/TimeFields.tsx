@@ -51,7 +51,7 @@ export function TimeFields(props: {
   // own slider may be off screen, as at the top of the task popup on phone.
   const to = fieldTime(props.end);
   const length = started && to !== null ? formatMinutes(to - fieldTime(start)!) : null;
-  const clear = <Button variant="icon" size={props.compact ? 'compact' : 'default'} icon="close" label="Clear time" type="button" onClick={props.onClear} />;
+  const clear = <Button variant="chrome" size={props.compact ? 'compact' : 'default'} icon="close" label="Clear time" type="button" onClick={props.onClear} />;
   return (
     <div className="stack8 whenfield">
       <span className="small quiet">Time</span>

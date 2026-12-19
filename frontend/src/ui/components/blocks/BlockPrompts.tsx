@@ -116,8 +116,8 @@ function Heading(props: { over: ReactNode; title: ReactNode }) {
 }
 
 /**
- * How much is left, for Partly. From End now, on a block still going, it starts from the time spent when it was
- * pressed, offers Not done too, and either answer ends the block; focus then goes to the page's Title, since End now
+ * How much is left, for Partly. From Stop for now, on a block still going, it starts from the time spent when it was
+ * pressed, offers Not done too, and either answer ends the block; focus then goes to the page's Title, since Stop for now
  * went with the block (Today moves it on to the Done line when that takes the Now card's place). Asked for, so focus
  * starts on the time left.
  */
@@ -135,7 +135,7 @@ function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean })
       if (stop) requestAnimationFrame(() => titleOf(null)?.focus());
     });
   return (
-    // Asked for: from Partly, End now or a notification.
+    // Asked for: from Partly, Stop for now or a notification.
     <PromptFrame label="How much is left?" asked onClose={props.onClose}>
       <Heading over={<BlockName block={block} className="rowname" />} title="How much is left?" />
       <EstimateSlider label="Time left" value={value} noneLabel="Choose a time" onChange={setLeft} autoFocus />

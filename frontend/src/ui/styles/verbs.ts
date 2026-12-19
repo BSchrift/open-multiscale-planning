@@ -24,7 +24,6 @@ const RETIRED: RegExp[] = [
   /\b(?:take|takes|taking) (?:off|out of)\b/i, // Remove from {place}
   /\btook\b.*\b(?:off|out)\b/i, // Removed {name} from {place}.
   /\bremove from week\b/i, // Remove from this week
-  /\bstop for now\b/i, // End now
   /\bback to to schedule\b/i, // Remove from calendar
   /\bkeep (?:in plan|.+ in the plan)\b/i, // Add to this week
   /\b(?:move|change|done) (?:end )?date\b/i, // Update date, Update end date

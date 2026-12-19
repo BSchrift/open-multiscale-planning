@@ -1,5 +1,5 @@
 // The selected block on the phone's day, raised out of its lane as a card over both lane edges: what it can do now, one
-// tap each. The block in progress shows its time left, the ring of time worked, and Mark done now, End now and Pause; one
+// tap each. The block in progress shows its time left, the ring of time worked, and Mark done now, Stop for now and Pause; one
 // not started asks "Have you started?" in place of its buttons once its check-in is due; one that ended unanswered asks
 // how it went; the next shows Start early; any other offers Move, its answer first on its meta line. Details opens the
 // one popup every block opens. The card's text repeats its block's name, which screen readers have already heard from
@@ -361,7 +361,7 @@ function NowBody(props: Parts) {
               </Button>
               {block.task_id && (
                 <Button type="button" className="grow" disabled={actions.pending} onClick={() => requestPrompt(block.id, true)}>
-                  End now
+                  Stop for now
                 </Button>
               )}
               <Button type="button" className="grow" onClick={toggle}>

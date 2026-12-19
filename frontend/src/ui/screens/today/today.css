@@ -183,6 +183,8 @@
 [data-layout='phone'] .rcnowtxt { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-1); min-width: 0; }
 [data-layout='phone'] .rcacts { margin-top: var(--space-2); }
 [data-layout='phone'] .rcacts .btn { flex: 1 1 0; min-width: 0; padding-inline: var(--space-2); }
+/* The raised card's ActionBar keeps its buttons on one line, each as tall as the tallest, as the card's row did. */
+[data-layout='phone'] .rcacts .actionbtns { flex-wrap: nowrap; align-items: stretch; }
 [data-layout='phone'] .rcans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }
 [data-layout='phone'] .rclink { align-self: flex-start; padding-inline: 0; }
 [data-layout='phone'] .rcans .btn { gap: var(--space-1); min-width: 0; padding-inline: var(--space-1); white-space: nowrap; }

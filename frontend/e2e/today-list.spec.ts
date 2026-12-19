@@ -93,7 +93,7 @@ test('the List view is the day by time, with free time to fill; a tap grows a bl
   expect(await fitsAcross(page)).toBe(true);
 
   // Selected by Today, the block in progress stays in its row; a tap grows it into its card, across the row.
-  const now = page.getByRole('button', { name: /^Write chapter two, 1:30pm to 3pm/ });
+  const now = page.getByRole('button', { name: /^Now, Write chapter two, 1:30pm to 3pm/ });
   await now.click();
   const card = list(page).locator('.cev.raised');
   await expect(card).not.toHaveClass(/inlane/);
@@ -230,7 +230,7 @@ test("at the largest text size, the block under way keeps its whole time range i
   await open(page, '14:10', [...day, task('t0', 'Plan the chapters'), block('b0', 't0', '09:00', '10:00')]);
   await textSize(page, 53);
   await expect(list(page)).toHaveClass(/\bbig\b/);
-  const now = page.getByRole('button', { name: /^Write chapter two, 1:30pm to 3pm/ });
+  const now = page.getByRole('button', { name: /^Now, Write chapter two, 1:30pm to 3pm/ });
   if (!(await now.getAttribute('aria-label'))?.endsWith('Selected.')) await now.click();
   await expect(now).toHaveAccessibleName(/Selected\.$/);
   const meta = list(page).locator('.cev.raised .rcnow .rcmeta').first();

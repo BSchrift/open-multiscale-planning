@@ -1,0 +1,1 @@
+Turning off the planning cadence keeps the stretch you're in until its end date.

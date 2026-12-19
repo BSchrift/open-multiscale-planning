@@ -1,1 +1,1 @@
-Marking a project done or dropping it now asks where each of its open tasks goes.
+In dark mode, popups and the tab bar stand out, and a menu's chosen item has an accent edge.

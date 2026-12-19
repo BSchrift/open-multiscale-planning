@@ -220,7 +220,9 @@ struct SyncedLine: View {
 }
 
 @available(iOS 17.0, macOS 14.0, *)
-/// The medium widget's one button, 44 points tall: filled for the one thing to do, outlined for a step back.
+/// The medium widget's one button, 44 points tall: filled for the one thing to do, outlined for a step back. Its label
+/// is one element saying the button's full name inside the App Intent button, so that button stays the element VoiceOver
+/// reads, once, as a button.
 struct ActionButton: View {
     let button: WidgetButton
     let name: String
@@ -250,9 +252,8 @@ struct ActionButton: View {
         .background(RoundedRectangle(cornerRadius: 8).fill(filled ? palette.accent : .clear))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(filled ? .clear : palette.line, lineWidth: 1))
         .contentShape(RoundedRectangle(cornerRadius: 8))
-        .accessibilityElement(children: .ignore)
+        .accessibilityElement(children: .combine)
         .accessibilityLabel(button.label(name))
-        .accessibilityAddTraits(.isButton)
         maker.make(button, AnyView(label))
     }
 }

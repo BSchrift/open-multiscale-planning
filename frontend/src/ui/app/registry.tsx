@@ -26,6 +26,7 @@ export type AreaId =
   | 'inbox'
   | 'process'
   | 'capture'
+  | 'search'
   | 'task'
   | 'practice'
   | 'planning'
@@ -64,6 +65,7 @@ export const AREAS: Record<AreaId, { label: string; Screen: ComponentType<Screen
   // every app, as soon as the app has drawn.
   capture: { label: 'Capture', Screen: lazyScreen(() => import('../screens/capture')) },
   task: { label: 'Task', Screen: lazyScreen(() => import('../screens/task')) },
+  search: { label: 'Search', Screen: lazyScreen(() => import('../screens/search')) },
   // A practice's session or a planning block, opened over whatever named it, such as the Now card. Its code isn't in
   // the app's first load: the calendars that draw it load it with them.
   practice: { label: 'Practice', Screen: lazyScreen(() => import('../screens/practice')) },
@@ -100,7 +102,7 @@ export function tabLabel(tab: TabId): string {
 
 /**
  * Where an area opens. On phone, Week is Today's: a link to Week, from the app, a widget, a notification or `#/week`,
- * opens Today on that week, with the same params, such as a task to place or editing this week.
+ * opens Today on that week, with the same params, such as a task to place.
  */
 export function areaOn<A extends TabId>(area: A, layout: Layout): A | 'today' {
   return layout === 'phone' && area === 'week' ? 'today' : area;

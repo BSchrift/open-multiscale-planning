@@ -229,8 +229,12 @@ export function formatDayLong(date: LocalDate): string {
 
 /** 'Nov 2 to 8', or 'Oct 26 to Nov 1' across months. */
 export function formatWeekRange(weekStartDate: LocalDate): string {
-  const end = addDays(weekStartDate, 6);
-  return `${formatDate(weekStartDate)} to ${end.slice(5, 7) === weekStartDate.slice(5, 7) ? Number(end.slice(8, 10)) : formatDate(end)}`;
+  return formatDays(weekStartDate, addDays(weekStartDate, 6));
+}
+
+/** 'Nov 4 to 8', or 'Oct 28 to Nov 1' across months. */
+export function formatDays(from: LocalDate, to: LocalDate): string {
+  return `${formatDate(from)} to ${to.slice(5, 7) === from.slice(5, 7) ? Number(to.slice(8, 10)) : formatDate(to)}`;
 }
 
 /** '8pm', '8:30am', '12pm'. */

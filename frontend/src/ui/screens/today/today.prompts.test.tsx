@@ -66,7 +66,7 @@ describe('the end-of-block prompt', () => {
     expect(slider).toHaveAttribute('aria-valuetext', '2h');
     slideTo(slider, 90);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Added to Needs a new time. No need to decide now.')).toBeVisible();
+    expect(await screen.findByText('Added to To schedule.')).toBeVisible();
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toMatchObject({ result: 'partly', remaining_min: 90 });
     expect((await getRecord(t.db, 'task', 't1'))?.remaining_min).toBe(90);
   });
@@ -97,7 +97,7 @@ describe('the end-of-block prompt', () => {
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toBeUndefined();
   });
 
-  it('Not done sends it to Needs a new time, and Still going adds 30 minutes', async () => {
+  it('Not done sends it to To schedule, and Still going adds 30 minutes', async () => {
     const t = await open(async (w) => {
       await ended(w);
       await task(w, 't2', 'Paint the fence');
@@ -109,13 +109,59 @@ describe('the end-of-block prompt', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Not done: Write the report' }));
     await userEvent.click(within(await dialog('1 missed block')).getByRole('button', { name: 'Later' }));
     expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.result).toBe('not');
-    await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    expect(await within(screen.getByRole('region', { name: 'To schedule' })).findByRole('button', { name: 'Write the report, 1h, Not done today, Project, to schedule' })).toBeVisible();
     const prompt = await dialog('Block ended');
     await userEvent.click(within(prompt).getByRole('button', { name: 'Still going, add 30m' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b2'))?.end).toBe(at('14:25')));
   });
 
-  it('Select all then Not done sends every missed block to Needs a new time', async () => {
+  it('Still going says so with Undo, which puts the end back, as Cmd+Z does once its toast has gone', async () => {
+    const t = await open(async (w) => {
+      await task(w, 't2', 'Paint the fence');
+      await block(w, 'b2', 't2', '13:00', '13:55');
+    });
+    await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Still going, add 30m' }));
+    expect(await screen.findByText('Added 30 minutes to Paint the fence.')).toBeVisible();
+    expect((await getRecord(t.db, 'time_block', 'b2'))?.end).toBe(at('14:25'));
+    expect(t.history.next().undo).toBe('Still going');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'time_block', 'b2'))?.end).toBe(at('13:55'));
+  });
+
+  it("each answer to the prompt has Undo, which takes the answer back and reopens what Done finished", async () => {
+    const t = await open(ended);
+    await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Done' }));
+    expect(await screen.findByText('Write the report: done.')).toBeVisible();
+    expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(at('13:00'));
+    expect(t.history.next().undo).toBe('Answer');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'task', 't1'))?.done_at ?? null).toBeNull();
+    expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.deleted_at).toBeTruthy();
+
+    // Asked again, Partly's time left goes back too.
+    await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Partly' }));
+    slideTo(within(await dialog('How much is left?')).getByRole('slider', { name: 'Time left' }), 90);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.remaining_min).toBe(90));
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.deleted_at).toBeTruthy());
+    expect((await getRecord(t.db, 'task', 't1'))?.remaining_min ?? null).toBeNull();
+  });
+
+  it("a practice's logged time has Undo", async () => {
+    const t = await open(async (w) => {
+      await w.create('practice', { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' }, 'pr');
+      await w.create('time_block', { practice_id: 'pr', start: at('13:00'), end: at('13:30'), tz: ZONE }, 'pb');
+    });
+    await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'All 30m' }));
+    expect(await screen.findByText('Logged 30m')).toBeVisible();
+    expect(t.history.next().undo).toBe('Answer');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'block_outcome', outcomeId('pb')))?.deleted_at).toBeTruthy();
+  });
+
+  it('Select all then Not done sends every missed block to To schedule', async () => {
     const t = await open(async (w) => {
       await ended(w);
       await task(w, 't2', 'Paint the fence');
@@ -218,22 +264,40 @@ describe('the end-of-block prompt', () => {
     act(() => requestPrompt(null));
   });
 
+  const earlier = async (w: Writer) => {
+    await task(w, 't1', 'Write the report');
+    await block(w, 'b1', 't1', '12:00', '13:00', { start: at('12:00', '2026-10-30'), end: at('13:00', '2026-10-30') });
+    await task(w, 't2', 'Paint the fence');
+    await block(w, 'b2', 't2', '12:00', '13:00', { start: at('14:00', '2026-10-30'), end: at('15:00', '2026-10-30') });
+  };
+
   it('on phone, missed blocks from earlier days wait behind the waiting row, not a sheet of their own', async () => {
-    await open(
-      async (w) => {
-        await task(w, 't1', 'Write the report');
-        await block(w, 'b1', 't1', '12:00', '13:00', { start: at('12:00', '2026-10-30'), end: at('13:00', '2026-10-30') });
-        await task(w, 't2', 'Paint the fence');
-        await block(w, 'b2', 't2', '12:00', '13:00', { start: at('14:00', '2026-10-30'), end: at('15:00', '2026-10-30') });
-      },
-      { layout: 'phone' },
-    );
+    await open(earlier, { layout: 'phone' });
     await userEvent.click(await screen.findByRole('button', { name: '2 missed blocks to check in on' }));
     expect(screen.queryByRole('dialog', { name: /missed/i })).toBeNull();
-    const sheet = await dialog('To schedule');
-    expect(within(sheet).getByText('Check in on 2 missed blocks')).toBeVisible();
+    // On today, the row opens Plan today, which starts with them.
+    const sheet = await dialog('Plan today');
+    expect(await within(sheet).findByText('Check in on 2 missed blocks')).toBeVisible();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Review' }));
     expect(await dialog('2 missed blocks')).toBeVisible();
+  });
+
+  it('on desktop, missed blocks put off wait in the To schedule card, not an alert of their own', async () => {
+    await open(earlier);
+    await userEvent.click(within(await dialog('2 missed blocks')).getByRole('button', { name: 'Later' }));
+    const card = await screen.findByRole('region', { name: 'To schedule' });
+    expect(await within(card).findByText('Check in on 2 missed blocks')).toBeVisible();
+    expect(screen.queryAllByRole('status').filter((s) => /missed/.test(s.textContent ?? ''))).toEqual([]);
+    await userEvent.click(within(card).getByRole('button', { name: 'Review' }));
+    expect(await dialog('2 missed blocks')).toBeVisible();
+  });
+
+  it("on desktop, opened from Plan for what this week missed, Today lands on the To schedule card and the missed blocks wait in it", async () => {
+    await open(earlier, { params: { open: 'to-schedule' } });
+    const card = await screen.findByRole('region', { name: 'To schedule' });
+    expect(await within(card).findByText('Check in on 2 missed blocks')).toBeVisible();
+    await waitFor(() => expect(card).toHaveFocus());
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

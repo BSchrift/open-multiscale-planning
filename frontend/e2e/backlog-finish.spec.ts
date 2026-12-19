@@ -38,11 +38,11 @@ test("Mark done in Project settings sends All 2 tasks to the goal's backlog, in 
     await expectTapTarget(dialog.getByRole('button', { name: 'Shape the dough, 1 hour, Choose' }));
   }
   await all.click();
-  await page.getByRole('listbox', { name: 'Places' }).getByRole('option', { name: 'Learn to bake bread, Backlog' }).click();
-  await expect(dialog.getByRole('button', { name: 'Bake it, 30 minutes, Learn to bake bread, Backlog' })).toBeVisible();
+  await page.getByRole('listbox', { name: 'Places' }).getByRole('option', { name: 'Learn to bake bread, No project' }).click();
+  await expect(dialog.getByRole('button', { name: 'Bake it, 30 minutes, Learn to bake bread, No project' })).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/finish-move-${info.project.name}.png` });
   await dialog.getByRole('button', { name: 'Yes, mark done' }).click();
-  await expect(page.getByText('Marked Rye bread done. Moved 2 tasks to Learn to bake bread, Backlog.')).toBeVisible();
+  await expect(page.getByText('Marked Rye bread done. Moved 2 tasks to Learn to bake bread, No project.')).toBeVisible();
   // On phone the project's page closes with it, and focus lands on Goals, where it went back to.
   if (!phone) await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
   expect(await readRecord(page, 'task', 't1')).toMatchObject({ project_id: 'backlog:g1', milestone_id: null, moved_from: 'm1' });

@@ -70,6 +70,8 @@ test("phone: a toast sits above planning's bottom bar at any text size", async (
   await openSeeded(page, records);
   await startPlanningOnToday(page);
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  // With no aim and nothing that needs you, the report is under Other projects, and opens in place.
+  await page.getByRole('button', { name: 'Show Write the report, 2 tasks', exact: true }).click();
   const bar = page.locator('.flowbot');
   for (const body of [17, 28, 53]) {
     if (body !== 17) await textSize(page, body);
@@ -116,7 +118,7 @@ test('Inbox clear holds a moment and fades quickly; a tap on it puts it away at 
     const add = card(page).getByRole('button', { name: 'Add to One offs', exact: true });
     const picker = page.getByRole('combobox', { name: 'Where it goes' });
     if (phone) {
-      await card(page).getByRole('button', { name: 'Where it goes', exact: true }).click();
+      await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
       await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: 'One offs' }).click();
     } else {
       await picker.fill('One offs');
@@ -169,6 +171,7 @@ test('phone: at the largest text a long toast wraps its words and puts Undo unde
   ]);
   await startPlanningOnToday(page);
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  await page.getByRole('button', { name: 'Show Write the report, 3 tasks', exact: true }).click();
   await textSize(page, 53);
   await page.getByRole('checkbox', { name: 'Mark done: Call the bank about the kitchen renovation loan' }).click();
   await expect(toast(page)).toContainText('Call the bank about the kitchen renovation loan done.');

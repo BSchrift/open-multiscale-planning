@@ -42,38 +42,62 @@ export async function openSeeded(page: Page, records: readonly Seed[] = []): Pro
   await seed(page, [{ type: 'settings', id: 'settings', fields: { setup_done_at: '2026-01-01T00:00:00.000Z' } }, ...records]);
 }
 
-/** How long a change may take to reach the database file the browser build keeps in IndexedDB. */
+/** How long a change may take to reach the database file the browser build keeps. */
 export const SAVED_TIMEOUT_MS = 15_000;
 
 /**
- * Waits until the database file the browser build keeps in IndexedDB has this text in it, so a reload keeps it. Without
- * OPFS, as in phone's WebKit here, the browser build saves the whole file there 200ms after the last change, and a
- * reload sooner loses it (a shortcut in platform/web.ts); with OPFS, a copy follows once 2 seconds pass without a change
- * (platform/opfs.worker.ts). The app's own writes after a launch or a sync, such as its planning tasks and the sync that
- * sends them, can keep changing it for several seconds before that.
+ * The database file the browser build keeps, as a reload would read it now. On OPFS, as desktop Chromium has here, it is
+ * the file in the worker's pool (platform/opfs.worker.ts), on disk as each change commits, with the pool's 4096-byte
+ * header taken off. Without OPFS, as in phone's WebKit here, it is the whole file the page saves to IndexedDB 200ms
+ * after the last change, and a reload sooner loses it (a shortcut in platform/web.ts). Null before there is one.
+ */
+export async function savedFile(page: Page): Promise<Buffer | null> {
+  const base64 = await page.evaluate(
+    async ({ store, file }) => {
+      const encode = (bytes: Uint8Array) => {
+        let text = '';
+        for (const byte of bytes) text += String.fromCharCode(byte);
+        return btoa(text);
+      };
+      let pool: FileSystemDirectoryHandle | undefined;
+      try {
+        pool = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('.opfs-sahpool')).getDirectoryHandle('.opaque');
+      } catch {
+        // No OPFS here, or none in use.
+      }
+      if (pool) {
+        // Each file in the pool names the file it holds at its start.
+        for await (const handle of (pool as unknown as { values(): AsyncIterable<FileSystemFileHandle> }).values()) {
+          const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
+          if (new TextDecoder().decode(bytes.subarray(0, 512)).split('\0')[0] === '/multiscale.sqlite') return encode(bytes.subarray(4096));
+        }
+        return null;
+      }
+      return new Promise<string | null>((resolve, reject) => {
+        // The database web-file.ts opens. Never made here: one without its store would break the app's.
+        const open = indexedDB.open('multiscale-dev');
+        open.onupgradeneeded = () => open.transaction!.abort();
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const read = open.result.transaction(store).objectStore(store).get(file);
+          read.onerror = () => reject(read.error);
+          read.onsuccess = () => resolve(read.result ? encode(read.result as Uint8Array) : null);
+          open.result.close();
+        };
+      });
+    },
+    { store: STORE, file: FILE },
+  );
+  return base64 === null ? null : Buffer.from(base64, 'base64');
+}
+
+/**
+ * Waits until the database file the browser build keeps has this text in it, so a reload keeps it. The app's own writes
+ * after a launch or a sync, such as its planning tasks and the sync that sends them, can keep changing it for several
+ * seconds.
  */
 export async function saved(page: Page, text: string): Promise<void> {
-  await expect
-    .poll(() =>
-      page.evaluate(
-        ({ store, file, text }) =>
-          new Promise<boolean>((resolve, reject) => {
-            // The database web-file.ts opens. Never made here: one without its store would break the app's.
-            const open = indexedDB.open('multiscale-dev');
-            open.onupgradeneeded = () => open.transaction!.abort();
-            open.onerror = () => reject(open.error);
-            open.onsuccess = () => {
-              const read = open.result.transaction(store).objectStore(store).get(file);
-              read.onerror = () => reject(read.error);
-              read.onsuccess = () => resolve(new TextDecoder().decode(read.result as Uint8Array | undefined).includes(text));
-              open.result.close();
-            };
-          }),
-        { store: STORE, file: FILE, text },
-      ),
-      { timeout: SAVED_TIMEOUT_MS },
-    )
-    .toBe(true);
+  await expect.poll(async () => (await savedFile(page))?.toString('utf8').includes(text) ?? false, { timeout: SAVED_TIMEOUT_MS }).toBe(true);
 }
 
 /**
@@ -177,30 +201,33 @@ export async function syncNow(page: Page, timeout = 30_000) {
 /** Sync now's button while a sync runs: Syncing…, or in a bundle from before, Sync now greyed out. */
 export const SYNCING = /^(Syncing…|Sync now)$/;
 
+/** Today's card to plan a week, "Plan Nov 2 to 8". */
+export const planCard = (scope: Page | Locator): Locator => scope.getByRole('region', { name: /^Plan [A-Z][a-z]{2} \d+ to / });
+
 /**
- * Starts planning from Today's prompt to plan this week: its button on desktop, and on phone, where the prompt is a row
- * above the day, its Plan it, then Start planning.
+ * Starts planning from Today's card to plan. The last release had no card: its Start planning was on the prompt, or on
+ * phone in the sheet the strip footer's Plan this week (or Plan next week) opened, or a planning row's Start now.
  */
 export async function startPlanningOnToday(page: Page): Promise<void> {
-  // On phone, the strip footer's Plan this week, or Plan next week once that's due, opens the way to start.
   const planIt = page.getByRole('button', { name: /^Plan (this|next) week$/ });
-  // Start planning, or a planning row's Start now; the last release named that one Start planning now.
   const start = page.getByRole('button', { name: /Start planning|^Start now: planning$/ });
   await expect(planIt.or(start).first()).toBeVisible();
   if (await planIt.isVisible()) await planIt.click();
   await start.first().click();
 }
 
-/** Skip planning this week from Today: on phone, in the sheet the strip footer's Plan this week opens. */
+/** Skip for now on Today's card to plan; in the last release, Skip planning this week, on phone in the footer's sheet. */
 export async function skipPlanningOnToday(page: Page): Promise<void> {
   const planIt = page.getByRole('button', { name: 'Plan this week', exact: true });
-  await expect(planIt.or(page.getByRole('button', { name: /^Skip (for now|planning this week)$/ })).first()).toBeVisible();
+  const skip = planCard(page).getByRole('button', { name: 'Skip for now' }).or(page.getByRole('button', { name: 'Skip planning this week' }));
+  await expect(planIt.or(skip).first()).toBeVisible();
   if (await planIt.isVisible()) await planIt.click();
-  await page.getByRole('button', { name: /^Skip (for now|planning this week)$/ }).click();
+  await skip.first().click();
 }
 
-/** Today's prompt to plan this week: on phone, the strip footer's Plan this week. */
-export const planPrompt = (page: Page): Locator => page.getByRole('button', { name: 'Plan this week', exact: true }).or(page.getByRole('button', { name: /Start planning|^Start now: planning$/ })).first();
+/** Today's card to plan, or in the last release the prompt to plan this week. */
+export const planPrompt = (page: Page): Locator =>
+  planCard(page).or(page.getByRole('button', { name: 'Plan this week', exact: true })).or(page.getByRole('button', { name: /Start planning|^Start now: planning$/ })).first();
 
 /**
  * Start planning, then its toast's Undo, which keeps this week's times free: Start puts planning on the clock from now.
@@ -355,4 +382,23 @@ export async function expectNoSideways(popup: Locator) {
   });
   expect(fit.past).toEqual([]);
   expect(fit.scroll).toBeLessThanOrEqual(fit.client);
+}
+
+/**
+ * Opens stretch planning from the Plan page, in scope: the stretch card's one button when it has one, else More for
+ * Plan's Plan the next stretch early, or Plan without a cadence. The last release's page, which compat runs beside this
+ * one, had a button of its own for each way in.
+ */
+export async function planStretch(page: Page, scope: Page | Locator = page, timeout?: number): Promise<void> {
+  await (await wayIntoPlanning(page, scope, timeout)).click();
+}
+
+/** planStretch's way in, unpressed: the card's button, or the menu item with More for Plan open. */
+export async function wayIntoPlanning(page: Page, scope: Page | Locator = page, timeout?: number): Promise<Locator> {
+  const button = scope.getByRole('button', { name: /^(Keep planning the stretch|Plan (the next|your first) stretch|Continue planning|Plan now|Plan without a cadence)$/ });
+  const more = scope.getByRole('button', { name: 'More for Plan' });
+  await expect(button.or(more).first()).toBeVisible(timeout ? { timeout } : {});
+  if (await button.count()) return button.first();
+  await more.click();
+  return page.getByRole('menuitem', { name: /^(Plan the next stretch early|Plan without a cadence)$/ });
 }

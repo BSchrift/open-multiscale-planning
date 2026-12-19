@@ -88,7 +88,7 @@ function BothQuestion(props: { title: string; on: readonly Landed[]; answer(a: B
 }
 
 /** Fixed under whatever had focus as it opened, or over it near the bottom of the screen, and never off its edges. */
-function Hanging(props: { label: string; onClose(): void; children: ReactNode }) {
+export function Hanging(props: { label: string; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   // Placed as it opens from roughly its size, rather than hidden while it's measured, when it couldn't take focus.
   const [style] = useState<CSSProperties>(() => {

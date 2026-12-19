@@ -26,6 +26,7 @@ import { SheetOnPhone } from './SheetOnPhone';
 import { HomeNotes } from '../../screens/notes/NoteList';
 import { UNSAVED, useLeave } from './useLeave';
 import { Button } from '../ds/Button';
+import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
 
 export { practiceRule };
@@ -119,8 +120,8 @@ export function GoalSelect(props: {
   return (
     <div className="row nowrap fieldandbtn">
       {select}
-      <Button size="compact" type="button" onClick={props.onNew}>
-        + New goal
+      <Button size="compact" icon="plus" type="button" onClick={props.onNew}>
+        New goal
       </Button>
     </div>
   );
@@ -342,6 +343,7 @@ export function PracticeFields(props: {
       <label className="popfield">
         Name
         <input
+          maxLength={MAX_TITLE}
           {...tie.field()}
           className="field"
           value={form.title}
@@ -436,6 +438,7 @@ export function PracticeAdd(props: {
         <label className="popfield">
           Name
           <input
+            maxLength={MAX_TITLE}
             {...tie.field()}
             className="field"
             autoFocus

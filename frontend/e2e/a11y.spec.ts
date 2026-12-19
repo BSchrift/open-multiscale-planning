@@ -50,11 +50,6 @@ async function check(page: Page, screen: string) {
   await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    // shortcut: label-content-name-mismatch (WCAG 2.5.3 Label in Name) is left out. It was experimental, so off, in the
-    // axe-core 4.10 the Dec 12 audit ran; 4.14 runs it, and it fires on names that add to or reorder the words shown:
-    // the phone's Inbox tab ("Inbox, 3 to sort" over "3 Inbox"), calendar blocks, To schedule cards, the day strip's
-    // days and the Tags filter's rows. Turn it on once those names start with the words on screen.
-    .disableRules(['label-content-name-mismatch'])
     .analyze();
   const found = violations.flatMap((v) => v.nodes.map((n) => `${v.id} (${v.impact}): ${v.help} at ${n.target.join(' ')}: ${n.html.slice(0, 200)}`));
   // Soft, so one run lists every screen's violations rather than stopping at the first.
@@ -102,9 +97,10 @@ for (const scheme of ['light', 'dark'] as const) {
     // Yesterday's two missed blocks: the sheet opens by itself on desktop; on phone they wait behind Today's row of
     // what's waiting.
     if (phone) {
-      await dialog(page, 'To schedule', () => page.getByRole('button', { name: '2 missed blocks to check in on' }).click());
+      // On today the row opens Plan today, which starts with them.
+      await dialog(page, 'Plan today', () => page.getByRole('button', { name: '2 missed blocks to check in on' }).click());
       await page.getByRole('button', { name: '2 missed blocks to check in on' }).click();
-      await dialog(page, '2 missed blocks', () => page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Review' }).click());
+      await dialog(page, '2 missed blocks', () => page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: 'Review' }).click());
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
     } else {
@@ -162,7 +158,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await dialog(page, 'Book the car service', () => pane.getByRole('button', { name: 'Book the car service', exact: true }).first().click(), 'Task popup');
     // A sheet on phone, a popover under the button on desktop.
     await dialog(page, phone ? 'Tags' : 'Show only a tag', () => pane.getByRole('button', { name: /^Tags/ }).first().click(), 'Tag filter');
-    await pane.getByRole('button', { name: /^Process/ }).first().click();
+    // The Inbox's own Process button, docked on phone, where each row's Process is for a screen reader only.
+    await pane.getByRole('button', { name: /^Process (\d+ items?|th(is|ese) \d+)/ }).click();
     await expect(page.getByRole('dialog').first()).toBeVisible();
     await check(page, 'Process');
     expect(errors).toEqual([]);

@@ -170,7 +170,7 @@ function placesOf(project: Project, homes: Awaited<ReturnType<typeof taskHomes>>
 
 /**
  * What closing did, verbs first: "Marked Kitchen renovation done. Moved 2 tasks, marked 1 done, deleted 1.", or with
- * every task moved to one place, "Moved 4 tasks to Home, Backlog." Each task's place is a key, or drop.
+ * every task moved to one place, "Moved 4 tasks to Home, No project." Each task's place is a key, or drop.
  */
 function closedSaid(name: string, state: 'finished' | 'dropped', outcomes: readonly string[], labels: ReadonlyMap<string, string>): string {
   const moved = outcomes.filter((k) => k !== 'done' && k !== 'delete' && k !== 'drop');

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { instantAt } from '../../../core/time-testing';
 import { listRecords, outcomeId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { filtered, pills, slotButton } from '../tags-testing';
+import { filtered, findSlotButton, pills } from '../tags-testing';
 import type { BlockResult } from '../../../core/types';
 import { renderScreen } from '../../app/testing';
 
@@ -55,7 +55,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Done, on %s', (layout) => 
     expect(pills(rowOf('Draft the summary'))).toEqual(['#writing', '#client-a']);
     expect(within(rowOf('Draft the summary')).getByText('tags: writing, client-a')).toHaveClass('sr');
     expect(pills(rowOf('Pay the water bill'))).toEqual(['#errands']);
-    const slot = slotButton().closest('.tagslot')!;
+    const slot = (await findSlotButton()).closest('.tagslot')!;
     expect(layout === 'desktop' ? heading.closest('.donehead')!.contains(slot) : heading.closest('.donehead')!.nextElementSibling === slot).toBe(true);
     expect(section('Totals')).toHaveTextContent('2 done · 3h 30m worked');
   });
@@ -63,7 +63,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Done, on %s', (layout) => 
   it('with a tag chosen shows only what has it in Done and Time worked, and the totals add up only that', async () => {
     await open(layout);
     const heading = await screen.findByRole('heading', { name: 'Thursday, Nov 12', level: layout === 'phone' ? 2 : 1 });
-    await userEvent.click(slotButton());
+    await userEvent.click(await findSlotButton());
     const picker = screen.getByRole('dialog', { name: layout === 'phone' ? 'Tags' : 'Show only a tag' });
     // Here is what Done lists: the finishes and the time worked.
     expect(within(picker).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual([

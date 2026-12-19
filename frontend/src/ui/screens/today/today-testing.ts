@@ -9,7 +9,6 @@ import type { Writer } from '../../../core/records';
 import { EST_STEPS } from '../../components/EstimateSlider';
 import type { Layout } from '../../app/registry';
 import { renderScreen } from '../../app/testing';
-import type { HarnessOptions } from '../../app/testing';
 
 // Monday, Nov 2 in Chicago. The harness clock reads 2pm there.
 export const ZONE = 'America/Chicago';
@@ -23,7 +22,7 @@ export const task = (w: Writer, id: string, title: string, extra: Record<string,
 export const block = (w: Writer, id: string, taskId: string, from: string, to: string, extra: Record<string, unknown> = {}) =>
   w.create('time_block', { task_id: taskId, start: at(from), end: at(to), tz: ZONE, ...extra }, id);
 
-export async function open(seed: (w: Writer) => Promise<unknown>, options: HarnessOptions = {}) {
+export async function open(seed: (w: Writer) => Promise<unknown>, options: Parameters<typeof renderScreen>[1] = {}) {
   return renderScreen('today', {
     now: NOW,
     zone: ZONE,
@@ -36,6 +35,15 @@ export async function open(seed: (w: Writer) => Promise<unknown>, options: Harne
 }
 
 export const dialog = (name: string | RegExp) => screen.findByRole('dialog', { name });
+/**
+ * On phone, the week's To schedule sheet from the strip footer's count. On today the count opens Plan today, whose link
+ * leads there.
+ */
+export async function weekSheet(count: string | RegExp = /^(This|Next) week: \d+ to schedule/) {
+  await userEvent.click(await screen.findByRole('button', { name: count }));
+  await userEvent.click(await within(await dialog('Plan today')).findByRole('button', { name: 'To schedule this week' }));
+  return dialog('To schedule');
+}
 // The task's own popup, to read and change it, rather than a block's details, which on phone is a sheet of the same name.
 export const taskPopup = async (name: string) => {
   const popup = await dialog(name);

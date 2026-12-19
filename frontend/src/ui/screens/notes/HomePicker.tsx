@@ -1,13 +1,15 @@
 // Where a note lives, as one search over every goal, project and practice, built as Process's Add to picker is: one field,
 // results grouped under Goals, Projects and Practices with the type on each row, fixed rows first and last, ↑ and ↓ to
-// move, Enter to choose, Esc to go back. Typing narrows by name, by a project's or practice's goal, or by type, so
-// "practice" lists the practices. Save as note's Attach note to and a note's Belongs to both use it.
+// move, Enter to choose, Esc to go back. Typing narrows, each word from a word's start (core/search.ts), by name, by a
+// project's or practice's goal, or by type, so "practice" lists the practices. Save as note's Attach note to and a note's
+// Belongs to both use it.
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { isBacklog } from '../../../core/backlog';
 import type { Sql } from '../../../core/db';
 import { listRecords } from '../../../core/records';
+import { matcher } from '../../../core/search';
 import type { MemoHome } from '../../../core/types';
 import { useQuery } from '../../app/store';
 import { Icon } from '../../components/ds/Icon';
@@ -59,8 +61,6 @@ export function useHomeNames(): ReadonlyMap<string, string> | undefined {
   return useMemo(() => homes && new Map(homes.map((o) => [o.key, o.label])), [homes]);
 }
 
-const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-
 /** The search field and its list, open for as long as it's shown: inside Attach note to's panel or sheet, or under Belongs to. */
 export function HomeList(props: {
   label: string;
@@ -77,14 +77,14 @@ export function HomeList(props: {
   const [at, setAt] = useState<number | null>(null);
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
-  const words = fold(q).split(/\s+/).filter(Boolean);
-  const hit = (o: HomeOption) => words.every((w) => fold(`${o.label} ${o.type}`).includes(w));
+  const m = matcher(q);
+  const hit = (o: HomeOption) => m.test([o.label, o.type]);
   const found = homes.filter(hit);
   const groups = GROUPS.map(([type, label]) => ({ label, rows: found.filter((o) => o.home?.type === type) })).filter((g) => g.rows.length);
   // The fixed rows stay, whatever's typed.
   const rows = [...first, ...groups.flatMap((g) => g.rows), ...last];
   // Typed, the best match among the homes; else what's chosen now, or the first row.
-  const start = words.length ? Math.max(0, rows.indexOf(found[0]!)) : Math.max(0, rows.findIndex((r) => r.key === props.value));
+  const start = !m.empty ? Math.max(0, rows.indexOf(found[0]!)) : Math.max(0, rows.findIndex((r) => r.key === props.value));
   const lit = Math.min(at ?? start, rows.length - 1);
 
   useEffect(() => input.current?.focus(), []);
@@ -150,7 +150,7 @@ export function HomeList(props: {
           }}
           onKeyDown={onKeyDown}
         />
-        {words.length > 0 && (
+        {!m.empty && (
           <span className="sr" aria-live="polite">
             {found.length === 1 ? '1 match' : `${found.length || 'No'} matches`}
           </span>
@@ -166,7 +166,7 @@ export function HomeList(props: {
             {g.rows.map(option)}
           </div>
         ))}
-        {words.length > 0 && !found.length && <div className="pkempty">{`No goal, project or practice matches “${q.trim()}”.`}</div>}
+        {!m.empty && !found.length && <div className="pkempty">{`No goal, project or practice matches “${q.trim()}”.`}</div>}
         {last.map(option)}
       </div>
     </>

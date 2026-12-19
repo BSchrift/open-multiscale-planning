@@ -54,6 +54,9 @@ async function keyboardUp(page: Page): Promise<number> {
 
 /** The sheet sits on the keyboard with its top on the screen, and a tap on each control, clear above it, reaches it. */
 async function inReach(sheet: Locator, top: number, controls: Locator[]): Promise<void> {
+  // A popup rises as it opens (task.css), and on a busy runner it was still rising when its buttons were measured, so
+  // Save read as under the keyboard. Measure where it comes to rest.
+  await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   await expect.poll(async () => Math.round(await sheet.evaluate((el) => el.getBoundingClientRect().bottom))).toBe(top);
   expect(await sheet.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0);
   for (const control of controls) {
@@ -143,7 +146,7 @@ test('a tall Add a one off keeps Add above the keyboard', async ({ page }, info)
 test('Add practice and Capture with its details open keep their buttons above the keyboard', async ({ page }, info) => {
   await nav(page).getByRole('button', { name: 'Goals' }).click();
   await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
-  await page.getByRole('button', { name: '+ Practice' }).first().click();
+  await page.getByRole('button', { name: 'Add practice', exact: true }).first().click();
   const practice = page.getByRole('dialog', { name: 'Add practice' });
   const top = await keyboardUp(page);
   await page.screenshot({ path: info.outputPath('add-practice.png') });

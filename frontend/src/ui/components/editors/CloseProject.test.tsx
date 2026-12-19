@@ -75,7 +75,7 @@ describe('Mark done or Drop with open tasks', () => {
     const listbox = within(picker).getByRole('listbox', { name: 'Places' });
     expect(search).toHaveAttribute('aria-controls', listbox.id);
     expect(within(listbox).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual([
-      'Home, Backlog',
+      'Home, No project',
       'One offs',
       'Inbox',
       'Build the garden shed',
@@ -142,11 +142,11 @@ describe('Mark done or Drop with open tasks', () => {
     const { dialog } = await ask();
     await userEvent.click(within(dialog).getByRole('button', { name: 'All 4 tasks, Choose' }));
     expect(screen.getByRole('dialog', { name: 'All 4 tasks' })).toBeVisible();
-    await userEvent.click(screen.getByRole('option', { name: 'Home, Backlog' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Home, No project' }));
     for (const task of ['Measure the walls', 'Get three quotes', 'Visit the showroom', 'Ask neighbours for fitter recommendations'])
-      expect(row(dialog, task)).toHaveAccessibleName(expect.stringMatching(/, Home, Backlog$/));
-    expect(within(dialog).getByRole('button', { name: 'All 4 tasks, Home, Backlog' })).toHaveFocus();
-    expect(dialog.querySelector('[aria-live="polite"]')).toHaveTextContent('4 tasks: Home, Backlog.');
+      expect(row(dialog, task)).toHaveAccessibleName(expect.stringMatching(/, Home, No project$/));
+    expect(within(dialog).getByRole('button', { name: 'All 4 tasks, Home, No project' })).toHaveFocus();
+    expect(dialog.querySelector('[aria-live="polite"]')).toHaveTextContent('4 tasks: Home, No project.');
     await place(dialog, 'Visit the showroom', 'Delete');
     expect(within(dialog).getByRole('button', { name: 'All 4 tasks, Mixed' })).toBeVisible();
     // Delete reads red, and Yes stays blue.
@@ -158,7 +158,7 @@ describe('Mark done or Drop with open tasks', () => {
   it('closes with every task where it was sent, says what happened, and one Undo puts it all back', async () => {
     const { t, dialog } = await ask();
     await place(dialog, 'Measure the walls', 'Mark done');
-    await place(dialog, 'Get three quotes', 'Home, Backlog');
+    await place(dialog, 'Get three quotes', 'Home, No project');
     await place(dialog, 'Visit the showroom', 'Lay the base, in Build the garden shed');
     await place(dialog, 'Ask neighbours for fitter recommendations', 'Delete');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
@@ -232,7 +232,7 @@ describe('Mark done or Drop with open tasks', () => {
       await place(dialog, 'Visit the showroom', 'Inbox');
       await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
       await userEvent.click(within(dialog).getByRole('button', { name: 'Both tasks, Choose' }));
-      await userEvent.click(screen.getByRole('option', { name: 'Home, Backlog' }));
+      await userEvent.click(screen.getByRole('option', { name: 'Home, No project' }));
       await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
       expect(await screen.findByText('Marked Kitchen renovation done. Moved 3 tasks, marked 1 done.')).toBeVisible();
       expect(await getRecord(t.db, 'task', 't4')).toMatchObject({ project_id: 'backlog:home', moved_from: 'm1' });

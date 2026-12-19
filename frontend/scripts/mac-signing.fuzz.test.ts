@@ -1,5 +1,5 @@
 // Property tests for the Mac build's signing inputs: the identity read from `security find-identity`, and the shell
-// lines release.sh evals, which must give back exactly the values whatever characters they hold.
+// lines mac-app.sh evals, which must give back exactly the values whatever characters they hold.
 
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';

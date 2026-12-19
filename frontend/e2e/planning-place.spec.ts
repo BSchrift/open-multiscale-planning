@@ -1,16 +1,16 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, grabMouse, openSeeded, pane } from './seed';
+import { expectTapTarget, grabMouse, openSeeded, pane, planCard } from './seed';
 import type { Seed } from './seed';
 import { openStrip, todayRead } from './today';
 
-// When will you plan this week, opened from Week's Choose a time, or on phone from Today's Plan this week: the sheet
+// When will you plan next week, opened from the card to plan's Choose a time, on Week or on phone on Today: the sheet
 // shows whole, over the tab bar and the + button, and Choose another time places the planning block on the calendar,
 // beside what's busy, by hand.
 
 test.use({ timezoneId: 'America/Chicago' });
 
-const NOW = new Date('2026-11-02T20:00:00Z'); // Monday 2pm in Chicago, this week not yet planned.
+const NOW = new Date('2026-11-06T20:00:00Z'); // Friday 2pm in Chicago, this week planned and next week not yet.
 // Chicago is six hours behind UTC in November.
 const at = (day: number, time: string) => {
   const [h, m] = time.split(':').map(Number);
@@ -20,8 +20,9 @@ const at = (day: number, time: string) => {
 const records: Seed[] = [
   { type: 'project', id: 'p', fields: { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-31' } },
   { type: 'task', id: 't1', fields: { kind: 'project', project_id: 'p', title: 'Draft the summary', estimate_min: 120 } },
-  { type: 'time_block', id: 'b1', fields: { task_id: 't1', start: at(3, '18:00'), end: at(3, '19:00'), tz: 'America/Chicago' } },
-  { type: 'calendar', id: 'calendar', fields: { connected: true, events: [{ id: 'e1', calendar: 'work', title: 'Quiz night', start: at(4, '18:30'), end: at(4, '20:00') }] } },
+  { type: 'week_plan', id: 'week:2026-11-02', fields: { week_start: '2026-11-02', finished_at: at(2, '08:00') } },
+  { type: 'time_block', id: 'b1', fields: { task_id: 't1', start: at(7, '10:00'), end: at(7, '11:00'), tz: 'America/Chicago' } },
+  { type: 'calendar', id: 'calendar', fields: { connected: true, events: [{ id: 'e1', calendar: 'work', title: 'Quiz night', start: at(7, '18:30'), end: at(7, '20:00') }] } },
 ];
 
 /** Whether the middle of a control is the control, not something drawn over it. */
@@ -37,13 +38,11 @@ async function openSheet(page: Page, phone: boolean) {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
-  if (phone) {
-    // The phone has no Week: the week's planning is the footer of the strip on Today, whose sheet has Choose a time.
-    await todayRead(page, true);
-    await page.getByRole('button', { name: 'Plan this week', exact: true }).click();
-  } else await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();
-  await page.getByRole('button', { name: 'Choose a time to plan this week' }).click();
-  return { errors, sheet: page.getByRole('dialog', { name: 'When will you plan this week?' }) };
+  // The phone has no Week: the card to plan is on Today.
+  if (phone) await todayRead(page, true);
+  else await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();
+  await planCard(page).getByRole('button', { name: 'Choose a time to plan next week' }).click();
+  return { errors, sheet: page.getByRole('dialog', { name: 'When will you plan next week?' }) };
 }
 
 /** The page planning is placed on: Week, or on phone Today. */
@@ -89,12 +88,12 @@ test('Choose another time: the block waits on the calendar to drag beside what i
   await expect(sheet).toHaveCount(0);
   let when: string;
   if (phone) {
-    await expect(page.getByText('Placing Plan the week of Nov 2, 30m')).toBeVisible();
-    const handle = page.getByRole('slider', { name: /^Time for Plan the week of Nov 2/ });
+    await expect(page.getByText('Placing Plan the week of Nov 9, 30m')).toBeVisible();
+    const handle = page.getByRole('slider', { name: /^Time for Plan the week of Nov 9/ });
     await expect(handle).toBeFocused();
-    // Wednesday, beside Quiz night, then a quarter hour later by key.
-    await (await openStrip(page)).getByRole('button').nth(2).tap();
-    await expect(page.getByRole('heading', { name: 'Wed Nov 4' })).toBeVisible();
+    // Saturday, beside Quiz night, then a quarter hour later by key.
+    await (await openStrip(page)).getByRole('button').nth(5).tap();
+    await expect(page.getByRole('heading', { name: 'Sat Nov 7' })).toBeVisible();
     await expect(week(page, phone).getByText('Quiz night')).toBeVisible();
     await handle.focus();
     const before = (await handle.getAttribute('aria-valuetext'))!;
@@ -104,7 +103,7 @@ test('Choose another time: the block waits on the calendar to drag beside what i
     await page.screenshot({ path: info.outputPath('planning-place-phone.png') });
     await expectTapTarget(page.getByRole('button', { name: 'Place here' }));
   } else {
-    const block = page.getByRole('group', { name: /^Plan the week of Nov 2, .*Enter places it\.$/ });
+    const block = page.getByRole('group', { name: /^Plan the week of Nov 9, .*Enter places it\.$/ });
     await expect(block).toBeFocused();
     const was = (await block.getAttribute('aria-label'))!;
     // A day later and an hour later: one column right, and 40px down at 40px an hour.
@@ -122,13 +121,12 @@ test('Choose another time: the block waits on the calendar to drag beside what i
   }
   await page.getByRole('button', { name: 'Place here' }).click();
   await expect(page.getByText(`Planning scheduled for ${said(when)}.`)).toBeVisible();
-  // On phone, Today shows Wednesday, where the block went, and its row saying when is today's. Today is pressed from
+  // On phone, Today shows Saturday, where the block went, and its row saying when is today's. Today is pressed from
   // the keyboard, since a press with the pointer puts the toast and its Undo away.
   if (phone) await page.locator('.tdhead').getByRole('button', { name: 'Today' }).press('Enter');
   await expect(page.getByRole('region', { name: `Planning is set for ${said(when)}.` })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
-  // Week asks again; on phone, the footer of Today's strip offers it again.
-  if (phone) await expect(week(page, phone).getByRole('button', { name: 'Plan this week', exact: true })).toBeVisible();
-  else await expect(week(page, phone).getByText("This week isn't planned yet. About 30m.")).toBeVisible();
+  // The card asks again.
+  await expect(week(page, phone).getByRole('region', { name: 'Plan Nov 9 to 15' })).toBeVisible();
   expect(errors).toEqual([]);
 });

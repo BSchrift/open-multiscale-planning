@@ -7,7 +7,7 @@ import { perf } from '../../core/perf';
 import { listRecords, transact } from '../../core/records';
 import { createTestPlatform } from '../../platform/testing';
 import { ToastProvider } from '../components/Toast';
-import { AppProvider, useMutation, useQuery, useStickyState } from './store';
+import { AppProvider, PaneShown, useMutation, useQuery, useStickyState } from './store';
 
 afterEach(cleanup);
 
@@ -147,6 +147,64 @@ describe('useQuery', () => {
     act(() => open());
     await waitFor(() => expect(screen.getByTestId('titles').textContent).toBe('Paint the fence'));
     expect(reads).toBe(before + 2);
+  });
+
+  // Panes stay mounted behind the tab showing. Every screen reading every change through the database's one queue left
+  // the screen in sight seconds behind on a long history (e2e/stack/history-journey.spec.ts).
+  describe('in a pane out of sight', () => {
+    function Pane(props: { live?: boolean }) {
+      const [shown, setShown] = useState(true);
+      return (
+        <>
+          <button onClick={() => setShown(!shown)}>{shown ? 'hide' : 'show'}</button>
+          <PaneShown.Provider value={shown}>
+            <Counted live={props.live} />
+          </PaneShown.Provider>
+        </>
+      );
+    }
+    let reads = 0;
+    function Counted(props: { live?: boolean }) {
+      const { data } = useQuery(
+        async (sql) => {
+          reads++;
+          return (await listRecords(sql, 'task')).map((t) => t.title).join(',');
+        },
+        [],
+        { whileHidden: props.live },
+      );
+      return <div data-testid="titles">{data ?? 'none yet'}</div>;
+    }
+    const add = (platform: Awaited<ReturnType<typeof setup>>, title: string) =>
+      act(() => transact(platform.db, clock, (w) => w.create('task', { kind: 'inbox', title })));
+    const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+    it("doesn't read a change, and reads it once on showing again", async () => {
+      const platform = await setup(<Pane />);
+      await waitFor(() => expect(screen.getByTestId('titles').textContent).toBe(''));
+      await userEvent.click(screen.getByText('hide'));
+      const before = reads;
+      await add(platform, 'A');
+      await add(platform, 'B');
+      await settle();
+      expect(reads).toBe(before);
+      await userEvent.click(screen.getByText('show'));
+      await waitFor(() => expect(screen.getByTestId('titles').textContent).toBe('A,B'));
+      expect(reads).toBe(before + 1);
+      // Shown again with nothing changed meanwhile, it has nothing to read.
+      await userEvent.click(screen.getByText('hide'));
+      await userEvent.click(screen.getByText('show'));
+      await settle();
+      expect(reads).toBe(before + 1);
+    });
+
+    it('reads every change while hidden when asked to, for what shows on every tab', async () => {
+      const platform = await setup(<Pane live />);
+      await waitFor(() => expect(screen.getByTestId('titles').textContent).toBe(''));
+      await userEvent.click(screen.getByText('hide'));
+      await add(platform, 'A');
+      await waitFor(() => expect(screen.getByTestId('titles').textContent).toBe('A'));
+    });
   });
 
   it('reports a failed query instead of throwing, and stops listening when unmounted', async () => {

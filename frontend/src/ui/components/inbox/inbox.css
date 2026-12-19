@@ -8,10 +8,10 @@
   display: block;
 }
 
-/* The items are rows of one card. On phone the name takes the row, and › at its end opens Process. */
+/* The items are rows of one card. On phone the name and its line take the row, which ends clean. */
 [data-layout='phone'] .inboxlist > .inboxrow {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   min-height: 56px;
   padding: var(--space-2) 0 var(--space-2) var(--space-4);
@@ -29,21 +29,6 @@
   grid-row: 2;
   margin-top: calc(-1 * var(--space-2));
   padding-bottom: var(--space-1);
-}
-
-[data-layout='phone'] .inboxgo {
-  grid-column: 3;
-  grid-row: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--tap);
-  min-height: var(--tap);
-  align-self: stretch;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink-3);
 }
 
 [data-layout='desktop'] .inboxlist {
@@ -204,95 +189,61 @@
   vertical-align: -3px;
 }
 
-[data-layout] .rowmain > .rowpen {
-  grid-column: 2;
-  grid-row: 1;
-}
-
-/* Rename: a pencil beside the title. On desktop it shows with the row hovered or focused, and is the stop after it. */
-[data-layout] .rowpen {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--ink-3);
-}
-
-[data-layout] .rowpen svg {
-  width: var(--icon-md);
-  height: var(--icon-md);
-}
-
-/* Its 36px hover box overhangs the name's line rather than pushing an estimate down. */
-[data-layout='desktop'] .rowpen {
-  width: 36px;
-  height: 36px;
-  margin-block: calc(-1 * var(--space-2));
-  visibility: hidden;
-}
-
-[data-layout='desktop'] .inboxrow:hover .rowpen,
-[data-layout='desktop'] .inboxrow:focus-within .rowpen {
-  visibility: visible;
-}
-
-[data-layout='desktop'] .rowpen:hover {
-  background: var(--wash);
-  color: var(--ink);
-}
-
-/* On phone, three targets of at least 44pt: the row, the pencil, and ›, the two icons on the name's line. The chevron
-   sits the card's padding in from its edge, as on More's rows, its target reaching past it. */
+/* A row held for its menu: no text selection and no WebKit callout under the finger. */
 [data-layout='phone'] .inboxlist > .inboxrow.whole {
-  grid-template-columns: minmax(0, 1fr) var(--tap) var(--tap);
-  padding-right: calc(var(--space-4) - (var(--tap) - calc(var(--space-4) + var(--space-1))) / 2);
+  padding-right: var(--space-4);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
-[data-layout='phone'] .rowpen {
-  grid-column: 2;
-  grid-row: 1;
-  width: var(--tap);
-  height: var(--tap);
+/* Swiped from its leading edge, the row's lines follow the finger with Process behind them. The row takes sideways
+   drags itself and leaves scrolling and zoom to the browser. */
+[data-layout='phone'] .inboxlist > .inboxrow.whole {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
 }
 
-/* Renaming: the title as a field with Save and Cancel, beside it on desktop and under it on phone. */
-[data-layout] .inboxrename {
+[data-layout='phone'] .inboxrow.whole > * {
+  transform: translateX(var(--swipe, 0px));
+}
+
+[data-layout='phone'] .inboxrow > .inboxswipe {
+  position: absolute;
+  inset: 0 auto 0 0;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  flex: 1 1 auto;
-  min-width: 0;
+  width: var(--swipe, 0px);
+  padding-left: var(--space-4);
+  overflow: hidden;
+  transform: none;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: var(--fw-strong);
+  white-space: nowrap;
 }
 
-[data-layout] .inboxrename .field {
-  flex: 1 1 auto;
-  min-width: 0;
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout='phone'] .inboxrow.whole:not([data-swiping]) > * {
+    transition: transform var(--dur-fast) var(--ease);
+  }
 }
 
-[data-layout='desktop'] .inboxrename .field {
-  min-height: 36px;
-  padding: var(--space-1) var(--space-3);
+/* Its Process button is for screen readers; reached from a keyboard, the row shows the focus instead. */
+[data-layout='phone'] .inboxlist > .inboxrow:has(> .sr:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 
-[data-layout='desktop'] .inboxrename > .row {
-  flex: none;
-  flex-wrap: nowrap;
+/* Desktop's Process at the row's end: quiet, in ink-2, turning accent on hover and focus. */
+[data-layout='desktop'] .inboxrow > .btn.plain {
+  color: var(--ink-2);
+  font-weight: var(--fw-regular);
 }
 
-[data-layout='phone'] .inboxlist > .inboxrow.renaming {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  padding: var(--space-3) var(--space-4) var(--space-3);
-}
-
-[data-layout='phone'] .inboxrename {
-  flex-direction: column;
-  align-items: stretch;
+[data-layout='desktop'] .inboxrow > .btn.plain:is(:hover, :focus-visible) {
+  color: var(--accent-text);
 }
 
 /* An empty Inbox (InboxClear.tsx): the quiet clear check and "Inbox clear" in the Heading style. */

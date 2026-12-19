@@ -142,11 +142,11 @@ func TestAPersonsLastingRefusalIsTheirsNotAFailure(t *testing.T) {
 }
 
 // A consent with one of the three permissions unticked is refused before anything is made or stored.
-func TestACallbackWithAPermissionUntickedIsRefused(t *testing.T) {
+func TestAConsentWithAPermissionUntickedIsRefused(t *testing.T) {
 	w := newWorld(t)
 	w.fake.Account(googleAccount(testSub)).Withhold(Scopes[1])
 	state, code := w.consent(testSub)
-	if err := w.g.Callback(context.Background(), state, code); !errors.Is(err, api.ErrScopesMissing) {
+	if err := w.g.Finish(context.Background(), testSub, state, code); !errors.Is(err, api.ErrScopesMissing) {
 		t.Fatalf("%v", err)
 	}
 	if w.storedToken(testSub) != "" || w.fake.Writes() != 0 {
@@ -210,7 +210,7 @@ func (h *hookedSecrets) Delete(ctx context.Context, name string) error {
 }
 
 // A consent racing another of the same person's is stored over the connection it read, and goes round if that changed.
-func TestACallbackStoresOverOnlyTheConnectionItRead(t *testing.T) {
+func TestAFinishStoresOverOnlyTheConnectionItRead(t *testing.T) {
 	w := newWorld(t)
 	w.connect(testSub)
 	state, code := w.consent(testSub)
@@ -221,7 +221,7 @@ func TestACallbackStoresOverOnlyTheConnectionItRead(t *testing.T) {
 			w.conns.Put(context.Background(), connection{RefreshToken: "another-consent", Sub: testSub, Account: accountID(googleAccount(testSub))}, w.conns.conns[testSub])
 		}
 	}}
-	if err := w.g.Callback(context.Background(), state, code); err != nil {
+	if err := w.g.Finish(context.Background(), testSub, state, code); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.storedToken(testSub); got == "another-consent" || got == "" {
@@ -296,7 +296,7 @@ func TestAConsentWithAPermissionUntickedLogsWhich(t *testing.T) {
 	w := newWorld(t)
 	w.fake.Account(googleAccount(testSub)).Withhold(Scopes[2])
 	state, code := w.consent(testSub)
-	w.g.Callback(context.Background(), state, code)
+	w.g.Finish(context.Background(), testSub, state, code)
 	lines := w.logLines("calendar_connect_refused")
 	if len(lines) != 1 || fmtAny(lines[0]["missing"]) != fmtAny([]string{Scopes[2]}) {
 		t.Fatalf("%s", w.logs)

@@ -225,6 +225,33 @@ describe('dayOffer', () => {
   it('is null when nothing that day fits', () => {
     expect(dayOffer(MON, 60, project, ctx({ busy: [allDay(MON)] }))).toBeNull();
   });
+
+  it('is null on a day kept free, however open', () => {
+    expect(dayOffer(TUE, 60, project, ctx({ keptFree: [TUE] }))).toBeNull();
+    expect(dayOffer(WED, 60, project, ctx({ keptFree: [TUE] }))).toBe(1020);
+  });
+});
+
+describe('days kept free', () => {
+  const kept = ctx({ keptFree: [MON, TUE] });
+
+  it('take no offers, so the best time is on another day', () => {
+    expect(offers(60, project, kept).map((o) => o.date)).toEqual([WED, THU, FRI, SAT, SUN]);
+    expect(defaultSlot(60, project, kept)).toEqual({ date: WED, start: 1020, end: 1080 });
+  });
+
+  it("aren't used when the rest of the week is full, even outside available hours", () => {
+    const rest = DAYS.filter((d) => d !== MON && d !== TUE).map(allDay);
+    expect(defaultSlot(60, project, ctx({ keptFree: [MON, TUE], busy: rest }))).toBeNull();
+  });
+
+  it('take no practice sessions: set days need none there, and a count goes on the other days', () => {
+    const stretch: Practice = { id: 'p1', title: 'Stretch', target_min: 30, per: 'day', preferred_times: [420], state: 'active' };
+    expect(placePractices([stretch], kept).map((s) => s.date)).toEqual([WED, THU, FRI, SAT, SUN]);
+    expect(practicesLeft([stretch], kept)[0]).toMatchObject({ sessions: 5, dates: [WED, THU, FRI, SAT, SUN] });
+    const count: Practice = { ...stretch, per: 'week', target_min: 90, sessions: 3 };
+    expect(placePractices([count], kept).every((s) => s.date !== MON && s.date !== TUE)).toBe(true);
+  });
 });
 
 describe('defaultSlot', () => {
@@ -734,6 +761,12 @@ describe('slotContext', () => {
 
   it('reads now in the local zone', () => {
     expect(slotContext(base).earliest).toEqual({ date: MON, minutes: 720 });
+  });
+
+  it("keeps free only the week's own days a week plan names, and none from a list that isn't one", () => {
+    expect(slotContext({ ...base, keptFree: [TUE, '2026-11-10', 'Tuesday'] }).keptFree).toEqual([TUE]);
+    expect(slotContext({ ...base, keptFree: 'Tuesday' as unknown as string[] }).keptFree).toBeUndefined();
+    expect(slotContext(base).keptFree).toBeUndefined();
   });
 
   it('counts busy events by the same rule as conflicts: blocking or new calendars, and no all-day events', () => {

@@ -63,6 +63,7 @@ import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
 
 const STEPS: StepKey[] = ['goals', 'practices', 'projects', 'inbox', 'finish'];
@@ -445,6 +446,7 @@ function FinishStep(props: {
           Anything to do differently this stretch? (optional)
         </label>
         <textarea
+          maxLength={MAX_TITLE}
           id={noteId}
           className="field"
           rows={2}
@@ -595,6 +597,13 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     if (!readFlow().begun) beginFlow();
     if (!readFlow().begunOn) writeFlow({ begunOn: on });
     if (welcome) setSaid(welcome);
+  }, []);
+  // Drawn, a mark the debug build passes on to XCUITest (BridgeViewController.swift), which waits for it before it
+  // reads or taps the flow: the tree can keep a flow it read before it drew. The flow opens with its data, so that's on
+  // opening. Cleared first, so the page holds one.
+  useEffect(() => {
+    performance.clearMarks('stretch:drawn');
+    performance.mark('stretch:drawn');
   }, []);
 
   // Which stretch this planning is for, so it ends everywhere once that stretch is planned. A first plan's can change.
@@ -982,8 +991,8 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         </div>
         <div className="row">
           <div className="editrow addwrap">
-            <Button ref={addRef} type="button" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(!menu)}>
-              + Add <Icon name="chevron-down" size={16} />
+            <Button ref={addRef} icon="plus" type="button" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+              Add <Icon name="chevron-down" size={16} />
             </Button>
             {menuEl}
           </div>

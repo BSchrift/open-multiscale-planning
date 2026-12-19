@@ -13,7 +13,7 @@ import { applyRemote } from '../../src/core/records';
 import type { RecordChange } from '../../src/core/types';
 import { nodeSqliteDriver } from '../../src/platform/node-sqlite';
 import type { ElectronBridge } from '../../electron/bridge';
-import { batteryData, busyMinute, DATA_SCENARIOS, kb, launchSynced, SOAK_MINUTES, standInApi } from './battery';
+import { BATTERY_ZONE, batteryData, busyMinute, DATA_SCENARIOS, kb, launchSynced, SOAK_MINUTES, standInApi } from './battery';
 import { capture, heapMb, interleave, keep, LAUNCHES, purgeFileCache, Results, ROUND, SAMPLES, scenarioData, SCENARIOS, screens, settled, waitForMeasure, WARMUP } from './harness';
 import type { Action } from './harness';
 
@@ -38,9 +38,10 @@ async function dataFolder(scenario: string, changes?: RecordChange[]): Promise<s
   return dir;
 }
 
-async function launch(dir: string, data: string): Promise<{ app: ElectronApplication; page: Page; launched: number }> {
+async function launch(dir: string, data: string, zone?: string): Promise<{ app: ElectronApplication; page: Page; launched: number }> {
   const launched = Date.now();
-  const app = await electron.launch({ args: [...KEYCHAIN, dir, `--user-data-dir=${data}`, '--use-mock-keychain'], env: { ...process.env, ELECTRON_RUN_AS_NODE: '' } });
+  const env = { ...process.env, ELECTRON_RUN_AS_NODE: '', ...(zone ? { TZ: zone } : {}) };
+  const app = await electron.launch({ args: [...KEYCHAIN, dir, `--user-data-dir=${data}`, '--use-mock-keychain'], env });
   const page = await app.firstWindow();
   return { app, page, launched };
 }
@@ -150,7 +151,7 @@ const thisBuild = () => macTargets().find((t) => t.name === 'this') ?? macTarget
 if (SCENARIOS.includes('idle')) {
   test('idle: the idle soak, window closed', async () => {
     const data = await dataFolder('idle', batteryData());
-    const { app, page } = await launch(thisBuild().dir, data);
+    const { app, page } = await launch(thisBuild().dir, data, BATTERY_ZONE);
     await settled(page);
     const api = await signedIn(app, page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.close()));
@@ -176,7 +177,7 @@ if (SCENARIOS.includes('idle')) {
 if (SCENARIOS.includes('busy')) {
   test('busy: the busy minute', async () => {
     const data = await dataFolder('busy', batteryData());
-    const { app, page } = await launch(thisBuild().dir, data);
+    const { app, page } = await launch(thisBuild().dir, data, BATTERY_ZONE);
     await settled(page);
     const api = await signedIn(app, page);
     const [cpu, bytes] = [await cpuMs(app), api.bytes];

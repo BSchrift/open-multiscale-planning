@@ -1,0 +1,1 @@
+Rows on Goals share one look, and an editor's Cancel and Save now sit at its foot.

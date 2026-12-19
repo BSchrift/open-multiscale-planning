@@ -33,6 +33,7 @@ import { usePlanChange } from './usePlanChange';
 import { Button } from '../ds/Button';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
+import { EditorBar } from './EditorBar';
 
 
 /** How a milestone's diamond reads: solid in the plan, hollow not, red when overdue, grey once met. */
@@ -200,11 +201,6 @@ function Fields(props: {
           )}
         </>
       )}
-      {error && (
-        <div className="fielderr" {...tie.message} role="alert">
-          {error}
-        </div>
-      )}
       {moved && <div className="small">{statusPreview(plan, moved, ctx)}</div>}
       {warnings.map((w) => (
         <div key={w} className="small quiet">
@@ -213,14 +209,6 @@ function Fields(props: {
       ))}
       <div className="small quiet" role="status">
         {last && `Added ${last}.`}
-      </div>
-      <div className="row">
-        <Button ref={saveRef} variant="primary" size="compact" className="grow" type="submit">
-          {m ? 'Save' : 'Add'}
-        </Button>
-        <Button size="compact" type="button" onClick={onClose}>
-          {last && !name.trim() ? 'Close' : 'Cancel'}
-        </Button>
       </div>
       {/* Act at once, each with its Undo, so they sit apart from Save and Cancel. */}
       {m && (
@@ -252,6 +240,19 @@ function Fields(props: {
           </div>
         </div>
       )}
+      <EditorBar
+        message={error ? <span className="fielderr" {...tie.message}>{error}</span> : undefined}
+        secondary={
+          <Button type="button" onClick={onClose}>
+            {last && !name.trim() ? 'Close' : 'Cancel'}
+          </Button>
+        }
+        primary={
+          <Button ref={saveRef} variant="primary" type="submit">
+            {m ? 'Save' : 'Add'}
+          </Button>
+        }
+      />
     </form>
   );
 }

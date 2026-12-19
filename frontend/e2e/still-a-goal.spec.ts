@@ -36,7 +36,7 @@ const goal = (page: Page, name: string) => page.getByRole('button', { name: new 
 test('Yes, not now quiets the question until the next stretch, with Undo, and then it asks again', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await openGoals(page);
-  await expect(goal(page, 'Learn Spanish')).toContainText('Nothing active. Still a goal?');
+  await expect(goal(page, 'Learn Spanish')).toHaveAccessibleDescription('Nothing active. Still a goal?');
   // A goal with work under it isn't asked, however long it has been quiet.
   await expect(goal(page, 'Run a 10k')).not.toContainText('Still a goal');
 
@@ -60,7 +60,7 @@ test('Yes, not now quiets the question until the next stretch, with Undo, and th
   await page.clock.setSystemTime(new Date('2027-01-01T18:00:00Z'));
   await page.reload();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
-  await expect(goal(page, 'Learn Spanish')).toContainText('Nothing active. Still a goal?');
+  await expect(goal(page, 'Learn Spanish')).toHaveAccessibleDescription('Nothing active. Still a goal?');
   expect(errors).toEqual([]);
 });
 
@@ -71,7 +71,7 @@ test('No, drop it moves the goal to Archived, where Restore brings it back with 
   await page.getByRole('button', { name: 'No, drop it' }).click();
   await expect(page.getByText('Dropped Learn Spanish.')).toBeVisible();
   await expect(goal(page, 'Learn Spanish')).toHaveCount(0);
-  const archived = page.getByRole('button', { name: 'Archived (1)' });
+  const archived = page.getByRole('button', { name: 'Archived, 1' });
   // Focus follows the goal to Archived; WebKit doesn't focus a tapped button, so only desktop has focus to follow.
   if (!phone) await expect(archived).toBeFocused();
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
@@ -118,7 +118,7 @@ test('adding work answers the question: a project under the goal and it stops as
   await expect(page.getByRole('button', { name: 'Yes, not now' })).toHaveCount(0);
   // Closed, it no longer reads as having nothing active: desktop counts what it has, and phone shows only its title.
   await goal(page, 'Learn Spanish').click();
-  await expect(goal(page, 'Learn Spanish')).not.toContainText('Nothing active');
+  await expect(goal(page, 'Learn Spanish')).not.toHaveAccessibleDescription(/Nothing active/);
   if (!phone) await expect(goal(page, 'Learn Spanish')).toContainText('1 project');
   expect(errors).toEqual([]);
 });

@@ -67,7 +67,7 @@ export async function slide(slider: Locator, step: number, text: string) {
 
 /** Where a project's body is: its own page on phone, its expanded row on desktop, where several can be open. */
 export function projectScope(page: Page, phone: boolean, name: string): Locator {
-  return phone ? pane(page, 'Goals') : page.locator('.prow').filter({ has: page.getByRole('button', { name: new RegExp(`^${name}`) }) });
+  return phone ? pane(page, 'Goals') : page.locator('[data-project]').filter({ has: page.getByRole('button', { name: new RegExp(`^${name}`) }) });
 }
 
 /** Adds a project under a goal, with the required end date, and opens it. */

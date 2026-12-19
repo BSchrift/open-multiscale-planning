@@ -40,6 +40,7 @@ import { useOpenTask } from '../../components/task/TaskName';
 import { HOLD_MS, SLOP_PX, swallowClick } from '../../components/weekgrid';
 import { ProjectProgress } from './ProjectTimeline';
 import { Button, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
+import { EditorBar } from '../../components/editors/EditorBar';
 import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
 import { HomeNotes } from '../notes/NoteList';
@@ -285,7 +286,7 @@ export function ProjectBody(props: {
       aria-label={`${label} tasks`}
       onClick={() => setFold({ ...fold, [key]: !isOpen(key) })}
     >
-      <span aria-hidden="true"><Icon name={isOpen(key) ? 'chevron-down' : 'chevron-right'} size={16} /></span>
+      <span aria-hidden="true"><Icon name={isOpen(key) ? 'chevron-up' : 'chevron-down'} size={16} /></span>
     </button>
   );
 
@@ -440,7 +441,6 @@ function ProjectSettings(props: {
 }) {
   const { plan, ctx } = props;
   const { project } = plan;
-  const { layout } = useApp();
   const apply = usePlanChange();
   const live = {
     title: project.title,
@@ -457,7 +457,7 @@ function ProjectSettings(props: {
   const tie = useFieldError(error !== UNSAVED && error);
   const st = status(plan, ctx);
   const older = (project.slip_log ?? []).slice(0, -1).reverse();
-  const btn = { size: 'compact' as const, className: layout === 'phone' ? 'grow' : undefined };
+  const formId = useId();
   const edit = (fields: Partial<typeof live>) => {
     setEdits({ ...edits, ...fields });
     setError('');
@@ -486,7 +486,7 @@ function ProjectSettings(props: {
 
   return (
     <Sheet label="Project settings" tall onClose={leave}>
-      <form className="stack8 editor" onSubmit={save}>
+      <form id={formId} className="stack8 editor" onSubmit={save}>
         <h2>Project settings</h2>
         <label className="popfield">
           Name
@@ -506,19 +506,6 @@ function ProjectSettings(props: {
         {project.state === 'active' && (
           <EstimateSlider kind="aim" label="Weekly aim" noneLabel="None" value={form.weekly_aim} onChange={(aim) => edit({ weekly_aim: aim || null })} />
         )}
-        {error && (
-          <div className="fielderr" {...tie.message} role="alert">
-            {error}
-          </div>
-        )}
-        <div className="row">
-          <Button ref={saveRef} {...btn} variant="primary" type="submit">
-            Save
-          </Button>
-          <Button {...btn} type="button" onClick={props.onClose}>
-            Cancel
-          </Button>
-        </div>
       </form>
       {(project.state === 'active' || project.state === 'paused') && (
         <div className="stack8">
@@ -544,6 +531,20 @@ function ProjectSettings(props: {
           ))}
         </div>
       )}
+      {/* After the actions that run at once, so Save and Cancel end the sheet, pinned to its foot on phone. */}
+      <EditorBar
+        message={error ? <span className="fielderr" {...tie.message}>{error}</span> : undefined}
+        secondary={
+          <Button type="button" onClick={props.onClose}>
+            Cancel
+          </Button>
+        }
+        primary={
+          <Button ref={saveRef} variant="primary" type="submit" form={formId}>
+            Save
+          </Button>
+        }
+      />
     </Sheet>
   );
 }

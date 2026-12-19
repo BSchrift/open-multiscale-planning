@@ -88,6 +88,7 @@ export function CloseQuestion(props: {
   // With the box, the line above it says what's still open.
   const cost = props.left > 0 && !move ? formatMinutes(props.left) : '';
   const question = done ? `Mark ${props.name} done${cost ? ` and drop its ${cost} left` : ''}?` : `Drop ${props.name}${cost ? ` and its ${cost} left` : ''}?`;
+  const questionId = useId();
   const no = () => {
     flushSync(props.onNo);
     props.back()?.focus();
@@ -96,6 +97,8 @@ export function CloseQuestion(props: {
     <div
       className="stack8"
       role="alert"
+      // Named by its question, so it's told apart from the sheet's own message line.
+      aria-labelledby={questionId}
       // Before the dialog around it hears Esc and closes, with whatever was typed in it.
       onKeyDownCapture={(event) => {
         if (event.key !== 'Escape') return;
@@ -103,7 +106,9 @@ export function CloseQuestion(props: {
         no();
       }}
     >
-      <div className="strong small">{question}</div>
+      <div id={questionId} className="strong small">
+        {question}
+      </div>
       {move && (
         <>
           <div className="small">{move.line}</div>

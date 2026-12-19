@@ -213,17 +213,104 @@
   align-self: center;
 }
 
-/* An open project sits in its goal card's inset panel, so its timeline lies flat there, on white tracks. */
-[data-layout='desktop'] .detail .card {
+/* Desktop: an open project sits under its row, indented past the kind mark and behind a hairline, with no panel. Inside
+   the goal's card its milestone groups and timeline are hairline sections, never cards in a card. */
+[data-layout='desktop'] .inproject {
+  margin: 0 0 var(--space-3) calc(var(--edge) + var(--space-3));
+  padding-top: var(--space-3);
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+[data-layout='desktop'] .inproject .card,
+[data-layout='desktop'] .inproject .panel {
   gap: var(--space-2);
-  padding: 0;
+  padding: var(--space-3) 0 0;
   border: 0;
+  border-top: var(--border-hairline) solid var(--hairline);
+  border-radius: 0;
   background: none;
   box-shadow: none;
 }
 
-[data-layout='desktop'] .detail .gtrack:not(.ghead) {
-  background: var(--card);
+/* Goals' rows are ListRows whose title button covers the whole row, so the row is one target. */
+[data-layout] .taprow {
+  position: relative;
+  padding-inline: 0;
+}
+
+[data-layout] .goalspage .goalrow {
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+[data-layout] .goalspage .nested > .goalrow:first-child,
+[data-layout] .goalspage .nested > :first-child > .goalrow {
+  border-top: 0;
+}
+
+[data-layout] .lrowbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+[data-layout] .lrowbtn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+[data-layout] .lrowbtn:focus-visible {
+  outline: none;
+}
+
+[data-layout] .taprow:has(.lrowbtn:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+[data-layout='desktop'] .taprow:has(.lrowbtn:hover) {
+  background: var(--wash);
+}
+
+/* No project isn't a project: its leading column stays, empty, so its title lines up with the rows above. */
+[data-layout] .kindmark.none {
+  border-inline-start-color: transparent;
+}
+
+/* A goal's head: a FoldHeader in the goal title's size and ink, with what needs a look under it. */
+[data-layout] .goalfold {
+  color: var(--ink);
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  text-align: start;
+}
+
+[data-layout] .goalheadtext {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+/* Archived: goals, then projects, each kind under its own head. */
+[data-layout] .archcard {
+  padding: 0;
+}
+
+[data-layout] .archcard > section + section {
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+[data-layout] .archhead {
+  margin: 0;
+  padding: var(--space-3) var(--space-4) 0;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  font-weight: var(--fw-strong);
 }
 
 /* Phone: Project settings is a card of its own, like a row of More. */
@@ -233,13 +320,8 @@
   background: var(--card);
 }
 
-[data-layout] .archrow {
-  min-height: var(--tap);
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
-}
-
 [data-layout] .archrow + .archrow {
-  border-top: 1px solid var(--hairline);
+  border-top: var(--border-hairline) solid var(--hairline);
 }
 
 /* Practices with no goal and Archived: small labels on the ground above their cards. */
@@ -393,7 +475,7 @@
   flex: 1 1 220px;
 }
 
-[data-layout='desktop'] .goalspage .detail .projectbody {
+[data-layout='desktop'] .goalspage .inproject .projectbody {
   gap: var(--space-3);
 }
 
@@ -495,4 +577,9 @@
   margin: 0;
   font: inherit;
   color: inherit;
+}
+
+/* A project's meter keeps to a readable width beside its words. */
+[data-layout] .projmeter {
+  max-width: 420px;
 }

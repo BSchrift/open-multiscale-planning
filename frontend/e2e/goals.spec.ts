@@ -39,7 +39,7 @@ test('answers the overdue question and adds and edits tasks on a project', async
   await openGoals(page);
   await expect(page.getByRole('button', { name: /^Learn to bake bread/ })).toContainText('Overdue');
   // Just seeded, so it isn't asked whether it's still a goal; that waits until nothing under it changes for a cadence.
-  await expect(page.getByRole('button', { name: /^Run a 10k/ })).not.toContainText('Still a goal');
+  await expect(page.getByRole('button', { name: /^Run a 10k/ })).not.toHaveAccessibleDescription(/Still a goal/);
   await openProject(page, phone);
 
   const fix = page.getByRole('group', { name: 'Make a starter was due Oct 25' });
@@ -133,7 +133,7 @@ test('adds a goal and a project, finishes it after asking, and restores it from 
   await expect(page.getByText('Marked Draft chapters done.')).toBeVisible();
   if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Archived (1)' }).click();
+  await page.getByRole('button', { name: 'Archived, 1' }).click();
   await page.getByRole('button', { name: 'Restore Draft chapters' }).click();
   await expect(page.getByRole('button', { name: /^Draft chapters/ })).toBeVisible();
   await page.screenshot({ path: info.outputPath('goals.png'), fullPage: true });
@@ -159,7 +159,7 @@ test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, S
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(dialog.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(240, 138, 128)');
   await page.emulateMedia({ colorScheme: 'light' });
-  await dialog.getByRole('alert').getByRole('button', { name: 'Cancel' }).click();
+  await dialog.getByRole('alert', { name: /\?$/ }).getByRole('button', { name: 'Cancel' }).click();
   // Back on Drop, though a tap on WebKit focuses the dialog rather than the button tapped.
   await expect(drop).toBeFocused();
 
@@ -227,14 +227,14 @@ test('edits a practice with no goal and links it to one', async ({ page }, info)
   await expect(scope.getByRole('slider', { name: 'Each session' })).toBeVisible();
   await scope.getByLabel('Goal', { exact: true }).selectOption('Run a 10k');
   // Nothing changes until Save.
-  await expect(page.getByRole('button', { name: /^Run a 10k/ })).toContainText('Nothing active.');
+  await expect(page.getByRole('button', { name: /^Run a 10k/ })).toHaveAccessibleDescription(/Nothing active\./);
   if (phone) {
     await expectTapTarget(scope.getByRole('button', { name: 'Save' }));
     await expectTapTarget(scope.getByRole('button', { name: 'Cancel' }));
   }
   await scope.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved Stretch.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Run a 10k/ })).not.toContainText('Still a goal');
+  await expect(page.getByRole('button', { name: /^Run a 10k/ })).not.toHaveAccessibleDescription(/Still a goal/);
   // The practice moves under its goal, which opens, and focus follows it there.
   await expect(page.getByRole('button', { name: /^Run a 10k/ })).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('button', { name: /^Stretch/ })).toBeFocused();

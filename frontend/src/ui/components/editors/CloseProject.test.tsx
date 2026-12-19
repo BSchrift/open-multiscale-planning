@@ -31,7 +31,7 @@ describe('Mark done or Drop with open tasks', () => {
     it(`${button}: one unticked box moves the open tasks to the goal's backlog instead, with Undo`, async () => {
       const { t, dialog } = await settings();
       await userEvent.click(within(dialog).getByRole('button', { name: button }));
-      const ask = within(dialog).getByRole('alert');
+      const ask = within(dialog).getByRole('alert', { name: /\?$/ });
       expect(ask).toHaveTextContent('2 tasks are still open, 1h 30m.');
       const box = within(ask).getByRole('checkbox', { name: 'Move them to Learn to bake bread, No project' });
       // Nothing moves unless you say so.
@@ -60,11 +60,11 @@ describe('Mark done or Drop with open tasks', () => {
   it('with no goal, has no box, and each question says the time it drops', async () => {
     const { dialog } = await settings((w) => rye(w, null));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Mark done' }));
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('Mark Rye bread done and drop its 1h 30m left?');
+    expect(within(dialog).getByRole('alert', { name: /\?$/ })).toHaveTextContent('Mark Rye bread done and drop its 1h 30m left?');
     expect(within(dialog).queryByRole('checkbox')).toBeNull();
-    await userEvent.click(within(within(dialog).getByRole('alert')).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(within(within(dialog).getByRole('alert', { name: /\?$/ })).getByRole('button', { name: 'Cancel' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Drop' }));
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('Drop Rye bread and its 1h 30m left?');
+    expect(within(dialog).getByRole('alert', { name: /\?$/ })).toHaveTextContent('Drop Rye bread and its 1h 30m left?');
   });
 
   it('draws Mark done as a plain button and only Drop as destructive, with no line under them', async () => {

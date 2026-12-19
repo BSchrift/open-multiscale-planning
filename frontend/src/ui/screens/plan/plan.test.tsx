@@ -270,6 +270,11 @@ describe('Plan page', () => {
       const card = await screen.findByRole('region', { name: 'This stretch' });
       expect(within(card).getByRole('heading', { level: 2, name: 'This stretch' })).toBeVisible();
       expect(card).toHaveTextContent('Nov 2 to Dec 31');
+      // Weeks and the axis count from the range shown, and there's no next planning until a first plan is made.
+      expect(card).toHaveTextContent('Week 1 of 9');
+      expect(card).toHaveTextContent('Not planned yet');
+      expect(card).not.toHaveTextContent('Next planning');
+      expect(screen.getByRole('region', { name: 'Projects in this stretch' }).querySelector('.staxis')).not.toHaveTextContent('Oct');
       await userEvent.click(within(card).getByRole('button', { name: 'Plan your first stretch' }));
       expect(t.nav().flow?.area).toBe('plan');
     });

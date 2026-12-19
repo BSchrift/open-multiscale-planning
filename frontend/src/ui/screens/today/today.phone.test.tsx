@@ -318,11 +318,11 @@ describe("Today on phone, with the week's strip over the day", () => {
 
   it("on a planned week Plan today, from the footer, starts with Since you planned: the missed blocks to check in on and what's new in the Inbox, with Process", async () => {
     const t = await open(since, { layout: 'phone' });
-    await userEvent.click(await screen.findByRole('button', { name: /1 to answer/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /1 missed/ }));
     const sheet = await dialog('Plan today');
     const group = within(sheet).getByRole('region', { name: 'Since you planned, Mon Nov 2' });
     expect(within(group).getByRole('heading', { name: 'Since you planned, Mon Nov 2' })).toBeVisible();
-    expect(within(group).getByText('1 block to answer')).toBeVisible();
+    expect(within(group).getByText('1 missed block')).toBeVisible();
     // The item made after the plan was finished; the one from before it isn't new.
     expect(within(group).getByText('1 new in the Inbox')).toBeVisible();
     await userEvent.click(within(group).getByRole('button', { name: 'Process 1 new' }));
@@ -337,10 +337,10 @@ describe("Today on phone, with the week's strip over the day", () => {
       await w.create('week_plan', { week_start: DAY, planning_skipped_at: at('08:00') }, weekPlanId(DAY));
     };
     await renderScreen('today', { now: NOW, zone: ZONE, layout: 'phone', seed: skipped });
-    await userEvent.click(await screen.findByRole('button', { name: /1 to answer/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /1 missed/ }));
     const sheet = await dialog('Plan today');
     expect(within(sheet).queryByRole('heading', { name: /^Since you planned/ })).toBeNull();
-    expect(within(sheet).getByText('1 block to answer')).toBeVisible();
+    expect(within(sheet).getByText('1 missed block')).toBeVisible();
     expect(within(sheet).queryByText(/new in the Inbox/)).toBeNull();
   });
 

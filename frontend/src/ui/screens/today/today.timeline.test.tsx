@@ -104,7 +104,7 @@ describe('the timeline', () => {
       // 3h estimated, 1h spent.
       expect(within(await dialog('How much is left?')).getByRole('status')).toHaveTextContent('2 hours left');
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Answered Paint the fence: partly, 2 hours left in To schedule.')).toBeVisible();
+      expect(await screen.findByText('Checked in on Paint the fence: partly, 2 hours left in To schedule.')).toBeVisible();
       expect(await getRecord(t.db, 'block_outcome', outcomeId('b0'))).toMatchObject({ result: 'partly', remaining_min: 120 });
     });
   });
@@ -130,7 +130,7 @@ describe('the timeline', () => {
     expect([...popup.querySelectorAll('.btn.pri')].map((b) => b.textContent)).toEqual(['Save answer']);
     await userEvent.click(within(asks).getByRole('button', { name: '30 minutes more' }));
     await userEvent.click(within(asks).getByRole('button', { name: 'Save answer' }));
-    expect(await screen.findByText('Answered Write the report: partly, 2 hours 30 minutes left in To schedule.')).toBeVisible();
+    expect(await screen.findByText('Checked in on Write the report: partly, 2 hours 30 minutes left in To schedule.')).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b0')))?.result).toBe('partly'));
     expect((await getRecord(t.db, 'task', 't1'))?.remaining_min).toBe(150);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));

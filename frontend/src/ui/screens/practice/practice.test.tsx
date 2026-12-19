@@ -206,7 +206,7 @@ describe("a practice's popup", () => {
     await userEvent.click(within(popup).getByRole('button', { name: 'Save answer' }));
     // A practice logs the time it got, as the prompt's Partly does.
     await waitFor(async () => expect(await getRecord(t.db, 'block_outcome', outcomeId('bg'))).toMatchObject({ result: 'done', logged_min: 15 }));
-    expect(await screen.findByText('Answered Piano practice: some, 15 minutes done.')).toBeVisible();
+    expect(await screen.findByText('Checked in on Piano practice: some, 15 minutes done.')).toBeVisible();
   });
 
   it('saves its name, goal and schedule together, with Undo, and Cancel drops them', async () => {

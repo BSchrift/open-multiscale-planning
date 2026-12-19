@@ -32,20 +32,16 @@ describe('the retired verbs', () => {
     expect(retired('ui/screens/goals/GoalsPage.tsx', 'Finish')).toBe(true);
   });
 
-  it("call a block waiting for an answer To answer, answered with Answer, on the screens that show blocks (pc-11 A1)", () => {
+  it("call a block waiting for an answer a missed block, answered with Check in, on the screens that show blocks (pc-11 A2)", () => {
     for (const [file, text] of [
-      ['ui/screens/today/Phone.tsx', '2 missed blocks to check in on'],
-      ['ui/components/blocks/MissedSheet.tsx', '2 missed blocks'],
-      ['ui/components/planning/SincePlanned.tsx', 'Check in'],
       ['ui/screens/done/index.tsx', 'Not marked yet'],
       ['ui/screens/done/index.tsx', 'Mark how it went: …'],
-      ['ui/screens/week/Desktop.tsx', 'Missed'],
-      ['core/planning.ts', '… missed'],
     ]) {
       expect(retired(file!, text!), `${file}: ${text}`).toBe(true);
     }
-    expect(retired('ui/components/blocks/MissedSheet.tsx', '2 blocks to answer')).toBe(false);
-    expect(retired('ui/screens/today/Phone.tsx', 'Answer')).toBe(false);
+    expect(retired('ui/components/blocks/MissedSheet.tsx', '2 missed blocks')).toBe(false);
+    expect(retired('ui/components/planning/SincePlanned.tsx', 'Check in')).toBe(false);
+    expect(retired('core/planning.ts', '… missed')).toBe(false);
     // Planning's own lines say what happened to a task, not a block waiting for an answer.
     expect(retired('ui/screens/planning/pick/model.ts', 'Missed … · …')).toBe(false);
   });

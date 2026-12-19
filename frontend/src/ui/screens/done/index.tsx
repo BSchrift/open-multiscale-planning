@@ -282,7 +282,7 @@ export default function DoneScreen(props: ScreenProps) {
       </Group>
       {done.worked.length > 0 && <Group title="Time worked">{done.worked.map(work)}</Group>}
       {done.unmarked.length > 0 && (
-        <Group title="To answer">
+        <Group title="Missed">
           {done.unmarked.map((u) => (
             <li key={u.block.id} className="donerow unmarked" data-block={u.block.id} tabIndex={-1}>
               <span className="donetime">{formatTime(u.block.start, u.zone)}</span>
@@ -295,8 +295,8 @@ export default function DoneScreen(props: ScreenProps) {
                   {where(u)}, {phone ? `until ${formatTime(u.block.end, u.zone)}` : range(u)}
                 </span>
               </span>
-              <Button variant="quiet" size="compact" type="button" aria-label={`Answer: ${u.block.title ?? 'this block'}`} onClick={() => setMarking(u.block.id)}>
-                Answer
+              <Button variant="quiet" size="compact" type="button" aria-label={`Check in: ${u.block.title ?? 'this block'}`} onClick={() => setMarking(u.block.id)}>
+                Check in
               </Button>
             </li>
           ))}

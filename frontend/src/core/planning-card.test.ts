@@ -70,8 +70,8 @@ describe('planCard', () => {
 
   it('once the week is under way, names the days left and leads with them, the Inbox joining when there is one', () => {
     const blocks = ['2026-11-16', '2026-11-17'].flatMap((d, i) => [missedBlock(`m${i}a`, d), missedBlock(`m${i}b`, d), missedBlock(`m${i}c`, d)]);
-    expect(planCard(input({ blocks }), WEDNESDAY)).toMatchObject({ title: 'Plan Nov 18 to 22', before: false, counts: ['5 days left', '6 to answer'] });
-    expect(planCard(input({ blocks, inbox: 2 }), WEDNESDAY)?.counts).toEqual(['5 days left', '2 in your Inbox', '6 to answer']);
+    expect(planCard(input({ blocks }), WEDNESDAY)).toMatchObject({ title: 'Plan Nov 18 to 22', before: false, counts: ['5 days left', '6 missed'] });
+    expect(planCard(input({ blocks, inbox: 2 }), WEDNESDAY)?.counts).toEqual(['5 days left', '2 in your Inbox', '6 missed']);
   });
 
   it('on Monday names the whole week, with what waits for it', () => {
@@ -82,7 +82,7 @@ describe('planCard', () => {
   it('after a gap, counts the missed work Start planning marks, a task once, and holds its blocks', () => {
     const gap = ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'].map((d, i) => ({ ...missedBlock(`g${i}`, d), task_id: `t-${i % 3}` }));
     const card = planCard(input({ blocks: gap }), WEDNESDAY);
-    expect(card?.counts).toEqual(['5 days left', '3 to answer']);
+    expect(card?.counts).toEqual(['5 days left', '3 missed']);
     expect(card?.gap.map((b) => b.id)).toEqual(['g0', 'g1', 'g2', 'g3']);
     expect(planCard(input({ blocks: [missedBlock('m', '2026-11-17')] }), WEDNESDAY)?.gap).toEqual([]);
   });

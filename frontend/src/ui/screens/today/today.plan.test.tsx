@@ -319,7 +319,7 @@ describe('when the week is not planned', () => {
     expect(await screen.findByText('Nov 2 to 8 not planned')).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     // Still there to answer, from To schedule's Answer row.
-    await userEvent.click(await screen.findByRole('button', { name: /^Answer/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Check in/ }));
     expect(await dialog('Block ended')).toBeVisible();
   });
 
@@ -364,7 +364,7 @@ describe('when the week is not planned', () => {
       { layout },
     );
     const card = await screen.findByRole('region', { name: 'Plan Nov 2 to 8' });
-    expect(within(card).getByText('2 to answer')).toBeVisible();
+    expect(within(card).getByText('2 missed')).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Welcome back' })).toBeNull();
     await userEvent.click(within(card).getByRole('button', { name: 'Start planning' }));
     expect(await screen.findByText('Started planning and marked 2 blocks not done.')).toBeVisible();

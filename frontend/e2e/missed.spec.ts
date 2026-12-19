@@ -60,12 +60,12 @@ async function openOnPhone(page: Page) {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.install({ time: new Date(at(TUE, '14:00')) });
   await openSeeded(page, records);
-  await page.getByRole('button', { name: /5 to answer/ }).click();
-  await page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: /^Answer/ }).click();
+  await page.getByRole('button', { name: /5 missed/ }).click();
+  await page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: /^Check in/ }).click();
   return errors;
 }
 
-const sheet = (page: Page, count: number) => page.getByRole('dialog', { name: `${count} ${count === 1 ? 'block' : 'blocks'} to answer` });
+const sheet = (page: Page, count: number) => page.getByRole('dialog', { name: `${count} missed ${count === 1 ? 'block' : 'blocks'}` });
 const focusedRow = (page: Page) => page.evaluate(() => document.activeElement?.closest('[role="group"]')?.getAttribute('aria-label'));
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
@@ -99,7 +99,7 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   // 1 finishes the focused row; the chapter's later block goes with it, and Undo brings both back.
   await dialog.getByRole('group').first().focus();
   await page.keyboard.press('1');
-  await expect(page.getByText('Answered Draft chapter five: done, 1 later block removed.')).toBeVisible();
+  await expect(page.getByText('Checked in on Draft chapter five: done, 1 later block removed.')).toBeVisible();
   await expect(sheet(page, 4)).toBeVisible();
   await expect.poll(() => focusedRow(page)).toBe('Email the editor');
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -112,7 +112,7 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   await expect(dialog.getByText('2h left')).toBeVisible();
   await dialog.getByRole('button', { name: '30 minutes more' }).click();
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Answered Draft chapter five: partly, 2 hours 30 minutes left in To schedule.')).toBeVisible();
+  await expect(page.getByText('Checked in on Draft chapter five: partly, 2 hours 30 minutes left in To schedule.')).toBeVisible();
   await expect(sheet(page, 5)).toBeVisible();
 
   // S, Space, arrows and A in Select mode, then 3 answers every ticked row, with one Undo.
@@ -125,7 +125,7 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   await page.keyboard.press('Space');
   await expect(five.getByRole('status')).toHaveText('2 selected');
   await page.keyboard.press('3');
-  await expect(page.getByText('Answered 2 blocks.')).toBeVisible();
+  await expect(page.getByText('Checked in on 2 blocks.')).toBeVisible();
   await expect(sheet(page, 3)).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(sheet(page, 5)).toBeVisible();
@@ -133,12 +133,12 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   // Esc is Later; To schedule's Answer brings it back, and Select all then Not done answers the lot.
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: /^Answer/ }).click();
+  await page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: /^Check in/ }).click();
   await five.getByRole('button', { name: 'Select', exact: true }).click();
   await five.getByRole('button', { name: 'Select all' }).click();
   await expect(five.getByText('For a practice, Done counts as Did it.')).toBeVisible();
   await five.getByRole('button', { name: 'Not done', exact: true }).click();
-  await expect(page.getByText('Answered 5 blocks.')).toBeVisible();
+  await expect(page.getByText('Checked in on 5 blocks.')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -160,7 +160,7 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   }
 
   await dialog.getByRole('button', { name: 'Not done: Email the editor' }).click();
-  await expect(page.getByText('Answered Email the editor: not done, in To schedule.')).toBeVisible();
+  await expect(page.getByText('Checked in on Email the editor: not done, in To schedule.')).toBeVisible();
   const four = sheet(page, 4);
   await expect(four.getByRole('group')).toHaveCount(4);
 
@@ -179,7 +179,7 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   await expect(popup).toBeHidden();
   await expect(four.getByRole('heading', { name: 'How much is left?' })).toBeVisible();
   await four.getByRole('button', { name: 'Save 2 answers' }).click();
-  await expect(page.getByText('Answered 2 blocks.')).toBeVisible();
+  await expect(page.getByText('Checked in on 2 blocks.')).toBeVisible();
   await expect(sheet(page, 2)).toBeVisible();
 
   // A swipe down from its top puts it away, and Answer, in Plan today from the footer, brings it back.
@@ -187,8 +187,8 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   const top = await box(two);
   await touchDrag(page, two.locator('.missgrab'), { x: top.x + top.width / 2, y: top.y + 200 }, 0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: /2 to answer/ }).click();
-  await page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: /^Answer/ }).click();
+  await page.getByRole('button', { name: /2 missed/ }).click();
+  await page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: /^Check in/ }).click();
   await expect(two).toBeVisible();
   expect(errors).toEqual([]);
 });

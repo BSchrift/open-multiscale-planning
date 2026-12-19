@@ -1,1 +1,1 @@
-Blocks waiting for an answer are now called blocks to answer, and Answer opens them.
+Missed blocks now open from one button called Check in, wherever they wait.

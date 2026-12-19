@@ -1,17 +1,17 @@
-// The blocks to answer sheet: every block that ended unanswered, today's practices among them, oldest first. Each row
+// The missed blocks sheet: every block that ended unanswered, today's practices among them, oldest first. Each row
 // answers itself with compact buttons that say their word beside their icon on a line under its name, Done, Partly or
 // Not done (Did it, Some or Skipped for a practice), or Select mode answers several at once. The top row's Done is
 // filled, as the end-of-block prompt's is, for the block answered first. Partly or Some asks for the minutes inside the
 // sheet, with a Stepper. Every answer saves at once with one Undo, and nothing is answered that you didn't press. On
 // phone it's a sheet over the lower part of the screen, full height at the largest text; on desktop, a small dialog in
-// the middle of the window. Later (Esc, a swipe down, or the button) puts it away until Today's Answer row.
+// the middle of the window. Later (Esc, a swipe down, or the button) puts it away until Today's Check in row.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, Ref } from 'react';
 import { halfOfPractice, partlyLeft, spentLine, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
 import { formatMinutes, formatTime, formatWeekday, localDate } from '../../../core/dates';
-import { plural, spokenMinutes, toAnswer } from '../../../core/words';
+import { plural, spokenMinutes, missedBlocks } from '../../../core/words';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
 import type { Minutes } from '../../../core/types';
@@ -42,8 +42,8 @@ const SWIPE_AWAY_PX = 72;
 const nameOf = (b: BlockRow) => b.title ?? 'Time block';
 const blocks = (n: number) => plural(n, 'block');
 const andLater = (freed: number) => (freed ? `, ${plural(freed, 'later block')} removed` : '');
-/** The toast for several rows at once: 'Answered 2 blocks.' */
-export const answeredMany = (n: number, freed: number) => `Answered ${blocks(n)}${andLater(freed)}.`;
+/** The toast for several rows at once: 'Checked in on 2 blocks.' */
+export const answeredMany = (n: number, freed: number) => `Checked in on ${blocks(n)}${andLater(freed)}.`;
 
 /** Time left moves through the estimate's steps; a practice's minutes done move in 5s up to its length. */
 function stepsFor(b: BlockRow): readonly Minutes[] {
@@ -60,11 +60,12 @@ export function answerFor(b: BlockRow, choice: Choice, minutes: Minutes): BlockA
 }
 
 /**
- * The toast for one row, in one form for every answer (foundation 12): 'Answered Draft chapter five: done.',
- * 'Answered Draft chapter five: partly, 45 minutes left in To schedule.', 'Answered Piano: some, 20 minutes done.'
+ * The toast for one row, in one form for every answer (foundation 12): 'Checked in on Draft chapter five: done.',
+ * 'Checked in on Draft chapter five: partly, 45 minutes left in To schedule.', 'Checked in on Piano: some, 20 minutes
+ * done.'
  */
 export function saidOf(b: BlockRow, choice: Choice, minutes: Minutes, freed: number): string {
-  const said = `Answered ${nameOf(b)}`;
+  const said = `Checked in on ${nameOf(b)}`;
   if (b.practice_id) return { done: `${said}: did it.`, partly: `${said}: some, ${spokenMinutes(minutes)} done.`, not: `${said}: skipped.` }[choice];
   if (choice === 'done') return `${said}: done${andLater(freed)}.`;
   return choice === 'partly' ? `${said}: partly, ${spokenMinutes(minutes)} left in To schedule.` : `${said}: not done, in To schedule.`;
@@ -110,7 +111,7 @@ export function Stepper(props: { block: BlockRow; value: Minutes; labelledBy: st
 export function MissedSheet(props: { blocks: readonly BlockRow[]; onClose(): void }) {
   const count = props.blocks.length;
   return (
-    <PromptFrame label={toAnswer(count)} onClose={props.onClose} sheet="missed">
+    <PromptFrame label={missedBlocks(count)} onClose={props.onClose} sheet="missed">
       <MissedRows {...props} />
     </PromptFrame>
   );
@@ -309,7 +310,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
     ? stepRows.every((b) => b.practice_id)
       ? 'How much did you do?'
       : 'How much is left?'
-    : toAnswer(rows.length);
+    : missedBlocks(rows.length);
 
   return (
     <>

@@ -130,13 +130,15 @@ test('edits settings in place', async ({ page }, info) => {
   if (phone) await expectTargets(p.locator('button, select, input:not([type=checkbox]), label.taskrow'));
   await page.screenshot({ path: info.outputPath('settings.png'), fullPage: true });
 
-  // The cadence changes on the Plan page, and back returns here. On phone, Plan is a tab of its own, so back returns to
-  // More, which shows Settings as it was left.
+  // The cadence changes in a sheet over Settings, and closing it comes back here.
   const cadence = p.getByRole('region', { name: 'Planning cadence' });
   await expect(cadence.getByText('Calendar quarters')).toBeVisible();
   await cadence.getByRole('button', { name: 'Change planning cadence' }).click();
-  await expect(pane(page, 'Plan')).toBeVisible();
-  await page.getByRole('button', { name: phone ? 'Back to More' : 'Back to Settings' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Planning cadence' });
+  await expect(sheet).toBeVisible();
+  // SheetHead's Close is the sheet's one way out.
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
   await expect(pane(page, 'Settings')).toBeVisible();
 
   // Everything above was saved.

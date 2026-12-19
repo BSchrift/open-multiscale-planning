@@ -120,6 +120,15 @@
   text-align: right;
 }
 
+/* At the accessibility sizes a row's state drops under its name, at full width, so neither breaks mid-word. */
+:root[data-text='large'] [data-layout='phone'] .glabel {
+  flex-direction: column;
+}
+
+:root[data-text='large'] [data-layout='phone'] .glabel .gstate {
+  text-align: start;
+}
+
 [data-layout] .mstasks {
   display: flex;
   flex-direction: column;
@@ -182,16 +191,6 @@
 
 [data-layout='desktop'] .gtrack .gdia {
   top: 7px;
-}
-
-[data-layout='phone'] .ctkey {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-}
-
-[data-layout] .ctkey .msdia {
-  margin-left: 0;
 }
 
 /* Desktop: Project settings ends the row of add buttons. */

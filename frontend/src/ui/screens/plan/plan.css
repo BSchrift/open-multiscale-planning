@@ -47,11 +47,39 @@
   color: var(--warn);
 }
 
-[data-layout] .planflow .cadfield,
-[data-layout] .planpage .cadfield {
+/* The cadence's fields, in the flow's Start step and in the cadence sheet, which opens over Plan or Settings. */
+[data-layout] .cadfield {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+/* Every 6 [Weeks | Months] on one row, the slider under it. */
+[data-layout] .cadevery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+/* The date button over the date input it opens: the input is the picker's anchor, never shown or tabbed to. */
+[data-layout] .datebtn {
+  position: relative;
+  display: block;
+}
+
+[data-layout] .datebtn .fieldbtn {
+  width: 100%;
+}
+
+[data-layout] .datebtn input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
 }
 
 [data-layout] .planflow .aimfield {
@@ -60,8 +88,7 @@
   gap: var(--space-2);
 }
 
-[data-layout='desktop'] .planflow .cadfields,
-[data-layout='desktop'] .planpage .cadfields {
+[data-layout='desktop'] .planflow .cadfields {
   max-width: 420px;
 }
 
@@ -69,12 +96,12 @@
   min-width: 260px;
 }
 
-[data-layout='desktop'] .planflow .undated {
-  padding: var(--space-1) 0;
+[data-layout] .planflow .tlkey {
+  margin-top: var(--space-2);
 }
 
-[data-layout='desktop'] .planflow .plankey {
-  margin-top: var(--space-2);
+[data-layout='desktop'] .planflow .undated {
+  padding: var(--space-1) 0;
 }
 
 /* Phone: the flow fills its pane, with the steps on top, the step scrolling, and docks above the bottom bar. */
@@ -126,18 +153,6 @@
 [data-layout='phone'] .planflow .prow .qbtn {
   min-height: var(--tap);
   width: 100%;
-}
-
-[data-layout='phone'] .planflow .plankey {
-  margin-top: var(--space-2);
-}
-
-[data-layout='phone'] .planflow .plankey i {
-  width: 1px;
-  height: 14px;
-  vertical-align: -2px;
-  border-radius: 0;
-  background: var(--ink-3);
 }
 
 [data-layout='phone'] .planflow .undated {
@@ -546,36 +561,14 @@
   margin-top: var(--space-2);
 }
 
-[data-layout] .stlabel,
-[data-layout] .sttitle {
+/* A card's column head beside the timeline, Aim this week. */
+[data-layout] .stweekhead {
   color: var(--ink-3);
   font-size: var(--fs-meta);
   font-weight: var(--fw-strong);
 }
 
 [data-layout] .stcard .small {
-  color: var(--ink-2);
-}
-
-[data-layout] .stcard .small .latetext {
-  color: var(--danger);
-}
-
-[data-layout] .stnone {
-  align-items: center;
-  gap: var(--space-2);
-}
-
-[data-layout] .stinfo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--tap);
-  height: var(--tap);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
   color: var(--ink-2);
 }
 
@@ -644,13 +637,13 @@
   overflow-wrap: anywhere;
 }
 
+/* The task count is Meta, not a link's colour: the whole row is the one button. */
 [data-layout] .sttasks {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  color: var(--accent-text);
-  font-size: var(--fs-label);
-  font-weight: var(--fw-strong);
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
   white-space: nowrap;
 }
 
@@ -694,26 +687,10 @@
   margin-top: calc(-1 * var(--space-1) - 1px);
 }
 
-[data-layout] .stlegend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
+/* The key sits directly under the rows. */
+[data-layout] .stproj .tlkey {
   padding: var(--space-2) 0;
   border-top: var(--border-hairline) solid var(--hairline);
-  color: var(--ink-2);
-}
-
-[data-layout] .stlegend span {
-  display: inline-flex;
-  align-items: center;
-}
-
-[data-layout] .sttodaykey {
-  display: inline-block;
-  width: 2px;
-  height: var(--space-3);
-  margin-right: var(--space-2);
-  background: var(--ink);
 }
 
 [data-layout] .stmore,
@@ -738,7 +715,7 @@
   color: var(--ink-3);
 }
 
-[data-layout] .stlist .sttitle + .stitem {
+[data-layout] .stlist h2 + .stitem {
   border-top: 0;
 }
 
@@ -746,26 +723,29 @@
   color: var(--ink);
 }
 
+/* A one off's row: the dotted kind edge on its leading side, as on Today and Week. */
+[data-layout] .stitem.k-oneoff {
+  padding-left: var(--space-3);
+  border-left: var(--edge) dotted var(--oneoff);
+}
+
+/* On phone This week is one button, so its title is drawn at Heading in place of a heading inside it. */
+[data-layout] .stweekname {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-layout] .stweektitle {
+  font-size: var(--fs-heading);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-heading);
+}
+
 [data-layout] .stitemtext {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
   min-width: 0;
-}
-
-[data-layout] .stdot {
-  flex: none;
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: var(--radius-circle);
-}
-
-[data-layout] .stdot.oo {
-  background: var(--oneoff);
-}
-
-[data-layout] .stdot.pr {
-  background: var(--practice);
 }
 
 [data-layout] .stpair {
@@ -811,14 +791,6 @@
 [data-layout] .stweekcard {
   gap: var(--space-2);
   padding: var(--space-4);
-}
-
-[data-layout] .stweektop {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
 }
 
 [data-layout] .stgo {
@@ -872,6 +844,10 @@
   color: var(--ink);
   font-weight: var(--fw-strong);
   white-space: nowrap;
+}
+
+[data-layout] .staxisweek.atstart {
+  transform: none;
 }
 
 /* An aim's week on desktop: done solid, planned striped, the aim a tick. */
@@ -983,4 +959,24 @@
   [data-layout='desktop'] .stweekcol:empty {
     display: none;
   }
+}
+
+/* The largest text: the shared axis would sit screens above most tracks, so each row writes its span and next date
+   under its own track instead, and a row's task count drops under its name. Desktop's rows sit by the axis. */
+[data-layout] .stspanline {
+  display: none;
+}
+
+:root[data-text='large'] [data-layout='phone'] .staxis {
+  display: none;
+}
+
+:root[data-text='large'] [data-layout='phone'] .stspanline {
+  display: block;
+  color: var(--ink-2);
+}
+
+:root[data-text='large'] [data-layout='phone'] .stline {
+  flex-direction: column;
+  align-items: flex-start;
 }

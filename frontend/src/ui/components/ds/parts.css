@@ -579,6 +579,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  color: var(--ink-2);
   font-size: var(--fs-label);
 }
 
@@ -593,6 +594,16 @@
   display: inline-block;
   width: var(--space-4);
   height: var(--space-4);
+}
+
+/* The today line as the key draws it: the track's own 2px ink line, centred in the diamond's box. */
+.tlkeytoday {
+  position: absolute;
+  top: var(--space-1);
+  bottom: var(--space-1);
+  left: calc(50% - 1px);
+  width: 2px;
+  background: var(--ink);
 }
 
 /* ConfirmQuestion, Prompt and RowQuestion. */

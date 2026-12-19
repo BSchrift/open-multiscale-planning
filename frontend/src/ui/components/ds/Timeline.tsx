@@ -61,22 +61,40 @@ export function Timeline(props: {
   );
 }
 
-const KEY: [DiamondState, string][] = [
-  [{ on: true }, 'In this plan'],
-  [{}, 'Not in this plan'],
-  [{ on: true, late: true }, 'Overdue'],
-  [{ done: true }, 'Project end'],
-];
+type KeyMark = 'on' | 'off' | 'met' | 'late' | 'end' | 'today';
 
-/** The diamonds named, once, beside the timeline. */
-export function TimelineKey() {
+/** The key's marks, in its one order and words. */
+const KEY: readonly [KeyMark, string][] = [
+  ['on', 'In this plan'],
+  ['off', 'Not in this plan'],
+  ['met', 'Done'],
+  ['late', 'Overdue'],
+  ['end', 'Project end'],
+  ['today', 'Today'],
+];
+const KEY_STATE: Record<Exclude<KeyMark, 'today'>, DiamondState> = { on: { on: true }, off: {}, met: { met: true }, late: { on: true, late: true }, end: { done: true } };
+
+/** Which of the key's marks a diamond is: an overdue Project end is both. */
+function keyMarks(state: DiamondState): KeyMark[] {
+  if (state.done) return state.late ? ['end', 'late'] : ['end'];
+  if (state.met) return ['met'];
+  if (state.late) return ['late'];
+  return [state.on ? 'on' : 'off'];
+}
+
+/**
+ * The one key for every timeline (Plan, planning's Projects step, Goals): the diamonds drawn, then the today line, in
+ * one order and one set of words, listing only the marks drawn. Hidden from screen readers: each row's name says its
+ * marks in words.
+ */
+export function TimelineKey(props: { marks: Iterable<DiamondState>; today?: boolean }) {
+  const drawn = new Set<KeyMark>(props.today ? ['today'] : []);
+  for (const m of props.marks) for (const k of keyMarks(m)) drawn.add(k);
   return (
-    <ul className="tlkey" aria-label="Key">
-      {KEY.map(([state, word]) => (
-        <li key={word}>
-          <span className="tlkeydia" aria-hidden="true">
-            <TimelineDiamond state={state} percent={50} />
-          </span>
+    <ul className="tlkey" aria-hidden="true">
+      {KEY.filter(([k]) => drawn.has(k)).map(([k, word]) => (
+        <li key={k}>
+          <span className="tlkeydia">{k === 'today' ? <i className="tlkeytoday" /> : <TimelineDiamond state={KEY_STATE[k]} percent={50} />}</span>
           {word}
         </li>
       ))}

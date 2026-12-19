@@ -157,7 +157,7 @@ test('never planned, plans this stretch from today, its end changed, then the ne
   page.on('pageerror', (error) => errors.push(error.message));
   await openPlan(page, records);
 
-  await expect(page.getByRole('region', { name: 'This stretch', exact: true }).getByRole('heading', { name: 'Nov 2 to Dec 31' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'This stretch', exact: true })).toContainText('Nov 2 to Dec 31');
   await page.getByRole('button', { name: 'Plan your first stretch' }).click();
   await expect(page.getByRole('heading', { name: /Are these still your goals\?$/ })).toBeVisible();
   await expect(page.getByText('Your first stretch: Nov 2 to Dec 31')).toBeVisible();
@@ -176,7 +176,7 @@ test('never planned, plans this stretch from today, its end changed, then the ne
   await finish(page, phone).click();
   await expect(page.getByText('Your plan for Nov 2 to Jan 31 is set.')).toBeVisible();
   const stretch = page.getByRole('region', { name: 'This stretch', exact: true });
-  await expect(stretch.getByRole('heading', { name: 'Nov 2 to Jan 31' })).toBeVisible();
+  await expect(stretch).toContainText('Nov 2 to Jan 31');
   await expect(stretch).toContainText('Next planning Sun Jan 24');
   await expect(page.getByRole('region', { name: 'Projects in this stretch' })).toContainText('First loaf');
   expect(errors).toEqual([]);
@@ -189,15 +189,16 @@ test('types a date for a milestone, changes cadence in place, and resumes planni
   await openPlan(page);
 
   await fromMenu(page, 'Change planning cadence');
-  const editor = page.getByRole('group', { name: 'Change planning cadence' });
-  await editor.getByRole('combobox', { name: 'How often' }).selectOption('every');
+  const editor = page.getByRole('dialog', { name: 'Planning cadence' });
+  await editor.getByRole('radio', { name: 'Every few weeks or months' }).click();
   await editor.getByRole('slider', { name: 'Every' }).fill('6');
-  await editor.getByRole('combobox', { name: 'In' }).selectOption('weeks');
-  if (phone) await expectTapTarget(editor.getByRole('combobox', { name: 'In' }));
+  await editor.getByRole('radio', { name: 'Weeks', exact: true }).click();
+  if (phone) await expectTapTarget(editor.getByRole('radio', { name: 'Weeks', exact: true }));
   await expect(editor).toContainText('Next stretch: Jan 1 to Feb 11');
   await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('region', { name: 'This stretch', exact: true })).toContainText('This stretch · Every 6 weeks');
-  await expect(page.getByText('Your new cadence starts Jan 1.')).toBeVisible();
+  await expect(editor).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'This stretch', exact: true })).toContainText(' · Every 6 weeks');
+  await expect(page.getByText('Set the planning cadence from Jan 1.')).toBeVisible();
 
   await planEarly(page);
   const steps = page.getByRole('navigation', { name: 'Planning steps' });

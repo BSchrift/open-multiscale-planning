@@ -15,6 +15,7 @@ import type { Layout } from '../app/registry';
 import { EST_STEPS, estIndex, EstimateSlider } from './EstimateSlider';
 import { appleTitle, Menu, nativeMenu } from './Menu';
 import { MilestoneDiamond } from './MilestoneDiamond';
+import { TimelineKey } from './ds';
 import { Pill } from './Pill';
 import { Popover } from './Popover';
 import { cellId, optionId, SearchList } from './SearchList';
@@ -977,5 +978,20 @@ describe('TaskRow', () => {
     await inApp(<CheckCircle checked={false} label="Done" onChange={onChange} />);
     await userEvent.click(screen.getByRole('checkbox', { name: 'Done' }));
     expect(onChange).toHaveBeenCalledWith(true, screen.getByRole('checkbox', { name: 'Done' }));
+  });
+});
+
+describe('TimelineKey', () => {
+  it('names only the marks drawn, in one order and one set of words', () => {
+    const { container } = render(<TimelineKey marks={[{ on: true, done: true }, { on: true, late: true }, { met: true }, { on: true }]} today />);
+    expect([...container.querySelectorAll('.tlkey > li')].map((s) => s.textContent)).toEqual(['In this plan', 'Done', 'Overdue', 'Project end', 'Today']);
+    // Project end is ringed, from the one diamond set, on every layout.
+    expect(container.querySelector('.tlkey .gdia.done')).not.toBeNull();
+    expect(container.querySelector('.tlkey')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('counts an overdue Project end as both, and leaves out the today line when none is drawn', () => {
+    const { container } = render(<TimelineKey marks={[{ done: true, on: true, late: true }, {}]} />);
+    expect([...container.querySelectorAll('.tlkey > li')].map((s) => s.textContent)).toEqual(['Not in this plan', 'Overdue', 'Project end']);
   });
 });

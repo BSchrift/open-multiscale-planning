@@ -1,4 +1,4 @@
-// A milestone always shows as one: a diamond, solid when in the plan and hollow when not.
+// A milestone always shows as one: a diamond, solid when in the plan and hollow when not. The ds TimelineKey names them.
 
 export interface DiamondState {
   /** Solid: in the plan. */

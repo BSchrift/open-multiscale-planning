@@ -1,7 +1,7 @@
-// How often to plan. On the Plan page it's a draft until saved, since with a plan in place it also asks when the
-// change starts. In the flow's first step each change is saved at once.
+// How often to plan. On the Plan page and in Settings it's a draft in a sheet until saved, since with a plan in place it
+// also asks when the change starts. In the flow's first step each change is saved at once.
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { addDays, formatDate, isDay } from '../../../core/dates';
 import { cadenceLabel, changeCadence, stretchFrom } from '../../../core/plan';
 import type { Stretch } from '../../../core/plan';
@@ -10,7 +10,8 @@ import { SETTINGS_ID, updateSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { useMutation } from '../../app/store';
 import { useToast } from '../../components/Toast';
-import { Button } from '../../components/ds/Button';
+import { ActionBar, Button, ChoiceField, Icon, Sheet, SheetHead, Switch } from '../../components/ds';
+import { dayDate } from './model';
 
 const maxEvery = (unit: CadenceUnit) => (unit === 'weeks' ? 26 : 12);
 
@@ -20,80 +21,88 @@ export interface CadenceDraft {
   anchor: LocalDate;
 }
 
+/**
+ * A date chosen with the platform's own picker: a field-styled button in the app's short day ('Tue Nov 3') with the
+ * calendar icon, named by its label then the date ('Starting Tue Nov 3'), over a date input it opens.
+ */
+function DateButton(props: { label: string; value: LocalDate; onChange(next: LocalDate): void }) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const pick = () => {
+    const el = input.current;
+    if (!el) return;
+    // showPicker needs the tap that opened it; where it's missing, the input takes the focus and opens itself.
+    if (typeof el.showPicker === 'function') el.showPicker();
+    else el.focus();
+  };
+  return (
+    <div className="textfield cadfield">
+      <span className="fieldlabel" id={`${id}-label`} aria-hidden="true">
+        {props.label}
+      </span>
+      <span className="datebtn">
+        <button type="button" className="field fieldbtn" aria-labelledby={`${id}-label ${id}-value`} onClick={pick}>
+          <Icon name="calendar" size={16} />
+          <span id={`${id}-value`} className="grow">
+            {dayDate(props.value)}
+          </span>
+        </button>
+        <input ref={input} type="date" tabIndex={-1} aria-hidden="true" value={props.value} onChange={(event) => isDay(event.target.value) && props.onChange(event.target.value)} />
+      </span>
+    </div>
+  );
+}
+
 /** Calendar quarters, or every so many weeks or months, from a date when asked. */
 export function CadenceFields(props: { value: CadenceDraft; showAnchor: boolean; onChange(next: CadenceDraft): void }) {
   const { value, onChange } = props;
-  const ids = { mode: useId(), every: useId(), unit: useId(), anchor: useId() };
+  const ids = { every: useId() };
   const word = cadenceLabel(value);
+  const every = value.unit !== 'quarters';
   return (
     <div className="stack8 cadfields">
-      <div className="cadfield">
-        <label className="small quiet" htmlFor={ids.mode}>
-          How often
-        </label>
-        <select
-          id={ids.mode}
-          className="field"
-          value={value.unit === 'quarters' ? 'quarters' : 'every'}
-          onChange={(event) => onChange({ ...value, unit: event.target.value === 'quarters' ? 'quarters' : 'months' })}
-        >
-          <option value="quarters">Calendar quarters</option>
-          <option value="every">Every few weeks or months</option>
-        </select>
-      </div>
-      {value.unit !== 'quarters' && (
-        <>
-          <div className="cadfield">
-            <div className="between">
-              <label className="small quiet" htmlFor={ids.every}>
-                Every
-              </label>
-              <span className="strong small">{word}</span>
-            </div>
-            <input
-              id={ids.every}
-              className="wideslider"
-              type="range"
-              min={1}
-              max={maxEvery(value.unit)}
-              value={value.every}
-              aria-valuetext={word}
-              onChange={(event) => onChange({ ...value, every: Math.max(1, Number(event.target.value) || 1) })}
+      {/* Its second option reads as a sentence, so ChoiceField stacks the two. */}
+      <ChoiceField
+        label="How often"
+        showLabel
+        options={[
+          ['quarters', 'Calendar quarters'],
+          ['every', 'Every few weeks or months'],
+        ]}
+        value={every ? 'every' : 'quarters'}
+        onChange={(mode) => onChange({ ...value, unit: mode === 'quarters' ? 'quarters' : 'months' })}
+      />
+      {every && (
+        <div className="cadfield">
+          {/* One row: Every 6 [Weeks | Months], then the slider for the number. */}
+          <div className="cadevery">
+            <label className="strong" htmlFor={ids.every}>
+              {`Every ${value.every}`}
+            </label>
+            <ChoiceField
+              label="Weeks or months"
+              options={[
+                ['weeks', 'Weeks'],
+                ['months', 'Months'],
+              ]}
+              value={value.unit as 'weeks' | 'months'}
+              onChange={(unit) => onChange({ ...value, unit, every: Math.min(value.every, maxEvery(unit)) })}
             />
           </div>
-          <div className="cadfield">
-            <label className="small quiet" htmlFor={ids.unit}>
-              In
-            </label>
-            <select
-              id={ids.unit}
-              className="field"
-              value={value.unit}
-              onChange={(event) => {
-                const unit = event.target.value as CadenceUnit;
-                onChange({ ...value, unit, every: Math.min(value.every, maxEvery(unit)) });
-              }}
-            >
-              <option value="weeks">Weeks</option>
-              <option value="months">Months</option>
-            </select>
-          </div>
-        </>
-      )}
-      {props.showAnchor && (
-        <div className="cadfield">
-          <label className="small quiet" htmlFor={ids.anchor}>
-            Starting
-          </label>
           <input
-            id={ids.anchor}
-            className="field datefield"
-            type="date"
-            value={value.anchor}
-            onChange={(event) => isDay(event.target.value) && onChange({ ...value, anchor: event.target.value })}
+            id={ids.every}
+            className="wideslider"
+            type="range"
+            min={1}
+            max={maxEvery(value.unit)}
+            value={value.every}
+            aria-label="Every"
+            aria-valuetext={word}
+            onChange={(event) => onChange({ ...value, every: Math.max(1, Number(event.target.value) || 1) })}
           />
         </div>
       )}
+      {props.showAnchor && <DateButton label="Starting" value={value.anchor} onChange={(anchor) => onChange({ ...value, anchor })} />}
     </div>
   );
 }
@@ -103,11 +112,13 @@ export function draftOf(cadence: PlanCadence | null, on: LocalDate): CadenceDraf
   return { every: cadence?.every ?? 1, unit: cadence?.unit ?? 'quarters', anchor: cadence?.anchor ?? addDays(on, 1) };
 }
 
-/** The Plan page's in-place editor. Saving with "end this plan now" goes straight into planning. */
+/**
+ * The planning cadence, in a sheet opened from Plan's More and from Settings, which comes back where it opened. Saving
+ * with "end this plan now" goes straight into planning.
+ */
 export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; on: LocalDate; onClose(): void; onRestart(): void }) {
   const { settings, cur, on } = props;
   const toast = useToast();
-  const name = useId();
   const [scheduled, setScheduled] = useState(!!settings.plan_cadence);
   const [draft, setDraft] = useState(() => draftOf(settings.plan_cadence, on));
   const [when, setWhen] = useState<'end' | 'now'>('end');
@@ -131,45 +142,44 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
       apply: (w: Writer) => updateSettings(w, was).then(() => null),
     };
     if (scheduled && cur && now) props.onRestart();
-    toast.show(scheduled ? `Your new cadence starts ${formatDate(from)}.` : 'Planning is no longer on a schedule.', { step });
+    toast.show(scheduled ? `Set the planning cadence from ${formatDate(from)}.` : 'Turned off the planning cadence.', { step });
   };
 
   return (
-    <div className="stack8" role="group" aria-label="Change planning cadence">
-      <label className="taskrow small">
-        <input type="checkbox" checked={scheduled} onChange={() => setScheduled(!scheduled)} />
-        <span>Remind me to plan on a schedule</span>
-      </label>
-      {!scheduled && <p className="small quiet">{cur ? `No stretches or reminders after ${formatDate(cur.end)}.` : 'No stretches or reminders.'}</p>}
-      {scheduled && (
-        <>
-          <CadenceFields value={draft} showAnchor={!cur} onChange={setDraft} />
-          {cur && (
-            <fieldset className="stack8 plainset">
-              <legend className="small">When should it start?</legend>
-              <label className="taskrow small">
-                <input type="radio" name={name} checked={!now} onChange={() => setWhen('end')} />
-                <span>When this plan ends, {formatDate(cur.end)}</span>
-              </label>
-              <label className="taskrow small">
-                <input type="radio" name={name} checked={now} onChange={() => setWhen('now')} />
-                <span>End this plan now and start again</span>
-              </label>
-            </fieldset>
-          )}
-          <p className="small">
-            {now ? 'New stretch' : 'Next stretch'}: {formatDate(first.start)} to {formatDate(first.end)}
-          </p>
-        </>
-      )}
-      <div className="row">
-        <Button variant="primary" type="button" onClick={submit}>
-          {scheduled && now ? 'End this plan and start again' : 'Save'}
-        </Button>
-        <Button type="button" onClick={props.onClose}>
-          Cancel
-        </Button>
+    <Sheet label="Planning cadence" onClose={props.onClose}>
+      <SheetHead title="Planning cadence" onClose={props.onClose} />
+      <div className="stack8 cadsheet">
+        <Switch checked={scheduled} onChange={setScheduled} label="Planning cadence" />
+        {!scheduled && <p className="small quiet">{cur ? `No planning cadence after ${formatDate(cur.end)}.` : 'No planning cadence.'}</p>}
+        {scheduled && (
+          <>
+            <CadenceFields value={draft} showAnchor={!cur} onChange={setDraft} />
+            {cur && (
+              <ChoiceField<'end' | 'now'>
+                label="When should it start?"
+                showLabel
+                options={[
+                  ['end', `When this plan ends, ${formatDate(cur.end)}`],
+                  ['now', 'End this plan now and start again'],
+                ]}
+                value={when}
+                onChange={setWhen}
+              />
+            )}
+            <p className="small">
+              {now ? 'New stretch' : 'Next stretch'}: {formatDate(first.start)} to {formatDate(first.end)}
+            </p>
+          </>
+        )}
       </div>
-    </div>
+      {/* SheetHead's Close is the way out, so the bar holds only the one commit. */}
+      <ActionBar
+        primary={
+          <Button variant="primary" type="button" onClick={submit}>
+            {scheduled && now ? 'End this plan and start again' : 'Save'}
+          </Button>
+        }
+      />
+    </Sheet>
   );
 }

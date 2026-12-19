@@ -350,6 +350,31 @@ describe('navigation', () => {
     expect(t.nav().stacks.goals).toHaveLength(1);
   });
 
+  it("mirrors sub-pages into the browser's history: its back steps back one level, and the app's own Back takes the entry with it", async () => {
+    const t = await renderScreen('today');
+    // The window's history is shared by every test in the file: let earlier tests' steps land first.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    const before = history.state;
+    // The app's own listener was added first, so it has run by the time this one does.
+    const popped = () => new Promise<void>((resolve) => addEventListener('popstate', () => resolve(), { once: true }));
+    act(() => t.nav().go('goals', { project: 'p1' }));
+    expect(history.state).toMatchObject({ navDepth: 1 });
+    act(() => t.nav().go('goals', { project: 'p2' }));
+    expect(history.state).toMatchObject({ navDepth: 2 });
+    await act(async () => {
+      const done = popped();
+      history.back();
+      await done;
+    });
+    expect(t.nav().route).toMatchObject({ area: 'goals', params: { project: 'p1' } });
+    // The app's Back takes its entry too, so the browser's back doesn't then step through a page already left.
+    const done = popped();
+    act(() => t.nav().back());
+    await act(() => done);
+    expect(t.nav().tab).toBe('today');
+    expect(history.state).toEqual(before);
+  });
+
   it('a phone sub-area lights More, while on desktop it is its own tab', () => {
     expect(tabForArea('settings', 'phone')).toBe('more');
     expect(tabForArea('settings', 'desktop')).toBe('settings');

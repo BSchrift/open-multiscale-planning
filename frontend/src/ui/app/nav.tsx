@@ -8,7 +8,7 @@
 //
 // Each tab keeps its page and scroll: panes stay mounted but hidden. Tapping the tab you're on goes to its root.
 
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { areaOn, DESKTOP_TABS, PHONE_TABS, tabForArea, tabLabel } from './registry';
 import type { AreaId, Layout, RouteParams, TabId } from './registry';
@@ -141,6 +141,36 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
       return { ...s, stacks, tab: top.returnTab ?? s.tab };
     });
   }, []);
+
+  // The tab's sub-pages are mirrored into the browser's history, one entry a level, so its back (a mouse's back button,
+  // a swipe, Alt+Left) steps back one level as Back does. Back in the app, or a tab whose stack is shallower, takes the
+  // entries with it, so the browser's back never steps through a page already left. Forward isn't kept: a page gone back
+  // from is gone, as it is with Back.
+  const depth = stackOf(state, state.tab).length - 1;
+  const mirrored = useRef(0);
+  const leaving = useRef(0);
+  useEffect(() => {
+    for (; mirrored.current < depth; mirrored.current++) history.pushState({ ...(history.state ?? {}), navDepth: mirrored.current + 1 }, '');
+    if (mirrored.current > depth) {
+      leaving.current++;
+      history.go(depth - mirrored.current);
+      mirrored.current = depth;
+    }
+  }, [depth]);
+  useEffect(() => {
+    const onPop = (event: PopStateEvent) => {
+      if (leaving.current) return void leaving.current--;
+      const at = typeof event.state?.navDepth === 'number' ? event.state.navDepth : 0;
+      if (at > mirrored.current) {
+        leaving.current++;
+        history.go(mirrored.current - at);
+        return;
+      }
+      for (; mirrored.current > at; mirrored.current--) back();
+    };
+    addEventListener('popstate', onPop);
+    return () => removeEventListener('popstate', onPop);
+  }, [back]);
 
   const value = useMemo<Nav>(() => {
     const stack = stackOf(state, state.tab);

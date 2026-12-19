@@ -27,7 +27,7 @@ test("Mark done moves the open tasks to the goal's backlog only when its box is 
   await page.getByRole('button', { name: 'Project settings' }).click();
   const dialog = page.getByRole('dialog', { name: 'Project settings' });
   await dialog.getByRole('button', { name: 'Mark done' }).click();
-  const ask = dialog.getByRole('alert');
+  const ask = dialog.getByRole('alert', { name: /\?$/ });
   await expect(ask).toContainText('2 tasks are still open, 1h 30m.');
   const box = ask.getByRole('checkbox', { name: 'Move them to Learn to bake bread, No project' });
   await expect(box).not.toBeChecked();

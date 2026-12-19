@@ -16,6 +16,7 @@ import { useLeave } from './useLeave';
 import { Button } from '../ds/Button';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
+import { EditorBar } from './EditorBar';
 
 // The one error about Ends. Leaving a form with a name typed says something else, which is not about a field.
 const ENDS_BEFORE = 'Pick an end date on or after the start.';
@@ -135,19 +136,19 @@ export function ProjectAdd(props: {
             <input className="field datefield" {...tie.field(error === ENDS_BEFORE)} type="date" value={end} onChange={change(setEnd)} />
           </label>
         </div>
-        {error && (
-          <div className="fielderr" {...tie.message} role="alert">
-            {error}
-          </div>
-        )}
-        <div className="row">
-          <Button ref={saveRef} variant="primary" size="compact" className="grow" type="submit">
-            {from ? 'Make project' : 'Add project'}
-          </Button>
-          <Button size="compact" type="button" onClick={props.onClose}>
-            Cancel
-          </Button>
-        </div>
+        <EditorBar
+          message={error ? <span className="fielderr" {...tie.message}>{error}</span> : undefined}
+          secondary={
+            <Button type="button" onClick={props.onClose}>
+              Cancel
+            </Button>
+          }
+          primary={
+            <Button ref={saveRef} variant="primary" type="submit">
+              {from ? 'Make project' : 'Add project'}
+            </Button>
+          }
+        />
       </form>
     </SheetOnPhone>
   );

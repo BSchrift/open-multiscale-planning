@@ -26,6 +26,7 @@ import { FindTitle } from '../../screens/capture/TaskSearch';
 import type { FoundChip } from '../../screens/capture/TaskSearch';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
+import { EditorBar } from './EditorBar';
 
 /** A goal's backlog to add to, in place of a project. */
 export interface BacklogOf {
@@ -151,25 +152,25 @@ export function TaskEditor(props: {
       )}
       <NotesField key={added} value={notes} onChange={setNotes} />
       {props.week && <WeekPills className="stacked" names={props.week} value={week} onChange={setWeek} />}
-      {error && (
-        <div className="fielderr" {...tie.message} role="alert">
-          {error}
-        </div>
-      )}
       {/* A caller that writes the task says so itself, in a toast with Undo, so it's said once. */}
       {!props.write && !backlog && (
         <div className="small quiet" role="status">
           {last && `Added ${last}.`}
         </div>
       )}
-      <div className="row">
-        <Button ref={saveRef} variant="primary" size="compact" className="grow" type="submit">
-          Add
-        </Button>
-        <Button size="compact" type="button" onClick={onClose}>
-          {props.write ? 'Close' : last && !title.trim() ? 'Close' : 'Cancel'}
-        </Button>
-      </div>
+      <EditorBar
+        message={error ? <span className="fielderr" {...tie.message}>{error}</span> : undefined}
+        secondary={
+          <Button type="button" onClick={onClose}>
+            {props.write ? 'Close' : last && !title.trim() ? 'Close' : 'Cancel'}
+          </Button>
+        }
+        primary={
+          <Button ref={saveRef} variant="primary" type="submit">
+            Add
+          </Button>
+        }
+      />
     </form>
   );
   return props.inPlace ? (

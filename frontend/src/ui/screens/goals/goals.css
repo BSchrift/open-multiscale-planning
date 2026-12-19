@@ -213,17 +213,108 @@
   align-self: center;
 }
 
-/* An open project sits in its goal card's inset panel, so its timeline lies flat there, on white tracks. */
-[data-layout='desktop'] .detail .card {
+/* Desktop: an open project sits under its row, indented past the kind mark and behind a hairline, with no panel. Inside
+   the goal's card its milestone groups and timeline are hairline sections, never cards in a card. */
+[data-layout='desktop'] .inproject {
+  margin: 0 0 var(--space-3) calc(var(--edge) + var(--space-3));
+  padding-top: var(--space-3);
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+[data-layout='desktop'] .inproject .card,
+[data-layout='desktop'] .inproject .panel {
   gap: var(--space-2);
-  padding: 0;
+  padding: var(--space-3) 0 0;
   border: 0;
+  border-top: var(--border-hairline) solid var(--hairline);
+  border-radius: 0;
   background: none;
   box-shadow: none;
 }
 
-[data-layout='desktop'] .detail .gtrack:not(.ghead) {
-  background: var(--card);
+/* Goals' rows are ListRows whose title button covers the whole row, so the row is one target. */
+[data-layout] .taprow {
+  position: relative;
+  padding-inline: 0;
+}
+
+[data-layout] .goalspage .goalrow {
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+[data-layout] .goalspage .nested > .goalrow:first-child,
+[data-layout] .goalspage .nested > :first-child > .goalrow {
+  border-top: 0;
+}
+
+[data-layout] .lrowbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+[data-layout] .lrowbtn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+[data-layout] .lrowbtn:focus-visible {
+  outline: none;
+}
+
+[data-layout] .taprow:has(.lrowbtn:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+[data-layout='desktop'] .taprow:has(.lrowbtn:hover) {
+  background: var(--wash);
+}
+
+/* No project isn't a project: its leading column stays, empty, so its title lines up with the rows above. */
+[data-layout] .kindmark.none {
+  border-inline-start-color: transparent;
+}
+
+/* A goal's head: a FoldHeader in the goal title's size and ink, with what needs a look under it. */
+[data-layout] .goalfold {
+  color: var(--ink);
+  font-size: var(--fs-body);
+  text-align: start;
+}
+
+[data-layout='phone'] .goalfold {
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}
+
+[data-layout] .goalheadtext {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+/* Archived: goals, then projects, each kind under its own head. */
+[data-layout] .archcard {
+  padding: 0;
+}
+
+[data-layout] .archcard > section + section {
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+[data-layout] .archhead {
+  margin: 0;
+  padding: var(--space-3) var(--space-4) 0;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  font-weight: var(--fw-strong);
 }
 
 /* Phone: Project settings is a card of its own, like a row of More. */
@@ -233,59 +324,8 @@
   background: var(--card);
 }
 
-[data-layout] .archrow {
-  min-height: var(--tap);
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
-}
-
 [data-layout] .archrow + .archrow {
-  border-top: 1px solid var(--hairline);
-}
-
-/* Practices with no goal and Archived: small labels on the ground above their cards. */
-[data-layout] .seclabel {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap);
-  padding: 0 var(--space-1);
-  border: 0;
-  background: transparent;
-  color: var(--ink-2);
-  font-size: var(--fs-label);
-  font-weight: var(--fw-strong);
-  text-align: left;
-}
-
-[data-layout='phone'] .seclabel {
-  padding: 0;
-}
-
-[data-layout='desktop'] .seclabel {
-  min-height: 36px;
-  font-size: var(--fs-meta);
-}
-
-/* Side by side as flex items, not inline, so a screen reader still hears a space between the two. */
-[data-layout='desktop'] .seclabel .grow {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
-[data-layout='desktop'] .seclabel .lineblock {
-  font-weight: var(--fw-regular);
-}
-
-/* Archived's caret is drawn, so the button's name stays its text. */
-[data-layout] .archived .seclabel::before {
-  content: '';
-  border-left: 4px solid;
-  border-block: 3px solid transparent;
-}
-
-[data-layout] .archived .seclabel[aria-expanded='true']::before {
-  transform: rotate(90deg);
+  border-top: var(--border-hairline) solid var(--hairline);
 }
 
 [data-layout='phone'] .nogoal,
@@ -310,10 +350,6 @@
   padding-right: var(--space-2);
 }
 
-[data-layout='phone'] .goalbtn .strong {
-  font-size: var(--fs-heading);
-}
-
 [data-layout='phone'] .goalname {
   padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
 }
@@ -322,25 +358,23 @@
   margin-right: var(--space-2);
 }
 
-[data-layout='phone'] .goalspage .projbtn {
-  align-items: center;
+/* Phone: the goal's title, its rows' kind marks and its add buttons start in one column, the card's inset. */
+[data-layout='phone'] .goalheadtext {
   min-height: 60px;
-  padding: var(--space-3) var(--space-4) var(--space-3) calc(var(--space-8) + var(--space-1));
-  border-top: 1px solid var(--hairline);
+  padding: var(--space-3) var(--space-4);
+}
+
+[data-layout='phone'] .goalspage .taprow {
+  min-height: 60px;
+  padding-inline: var(--space-4);
 }
 
 [data-layout='phone'] .goalspage .nested > .row {
-  padding: 0 var(--space-4) var(--space-1) calc(var(--space-8) + var(--space-1));
+  padding: 0 var(--space-4) var(--space-1);
   border-top: 1px solid var(--hairline);
 }
 
-[data-layout='phone'] .nogoal .projbtn,
-[data-layout='phone'] .nogoal .nested > .row {
-  padding-left: var(--space-4);
-}
-
-[data-layout='phone'] .nogoal .nested > :first-child,
-[data-layout='phone'] .nogoal .nested > :first-child > .projbtn {
+[data-layout='phone'] .nogoal .nested > :first-child {
   border-top: 0;
 }
 
@@ -353,7 +387,7 @@
 }
 
 [data-layout='desktop'] .goalspage .nested > .row {
-  padding: var(--space-1) 0 0 calc(var(--space-8) + var(--space-3));
+  padding: var(--space-1) 0 0;
 }
 
 [data-layout='desktop'] .goalspage .nested > .row:first-child {
@@ -364,13 +398,6 @@
   padding-top: var(--space-2);
 }
 
-[data-layout='desktop'] .goalspage .nested > .inlineform {
-  margin-left: calc(var(--space-8) + var(--space-3));
-}
-
-[data-layout='desktop'] .nogoal .prowhead {
-  padding-left: 0;
-}
 
 [data-layout] .penbtn {
   display: inline-flex;
@@ -393,7 +420,7 @@
   flex: 1 1 220px;
 }
 
-[data-layout='desktop'] .goalspage .detail .projectbody {
+[data-layout='desktop'] .goalspage .inproject .projectbody {
   gap: var(--space-3);
 }
 
@@ -435,11 +462,6 @@
   margin-top: var(--space-2);
   border: 2px solid var(--project);
   border-radius: var(--radius-circle);
-}
-
-[data-layout='phone'] .backlogbtn .kring {
-  align-self: center;
-  margin-top: 0;
 }
 
 /* Select's bar wraps at large text sizes rather than pushing Cancel off the screen, each control kept on one line. */
@@ -495,4 +517,9 @@
   margin: 0;
   font: inherit;
   color: inherit;
+}
+
+/* A project's meter keeps to a readable width beside its words. */
+[data-layout] .projmeter {
+  max-width: 420px;
 }

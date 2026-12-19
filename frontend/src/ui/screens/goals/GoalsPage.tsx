@@ -28,6 +28,8 @@ import { ProjectBody } from './ProjectView';
 import { useStretchPlanning } from '../../components/planning/useStretchPlanning';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { FoldHeader, ListRow } from '../../components/ds/Layout';
+import { KindMark } from '../../components/ds/Kinds';
 import { GoalNotes } from '../notes/NoteList';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
@@ -165,7 +167,8 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
   const land = useFocusLanding();
   const heads = useRef(new Map<string, HTMLElement>());
   const headRef = (key: string) => (el: HTMLElement | null) => void (el ? heads.current.set(key, el) : heads.current.delete(key));
-  const archivedRef = useRef<HTMLButtonElement>(null);
+  const archivedRef = useRef<HTMLDivElement>(null);
+  const archId = useId();
 
   // Each comes back with its reverse, for the undo history: the values it replaced, or the new goal deleted.
   const setGoal = useMutation(async (w, id: string, fields: Fields<'objective'>) =>
@@ -230,74 +233,71 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     }
   };
 
+  // Every row on Goals is one ListRow: its kind's mark in the leading column, the title as the button that opens it, one
+  // meta line, and a chevron in the trailing column. The button's hit area covers the whole row.
   const practiceRow = (p: Practice) => {
     const week = data.practiceWeek[p.id];
     const time = week ? `${formatMinutes(week.spent_min)} of ${formatMinutes(week.target_min)} this week` : '';
-    const paused = p.state === 'paused' && <Pill tone="grey">Paused</Pill>;
-    if (phone) {
-      return (
-        <div key={p.id}>
-          <button ref={headRef(`practice:${p.id}`)} className="projbtn" type="button" aria-haspopup="dialog" onClick={() => setPracticeOpen(p.id)}>
-            <span className="grow">
-              <span className="lineblock">
-                {p.title} {paused}
-              </span>
-              <span className="small quiet lineblock">{time}</span>
-            </span>
-            <Icon name="chevron-right" className="chev" />
-          </button>
-        </div>
-      );
-    }
     return (
-      <div key={p.id} className="prow">
-        <div className="prowhead">
-          <button ref={headRef(`practice:${p.id}`)} className="pmain" type="button" aria-haspopup="dialog" onClick={() => setPracticeOpen(p.id)}>
-            <span className="grow">
-              <span className="strong">{p.title}</span> {paused}
-              <span className="small quiet lineblock">Practice{p.state === 'active' && time ? `, ${time}` : ''}</span>
-            </span>
-          </button>
-        </div>
-      </div>
+      <ListRow
+        key={p.id}
+        className="goalrow taprow"
+        leading={<KindMark kind="practice" />}
+        title={
+          <>
+            <button ref={headRef(`practice:${p.id}`)} className="lrowbtn" type="button" aria-haspopup="dialog" onClick={() => setPracticeOpen(p.id)}>
+              {p.title}
+            </button>
+            {p.state === 'paused' && (
+              <>
+                {' '}
+                <Pill tone="grey">Paused</Pill>
+              </>
+            )}
+          </>
+        }
+        meta={`Practice${p.state === 'active' && time ? `, ${time}` : ''}`}
+        trailing={phone ? <Icon name="chevron-right" size={16} /> : undefined}
+      />
     );
   };
 
   const projectRow = (plan: ProjectPlan) => {
     const st = status(plan, ctx);
     const { project } = plan;
-    if (phone) {
-      return (
-        <button key={project.id} className="projbtn" type="button" onClick={() => nav.go('goals', { project: project.id })}>
-          <span className="grow">
-            <span className="lineblock">{project.title}</span>
-            <span className="pillrow">
-              <Pill tone={st.tone}>{st.pill}</Pill>
-              <span className="small quiet">{shortWord(st)}</span>
-            </span>
-          </span>
-          <Icon name="chevron-right" className="chev" />
-        </button>
-      );
-    }
     const key = `project:${project.id}`;
-    const count = plan.milestones.filter((m) => !m.dropped_at).length;
+    const meta = (
+      <span className="pillrow">
+        <Pill tone={st.tone}>{st.pill}</Pill>
+        {shortWord(st) && <span>{shortWord(st)}</span>}
+      </span>
+    );
+    const row = (
+      <ListRow
+        className="goalrow taprow"
+        leading={<KindMark kind="project" />}
+        title={
+          phone ? (
+            <button ref={headRef(key)} className="lrowbtn" type="button" onClick={() => nav.go('goals', { project: project.id })}>
+              {project.title}
+            </button>
+          ) : (
+            <button ref={headRef(key)} className="lrowbtn" type="button" aria-expanded={!!open[key]} onClick={() => toggle(key)}>
+              {project.title}
+            </button>
+          )
+        }
+        meta={meta}
+        trailing={<Icon name={phone ? 'chevron-right' : open[key] ? 'chevron-up' : 'chevron-down'} size={16} />}
+      />
+    );
+    if (phone) return <div key={project.id}>{row}</div>;
     return (
-      <div key={project.id} className="prow" data-project={project.id}>
-        <div className="prowhead">
-          <button ref={headRef(key)} className="pmain" type="button" aria-expanded={!!open[key]} onClick={() => toggle(key)}>
-            <span className="qcaret" aria-hidden="true">
-              <Icon name={open[key] ? 'chevron-down' : 'chevron-right'} size={16} />
-            </span>
-            <span className="row grow">
-              <span className="strong">{project.title}</span>
-              <Pill tone={st.tone}>{st.pill}</Pill>
-              <span className="small quiet">{count ? plural(count, 'milestone') : 'No milestones'}</span>
-            </span>
-          </button>
-        </div>
+      <div key={project.id} data-project={project.id}>
+        {row}
+        {/* Open, it sits under its row behind a hairline: no panel, and no card inside the goal's card. */}
         {open[key] && (
-          <div className="detail">
+          <div className="inproject">
             <ProjectBody
               plan={plan}
               ctx={ctx}
@@ -347,34 +347,32 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     const plan = data.backlogs.find((b) => b.project.id === backlogId(goal.id));
     const summary = backlogSummary(plan);
     const key = `backlog:${goal.id}`;
-    if (phone) {
-      return (
-        <button ref={headRef(key)} className="projbtn backlogbtn" type="button" aria-label={`No project, ${summary}`} onClick={() => nav.go('goals', { backlog: goal.id })}>
-          <span className="kring" aria-hidden="true" />
-          <span className="grow">
-            <span className="lineblock">No project</span>
-            <span className="small quiet lineblock">{summary}</span>
-          </span>
-          <Icon name="chevron-right" className="chev" />
-        </button>
-      );
-    }
-    return (
-      <div className="prow backlogrow">
-        <div className="prowhead">
-          <button ref={headRef(key)} className="pmain" type="button" aria-expanded={!!open[key]} aria-label={`No project, ${summary}`} onClick={() => toggle(key)}>
-            <span className="qcaret" aria-hidden="true">
-              <Icon name={open[key] ? 'chevron-down' : 'chevron-right'} size={16} />
-            </span>
-            <span className="kring" aria-hidden="true" />
-            <span className="row grow">
-              <span className="strong">No project</span>
-              <span className="small quiet">{summary}</span>
-            </span>
+    // Not a project, so its leading column is empty.
+    const row = (
+      <ListRow
+        className="goalrow taprow backlogrow"
+        leading={<span className="kindmark none" aria-hidden="true" />}
+        title={
+          <button
+            ref={headRef(key)}
+            className="lrowbtn"
+            type="button"
+            aria-label={`No project, ${summary}`}
+            {...(phone ? { onClick: () => nav.go('goals', { backlog: goal.id }) } : { 'aria-expanded': !!open[key], onClick: () => toggle(key) })}
+          >
+            No project
           </button>
-        </div>
+        }
+        meta={summary}
+        trailing={<Icon name={phone ? 'chevron-right' : open[key] ? 'chevron-up' : 'chevron-down'} size={16} />}
+      />
+    );
+    if (phone) return row;
+    return (
+      <div>
+        {row}
         {open[key] && (
-          <div className="detail">
+          <div className="inproject">
             <BacklogBody goal={goal} plan={plan} touches={data.touches} colourOf={(tag) => colourOf(tag, data.settings)} />
           </div>
         )}
@@ -425,24 +423,24 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
             />
           ) : (
             <>
-              <button ref={headRef(goal.id)} className={phone ? 'goalbtn' : 'pmain'} type="button" aria-expanded={isOpen} onClick={() => toggle(goal.id)}>
-                <span className={phone ? 'quiet' : 'qcaret'} aria-hidden="true">
-                  <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={16} />
-                </span>
-                <span className="grow">
-                  <span className="strong">{goal.title}</span>
-                  {worst && !isOpen && (
-                    <span className="pillrow">
-                      <Pill tone={worst.st.tone}>{worst.st.pill}</Pill>
-                      <span className="small">
-                        {worst.plan.project.title}
-                        {flagged.length > 1 ? `, +${flagged.length - 1} more` : ''}
-                      </span>
+              {/* The goal's head is a FoldHeader: its title, then the chevron straight after. What needs a look goes under it. */}
+              <div className="grow goalheadtext" ref={(el) => headRef(goal.id)(el?.querySelector('button') ?? null)}>
+                <FoldHeader label={goal.title} open={isOpen} onToggle={() => toggle(goal.id)} className="goalfold" describedBy={`${goal.id}-said`} />
+                {worst && !isOpen && (
+                  <span id={`${goal.id}-said`} className="pillrow">
+                    <Pill tone={worst.st.tone}>{worst.st.pill}</Pill>{' '}
+                    <span className="small">
+                      {worst.plan.project.title}
+                      {flagged.length > 1 ? `, +${flagged.length - 1} more` : ''}
                     </span>
-                  )}
-                  {showLine && <span className="small quiet lineblock">{line}</span>}
-                </span>
-              </button>
+                  </span>
+                )}
+                {showLine && (
+                  <span id={worst && !isOpen ? undefined : `${goal.id}-said`} className="small quiet lineblock">
+                    {line}
+                  </span>
+                )}
+              </div>
               {isOpen && (
                 <button ref={headRef(pen)} className={phone ? 'icbtn penbtn' : 'icon penbtn'} type="button" aria-label={`Rename ${goal.title}`} onClick={() => setRenaming(goal.id)}>
                   <Icon name="pen" />
@@ -473,7 +471,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                 >
                   Yes, not now
                 </Button>
-                <Button variant={phone ? 'quiet' : 'secondary'} size="compact" type="button" onClick={change(goal, { state: 'archived' }, 'Drop', `Dropped ${goal.title}.`, () => archivedRef.current)}>
+                <Button variant={phone ? 'quiet' : 'secondary'} size="compact" type="button" onClick={change(goal, { state: 'archived' }, 'Drop', `Dropped ${goal.title}.`, () => archivedRef.current?.querySelector('button') ?? null)}>
                   No, drop it
                 </Button>
               </div>
@@ -492,21 +490,10 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     if (phone && empty) return null;
     const isOpen = !!open[NO_GOAL];
     const title = looseProjects.length ? 'No goal' : 'Practices with no goal';
-    const counts = [loosePractices.length ? plural(loosePractices.length, 'practice') : '', looseProjects.length ? plural(looseProjects.length, 'project') : '']
-      .filter(Boolean)
-      .join(', ');
     return (
       <div className="stack8 nogoal">
         <div>
-          <button className="seclabel" type="button" aria-expanded={isOpen} onClick={() => toggle(NO_GOAL)}>
-            <span aria-hidden="true">
-              <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={16} />
-            </span>
-            <span className="grow">
-              <span className="strong">{title}</span>
-              {!phone && <span className="small quiet lineblock">{counts || 'None yet'}</span>}
-            </span>
-          </button>
+          <FoldHeader label={title} count={loosePractices.length + looseProjects.length} open={isOpen} onToggle={() => toggle(NO_GOAL)} />
         </div>
         {isOpen && (
           <div className="nested stack8 card">
@@ -577,50 +564,71 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
       {addingTo && <BacklogAdd goal={addingTo} onClose={() => setAddingTo(null)} />}
       {archivedCount > 0 && (
         <div className="stack8 archived">
-          <div>
-            <button ref={archivedRef} className="seclabel" type="button" aria-expanded={archivedOpen} onClick={() => setArchivedOpen(!archivedOpen)}>
-              Archived ({archivedCount})
-            </button>
+          <div ref={archivedRef}>
+            <FoldHeader label="Archived" count={archivedCount} open={archivedOpen} onToggle={() => setArchivedOpen(!archivedOpen)} />
           </div>
+          {/* Each kind under its own head, so a goal and a project of one name can't be mistaken for each other. */}
           {archivedOpen && (
-            <div className="card">
-              {archivedGoals.map((g) => (
-                <div key={g.id} className="between archrow">
-                  <span>{g.title}</span>
-                  <span className="row">
-                    <Button
-                      size="compact"
-                      type="button"
-                      aria-label={`Restore ${g.title}`}
-                      onClick={async () => {
-                        const done = await setGoal.run(g.id, { state: 'active', not_now_until: null });
-                        if (done) toast.show(`Restored ${g.title}.`, { step: { name: 'Restore', subject: of(g.id), ...done }, focusUndo: true });
-                      }}
-                    >
-                      Restore
-                    </Button>
-                    <Button size="compact" type="button" aria-label={`Delete ${g.title}`} onClick={() => setDeleting(g)}>
-                      Delete
-                    </Button>
-                  </span>
-                </div>
-              ))}
-              {archivedProjects.map((plan) => (
-                <div key={plan.project.id} className="between archrow">
-                  <span className="row">
-                    <span>{plan.project.title}</span>
-                    <Pill tone="grey">{plan.project.state === 'finished' ? 'Done' : 'Dropped'}</Pill>
-                  </span>
-                  <Button
-                    size="compact"
-                    type="button"
-                    aria-label={`Restore ${plan.project.title}`}
-                    onClick={() => apply(() => restoreProject(plan), { message: `Restored ${plan.project.title}.`, name: 'Restore', subject: { type: 'project', id: plan.project.id } })}
-                  >
-                    Restore
-                  </Button>
-                </div>
-              ))}
+            <div className="card archcard">
+              {archivedGoals.length > 0 && (
+                <section aria-labelledby={`${archId}-goals`}>
+                  <h3 id={`${archId}-goals`} className="archhead">
+                    Goals
+                  </h3>
+                  {archivedGoals.map((g) => (
+                    <ListRow
+                      key={g.id}
+                      className="archrow"
+                      title={g.title}
+                      meta="Dropped"
+                      trailing={
+                        <>
+                          <Button
+                            size="compact"
+                            type="button"
+                            aria-label={`Restore ${g.title}`}
+                            onClick={async () => {
+                              const done = await setGoal.run(g.id, { state: 'active', not_now_until: null });
+                              if (done) toast.show(`Restored ${g.title}.`, { step: { name: 'Restore', subject: of(g.id), ...done }, focusUndo: true });
+                            }}
+                          >
+                            Restore
+                          </Button>
+                          <Button variant="destructive" size="compact" type="button" aria-label={`Delete ${g.title}`} onClick={() => setDeleting(g)}>
+                            Delete
+                          </Button>
+                        </>
+                      }
+                    />
+                  ))}
+                </section>
+              )}
+              {archivedProjects.length > 0 && (
+                <section aria-labelledby={`${archId}-projects`}>
+                  <h3 id={`${archId}-projects`} className="archhead">
+                    Projects
+                  </h3>
+                  {archivedProjects.map((plan) => (
+                    <ListRow
+                      key={plan.project.id}
+                      className="archrow"
+                      leading={<KindMark kind="project" />}
+                      title={plan.project.title}
+                      meta={`${plan.project.state === 'finished' ? 'Done' : 'Dropped'}, ${data.objectives.find((o) => o.id === plan.project.objective_id)?.title ?? 'No goal'}`}
+                      trailing={
+                        <Button
+                          size="compact"
+                          type="button"
+                          aria-label={`Restore ${plan.project.title}`}
+                          onClick={() => apply(() => restoreProject(plan), { message: `Restored ${plan.project.title}.`, name: 'Restore', subject: { type: 'project', id: plan.project.id } })}
+                        >
+                          Restore
+                        </Button>
+                      }
+                    />
+                  ))}
+                </section>
+              )}
             </div>
           )}
         </div>

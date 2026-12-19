@@ -51,7 +51,17 @@ export function Card(props: { title?: string; meta?: ReactNode; action?: ReactNo
  * button with aria-expanded, named by label and count, and by the list it folds when a page has several of one name:
  * "Done, 3: Kitchen renovation".
  */
-export function FoldHeader(props: { label: string; count?: number; open: boolean; onToggle(): void; scope?: string; controls?: string; className?: string }) {
+export function FoldHeader(props: {
+  label: string;
+  count?: number;
+  open: boolean;
+  onToggle(): void;
+  scope?: string;
+  controls?: string;
+  /** The id of a line under the head that says more, such as a goal's state. */
+  describedBy?: string;
+  className?: string;
+}) {
   const name = `${props.label}${props.count != null ? `, ${props.count}` : ''}${props.scope ? `: ${props.scope}` : ''}`;
   return (
     <button
@@ -59,6 +69,7 @@ export function FoldHeader(props: { label: string; count?: number; open: boolean
       className={`foldhead${props.className ? ` ${props.className}` : ''}`}
       aria-expanded={props.open}
       aria-controls={props.controls}
+      aria-describedby={props.describedBy}
       aria-label={name}
       onClick={props.onToggle}
     >

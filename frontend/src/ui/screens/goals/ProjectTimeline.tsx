@@ -11,6 +11,8 @@ import { diamondFor, doneDiamond } from '../../components/editors';
 import { MilestoneDiamond, TimelineDiamond } from '../../components/MilestoneDiamond';
 import type { DiamondState } from '../../components/MilestoneDiamond';
 import { axisMonths, axisPercent } from '../../components/TimelineBar';
+import { Meter } from '../../components/ds/Meter';
+import { spokenMinutes } from '../../components/planning/usePlanning';
 
 interface Row {
   key: string;
@@ -31,22 +33,24 @@ function doneShare(tasks: readonly Task[]): number {
 }
 
 /** How a project is going, once it has started: this timeline when it has milestones, else a bar of the work done. */
+/**
+ * How a project is going, once it has started: this timeline when it has milestones, else the Meter part, named by the
+ * project, its line '3h done · 2h left' and its value said in full, with expected by now in the same units. A paused
+ * project expects nothing.
+ */
 export function ProjectProgress(props: { plan: ProjectPlan; ctx: PlanContext; st: ProjectStatus }) {
   const { plan, st } = props;
   if (st.pill === 'Not started') return null;
   if (plan.milestones.some((m) => !m.dropped_at)) return <ProjectTimeline {...props} />;
-  return (
-    <div className="stack8">
-      <div className="small">
-        {formatMinutes(st.doneMin)} done, {formatMinutes(st.leftMin)} left
-      </div>
-      <div className="prog" role="img" aria-label={`${st.pct}% done${plan.project.state === 'paused' ? '' : `, ${st.expected}% expected by now`}`}>
-        <span style={{ width: `${st.pct}%` }} />
-        {plan.project.state !== 'paused' && <i style={{ left: `${st.expected}%` }} />}
-      </div>
-    </div>
-  );
+  const paused = plan.project.state === 'paused';
+  const whole = st.doneMin + st.leftMin;
+  const expected = Math.round((st.expected * whole) / 100);
+  const said = `${spokenMinutes(st.doneMin)} done, ${spokenMinutes(st.leftMin)} left${paused ? '' : `, ${spokenMinutes(expected)} expected by now`}`;
+  return <Meter className="projmeter" label={plan.project.title} value={st.doneMin} max={whole} kind="project" valueText={said} line={doneLeft(st)} />;
 }
+
+/** '3h done · 2h left' */
+const doneLeft = (st: ProjectStatus) => `${formatMinutes(st.doneMin)} done · ${formatMinutes(st.leftMin)} left`;
 
 export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st: ProjectStatus }) {
   const { plan, ctx, st } = props;
@@ -60,7 +64,7 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
     {
       key: 'whole',
       label: 'Whole project',
-      state: `${formatMinutes(st.doneMin)} done, ${formatMinutes(st.leftMin)} left`,
+      state: doneLeft(st),
       bar: { left: 0, width: 100, fill: st.pct, cls: 'whole' },
     },
   ];
@@ -89,7 +93,7 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
 
   const todayAt = on >= axis.start && on <= axis.end ? pos(on) : null;
   const alt = `${formatDate(project.start)} to ${formatDate(project.end)}, today is ${formatDate(on)}. ${rows
-    .map((r) => `${r.diamond && r.key !== 'done' ? 'Milestone ' : ''}${r.label}, ${r.state}`)
+    .map((r) => `${r.diamond && r.key !== 'done' ? 'Milestone ' : ''}${r.label}, ${r.state.replace(' · ', ', ')}`)
     .join('. ')}.`;
 
   return (

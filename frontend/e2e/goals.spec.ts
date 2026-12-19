@@ -130,6 +130,7 @@ test('adds a goal and a project, finishes it after asking, and restores it from 
   if (!phone) await expect(page.getByRole('button', { name: 'Add project' })).toBeFocused();
 
   await page.getByRole('button', { name: /^Draft chapters/ }).click();
+  await page.getByRole('button', { name: 'Project settings' }).click();
   await page.getByRole('button', { name: 'Mark done…' }).click();
   await expect(page.getByRole('alertdialog', { name: 'Mark Draft chapters done?' })).toBeVisible();
   await page.getByRole('button', { name: 'Yes, mark done' }).click();
@@ -142,28 +143,30 @@ test('adds a goal and a project, finishes it after asking, and restores it from 
   await page.screenshot({ path: info.outputPath('goals.png'), fullPage: true });
 });
 
-test("A project's state actions sit beside its status: only Drop is red, and it asks in place", async ({ page }, info) => {
+test("A project's state actions sit in Project settings: only Drop is red, it asks in place, and its Yes takes the fill from Save", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openGoals(page);
   await openProject(page, phone);
-  const drop = page.getByRole('button', { name: 'Drop…', exact: true });
+  await page.getByRole('button', { name: 'Project settings' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Project settings' });
+  const drop = dialog.getByRole('button', { name: 'Drop…', exact: true });
   await expect(drop).toHaveCSS('color', 'rgb(179, 38, 30)');
-  await expect(page.getByRole('button', { name: 'Mark done…', exact: true })).not.toHaveCSS('color', 'rgb(179, 38, 30)');
-  if (phone) for (const name of ['Pause', 'Mark done…', 'Drop…']) await expectTapTarget(page.getByRole('button', { name, exact: true }));
+  await expect(dialog.getByRole('button', { name: 'Mark done…', exact: true })).not.toHaveCSS('color', 'rgb(179, 38, 30)');
+  if (phone) for (const name of ['Pause', 'Mark done…', 'Drop…']) await expectTapTarget(dialog.getByRole('button', { name, exact: true }));
   await drop.click();
-  const ask = page.getByRole('alertdialog', { name: 'Drop Bake a sourdough loaf?' });
+  const ask = dialog.getByRole('alertdialog', { name: 'Drop Bake a sourdough loaf?' });
   await expect(ask).toBeVisible();
   if (!phone) await page.mouse.move(0, 0);
   await expect(ask.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(179, 38, 30)');
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await expect(ask.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(240, 138, 128)');
-  await page.emulateMedia({ colorScheme: 'light' });
-  await ask.getByRole('button', { name: 'Cancel' }).click();
-  // Back on Drop, though a tap on WebKit doesn't focus the button tapped.
-  await expect(drop).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Save' })).not.toHaveClass(/\bpri\b/);
+  // Esc backs out of just the question; the sheet stays.
+  await page.keyboard.press('Escape');
+  await expect(ask).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Save' })).toHaveClass(/\bpri\b/);
 });
 
-test('Project settings open in a sheet of its fields: Esc keeps changes, Cancel drops them, Save applies them', async ({ page }, info) => {
+test('Project settings open in a sheet: Esc keeps changes, Cancel drops them, Save applies them', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openGoals(page);
   await openProject(page, phone);
@@ -171,7 +174,6 @@ test('Project settings open in a sheet of its fields: Esc keeps changes, Cancel 
   await settings.click();
   const dialog = page.getByRole('dialog', { name: 'Project settings' });
   await expect(dialog.getByRole('button', { name: 'Update end date' })).toHaveCount(0);
-  await expect(dialog.getByRole('button', { name: /^(Drop|Mark done|Pause)/ })).toHaveCount(0);
 
   await dialog.getByLabel('Name').fill('Bake two loaves');
   await page.keyboard.press('Escape');
@@ -200,7 +202,7 @@ test('Project settings open in a sheet of its fields: Esc keeps changes, Cancel 
 });
 
 test('on phone, Back from a project gives focus back to its row', async ({ page }, info) => {
-  test.skip(info.project.name !== 'phone', 'phone only: desktop opens a project in place');
+  test.skip(info.project.name !== 'phone', 'phone only: on Goals, desktop opens a project in place');
   await openGoals(page);
   await openProject(page, true);
   await page.getByRole('button', { name: 'Back to Goals' }).click();
@@ -208,18 +210,17 @@ test('on phone, Back from a project gives focus back to its row', async ({ page 
   await expect(page.getByRole('button', { name: /^Bake a sourdough loaf/ })).toBeFocused();
 });
 
-test('on desktop, a link to a project from Search opens it in place on Goals, with focus on its row', async ({ page }, info) => {
+test('on desktop, a link to a project from Search opens its page, and Esc goes back one level', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'desktop only');
   await openGoals(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Today' }).click();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Search/ }).click();
   await page.getByRole('combobox', { name: 'Search' }).fill('sourdough');
   await page.getByRole('listbox', { name: 'Search results' }).getByRole('option', { name: /^Bake a sourdough loaf/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
-  const row = page.getByRole('button', { name: /^Bake a sourdough loaf/ });
-  await expect(row).toHaveAttribute('aria-expanded', 'true');
-  await expect(row).toBeFocused();
-  await expect(row).toBeInViewport();
+  await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
 });
 
 test('renames a goal from the pen in its title, and deletes it after a warning, with Undo', async ({ page }, info) => {

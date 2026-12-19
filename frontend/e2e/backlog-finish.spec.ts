@@ -24,6 +24,7 @@ test("Mark done moves the open tasks to the goal's own tasks only when its choic
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
   await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
   await page.getByRole('button', { name: /^Rye bread/ }).click();
+  await page.getByRole('button', { name: 'Project settings' }).click();
   await page.getByRole('button', { name: 'Mark done…' }).click();
   const ask = page.getByRole('alertdialog', { name: 'Mark Rye bread done?' });
   await expect(ask).toContainText('2 tasks still open, 1h 30m.');

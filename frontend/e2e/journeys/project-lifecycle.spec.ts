@@ -55,22 +55,26 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await goals(page, phone);
   await expect(page.getByRole('button', { name: new RegExp(`^${goal}`) }).first()).not.toContainText('Overdue');
 
-  // Mark done, beside the project's status, asks first in place, and cancels the open work.
+  // Finish asks first, and cancels the open work.
   project = await openProject(page, phone, goal, 'Paint the garden fence');
-  await project.getByRole('button', { name: 'Mark done…' }).click();
-  await expect(page.getByRole('alertdialog', { name: 'Mark Paint the garden fence done?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Yes, mark done' }).click();
+  await project.getByRole('button', { name: 'Project settings' }).click();
+  // The sheet draws from the layout's root, outside the project that opened it.
+  const settings = page.getByRole('dialog', { name: 'Project settings' });
+  await settings.getByRole('button', { name: 'Mark done…' }).click();
+  await expect(settings.getByRole('alertdialog', { name: 'Mark Paint the garden fence done?' })).toBeVisible();
+  await settings.getByRole('button', { name: 'Yes, mark done' }).click();
   await expect(page.getByText('Marked Paint the garden fence done. Open tasks dropped.')).toBeVisible();
 
   // Drop asks too; Cancel keeps it.
   project = await openProject(page, phone, goal, 'Clear out the shed');
-  await project.getByRole('button', { name: 'Drop…' }).click();
-  const ask = page.getByRole('alertdialog', { name: 'Drop Clear out the shed?' });
+  await project.getByRole('button', { name: 'Project settings' }).click();
+  await settings.getByRole('button', { name: 'Drop…' }).click();
+  const ask = settings.getByRole('alertdialog', { name: 'Drop Clear out the shed?' });
   await expect(ask).toBeVisible();
   await ask.getByRole('button', { name: 'Cancel' }).click();
   await expect(ask).toHaveCount(0);
-  await project.getByRole('button', { name: 'Drop…' }).click();
-  await page.getByRole('button', { name: 'Yes, drop' }).click();
+  await settings.getByRole('button', { name: 'Drop…' }).click();
+  await settings.getByRole('button', { name: 'Yes, drop' }).click();
   await expect(page.getByText('Dropped Clear out the shed.')).toBeVisible();
 
   // Both wait under Archived; the goal now has nothing active, but it changed just now, so it isn't asked whether

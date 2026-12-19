@@ -17,13 +17,11 @@ import { useOpenPractice } from '../../components/blocks/BlockName';
 import { practiceRule } from '../../components/editors/PracticeSchedule';
 import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
-import { diamondClass, MilestoneDiamond, TimelineDiamond, TimelineKey } from '../../components/MilestoneDiamond';
+import { diamondClass, MilestoneDiamond, TimelineDiamond } from '../../components/MilestoneDiamond';
 import { Pill } from '../../components/Pill';
 import { useOpenTask } from '../../components/task/TaskName';
 import { axisMonths, axisPercent } from '../../components/TimelineBar';
-import { Button } from '../../components/ds/Button';
-import { Icon } from '../../components/ds/Icon';
-import { KindMark } from '../../components/ds/Parts';
+import { Button, Card, Icon, KindMark, TimelineKey } from '../../components/ds';
 import { usePlanningActions } from '../../components/planning/usePlanning';
 import { useStretchPlanning } from '../../components/planning/useStretchPlanning';
 import { ProjectBody } from '../goals/ProjectView';
@@ -73,13 +71,9 @@ function NextPlan(props: { data: PlanData; st: Stretch; phone: boolean }) {
   const groups = planGroups(props.data, props.st, planContext(props.data, clock, false));
   const label = `Next stretch, ${range(props.st)}`;
   return (
-    <section className="card stack8" aria-label={label}>
-      <div className="cardhead">
-        <h2>Next stretch</h2>
-      </div>
-      <p className="small quiet">{range(props.st)}</p>
+    <Card className="stack8" title="Next stretch" meta={range(props.st)} label={label}>
       {groups.length ? <GroupList groups={groups} phone={props.phone} /> : <p className="small quiet">No milestones in this plan.</p>}
-    </section>
+    </Card>
   );
 }
 
@@ -181,7 +175,8 @@ function StretchProjects(props: { data: PlanData; st: Stretch; axis: Stretch; ct
   // On desktop, aims this week get a column of their own after the timeline.
   const aims = !phone && rows.some((r) => wk?.aims[r.plan.project.id]);
   return (
-    <section className={`card stproj${aims ? ' staims' : ''}`} aria-label="Projects in this stretch">
+    // Its heading sits in the grid's head row beside the axis, so the Card carries no title of its own.
+    <Card className={`stproj${aims ? ' staims' : ''}`} label="Projects in this stretch">
       <div className="sthead">
         <h2>Projects</h2>
         <Axis st={st} week={week} />
@@ -216,7 +211,7 @@ function StretchProjects(props: { data: PlanData; st: Stretch; axis: Stretch; ct
                   <span className="sttasks">
                     {plural(row.tasks, 'task')}
                     {/* Phone opens the project's page; desktop opens it in place, under the row. */}
-                    <Icon name={phone ? 'chevron-right' : isOpen ? 'chevron-up' : 'chevron-down'} size="text" />
+                    <Icon name={phone ? 'chevron-right' : isOpen ? 'chevron-up' : 'chevron-down'} size={16} />
                   </span>
                 </span>{' '}
                 <span className="stnext">
@@ -257,7 +252,7 @@ function StretchProjects(props: { data: PlanData; st: Stretch; axis: Stretch; ct
           <Icon name="chevron-right" size={16} />
         </button>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -275,25 +270,23 @@ function OneOffsAndPractices(props: { data: PlanData; st: Stretch; wk: WeekOnPla
         <span className="grow">{name}</span>{' '}
         <span className="small quiet">{meta}</span>
       </span>
-      <Icon name="chevron-right" size="text" />
+      <Icon name="chevron-right" size={16} />
     </button>
   );
   return (
     <div className="stpair">
       {oneOffs.length > 0 && (
-        <section className="card stlist" aria-label="One offs">
-          <h2>One offs</h2>
+        <Card className="stlist" title="One offs">
           {oneOffs.map((t) => row(t.id, 'oneoff', t.title, oneOffWhen(t), () => openTask(t.id)))}
-        </section>
+        </Card>
       )}
       {practices.length > 0 && (
-        <section className="card stlist" aria-label="Practices">
-          <h2>Practices</h2>
+        <Card className="stlist" title="Practices">
           {practices.map((p) => {
             const week = props.wk?.practices[p.id];
             return row(p.id, 'practice', p.title, `${practiceRule(p)}${week ? ` · ${week}` : ''}`, () => openPractice({ practice: p.id }));
           })}
-        </section>
+        </Card>
       )}
     </div>
   );
@@ -349,14 +342,16 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
     );
   }
   return (
-    <section className="card stweekcard" aria-label="This week">
-      <div className="cardhead">
-        <h2>This week</h2>
+    <Card
+      className="stweekcard"
+      title="This week"
+      meta={meta}
+      action={
         <Button type="button" onClick={() => nav.go('week')}>
           Open Week
         </Button>
-      </div>
-      <p className="small quiet">{meta}</p>
+      }
+    >
       {due}
       {missed && (
         <span className="stmissed">
@@ -366,7 +361,7 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
           </button>
         </span>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -435,13 +430,9 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
   const week = shown && stretchWeek(shown, on);
   const name = cur ? 'This stretch' : cadence || planned ? 'Next stretch' : ever ? 'No stretch now' : 'No stretch yet';
   const card = (
-    <section className="card stcard" aria-label={name}>
-      {cur || cadence || planned ? (
+    <Card className="stcard" title={name} meta={cur || cadence || planned ? `${range(shown ?? next)}${cadence ? ` · ${cadenceLabel(settings.plan_cadence)}` : ''}` : undefined}>
+      {(cur || cadence || planned) && (
         <>
-          <div className="cardhead">
-            <h2>{cur ? 'This stretch' : 'Next stretch'}</h2>
-          </div>
-          <p className="small quiet">{`${range(shown ?? next)}${cadence ? ` · ${cadenceLabel(settings.plan_cadence)}` : ''}`}</p>
           {cur && week && counts ? (
             <>
               <p className="small">
@@ -465,12 +456,6 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
           {planned && cur && next.start !== cur.start && <p className="small">{`Next stretch planned: ${range(next)}`}</p>}
           {planning.at && <p className="small">{planning.at}</p>}
         </>
-      ) : (
-        <>
-          <div className="cardhead">
-            <h2>{name}</h2>
-          </div>
-        </>
       )}
       {cta && (
         <div>
@@ -479,7 +464,7 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
           </Button>
         </div>
       )}
-    </section>
+    </Card>
   );
 
   return (

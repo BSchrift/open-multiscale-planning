@@ -117,7 +117,7 @@ describe('Plan page', () => {
       expect(rows[0]).toHaveTextContent('3 tasks');
       expect(within(projects).getByRole('heading', { level: 2, name: 'Projects' })).not.toHaveClass('sttitle');
       // Each project's own row carries its KindMark; the task count is Meta, not a link's colour.
-      expect(rows[0]!.querySelector('.kindmark.k-project')).not.toBeNull();
+      expect(rows[0]!.querySelector('.kindmark.project')).not.toBeNull();
       expect(rows[0]!.querySelector('.sttasks .ico')).toHaveAttribute('data-icon', layout === 'phone' ? 'chevron-right' : 'chevron-down');
       // The timeline says nothing to a screen reader: each row's name has its words.
       expect(projects.querySelector('.sttrack')).toHaveAttribute('aria-hidden', 'true');
@@ -142,7 +142,7 @@ describe('Plan page', () => {
       // One offs are work, so their rows take the dotted edge; a practice's own row its KindMark. No dots.
       expect(within(oneOffs).getByRole('heading', { level: 2, name: 'One offs' })).toBeVisible();
       expect(within(oneOffs).getByRole('button', { name: /^Renew the passport/ })).toHaveClass('k-oneoff');
-      expect(screen.getByRole('region', { name: 'Practices' }).querySelector('.kindmark.k-practice')).not.toBeNull();
+      expect(screen.getByRole('region', { name: 'Practices' }).querySelector('.kindmark.practice')).not.toBeNull();
       expect(document.querySelector('.stdot')).toBeNull();
       await userEvent.click(within(oneOffs).getByRole('button', { name: /^Renew the passport/ }));
       expect(t.nav().overlay).toEqual({ area: 'task', params: { task: 'o3' } });

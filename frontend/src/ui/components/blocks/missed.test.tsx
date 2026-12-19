@@ -297,6 +297,8 @@ describe('the blocks to answer sheet', () => {
     const css = readFileSync(join(__dirname, 'missed.css'), 'utf8');
     expect(css).toMatch(/:root\[data-text='large'\] \[data-layout\] \.missed \.misscols \{ display: none; \}/);
     expect(css).toMatch(/:root\[data-text='large'\] \[data-layout\] \.missed \.missword \{ display: inline; \}/);
+    // The filled Done's tick is drawn in the colour on the accent, not the icon button's grey.
+    expect(css).toMatch(/\[data-layout\] \.missed \.missround\.pri \{ color: var\(--on-accent\); \}/);
   });
 
   it('works from the keyboard', async () => {

@@ -17,6 +17,8 @@
 [data-layout] .missed .misscols { display: flex; justify-content: flex-end; padding: 0 var(--space-1); }
 [data-layout] .missed .misscols > div { display: grid; grid-template-columns: repeat(3, var(--misscol)); justify-items: center; text-align: center; }
 [data-layout] .missed .missround { border-radius: var(--radius-circle); }
+/* Filled, the top row's Done draws its tick in the colour on the accent: the icon button's own grey would be lost. */
+[data-layout] .missed .missround.pri { color: var(--on-accent); }
 [data-layout] .missed .missword { display: none; }
 [data-layout] .missed .missrow:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-block); }
 [data-layout] .missed .missname { overflow-wrap: break-word; min-width: 0; }

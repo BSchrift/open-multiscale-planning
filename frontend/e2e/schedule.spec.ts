@@ -31,7 +31,7 @@ async function openSchedule(page: Page, phone: boolean, seeded: readonly Seed[] 
   await page.clock.install({ time: NOW });
   await openSeeded(page, seeded);
   await startPlanningThenUndo(page);
-  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: phone ? 'Schedule' : '3. Schedule' }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
   // Does it fit reads the week on its own, so it can draw after the step has, as a line above it that moves the step down.
   // Once it's in, a box measured on the step stays put. On phone it's the line that opens its sheet.
   await expect(page.getByRole(phone ? 'button' : 'region', { name: /^Does it fit\?/ })).toBeVisible();
@@ -220,7 +220,7 @@ test("a practice's row reads its schedule, and on desktop Place the rest puts ea
   await expect(page.getByText('Placed 2 practice sessions at their set times this week.')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await startPlanningThenUndo(page);
-  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: phone ? 'Schedule' : '3. Schedule' }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
   await expect(page.getByText('Practice, 30m on Tue around 7am, Wed around 9am').first()).toBeVisible();
   await expect(page.getByText('Also this week: Wed 9am.')).toBeVisible();
   await page.screenshot({ path: info.outputPath(`schedule-practice-${info.project.name}.png`) });

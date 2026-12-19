@@ -22,7 +22,7 @@ async function planWeek(page: Page, phone: boolean, picks: readonly string[]) {
   await page.getByRole('button', { name: /^Show Finish the first draft, \d+ tasks$/ }).click();
   const project = page.getByRole('region', { name: 'Finish the first draft' });
   for (const t of picks) await project.getByRole('button', { name: new RegExp(`^Add .*to this week: ${t}$`) }).click();
-  const steps = page.getByRole('navigation', { name: 'Planning steps' });
+  const steps = page.getByRole('tablist', { name: 'Planning steps' });
   await steps.getByRole('button', { name: /Schedule/ }).click();
   if (phone) {
     await page.getByRole('button', { name: /^All picked tasks/ }).click();

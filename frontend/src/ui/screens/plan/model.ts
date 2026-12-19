@@ -221,7 +221,7 @@ export function planGroups(data: PlanData, st: Stretch, ctx: PlanContext): PlanG
         key: `done:${project.id}`,
         name: 'Project end',
         state: { on: true, done: true, late },
-        when: late ? lateText(project.end) : `due ${formatDate(project.end)}`,
+        when: late ? lateText(project.end) : formatDate(project.end),
         late,
         reached: false,
       });

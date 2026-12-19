@@ -295,10 +295,17 @@ describe('Plan page', () => {
       expect(within(card).getByRole('button', { name: 'Plan your first stretch' })).toBeVisible();
     });
 
-    it('with the next stretch planned, lists it at the foot and has nothing to plan', async () => {
+    it('with the next stretch planned, says so on the stretch card, lists it under the top row and has nothing to plan', async () => {
       await page(layout, { seed: async (w) => (await seed(w), updateSettings(w, { plan_stretch: { last_planned: '2027-01-01' } })) });
       const next = await screen.findByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' });
       expect(within(next).getByText('First loaf')).toBeVisible();
+      expect(stretchCard()).toHaveTextContent('Next stretch planned: Jan 1 to Mar 31');
+      // Under the top row, before the projects' timeline.
+      const projects = screen.getByRole('region', { name: 'Projects in this stretch' });
+      expect(next.compareDocumentPosition(projects) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // One subhead style, each led by its KindMark, and no stripe.
+      expect(next.querySelectorAll('h3 .kindmark').length).toBe(next.querySelectorAll('h3').length);
+      expect(next.querySelector('.mhead')).toBeNull();
       expect(within(stretchCard()).queryByRole('button')).toBeNull();
       await userEvent.click(more());
       expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Change planning cadence']);

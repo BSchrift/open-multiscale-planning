@@ -1,5 +1,5 @@
 // The Now card's other answers and the questions a block asks as it happens: Do next block instead, Start early, Mark
-// done now with nothing after, End now, Start now on another block, "Have you started?" and the end-of-block
+// done now with nothing after, Stop for now, Start now on another block, "Have you started?" and the end-of-block
 // prompt's Not done, Answer later and Still going. today.spec.ts has Start, the ring, Mark done now with a block after,
 // and Partly. On phone the Now card is the block raised on the day, and a block that ended asks on itself there.
 
@@ -118,13 +118,13 @@ test('Mark done now with nothing after says the time spent and that nothing else
   expect(errors).toEqual([]);
 });
 
-test('End now asks how much is left, ends the block with that, and Undo brings the block back as it was', async ({ page }, info) => {
+test('Stop for now asks how much is left, ends the block with that, and Undo brings the block back as it was', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, project, report, block('b1', 't1', '13:38', '14:38', { started_at: at('13:38') })]);
   const now = await showNow(page, phone);
   const left = () => (phone ? expect(now.getByText('38 min left')).toBeVisible() : expect(now.getByRole('timer')).toHaveText('38:00'));
   await left();
-  const stop = now.getByRole('button', { name: 'End now' });
+  const stop = now.getByRole('button', { name: 'Stop for now' });
   if (phone) for (const button of [stop, now.getByRole('button', { name: 'Mark done now' })]) await expectTapTarget(button);
   // Reached from the keyboard, as the rest of the card is.
   await stop.focus();
@@ -138,7 +138,7 @@ test('End now asks how much is left, ends the block with that, and Undo brings t
   const save = prompt.getByRole('button', { name: 'Save' });
   if (phone) for (const button of [save, prompt.getByRole('button', { name: 'Not done' })]) await expectTapTarget(button);
   await save.click();
-  await expect(page.getByText('Ended after 22m. Added to To schedule.')).toBeVisible();
+  await expect(page.getByText('Stopped after 22m. Added to To schedule.')).toBeVisible();
   // Nothing else today, so on desktop the Done line takes the Now card's place, and focus.
   if (!phone) await expect(page.locator('.doneline')).toBeFocused();
   await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Partly, Write the report, 1:38pm to 2:38pm, Project\./ })).toBeVisible();

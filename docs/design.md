@@ -376,7 +376,7 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Park it out of its live list, with a way back | **Later**, **Bring back** | Later | Moved {name} to Later. Brought back {name}. | a one off without a repeat, a task in a goal's backlog |
 | Stop the clock for a while | **Pause** | Paused | Paused {name}. | a project, practice or block |
 | Carry on after a pause | **Resume** | | Resumed. It now ends at {time}. | a project, practice or block |
-| End a block in progress before its time, and say how much is left | **End now** | Ended | Ended after {time}. Added to To schedule. | a task's block in progress; its pair is Mark done now |
+| End a block in progress before its time, and say how much is left | **Stop for now** | Stopped | Stopped after {time}. Added to To schedule. | a task's block in progress; its pair is Mark done now |
 | Bring it back | **Restore** | | Restored {name}. | a goal or project from Archived, a note from Recently deleted |
 | Take it out of your plans and history | **Delete** | Deleted | Deleted {name}. | a task, goal, note (kept 30 days in Recently deleted), Inbox item, planning task, tag or account |
 | Take it out of a place; it stays | **Remove from {place}** | | Removed {name} from {place}. | a block from the calendar, a task from this week, a milestone from this plan, a tag, an attachment, away dates |

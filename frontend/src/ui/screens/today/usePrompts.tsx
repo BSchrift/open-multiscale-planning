@@ -1,4 +1,4 @@
-// Which question Today asks now, one at a time: a notification's Partly or the Now card's End now, then missed
+// Which question Today asks now, one at a time: a notification's Partly or the Now card's Stop for now, then missed
 // blocks (one prompt, or one sheet for several, today's practices among them), then "Have you started?". Closing one
 // without answering puts it away for this session; missed blocks keep a Review row so there's always a way back. The
 // sheet, once up, stays for its last row. Today's pane stays mounted behind the other tabs, so the prompts show on

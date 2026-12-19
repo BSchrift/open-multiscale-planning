@@ -1,5 +1,5 @@
 // A day's blocks as they happen: which one is now, the end-of-block answers (one, or several at once), Mark done now,
-// End now, Start (which stops any other block under way), Start early, Do next block instead, Still going, Pause and Resume, and the time spent, plus the week's edits: move, remove, place, take off the
+// Stop for now, Start (which stops any other block under way), Start early, Do next block instead, Still going, Pause and Resume, and the time spent, plus the week's edits: move, remove, place, take off the
 // calendar, keeping a practice change, skipping a practice or one of its sessions, and placing the week's practices when asked.
 // The in-app prompts and notification actions both write through here.
 // Each write runs inside a transaction and returns its exact reverse, for Undo.
@@ -208,7 +208,7 @@ export async function answerBlocks(w: Writer, answers: readonly BlockAnswerFor[]
 
 /**
  * Ends the block in progress now with its answer, so the rest of its time is free again: Done for Mark done now, Partly
- * or Not done for End now, or none when starting another stopped it, for the end-of-block prompt to ask. A paused
+ * or Not done for Stop for now, or none when starting another stopped it, for the end-of-block prompt to ask. A paused
  * block resumes first, so its pause is counted out of the time spent.
  */
 export async function endNow(w: Writer, blockId: string, answer: BlockAnswer | null, clock: Clock): Promise<PlanChange> {

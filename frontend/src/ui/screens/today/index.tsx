@@ -155,7 +155,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   // The evening of a planned day: nothing left on it, so the line into Done takes the Now card's place.
   const evening = !unplanned && !currentBlock(data.blocks, clock) && !nextBlock(data.blocks, clock) && data.blocks.some((b) => b.task_kind !== 'planning');
   // The Now card gone with the day's last block, focus goes to the line that took its place, not the page: from the
-  // card's own buttons, or from the page's Title, where End now's question left it. Only once the line has loaded, and
+  // card's own buttons, or from the page's Title, where Stop for now's question left it. Only once the line has loaded, and
   // never when Today opens in the evening.
   const nowCard = useRef<HTMLDivElement>(null);
   const [doneLine, setDoneLine] = useState<HTMLButtonElement | null>(null);

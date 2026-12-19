@@ -1,10 +1,10 @@
 // The block in progress with its countdown and the time worked as a ring, or the next one with Start early. Pause and
-// Resume are a button in words beside Mark done now and End now; on desktop P does the same, and a mouse can also press
+// Resume are a button in words beside Mark done now and Stop for now; on desktop P does the same, and a mouse can also press
 // the sign over the ring. The ring itself is a meter, not a control.
 // During a task's block the card also shows the first lines of its description, its links, which open in the browser,
 // and how many photos it has. The block's name opens its popup: a task's, or a practice's with the block's section at
 // its top.
-// Once a task's block is started, it can end early either way: Mark done now, or End now, which asks how much is
+// Once a task's block is started, it can end early either way: Mark done now, or Stop for now, which asks how much is
 // left, as Partly at the end does. A practice's block has only Mark done now, which already logs just the time spent,
 // and a practice has no time left to place.
 // A few minutes into a block not started, the card asks "Have you started?" in place of its buttons. With nothing left
@@ -184,7 +184,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; events: readonly C
     const end =
       started && cur.task_id ? (
         <Button type="button" className={phone ? 'grow' : undefined} disabled={actions.pending} onClick={() => requestPrompt(cur.id, true)}>
-          End now
+          Stop for now
         </Button>
       ) : null;
     const pause = toggle && (

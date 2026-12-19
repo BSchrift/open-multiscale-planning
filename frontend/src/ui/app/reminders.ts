@@ -114,7 +114,7 @@ type Finished = { finished: string; task: string; done: Recorded };
 const SYNC_WAIT_MS = 2000;
 
 // A notification's Partly needs the app to ask for the time left, so it asks Today to open that block's prompt. The Now
-// card's End now asks the same with `stop`, whose answer also ends the block then. A tap on the check-in asks for its
+// card's Stop for now asks the same with `stop`, whose answer also ends the block then. A tap on the check-in asks for its
 // question, "Have you started?".
 type PromptRequest = { blockId: string; stop: boolean };
 let promptRequest: PromptRequest | null = null;
@@ -125,7 +125,7 @@ export function requestPrompt(blockId: string | null, stop = false): void {
   for (const notify of requestListeners) notify();
 }
 
-/** The block a notification or End now asked to answer in the app, if any. Clear it with requestPrompt(null). */
+/** The block a notification or Stop for now asked to answer in the app, if any. Clear it with requestPrompt(null). */
 export function usePromptRequest(): PromptRequest | null {
   return useSyncExternalStore(
     (notify) => {

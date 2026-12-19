@@ -281,7 +281,18 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   label says the length too, "Ends at · 1h", since the estimate's slider may be off screen; an Ends at emptied goes back
   to Add end time, the estimate as it was. Add tag lines up with them, its plus as big and growing with the text alike.
   Capture shows no Deadline with a time, since its start places a block; the popup and the form keep it with a set
-  time, which places itself only when that time is free. Capture's Add day stays a link in its foot, beside Add details.
+  time, which places itself only when that time is free. Capture's Add day and Add details are quiet buttons with a plus
+  in its foot. Capture's Day shows its day in words (Today, Tomorrow, Thu Dec 17) and opens the platform's date picker;
+  Clear day and Clear time are chrome buttons with no box.
+- **Capture** (`screens/capture`): one filled button, Save, last in the foot, which keeps its disabled look until there's
+  a name. Its field says "Type a thought" and is named "Capture to {place}"; "Saves to {place}" shows once, in Meta
+  `--ink-3` above the buttons, until Add details shows Send to. Send to is a `FieldButton` showing the place with its
+  `KindMark`, opening the place picker under it on desktop and as a sheet on phone: the Inbox, One offs, each goal's
+  backlog, then the projects, each with its open milestones under it. A tap outside, a drag down, the × and Esc close
+  Capture and keep what was typed on the device for the next Capture; Cancel clears it. Saving closes it at once, and
+  the toast says "Saved {name} to {place}." with the day and time when set, and Undo. The Mac panel and the iPhone
+  share sheet say the same words beside a tick before they go, and the panel draws with copies of the tokens that
+  `tokens.test.ts` keeps the same. The palette's frame is the 1px `--line` edge, not a kind's colour.
 - **`TextField`**: a field with its label above in Label at the regular weight in `--ink-2`, and help and error text tied
   to it. The error leads with the warning icon.
 - **`FieldButton`**: a field whose value is chosen elsewhere, such as a day or a time: its label above, then a button in

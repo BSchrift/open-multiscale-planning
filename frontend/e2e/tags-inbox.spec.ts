@@ -52,6 +52,8 @@ test('the Inbox shows only #errands, Process walks those three, adding a tag on 
   const errors = await open(page, phone);
   const first = rows(page).filter({ hasText: 'Book the car service' });
   await expect(first.locator('.tagpill')).toHaveText(['#errands', '#calls']);
+  // Tags shares its row with Select, and on phone Capture, every one whole in the window.
+  for (const name of [/^Tags, showing/, /^Select$/]) await expect(pane(page, 'Inbox').getByRole('button', { name })).toBeInViewport({ ratio: 1 });
 
   await showOnly(page, phone, '#errands, 3 here');
   await expect(rows(page)).toHaveCount(3);

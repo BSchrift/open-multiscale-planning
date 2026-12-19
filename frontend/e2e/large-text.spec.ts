@@ -524,6 +524,23 @@ test("at 200% text, the day's menu fits a 390pt screen with each item's words in
   await page.screenshot({ path: info.outputPath('menu-200.png') });
 });
 
+test('at an accessibility text size the root takes the large-text layout, and a menu is a sheet along the bottom with 44pt rows', async ({ page }, info) => {
+  await open(page);
+  await settled(page);
+  await expect(page.locator('html')).not.toHaveAttribute('data-text', 'large');
+  await textSize(page, 53);
+  await expect(page.locator('html')).toHaveAttribute('data-text', 'large');
+  await page.getByRole('button', { name: 'View and week' }).click();
+  const menu = page.getByRole('menu', { name: 'View and week' });
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  const panel = (await menu.boundingBox())!;
+  expect(panel.x).toBe(0);
+  expect(panel.width).toBe(390);
+  expect(Math.round(panel.y + panel.height)).toBe(844);
+  for (const item of await menu.getByRole('menuitem').all()) await expectTapTarget(item);
+  await page.screenshot({ path: info.outputPath('menu-sheet-53.png') });
+});
+
 test('at the largest text, Process keeps at least half the screen for the card, and its buttons in reach', async ({ page }, info) => {
   await page.clock.install({ time: new Date(at(2, '14:10')) });
   await openSeeded(page, [...toPlan, { type: 'task', id: 'i2', fields: { kind: 'inbox', title: 'Call the bank' } }]);

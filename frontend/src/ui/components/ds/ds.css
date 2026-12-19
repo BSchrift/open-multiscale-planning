@@ -163,6 +163,12 @@
   border-color: transparent;
 }
 
+/* A link that can't act yet keeps its underline, in the disabled ink. */
+:where([data-layout]) .link[aria-disabled='true'] {
+  color: var(--disabled-ink);
+  cursor: default;
+}
+
 /* Busy: a spinner beside the label, in the button's own ink over a faint track of it, the size of an icon by words. */
 .btn .spinner {
   width: max(var(--icon-sm), 1em);

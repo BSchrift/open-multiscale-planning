@@ -298,11 +298,11 @@ describe("Today on phone, with the week's strip over the day", () => {
     await userEvent.click(await screen.findByRole('slider', { name: /^Paint the fence, 9am to 10am/ }));
     await userEvent.click(await within(await raisedCard()).findByRole('button', { name: 'Move' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: /^Move/ })).getByRole('menuitem', { name: 'Choose a time…' }));
-    expect(await screen.findByText('Moving Paint the fence, 1h, from Wed 9am')).toBeVisible();
+    expect(await screen.findByText('Moving · 1h, from Wed 9am')).toBeVisible();
     await userEvent.click(within(await strip()).getByRole('button', { name: /^Thu Nov 5/ }));
     await heading('Thursday');
-    // One text, which VoiceOver, and the iPhone's tests, read whole.
-    expect(screen.getByText('Thu Nov 5, 9am to 10am').childNodes).toHaveLength(1);
+    // One text, the bar's polite status, which VoiceOver, and the iPhone's tests, read whole.
+    expect(screen.getByText(/^Thu Nov 5, 9am to 10am\./, { selector: '[role=status]' }).childNodes).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Move here' }));
     await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b2')).toMatchObject({ start: at('09:00', '2026-11-05'), end: at('10:00', '2026-11-05') }));
   });
@@ -402,7 +402,7 @@ describe("on phone, Week's tab is Today's strip, and Today has the week's jobs",
 
   it('a link to Week opens Today on that week, with the same params: here, a task to place', async () => {
     await renderApp({ layout: 'phone', now: NOW, zone: ZONE, seed: week, initial: { area: 'week', params: { place: 't3' } } });
-    expect(await screen.findByText('Placing Read the notes, 1h')).toBeVisible();
+    expect(await screen.findByText('Placing · 1h')).toBeVisible();
     expect(within(main()).getByRole('button', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
     expect(within(main()).queryByRole('button', { name: 'Week' })).toBeNull();
   });

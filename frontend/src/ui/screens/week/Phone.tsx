@@ -331,8 +331,9 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
     if (weekStart(date) !== data.week) props.goWeek(weekStart(date), undefined, { date, time });
   };
 
+  // Under the bar's name: what it's doing, its length and, moving, where from.
   const placingText = placing && at
-    ? `${placing.mode === 'move' ? 'Moving' : 'Placing'} ${drawnOf(placing).title}, ${formatMinutes(at.end - at.start)}${
+    ? `${placing.mode === 'move' ? 'Moving' : 'Placing'} · ${formatMinutes(at.end - at.start)}${
         placing.mode === 'move' ? `, from ${formatWeekday(placing.block.date)} ${formatTimeOfDay(placing.block.start)}` : ''
       }`
     : '';
@@ -382,8 +383,8 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
   const placingTray = placing && at && (
     <PlacingBar
       name={drawnOf(placing).title}
-      meta={`${dayName(at.date)}, ${slotRange(at)}`}
-      status={[placingText, placingNote].filter(Boolean).join('. ')}
+      meta={placingText}
+      status={[`${dayName(at.date)}, ${slotRange(at)}.`, placingNote].filter(Boolean).join(' ')}
       place={placing.mode === 'move' ? 'Move here' : 'Place here'}
       canPlace={!locked}
       onPlace={() => void finishPlacing()}

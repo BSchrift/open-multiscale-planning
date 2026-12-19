@@ -160,3 +160,6 @@
    steps aside while it's up. */
 [data-layout='phone'] .week .placingbar { position: fixed; inset: auto var(--space-4) calc(60px + max(8px, env(safe-area-inset-bottom)) + var(--space-4)); z-index: calc(var(--z-nav) + 1); margin: 0; }
 [data-layout='phone']:has(.week .placingbar) .fab { display: none; }
+[data-layout='phone'] .week .placingbar .placingtext { flex-basis: 100%; }
+[data-layout='phone'] .week .placingbar .placingbtns { flex: 1 1 100%; }
+[data-layout='phone'] .week .placingbar .placingbtns > * { flex: 1 1 0; }

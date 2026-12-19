@@ -204,7 +204,7 @@ describe('the timeline', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     if (layout === 'phone') {
       expect(t.nav().route).toMatchObject({ area: 'today' });
-      expect(await screen.findByText('Moving Write the report, 1h, from Mon 4pm')).toBeVisible();
+      expect(await screen.findByText('Moving · 1h, from Mon 4pm')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
       await waitFor(() => expect(screen.queryByText(/^Moving Write the report/)).toBeNull());
     } else expect(t.nav().route).toMatchObject({ area: 'week', params: { move: 'b1' } });

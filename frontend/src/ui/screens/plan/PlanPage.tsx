@@ -112,9 +112,12 @@ function Track(props: { row: StretchRow; st: Stretch; on: string; week: LocalDat
       {from <= to && <span className={cls} style={{ left: `${left}%`, width: `${Math.max(0, pos(addDays(to, 1)) - left)}%` }} />}
       {/* Over the span, which shows through it. */}
       {col && <i className="stweek" style={{ left: `${col.left}%`, width: `${col.width}%` }} />}
-      {row.marks.map((m) => (
-        <TimelineDiamond key={m.key} percent={pos(m.date)} state={m.state} />
-      ))}
+      {/* Only what falls on the axis: a first plan's axis starts after the stretch does. */}
+      {row.marks
+        .filter((m) => m.date >= st.start && m.date <= st.end)
+        .map((m) => (
+          <TimelineDiamond key={m.key} percent={pos(m.date)} state={m.state} />
+        ))}
       {/* Today's line runs through the middle of today. */}
       <i className="gtoday sttoday" style={{ left: `${(pos(props.on) + pos(addDays(props.on, 1))) / 2}%` }} />
     </div>
@@ -133,11 +136,13 @@ function Axis(props: { st: Stretch; week: LocalDate }) {
   return (
     <div className="staxis" aria-hidden="true">
       {col && (
-        <b className="staxisweek" style={{ left: `${col.left + col.width / 2}%` }}>
+        // Kept inside the card where the week sits at the axis's start.
+        <b className={`staxisweek${col.left + col.width / 2 < 10 ? ' atstart' : ''}`} style={{ left: col.left + col.width / 2 < 10 ? 0 : `${col.left + col.width / 2}%` }}>
           This week
         </b>
       )}
-      {axisMonths(props.st).map((m) => (
+      {/* An axis starting mid-month, as a first plan's does, names that month at its start. */}
+      {(axisMonths(props.st)[0] === props.st.start ? [] : [props.st.start]).concat(axisMonths(props.st)).map((m) => (
         <span key={m} style={{ left: `${axisPercent(props.st, m)}%` }}>
           {formatMonth(m)}
         </span>

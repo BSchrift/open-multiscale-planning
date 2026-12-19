@@ -62,14 +62,14 @@ describe.each(['desktop', 'phone'] as const)("a project's Add task on %s", (layo
     await userEvent.click(await within(list()).findByRole('option', { name: 'Shape notes from Sam, Inbox' }));
     await waitFor(() => expect(t.nav().overlay).toEqual({ area: 'task', params: { task: 'i1', here: 'm:m1' } }));
     const popup = await screen.findByRole('dialog', { name: 'Shape notes from Sam' });
-    // The form stays under it, its list too, with the task's row lit; on phone its sheet is inert.
+    // The form stays under it, its list too, with the task's row lit; on phone it's inert, with the page it's on.
     expect(editor).toBeInTheDocument();
     expect(lit()).toHaveAccessibleName('Shape notes from Sam, Inbox');
-    if (layout === 'phone') expect(editor).toHaveAttribute('inert');
+    if (layout === 'phone') expect(editor.closest('[inert]')).not.toBeNull();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(popup).not.toBeInTheDocument());
     await waitFor(() => expect(title).toHaveFocus());
-    expect(editor).not.toHaveAttribute('inert');
+    expect(editor.closest('[inert]')).toBeNull();
     expect(title).toHaveValue('notes');
     expect([(title as HTMLInputElement).selectionStart, (title as HTMLInputElement).selectionEnd]).toEqual([5, 5]);
     expect(lit()).toHaveAccessibleName('New task: notes');

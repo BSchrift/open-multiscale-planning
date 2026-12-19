@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { colourOf, TAG_COLOURS } from '../core/tags';
 import type { TagColour, TagFilter as Filter } from '../core/tags';
-import { AnswerBadge, blockClass, BlockMarks, Button, Card, Chip, DoneCheck, Icon, ICON_NAMES, ListRow, Pill, Segmented, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
+import { AnswerBadge, blockClass, BlockMarks, Button, CalendarKey, Card, Chip, ConfirmQuestion, DoneCheck, FieldButton, FoldHeader, Icon, ICON_NAMES, KindMark, ListRow, Meter, Pill, Segmented, Stepper, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField, Tooltip } from '../ui/components/ds';
 import type { BlockLook, BlockState } from '../ui/components/ds';
 import { OutcomeTag } from '../ui/components/blocks/Outcome';
 import { EstimateSlider } from '../ui/components/EstimateSlider';
@@ -175,7 +175,27 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
           <Button icon="plus">Capture</Button>
           <Button iconEnd="chevron-right">Done today</Button>
           <Button variant="link">See this week's analytics</Button>
+          <Button variant="chrome" icon="close" label="Close" />
           <Button disabled>Disabled</Button>
+          <Button variant="primary" disabled>
+            Disabled primary
+          </Button>
+        </div>
+        <div className="refgrid">
+          <Button variant="primary" busy>
+            Saving
+          </Button>
+          <Button busy>Busy</Button>
+          <Button variant="quiet" busy>
+            Busy quiet
+          </Button>
+          <Button variant="destructive" filled busy>
+            Deleting
+          </Button>
+          <Button variant="primary" keys="return">
+            Save
+          </Button>
+          <Button keys="esc">Cancel</Button>
         </div>
         <div className="refgrid">
           <Button variant="primary" size="compact">
@@ -221,6 +241,7 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
           <Chip pressed>Mon</Chip>
           <Chip pressed={false}>Tue</Chip>
           <Segmented<'calendar' | 'list'> label="Timeline view" options={[['calendar', 'Calendar'], ['list', 'List']]} value={view} onChange={setView} />
+          <Segmented<'end' | 'now'> label="Stop" stacked options={[['end', 'At the end of the block'], ['now', 'Now']]} value="end" onChange={() => {}} />
           <Switch checked={on} onChange={setOn} label="Add to this week" />
           <Switch checked={false} onChange={() => {}} label="Remind me" />
           <WeekPills value="next" onChange={() => {}} />
@@ -228,6 +249,11 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         </div>
         <TextField label="Title" value="Call the bank" onChange={() => {}} help="Short and specific" />
         <TextField label="Estimate" value="" onChange={() => {}} error="Give it an estimate" />
+        <FieldButton label="Day" value="Tomorrow" onClick={() => {}} />
+        <div className="small quiet" id="ref-times">
+          How many times
+        </div>
+        <Stepper labelledBy="ref-times" value={3} min={1} max={7} step={1} shown={(n) => `${n} a week`} said={(n) => `${n} times a week`} less="How many times" more="How many times" onChange={() => {}} />
         <EstimateSlider label="Time estimate" value={320} onChange={() => {}} />
         <Editing />
         <div className="refgrid">
@@ -235,7 +261,26 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
           <Pill tone="amber">Behind</Pill>
           <Pill tone="green">On track</Pill>
           <Pill tone="grey">Paused</Pill>
+          <Pill tone="reason">Due Friday</Pill>
         </div>
+      </Part>
+
+      <Part title="Parts">
+        <FoldHeader label="Done today" count={3} open={false} onToggle={() => {}} />
+        <FoldHeader label="Done today" count={3} open onToggle={() => {}} />
+        <Meter label="Planned this week" now={420} max={600} parts={{ project: 240, practice: 120, oneoff: 60 }} said="7 hours of 10 planned">
+          7h of 10h planned
+        </Meter>
+        <div className="refgrid">
+          <KindMark kind="project" />
+          <KindMark kind="practice" />
+          <KindMark kind="oneoff" />
+          <Tooltip text="Planned by the hour">
+            <Button variant="icon" icon="info" label="About planned time" />
+          </Tooltip>
+        </div>
+        <CalendarKey strip />
+        <ConfirmQuestion question="Delete Kitchen renovation?" line="Its 4 tasks go too." yes="Yes, delete" verb="destructive" onYes={() => {}} onCancel={() => {}} />
       </Part>
 
       <Tags phone={props.layout === 'phone'} />
@@ -269,8 +314,11 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
             Undo
           </button>
         </div>
-        <div className="sheet stack8" role="dialog" aria-label="Block ended" style={{ position: 'static', transform: 'none' }}>
-          <h3>Block ended</h3>
+        <div className="sheet headed stack8" role="dialog" aria-labelledby="ref-sheet" style={{ position: 'static', transform: 'none', animation: 'none' }}>
+          <div className="sheethead">
+            <h2 id="ref-sheet">Block ended</h2>
+            <Button variant="chrome" icon="close" label="Close" />
+          </div>
           <p>Revise chapter three</p>
           <div className="refgrid">
             <Button variant="primary" icon="done">

@@ -63,7 +63,7 @@ describe('Schedule on desktop', () => {
     await open();
     expect(await screen.findByText('0 of 3 placed')).toBeInTheDocument();
     const list = screen.getByRole('list', { name: 'Tasks' });
-    expect([...list.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['▸Collect the sources', '2Write chapter one', '3Paint the fence']);
+    expect([...list.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['Collect the sources', '2Write chapter one', '3Paint the fence']);
     expect(within(list).getByRole('button', { name: /^Collect the sources/ })).toHaveAttribute('aria-current', 'step');
     expect(row('Paint the fence')).toHaveClass('is-maint');
     const cur = now();
@@ -135,7 +135,7 @@ describe('Schedule on desktop', () => {
     await open();
     await userEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
     expect(within(row('Collect the sources')).getByText('Skipped')).toBeInTheDocument();
-    expect(row('Collect the sources').querySelector('.schedmark')).toHaveTextContent('–');
+    expect(row('Collect the sources').querySelector('.schedmark [data-icon="minus"]')).not.toBeNull();
     expect(rowButton(/^Write chapter one/)).toHaveAttribute('aria-current', 'step');
     await userEvent.click(rowButton(/^Collect the sources/));
     expect(within(now()).getByRole('heading', { name: 'Collect the sources' })).toBeInTheDocument();
@@ -227,7 +227,7 @@ describe('Schedule on desktop', () => {
     const practices = screen.getByRole('list', { name: 'Practices' });
     const tasks = screen.getByRole('list', { name: 'Tasks' });
     expect(practices.compareDocumentPosition(tasks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect([...practices.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['▸Morning stretch']);
+    expect([...practices.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['Morning stretch']);
     expect([...tasks.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['1Collect the sources', '2Write chapter one', '3Paint the fence']);
     // Drawn as Week draws a practice: teal, with a double edge, not by colour alone.
     expect(row('Morning stretch')).toHaveClass('is-practice');
@@ -597,14 +597,14 @@ describe('Schedule on desktop', () => {
     const tasks = await screen.findByRole('list', { name: 'Tasks' });
     expect(now().compareDocumentPosition(tasks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const order = () => [...tasks.querySelectorAll('.schedbtn')].map((b) => b.textContent);
-    expect(order()).toEqual(['▸Collect the sources', '2Write chapter one', '3Paint the fence']);
+    expect(order()).toEqual(['Collect the sources', '2Write chapter one', '3Paint the fence']);
     const fence = rowButton(/^Paint the fence/);
     await userEvent.click(fence);
     await closePopup();
     expect(within(now()).getByRole('heading', { name: 'Paint the fence' })).toBeInTheDocument();
     expect(within(now()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
     // Nothing in the list moved, so the row clicked is still there, with focus.
-    expect(order()).toEqual(['1Collect the sources', '2Write chapter one', '▸Paint the fence']);
+    expect(order()).toEqual(['1Collect the sources', '2Write chapter one', 'Paint the fence']);
     expect(fence).toBeInTheDocument();
     expect(fence).toHaveFocus();
     expect(fence).toHaveAttribute('aria-current', 'step');

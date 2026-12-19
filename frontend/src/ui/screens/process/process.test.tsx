@@ -255,14 +255,14 @@ describe('Process on desktop', () => {
   it('opens the list from Choose where it goes, and the filled button and the legend follow what is chosen', async () => {
     await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
-    expect(legend()).toEqual(['↩Choose', 'Alt+SSkip', 'Alt+FMark done', 'Alt+LLater', 'Alt+ZUndo', 'Alt+HAll keys']);
+    expect(legend()).toEqual(['Choose', 'Alt+SSkip', 'Alt+FMark done', 'Alt+LLater', 'Alt+ZUndo', 'Alt+HAll keys']);
     expect(card().querySelector('.pxlegend')).toHaveAttribute('aria-hidden', 'true');
     await userEvent.click(btn('Choose where it goes'));
     expect(picker()).toHaveFocus();
     expect(picker()).toHaveAttribute('aria-expanded', 'true');
     await userEvent.click(screen.getByRole('option', { name: 'Learn to bake bread' }));
     expect(btn('Add to Learn to bake bread')).toHaveClass('pri');
-    expect(legend()[0]).toBe('↩Add');
+    expect(legend()[0]).toBe('Add');
     // The week joins the button's words.
     await userEvent.click(screen.getByRole('button', { name: 'Add to this week' }));
     expect(card().querySelector('.btn.pri')).toHaveAccessibleName('Add to Learn to bake bread and this week');
@@ -808,7 +808,7 @@ describe('Process on desktop', () => {
     expect(within(card()).getByRole('alert')).toHaveTextContent('Delete this item?');
     expect(card()).toHaveFocus();
     expect(within(card()).queryByRole('button', { name: 'Skip' })).toBeNull();
-    expect(legend()).toEqual(['↩Yes, delete', 'escCancel']);
+    expect(legend()).toEqual(['Yes, delete', 'escCancel']);
     // Outlined, so the filled button stays the one filled button.
     expect(btn('Yes, delete').className).toBe('btn danger sm');
     expect(card().querySelectorAll('.btn.pri')).toHaveLength(1);
@@ -854,8 +854,8 @@ describe('Process on desktop', () => {
     expect([...sheet.querySelectorAll('.pxkeys > div')].map((r) => r.textContent)).toEqual([
       '⌥EEdit the title',
       '⌥TAdd tags',
-      // ↩ and esc are said by name.
-      '↩ReturnChoose a place, then add it',
+      // Return and esc are said by name; Return's cap is its icon.
+      'ReturnChoose a place, then add it',
       '⌥WThis week',
       '⌥NNext week',
       '⌥UChange the milestone',
@@ -1046,16 +1046,16 @@ describe('Process on desktop', () => {
     const caps = () => [...card().querySelectorAll('.pxlegend .keycap')].map((k) => k.textContent);
     await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
-    expect(caps()).toEqual(['↩', '⌥S', '⌥F', '⌥L', '⌥Z', '⌥H']);
+    expect(caps()).toEqual(['', '⌥S', '⌥F', '⌥L', '⌥Z', '⌥H']);
     cleanup();
     keysOn();
     await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     // In the place field, as in any field, a key still needs Option.
     await waitFor(() => expect(picker()).toHaveFocus());
-    expect(caps()).toEqual(['↩', '⌥S', '⌥F', '⌥L', '⌥Z', '⌥H']);
+    expect(caps()).toEqual(['', '⌥S', '⌥F', '⌥L', '⌥Z', '⌥H']);
     act(() => within(title()).getByRole('button').focus());
-    expect(caps()).toEqual(['↩', 'S', 'F', 'L', 'Z', 'H']);
+    expect(caps()).toEqual(['', 'S', 'F', 'L', 'Z', 'H']);
     // Each control names both.
     expect(btn('Skip')).toHaveAttribute('aria-keyshortcuts', 'S Alt+S');
   });
@@ -1064,7 +1064,7 @@ describe('Process on desktop', () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
     await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
-    for (const k of card().querySelectorAll('.pxlegend .keycap')) expect(k.textContent).toMatch(/^(↩|Alt\+.)$/);
+    for (const k of card().querySelectorAll('.pxlegend .keycap')) expect(k.querySelector('[data-icon="return"]') ?? k.textContent).toSatisfy((c) => typeof c !== 'string' || /^Alt\+.$/.test(c));
   });
 
   /** Records each animation, as a browser would run it, with its end held until land(). */
@@ -1386,7 +1386,7 @@ describe('Adding a project from the picker', () => {
     expect([name.selectionStart, name.selectionEnd]).toEqual([15, 15]);
     // No milestone here: it's chosen under the picker, for new projects and old alike.
     expect(within(form()).queryByRole('textbox', { name: /Milestone/ })).toBeNull();
-    expect(within(form()).getByRole('button', { name: 'Add project' })).toHaveTextContent('↩');
+    expect(within(form()).getByRole('button', { name: 'Add project' }).querySelector('.keycap [data-icon="return"]')).not.toBeNull();
     expect(within(form()).getByRole('button', { name: 'Cancel' })).toHaveTextContent('esc');
     // The picker is replaced by the form, with the rest of the card's choices.
     expect(screen.queryByRole('combobox', { name: 'Where it goes' })).toBeNull();
@@ -1782,7 +1782,7 @@ describe('Editing the item on the card', () => {
     expect(field).toHaveFocus();
     expect([field.selectionStart, field.selectionEnd]).toEqual([13, 13]);
     expect(within(card()).getByText('Up to 2,000 characters.')).toBeInTheDocument();
-    expect(btn('Save')).toHaveTextContent('↩');
+    expect(btn('Save').querySelector('.keycap [data-icon="return"]')).not.toBeNull();
     expect(btn('Cancel')).toHaveTextContent('esc');
     // Esc or Cancel puts the old title back.
     await userEvent.type(field, ' about the loan');
@@ -1812,7 +1812,7 @@ describe('Editing the item on the card', () => {
     const box = () => within(card()).getByRole('textbox', { name: 'Description' });
     expect(box()).toHaveFocus();
     expect(within(card()).getByRole('toolbar', { name: 'Formatting' })).toBeInTheDocument();
-    expect(btn('Save')).toHaveTextContent('↩');
+    expect(btn('Save').querySelector('.keycap [data-icon="return"]')).not.toBeNull();
     await userEvent.type(box(), 'Ask about{Enter}the rate');
     expect(box()).toHaveValue('Ask about\nthe rate');
     await userEvent.keyboard('{Escape}');

@@ -71,7 +71,7 @@ describe('Later in Process, desktop', () => {
         .map((b) => b.textContent),
     ).toEqual(['Skip', 'Mark done', 'Later', 'More']);
     expect(btn('Later')).toHaveAttribute('aria-keyshortcuts', 'Alt+L');
-    expect(legend()).toEqual(['↩Choose', 'Alt+SSkip', 'Alt+FMark done', 'Alt+LLater', 'Alt+ZUndo', 'Alt+HAll keys']);
+    expect(legend()).toEqual(['Choose', 'Alt+SSkip', 'Alt+FMark done', 'Alt+LLater', 'Alt+ZUndo', 'Alt+HAll keys']);
   });
 
   it(

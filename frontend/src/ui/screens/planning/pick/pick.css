@@ -194,7 +194,7 @@
 /* The real heading sticks as its tasks scroll under it: one line, 44px at most, and a focused row is never under it.
    Where there's little height, or the text is large, it stays put. */
 :where([data-layout='phone']) .planning .pkscroll{scroll-padding-top:44px}
-:where([data-layout='phone']) .planning .pph{position:sticky;top:-16px;z-index:calc(var(--z-raised) + 2);flex-wrap:nowrap;max-height:44px;margin:0 calc(-1 * var(--space-2));padding:var(--space-1) var(--space-3);font-size:var(--fs-label);white-space:nowrap}
+:where([data-layout='phone']) .planning .pph{position:sticky;top:-16px;z-index:calc(var(--z-raised) + 2);background:var(--card);flex-wrap:nowrap;max-height:44px;margin:0 calc(-1 * var(--space-2));padding:var(--space-1) var(--space-3);font-size:var(--fs-label);white-space:nowrap}
 :where([data-layout='phone']) .planning .pph .pn{overflow:hidden;text-overflow:ellipsis}
 :where([data-layout='phone']) .planning .pph .rtag{flex:none}
 @media (max-height:37.5em){:where([data-layout='phone']) .planning .pph{position:static;flex-wrap:wrap;max-height:none;white-space:normal}}
@@ -203,9 +203,8 @@
 :where([data-layout='phone']) .planning .pkt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
 :where([data-layout='phone']) .planning .pkt .small{color:var(--ink-2)}
 :where([data-layout='phone']) .planning .plede{padding:var(--space-1) var(--space-2) var(--space-1) var(--space-3)}
-:where([data-layout='phone']) .planning .plede p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 :where([data-layout='phone']) .planning .needstrip{display:flex;align-items:center;gap:var(--space-2);min-height:44px;padding:0 var(--space-4);border-top:1px solid var(--hairline);background:var(--card);color:var(--ink-2);white-space:nowrap}
-:where([data-layout='phone']) .planning .needstrip .needw{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+:where([data-layout='phone']) .planning .needstrip .needw{flex:1 1 auto;min-width:0}
 :where([data-layout='phone']) .planning .needstrip strong{color:var(--ink)}
 :where([data-layout='phone']) .planning .needstrip .link{flex:none;min-width:var(--tap);min-height:var(--tap);padding:0 var(--space-1)}
 :where([data-layout='phone']) .planning .msl{padding:var(--space-1) 0 0}
@@ -321,3 +320,9 @@
 /* At the accessibility text sizes the time beside a name squeezed it until short words broke mid-word, so the time goes on its own line under the name, which takes the whole width. */
 :where([data-layout]) .flowpane.big .planning .tk.editrow{grid-template-columns:44px minmax(0,1fr)}
 :where([data-layout]) .flowpane.big .planning .tk.editrow>:is(.tq,.tpw){grid-column:2;justify-content:flex-start}
+
+/* A project's name once it sticks under the tabs: opaque, with a hairline under it only while stuck. */
+:where([data-layout='phone']) .planning .pph[data-stuck]{box-shadow:0 var(--border-hairline) 0 var(--hairline)}
+/* Pick's own heading row on phone: the step's name, then Add suggested and More. */
+:where([data-layout]) .planning .pickhead{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-1) 0}
+:where([data-layout]) .planning .pickhead h2{margin:0}

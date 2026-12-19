@@ -166,8 +166,8 @@ describe('Pick tasks: one list', () => {
     expect(screen.queryByText(/cancels the 3h left/)).toBeNull();
     // The project's mark and colour, as on every project heading in the list, and buttons that name it.
     const heading = screen.getByRole('heading', { name: 'Sort the photos' });
-    expect(heading.querySelector('.projmark')).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getByRole('heading', { name: /^Write the report/ }).querySelector('.projmark')).not.toBeNull();
+    expect(heading.querySelector('.kindmark.k-project')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('heading', { name: /^Write the report/ }).querySelector('.kindmark.k-project')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Mark project done' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Drop project' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Finish' })).toBeNull();
@@ -1851,7 +1851,9 @@ describe('Pick tasks: this stretch first', () => {
 describe('Pick tasks on phone: this stretch first', () => {
   it('leaves the dates to the header, names the tab Tasks, drops each project adder line, and keeps a one-line strip above the bottom bar', async () => {
     await openPlanning({ step: 1, layout: 'phone', seed: seedStretch });
-    const head = (await screen.findByRole('heading', { name: 'Pick tasks' })).closest('.pkhead')!;
+    // Its own class, not the search list's group heading's.
+    const head = (await screen.findByRole('heading', { name: 'Pick tasks' })).closest('.pickhead')!;
+    expect(head.classList.contains('pkhead')).toBe(false);
     expect(head).toHaveTextContent(/^Pick tasks/);
     expect(screen.getByRole('button', { name: 'Nov 2 to 8' })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('button', { name: 'Tasks', pressed: true })).toBeInTheDocument();

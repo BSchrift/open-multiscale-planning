@@ -74,7 +74,7 @@ describe.each(['desktop', 'phone'] as const)('Pick tasks, on %s', (layout) => {
     expect(pills(pickRow('Collect the sources'))).toEqual([]);
     const heading = screen.getByRole('heading', { name: /^Pick tasks/, level: 2 });
     const slot = (await findSlotButton()).closest('.tagslot')!;
-    expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : heading.closest('.pkhead')!.nextElementSibling === slot).toBe(true);
+    expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : heading.closest('.pickhead')!.nextElementSibling === slot).toBe(true);
     // The week's shape: its time, its kinds and each project's aim.
     const shapeOf = () => [...screen.getByRole('region', { name: 'Planned' }).querySelectorAll('.between, .legend, .wsrows')].map((n) => n.textContent).join(' | ');
     const shape = layout === 'desktop' ? shapeOf() : null;

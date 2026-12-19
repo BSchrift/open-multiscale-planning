@@ -63,6 +63,20 @@ export function PickPhone(props: PickProps) {
   useEffect(() => {
     if (sel.on) root.current?.querySelector<HTMLElement>('.selbox')?.focus();
   }, [sel.on]);
+  // A project's name is marked while it's stuck under the tabs, part of it above the list's top edge, so only then
+  // does it draw its hairline.
+  useEffect(() => {
+    const box = root.current;
+    if (!box || typeof IntersectionObserver === 'undefined') return;
+    const seen = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) e.target.toggleAttribute('data-stuck', e.intersectionRatio < 1 && e.boundingClientRect.top < (e.rootBounds?.top ?? 0));
+      },
+      { root: box, threshold: [1] },
+    );
+    box.querySelectorAll('.pph').forEach((h) => seen.observe(h));
+    return () => seen.disconnect();
+  });
   const closeSheet = () => {
     setSheet(null);
     props.back?.done();
@@ -73,7 +87,7 @@ export function PickPhone(props: PickProps) {
   return (
     <>
       <div ref={root} className="scroll pkscroll">
-        <div className="pkhead">
+        <div className="pickhead">
           <div className="pkt">
             <h2 tabIndex={-1} aria-describedby={props.tags.statusId}>Pick tasks</h2>
           </div>

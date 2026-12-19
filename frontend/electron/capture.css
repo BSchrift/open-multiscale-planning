@@ -76,10 +76,11 @@ input::placeholder {
   display: none;
 }
 
-/* Saved: the tick and what it saved where, in place of the field, until the panel goes. Nothing fades or moves. */
+/* Saved: the tick and what it saved where, in place of the field, until the panel goes. Nothing fades or moves. The
+   status is always there, empty and taking no room, so VoiceOver reads the words as they arrive. */
 [data-saved] {
-  display: none;
-  flex: 1;
+  display: flex;
+  flex: 0 0 0;
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -98,8 +99,12 @@ input::placeholder {
   height: 20px;
 }
 
+body:not(.saved) [data-saved] > svg {
+  display: none;
+}
+
 body.saved [data-saved] {
-  display: flex;
+  flex: 1;
 }
 
 body.saved input {

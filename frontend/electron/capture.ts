@@ -1,4 +1,4 @@
-declare const multiscaleCapture: { save(text: string): Promise<string>; dismiss(): Promise<void> };
+declare const multiscaleCapture: { save(text: string): Promise<string>; dismiss(): Promise<void>; onOpen(listener: () => void): void };
 
 const field = document.querySelector('input')!;
 const problem = document.querySelector<HTMLElement>('[data-problem]')!;
@@ -39,10 +39,11 @@ field.addEventListener('keydown', (event) => {
 });
 
 // Each opening starts at the field, the last save's words gone.
-window.addEventListener('focus', () => {
+multiscaleCapture.onOpen(() => {
   window.clearTimeout(going);
   document.body.classList.remove('saved');
   saved.textContent = '';
   field.focus();
 });
+window.addEventListener('focus', () => field.focus());
 field.focus();

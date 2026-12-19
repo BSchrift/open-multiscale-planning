@@ -143,7 +143,7 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   // In the app's font, which the panel carries beside its stylesheet.
   await expect.poll(() => capture.evaluate(async () => (await document.fonts.load('17px "Instrument Sans Variable"')).length)).toBeGreaterThan(0);
   // This window gets no database of its own.
-  expect(await capture.evaluate(() => Object.keys((window as unknown as { multiscaleCapture: object }).multiscaleCapture))).toEqual(['save', 'dismiss']);
+  expect(await capture.evaluate(() => Object.keys((window as unknown as { multiscaleCapture: object }).multiscaleCapture))).toEqual(['save', 'dismiss', 'onOpen']);
   expect(await capture.evaluate(() => 'multiscaleElectron' in window)).toBe(false);
   // Served by the app's own scheme, as the main page is, from a folder of its own, and its CSP still holds.
   expect(capture.url()).toBe('multiscale-app://capture/capture.html');
@@ -195,9 +195,11 @@ test("the capture key opens the app's own Capture while its window is in front, 
   await pastSetup(page);
   await expect.poll(() => running.windows().some((w) => w.url().endsWith('capture.html'))).toBe(true);
   const visible = () => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length);
-  const focused = () => running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isFocused());
-  await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.focus());
-  await expect.poll(focused).toBe(true);
+  // Whether the window is in front is macOS's to say, and a test run can't bring an app in front of the one in use, so
+  // the window says so here.
+  const inFront = (front: boolean) =>
+    running.evaluate(({ BrowserWindow }, front) => void (BrowserWindow.fromId(1)!.isFocused = () => front), front);
+  await inFront(true);
   // As the global shortcut's callback does.
   await running.evaluate(({ app: a }) => void a.emit('capture-key'));
   await expect(page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
@@ -205,8 +207,7 @@ test("the capture key opens the app's own Capture while its window is in front, 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
 
-  await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.blur());
-  await expect.poll(focused).toBe(false);
+  await inFront(false);
   await running.evaluate(({ app: a }) => void a.emit('capture-key'));
   const panel = running.windows().find((w) => w.url().endsWith('capture.html'))!;
   await expect(panel.getByRole('textbox', { name: 'Capture to Inbox' })).toBeFocused();

@@ -256,6 +256,11 @@ function createCaptureWindow() {
     // A panel takes the keyboard without activating the app, so focus returns to where the user was, and it shows
     // over full-screen apps.
     type: 'panel',
+    // On macOS's popover material, as the system's own panels are: what's behind shows through, blurred. The page is
+    // transparent over it, and opaque under Reduce transparency or Increase contrast (capture.css).
+    vibrancy: 'popover',
+    visualEffectState: 'active',
+    backgroundColor: '#00000000',
     show: false,
     webPreferences: { preload: join(__dirname, 'capture-preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });

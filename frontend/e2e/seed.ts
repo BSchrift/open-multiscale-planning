@@ -143,6 +143,20 @@ export async function textSize(page: Page, body: number): Promise<void> {
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 }
 
+/**
+ * Capture's Send to: opens its place list, under the field or as a sheet, and picks a place by its name, or by its
+ * goal's or project's name and its own: "Learn to bake bread, No project" is a goal's backlog.
+ */
+export async function sendTo(page: Page, name: string): Promise<void> {
+  await page.getByRole('dialog', { name: 'Capture' }).getByRole('button', { name: 'Send to', exact: true }).click();
+  const list = page.getByRole('dialog', { name: 'Send to' }).getByRole('group', { name: 'Send to' });
+  const parts = name.split(', ');
+  const group = parts.length > 1 ? list.getByRole('list', { name: parts[0] }) : list;
+  const scope = parts.length > 1 && (await group.count()) ? group : list;
+  await scope.getByRole('button', { name: parts.at(-1)!, exact: true }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Send to' })).toHaveCount(0);
+}
+
 /** Checks a control is at least 44pt each way, the smallest a finger can hit reliably. */
 export async function expectTapTarget(target: Locator): Promise<void> {
   // A control that isn't there fails here, by name, rather than as a timeout in the wait below, which reads like an

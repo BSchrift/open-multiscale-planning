@@ -1,0 +1,1 @@
+Capture's Cancel and Save stay at the foot of a long Capture, on phone and desktop.

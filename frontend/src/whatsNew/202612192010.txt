@@ -1,0 +1,1 @@
+Capture's Send to opens a searchable list of places, with each project's milestones under it.

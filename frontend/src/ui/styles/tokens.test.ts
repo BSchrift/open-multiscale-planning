@@ -196,6 +196,17 @@ describe('the colour tokens', () => {
     expect([light, dark]).toEqual([themes.light.get('--ground'), themes.dark.get('--ground')]);
   });
 
+  // The Mac capture panel sits on macOS's popover material, which shows what's behind it blurred; under Reduce
+  // transparency or Increase contrast it's opaque, in the panel's own colours, since text on the material can fall short.
+  it('give the Mac capture panel the popover material, opaque under Reduce transparency or Increase contrast', () => {
+    const main = readFileSync(join(import.meta.dirname, '../../../electron/main.ts'), 'utf8');
+    const panel = readFileSync(join(import.meta.dirname, '../../../electron/capture.css'), 'utf8');
+    expect(main).toMatch(/vibrancy: 'popover'/);
+    expect(panel).toMatch(/html,\s*body\s*\{[^}]*background: transparent;/);
+    const opaque = /@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\) \{\s*html,\s*body \{\s*background: (#[0-9a-f]{3,6});/.exec(panel);
+    expect(opaque?.[1]).toBe('#fff');
+  });
+
   it('set the matching color-scheme, so scrollbars and form controls follow', () => {
     expect(css).toMatch(/:root \{\s*color-scheme: light;/);
     expect(css).toMatch(/:root:not\(\[data-theme='light'\]\) \{\s*color-scheme: dark;/);

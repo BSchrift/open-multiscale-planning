@@ -71,6 +71,13 @@ test.afterEach(async () => {
   rmSync(dataDir, { recursive: true, force: true });
 });
 
+test('the main window can be as narrow as half a 13-inch display', async () => {
+  const { app: electronApp, page } = await launch();
+  await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
+  const size = await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.isVisible())?.getMinimumSize());
+  expect(size).toEqual([720, 600]);
+});
+
 test('launches to first-run setup with the page isolated from Node', async () => {
   const errors: string[] = [];
   const { page } = await launch();

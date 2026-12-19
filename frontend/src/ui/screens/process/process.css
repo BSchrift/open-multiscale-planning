@@ -1039,6 +1039,23 @@
   background: none;
 }
 
+/* In the top bar after the progress bar, which gives it room while it shows: never over the next item. Capped, so a long
+   place name stays on the bar's line. */
+[data-layout] .pxtop > .pxleave {
+  position: static;
+  flex: 0 0 auto;
+  max-width: 35%;
+  overflow: hidden;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--fs-meta);
+  text-overflow: ellipsis;
+  transform-origin: center;
+}
+
+[data-layout] .pxtop > .pxleave-done {
+  padding: 0;
+}
+
 @keyframes pxleave {
   0% {
     opacity: 0;

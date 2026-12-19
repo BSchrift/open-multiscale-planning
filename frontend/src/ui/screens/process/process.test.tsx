@@ -1169,7 +1169,7 @@ describe('Process on desktop', () => {
     vi.unstubAllGlobals();
   };
 
-  it("shrinks a copy of the item in place into a chip with the place's name, out of reach of keys and screen readers, then removes both", async () => {
+  it("shrinks a copy of the item in place, and shows a chip with the place's name in the top bar, out of reach of keys and screen readers, then removes both", async () => {
     const m = motion();
     try {
       await open();
@@ -1181,15 +1181,17 @@ describe('Process on desktop', () => {
       expect(copy).toHaveAttribute('aria-hidden', 'true');
       expect(copy.inert).toBe(true);
       expect(copy.querySelector('[id]')).toBeNull();
-      // The copy shrinks and fades over --dur-medium; the next item, already drawn, waits unseen until the chip has held
-      // for --dur-fast, so nothing is drawn over its title, then fades in as the chip fades out.
+      // The copy shrinks and fades over --dur-medium; the chip is in the top bar, never over the next item, which fades
+      // in as the copy goes, from halfway.
       expect(m.animated.map((a) => a.el)).toEqual([copy, card().querySelector('.pxitem')]);
       expect(m.animated[0]!.keyframes.at(-1)).toEqual({ opacity: 0, transform: 'scale(.6)' });
       expect(m.animated[0]!.options.duration).toBe(200);
-      // Linear as a whole, so the hold ends at its offset in real time; only the fade in takes the easing.
-      expect(m.animated[1]!.keyframes).toEqual([{ opacity: 0 }, { opacity: 0, offset: 320 / 440, easing: expect.any(String) }, { opacity: 1 }]);
-      expect(m.animated[1]!.options).toMatchObject({ duration: 440, easing: 'linear' });
-      // The chip says where it went, in One offs' look, and is decoration only.
+      expect(m.animated[1]!.keyframes).toEqual([{ opacity: 0 }, { opacity: 0, offset: 0.5, easing: expect.any(String) }, { opacity: 1 }]);
+      expect(m.animated[1]!.options).toMatchObject({ duration: 200, easing: 'linear' });
+      // The chip says where it went, in One offs' look, beside the progress bar, and is decoration only.
+      expect(m.mark()!.parentElement).toHaveClass('pxtop');
+      expect(m.mark()!.previousElementSibling).toHaveClass('pxbar');
+      expect(m.mark()!.style.top).toBe('');
       expect(m.mark()).toHaveTextContent('One offs');
       expect(m.mark()).toHaveClass('pxleave-one_off');
       expect(m.mark()).toHaveAttribute('aria-hidden', 'true');
@@ -1241,7 +1243,9 @@ describe('Process on desktop', () => {
       expect(m.ghost().el.querySelector('.pxedit > span')).toHaveClass('done');
       expect(m.ghost().keyframes.at(-1)).toEqual({ opacity: 0, transform: 'translateY(-16px)' });
       expect(m.mark()!.querySelector('.ansbadge.b-done')).not.toBeNull();
-      // A goal kept on the card: its chip flashes over the card, which stays, with no copy going anywhere.
+      // The Done badge is in the top bar too, beside the progress bar.
+      expect(m.mark()!.parentElement).toHaveClass('pxtop');
+      // A goal kept on the card: its chip flashes in the top bar, and the card stays, with no copy going anywhere.
       const copies = m.animated.length;
       altKey('KeyG', picker());
       await userEvent.type(within(form()).getByRole('textbox', { name: 'Name' }), '{Control>}a{/Control}Tidy home');

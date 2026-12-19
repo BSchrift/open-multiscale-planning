@@ -511,31 +511,33 @@ test('a phone Inbox row swiped from its leading edge shows Process behind it, an
   await expect(card(page).getByRole('heading', { name: 'Fix the gate', level: 1 })).toBeVisible();
 });
 
-test('phone: on a long Inbox, Process and then Select\'s bar pin just above the tab bar, never over the last row', async ({ page }, info) => {
-  test.skip(info.project.name !== 'phone', "the phone's tab bar");
-  await page.clock.install({ time: NOW });
-  await openSeeded(page, Array.from({ length: 12 }, (_, i): Seed => ({ type: 'task', fields: { kind: 'inbox', title: `Item ${i + 1}` } })));
-  await nav(page).getByRole('button', { name: /^Inbox/ }).click();
-  const tabs = (await nav(page).boundingBox())!;
-  /** The bar's gap above the tab bar: a small one, as the docked tray had. */
-  const gap = async (bar: Locator) => {
-    const box = (await bar.boundingBox())!;
-    return tabs.y - (box.y + box.height);
-  };
-  const go = inboxPane(page).locator('.pinnedbar.inboxgo');
-  await expect(go).toBeVisible();
-  expect(await gap(go)).toBeGreaterThanOrEqual(0);
-  expect(await gap(go)).toBeLessThanOrEqual(24);
-  await inboxPane(page).getByRole('button', { name: 'Select', exact: true }).click();
-  await inboxPane(page).getByRole('checkbox', { name: 'Item 1', exact: true }).check();
-  const selected = inboxPane(page).locator('.pinnedbar.inboxselbar');
-  expect(await gap(selected)).toBeGreaterThanOrEqual(0);
-  expect(await gap(selected)).toBeLessThanOrEqual(24);
-  // Scrolled to the end, the last row clears the bar.
-  await inboxPane(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
-  const last = (await inboxPane(page).getByRole('checkbox', { name: 'Item 12' }).locator('xpath=ancestor::label').boundingBox())!;
-  expect(last.y + last.height).toBeLessThanOrEqual((await selected.boundingBox())!.y + 1);
-});
+for (const count of [3, 12]) {
+  test(`phone: with ${count} items, Process and then Select's bar sit just above the tab bar, never over the last row`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', "the phone's tab bar");
+    await page.clock.install({ time: NOW });
+    await openSeeded(page, Array.from({ length: count }, (_, i): Seed => ({ type: 'task', fields: { kind: 'inbox', title: `Item ${i + 1}` } })));
+    await nav(page).getByRole('button', { name: /^Inbox/ }).click();
+    const tabs = (await nav(page).boundingBox())!;
+    /** The bar's gap above the tab bar: a small one, as the docked tray had. */
+    const gap = async (bar: Locator) => {
+      const box = (await bar.boundingBox())!;
+      return tabs.y - (box.y + box.height);
+    };
+    const go = inboxPane(page).locator('.pinnedbar.inboxgo');
+    await expect(go).toBeVisible();
+    expect(await gap(go)).toBeGreaterThanOrEqual(0);
+    expect(await gap(go)).toBeLessThanOrEqual(24);
+    await inboxPane(page).getByRole('button', { name: 'Select', exact: true }).click();
+    await inboxPane(page).getByRole('checkbox', { name: 'Item 1', exact: true }).check();
+    const selected = inboxPane(page).locator('.pinnedbar.inboxselbar');
+    expect(await gap(selected)).toBeGreaterThanOrEqual(0);
+    expect(await gap(selected)).toBeLessThanOrEqual(24);
+    // Scrolled to the end, the last row clears the bar.
+    await inboxPane(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    const last = (await inboxPane(page).getByRole('checkbox', { name: `Item ${count}`, exact: true }).locator('xpath=ancestor::label').boundingBox())!;
+    expect(last.y + last.height).toBeLessThanOrEqual((await selected.boundingBox())!.y + 1);
+  });
+}
 
 test('select mode adds to a project or One offs, and deletes, many items at once', async ({ page }, info) => {
   const phone = info.project.name === 'phone';

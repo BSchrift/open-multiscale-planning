@@ -56,6 +56,18 @@
   margin-right: var(--space-2);
 }
 
+/* On phone the page fills its pane, so on a short Inbox, Process and Select's bar still sit at the screen's foot, just
+   above the tab bar, where a long one pins them. They reach into the pane's padding by as much as their pinned place
+   does (see parts.css). */
+[data-layout='phone'] .pane > .inboxpage {
+  flex: 1 0 auto;
+}
+
+[data-layout='phone'] .inboxpage > .pinnedbar[data-pinned='bottom']:not([data-unpinned]) {
+  margin-top: auto;
+  margin-bottom: calc(var(--space-2) - (var(--space-16) + var(--space-6) + var(--space-1)));
+}
+
 [data-layout] .inboxcount {
   flex: 1;
   text-align: center;

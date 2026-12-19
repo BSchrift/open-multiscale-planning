@@ -10,11 +10,7 @@ import { SETTINGS_ID, updateSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { useMutation } from '../../app/store';
 import { useToast } from '../../components/Toast';
-import { ActionBar } from '../../components/ds/ActionBar';
-import { Button } from '../../components/ds/Button';
-import { Segmented, Switch } from '../../components/ds/Controls';
-import { Icon } from '../../components/ds/Icon';
-import { Sheet } from '../../components/Sheet';
+import { ActionBar, Button, ChoiceField, Icon, Sheet, SheetHead, Switch } from '../../components/ds';
 import { dayDate } from './model';
 
 const maxEvery = (unit: CadenceUnit) => (unit === 'weeks' ? 26 : 12);
@@ -46,7 +42,7 @@ function DateButton(props: { label: string; value: LocalDate; onChange(next: Loc
       </span>
       <span className="datebtn">
         <button type="button" className="field fieldbtn" aria-labelledby={`${id}-label ${id}-value`} onClick={pick}>
-          <Icon name="calendar" size="text" />
+          <Icon name="calendar" size={16} />
           <span id={`${id}-value`} className="grow">
             {dayDate(props.value)}
           </span>
@@ -65,20 +61,17 @@ export function CadenceFields(props: { value: CadenceDraft; showAnchor: boolean;
   const every = value.unit !== 'quarters';
   return (
     <div className="stack8 cadfields">
-      <div className="cadfield">
-        <span className="fieldlabel" aria-hidden="true">
-          How often
-        </span>
-        <Segmented
-          label="How often"
-          options={[
-            ['quarters', 'Calendar quarters'],
-            ['every', 'Every few weeks or months'],
-          ]}
-          value={every ? 'every' : 'quarters'}
-          onChange={(mode) => onChange({ ...value, unit: mode === 'quarters' ? 'quarters' : 'months' })}
-        />
-      </div>
+      {/* Its second option reads as a sentence, so ChoiceField stacks the two. */}
+      <ChoiceField
+        label="How often"
+        showLabel
+        options={[
+          ['quarters', 'Calendar quarters'],
+          ['every', 'Every few weeks or months'],
+        ]}
+        value={every ? 'every' : 'quarters'}
+        onChange={(mode) => onChange({ ...value, unit: mode === 'quarters' ? 'quarters' : 'months' })}
+      />
       {every && (
         <div className="cadfield">
           {/* One row: Every 6 [Weeks | Months], then the slider for the number. */}
@@ -86,7 +79,7 @@ export function CadenceFields(props: { value: CadenceDraft; showAnchor: boolean;
             <label className="strong" htmlFor={ids.every}>
               {`Every ${value.every}`}
             </label>
-            <Segmented
+            <ChoiceField
               label="Weeks or months"
               options={[
                 ['weeks', 'Weeks'],
@@ -153,23 +146,8 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
   };
 
   return (
-    <Sheet
-      title="Planning cadence"
-      onClose={props.onClose}
-      footer={
-        <ActionBar
-          primary={
-            <Button variant="primary" type="button" onClick={submit}>
-              {scheduled && now ? 'End this plan and start again' : 'Save'}
-            </Button>
-          }
-        >
-          <Button type="button" onClick={props.onClose}>
-            Cancel
-          </Button>
-        </ActionBar>
-      }
-    >
+    <Sheet label="Planning cadence" onClose={props.onClose}>
+      <SheetHead title="Planning cadence" onClose={props.onClose} />
       <div className="stack8 cadsheet">
         <Switch checked={scheduled} onChange={setScheduled} label="Planning cadence" />
         {!scheduled && <p className="small quiet">{cur ? `No planning cadence after ${formatDate(cur.end)}.` : 'No planning cadence.'}</p>}
@@ -177,21 +155,16 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
           <>
             <CadenceFields value={draft} showAnchor={!cur} onChange={setDraft} />
             {cur && (
-              <div className="cadfield">
-                <span className="fieldlabel" aria-hidden="true">
-                  When should it start?
-                </span>
-                <Segmented<'end' | 'now'>
-                  label="When should it start?"
-                  stacked
-                  options={[
-                    ['end', `When this plan ends, ${formatDate(cur.end)}`],
-                    ['now', 'End this plan now and start again'],
-                  ]}
-                  value={when}
-                  onChange={setWhen}
-                />
-              </div>
+              <ChoiceField<'end' | 'now'>
+                label="When should it start?"
+                showLabel
+                options={[
+                  ['end', `When this plan ends, ${formatDate(cur.end)}`],
+                  ['now', 'End this plan now and start again'],
+                ]}
+                value={when}
+                onChange={setWhen}
+              />
             )}
             <p className="small">
               {now ? 'New stretch' : 'Next stretch'}: {formatDate(first.start)} to {formatDate(first.end)}
@@ -199,6 +172,14 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
           </>
         )}
       </div>
+      {/* SheetHead's Close is the way out, so the bar holds only the one commit. */}
+      <ActionBar
+        primary={
+          <Button variant="primary" type="button" onClick={submit}>
+            {scheduled && now ? 'End this plan and start again' : 'Save'}
+          </Button>
+        }
+      />
     </Sheet>
   );
 }

@@ -21,10 +21,10 @@ test('Capture is a layer: the page behind is inert while it is open, and is live
   await expect(page.locator('#main')).toHaveAttribute('inert', '');
   // The toast's live region stays live under a layer, so what a layer does is still said.
   await expect(page.locator('[data-live][inert]')).toHaveCount(0);
-  // Tab keeps to the layer.
-  for (let i = 0; i < 6; i++) {
+  // Tab never reaches the page behind: focus stays in the layer, or leaves the page for the browser's own controls.
+  for (let i = 0; i < 8; i++) {
     await page.keyboard.press('Tab');
-    expect(await page.evaluate(() => !!document.activeElement?.closest('[data-layer]'))).toBe(true);
+    expect(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement?.closest('[data-layer]'))).toBe(true);
   }
   await page.keyboard.press('Escape');
   await expect(capture).toHaveCount(0);

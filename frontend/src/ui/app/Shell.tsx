@@ -470,13 +470,14 @@ function CalendarConnected() {
  * Marks the root with data-text='large' at the accessibility text sizes (Body past 23pt: AX1 and up on phone, Larger on
  * desktop), which the large-text stylesheet keys on.
  */
-function useLargeTextMark() {
+function LargeTextMark() {
   const big = useLargeText();
   useEffect(() => {
     if (big) document.documentElement.dataset.text = 'large';
     else delete document.documentElement.dataset.text;
     return () => void delete document.documentElement.dataset.text;
   }, [big]);
+  return null;
 }
 
 /** Setup until first run has finished, then the app. The settings record carries this between devices. */
@@ -484,7 +485,6 @@ export function Shell(props: { initial?: Route }) {
   const { layout, platform } = useApp();
   const settings = useQuery((sql) => getSettings(sql), []);
   useNativeAppearance();
-  useLargeTextMark();
   // The data opened and the app drew, so a newly downloaded bundle is kept rather than rolled back.
   const started = settings.data !== undefined;
   useEffect(() => {
@@ -510,6 +510,9 @@ export function Shell(props: { initial?: Route }) {
   // Toasts sit inside the layout, which is what styles them.
   return (
     <div data-layout={layout}>
+      {/* Inside the layout, so the box it measures text by follows the layout's text size: before the data opens there's
+          no layout, and a box on the body never sees the phone's size change. */}
+      <LargeTextMark />
       <ToastProvider>
         {settings.data.setup_done_at ? (
           <NavProvider layout={layout} {...(props.initial ? { initial: props.initial } : {})}>

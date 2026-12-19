@@ -30,7 +30,7 @@
   justify-self: start;
 }
 
-:root[data-text='large'] [data-layout] :is(.weektop, .pph, .dlband.pinned, .sffold, .taxis, .pkaxis, .planpin, .planleft, .pickside, .cright, .wkshiftcol, .dlcol, .schednow) {
+:root[data-text='large'] [data-layout] :is(.weektop, .pph, .dlband.pinned, .taxis, .pkaxis, .planpin, .planleft, .pickside, .cright, .wkshiftcol, .dlcol, .schednow) {
   position: static;
 }
 

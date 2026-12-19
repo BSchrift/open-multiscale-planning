@@ -22,6 +22,7 @@ import { sincePlanned } from '../../../core/queue';
 import { recorded } from '../../../core/undo';
 import { weekNumbers } from '../../../core/weekNumbers';
 import { useLargeText } from '../../app/largeText';
+import { useOverlay } from '../../app/nav';
 import { useApp, useMutation } from '../../app/store';
 import { undoMessage, useUndoHistory } from '../../app/undoHistory';
 import { useOpenPractice } from '../../components/blocks/BlockName';
@@ -429,6 +430,8 @@ export function PlanTodaySheet(props: { data: TodayData; missed: Missed; place: 
   const { onClose } = props;
   const plan = usePlanToday(props.data);
   const [away, setAway] = useState(false);
+  // Out of sight under a row's popup, which is drawn in place and so before this sheet (as the To schedule sheet does).
+  const behind = useOverlay() !== null;
   const land = useFocusLanding();
   const back = (row: Row, placed: boolean) => {
     setAway(false);
@@ -449,7 +452,7 @@ export function PlanTodaySheet(props: { data: TodayData; missed: Missed; place: 
   };
   if (away) return null;
   return (
-    <Sheet label="Plan today" onClose={onClose} tall className="tdsheet ptsheet">
+    <Sheet label="Plan today" onClose={onClose} tall className={`tdsheet ptsheet${behind ? ' behind' : ''}`}>
       {plan && <Body plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} onWeek={props.onWeek} onChoose={choose} />}
     </Sheet>
   );

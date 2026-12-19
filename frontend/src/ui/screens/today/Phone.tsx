@@ -15,7 +15,7 @@ import { blockAhead, coveredWeek, stretchRow, weekGate, weekRow } from '../../..
 import { DRAWN_DAY, GRID, isOpen } from '../../../core/slots';
 import { notesForDay } from '../../../core/queries';
 import { useDrawnMark } from '../../app/drawn';
-import { PaneShown, useNav } from '../../app/nav';
+import { PaneShown, useNav, useOverlay } from '../../app/nav';
 import { useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
@@ -618,6 +618,9 @@ function WaitingSheet(props: {
   const act = useWeekActions();
   // Held, a row lifts and the sheet steps aside, so it can be let go on the day; dropped there, it's placed.
   const [aside, setAside] = useState(false);
+  // A row's popup is drawn in place, before the layout root's end where this sheet is, so the sheet steps out of sight
+  // under it until it closes.
+  const behind = useOverlay() !== null;
   const { landing, takeOff, asking } = useLanding(lane?.model.blocks ?? [], lane?.week ?? data.date);
   const all = lane?.days.flatMap((g) => g.items) ?? [];
   const plan = lane?.data.weekPlans.find((p) => p.week_start === lane.week);
@@ -632,7 +635,7 @@ function WaitingSheet(props: {
   const daySaid = (date: LocalDate) => dayName(date).replace(/^(Today|Tomorrow|Yesterday)$/, (n) => n.toLowerCase());
   return (
     <>
-    <Sheet label={other ? `To schedule ${weekSaid(other, current)}` : 'To schedule'} onClose={onClose} tall className="tdsheet" aside={aside}>
+    <Sheet label={other ? `To schedule ${weekSaid(other, current)}` : 'To schedule'} onClose={onClose} tall className={`tdsheet${behind ? ' behind' : ''}`} aside={aside}>
       <div className="between">
         <div>
           <h2>To schedule</h2>

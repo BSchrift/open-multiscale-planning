@@ -174,11 +174,12 @@ describe('Plan today', () => {
     expect(within(row).getByRole('button', { name: 'Drop Renew the passport' })).toHaveTextContent(/^Drop$/);
   });
 
-  it("a row's name opens the task's popup", async () => {
+  it("a row's name opens the task's popup, over the sheet, which steps out of sight under it", async () => {
     await open(morning, { layout: 'phone' });
     const sheet = await plan('phone');
     await userEvent.click(within(list(sheet, 'For today')).getByRole('button', { name: 'Buy stamps' }));
     await taskPopup('Buy stamps');
+    expect(sheet).toHaveClass('behind');
   });
 
   for (const layout of ['phone', 'desktop'] as const) {

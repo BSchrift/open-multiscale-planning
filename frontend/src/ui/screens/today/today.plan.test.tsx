@@ -234,6 +234,19 @@ describe('work that needs a new time waits in To schedule', () => {
     await w.create('block_outcome', { result: 'not', answered_at: at('09:00') }, outcomeId('missed'));
   };
 
+  it('on phone, a row opened from the To schedule sheet shows its popup over the sheet, which steps out of sight until it closes', async () => {
+    await open(repeating, { layout: 'phone' });
+    const sheet = await weekSheet();
+    await userEvent.click(within(sheet).getByRole('button', { name: /^Water the plants, / }));
+    const popup = await dialog('Water the plants');
+    // The popup is drawn in place and the sheet at the layout's root, so the sheet would cover it if it stayed in sight.
+    expect(screen.getByRole('dialog', { name: 'To schedule', hidden: true })).toHaveClass('behind');
+    expect(popup).not.toHaveClass('behind');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Water the plants' })).toBeNull());
+    expect(await dialog('To schedule')).not.toHaveClass('behind');
+  });
+
   for (const layout of ['desktop', 'phone'] as const) {
     it(`on ${layout}, Drop on a repeating one off drops just this missed time, and Undo brings it back`, async () => {
       const t = await open(repeating, { layout });

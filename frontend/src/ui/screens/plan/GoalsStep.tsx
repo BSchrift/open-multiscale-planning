@@ -521,10 +521,10 @@ export function GoalsStep(props: {
           </div>
         )}
         <div className="row">
-          <Button {...btn} icon="plus" type="button" aria-label={`Add project to ${g.title}`} onClick={() => setAdding({ kind: 'project', goal: g.id })}>
+          <Button {...btn} variant="quiet" icon="plus" type="button" aria-label={`Add project to ${g.title}`} onClick={() => setAdding({ kind: 'project', goal: g.id })}>
             Add project
           </Button>
-          <Button {...btn} icon="plus" type="button" aria-label={`Add practice to ${g.title}`} onClick={() => setAdding({ kind: 'practice', goal: g.id })}>
+          <Button {...btn} variant="quiet" icon="plus" type="button" aria-label={`Add practice to ${g.title}`} onClick={() => setAdding({ kind: 'practice', goal: g.id })}>
             Add practice
           </Button>
         </div>

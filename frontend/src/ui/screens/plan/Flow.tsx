@@ -641,8 +641,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     const stretch = { stretchStart: st.start, stretchEnd: st.end };
     nav.openOverlay('process', item ? { ...stretch, item } : stretch);
   };
-  const sortedCount = ran && ran.filter((id) => !inbox.some((i) => i.id === id)).length;
-  const summary = ran && !overlay ? `${sortedCount} sorted. ${inbox.length ? `${inbox.length} still in your Inbox.` : 'Your Inbox is clear.'}` : null;
+  const summary = ran && !overlay ? (inbox.length ? `${inbox.length} to sort in the Inbox` : 'Inbox clear') : null;
   const inboxNext = (sorted: boolean) => {
     writeFlow({ inbox: sorted ? inbox.map((i) => i.id) : null });
     next();

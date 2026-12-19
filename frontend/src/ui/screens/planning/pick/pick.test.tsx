@@ -463,7 +463,8 @@ describe('Pick tasks: the week beside', () => {
     expect(within(week()).queryByText(/ free/)).toBeNull();
     expect(within(week()).getByRole('img', { name: 'Weekly aim 4h, 0m planned, 4h short' })).toBeInTheDocument();
     expect(within(week()).getByText('0m of 4h')).toBeInTheDocument();
-    expect(within(week()).getByText('1h 30m, no aim')).toBeInTheDocument();
+    expect(within(week()).getByText('1h 30m')).toBeInTheDocument();
+    expect(within(week()).queryByText(/no aim/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }));
     await waitFor(async () => expect(await minutesOf(t, 't1')).toBe(120));
     expect(await within(week()).findByText('Projects 2h')).toBeInTheDocument();

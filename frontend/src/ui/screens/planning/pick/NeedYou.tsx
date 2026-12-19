@@ -136,7 +136,6 @@ export function NeedDialog(props: PickProps & { phone: boolean; onClose(): void;
           </section>
         ) : null,
       )}
-      <p className="small quiet">A title goes to it in its project.</p>
     </Sheet>
   );
 }

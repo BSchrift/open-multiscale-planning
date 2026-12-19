@@ -76,12 +76,12 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
         {view.projects.filter((p) => p.shown || p.planned > 0 || p.aim).map((p) => (
           <div key={p.plan.project.id} className="wsr">
             <span className="wn">{p.plan.project.title}</span>
-            {p.aim ? <AimMeter aim={p.aim} /> : <><span /><span className="wv">{formatMinutes(p.planned)}, no aim</span></>}
+            {p.aim ? <AimMeter aim={p.aim} /> : <><span /><span className="wv">{p.planned ? formatMinutes(p.planned) : ''}</span></>}
           </div>
         ))}
         <div className="wsr oo">
           <span className="wn">One offs</span>
-          {view.oneOffs.aim ? <AimMeter aim={view.oneOffs.aim} /> : <><span /><span className="wv">{formatMinutes(oo)}, no aim</span></>}
+          {view.oneOffs.aim ? <AimMeter aim={view.oneOffs.aim} /> : <><span /><span className="wv">{oo ? formatMinutes(oo) : ''}</span></>}
         </div>
       </div>
       {!phone && (

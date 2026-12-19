@@ -1,1 +1,1 @@
-At the largest text sizes, planning's steps and day strip keep their words readable, and Schedule has one Key for its colours.
+Planning's steps and day strip stay readable at the largest text sizes.

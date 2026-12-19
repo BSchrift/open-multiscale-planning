@@ -1256,7 +1256,7 @@ describe('Planning ahead', () => {
 
       await t.write((w) => w.set('task', 'i1', { kind: 'project', project_id: 'p1', milestone_id: 'm2' }));
       act(() => t.nav().closeOverlay());
-      const summary = await screen.findByText('1 sorted. 1 still in your Inbox.');
+      const summary = await screen.findByText('1 to sort in the Inbox');
       await waitFor(() => expect(summary).toHaveFocus());
       expect(tab('Inbox')).toHaveAccessibleName(layout === 'phone' ? 'Inbox, 1 item' : 'Inbox, 1 item');
       expect(screen.queryByRole('button', { name: 'Skip the Inbox this time' })).toBeNull();

@@ -501,7 +501,7 @@ test('a press held on empty time drafts an hour there with a ring, and Capture o
   await page.screenshot({ path: info.outputPath('hold-capture.png') });
   await page.keyboard.press('Enter');
 
-  await expect(page.locator('.toast')).toContainText('Saved to Inbox, 5:45pm to 6:45pm');
+  await expect(page.locator('.toast')).toContainText(/Saved .+ to Inbox, 5:45pm to 6:45pm\./);
   await expect(draft).toHaveCount(0);
   const saved = page.getByRole(phone ? 'slider' : 'button', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' });
   await expect(saved).toHaveClass(/\bk-inbox\b/);
@@ -553,7 +553,7 @@ test('on desktop, a new task\'s draft moves with the mouse while Capture is open
   await expect(capture.getByText('Today, 6:45pm to 8:15pm')).toBeVisible();
 
   await page.keyboard.press('Enter');
-  await expect(page.locator('.toast')).toContainText('Saved to Inbox, 6:45pm to 8:15pm');
+  await expect(page.locator('.toast')).toContainText(/Saved .+ to Inbox, 6:45pm to 8:15pm\./);
   await expect(page.getByRole('button', { name: 'Book dentist, Inbox, 6:45pm to 8:15pm.' })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -586,7 +586,7 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   await expect(list.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
   await expect(list.getByRole('option', { name: 'Write the report, Project · 1h, Fits' })).toBeVisible();
   // The drafted time already gives the length, so Time waits in Add details.
-  await expect(capture.getByRole('slider', { name: 'Estimate' })).toHaveCount(0);
+  await expect(capture.getByRole('slider', { name: 'Time estimate' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(capture).toHaveCount(0);
   await expect(draft).toHaveCount(0);

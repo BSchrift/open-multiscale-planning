@@ -163,13 +163,13 @@ final class CaptureUITests: ShellTestCase {
         add(shot)
         save.tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
-        exists(app.webElement(startingWith: "Saved to Inbox, Tomorrow, 4pm"))
+        exists(app.webElement(startingWith: "Saved Call the bank to Inbox, Tomorrow, 4pm"))
         exists(app.webButton("Undo"))
     }
 
-    /// Capture's Time, chosen in the select iOS opens as a menu: a day and time taken from the name fills Day and Starts
-    /// at, Between two times takes Starts at away for a range starting on its hours, the line says the range, and Save
-    /// saves the task with that day and range and no block, its toast saying so, with Undo.
+    /// Capture's Time, chosen by its two buttons: a day and time taken from the name fills Day and Starts at on Set time,
+    /// Time range takes Starts at away for a range starting on its hours, the line says the range, and Save saves the
+    /// task with that day and range and no block, its toast saying so, with Undo.
     func testCaptureWithBetweenTwoTimesSavesARangeWithNoBlock() {
         let app = launchApp(seed: "Seed plan")
         let field = app.captureField
@@ -181,16 +181,16 @@ final class CaptureUITests: ShellTestCase {
         app.toolbars.firstMatch.buttons["Done"].tap()
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: patience), "the keyboard is still up. On screen:\n\(app.debugDescription)")
         app.tapWeb("Add this day and time: Tomorrow, 4pm", until: app.webButton("Clear day"))
-        app.choose("Between two times", in: "Time")
-        exists(app.webElement(startingWith: "Tomorrow, between 4pm and "))
-        XCTAssertFalse(app.webElement("Starts at").exists, "Starts at is still there with Between two times")
+        // Time range and Set time are pressed or not, so iOS calls them switches.
+        app.tap(app.page.switches["Time range"], until: app.webElement(startingWith: "Tomorrow, between 4pm and "))
+        XCTAssertFalse(app.webElement("Starts at").exists, "Starts at is still there with Time range")
         let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "Capture with Between two times"
+        shot.name = "Capture with Time range"
         shot.lifetime = .keepAlways
         add(shot)
         app.webButton("Save").tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
-        exists(app.webElement(startingWith: "Saved to Inbox, tomorrow, between 4pm and "))
+        exists(app.webElement(startingWith: "Saved Buy a birthday card to Inbox, tomorrow, between 4pm and "))
         exists(app.webButton("Undo"))
     }
 
@@ -218,7 +218,7 @@ final class CaptureUITests: ShellTestCase {
         add(shot)
         app.webButton("Save").tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
-        exists(app.webElement(startingWith: "Saved to Inbox, due "))
+        exists(app.webElement(startingWith: "Saved Renew the car insurance to Inbox, due "))
         exists(app.webButton("Undo"))
     }
 

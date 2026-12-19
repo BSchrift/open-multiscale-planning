@@ -18,7 +18,7 @@ import { AreaScreen } from '../../app/Shell';
 import { useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
 import type { ScreenProps } from '../../app/registry';
-import { AnswerBadge, Chip, Icon, TagFills, TagPills } from '../../components/ds';
+import { AnswerBadge, Chip, Icon, Keycap, TagFills, TagPills } from '../../components/ds';
 import { LOOK } from '../../components/ds/Block';
 import { mark, optionId, SearchList, step } from '../../components/SearchList';
 import type { Choice, ChoiceGroup } from '../../components/SearchList';
@@ -268,18 +268,15 @@ export default function SearchScreen(props: ScreenProps) {
               {heard}
             </span>
             <span className="row capkeys">
-              <button className="capact" type="button" onClick={close}>
-                <kbd className="keycap" aria-hidden="true">
-                  esc
-                </kbd>
+              {/* Each key inside the end of its button, as every button with a key draws it (pc-20). */}
+              <button className="capact" type="button" aria-keyshortcuts="Escape" onClick={close}>
                 Close
+                <Keycap k="esc" />
               </button>
               {choices.length > 0 && (
-                <button className="capact ready" type="button" onClick={() => choose(choices[lit])}>
-                  <kbd className="keycap" aria-hidden="true">
-                    <Icon name="return" size="text" />
-                  </kbd>
+                <button className="capact ready" type="button" aria-keyshortcuts="Enter" onClick={() => choose(choices[lit])}>
                   Open
+                  <Keycap k="return" />
                 </button>
               )}
             </span>

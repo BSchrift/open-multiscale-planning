@@ -1,0 +1,1 @@
+Capture closes as soon as you save, and says what it saved and where.

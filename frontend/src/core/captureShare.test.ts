@@ -46,6 +46,17 @@ describe('captureShare', () => {
     }
   });
 
+  it("makes a page shared from a browser, its title then its address, a task by the page's title with the link attached", () => {
+    const url = 'https://example.com/recipes/lentil-soup';
+    expect(captureShare(`Lentil soup | Recipes\n${url}`)).toEqual({ title: 'Lentil soup | Recipes', notes: null, cut: false, link: url });
+    // A page title too long for a title stays whole in the description, as any first line does.
+    const long = `Lentil soup ${'and more '.repeat(MAX_TITLE / 8)}`.trim();
+    expect(captureShare(`${long}\n${url}`)).toMatchObject({ notes: long, link: url });
+    // Words after the address, or an address too long for a link, aren't a page.
+    expect(captureShare(`Lentil soup\n${url}\nTry this one`)?.link).toBeNull();
+    expect(captureShare(`Lentil soup\nhttps://example.com/${'a'.repeat(MAX_LINK)}`)?.link).toBeNull();
+  });
+
   it('keeps a longer link in the description, where a 60 KB one is cut like any text', () => {
     const over = `https://example.com/${'a'.repeat(MAX_LINK - 19)}`;
     expect(captureShare(over)).toEqual({ title: over.slice(0, MAX_TITLE), notes: over, cut: false, link: null });

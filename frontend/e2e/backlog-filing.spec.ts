@@ -1,7 +1,7 @@
 // Filing into a goal's backlog from Capture and from a task's Belongs to, at desktop and phone sizes.
 
 import { expect, test } from '@playwright/test';
-import { belongsTo, openSeeded, readRecord } from './seed';
+import { belongsTo, openSeeded, readRecord, sendTo } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -21,12 +21,11 @@ test("Capture saves straight to a goal's backlog, which it makes", async ({ page
   await (phone ? page.getByRole('button', { name: 'Capture a task' }) : page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ })).click();
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await capture.getByRole('button', { name: 'Add details' }).click();
-  await capture.getByRole('combobox', { name: 'Send to' }).selectOption({ label: 'Learn to bake bread, No project' });
-  await expect(capture.getByRole('combobox', { name: 'Milestone' })).toHaveCount(0);
+  await sendTo(page, 'Learn to bake bread, No project');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/capture-backlog-${info.project.name}.png` });
   await capture.getByRole('combobox', { name: /Capture to/ }).fill('Buy a banneton');
   await capture.getByRole('combobox', { name: /Capture to/ }).press('Enter');
-  await expect(page.getByText('Saved to Learn to bake bread, No project')).toBeVisible();
+  await expect(page.getByText(/^Saved .+ to Learn to bake bread, No project\.$/)).toBeVisible();
   expect(await readRecord(page, 'project', 'backlog:g1')).toMatchObject({ objective_id: 'g1', state: 'active', title: 'Learn to bake bread, No project' });
 });
 

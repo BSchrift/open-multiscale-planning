@@ -38,7 +38,7 @@ test('captures to the Inbox from the button and the keyboard', async ({ page }, 
   await field.fill('Return the books');
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
   else await field.press('Enter');
-  if (!phone) await expect(capture.getByRole('status')).toHaveText(/^\s*Saved to Inbox, 4 waiting$/);
+  await expect(page.locator('.toast')).toContainText('Saved Return the books to Inbox.');
   await expect(capture).toHaveCount(0);
   await expect(inboxPane(page).locator('.inboxrow, .morerow').last()).toContainText('Return the books');
 
@@ -751,14 +751,14 @@ for (const [width, height, keyboard] of [
     };
     const cancel = sheet.getByRole('button', { name: 'Cancel' });
     // The name, Estimate under it, and Cancel and Save all clear the keyboard.
-    for (const control of [field, sheet.getByRole('slider', { name: 'Estimate' }), cancel, save]) await clear(control);
+    for (const control of [field, sheet.getByRole('slider', { name: 'Time estimate' }), cancel, save]) await clear(control);
 
     // Typing what matches opens the list, with Estimate waiting in Add details; the name, the first match, whole and inside
     // the list, and Cancel and Save still clear the keyboard, and the sheet doesn't scroll.
     await field.pressSequentially('the');
     const list = sheet.getByRole('listbox', { name: 'A new task or one you have' });
     await expect(list.getByRole('option')).toHaveCount(3);
-    await expect(sheet.getByRole('slider', { name: 'Estimate' })).toHaveCount(0);
+    await expect(sheet.getByRole('slider', { name: 'Time estimate' })).toHaveCount(0);
     const match = list.getByRole('option').nth(1);
     for (const control of [field, match, cancel, save]) await clear(control);
     const [row, box] = [(await match.boundingBox())!, (await list.boundingBox())!];
@@ -767,18 +767,18 @@ for (const [width, height, keyboard] of [
     const at = (await field.boundingBox())!.y;
     const tall = (await list.boundingBox())!.height;
     await page.screenshot({ path: info.outputPath(`capture-keyboard-${width}.png`) });
-    // Narrowed to one match, then to none, the list keeps its height and the field stays where it is.
+    // Narrowed to one match the list keeps its height and the field stays where it is; to none, the list closes.
     await field.pressSequentially(' bank');
     await expect(list.getByRole('option')).toHaveCount(2);
-    await field.pressSequentially(' and the post office');
-    await expect(list.getByRole('option')).toHaveCount(1);
     expect((await list.boundingBox())!.height).toBe(tall);
     expect((await field.boundingBox())!.y).toBe(at);
+    await field.pressSequentially(' and the post office');
+    await expect(list).toHaveCount(0);
     // With the details open too the sheet scrolls, and its top, which drags it down to close, stays at the top in reach.
     await sheet.getByRole('button', { name: 'Add details' }).click();
     await sheet.evaluate((e) => e.scrollTo(0, e.scrollHeight));
     await expect.poll(() => sheet.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
-    expect(Math.round((await sheet.locator('.capgrab').boundingBox())!.y)).toBe(Math.round((await sheet.boundingBox())!.y));
+    expect(Math.abs((await sheet.locator('.sheethead').boundingBox())!.y - (await sheet.boundingBox())!.y)).toBeLessThanOrEqual(1);
   });
 }
 
@@ -790,7 +790,7 @@ for (const [width, height, keyboard] of [
 function fingerOnGrabber(page: Page, moves: number[], o: { down?: boolean; up?: boolean }) {
   return page
     .getByRole('dialog', { name: 'Capture' })
-    .locator('.capgrabber')
+    .locator('.grabber')
     .evaluate(
       (grabber, { moves, down, up }) => {
         const box = grabber.getBoundingClientRect();
@@ -820,9 +820,9 @@ test('phone: the Capture sheet drags down from its top to close as a tap outside
   const sheet = page.getByRole('dialog', { name: 'Capture' });
   const field = sheet.getByRole('combobox', { name: 'Capture to Inbox' });
   await field.fill('Return the books');
-  // The grabber and the heading are one strip across the top, a tap target tall.
-  await expectTapTarget(sheet.locator('.capgrab'));
-  // Cancel closes it too, for a screen reader or switch, which can't drag or reach the page behind.
+  // The head, under the grabber, drags it down too, a tap target tall.
+  await expectTapTarget(sheet.locator('.sheethead'));
+  // Cancel and the head's Close close it too, for a screen reader or switch, which can't drag or reach the page behind.
   await expectTapTarget(sheet.getByRole('button', { name: 'Cancel' }));
   const rest = (await sheet.boundingBox())!.y;
   const scrim = () => sheet.evaluate((e) => Number(getComputedStyle(e.previousElementSibling!).opacity));
@@ -846,11 +846,14 @@ test('phone: the Capture sheet drags down from its top to close as a tap outside
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   // Far enough down, it slides the rest of the way out and closes as a tap outside does: nothing is saved, focus goes
-  // back to the button that opened it, and Capture opens empty again.
+  // back to the button that opened it, and the next Capture opens with what was typed, which Cancel then clears.
   expect(await fingerOnGrabber(page, [100, 240], { down: true, up: true })).toBe(1);
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Capture a task' })).toBeFocused();
   await expect(nav(page).getByRole('button', { name: 'Inbox, 3 to sort' })).toBeVisible();
+  await page.getByRole('button', { name: 'Capture a task' }).click();
+  await expect(field).toHaveValue('Return the books');
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Capture a task' }).click();
   await expect(field).toHaveValue('');
 });
@@ -885,7 +888,7 @@ test.describe('at phone size, with a real finger', () => {
 
     // A slow drag from the heading: from the first move, in each move's frame, the sheet is as far down as the finger.
     // The drag's first frame puts the sheet and the scrim on layers of their own, and from then on nothing is painted.
-    const heading = (await sheet.locator('.capgrab label').boundingBox())!;
+    const heading = (await sheet.locator('.sheethead h2').boundingBox())!;
     const [x, y] = [heading.x + heading.width / 2, heading.y + heading.height / 2];
     const browser = page.context().browser()!;
     await browser.startTracing(page, { categories: ['devtools.timeline'] });
@@ -922,7 +925,7 @@ test.describe('at phone size, with a real finger', () => {
     await expect(field).toHaveValue('Return the books');
 
     // A quick flick of 24px from the grabber closes it, as a tap outside does.
-    const grabber = (await sheet.locator('.capgrabber').boundingBox())!;
+    const grabber = (await sheet.locator('.grabber').boundingBox())!;
     const [gx, gy] = [grabber.x + grabber.width / 2, grabber.y + grabber.height / 2];
     await touch('touchStart', gx, gy);
     // Sent at once, as fast as a finger flicks.

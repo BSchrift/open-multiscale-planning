@@ -326,13 +326,13 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     land(() => (title ? right.current?.querySelector<HTMLElement>(`[data-band-date="${date}"] input[aria-label="${CSS.escape(title)}"]`) : right.current?.querySelector<HTMLElement>('.collane .dlchip input')));
     void ticks.tick(row);
   };
-  // Each day's time ranges, as rails across their hours; a row whose first half hour a block shares keeps to the rail's
-  // side.
+  // Each day's time ranges, as rails across their hours; a row whose first half hour a block or an event shares keeps to
+  // the rail's side, so the event's name stays readable.
   const ranges = [0, 1, 2, 3, 4, 5, 6].flatMap((n) => {
     const date = addDays(data.week, n);
     return rangesOn(data.records.tasks, date, clock).map((r) => {
       const [start, end] = [r.between.from ?? DRAWN_DAY.from, r.between.to ?? DRAWN_DAY.to];
-      const beside = model.blocks.some((b) => b.date === date && b.start < start + 30 && start < b.end);
+      const beside = [...model.blocks, ...model.ctx.busy].some((b) => b.date === date && b.start < start + 30 && start < b.end);
       return {
         key: r.task.id,
         date,
@@ -352,7 +352,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
 
   // week-04 B: one list of the page's actions, which PageHead draws as two buttons and More, and the phone's menu whole.
   const actions = weekPageActions({
-    ...(isThis && !props.gated && !placing ? { shift: () => (shiftOpen ? closeShift() : setShifting(true)) } : {}),
+    ...(isThis && !props.gated && !placing ? { shift: { open: shiftOpen, run: () => (shiftOpen ? closeShift() : setShifting(true)) } } : {}),
     // A planned week changes in planning, on Schedule, which places nothing for planning itself.
     ...(isThis && model.thisPlanned && !placing ? { change: () => nav.openFlow('planning', { week: data.week, step: 'schedule' }) } : {}),
     // On next week it plans next week, even with this week's plan left part-way, which waits as it was. The card's Start

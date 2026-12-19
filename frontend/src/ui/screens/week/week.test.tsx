@@ -365,8 +365,8 @@ describe('Week on desktop', () => {
     expect(page).toContainElement(screen.getByRole('group', { name: 'Week calendar' }));
     expect(page).toHaveAttribute('tabindex', '0');
     // The first two actions are buttons; the rest are in More, Reset last after a separator.
-    expect(screen.getByRole('button', { name: 'Shift days' })).toBeVisible();
-    expect(screen.getByRole('button', { name: "Change this week's plan" })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Shift days' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: "Change this week's plan" })).not.toHaveAttribute('aria-expanded');
     await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
     const more = screen.getByRole('menu', { name: 'More actions' });
     expect(within(more).getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Plan next week', "See this week's analytics", "Reset this week's plan…"]);

@@ -5,7 +5,7 @@ import type { PageAction } from '../../components/ds/PageHead';
 
 export function weekPageActions(o: {
   /** This week, planned or not, while nothing is being placed: desktop only, as phone's strip has its own. */
-  shift?: () => void;
+  shift?: { open: boolean; run(): void };
   /** This week, once planned: changes on Schedule. */
   change?: () => void;
   start?: { label: 'Start planning' | 'Plan next week'; run(): void };
@@ -13,7 +13,7 @@ export function weekPageActions(o: {
   reset?: { label: string; run(): void };
 }): PageAction[] {
   return [
-    ...(o.shift ? [{ id: 'week.shift', label: 'Shift days', run: o.shift }] : []),
+    ...(o.shift ? [{ id: 'week.shift', label: 'Shift days', run: o.shift.run, expanded: o.shift.open }] : []),
     ...(o.change ? [{ id: 'week.change', label: "Change this week's plan", run: o.change }] : []),
     ...(o.start ? [{ id: 'week.next', label: o.start.label, run: o.start.run }] : []),
     ...(o.analytics ? [{ id: 'week.analytics', label: o.analytics.label, run: o.analytics.run }] : []),

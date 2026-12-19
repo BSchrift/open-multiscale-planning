@@ -18,6 +18,8 @@ export interface PageAction {
   run(): void;
   /** Delete or Drop: last, after a separator, in danger ink. */
   danger?: boolean;
+  /** One that opens a panel beside the page, such as Week's Shift days: whether it's open, said on its button. */
+  expanded?: boolean;
 }
 
 /** How many actions desktop shows as buttons before the rest go under More. */
@@ -100,7 +102,7 @@ export function PageHead(props: {
             </Button>
           )}
           {shown.map((a) => (
-            <Button key={a.id} size="compact" icon={shown.every((s) => s.icon) ? a.icon : undefined} onClick={a.run}>
+            <Button key={a.id} size="compact" icon={shown.every((s) => s.icon) ? a.icon : undefined} aria-expanded={a.expanded} onClick={a.run}>
               {a.label}
             </Button>
           ))}

@@ -656,13 +656,6 @@ export function GoalsStep(props: {
             ))}
         </div>
       )}
-      {!phone && (
-        <div>
-          <Button variant="primary" type="button" onClick={props.onNext}>
-            {props.continueLabel}
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

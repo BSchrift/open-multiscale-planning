@@ -1,0 +1,1 @@
+Weekly and stretch planning now share one frame: Save and exit, the dates and Add along the top, the steps as tabs, and one main button for each step.

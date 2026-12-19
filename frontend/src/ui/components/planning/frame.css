@@ -1,0 +1,63 @@
+/* The planning frame (PlanFrame.tsx), the same for weekly and stretch planning. */
+[data-layout] .planframe .framerow{display:flex;align-items:center;gap:var(--space-3)}
+[data-layout] .planframe .frameexit{flex:none}
+[data-layout] .planframe .frametitle{display:flex;flex:1 1 auto;flex-direction:column;align-items:flex-start;min-width:0}
+[data-layout] .planframe .frametitle h1{margin:0;overflow-wrap:break-word}
+[data-layout] .planframe .framedates{min-height:var(--tap);padding:0 var(--space-1);border:0;background:transparent;color:var(--accent-text);font:inherit;font-size:var(--fs-label);text-align:left;cursor:pointer}
+[data-layout] .planframe .framedates .icon{margin-left:var(--space-1);vertical-align:middle}
+[data-layout] .planframe .frameadd{position:relative;flex:none}
+/* The steps: underline tabs, the open one in ink on an accent line, what waits on each in words after its name. */
+[data-layout] .planframe .frametabrow{display:flex;align-items:center;gap:var(--space-3);border-bottom:1px solid var(--hairline)}
+[data-layout] .planframe .frametabs{display:flex;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+[data-layout] .planframe .frametab{display:inline-flex;flex:none;align-items:center;gap:var(--space-1);min-height:var(--tap);padding:var(--space-2) var(--space-3);border:0;border-radius:0;background:transparent;color:var(--ink-2);font-size:var(--fs-label);white-space:nowrap;cursor:pointer}
+[data-layout] .planframe .frametab:hover{color:var(--ink)}
+[data-layout] .planframe .frametab.on{color:var(--ink);font-weight:var(--fw-strong);box-shadow:inset 0 -2px 0 var(--accent)}
+[data-layout] .planframe .frametab:focus-visible{outline-offset:-2px}
+[data-layout] .planframe .tabcount{font-weight:var(--fw-regular)}
+[data-layout] .planframe .frameacts{display:flex;flex:none;align-items:center;gap:var(--space-2);padding:var(--space-2) 0}
+/* The held Undo line: the toast's look, with no timer. */
+[data-layout] .planframe .frameheld{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-3);padding:var(--space-1) var(--space-1) var(--space-1) var(--space-4);border-radius:var(--radius-control);background:var(--ink);color:var(--card);font-size:var(--fs-meta)}
+[data-layout] .planframe .frameheld > .grow{flex:1 1 12em;min-width:0}
+[data-layout] .planframe .frameheld .toastact:focus-visible{outline-color:var(--ink-action)}
+
+/* Desktop: the title row scrolls away; the tab row with the step's buttons, the fit line and the held line stay. */
+:where([data-layout='desktop']) .planframe{display:flex;flex-direction:column;gap:var(--space-6)}
+:where([data-layout='desktop']) .planframe .frametop{display:contents}
+:where([data-layout='desktop']) .planframe .framepin{position:sticky;top:calc(-1 * var(--space-6));z-index:calc(var(--z-raised) + 5);display:flex;flex-direction:column;gap:var(--space-2);margin:calc(-1 * var(--space-3)) 0;padding:var(--space-3) 0 var(--space-2);background:var(--ground)}
+:where([data-layout='desktop']) .planframe .frametitle h1{font-size:var(--fs-title);line-height:var(--lh-title)}
+
+/* Phone: the top bar and the bottom bar stay, and the step scrolls between them. Each tab's count goes under its name,
+   so the steps share the width; at large sizes their Caption stops growing, as in every bar of fixed columns. */
+:where([data-layout='phone']) .planframe{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;height:100%}
+:where([data-layout='phone']) .planframe .frametop{flex:none;display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-1) var(--space-4) 0;border-bottom:1px solid var(--hairline);background:var(--ground)}
+:where([data-layout='phone']) .planframe .frametitle h1{font-size:var(--fs-heading);font-weight:var(--fw-strong);line-height:1.25}
+:where([data-layout='phone']) .planframe .framedates{min-height:28px;padding:0;font-size:var(--fs-meta)}
+:where([data-layout='phone']) .planframe .frametabrow{margin:0 calc(-1 * var(--space-4));padding:0 var(--space-2);border-bottom:0}
+:where([data-layout='phone']) .planframe .frametab{flex:1 0 auto;flex-direction:column;justify-content:center;gap:0;padding:var(--space-1) var(--space-2);font-size:var(--fs-caption);line-height:var(--lh-caption)}
+:where([data-layout='phone']) .planframe .tabcount{display:block}
+:where([data-layout='phone']) .planframe .tabdot{display:none}
+:where([data-layout='phone']) .planframe .framepanel{display:flex;flex:1 1 auto;flex-direction:column;min-height:0}
+:where([data-layout='phone']) .planframe .framebar{position:relative;flex:none;display:flex;flex-wrap:wrap;align-items:stretch;gap:var(--space-2);padding:var(--space-2) var(--space-4) max(calc(var(--space-4) + var(--space-1)),env(safe-area-inset-bottom));border-top:1px solid var(--hairline);background:var(--card)}
+:where([data-layout='phone']) .planframe .framebar > .btn{flex:1 0 auto;max-width:100%;white-space:normal}
+:where([data-layout='phone']) .planframe .frameheld.floating{position:absolute;left:var(--space-4);right:var(--space-4);bottom:calc(100% + var(--space-4));z-index:calc(var(--z-raised) + 6)}
+[data-layout='phone'] .planframe .frametabs{--fs-caption:min(calc(12 * var(--pt)), calc(12px * 23 / 17));--lh-caption:min(calc(16 * var(--pt)), calc(16px * 23 / 17))}
+
+/* At the accessibility text sizes the flow pane scrolls the whole flow (shell.css): the frame grows with the step, the
+   top bar scrolls with it, and only the bottom bar stays, pinned to the foot. */
+:where([data-layout='phone']) .flowpane.big .planframe{flex:none;height:auto}
+:where([data-layout='phone']) .flowpane.big .planframe .framepanel{flex:none}
+:where([data-layout='phone']) .flowpane.big .planframe .framebar{position:sticky;bottom:0;z-index:calc(var(--z-raised) + 6);flex-wrap:wrap}
+:where([data-layout='phone']) .flowpane.big .planframe .framebar > .btn{flex:1 1 100%}
+:where([data-layout='phone']) .flowpane.big .planframe .frameheld{margin:var(--space-4)}
+
+/* Does it fit's one line (FitLine.tsx): its words, then a bar for the eye. */
+[data-layout] .planframe .fitline{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);width:100%;min-height:var(--tap);padding:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:var(--fs-label);text-align:left;cursor:pointer}
+[data-layout] .planframe .fitline .fittext{min-width:0}
+[data-layout] .planframe .fitline .meter{flex:1 1 6em;max-width:240px}
+[data-layout] .planframe .fitline.isover{color:var(--danger);font-weight:var(--fw-strong)}
+[data-layout] .planframe .fdelta{font-weight:var(--fw-strong);color:var(--project-ink);animation:fitin var(--dur-medium) var(--ease)}
+@media (prefers-reduced-motion:reduce){[data-layout] .planframe .fdelta{animation:none}}
+:where([data-layout='phone']) .planframe .fitline{flex-wrap:nowrap;font-size:var(--fs-meta)}
+:where([data-layout='phone']) .planframe .fitline .meter{flex:1 1 2em;min-width:2em}
+:where([data-layout='phone']) .flowpane.big .planframe .fitline{flex-wrap:wrap}
+@keyframes fitin{from{opacity:0}to{opacity:1}}

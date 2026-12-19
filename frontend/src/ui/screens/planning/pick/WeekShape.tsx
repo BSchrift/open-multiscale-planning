@@ -4,7 +4,7 @@
 // still needs you, and Continue, named with it; on phone, the week's tasks follow it, each with its time and a way out
 // of the week, and its name opens the task's popup.
 
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { AimRow } from '../../../../core/capacity';
 import { formatMinutes } from '../../../../core/dates';
 import type { Minutes } from '../../../../core/types';
@@ -14,7 +14,7 @@ import { TaskName } from '../../../components/task/TaskName';
 import { AimsPopover } from './Aims';
 import { aimWords, weekText } from './model';
 import type { PickTask } from './model';
-import { needOf, NeedYou } from './NeedYou';
+import { NeedYou } from './NeedYou';
 import type { PickProps } from './PickStep';
 import { SuggestPreview } from './Suggest';
 import { TimePopover } from './TimePopover';
@@ -42,8 +42,6 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
   const [open, setOpen] = useState<'suggest' | 'aims' | null>(null);
   const suggestRef = useRef<HTMLButtonElement>(null);
   const aimsRef = useRef<HTMLButtonElement>(null);
-  const namesId = useId();
-  const need = needOf(view, props.next);
   const oo = view.oneOffs.planned;
   const { preview } = props;
   const planned = model.numbers.planned;
@@ -105,12 +103,6 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
             </div>
           )}
           <NeedYou {...props} phone={false} />
-          <span id={namesId} className="sr">
-            {need.names}
-          </span>
-          <Button variant="primary" type="button" data-continue aria-label={need.words.next} aria-describedby={need.words.n ? namesId : undefined} onClick={props.onNext}>
-            {props.next}
-          </Button>
         </>
       )}
     </section>

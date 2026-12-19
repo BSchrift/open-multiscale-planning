@@ -26,3 +26,8 @@
 [data-layout='desktop'] .gridbox { scroll-padding-inline-start: 48px; }
 [data-layout='desktop'] .gridbox:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 [data-layout='desktop'] .grid > .hours { position: sticky; left: 0; z-index: calc(var(--z-raised) + 1); background: var(--card); }
+
+/* week-07 A2: a band chip's name takes up to two lines in its taller row, then ends with an ellipsis. */
+[data-layout='desktop'] .collane .oochip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; padding-block: var(--space-1); white-space: normal; overflow-wrap: anywhere; line-height: var(--lh-caption); }
+[data-layout='desktop'] .collane .dlchip { white-space: normal; }
+[data-layout='desktop'] .collane .dlchip .dlname { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }

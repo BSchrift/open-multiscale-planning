@@ -408,6 +408,9 @@ describe('the week grid', () => {
     expect(chip).toHaveAttribute('aria-expanded', 'false');
     // Across the grid's two 4px gaps between the three days.
     expect(chip.style.width).toBe('calc(300% + 8px)');
+    // Each row has room for a name on two lines.
+    expect(chip).toHaveStyle({ top: '2px', height: '36px' });
+    expect(chip.closest('.collane')).toHaveStyle({ height: '44px' });
     await userEvent.click(chip);
     expect(toggle).toHaveBeenCalled();
   });

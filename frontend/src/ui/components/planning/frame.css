@@ -45,6 +45,9 @@
 /* At the accessibility text sizes the flow pane scrolls the whole flow (shell.css): the frame grows with the step, the
    top bar scrolls with it, and only the bottom bar stays, pinned to the foot. */
 :where([data-layout='phone']) .flowpane.big .planframe{flex:none;height:auto}
+/* At the largest sizes Save and exit and Add keep the first row, and the title takes the full width under them. */
+:where([data-layout='phone']) .flowpane.big .planframe .framerow{flex-wrap:wrap;justify-content:space-between}
+:where([data-layout='phone']) .flowpane.big .planframe .frametitle{order:1;flex-basis:100%}
 :where([data-layout='phone']) .flowpane.big .planframe .framepanel{flex:none}
 :where([data-layout='phone']) .flowpane.big .planframe .framebar{position:sticky;bottom:0;z-index:calc(var(--z-raised) + 6);flex-wrap:wrap}
 :where([data-layout='phone']) .flowpane.big .planframe .framebar > .btn{flex:1 1 100%}
@@ -53,11 +56,12 @@
 /* Does it fit's one line (FitLine.tsx): its words, then a bar for the eye. */
 [data-layout] .planframe .fitline{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);width:100%;min-height:var(--tap);padding:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:var(--fs-label);text-align:left;cursor:pointer}
 [data-layout] .planframe .fitline .fittext{min-width:0}
-[data-layout] .planframe .fitline .meter{flex:1 1 6em;max-width:240px}
+[data-layout] .planframe .fitline .fitmeter{display:flex;flex:1 1 6em;max-width:240px}
+[data-layout] .planframe .fitmeter .meter{flex:1}
 [data-layout] .planframe .fitline.isover{color:var(--danger);font-weight:var(--fw-strong)}
 [data-layout] .planframe .fdelta{font-weight:var(--fw-strong);color:var(--project-ink);animation:fitin var(--dur-medium) var(--ease)}
 @media (prefers-reduced-motion:reduce){[data-layout] .planframe .fdelta{animation:none}}
 :where([data-layout='phone']) .planframe .fitline{flex-wrap:nowrap;font-size:var(--fs-meta)}
-:where([data-layout='phone']) .planframe .fitline .meter{flex:1 1 2em;min-width:2em}
+:where([data-layout='phone']) .planframe .fitline .fitmeter{flex:1 1 2em;min-width:2em}
 :where([data-layout='phone']) .flowpane.big .planframe .fitline{flex-wrap:wrap}
 @keyframes fitin{from{opacity:0}to{opacity:1}}

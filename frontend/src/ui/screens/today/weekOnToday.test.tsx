@@ -161,6 +161,8 @@ describe("a block moved by hand landing on another, on Today", () => {
     const t = await open({ seed });
     const ask = await step();
     vi.spyOn(t.db, 'transaction').mockRejectedValueOnce(new Error('disk full'));
+    // The failed save is logged, as it should be.
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     await userEvent.click(within(ask).getByRole('button', { name: 'Replace' }));
     await waitFor(() => expect(screen.getByText("Couldn't save that. Try again.")).toBeVisible());
     expect((await block('b1')(t))?.start).toBe(at('18:00', TUE));
@@ -754,6 +756,8 @@ describe("a block held and dragged on Today's day", () => {
     expect(await fence('5pm to 6pm')).toBeVisible();
 
     vi.spyOn(t.db, 'transaction').mockRejectedValueOnce(new Error('disk full'));
+    // The failed save is logged, as it should be.
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     await holdAndDrop('5pm to 6pm', 216);
     expect(await screen.findByText("Couldn't save that. Try again.")).toBeVisible();
     expect(await fence('5pm to 6pm')).toBeVisible();

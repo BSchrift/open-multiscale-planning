@@ -1208,7 +1208,7 @@ describe('Goals', () => {
       await userEvent.click(within(sheet).getByRole('button', { name: 'Rename Stretch' }));
       await userEvent.clear(within(sheet).getByLabelText('Name'));
       await userEvent.type(within(sheet).getByLabelText('Name'), 'Stretch daily');
-      fireEvent.change(within(sheet).getByLabelText('Usual time'), { target: { value: '18:30' } });
+      fireEvent.change(within(sheet).getByLabelText('Starts at'), { target: { value: '18:30' } });
       expect((await record(t, 'practice', 'pr1'))?.title).toBe('Stretch');
       await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
       await waitFor(async () => expect(await record(t, 'practice', 'pr1')).toMatchObject({ title: 'Stretch daily', preferred_times: [1110] }));

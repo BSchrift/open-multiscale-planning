@@ -78,7 +78,7 @@ describe('a practice schedule', () => {
 
   it('fixed practices', () => {
     // Once a TypeError, from a day past Sunday.
-    expect(practiceRule({ per: 'day', days: [0, 9] as Weekday[], preferred_times: [420], target_min: 30 })).toBe('30m on Mon, around 7am');
+    expect(practiceRule({ per: 'day', days: [0, 9] as Weekday[], preferred_times: [420], target_min: 30 })).toBe('30m on Mon, at 7am');
     expect(sayMinutes(0)).toBe('0 minutes');
     // A time that isn't a time of day is left out, not said as '-1:-30 AM'.
     expect(practiceRule({ per: 'day', days: [0], preferred_times: [-30], target_min: 30 }, true)).toBe('30 minutes on Monday, any time');

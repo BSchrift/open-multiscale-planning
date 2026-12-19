@@ -18,7 +18,7 @@ import { planningWeekOf } from '../../../core/planning';
 import { blocksInRange } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
-import { practiceDays, practiceTime } from '../../../core/slots';
+import { practiceDays, practiceTime, usualTime } from '../../../core/slots';
 import type { SlotContext } from '../../../core/slots';
 import type { LocalDate, Minutes, Practice } from '../../../core/types';
 import { useNav } from '../../app/nav';
@@ -44,9 +44,9 @@ function takenOffLine(date: LocalDate, today: boolean, p: Practice | undefined):
   return `Taken off, it waits in To schedule for another time ${when}.${time === null ? '' : ` Next ${name} it's back at ${formatTimeOfDay(time)}.`}`;
 }
 
-/** Focus on the first of the practice's schedule fields in the popup around the section, to change its set times. */
-function toSchedule(from: HTMLElement | null) {
-  const target = from?.closest('[role="dialog"]')?.querySelector<HTMLElement>('.schedfields input, .schedfields button, .schedfields select');
+/** Focus on the practice's Starts at field in the popup around the section, to change its set time. */
+function toSetTime(from: HTMLElement | null) {
+  const target = from?.closest('[role="dialog"]')?.querySelector<HTMLElement>('.schedfields .settime');
   target?.scrollIntoView?.({ block: 'center' });
   target?.focus();
 }
@@ -228,12 +228,14 @@ export function BlockSection(props: {
       {practice && props.onRemove && (
         <div className="stack8 small quiet">
           <p>{takenOffLine(date, today, owner)}</p>
-          <div>
-            {/* The practice's popup has its schedule below this section. */}
-            <Button variant="link" className="small" type="button" onClick={() => toSchedule(ref.current)}>
-              Change its set times
-            </Button>
-          </div>
+          {owner && usualTime(owner) !== null && (
+            <div>
+              {/* The practice's popup has its schedule below this section. */}
+              <Button variant="quiet" size="compact" type="button" onClick={() => toSetTime(ref.current)}>
+                Change set time
+              </Button>
+            </div>
+          )}
         </div>
       )}
       {moveAt && moves.length > 0 && <Menu label="Move to" entries={moves} at={moveAt} onChoose={moveTo} onClose={closeMoves} />}

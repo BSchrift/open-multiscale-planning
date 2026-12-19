@@ -44,8 +44,8 @@ const groupWords = (days: readonly Weekday[], spoken: boolean) =>
 type Rule = Pick<Practice, 'per' | 'target_min' | 'days' | 'preferred_times' | 'sessions' | 'day_times'>;
 
 /**
- * A practice's schedule in plain words: '30m on Mon and Tue around 7am, Fri around 9:30am', '3 times a week, 1h each,
- * around 6pm'. spoken: the form a screen reader gets, with words for days, lengths and times.
+ * A practice's schedule in plain words: '30m on Mon and Tue at 7am, Fri at 9:30am', '3 times a week, 1h each, at 6pm'.
+ * spoken: the form a screen reader gets, with words for days, lengths and times.
  */
 export function practiceRule(p: Rule, spoken = false): string {
   const M = spoken ? sayMinutes : formatMinutes;
@@ -65,8 +65,8 @@ export function practiceRule(p: Rule, spoken = false): string {
     if (g) g.days.push(d);
     else groups.push({ t, days: [d] });
   }
-  if (groups.length <= 1) return `${head}, around ${T(groups[0]?.t ?? usual)}`;
-  const parts = groups.map((g) => `${groupWords(g.days, spoken)} around ${T(g.t)}`).join(', ');
+  if (groups.length <= 1) return `${head}, at ${T(groups[0]?.t ?? usual)}`;
+  const parts = groups.map((g) => `${groupWords(g.days, spoken)} at ${T(g.t)}`).join(', ');
   if (p.per === 'week' || isAll(days) || isWeekdays(days)) return `${head}: ${parts}`;
   return `${M(length)} on ${parts}`;
 }
@@ -79,9 +79,9 @@ export interface ScheduleDraft {
   count: number;
   /** Each session. */
   length: Minutes;
-  /** Around a time, or any time. */
+  /** A set time, or any time. */
   timed: boolean;
-  /** The usual time. */
+  /** The set time. */
   time: TimeOfDay;
   /** Different time on some days. Off, the days' own times stay here until Save leaves them out. */
   perDay: boolean;
@@ -90,7 +90,7 @@ export interface ScheduleDraft {
 
 const NO_TIMES = (): (TimeOfDay | null)[] => Array<TimeOfDay | null>(7).fill(null);
 
-/** Add practice's start: every day around 7am, 30m a session. */
+/** Add practice's start: every day at 7am, 30m a session. */
 export const newSchedule = (): ScheduleDraft => ({ mode: 'days', days: ALL, count: 7, length: 30, timed: true, time: 7 * 60, perDay: false, dayTimes: NO_TIMES() });
 
 /** A practice's schedule as the editor shows it. An older weekly target reads as the equal sessions it works out to. */
@@ -255,16 +255,16 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
       <fieldset className="plainset stack8">
         <legend className="small quiet">Time</legend>
         <div className="segrow">
-          {radio('timed', s.timed, 'Around a time', () => set({ timed: true }))}
+          {radio('timed', s.timed, 'Set time', () => set({ timed: true }))}
           {radio('timed', !s.timed, 'Any time', () => set({ timed: false }))}
         </div>
         {s.timed && (
           <>
             <div className="stack8">
               <label className="small quiet" htmlFor={`${id}-time`}>
-                Usual time
+                Starts at
               </label>
-              <input id={`${id}-time`} className="field tfield" type="time" value={hhmm(s.time)} onChange={(event) => event.target.value && set({ time: toMinutes(event.target.value) })} />
+              <input id={`${id}-time`} className="field tfield settime" type="time" value={hhmm(s.time)} onChange={(event) => event.target.value && set({ time: toMinutes(event.target.value) })} />
             </div>
             <label className="switchrow">
               <input type="checkbox" role="switch" checked={s.perDay} onChange={() => set({ perDay: !s.perDay })} />
@@ -287,19 +287,19 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
                           type="time"
                           value={hhmm(own ?? s.time)}
                           aria-describedby={own === null ? `${id}-usual${d}` : undefined}
-                          // Cleared, a day goes back to the usual time. Whether it has its own is settled on blur.
+                          // Cleared, a day goes back to the set time. Whether it has its own is settled on blur.
                           onChange={(event) => setDay(d, event.target.value ? toMinutes(event.target.value) : null)}
                           onBlur={() => own === s.time && setDay(d, null)}
                         />
                         {own === null ? (
                           <span className="small quiet usual" id={`${id}-usual${d}`}>
-                            Usual time
+                            Set time
                           </span>
                         ) : (
                           <Button
                             type="button"
                             {...btn} className="usebtn"
-                            aria-label={`Use the usual time, ${sayTime(s.time)}, on ${DAY_NAMES[d]}`}
+                            aria-label={`Use the set time, ${sayTime(s.time)}, on ${DAY_NAMES[d]}`}
                             onClick={() => {
                               setDay(d, null);
                               dayInputs.current[d]?.focus();

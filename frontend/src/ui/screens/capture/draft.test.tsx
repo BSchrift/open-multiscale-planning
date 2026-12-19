@@ -67,10 +67,10 @@ describe('Capture on a calendar’s draft, with the tasks you have', () => {
       'Write the report, Project · 1h, Fits',
       'Plan the offsite, Project · 2h, Longer by 45m',
       'Piano, Practice, 30m, Fits',
-      "Stretching, Practice, Thursday's session · 20m · usually 7am, Fits",
+      "Stretching, Practice, Thursday's session · 20m · at 7am, Fits",
       'Climbing, Practice, 1 more this week · 1h each, Already on Monday, 7am',
     ]);
-    expect(screen.getByRole('option', { name: /^Stretching/ }).textContent).toBe("StretchingThursday's session · 20m · usually 7amFits");
+    expect(screen.getByRole('option', { name: /^Stretching/ }).textContent).toBe("StretchingThursday's session · 20m · at 7amFits");
   });
 
   it('lists a practice with a session waiting on each day once, for the draft’s own day, which picking places here', async () => {
@@ -91,7 +91,7 @@ describe('Capture on a calendar’s draft, with the tasks you have', () => {
     await open();
     await userEvent.type(field(), 'stretch');
     expect(groups()).toEqual(['Inbox · 1h 15m free here', 'Practices']);
-    expect(names()).toEqual(['New Inbox task: stretch', 'Stretching, Inbox, No estimate, so 30m, Fits', "Stretching, Practice, Thursday's session · 20m · usually 7am, Fits"]);
+    expect(names()).toEqual(['New Inbox task: stretch', 'Stretching, Inbox, No estimate, so 30m, Fits', "Stretching, Practice, Thursday's session · 20m · at 7am, Fits"]);
   });
 
   it('typing finds other open tasks too, under where they live, by name or project, and leaves out finished ones', async () => {

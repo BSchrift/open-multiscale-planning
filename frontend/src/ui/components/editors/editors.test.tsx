@@ -116,14 +116,14 @@ async function editStretch(editor: HTMLElement) {
   fireEvent.change(within(editor).getByRole('slider', { name: 'Each session' }), { target: { value: '30' } });
   await userEvent.selectOptions(within(editor).getByRole('combobox', { name: 'Goal' }), 'Run a 10k');
   await userEvent.click(within(editor).getByRole('button', { name: 'Weekdays' }));
-  fireEvent.change(within(editor).getByLabelText('Usual time'), { target: { value: '18:30' } });
+  fireEvent.change(within(editor).getByLabelText('Starts at'), { target: { value: '18:30' } });
 }
 
 describe.each(['phone', 'desktop'] as const)('a practice editor on %s', (layout) => {
   it('changes nothing until Save, and Cancel drops every change and gives focus back', async () => {
     const { t, open, editor } = await openStretch(layout);
     await editStretch(editor());
-    expect(within(editor()).getByLabelText('Usual time')).toHaveValue('18:30');
+    expect(within(editor()).getByLabelText('Starts at')).toHaveValue('18:30');
     await expectUnchanged(t);
     await userEvent.click(within(editor()).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -132,7 +132,7 @@ describe.each(['phone', 'desktop'] as const)('a practice editor on %s', (layout)
 
     await userEvent.click(open);
     expect(await nameOf(await screen.findByRole('dialog', { name: 'Stretch' }))).toHaveValue('Stretch');
-    expect(within(editor()).getByLabelText('Usual time')).toHaveValue('07:00');
+    expect(within(editor()).getByLabelText('Starts at')).toHaveValue('07:00');
   });
 
   it('Save writes every change at once, with Undo', async () => {
@@ -140,7 +140,7 @@ describe.each(['phone', 'desktop'] as const)('a practice editor on %s', (layout)
     await editStretch(editor());
     const writes = vi.spyOn(t.db, 'transaction');
     await userEvent.click(within(editor()).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Saved Stretch daily: 30m every weekday, around 6:30pm. Placed 5 sessions at their set times.')).toBeVisible();
+    expect(await screen.findByText('Saved Stretch daily: 30m every weekday, at 6:30pm. Placed 5 sessions at their set times.')).toBeVisible();
     expect(writes).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await getRecord(t.db, 'practice', 'pr1')).toMatchObject({ title: 'Stretch daily', target_min: 30, objective_id: 'g1', days: [0, 1, 2, 3, 4], preferred_times: [1110] });

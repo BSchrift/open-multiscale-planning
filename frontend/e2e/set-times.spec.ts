@@ -139,7 +139,7 @@ test('Today shows the session at its set time, and Remove from calendar puts it 
   await openBlock(page, block, info.project.name === 'phone');
   const popup = page.getByRole('dialog', { name: 'Morning run' });
   await expect(popup.getByText("Taken off, it waits in To schedule for another time today. Next Tuesday it's back at 7am.")).toBeVisible();
-  await expect(popup.getByRole('button', { name: 'Change its set times' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Change set time' })).toBeVisible();
   await shoot(page, info, 'remove');
   await popup.getByRole('button', { name: 'Remove from calendar' }).click();
   await expect(page.getByText("Removed Morning run from Tue 7am. It's in To schedule.")).toBeVisible();
@@ -148,8 +148,8 @@ test('Today shows the session at its set time, and Remove from calendar puts it 
   await expect(popup).toHaveCount(0);
   // On phone, To schedule is in the sheet behind the count in Today's strip footer.
   const lane = info.project.name === 'phone' ? await waitingSheet(page) : today.getByRole('region', { name: 'To schedule' });
-  const card = lane.getByRole('button', { name: /^Morning run, 30m, usually 7am, Practice on Tuesday/ });
-  await expect(card.getByText('30m · usually 7am')).toBeVisible();
+  const card = lane.getByRole('button', { name: /^Morning run, 30m, at 7am, Practice on Tuesday/ });
+  await expect(card.getByText('30m · at 7am')).toBeVisible();
   await card.click();
   // Its set time first: in the card on desktop, in a sheet on phone.
   await expect(page.getByRole('button', { name: /^Tue 7am to 7:30am$/ })).toBeVisible();

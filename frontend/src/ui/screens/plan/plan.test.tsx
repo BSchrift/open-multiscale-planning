@@ -356,7 +356,7 @@ describe('This week on Plan', () => {
       expect(projects.querySelector('.staxis')).toHaveTextContent('This week');
       expect(projects.querySelectorAll('.sttrack .stweek')).toHaveLength(2);
       expect(within(screen.getByRole('region', { name: 'Practices' })).getByRole('button', { name: /^Stretch, / })).toHaveAccessibleName(
-        'Stretch, 15m every day, around 7am · 15m of 1h 45m this week',
+        'Stretch, 15m every day, at 7am · 15m of 1h 45m this week',
       );
     });
   });
@@ -794,7 +794,7 @@ describe('Planning ahead', () => {
       const { t } = await flow(layout, 'practices');
       expect(await screen.findByRole('heading', { name: 'Step 2 of 5, Practices. Your practices' })).toBeVisible();
       expect(screen.getByText('Stretch')).toBeVisible();
-      expect(screen.getByText('15m every day, around 7am')).toBeVisible();
+      expect(screen.getByText('15m every day, at 7am')).toBeVisible();
       expect(screen.getByText('No goal')).toBeVisible();
       expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
 
@@ -877,16 +877,16 @@ describe('Planning ahead', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Edit Stretch' }));
       let editor = screen.getByRole('group', { name: 'Edit Stretch' });
       await userEvent.click(within(editor).getByRole('button', { name: 'Weekdays' }));
-      fireEvent.change(within(editor).getByLabelText('Usual time'), { target: { value: '18:30' } });
+      fireEvent.change(within(editor).getByLabelText('Starts at'), { target: { value: '18:30' } });
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('15m every weekday, around 6:30pm', { selector: ':not(.sr)' })).toBeVisible();
+      expect(await screen.findByText('15m every weekday, at 6:30pm', { selector: ':not(.sr)' })).toBeVisible();
       expect(await record(t, 'practice', 'pr1')).toMatchObject({ days: [0, 1, 2, 3, 4], preferred_times: [1110] });
 
       await userEvent.click(screen.getByRole('button', { name: 'Edit Stretch' }));
       editor = screen.getByRole('group', { name: 'Edit Stretch' });
       await userEvent.click(within(editor).getByRole('button', { name: 'Weekends' }));
       await userEvent.click(within(editor).getByRole('button', { name: 'Cancel' }));
-      expect(screen.getByText('15m every weekday, around 6:30pm', { selector: ':not(.sr)' })).toBeVisible();
+      expect(screen.getByText('15m every weekday, at 6:30pm', { selector: ':not(.sr)' })).toBeVisible();
       expect((await record(t, 'practice', 'pr1'))?.days).toEqual([0, 1, 2, 3, 4]);
     });
 
@@ -914,7 +914,7 @@ describe('Planning ahead', () => {
       await userEvent.click(within(form).getByRole('button', { name: 'Add practice' }));
       await waitFor(() => expect(screen.queryByRole('form', { name: 'Add practice' })).toBeNull());
       expect(await screen.findByText('Read about baking')).toBeVisible();
-      expect(screen.getByText('30m every day, around 7am')).toBeVisible();
+      expect(screen.getByText('30m every day, at 7am')).toBeVisible();
       expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
       await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Read about baking' })).toHaveFocus());
       expect(undoButton('Added practice Read about baking. Placed 6 sessions at their set times.')).toBeVisible();

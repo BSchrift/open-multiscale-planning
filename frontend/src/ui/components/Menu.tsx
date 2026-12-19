@@ -1,6 +1,6 @@
 // A menu of what can be done to one thing, as a right-click opens. On desktop it hangs at the pointer in the popover
-// look, and a submenu opens beside its item; on phone it sits by what was held, and a submenu takes its place with
-// Back at the top. Focus starts on the first item: the arrow keys move it, Home and End jump, Enter or Space chooses,
+// look, capped at the window less gutters and scrolling inside, and a submenu opens beside its item; on phone it's a
+// sheet of 44pt rows at the foot of the screen, at every text size, and a submenu takes its place with Back at the top. Focus starts on the first item: the arrow keys move it, Home and End jump, Enter or Space chooses,
 // Right and Left open and close a submenu, and Esc, Tab or a press outside closes it, for whoever opened it to put
 // focus back. The Mac app draws the same items as macOS's own menu instead (nativeMenu). A choice with a key shows it in
 // a column of keycaps, as macOS's menu shows a key equivalent; the screen handles the key itself.
@@ -73,7 +73,8 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
   // Kept inside the window: moved left or above where it would run off, and a submenu to the other side of its item.
   useLayoutEffect(() => {
     const panel = main.current;
-    if (!panel) return;
+    // On phone it's a sheet at the foot of the screen, wherever it opened.
+    if (!panel || phone) return;
     const box = panel.getBoundingClientRect();
     const [w, h] = [window.innerWidth, window.innerHeight];
     panel.style.left = `${Math.max(EDGE, Math.min(at.x, w - box.width - EDGE))}px`;
@@ -199,7 +200,7 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
           onClose();
         }}
       />
-      <div ref={main} className={cls} role="menu" aria-label={phone && parent ? parent.label : label} style={{ left: at.x, top: at.y }} onKeyDown={onKey(false)}>
+      <div ref={main} className={cls} role="menu" aria-label={phone && parent ? parent.label : label} style={phone ? undefined : { left: at.x, top: at.y }} onKeyDown={onKey(false)}>
         {draw(shown)}
       </div>
       {!phone && parent?.submenu && (

@@ -22,7 +22,7 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
     { title: 'Buy the paint', step: 12, estimate: '1h' },
   ]);
   await fence.getByRole('checkbox', { name: 'Choose a colour done' }).click();
-  await expect(fence.getByRole('button', { name: 'Show 1 done' })).toBeVisible();
+  await expect(fence.getByRole('button', { name: /^Done, 1: / })).toBeVisible();
   if (phone) await page.getByRole('button', { name: 'Back to Goals' }).click();
   const shed = await addProject(page, phone, goal, 'Clear out the shed', '2027-01-29');
   await addMilestones(shed, [{ name: 'Shelves up', due: '2026-12-11' }]);
@@ -89,7 +89,7 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   // Restored with the work that marking it done cancelled.
   project = await openProject(page, phone, goal, 'Paint the garden fence');
   await expect(project.getByRole('button', { name: 'Edit task Buy the paint, 1h' })).toBeVisible();
-  await project.getByRole('button', { name: 'Show 1 done' }).click();
+  await project.getByRole('button', { name: /^Done, 1: / }).click();
   await expect(project.getByRole('checkbox', { name: 'Choose a colour done' })).toBeChecked();
 
   // Weekly planning offers the restored project, under Other projects with no aim, and not the dropped one.

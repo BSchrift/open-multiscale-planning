@@ -49,7 +49,7 @@ describe('One offs on desktop', () => {
     expect((await getRecord(t.db, 'time_block', 'day-block'))?.cancelled).toBe(true);
     // The toast says it, so the list's own line doesn't say it again.
     expect(screen.getAllByRole('status').some((s) => s.textContent === 'Return the drill done')).toBe(false);
-    expect(screen.getByRole('button', { name: 'Show 1 done in One offs' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Done today, 1' })).toHaveAttribute('aria-expanded', 'false');
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(box('Return the drill')).toHaveFocus());
@@ -72,9 +72,9 @@ describe('One offs on desktop', () => {
   it('Show done shows the ones ticked today, which untick and tick in place', async () => {
     const t = await renderScreen('oneoffs', { seed: seedList });
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Return the drill done' }));
-    const show = await screen.findByRole('button', { name: 'Show 1 done in One offs' });
+    const show = await screen.findByRole('button', { name: 'Done today, 1' });
     await userEvent.click(show);
-    expect(show).toHaveAccessibleName('Hide done in One offs');
+    expect(show).toHaveAttribute('aria-expanded', 'true');
     expect(box('Return the drill')).toBeChecked();
     expect(screen.getByRole('button', { name: 'Return the drill' }).parentElement).toHaveClass('done');
     expect(lineOf('Return the drill')).toBe('Done today');
@@ -434,9 +434,8 @@ describe('One offs on phone', () => {
     await userEvent.click(box('Post the letter'));
     expect(await screen.findByText('Marked Post the letter done.')).toBeVisible();
     await waitFor(() => expect(screen.queryByText('Post the letter')).toBeNull());
-    const show = screen.getByRole('button', { name: 'Show 1 done in One offs' });
-    expect(show).toHaveClass('link');
-    expect(show).not.toHaveClass('small');
+    const show = screen.getByRole('button', { name: 'Done today, 1' });
+    expect(show).toHaveClass('foldhead');
   });
 });
 

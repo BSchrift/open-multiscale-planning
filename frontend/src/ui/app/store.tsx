@@ -64,7 +64,10 @@ export function useAppIfAny(): App | null {
 
 const PHONE_QUERY = '(max-width: 640px)';
 
-/** The phone layout on iPhone, and the desktop layout in Electron however narrow the window is. */
+/**
+ * The phone layout on iPhone; elsewhere, the Mac app included, by the window's width in CSS pixels, so page zoom
+ * reflows the app as the browser does (WCAG 1.4.10). Desktop's Text size changes type only, never the layout.
+ */
 function useLayout(platform: Platform, forced?: Layout): Layout {
   const narrow = useSyncExternalStore(
     (notify) => {
@@ -76,7 +79,6 @@ function useLayout(platform: Platform, forced?: Layout): Layout {
   );
   if (forced) return forced;
   if (platform.kind === 'ios') return 'phone';
-  if (platform.kind === 'electron') return 'desktop';
   return narrow ? 'phone' : 'desktop';
 }
 

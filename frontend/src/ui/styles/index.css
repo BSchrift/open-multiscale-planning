@@ -6,4 +6,5 @@
 @import '../components/ds/tags.css';
 @import './desktop.css';
 @import './phone.css';
+@import './largetext.css';
 @import '../components/ds/block.css';

@@ -1,5 +1,6 @@
 // The shared components, in one place (docs/design.md). The sheet, the toast and the status pill were built before
 // this folder and are re-exported from where they live.
+export { ActionBar } from './ActionBar';
 export { AnswerBadge } from './AnswerBadge';
 export type { Answer } from './AnswerBadge';
 export { blockClass, BlockMarks, blockState, LOOK } from './Block';

@@ -193,7 +193,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
         ) : (
           <div className="card">
             {list(once.filter((r) => showCompleted || !r.checked))}
-            <ShowCompleted count={once.filter((r) => r.checked).length} list="One offs" />
+            <ShowCompleted count={once.filter((r) => r.checked).length} label="Done today" />
           </div>
         )}
         {repeating.length > 0 && (

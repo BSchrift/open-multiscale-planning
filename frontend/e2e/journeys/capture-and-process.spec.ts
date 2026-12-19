@@ -120,7 +120,7 @@ test('capture, process each item to its place, then one offs across the week', a
   // Ticking: the undated one is done today, behind Show done, and the repeating one moves to next week, both
   // until the day changes.
   await oneOffs.getByRole('checkbox', { name: 'Pay the water bill done' }).click();
-  await expect(oneOffs.getByRole('button', { name: 'Show 1 done in One offs' })).toBeVisible();
+  await expect(oneOffs.getByRole('button', { name: 'Done today, 1' })).toBeVisible();
   await repeating.getByRole('checkbox', { name: 'Oil the bike chain done' }).click();
   await expect(repeating).toContainText('Done today, next Wed Nov 11');
 
@@ -137,7 +137,7 @@ test('capture, process each item to its place, then one offs across the week', a
   await tab(page, phone, 'One offs');
   // Wednesday's ticks have cleared from the list, and today's waits behind Show done; the repeating one waits for
   // next week.
-  await oneOffs.getByRole('button', { name: 'Show 1 done in One offs' }).click();
+  await oneOffs.getByRole('button', { name: 'Done today, 1' }).click();
   await expect(oneOffs.getByRole('checkbox', { name: 'Pay the water bill done' })).toHaveCount(0);
   await expect(oneOffs.getByRole('checkbox', { name: 'Return the library books done' })).toBeChecked();
   await expect(repeating).toContainText('Weekly, next Wed Nov 11');

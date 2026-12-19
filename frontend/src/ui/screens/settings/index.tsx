@@ -19,6 +19,8 @@ import { downloadFile } from '../../../platform/download';
 import { DEFAULT_SHORTCUT, shortcutFromKeys, shortcutLabel } from '../../../platform/shortcut';
 import type { BrowserPermission } from '../../../platform/types';
 import { setAppearance, useAppearance } from '../../app/appearance';
+import { setTextSize, useTextSize } from '../../app/textSize';
+import type { TextSize } from '../../app/textSize';
 import { useCaptureShortcut } from '../../app/captureShortcut';
 import { HEADS_UP_MINUTES, useHeadsUp, useHeadsUpMinState, useHeadsUpOn } from '../../app/headsUp';
 import { useProcessKeys } from '../../app/processKeys';
@@ -37,6 +39,7 @@ import { TagsPage, TagsRow, TagsSection } from './Tags';
 import { useCalendarCall } from './useCalendarCall';
 import './settings.css';
 import { Button } from '../../components/ds/Button';
+import { Segmented } from '../../components/ds/Controls';
 
 function Section(props: { title: string; children: ReactNode }) {
   const id = useId();
@@ -510,8 +513,15 @@ const APPEARANCES = [
   ['dark', 'Dark'],
 ] as const;
 
+const TEXT_SIZES: readonly (readonly [TextSize, string])[] = [
+  ['default', 'Default'],
+  ['large', 'Large'],
+  ['larger', 'Larger'],
+];
+
 function Appearance(props: { layout: Layout }) {
   const appearance = useAppearance();
+  const size = useTextSize();
   return (
     <Section title="Appearance">
       <div className="row" role="group" aria-label="Appearance">
@@ -528,6 +538,8 @@ function Appearance(props: { layout: Layout }) {
         ))}
       </div>
       <p className={props.layout === 'phone' ? 'small quiet' : 'quiet'}>System follows this device's light or dark setting. Kept on this device only.</p>
+      {/* The phone follows its own text size setting. */}
+      {props.layout === 'desktop' && <Segmented<TextSize> label="Text size" options={TEXT_SIZES} value={size} onChange={setTextSize} />}
     </Section>
   );
 }

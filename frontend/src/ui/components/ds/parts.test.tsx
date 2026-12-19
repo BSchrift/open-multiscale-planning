@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectOnePrimary } from '../../app/testing';
 import { Pill } from '../Pill';
-import { Button, CalendarKey, ConfirmQuestion, FoldHeader, KindMark, Meter, Stepper } from '.';
+import { ActionBar, Button, CalendarKey, ConfirmQuestion, FoldHeader, KindMark, Meter, Stepper } from '.';
 
 afterEach(cleanup);
 const css = readFileSync(join(import.meta.dirname, 'ds.css'), 'utf8');
@@ -162,5 +162,26 @@ describe('expectOnePrimary', () => {
       </>,
     );
     expect(() => expectOnePrimary(container)).not.toThrow();
+  });
+});
+
+describe('ActionBar', () => {
+  it('puts the primary last beside the others, and first in the DOM at the large text sizes', () => {
+    const bar = () => (
+      <ActionBar primary={<Button variant="primary">Save</Button>}>
+        <Button>Cancel</Button>
+      </ActionBar>
+    );
+    const { container, unmount } = render(bar());
+    expect([...container.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Cancel', 'Save']);
+    unmount();
+    // The probe reads the text size from the layout's root: 28px is AX1's Body.
+    const root = document.createElement('div');
+    root.dataset.layout = 'phone';
+    root.style.fontSize = '28px';
+    document.body.append(root);
+    const large = render(bar(), { container: root });
+    expect([...large.container.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Save', 'Cancel']);
+    root.remove();
   });
 });

@@ -175,7 +175,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
 
   // The answers show up elsewhere: the project's progress, and this week's analytics.
   await openProject(page, phone, 'Write a novel', 'Finish the first draft');
-  await page.getByRole('group', { name: 'Milestone: Outline done' }).getByRole('button', { name: 'Show 1 done' }).click();
+  await page.getByRole('group', { name: 'Milestone: Outline done' }).getByRole('button', { name: /^Done, 1: / }).click();
   await expect(page.getByRole('checkbox', { name: 'Sketch the chapter list done' })).toBeChecked();
   // Three: the item processed on the first day went under it too.
   await expect(page.getByRole('group', { name: 'Milestone: Outline done' })).toContainText('1 of 3 done, due Nov 6');

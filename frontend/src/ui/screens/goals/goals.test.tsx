@@ -556,7 +556,7 @@ describe('Goals', () => {
     await userEvent.click(await within(group('Make a starter')).findByRole('checkbox', { name: 'Feed the starter done' }));
     await waitFor(() => expect(screen.queryByRole('group', { name: /was due/ })).toBeNull());
     expect((await record(t, 'task', 't2'))?.done_at).toBeTruthy();
-    await userEvent.click(within(group('Make a starter')).getByRole('button', { name: 'Show 2 done in Make a starter' }));
+    await userEvent.click(within(group('Make a starter')).getByRole('button', { name: 'Done, 2: Make a starter' }));
     await userEvent.click(within(group('Make a starter')).getByRole('checkbox', { name: 'Feed the starter done' }));
     expect(await screen.findByRole('group', { name: 'Make a starter was due Oct 25' })).toBeVisible();
   });
@@ -824,7 +824,7 @@ describe('Goals', () => {
     };
     const starter = () => screen.findByRole('group', { name: 'Milestone: Make a starter' });
 
-    it('hides them by default, still counted, and Show done shows them in every group until Hide done', async () => {
+    it('hides them by default, still counted, and the Done fold shows them in every group until it closes', async () => {
       await project(layout, more);
       const ms = await starter();
       expect(within(ms).getByText('Feed the starter')).toBeVisible();
@@ -833,8 +833,8 @@ describe('Goals', () => {
       expect(within(ms).getByText('Buy a jar')).toHaveClass('done');
       expect(within(ms).getByText('1 of 3 done, due Oct 25')).toBeVisible();
       // Named for its group, since every group can have one.
-      const show = within(ms).getByRole('button', { name: 'Show 1 done in Make a starter' });
-      expect(show).toHaveTextContent(/^Show 1 done$/);
+      const show = within(ms).getByRole('button', { name: 'Done, 1: Make a starter' });
+      expect(show).toHaveTextContent(/^Done1$/);
       expect(show).toHaveAttribute('aria-expanded', 'false');
       await userEvent.click(screen.getByRole('button', { name: 'Old idea tasks' }));
       expect(within(group('Old idea')).getByText('Try rye')).toBeVisible();
@@ -842,22 +842,22 @@ describe('Goals', () => {
 
       await userEvent.click(show);
       expect(within(ms).getByText('Mix flour and water')).toHaveClass('done');
-      expect(show).toHaveTextContent(/^Hide done$/);
-      expect(show).toHaveAccessibleName('Hide done in Make a starter');
+      expect(show).toHaveTextContent(/^Done1$/);
+      expect(show).toHaveAccessibleName('Done, 1: Make a starter');
       expect(show).toHaveAttribute('aria-expanded', 'true');
       expect(show).toHaveFocus();
       expect(localStorage.getItem('multiscale.showCompleted')).toBe('true');
       // A folded group opens with its completed tasks showing too.
       await userEvent.click(screen.getByRole('button', { name: 'Buy flour tasks' }));
       expect(within(group('Buy flour')).getByText('Order flour')).toBeVisible();
-      expect(within(group('Buy flour')).getByRole('button', { name: 'Hide done in Buy flour' })).toBeVisible();
+      expect(within(group('Buy flour')).getByRole('button', { name: 'Done, 1: Buy flour' })).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Project end tasks' }));
-      expect(screen.getByRole('button', { name: 'Hide done in Project end' })).toBeVisible();
+      expect(screen.getByRole('button', { name: /^Done, \d+: Project end$/ })).toBeVisible();
 
       await userEvent.click(show);
       expect(within(ms).queryByText('Mix flour and water')).toBeNull();
       expect(within(group('Buy flour')).queryByText('Order flour')).toBeNull();
-      expect(within(group('Buy flour')).getByRole('button', { name: 'Show 1 done in Buy flour' })).toHaveAttribute('aria-expanded', 'false');
+      expect(within(group('Buy flour')).getByRole('button', { name: 'Done, 1: Buy flour' })).toHaveAttribute('aria-expanded', 'false');
       expect(screen.queryByText('Wash the bowl')).toBeNull();
     });
 
@@ -868,7 +868,7 @@ describe('Goals', () => {
       expect(await screen.findByText('Marked Feed the starter done.')).toBeVisible();
       await waitFor(() => expect(within(ms).queryByText('Feed the starter')).toBeNull());
       expect(within(ms).getByRole('checkbox', { name: 'Warm the water done' })).toHaveFocus();
-      expect(within(ms).getByRole('button', { name: 'Show 2 done in Make a starter' })).toBeVisible();
+      expect(within(ms).getByRole('button', { name: 'Done, 2: Make a starter' })).toBeVisible();
       expect(within(ms).getByText('2 of 3 done, due Oct 25')).toBeVisible();
 
       // First loaf has nothing completed yet, so its Show done arrives with the tick.
@@ -877,7 +877,7 @@ describe('Goals', () => {
       expect(within(loaf).queryByRole('button', { name: /completed/ })).toBeNull();
       await press(within(loaf).getByRole('checkbox', { name: 'Shape the dough done' }));
       expect(await screen.findByText('Marked Shape the dough done.')).toBeVisible();
-      await waitFor(() => expect(within(loaf).getByRole('button', { name: 'Show 1 done in First loaf' })).toHaveFocus());
+      await waitFor(() => expect(within(loaf).getByRole('button', { name: 'Done, 1: First loaf' })).toHaveFocus());
 
       // Undo goes with its toast, so focus lands back on the task.
       await press(screen.getByRole('button', { name: 'Undo' }));

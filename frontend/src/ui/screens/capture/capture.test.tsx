@@ -6,7 +6,7 @@ import { localToInstant } from '../../../core/dates';
 import { getRecord, listRecords, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { Slot } from '../../../core/slots';
-import { expectOnePrimary, renderApp, renderInApp, renderScreen, typeTime } from '../../app/testing';
+import { expectOnePrimary, renderApp, renderInApp, renderScreen, sendTo, sendToPlaces, typeTime } from '../../app/testing';
 import type { Layout } from '../../app/registry';
 import { EST_STEPS } from '../../components/EstimateSlider';
 import { slotRange } from '../../components/weekgrid';
@@ -110,32 +110,49 @@ describe('Capture on desktop', () => {
     expect(await tasks(t.db)).toMatchObject([{ title: 'Fix the gate', estimate_min: 90 }]);
   });
 
-  it('lists the places a task can go under Add details', async () => {
+  it('lists the places a task can go under Add details, each project with its open milestones under it, soonest first', async () => {
     await open();
-    expect(screen.queryByRole('combobox', { name: 'Send to' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Send to / })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    const where = screen.getByRole('combobox', { name: 'Send to' });
-    expect(within(where).getAllByRole('option').map((o) => o.textContent)).toEqual(['Inbox', 'One offs', 'Paint the fence']);
+    expect(screen.getByRole('button', { name: 'Send to Inbox' })).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(await sendToPlaces()).toEqual(['Inbox', 'One offs', 'Paint the fence', 'Paint the fence, Second coat', 'Paint the fence, Primer on']);
+  });
+
+  it.each(['desktop', 'phone'] as const)('on %s Send to opens its picker, under the field or as a sheet, with the chosen place ticked and its kind marked', async (layout) => {
+    await open(layout);
+    await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
+    const fieldButton = screen.getByRole('button', { name: 'Send to Inbox' });
+    expect(fieldButton.querySelector('.kindmark.k-inbox')).not.toBeNull();
+    await userEvent.click(fieldButton);
+    const picker = screen.getByRole('dialog', { name: 'Send to' });
+    expect(picker.classList.contains('sheet')).toBe(layout === 'phone');
+    expect(within(picker).getByRole('button', { name: 'Inbox' })).toHaveAttribute('aria-current', 'true');
+    expect(within(picker).getByRole('button', { name: 'Inbox' })).toHaveFocus();
+    await userEvent.click(within(picker).getByRole('button', { name: 'Paint the fence, Primer on' }));
+    expect(screen.queryByRole('dialog', { name: 'Send to' })).toBeNull();
+    const chosen = screen.getByRole('button', { name: 'Send to Paint the fence, Primer on' });
+    expect(chosen.querySelector('.kindmark.k-project')).not.toBeNull();
+    // Esc closes the picker, and Capture stays open.
+    await userEvent.click(chosen);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Send to' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Capture' })).toBeInTheDocument();
   });
 
   it('sends straight to a project', async () => {
     const t = await open();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
+    await sendTo('Paint the fence');
     expect(field()).toHaveAccessibleName('Capture to Paint the fence');
     await userEvent.type(field(), 'Buy brushes{Enter}');
     expect(await screen.findByText('Saved Buy brushes to Paint the fence.')).toBeInTheDocument();
     expect(await tasks(t.db)).toMatchObject([{ kind: 'project', project_id: 'p1', title: 'Buy brushes', milestone_id: null }]);
   });
 
-  it("offers the chosen project's open milestones, soonest first, and saves to the one picked", async () => {
+  it("lists a project's open milestones under it, and saves to the one picked", async () => {
     const t = await open();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    expect(screen.queryByRole('combobox', { name: 'Milestone' })).toBeNull();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
-    const milestone = await screen.findByRole('combobox', { name: 'Milestone' });
-    expect(within(milestone).getAllByRole('option').map((o) => o.textContent)).toEqual(['No milestone', 'Second coat', 'Primer on']);
-    await userEvent.selectOptions(milestone, 'Primer on');
+    await sendTo('Paint the fence, Primer on');
     expect(field()).toHaveAccessibleName('Capture to Paint the fence, Primer on');
     await userEvent.type(field(), 'Buy brushes{Enter}');
     expect(await screen.findByText('Saved Buy brushes to Paint the fence, Primer on.')).toBeInTheDocument();
@@ -147,7 +164,7 @@ describe('Capture on desktop', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
     // An Inbox item gets its week when it's processed.
     expect(screen.queryByRole('group', { name: 'Add to a week' })).toBeNull();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+    await sendTo('One offs');
     const weeks = screen.getByRole('group', { name: 'Add to a week' });
     expect(within(weeks).getAllByRole('button').map((b) => [b.getAttribute('aria-label'), b.getAttribute('aria-pressed')])).toEqual([
       ['Add to this week', 'false'],
@@ -171,13 +188,13 @@ describe('Capture on desktop', () => {
     const t = await open();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
     fireEvent.change(screen.getByRole('slider', { name: 'Time estimate' }), { target: { value: String(EST_STEPS.indexOf(120)) } });
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
+    await sendTo('Paint the fence');
     await userEvent.click(screen.getByRole('button', { name: 'Add to this week' }));
     expect(field()).toHaveAccessibleName('Capture to Paint the fence');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Inbox');
+    await sendTo('Inbox');
     expect(screen.queryByRole('group', { name: 'Add to a week' })).toBeNull();
     expect(field()).toHaveAccessibleName('Capture to Inbox');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
+    await sendTo('Paint the fence');
     await userEvent.click(screen.getByRole('button', { name: 'Add to this week' }));
     await userEvent.type(field(), 'Buy brushes{Enter}');
     expect(await screen.findByText('Saved Buy brushes to Paint the fence, this week.')).toBeInTheDocument();
@@ -188,12 +205,10 @@ describe('Capture on desktop', () => {
   it('forgets the milestone when the place changes', async () => {
     const t = await open();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Milestone' }), 'Second coat');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
-    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Milestone' })).toBeNull());
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
-    expect(await screen.findByRole('combobox', { name: 'Milestone' })).toHaveValue('');
+    await sendTo('Paint the fence, Second coat');
+    await sendTo('One offs');
+    await sendTo('Paint the fence');
+    expect(screen.getByRole('button', { name: 'Send to Paint the fence' })).toBeInTheDocument();
     await userEvent.type(field(), 'Buy brushes{Enter}');
     await screen.findByText('Saved Buy brushes to Paint the fence.');
     expect(await tasks(t.db)).toMatchObject([{ project_id: 'p1', milestone_id: null }]);
@@ -212,10 +227,8 @@ describe('Capture on desktop', () => {
       close,
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Add details' }));
-    const to = screen.getByRole('combobox', { name: 'Send to' });
-    expect(within(to).getAllByRole('option').map((o) => o.textContent)).toEqual(['Inbox', 'One offs', 'Learn to bake bread, No project', 'Paint the fence']);
-    await userEvent.selectOptions(to, 'Learn to bake bread, No project');
-    expect(screen.queryByRole('combobox', { name: 'Milestone' })).toBeNull();
+    expect(await sendToPlaces()).toEqual(['Inbox', 'One offs', 'Learn to bake bread, No project', 'Paint the fence', 'Paint the fence, Second coat', 'Paint the fence, Primer on']);
+    await sendTo('Learn to bake bread, No project');
     expect(field()).toHaveAccessibleName('Capture to Learn to bake bread, No project');
     await userEvent.type(field(), 'Buy a banneton{Enter}');
     expect(await screen.findByText('Saved Buy a banneton to Learn to bake bread, No project.')).toBeInTheDocument();
@@ -227,7 +240,7 @@ describe('Capture on desktop', () => {
   it('sends straight to One offs', async () => {
     const t = await open();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+    await sendTo('One offs');
     await userEvent.type(field(), 'Return the books{Enter}');
     expect(await screen.findByText('Saved Return the books to One offs.')).toBeInTheDocument();
     expect(await tasks(t.db)).toMatchObject([{ kind: 'one_off', title: 'Return the books', schedule: { type: 'once' } }]);
@@ -240,11 +253,11 @@ describe('Capture on phone', () => {
     expect(screen.getByRole('dialog', { name: 'Capture' })).toBeInTheDocument();
     expect(await screen.findByRole('combobox', { name: 'Capture to Inbox' })).toHaveFocus();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
+    await sendTo('Paint the fence');
     expect(screen.getByRole('combobox', { name: 'Capture to Paint the fence' })).toBeInTheDocument();
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Milestone' }), 'Second coat');
+    await sendTo('Paint the fence, Second coat');
     expect(screen.getByRole('combobox', { name: 'Capture to Paint the fence, Second coat' })).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Inbox');
+    await sendTo('Inbox');
     await userEvent.type(field(), 'Call the bank');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(t.close).toHaveBeenCalled();
@@ -468,18 +481,21 @@ describe('A draft kept on the device', () => {
 describe("Capture's details", () => {
   /** The details' controls in order, by their names. */
   const order = (dialog: HTMLElement) =>
-    Array.from(dialog.querySelectorAll('input, select, textarea, [role="toolbar"]'))
-      .map((e) => (e as HTMLElement).getAttribute('aria-label') ?? (e as HTMLInputElement).labels?.[0]?.textContent ?? e.tagName)
+    Array.from(dialog.querySelectorAll('input, select, textarea, [role="toolbar"], .fieldbtn'))
+      .map((e) =>
+        e.classList.contains('fieldbtn')
+          ? e.closest('.textfield')!.querySelector('.fieldlabel')!.textContent!
+          : ((e as HTMLElement).getAttribute('aria-label') ?? (e as HTMLInputElement).labels?.[0]?.textContent ?? e.tagName),
+      )
       .filter((name) => !name.startsWith('Capture to'));
 
   for (const layout of ['desktop', 'phone'] as const) {
-    it(`open under Time with Send to, then Milestone and Description, and Time shows once (${layout})`, async () => {
+    it(`open under Time with Send to, then Description, and Time shows once (${layout})`, async () => {
       const t = await open(layout);
       expect(order(screen.getByRole('dialog', { name: 'Capture' }))).toEqual(['Time estimate']);
       await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
-      await screen.findByRole('combobox', { name: 'Milestone' });
-      expect(order(screen.getByRole('dialog', { name: 'Capture' }))).toEqual(['Time estimate', 'Send to', 'Milestone', 'Formatting', 'Description']);
+      await sendTo('Paint the fence, Second coat');
+      expect(order(screen.getByRole('dialog', { name: 'Capture' }))).toEqual(['Time estimate', 'Send to', 'Formatting', 'Description']);
       await userEvent.type(field(), 'Buy brushes');
       await userEvent.type(screen.getByRole('textbox', { name: 'Description' }), 'Two **wide** ones{Enter}and a narrow one');
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -860,7 +876,7 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
   it('files it straight away when Send to says One offs, with the day as its date, the start as its time of day, and its block under their id', async () => {
     const t = await hold();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+    await sendTo('One offs');
     await userEvent.type(field(), 'Book dentist{Enter}');
     expect(await screen.findByText('Saved Book dentist to One offs, 5:45pm to 6:45pm.')).toBeVisible();
     const [task] = await tasks(t.db);

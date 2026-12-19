@@ -100,7 +100,7 @@ export function useFieldError(error: unknown) {
  * label above and the value in the field's box. It opens a sheet of 44pt rows on phone and a popover on desktop, which
  * the caller draws; aria-haspopup says so.
  */
-export function FieldButton(props: Omit<ComponentPropsWithRef<'button'>, 'type' | 'children'> & { label: string; value: ReactNode; open?: boolean; popup?: 'dialog' | 'listbox' | 'menu' }) {
+export function FieldButton(props: Omit<ComponentPropsWithRef<'button'>, 'type' | 'children' | 'value'> & { label: string; value: ReactNode; open?: boolean; popup?: 'dialog' | 'listbox' | 'menu' }) {
   const { label, value, open, popup = 'dialog', className, ...rest } = props;
   const id = useId();
   return (

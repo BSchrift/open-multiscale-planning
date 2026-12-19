@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { localToInstant } from '../../../core/dates';
 import { listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { holdTimers, pass, renderApp, renderScreen } from '../../app/testing';
+import { holdTimers, pass, renderApp, renderScreen, sendTo } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
 // Capture's own day and time: it opens with neither, Add day shows Day and, once a day is chosen, Add time shows Starts
@@ -458,7 +458,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       await userEvent.click(addDay());
       set(day(), '2026-12-02');
       await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+      await sendTo('One offs');
       await userEvent.type(field(), 'Renew passport');
       await userEvent.click(save());
       expect(await screen.findByText('Saved Renew passport to One offs, tomorrow.')).toBeVisible();
@@ -531,7 +531,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
   it('places it in a project chosen in Send to', async () => {
     const t = await opened();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
+    await sendTo('Paint the fence');
     await userEvent.type(field(), 'Buy brushes');
     await userEvent.click(save());
     expect(await screen.findByText('Saved Buy brushes to Paint the fence, 3pm to 3:30pm.')).toBeVisible();
@@ -545,7 +545,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     set(day(), '2026-12-02');
     set(starts(), '09:00');
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+    await sendTo('One offs');
     await userEvent.type(field(), 'Renew passport');
     await userEvent.click(save());
     expect(await screen.findByText('Saved Renew passport to One offs, Tomorrow, 9am to 9:30am.')).toBeVisible();

@@ -68,6 +68,8 @@ import { Switch } from '../../components/ds/Controls';
 import { TimeFields } from '../../components/TimeFields';
 import type { TimeChoice } from '../../components/TimeFields';
 import { Icon } from '../../components/ds/Icon';
+import { SendTo } from './SendTo';
+import type { Place } from './SendTo';
 import { useOwnFinder, useTaskSearch } from './TaskSearch';
 
 const ONE_OFFS = 'oneoffs';
@@ -216,16 +218,14 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const [week, setWeek] = useState<WeekChoice>(null);
   const weekable = !slot && (where === ONE_OFFS || (!!where && !where.startsWith(BACKLOG)));
   const chosenWeek = weekable ? week : null;
-  // The chosen project's open milestones, soonest due first.
+  // Every open milestone, soonest due first, for Send to to list under its project.
   const milestones =
     useQuery(
       async (sql) =>
-        where && where !== ONE_OFFS && !where.startsWith(BACKLOG)
-          ? (await listRecords(sql, 'milestone'))
-              .filter((m) => m.project_id === where && !m.met_at && !m.dropped_at)
-              .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.title.localeCompare(b.title))
-          : [],
-      [where],
+        (await listRecords(sql, 'milestone'))
+          .filter((m) => !m.met_at && !m.dropped_at)
+          .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.title.localeCompare(b.title)),
+      [],
     ).data ?? [];
   const [estimate, setEstimate] = useState<Minutes>(0);
   // Its own day and time, as the row's fields hold them, and why the last change moved them; null until Add day, as each
@@ -287,7 +287,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // A day and time in the name dismissed, by its words, while the name holds them.
   const [timeDismissed, setTimeDismissed] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
-  const ids = { field: useId(), where: useId(), milestone: useId(), when: useId(), overlap: useId(), note: useId() };
+  const ids = { field: useId(), when: useId(), overlap: useId(), note: useId() };
   const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly NewAttachment[], at: Slot | undefined, into: WeekChoice) => {
     const goal = where.startsWith(BACKLOG) ? where.slice(BACKLOG.length) : null;
     const task = goal ? await addToBacklog(w, goal, fields, clock) : await w.create('task', fields);
@@ -550,46 +550,30 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     perf.stopAfterPaint('capture.save');
   };
 
-  const whereSelect = (
-    <select
-      id={ids.where}
-      className="field"
-      value={where}
-      onChange={(e) => {
-        setWhere(e.target.value);
-        setMilestone('');
-        setWeek(null);
+  // Send to's places, in its list's order: the Inbox, One offs, each goal's backlog, then each project and its milestones.
+  const places: Place[] = [
+    { where: '', milestone: '', name: 'Inbox', kind: 'inbox' },
+    { where: ONE_OFFS, milestone: '', name: 'One offs', kind: 'oneoff' },
+    ...goals.map((g): Place => ({ where: `${BACKLOG}${g.id}`, milestone: '', name: backlogTitle(g.title), kind: 'project' })),
+    ...projects.flatMap((p): Place[] => [
+      { where: p.id, milestone: '', name: p.title, kind: 'project' },
+      ...milestones.filter((m) => m.project_id === p.id).map((m): Place => ({ where: p.id, milestone: m.id, name: m.title, kind: 'project', under: p.title })),
+    ]),
+  ];
+  const sendTo = (
+    <SendTo
+      phone={phone}
+      places={places}
+      where={where}
+      milestone={milestone}
+      onChange={(p) => {
+        if (p.where !== where) setWeek(null);
+        setWhere(p.where);
+        setMilestone(p.milestone);
       }}
-    >
-      <option value="">Inbox</option>
-      <option value={ONE_OFFS}>One offs</option>
-      {goals.map((g) => (
-        <option key={g.id} value={`${BACKLOG}${g.id}`}>
-          {backlogTitle(g.title)}
-        </option>
-      ))}
-      {projects.length > 0 && (
-        <optgroup label="Projects">
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title}
-            </option>
-          ))}
-        </optgroup>
-      )}
-    </select>
+    />
   );
   const weekPills = weekable && <WeekPills className="stacked capweek" value={week} onChange={setWeek} />;
-  const milestoneSelect = milestones.length > 0 && (
-    <select id={ids.milestone} className="field" value={milestone} onChange={(e) => setMilestone(e.target.value)}>
-      <option value="">No milestone</option>
-      {milestones.map((m) => (
-        <option key={m.id} value={m.id}>
-          {m.title}
-        </option>
-      ))}
-    </select>
-  );
   // The search: the new task first, then the tasks you have that match, which details fold away, as they're only for a
   // new task. From a calendar it's there from the start; on its own, while what's typed matches a task. Matches are only
   // found while the list can show.
@@ -902,20 +886,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
           {details && (
             <>
               {detailsTime}
-              <div className="stack8">
-                <label className="small quiet" htmlFor={ids.where}>
-                  Send to
-                </label>
-                {whereSelect}
-              </div>
-              {milestoneSelect && (
-                <div className="stack8">
-                  <label className="small quiet" htmlFor={ids.milestone}>
-                    Milestone
-                  </label>
-                  {milestoneSelect}
-                </div>
-              )}
+              {sendTo}
               {weekPills}
               {description}
               {attachments}
@@ -973,18 +944,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
           {details && (
             <div className="capdetails">
               {detailsTime}
-              <div className="capplace">
-                <div className="capfield">
-                  <label htmlFor={ids.where}>Send to</label>
-                  {whereSelect}
-                </div>
-                {milestoneSelect && (
-                  <div className="capfield">
-                    <label htmlFor={ids.milestone}>Milestone</label>
-                    {milestoneSelect}
-                  </div>
-                )}
-              </div>
+              {sendTo}
               {weekPills}
               {description}
               {attachments}

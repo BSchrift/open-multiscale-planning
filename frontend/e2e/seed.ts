@@ -144,6 +144,13 @@ export async function textSize(page: Page, body: number): Promise<void> {
 }
 
 /** Checks a control is at least 44pt each way, the smallest a finger can hit reliably. */
+/** Capture's Send to: opens its place picker, under the field or as a sheet, and picks a place; a milestone is named with its project. */
+export async function sendTo(page: Page, name: string): Promise<void> {
+  await page.getByRole('dialog', { name: 'Capture' }).getByRole('button', { name: /^Send to / }).click();
+  await page.getByRole('dialog', { name: 'Send to' }).getByRole('button', { name, exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Send to' })).toHaveCount(0);
+}
+
 export async function expectTapTarget(target: Locator): Promise<void> {
   // A control that isn't there fails here, by name, rather than as a timeout in the wait below, which reads like an
   // animation that never ends.

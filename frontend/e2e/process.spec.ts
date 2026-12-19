@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { deleteFromProcess, fromPlaceList, processTo } from './journeys/journey';
-import { expectTapTarget, oneOffRow, openSeeded, pane, textSize } from './seed';
+import { expectTapTarget, oneOffRow, openSeeded, pane, sendTo, textSize } from './seed';
 import type { Seed } from './seed';
 import { waitingSheet } from './today';
 
@@ -587,11 +587,11 @@ test('Time under the name and Add details send a task with its time straight to 
   await expect(slider).toHaveAttribute('aria-valuetext', '1h');
   await capture.getByRole('button', { name: 'Add details' }).click();
   await expect(capture.getByRole('slider', { name: 'Time estimate' })).toHaveCount(1);
-  await capture.getByLabel('Send to').selectOption({ label: 'One offs' });
+  await sendTo(page, 'One offs');
   const field = capture.getByRole('combobox', { name: 'Capture to One offs' });
   await expect(field).toHaveValue('Return the books');
   await expect(slider).toHaveAttribute('aria-valuetext', '1h');
-  if (!phone) await expect(capture.getByText('Saves to One offs')).toBeVisible();
+  await expect(capture.getByRole('button', { name: 'Send to One offs' })).toBeVisible();
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
   else await field.press('Enter');
   await expect(toast(page)).toContainText('Saved Return the books to One offs.');

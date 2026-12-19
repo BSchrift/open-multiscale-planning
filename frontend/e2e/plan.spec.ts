@@ -192,8 +192,8 @@ test('types a date for a milestone, changes cadence in place, and resumes planni
   const editor = page.getByRole('dialog', { name: 'Planning cadence' });
   await editor.getByRole('radio', { name: 'Every few weeks or months' }).click();
   await editor.getByRole('slider', { name: 'Every' }).fill('6');
-  await editor.getByRole('radio', { name: 'Weeks' }).click();
-  if (phone) await expectTapTarget(editor.getByRole('radio', { name: 'Weeks' }));
+  await editor.getByRole('radio', { name: 'Weeks', exact: true }).click();
+  if (phone) await expectTapTarget(editor.getByRole('radio', { name: 'Weeks', exact: true }));
   await expect(editor).toContainText('Next stretch: Jan 1 to Feb 11');
   await editor.getByRole('button', { name: 'Save' }).click();
   await expect(editor).toHaveCount(0);

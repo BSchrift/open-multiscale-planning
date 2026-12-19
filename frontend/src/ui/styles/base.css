@@ -97,8 +97,9 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .gdia.met,.msdia.met,:where([data-layout='desktop']) .pdot.met{border-color:var(--line);background:var(--line)}
 .gdia.late,.msdia.late,:where([data-layout='desktop']) .pdot.late{border-color:var(--danger);background:var(--card)}
 .gdia.late.on,.msdia.late.on,:where([data-layout='desktop']) .pdot.late.on{background:var(--danger)}
-/* Project end is ringed on every layout: a 2px gap in the card's colour, then a 2px --accent ring, 3:1 on the card. */
-.gdia.done,.msdia.done,:where([data-layout='desktop']) .pdot.done{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--accent)}
+/* Project end is ringed on every layout: a 2px gap, then a 2px --accent ring, 3:1 on the card. An outline, which WebKit
+   draws around a turned box where it drops a spread shadow, so phone showed no ring. */
+.gdia.done,.msdia.done,:where([data-layout='desktop']) .pdot.done{outline:2px solid var(--accent);outline-offset:2px}
 /* TimelineKey: the one key for every timeline. */
 .tlkey{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-4);color:var(--ink-2)}
 .tlkey span{display:inline-flex;align-items:center}

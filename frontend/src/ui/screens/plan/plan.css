@@ -846,6 +846,10 @@
   white-space: nowrap;
 }
 
+[data-layout] .staxisweek.atstart {
+  transform: none;
+}
+
 /* An aim's week on desktop: done solid, planned striped, the aim a tick. */
 [data-layout] .staim {
   position: relative;

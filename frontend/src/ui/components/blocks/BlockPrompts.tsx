@@ -1,12 +1,12 @@
 // The questions a block asks as it happens: "Have you started?", the end-of-block prompt (Done, Partly with the
-// time left, Not done) and a practice's time logged (All, Partly with the time done, Skipped). Several missed blocks share one sheet, MissedSheet. On desktop
+// time left, Not done) and a practice's (Did it, Some with the minutes done, Skipped), each minutes step a Stepper. Several missed blocks share one sheet, MissedSheet. On desktop
 // these sit in the corner over the page; on phone they're sheets. A sheet takes focus, and gives it back when it closes.
 // The corner prompt isn't modal: one that opens by itself is announced and leaves focus where it is, and Tab reaches it
 // after the page and goes on out of it; one the person asked for, from Review, a notification or Partly, takes focus.
 // One that opens while you're typing or in another dialog waits until you're done. The block's name opens its
 // popup, its task's or practice's, as it does anywhere a block is named.
 
-import { useEffect, useId, useLayoutEffect, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { halfOfPractice, isPaused, partlyLeft, spentLine, timeLeftMs, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
@@ -16,10 +16,10 @@ import { getRecord } from '../../../core/records';
 import { useOverlay } from '../../app/nav';
 import { STILL_GOING_MIN } from '../../app/reminders';
 import { useApp, useQuery } from '../../app/store';
-import { EstimateSlider } from '../EstimateSlider';
 import { Sheet } from '../Sheet';
 import { useDialogFocus } from '../useDialogFocus';
 import { BlockName } from './BlockName';
+import { Stepper } from './MissedSheet';
 import { useBlockActions } from './useBlockActions';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
@@ -104,12 +104,12 @@ function useTask(block: BlockRow) {
   return useQuery((sql) => (block.task_id ? getRecord(sql, 'task', block.task_id) : Promise.resolve(undefined)), [block.task_id]).data;
 }
 
-function Heading(props: { over: ReactNode; title: ReactNode }) {
+function Heading(props: { over: ReactNode; title: ReactNode; id?: string }) {
   const { layout } = useApp();
   return (
     <div>
       <div className="small quiet">{props.over}</div>
-      {layout === 'phone' ? <h2>{props.title}</h2> : <div className="strong">{props.title}</div>}
+      {layout === 'phone' ? <h2 id={props.id}>{props.title}</h2> : <div id={props.id} className="strong">{props.title}</div>}
     </div>
   );
 }
@@ -127,11 +127,17 @@ function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean })
   const [pressed] = useState(() => clock.now());
   const value = left ?? (task ? partlyLeft(task, block, stop ? pressed : undefined) : null);
   const answer = (said: BlockAnswer) => void (stop ? actions.stopForNow(block, said) : actions.answer(block, said)).then(props.onClose);
+  const id = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const ready = value !== null;
+  useEffect(() => {
+    if (ready) box.current?.focus();
+  }, [ready]);
   return (
-    // Asked for: from Partly, Stop for now or a notification.
+    // Asked for: from Partly, Stop for now or a notification. Focus starts on the stepper, named by the question.
     <PromptFrame label="How much is left?" asked onClose={props.onClose}>
-      <Heading over={<BlockName block={block} className="rowname" />} title="How much is left?" />
-      <EstimateSlider label="Time left" value={value} noneLabel="Choose a time" onChange={setLeft} />
+      <Heading over={<BlockName block={block} className="rowname" />} title="How much is left?" id={id} />
+      {value !== null && <Stepper block={block} value={value} labelledBy={id} focusRef={box} onChange={setLeft} />}
       <div className="row">
         <Button variant="primary" type="button" disabled={!value || actions.pending} onClick={() => answer({ result: 'partly', remaining_min: value })}>
           Save
@@ -150,60 +156,55 @@ function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean })
 /** What a block that ended says when it asks by itself. */
 const ended = (block: BlockRow) => (block.title ? `Block ended: ${block.title}` : 'Block ended');
 
-/** A practice's three answers, as the missed blocks sheet and the notification give them; Partly then asks how much. */
+/**
+ * A practice's three answers, as the blocks to answer sheet gives them: Did it, Some and Skipped, each its icon and its
+ * word. Some then asks how much was done, a step of the same prompt, with a Stepper and its own Save.
+ */
 function PracticeLog(props: { block: BlockRow; asked?: boolean; onClose(): void }) {
   const { block } = props;
   const actions = useBlockActions();
   const id = useId();
   const length = Math.max(5, workMinutes(block));
   const [minutes, setMinutes] = useState<number | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const some = minutes !== null;
+  useEffect(() => {
+    if (some) box.current?.focus();
+  }, [some]);
   const answer = (logged: number) =>
     void actions.answer(block, logged ? { result: 'done', logged_min: logged } : { result: 'not', logged_min: 0 }).then(props.onClose);
   return (
     <PromptFrame label="Block ended" said={ended(block)} asked={props.asked} onClose={props.onClose}>
       <Heading over="Block ended" title={<BlockName block={block} />} />
-      {minutes !== null && (
+      {minutes === null ? (
+        <div className="row">
+          <Button variant="primary" type="button" icon="done" disabled={actions.pending} onClick={() => answer(length)}>
+            Did it
+          </Button>
+          <Button type="button" icon="partly" onClick={() => setMinutes(Math.min(length, halfOfPractice(block)))}>
+            Some
+          </Button>
+          <Button type="button" icon="not-done" disabled={actions.pending} onClick={() => answer(0)}>
+            Skipped
+          </Button>
+        </div>
+      ) : (
         <div className="stack8">
-          <div className="between">
-            <label className="small quiet" htmlFor={id}>
-              How much did you do?
-            </label>
-            <span className="strong">{formatMinutes(minutes)}</span>
+          <div id={id} className="strong">
+            How much did you do?
           </div>
-          <input
-            id={id}
-            className="logrange"
-            type="range"
-            // Partly replaces itself with this, so focus goes where the next move is.
-            autoFocus
-            min={5}
-            max={length}
-            step={5}
-            value={minutes}
-            aria-valuetext={formatMinutes(minutes)}
-            onChange={(event) => setMinutes(Number(event.target.value))}
-          />
+          {/* Some replaces itself with this, so focus goes to the stepper, named by the question. */}
+          <Stepper block={block} value={minutes} labelledBy={id} focusRef={box} onChange={setMinutes} />
+          <div className="row">
+            <Button variant="primary" type="button" disabled={actions.pending} onClick={() => answer(minutes)}>
+              Save
+            </Button>
+            <Button type="button" onClick={() => setMinutes(null)}>
+              Back
+            </Button>
+          </div>
         </div>
       )}
-      <div className="row">
-        {minutes === null ? (
-          <>
-            <Button variant="primary" type="button" disabled={actions.pending} onClick={() => answer(length)}>
-              All {formatMinutes(length)}
-            </Button>
-            <Button type="button" onClick={() => setMinutes(Math.min(length, halfOfPractice(block)))}>
-              Partly
-            </Button>
-          </>
-        ) : (
-          <Button variant="primary" type="button" disabled={actions.pending} onClick={() => answer(minutes)}>
-            Log {formatMinutes(minutes)}
-          </Button>
-        )}
-        <Button type="button" disabled={actions.pending} onClick={() => answer(0)}>
-          Skipped
-        </Button>
-      </div>
     </PromptFrame>
   );
 }

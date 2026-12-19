@@ -1,10 +1,11 @@
 // The one card that asks to plan a week, on Today and desktop Week (core/planning.ts planCard): the week's name, what
-// waits for it, Start planning, Choose a time before the week starts, and Skip for now, saved on the week's plan for
+// waits for it, Start planning, Schedule… a time before the week starts, and Skip for now, saved on the week's plan for
 // every device with Undo, which leaves one line with Start planning. After time away, Start planning marks the missed
 // blocks Missed. Once planning is set for later, the line that says when, with Start now. At the largest text, Start
 // planning comes straight after the name.
 
-import { useEffect, useId, useState } from 'react';
+import { useContext, useEffect, useId, useState } from 'react';
+import { PlacingHolds } from '../ds/fill';
 import { formatTime, formatWeekday, localDate } from '../../../core/dates';
 import { blockAhead, timeLeft } from '../../../core/planning';
 import type { PlanCard as Card } from '../../../core/planning';
@@ -16,17 +17,22 @@ import { requestPlanningTimes, usePlanningActions, usePlanningRequest, usePlanni
 import './planning.css';
 import { Button } from '../ds/Button';
 
-export function PlanCard(props: { card: Card }) {
+export function PlanCard(props: {
+  card: Card;
+  /** The Now card's Start, or a question open, holds the view's fill, so Start planning is outlined (foundation 5). */
+  held?: boolean;
+}) {
   const { card } = props;
   const p = card.planning;
   const { week } = p;
+  const placingHolds = useContext(PlacingHolds);
   const { clock } = useApp();
   const big = useLargeText();
   const planning = usePlanningTimes(week);
   const act = usePlanningActions();
   const [choosing, setChoosing] = useState(false);
   const titleId = useId();
-  // The weekly reminder's Choose a time lands here.
+  // The weekly reminder's Schedule… lands here.
   const request = usePlanningRequest();
   useEffect(() => {
     if (request !== week || !card.before) return;
@@ -40,7 +46,7 @@ export function PlanCard(props: { card: Card }) {
   const begun = !!(p.plan?.planning_started_at || p.plan?.planning_min);
   const minutes = planning && (begun ? timeLeft(planning.estimate.minutes, p.plan?.planning_min ?? 0) : planning.estimate.minutes);
   const start = (
-    <Button variant={card.state === 'card' ? 'primary' : 'quiet'} type="button" disabled={!minutes} onClick={() => minutes && void act.start(week, minutes, card.gap)}>
+    <Button variant={card.state === 'card' ? (props.held || placingHolds ? 'secondary' : 'primary') : 'quiet'} type="button" disabled={!minutes} onClick={() => minutes && void act.start(week, minutes, card.gap)}>
       Start planning
     </Button>
   );
@@ -69,8 +75,8 @@ export function PlanCard(props: { card: Card }) {
       <div className="row planacts">
         {start}
         {card.before && (
-          <Button type="button" aria-label="Choose a time to plan next week" onClick={() => setChoosing(true)}>
-            Choose a time
+          <Button type="button" aria-label="Schedule… planning next week" onClick={() => setChoosing(true)}>
+            Schedule…
           </Button>
         )}
         <Button variant="quiet" type="button" disabled={act.pending} onClick={() => void act.skip(week)}>

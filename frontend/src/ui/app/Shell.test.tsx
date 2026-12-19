@@ -118,7 +118,7 @@ describe('shell on desktop', () => {
     });
     await showsPane('Today');
     // Its row's times start it now, with a planning block from this minute.
-    await userEvent.click(await screen.findByRole('button', { name: 'Choose a time to plan the next stretch' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Schedule… planning the next stretch' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'When will you plan the next stretch?' })).getByRole('button', { name: 'Start planning now' }));
     expect(await screen.findByRole('heading', { name: 'Plan the next stretch' })).toBeInTheDocument();
     await waitFor(() => expect(document.querySelector('.flowpane')).not.toBeNull());

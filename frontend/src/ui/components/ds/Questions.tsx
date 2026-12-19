@@ -83,17 +83,19 @@ export function Prompt(props: { question: string; asked?: boolean; children: Rea
  * A question on a row of work: a group labelled by its question, its keep answer compact secondary and its drop answer
  * destructive outlined. No fill and no arrival status; inside a popup, the popup's Save keeps the fill.
  */
-export function RowQuestion(props: { question: string; keep: string; drop: string; onKeep(): void; onDrop(): void }) {
+export function RowQuestion(props: { question: string; keep: string; drop: string; onKeep(): void; onDrop(): void; name?: string }) {
   const id = useId();
+  // In a list of several, `name` says which row the group and each button are for: "Keep Renew the passport".
+  const of = props.name ? ` ${props.name}` : '';
   return (
-    <div className="rowq" role="group" aria-labelledby={id}>
+    <div className="rowq" role="group" aria-labelledby={props.name ? undefined : id} aria-label={props.name ? `${props.question}${of}` : undefined}>
       <span id={id} className="rowqtext">
         {props.question}
       </span>
-      <Button size="compact" onClick={props.onKeep}>
+      <Button size="compact" type="button" aria-label={props.name ? `${props.keep}${of}` : undefined} onClick={props.onKeep}>
         {props.keep}
       </Button>
-      <Button size="compact" variant="destructive" onClick={props.onDrop}>
+      <Button size="compact" variant="destructive" type="button" aria-label={props.name ? `${props.drop}${of}` : undefined} onClick={props.onDrop}>
         {props.drop}
       </Button>
     </div>

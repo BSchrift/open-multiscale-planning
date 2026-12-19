@@ -19,7 +19,7 @@ import './week.css';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 
-const KIND_CLASS = { project: 'k-project', practice: 'k-practice', one_off: 'k-maint', planning: 'k-planning' } as const;
+export const KIND_CLASS = { project: 'k-project', practice: 'k-practice', one_off: 'k-maint', planning: 'k-planning' } as const;
 
 /** '5 · 4h 30m', after To schedule: a practice counts its sessions, anything else counts once. */
 export const laneCount = (items: readonly LaneItem[]) =>
@@ -28,7 +28,7 @@ export const laneCount = (items: readonly LaneItem[]) =>
 const datesText = (d: LaneItem['dates']) => (!d ? '' : d.from === d.to ? formatDate(d.from) : `${formatDate(d.from)} to ${formatDate(d.to)}`);
 
 /** A set day's session: its day and the time it aims for there. */
-const sessionDay = (item: LaneItem) => {
+export const sessionDay = (item: LaneItem) => {
   if (!item.practice || !item.dates) return null;
   const day = weekday(item.dates.from);
   return { day, time: practiceTime(item.practice, day) };
@@ -51,7 +51,7 @@ export function laneWords(item: LaneItem): string {
  * Practice on Friday, to schedule' or 'Morning run, Thu, 7am is taken, Practice, 30m, to schedule' (WCAG 2.5.3 Label
  * in Name).
  */
-function laneName(item: LaneItem): string {
+export function laneName(item: LaneItem): string {
   const s = sessionDay(item);
   const when = datesText(item.dates);
   const warned = item.dates && item.why;
@@ -144,7 +144,7 @@ export function LaneActions(props: {
     <>
       <div>
         {/* A task's name opens its popup, and a practice's opens its own, with no block yet. */}
-        <div className="strong mhead">
+        <div className={`strong mhead ${KIND_CLASS[item.kind]}`}>
           {item.task ? (
             <TaskName className="rowname" id={item.task.id} title={item.title} details={!!item.task.notes} />
           ) : item.practice ? (

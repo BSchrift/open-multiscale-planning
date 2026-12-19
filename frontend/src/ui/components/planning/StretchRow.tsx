@@ -1,7 +1,8 @@
 // The stretch's planning row on Today, in place of the old alert: the stretch's planning task waiting for a time, with
-// one tap to schedule the best time, Choose a time, and a bin that deletes the task for that stretch.
+// one tap to schedule the best time, Schedule… for the times offered, and a bin that deletes the task for that stretch.
 
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
+import { PlacingHolds } from '../ds/fill';
 import { formatDate, instantMs } from '../../../core/dates';
 import { stretchPlanningTitle } from '../../../core/planning';
 import type { Stretch } from '../../../core/plan';
@@ -19,6 +20,8 @@ const SOON_MS = 15 * 60_000;
 export function StretchRow(props: { stretch: Stretch; first: boolean; onGone(after: Element | null): void }) {
   const { stretch, first } = props;
   const p = { stretch, first };
+  // Place here holds the fill while something's placed by hand (foundation 5).
+  const held = useContext(PlacingHolds);
   const { clock, layout } = useApp();
   const planning = usePlanningTimes(p);
   const act = usePlanningActions();
@@ -59,12 +62,12 @@ export function StretchRow(props: { stretch: Stretch; first: boolean; onGone(aft
       <div className={phone ? 'stack8' : 'row'}>
         {best &&
           (soon ? (
-            <Button variant="primary" className={btn} type="button" aria-label="Start now: planning" onClick={() => void act.start(p, minutes)}>
+            <Button variant={held ? 'secondary' : 'primary'} className={btn} type="button" aria-label="Start now: planning" onClick={() => void act.start(p, minutes)}>
               Start now
             </Button>
           ) : (
             <Button
-              variant="primary" className={btn}
+              variant={held ? 'secondary' : 'primary'} className={btn}
               type="button"
               aria-label={`Schedule for ${shortTime(best)}: planning`}
               disabled={act.pending}
@@ -73,8 +76,8 @@ export function StretchRow(props: { stretch: Stretch; first: boolean; onGone(aft
               Schedule for {shortTime(best)}
             </Button>
           ))}
-        <Button variant={best ? 'secondary' : 'primary'} className={btn} type="button" aria-label={`Choose a time to plan ${name}`} onClick={() => setChoosing(true)}>
-          Choose a time
+        <Button variant={best ? 'secondary' : 'primary'} className={btn} type="button" aria-label={`Schedule… planning ${name}`} onClick={() => setChoosing(true)}>
+          Schedule…
         </Button>
       </div>
       {choosing && <PlanningTimes for={p} name={name} onClose={() => setChoosing(false)} />}

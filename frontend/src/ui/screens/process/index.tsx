@@ -497,8 +497,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     // The picture of where it went, drawn before the next item replaces it.
     const pic = options.look?.();
     if (pic && (step.idx !== s.idx || pic.look === 'kept')) {
-      const at = leave(ref.current, pic.look, pic.kind);
-      if (at && pic.look !== 'skip' && pic.look !== 'delete') setLeaving({ n: ++leaves.current, look: pic.look, text: pic.text ?? '', kind: pic.kind, at });
+      const moving = leave(ref.current, pic.look, pic.kind);
+      if (moving && pic.look !== 'skip' && pic.look !== 'delete') setLeaving({ n: ++leaves.current, look: pic.look, text: pic.text ?? '', kind: pic.kind });
     }
     if (step.idx !== s.idx) {
       // The next card opens with nothing being edited.
@@ -1202,6 +1202,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           <span className="pxbar" aria-hidden="true">
             <span style={{ width: `${pct}%` }} />
           </span>
+          {leaveMark}
           {item && undoButton}
         </div>
         {item ? (
@@ -1242,7 +1243,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         ) : (
           ended
         )}
-        {leaveMark}
       </div>
     );
   }
@@ -1286,6 +1286,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           <span className="pxbar" aria-hidden="true">
             <span style={{ width: `${pct}%` }} />
           </span>
+          {leaveMark}
           {stretch && <span className="small quiet">{`Planning ${formatDate(stretch.start)} to ${formatDate(stretch.end)}`}</span>}
           {item && undoButton}
         </div>
@@ -1327,7 +1328,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           />
         )}
         {allKeysSheet}
-        {leaveMark}
       </div>
     </div>
   );

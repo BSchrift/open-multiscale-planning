@@ -2,20 +2,20 @@
 // Filed, the item shrinks into a chip with the place's name in its kind's look (a project's solid edge, One offs'
 // dotted one, a goal's backlog with the goal icon, a note with the note icon); made into a home, it takes the new kind's
 // edge and tint first; kept on the card, the new home's chip flashes over it. Skip drops it back under the next card,
-// Mark done strikes its title through with the Done badge and lifts it away, and Delete fades and drops it. The item's
-// change takes --dur-medium on --ease and the chip holds --dur-fast, then fades as the next card fades in; until then
-// the next item waits unseen, so nothing is drawn over it. Nothing crosses the screen. With less motion asked for, only
-// fades. All of it is decoration, out of reach of keys and screen readers, and the next card takes input at once.
+// Mark done strikes its title through and lifts it away, and Delete fades and drops it. The chip, or the Done badge,
+// shows in the top bar beside the progress bar, so it is never drawn over the next item's title. The item's change
+// takes --dur-medium on --ease, and the next item fades in from halfway through it, as the copy goes; the chip holds
+// --dur-fast after, then fades. Nothing crosses the screen. With less motion asked for, only fades. All of it is
+// decoration, out of reach of keys and screen readers, and the next card takes input at once.
 
-import { useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useLayoutEffect, useRef } from 'react';
 import { AnswerBadge } from '../../components/ds/AnswerBadge';
 import { Icon } from '../../components/ds/Icon';
 
 /** What the item became, for its picture. */
 export type Look = 'project' | 'one_off' | 'backlog' | 'note' | 'home' | 'kept' | 'skip' | 'done' | 'delete';
 
-/** One leaving, drawn over the card where the item was: its chip, or the Done badge. */
+/** One leaving, drawn in the top bar beside the progress bar: its chip, or the Done badge. */
 export interface Leaving {
   n: number;
   look: Look;
@@ -23,8 +23,6 @@ export interface Leaving {
   text: string;
   /** For a new home, made of the item or kept on the card, its kind's look. */
   kind?: 'project' | 'practice' | 'goal' | undefined;
-  /** Where it's drawn, in the window: where the item was, or for Done, the end of its title. */
-  at: { top: number; left: number };
 }
 
 /** The whole picture, as the chip's animation runs: the change, the hold, then its fade. */
@@ -38,16 +36,14 @@ export const moves = () => typeof document.body.animate === 'function';
 
 /**
  * Sends a copy of the item off as its outcome says, while the card itself, already showing the next item, settles.
- * Called before React draws the next item, so the copy shows the one just handled. Returns where its chip goes, in the
- * window: where the item was, or for Done, the end of its title.
+ * Called before React draws the next item, so the copy shows the one just handled. Returns whether it moves at all, so
+ * whether a chip shows.
  */
-export function leave(card: HTMLElement | null, look: Look, kind?: Leaving['kind']): { top: number; left: number } | null {
+export function leave(card: HTMLElement | null, look: Look, kind?: Leaving['kind']): boolean {
   const item = card?.querySelector<HTMLElement>('.pxitem');
-  if (!card || !item || !moves()) return null;
+  if (!card || !item || !moves()) return false;
   const box = item.getBoundingClientRect();
-  const words = look === 'done' ? item.querySelector('.pxedit > span')?.getBoundingClientRect() : undefined;
-  const at = words ? { top: words.top + words.height / 2 - 8, left: words.right + 8 } : { top: box.top, left: box.left };
-  if (look === 'kept') return at;
+  if (look === 'kept') return true;
   const copy = item.cloneNode(true) as HTMLElement;
   copy.classList.add('pxghost', `pxghost-${look}`, ...(kind ? [`pxghost-${kind}`] : []));
   copy.setAttribute('aria-hidden', 'true');
@@ -65,7 +61,6 @@ export function leave(card: HTMLElement | null, look: Look, kind?: Leaving['kind
   (under ? (card.closest<HTMLElement>('.pxwrap') ?? card) : (card.closest('[data-layout]') ?? document.body)).append(copy);
   const ease = getComputedStyle(card).getPropertyValue('--ease').trim() || 'ease-out';
   const medium = ms(card, '--dur-medium', 200);
-  const fast = ms(card, '--dur-fast', 120);
   const fade = reduced();
   const to: Record<Exclude<Look, 'kept'>, Keyframe[]> = {
     project: [{ opacity: 1 }, { opacity: 0, transform: 'scale(.6)' }],
@@ -83,18 +78,15 @@ export function leave(card: HTMLElement | null, look: Look, kind?: Leaving['kind
     copy.remove();
     if (under) Object.assign(item.style, { position: '', zIndex: '' });
   });
-  // The next item, by a fade alone: over a skipped one at once; else unseen until what's drawn over its place has gone,
-  // the chip or badge once it has held, Delete's copy halfway, then in as that fades.
-  const chip = look !== 'skip' && look !== 'delete';
-  const total = chip ? medium + 2 * fast : medium;
-  const wait = chip ? (medium + fast) / total : under ? 0 : 0.5;
-  // Linear as a whole, so the hold ends at its offset in real time; an easing on the effect would bend the timeline and
-  // show the item while the chip still holds over it. Only the fade in eases.
-  item.animate(wait ? [{ opacity: 0 }, { opacity: 0, offset: wait, easing: ease }, { opacity: 1 }] : [{ opacity: 0, easing: ease }, { opacity: 1 }], { duration: total, easing: 'linear' });
-  return at;
+  // The next item, by a fade alone: over a skipped one at once; else from halfway, as the copy over its place goes. The
+  // chip is in the top bar, so nothing waits for it.
+  const wait = under ? 0 : 0.5;
+  // Linear as a whole, so the wait ends at its offset in real time. Only the fade in eases.
+  item.animate(wait ? [{ opacity: 0 }, { opacity: 0, offset: wait, easing: ease }, { opacity: 1 }] : [{ opacity: 0, easing: ease }, { opacity: 1 }], { duration: medium, easing: 'linear' });
+  return true;
 }
 
-/** The chip, or the Done badge, over the card where the item was. Gone once its animation ends. */
+/** The chip, or the Done badge, in the top bar after the progress bar. Gone once its animation ends. */
 export function LeaveMark(props: { leaving: Leaving; onDone(): void }) {
   const { leaving } = props;
   const done = useRef(props.onDone);
@@ -105,25 +97,17 @@ export function LeaveMark(props: { leaving: Leaving; onDone(): void }) {
     return () => clearTimeout(t);
   }, [leaving.n]);
   const look = leaving.look === 'kept' || leaving.look === 'home' ? (leaving.kind ?? 'project') : leaving.look;
-  // At the layout's root, over everything and placed by the window, as the copy is.
-  const [root] = useState(() => document.querySelector<HTMLElement>('[data-layout]') ?? document.body);
-  return createPortal(
-    <span
-      className={`pxleave pxleave-${look}${leaving.look === 'kept' ? ' kept' : ''}`}
-      aria-hidden="true"
-      style={{ top: leaving.at.top, left: leaving.at.left }}
-      onAnimationEnd={() => done.current()}
-    >
+  return (
+    <span className={`pxleave pxleave-${look}${leaving.look === 'kept' ? ' kept' : ''}`} aria-hidden="true" onAnimationEnd={() => done.current()}>
       {leaving.look === 'done' ? (
         <AnswerBadge answer="done" />
       ) : (
         <>
           {leaving.look === 'backlog' && <Icon name="goals" size={16} />}
           {leaving.look === 'note' && <Icon name="note" size={16} />}
-          {leaving.text}
+          <span className="pxleavetext">{leaving.text}</span>
         </>
       )}
-    </span>,
-    root,
+    </span>
   );
 }

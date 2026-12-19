@@ -81,10 +81,10 @@
 [data-layout] .tosched.drop, [data-layout] .collane.drop { outline-color: var(--focus); background: var(--project-tint); }
 [data-layout] .lanerow { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 [data-layout='phone'] .lanerow { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--space-1); }
-[data-layout] .lanecard { font: inherit; text-align: left; display: flex; flex-direction: column; gap: 1px; max-width: 220px; padding: var(--space-1) var(--space-2); border: 1px solid var(--hairline); border-left: 3px solid var(--accent); border-radius: var(--radius-block); background: var(--card); color: var(--ink); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: pan-x; }
+[data-layout] .lanecard { font: inherit; text-align: left; display: flex; flex-direction: column; gap: 1px; max-width: 220px; padding: var(--space-1) var(--space-2); border: 1px solid var(--hairline); border-left: var(--edge) solid var(--project); border-radius: var(--radius-block); background: var(--card); color: var(--ink); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: pan-x; }
 [data-layout='phone'] .lanecard { flex: none; min-height: 44px; max-width: 70vw; }
-[data-layout] .lanecard.k-practice { border-left: 4px double var(--practice); }
-[data-layout] .lanecard.k-maint { border-left: 4px dotted var(--oneoff); }
+[data-layout] .lanecard.k-practice { border-left: var(--edge) double var(--practice); }
+[data-layout] .lanecard.k-maint { border-left: var(--edge) dotted var(--oneoff); }
 [data-layout] .lanecard.on { outline: 2px solid var(--focus); outline-offset: 1px; }
 /* A set day's session whose set time is taken: the warning icon in its tone, the words as quiet as any card's line. */
 [data-layout] .lanewarn { display: inline-flex; align-items: center; gap: var(--space-1); }
@@ -141,3 +141,7 @@
 /* A day kept free on Today: its date and chip above the timeline, and a plain wash behind its hours. */
 [data-layout] .keptline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
 [data-layout] .day.kept::before { content: ''; position: absolute; inset: 0; background: var(--wash); pointer-events: none; }
+/* An opened card's head takes its kind's edge, as its card does (ts-03 A), not One offs' purple. */
+[data-layout] .mhead.k-project { border-left: var(--edge) solid var(--project); }
+[data-layout] .mhead.k-practice { border-left: var(--edge) double var(--practice); }
+[data-layout] .mhead.k-maint { border-left: var(--edge) dotted var(--oneoff); }

@@ -1,22 +1,24 @@
-// To schedule on Today, just above the day: this week's work waiting for a time, either dated today or with no day
-// of its own. A card dragged onto the day (held first on phone) is placed where it's let go; tapped, it opens its
-// suggested times, as on Week, and Choose a time opens Week to place it by hand. On desktop, missed blocks to check in
-// on wait at its top, as they do in phone's To schedule sheet.
+// To schedule on desktop Today, beside the day: a card of this week's work waiting for a time (ts-10 A). Its head says
+// how much can go today and how much waits this week, a quiet button to Week; under it, Since you planned's rows, then a
+// row for each item that can go today, which drags onto the day or opens its popup with its To schedule section first.
+// With nothing that can go today it's its head line and Since you planned alone; with nothing waiting this week and
+// nothing since, it's left out. While Plan today is open it folds to its head line.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addDays, today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import { useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
-import { Sheet } from '../../components/Sheet';
 import { loadWeek, weekModel } from '../week/data';
 import type { WeekModel } from '../week/data';
-import { LaneActions, LaneCard, laneCount } from '../week/lane';
+import { LaneActions } from '../week/lane';
 import { useWeekActions } from '../week/useWeekActions';
 import { useLanding } from '../week/landing';
 import type { Slot } from '../../../core/slots';
+import { sincePlanned } from '../../../core/queue';
 import { Button } from '../../components/ds/Button';
-import { Icon } from '../../components/ds/Icon';
+import { SinceGroup } from '../../components/planning/SincePlanned';
+import { ToScheduleRow } from './ToScheduleRows';
 
 type Item = WeekModel['unscheduled'][number];
 
@@ -106,18 +108,18 @@ export function ToScheduleActions(props: { item: Item; week: LocalDate; onClose(
 
 export function ToSchedule(props: {
   date: LocalDate;
-  /** Opens Plan today, offered while there's work that can go today. */
-  onPlan?(): void;
-  missed?: { title: string; review(): void } | null;
+  missed?: { title: string; count: number; review(): void } | null;
   /** Opened from Plan for what this week missed: focus lands on the card, which scrolls into view. */
   landing?: boolean;
+  /** Plan today is open: only the head line shows. */
+  folded?: boolean;
 }) {
-  const { layout } = useApp();
   const nav = useNav();
   const act = useWeekActions();
   const lane = useToSchedule(props.date);
-  const [openId, setOpenId] = useState<string | null>(null);
-  // A card let go on a block asks first: keep both, replace it, or leave it.
+  // The list shows where a row can go, a wash and an outline, only while one is dragged.
+  const [dragging, setDragging] = useState(false);
+  // A row let go on a block asks first: keep both, replace it, or leave it.
   const { landing, takeOff, asking } = useLanding(lane?.model.blocks ?? [], lane?.week ?? weekStart(props.date));
   const card = useRef<HTMLElement>(null);
   const drawn = !!lane;
@@ -125,79 +127,67 @@ export function ToSchedule(props: {
     if (props.landing && drawn) card.current?.focus();
   }, [props.landing, drawn]);
   if (!lane) return null;
-  const { model, items, week } = lane;
+  const { model, items, week, data } = lane;
+  const plan = data.weekPlans.find((p) => p.week_start === week);
+  const since = sincePlanned(plan, props.missed?.count ?? 0, data.inboxIds);
+  const sinceRows = <SinceGroup since={since} missed={props.missed ?? null} onLeave={() => undefined} />;
+  const hasSince = !!props.missed || (since?.inbox.length ?? 0) > 0;
+  const waiting = model.toSchedule.count;
+  if (!waiting && !hasSince && !props.landing) return null;
   const dropCard = async (x: Item, slot: Slot) => {
     const { go, off } = await landing(x.title, slot);
     if (go && (await act.place(x, slot))) takeOff(off);
   };
-  const phone = layout === 'phone';
-  const item = items.find((x) => x.id === openId);
-  const close = () => setOpenId(null);
-  const actions = item && <ToScheduleActions item={item} week={week} onClose={close} />;
-  const planOne = (
-    <Button size="compact" type="button" onClick={() => nav.openFlow('planning', { week, step: 'schedule' })}>
-      Schedule one at a time
-    </Button>
+  const rows = items.filter((x) => x.kind !== 'planning');
+  const open = !props.folded && rows.length > 0;
+  // A planned week changes in planning, on Schedule; one part-way through planning keeps going there (ts-17 A1).
+  const partWay = !!plan?.planning_started_at && !plan.finished_at;
+  const toPlace = model.cards.filter((x) => !x.carried).length;
+  const meta = (
+    <span className="tsmeta">
+      {rows.length > 0 && <span>{rows.length} today</span>}
+      {rows.length > 0 && waiting > 0 && <span aria-hidden="true"> · </span>}
+      {waiting > 0 && (
+        <Button variant="quiet" size="compact" type="button" onClick={() => nav.go('week')}>
+          {waiting} this week
+        </Button>
+      )}
+    </span>
   );
-
   return (
-    <section ref={card} className="card stack8 tosched" aria-label="To schedule" tabIndex={props.landing ? -1 : undefined}>
-      <div className="between">
-        <div className="small">
-          <span className="strong">To schedule</span>{' '}
-          <span className="quiet">{items.length ? laneCount(items) : model.waiting.length ? 'Nothing waiting for today.' : 'Everything this week is on the calendar.'}</span>
-        </div>
-        <div className="row">
-          {!phone && items.length > 0 && props.onPlan && (
-            <Button size="compact" type="button" onClick={props.onPlan}>
-              Plan today
-            </Button>
-          )}
-          {!phone && items.some((x) => !x.carried) && planOne}
-        </div>
+    <section
+      ref={card}
+      className={`card tosched tscard stack8${dragging ? ' drop' : ''}${open ? '' : ' folded'}`}
+      aria-labelledby="tosched-head"
+      tabIndex={props.landing ? -1 : undefined}
+    >
+      <div className="cardhead">
+        <h2 id="tosched-head">To schedule</h2>
+        {meta}
       </div>
-      {props.missed && (
-        <div className="between">
-          <span className="row small">
-            <Icon name="no-answer" size={16} />
-            {props.missed.title}
-          </span>
-          <Button size="compact" type="button" onClick={props.missed.review}>
-            Review
-          </Button>
-        </div>
-      )}
-      {items.length > 0 && (
+      {!props.folded && sinceRows}
+      {open && (
         <>
-          <div className="lanerow">
-            {items.map((x) => (
-              <LaneCard
-                key={x.id}
-                item={x}
-                ctx={model.ctx}
-                open={openId === x.id}
-                draggable
-                onToggle={() => setOpenId(openId === x.id ? null : x.id)}
-                onPreview={() => undefined}
-                onDrop={(slot) => void dropCard(x, slot)}
-              />
+          <ul className="tslist" aria-label="Can go today">
+            {rows.map((x) => (
+              <ToScheduleRow key={x.id} item={x} ctx={model.ctx} draggable onDrop={(slot) => void dropCard(x, slot)} onDragging={setDragging} />
             ))}
-          </div>
-          <p className="small quiet">
-            Drag to schedule
-          </p>
-          {phone && items.some((x) => !x.carried) && planOne}
+          </ul>
+          {model.thisPlanned ? (
+            <Button variant="quiet" size="compact" className="tschange" type="button" onClick={() => nav.openFlow('planning', { week, step: 'schedule' })}>
+              Change this week's plan
+            </Button>
+          ) : (
+            partWay && (
+              <div className="row tschange">
+                <Button variant="quiet" size="compact" type="button" onClick={() => nav.openFlow('planning', { week, step: 'schedule' })}>
+                  Keep going
+                </Button>
+                {toPlace > 0 && <span className="small quiet">{toPlace} to place</span>}
+              </div>
+            )
+          )}
         </>
-      )}
-      {!phone && item && (
-        <div className="panel stack8" role="group" aria-label={item.title}>
-          {actions}
-        </div>
-      )}
-      {phone && item && (
-        <Sheet label={item.title} onClose={close}>
-          {actions}
-        </Sheet>
       )}
       {asking}
     </section>

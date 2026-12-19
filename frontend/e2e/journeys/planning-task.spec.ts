@@ -38,15 +38,15 @@ test('the card to plan, next week’s planning task, and finishing it', async ({
   await expect(next).toBeVisible();
   await expect(skipped).toHaveCount(0);
   if (phone) {
-    for (const name of ['Start planning', 'Choose a time to plan next week', 'Skip for now']) await expectTapTarget(next.getByRole('button', { name }));
+    for (const name of ['Start planning', 'Schedule… planning next week', 'Skip for now']) await expectTapTarget(next.getByRole('button', { name }));
   }
 
   // Choose a time's Now places a block from this minute and opens planning. Save and exit stops it, and the card is back.
-  await next.getByRole('button', { name: 'Choose a time to plan next week' }).click();
+  await next.getByRole('button', { name: 'Schedule… planning next week' }).click();
   const sheet = page.getByRole('dialog', { name: 'When will you plan next week?' });
   await expect(sheet.getByText('About 30m, a first guess.')).toBeVisible();
   if (phone) {
-    for (const name of ['Start planning now', 'Choose another time', 'Change length', 'Close']) await expectTapTarget(sheet.getByRole('button', { name }));
+    for (const name of ['Start planning now', 'Choose a time', 'Change length', 'Close']) await expectTapTarget(sheet.getByRole('button', { name }));
   }
   await sheet.getByRole('button', { name: 'Start planning now' }).click();
   await expect(page.getByText(/^Planning until 10:\d\dam\.$/)).toBeVisible();

@@ -226,6 +226,8 @@
 [data-layout='phone'] .tdsheet .card > :is(.maintrow, .qrow, .rowline):first-child { border-top: 0; }
 /* A card held in the waiting sheet lifts out of it, and the sheet steps aside so it can be let go on the day. */
 [data-layout='phone'] .sheet.aside, [data-layout='phone'] .scrim:has(+ .sheet.aside) { visibility: hidden; }
+/* Under a row's popup, Today's sheets step out of sight until it closes. */
+[data-layout='phone'] .sheet.behind, [data-layout='phone'] .scrim:has(+ .sheet.behind) { visibility: hidden; }
 
 /* The phone's Today with the week's strip over its day (week/Phone.tsx's host). The strip's three pieces meet with no
    gap, so its day row can stick through the whole day. */

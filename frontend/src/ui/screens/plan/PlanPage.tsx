@@ -2,6 +2,7 @@
 // plan on one timeline, then its one offs and practices, and the next stretch's plan once it's planned. Nothing here
 // changes a plan: a project opens on its own page on phone and in place on desktop, where milestones and aims change.
 
+import { toAnswer } from '../../../core/words';
 import { useMemo, useState } from 'react';
 import { addDays, formatMonth, thisWeek } from '../../../core/dates';
 import { cadenceLabel, planningOpens } from '../../../core/plan';
@@ -295,7 +296,7 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
   const { wk, phone } = props;
   const nav = useNav();
   const meta = `${wk.range} · ${wk.planned ? 'Planned' : 'Not planned'}`;
-  const missed = wk.missed ? plural(wk.missed, 'missed block') : '';
+  const missed = wk.missed ? toAnswer(wk.missed) : '';
   const toToday = () => nav.go('today', wk.missed ? { open: 'to-schedule' } : {});
   // Each ends in a space, not drawn at the end of its line, so the row's words read apart (WCAG 2.5.3 Label in Name).
   const due = wk.due ? (

@@ -34,6 +34,9 @@ export function Sheet(props: {
   dirty?: boolean;
   /** Another class for the sheet, for one that sizes itself. */
   className?: string;
+  /** Stepped aside while a card held in it is dragged onto the page: out of sight, with its layer held back so the
+   * page under it takes the drop. */
+  aside?: boolean;
   children: ReactNode;
 }) {
   const { layout } = useApp();
@@ -42,7 +45,7 @@ export function Sheet(props: {
   const [unsaved, setUnsaved] = useState(false);
   const leave = () => (props.dirty ? setUnsaved(true) : props.onClose());
   // Out of sight with the pane it opened from, it holds its layer back, so the pane in view stays live.
-  const ref = useDialogFocus<HTMLDivElement>(leave, { layer: shown !== false });
+  const ref = useDialogFocus<HTMLDivElement>(leave, { layer: shown !== false && !props.aside });
   const headingId = useId();
   const head = useRef<HTMLDivElement>(null);
   // Opened from a page, it's drawn at the layout's root, so no sticky header or other stacking context there can hold
@@ -70,7 +73,7 @@ export function Sheet(props: {
   const sheet = (
     <div
       ref={ref}
-      className={`sheet stack8${props.tall ? ' tall' : ''}${props.title ? ' headed' : ''}${props.className ? ` ${props.className}` : ''}`}
+      className={`sheet stack8${props.tall ? ' tall' : ''}${props.title ? ' headed' : ''}${props.className ? ` ${props.className}` : ''}${props.aside ? ' aside' : ''}`}
       role="dialog"
       aria-label={props.title ? undefined : props.label}
       aria-labelledby={props.title ? headingId : undefined}

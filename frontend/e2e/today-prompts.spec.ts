@@ -132,7 +132,7 @@ test('Stop for now asks how much is left, ends the block with that, and Undo bri
 
   // 3h estimated, 22m spent.
   const prompt = page.getByRole('dialog', { name: 'How much is left?' });
-  await expect(prompt.getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h 38m');
+  await expect(prompt.getByRole('group', { name: 'How much is left?' }).getByRole('status')).toHaveText('2 hours 38 minutes left');
   const save = prompt.getByRole('button', { name: 'Save' });
   if (phone) for (const button of [save, prompt.getByRole('button', { name: 'Not done' })]) await expectTapTarget(button);
   await save.click();
@@ -182,9 +182,9 @@ test('Start now on another block stops the one counting, Undo puts both back, an
   if (!phone) await expect(prompt.getByText('22m spent.')).toBeVisible();
   await prompt.getByRole('button', { name: 'Partly' }).click();
   // 3h estimated, 22m spent.
-  await expect(page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h 38m');
+  await expect(page.getByRole('dialog', { name: 'How much is left?' }).getByRole('status')).toHaveText('2 hours 38 minutes left');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Added to To schedule.')).toBeVisible();
+  await expect(page.getByText('Answered Write the report: partly, 2 hours 38 minutes left in To schedule.')).toBeVisible();
   if (phone) await expect(page.getByRole('slider', { name: /^Now, Paint the fence, 2pm to 3pm, One off\./ })).toBeVisible();
   else {
     await expect(now.getByRole('heading', { name: 'Paint the fence' })).toBeVisible();
@@ -280,7 +280,7 @@ test('Skip, choose a new time later takes the block off the calendar into To sch
   await expect(timeline.getByRole('button', { name: /^Write the report, / })).toHaveCount(0);
   // Its time waits to be placed again, still in this week: above the day on desktop, and on phone behind the waiting
   // row, whose sheet opening would put the toast away.
-  if (phone) await expect(page.getByRole('button', { name: '1 to schedule' })).toBeVisible();
+  if (phone) await expect(page.getByRole('button', { name: /1 this week/ })).toBeVisible();
   else await expect(page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: /^Write the report, 1h 10m, Project/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -289,12 +289,12 @@ test('Skip, choose a new time later takes the block off the calendar into To sch
   await showNow(page, phone);
   await expect(times(now, phone, '1:50pm to 3pm')).toBeVisible();
   await named(now, phone, 'Write the report');
-  if (phone) await expect(page.getByRole('button', { name: /\d+ to schedule/ })).toHaveCount(0);
+  if (phone) await expect(page.getByRole('button', { name: /\d+ this week/ })).toHaveCount(0);
   else await expect(page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: /^Write the report/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-test('a finished block put off with Answer later waits under Review, and Not done sends it to To schedule', async ({ page }, info) => {
+test('a finished block put off with Answer later waits under Answer, and Not done sends it to To schedule', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, report, block('b1', 't1', '12:00', '13:00')]);
   if (phone) {
@@ -302,7 +302,7 @@ test('a finished block put off with Answer later waits under Review, and Not don
     const card = await askOnBlock(page, /^Write the report, 12pm to 1pm/);
     for (const name of ['Done', 'Partly', 'Not done']) await expectTapTarget(card.getByRole('button', { name, exact: true }));
     await card.getByRole('button', { name: 'Not done', exact: true }).click();
-    await expect(page.getByText('Added to To schedule.')).toBeVisible();
+    await expect(page.getByText('Answered Write the report: not done, in To schedule.')).toBeVisible();
     await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Not done, Write the report, 12pm to 1pm, Project\./ })).toBeVisible();
     await expect((await waitingSheet(page)).getByRole('button', { name: /^Write the report, .*Not done today, Project, to schedule$/ })).toBeVisible();
     expect(errors).toEqual([]);
@@ -315,11 +315,11 @@ test('a finished block put off with Answer later waits under Review, and Not don
 
   // Put off, it keeps a way back, in To schedule.
   const toSchedule = page.getByRole('region', { name: 'To schedule' });
-  await expect(toSchedule.getByText('Check in on 1 missed block')).toBeVisible();
-  await toSchedule.getByRole('button', { name: 'Review' }).click();
+  await expect(toSchedule.getByText('1 block to answer')).toBeVisible();
+  await toSchedule.getByRole('button', { name: /^Answer/ }).click();
   await prompt.getByRole('button', { name: 'Not done', exact: true }).click();
   await expect(prompt).toHaveCount(0);
-  await expect(page.getByText('Added to To schedule.')).toBeVisible();
+  await expect(page.getByText('Answered Write the report: not done, in To schedule.')).toBeVisible();
 
   const timeline = page.getByRole('region', { name: "Today's timeline" });
   await expect(timeline.getByRole('button', { name: 'Not done, Write the report, 12pm to 1pm, Project.' })).toBeVisible();
@@ -346,7 +346,7 @@ test('Still going adds half an hour to a block just ended, which carries on in t
   expect(errors).toEqual([]);
 });
 
-test('a practice session that ended offers All, Partly or Skipped, logs less when Partly and the slider say so, and shows done on the timeline', async ({ page }, info) => {
+test('a practice session that ended offers Did it, Some or Skipped, logs less when Some and its stepper say so, and shows done on the timeline', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const piano: Seed = { type: 'practice', id: 'pr', fields: { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' } };
   const session: Seed = { type: 'time_block', id: 'b1', fields: { practice_id: 'pr', start: at('13:00'), end: at('13:30'), tz: 'America/Chicago' } };
@@ -359,28 +359,29 @@ test('a practice session that ended offers All, Partly or Skipped, logs less whe
   }
   const prompt = page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Piano practice')).toBeVisible();
-  // All, Partly or Skipped first; Partly asks how much, from half the session.
-  await expect(prompt.getByRole('button', { name: 'All 30m' })).toBeVisible();
+  // Did it, Some or Skipped first; Some asks how much, from half the session, on a stepper.
+  await expect(prompt.getByRole('button', { name: 'Did it' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('practice-prompt.png') });
-  const partly = prompt.getByRole('button', { name: 'Partly' });
+  const some = prompt.getByRole('button', { name: 'Some' });
   if (phone) {
-    await expectTapTarget(prompt.getByRole('button', { name: 'All 30m' }));
-    await expectTapTarget(partly);
+    await expectTapTarget(prompt.getByRole('button', { name: 'Did it' }));
+    await expectTapTarget(some);
     await expectTapTarget(prompt.getByRole('button', { name: 'Skipped' }));
   }
-  await partly.click();
-  const amount = prompt.getByRole('slider', { name: 'How much did you do?' });
-  await expect(amount).toHaveAttribute('aria-valuetext', '15m');
+  await some.click();
+  const amount = prompt.getByRole('group', { name: 'How much did you do?' });
+  await expect(amount.getByRole('status')).toHaveText('15 minutes done');
   await expect(amount).toBeFocused();
-  if (phone) await expectTapTarget(amount);
-  for (const text of ['20m', '25m']) {
-    await page.keyboard.press('ArrowRight');
-    await expect(amount).toHaveAttribute('aria-valuetext', text);
+  const more = amount.getByRole('button', { name: '5 minutes more' });
+  if (phone) await expectTapTarget(more);
+  for (const text of ['20 minutes done', '25 minutes done']) {
+    await more.click();
+    await expect(amount.getByRole('status')).toHaveText(text);
   }
   await page.screenshot({ path: info.outputPath('practice-partly.png') });
-  await prompt.getByRole('button', { name: 'Log 25m' }).click();
+  await prompt.getByRole('button', { name: 'Save' }).click();
   await expect(prompt).toHaveCount(0);
-  await expect(page.getByText('Logged 25m')).toBeVisible();
+  await expect(page.getByText('Answered Piano practice: some, 25 minutes done.')).toBeVisible();
   await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Piano practice, 1pm to 1:30pm, Practice\. Done\./ })).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -79,10 +79,11 @@ test('Week shows them as planned, and the day whose time is taken waits above it
   const week = pane(page, phone ? 'Today' : 'Week');
   if (phone) {
     await (await openStrip(page)).getByRole('button', { name: /^Thu/ }).tap();
-    await page.getByRole('button', { name: /^Next week: \d+ to schedule/ }).tap();
+    await page.getByRole('button', { name: /\d+ next week/ }).tap();
     const card = page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Morning run, Thu, 7am is taken, Practice, 30m, to schedule' });
     await expect(card).toBeVisible();
-    await expect(card.getByText('Thu · 7am is taken')).toBeVisible();
+    // The row's meta, beside its name (ts-11 A).
+    await expect(card.locator('..').getByText('Thu · 7am is taken')).toBeVisible();
   } else {
     await expect(week.getByRole('button', { name: /^Morning run, Mon Nov 30, 7am to 7:30am/ })).toBeVisible();
     await expect(week.getByRole('button', { name: /^Piano practice, Fri Dec 4, 6pm to 6:45pm/ })).toBeVisible();
@@ -149,10 +150,11 @@ test('Today shows the session at its set time, and Remove from calendar puts it 
   // On phone, To schedule is in the sheet behind the count in Today's strip footer.
   const lane = info.project.name === 'phone' ? await waitingSheet(page) : today.getByRole('region', { name: 'To schedule' });
   const card = lane.getByRole('button', { name: /^Morning run, 30m, usually 7am, Practice on Tuesday/ });
-  await expect(card.getByText('30m · usually 7am')).toBeVisible();
+  await expect(card.locator('..').getByText('30m · usually 7am')).toBeVisible();
   await card.click();
-  // Its set time first: in the card on desktop, in a sheet on phone.
-  await expect(page.getByRole('button', { name: /^Tue 7am to 7:30am$/ })).toBeVisible();
+  // Its set time first, in its popup's To schedule section: today's, so its start alone (ts-08 A).
+  const times = page.getByRole('dialog', { name: 'Morning run' }).getByRole('group', { name: 'Suggested times for Morning run' });
+  await expect(times.getByRole('button').first()).toHaveText('7am');
   await shoot(page, info, 'removed');
 });
 

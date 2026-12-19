@@ -5,7 +5,7 @@ import type { Seed } from './seed';
 import { openStrip, todayRead } from './today';
 
 // When will you plan next week, opened from the card to plan's Choose a time, on Week or on phone on Today: the sheet
-// shows whole, over the tab bar and the + button, and Choose another time places the planning block on the calendar,
+// shows whole, over the tab bar and the + button, and Choose a time places the planning block on the calendar,
 // beside what's busy, by hand.
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -41,7 +41,7 @@ async function openSheet(page: Page, phone: boolean) {
   // The phone has no Week: the card to plan is on Today.
   if (phone) await todayRead(page, true);
   else await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();
-  await planCard(page).getByRole('button', { name: 'Choose a time to plan next week' }).click();
+  await planCard(page).getByRole('button', { name: 'Schedule… planning next week' }).click();
   return { errors, sheet: page.getByRole('dialog', { name: 'When will you plan next week?' }) };
 }
 
@@ -81,10 +81,10 @@ const said = (when: string) => {
   return `${day} ${time}`;
 };
 
-test('Choose another time: the block waits on the calendar to drag beside what is busy, and Place here schedules it', async ({ page }, info) => {
+test('Choose a time: the block waits on the calendar to drag beside what is busy, and Place here schedules it', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const { errors, sheet } = await openSheet(page, phone);
-  await sheet.getByRole('button', { name: 'Choose another time' }).click();
+  await sheet.getByRole('button', { name: 'Choose a time' }).click();
   await expect(sheet).toHaveCount(0);
   let when: string;
   if (phone) {

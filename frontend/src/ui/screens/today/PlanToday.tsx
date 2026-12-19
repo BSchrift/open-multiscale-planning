@@ -22,6 +22,7 @@ import { sincePlanned } from '../../../core/queue';
 import { recorded } from '../../../core/undo';
 import { weekNumbers } from '../../../core/weekNumbers';
 import { useLargeText } from '../../app/largeText';
+import { useOverlay } from '../../app/nav';
 import { useApp, useMutation } from '../../app/store';
 import { undoMessage, useUndoHistory } from '../../app/undoHistory';
 import { useOpenPractice } from '../../components/blocks/BlockName';
@@ -36,7 +37,6 @@ import { useToast } from '../../components/Toast';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { dayName } from '../../components/weekgrid';
 import type { LaneItem } from '../week/data';
-import { Placing } from '../week/Desktop';
 import { DragDay } from '../week/DragDay';
 import { useLanding } from '../week/landing';
 import type { HostWeek } from '../week/Phone';
@@ -257,13 +257,15 @@ function PlanRow(props: { plan: PlanTodayModel; row: Row; onChoose(row: Row): vo
       {/* Its time, Any time and Choose a time each keep a column of their own in every row, so they line up down the
           list, and one lit keeps its words and its place. Asked Still want this? on its line, Keep and Drop take the
           first two. */}
-      <div className="ptacts">
+      {/* Asked, the line of buttons is a row question (foundation 8): the group named by its question, which the row's
+          line says, Keep outlined and Drop in danger, neither filled. */}
+      <div className="ptacts" role={asking ? 'group' : undefined} aria-label={asking ? `Still want this? ${x.title}` : undefined}>
         {asking ? (
           <>
             <Button size="compact" type="button" aria-label={`Keep ${x.title}`} onClick={once(() => plan.act.keep(x.carried!))}>
               Keep
             </Button>
-            <Button size="compact" type="button" aria-label={`Drop ${x.title}`} onClick={once(() => plan.act.drop(x.carried!, task))}>
+            <Button variant="destructive" size="compact" type="button" aria-label={`Drop ${x.title}`} onClick={once(() => plan.act.drop(x.carried!, task))}>
               Drop
             </Button>
           </>
@@ -294,7 +296,8 @@ function PlanRow(props: { plan: PlanTodayModel; row: Row; onChoose(row: Row): vo
               </Button>
             )}
             {!done.placed && (
-              <Button size="compact" className="ptchoose" type="button" aria-label={`Choose a time: ${x.title}`} onClick={once(() => props.onChoose(row))}>
+              // Quiet: it leads to placing by hand, where the one-press choices beside it are outlined (ts-19 A).
+              <Button variant="quiet" size="compact" className="ptchoose" type="button" aria-label={`Choose a time: ${x.title}`} onClick={once(() => props.onChoose(row))}>
                 Choose a time
               </Button>
             )}
@@ -385,7 +388,7 @@ function Body(props: { plan: PlanTodayModel; checkIn: ReactNode; onClose(): void
       {group('For today', day)}
       {schedule.length + day.length === 0 && <p className="quiet">Nothing is waiting for today.</p>}
       {props.onWeek && (
-        <Button variant="link" className="ptweek" type="button" onClick={props.onWeek}>
+        <Button variant="quiet" className="ptweek" type="button" onClick={props.onWeek}>
           To schedule this week
           <Icon name="chevron-right" size={16} />
         </Button>
@@ -427,6 +430,8 @@ export function PlanTodaySheet(props: { data: TodayData; missed: Missed; place: 
   const { onClose } = props;
   const plan = usePlanToday(props.data);
   const [away, setAway] = useState(false);
+  // Out of sight under a row's popup, which is drawn in place and so before this sheet (as the To schedule sheet does).
+  const behind = useOverlay() !== null;
   const land = useFocusLanding();
   const back = (row: Row, placed: boolean) => {
     setAway(false);
@@ -447,7 +452,7 @@ export function PlanTodaySheet(props: { data: TodayData; missed: Missed; place: 
   };
   if (away) return null;
   return (
-    <Sheet label="Plan today" onClose={onClose} tall className="tdsheet ptsheet">
+    <Sheet label="Plan today" onClose={onClose} tall className={`tdsheet ptsheet${behind ? ' behind' : ''}`}>
       {plan && <Body plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} onWeek={props.onWeek} onChoose={choose} />}
     </Sheet>
   );
@@ -458,12 +463,16 @@ export interface DayPlacing {
   key: string;
   item: LaneItem;
   at: Slot;
+  /** Its project, One off or Practice, as the placing bar's meta says it. */
+  where: string;
   place(at: Slot): void;
+  cancel(): void;
 }
 
 /**
  * Desktop's panel, beside the day: the times it offers go to onOffered, for the day to draw. While a row is placed by
- * hand it says what's being placed, with Place here and Cancel, as Week does, and the day beside it is PlacingDay.
+ * hand, the placing bar over the day says what's being placed, with Place here and Cancel, and the day is PlacingDay;
+ * the panel stays, its rows as they were, and Cancel or Place here comes back to the row.
  */
 export function PlanTodayPanel(props: {
   data: TodayData;
@@ -498,26 +507,11 @@ export function PlanTodayPanel(props: {
       takeOff(off);
       back(row, true);
     };
-    onPlacing({ key: row.key, item: plan.live(row), at: plan.startOf(row), place: (at) => void place(at) });
+    onPlacing({ key: row.key, item: plan.live(row), at: plan.startOf(row), where: row.where, place: (at) => void place(at), cancel: () => back(row, false) });
   };
-  const row = placing && plan?.rows.find((r) => r.key === placing.key);
   return (
-    <section className="card dlcol ptpanel stack8" aria-label="Plan today">
-      {plan && placing && row ? (
-        <div className="panel wkpanel" role="group" aria-label={`Placing ${placing.item.title}`}>
-          <Placing
-            context={placing.item.title}
-            draft={placing.at}
-            work={placing.item.work}
-            model={plan.model}
-            hint="Hold the block, then drag it anywhere, or use the arrow keys and Enter. Hold its bottom edge and drag to change its length."
-            onPlace={() => placing.place(placing.at)}
-            onCancel={() => back(row, false)}
-          />
-        </div>
-      ) : (
-        plan && <Body plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} onChoose={choose} />
-      )}
+    <section className="card dlcol ptpanel stack8" aria-label="Plan today" aria-busy={placing ? true : undefined}>
+      {plan && <Body plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} onChoose={choose} />}
       {asking}
     </section>
   );

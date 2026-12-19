@@ -130,7 +130,7 @@ test('a new cadence can end this plan now, which opens planning for a stretch fr
   expect(errors).toEqual([]);
 });
 
-test('turning the planning cadence off says there will be no stretches after this one; Cancel keeps the cadence, and Save keeps this stretch to its end date', async ({ page }, info) => {
+test('turning the planning cadence off says there will be no stretches after this one; Close keeps the cadence, and Save keeps this stretch to its end date', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [...records, planned]);
   const change = () => fromMenu(page, 'Change planning cadence');
@@ -141,7 +141,7 @@ test('turning the planning cadence off says there will be no stretches after thi
   await scheduled.click();
   await expect(editor.getByText('No planning cadence after Dec 31.', { exact: true })).toBeVisible();
   await expect(editor.getByRole('radiogroup', { name: 'How often' })).toHaveCount(0);
-  await editor.getByRole('button', { name: 'Cancel' }).click();
+  await editor.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(editor).toHaveCount(0);
   await expect(stretchCard(page)).toContainText(' · Calendar quarters');
   await expect(stretchCard(page)).toContainText('Next planning Thu Dec 24');

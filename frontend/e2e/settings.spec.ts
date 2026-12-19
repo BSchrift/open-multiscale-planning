@@ -136,7 +136,8 @@ test('edits settings in place', async ({ page }, info) => {
   await cadence.getByRole('button', { name: 'Change planning cadence' }).click();
   const sheet = page.getByRole('dialog', { name: 'Planning cadence' });
   await expect(sheet).toBeVisible();
-  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  // SheetHead's Close is the sheet's one way out.
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(sheet).toHaveCount(0);
   await expect(pane(page, 'Settings')).toBeVisible();
 

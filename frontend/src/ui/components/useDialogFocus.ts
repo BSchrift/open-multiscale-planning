@@ -5,12 +5,46 @@ let pressed: HTMLElement | null = null;
 document.addEventListener('pointerdown', (event) => void (pressed = (event.target as Element).closest?.<HTMLElement>('button,a[href]') ?? null), true);
 document.addEventListener('keydown', () => void (pressed = null), true);
 
+// The one layer stack. Every modal layer takes the next number as data-layer, in the order they opened, so the newest
+// is the one with the highest; only it answers Esc.
+let opened = 0;
+
+/** The newest open layer. */
+export const topLayer = () =>
+  [...document.querySelectorAll<HTMLElement>('[data-layer]')].reduce<HTMLElement | null>((top, el) => (!top || Number(el.dataset.layer) > Number(top.dataset.layer) ? el : top), null);
+
+/** What stays live beside an open layer: its own scrim, and live regions such as the toast's. */
+const SPARED = '.scrim, [data-live]';
+
+/**
+ * Makes everything beside the layer inert, walking up from it to the layout's root: at each level its siblings go inert,
+ * sparing its scrim and live regions. Returns what it set, so closing lifts only that: a sheet over a sheet leaves the
+ * lower one's set in place. Anything opened later as a layer of its own, such as a menu, is a new sibling outside the
+ * set, so it stays live.
+ */
+function inertAround(element: HTMLElement): HTMLElement[] {
+  const set: HTMLElement[] = [];
+  const root = element.closest<HTMLElement>('[data-layout]');
+  for (let node: HTMLElement | null = element; node && node !== root && node.parentElement; node = node.parentElement) {
+    for (const sibling of node.parentElement.children) {
+      if (sibling === node || !(sibling instanceof HTMLElement) || sibling.inert || sibling.matches(SPARED)) continue;
+      sibling.inert = true;
+      set.push(sibling);
+    }
+    if (node.parentElement === root) break;
+  }
+  return set;
+}
+
 /**
  * Traps Tab inside a dialog, but for a toast's Undo, closes on Esc, and returns focus to where it was on close. A
  * dialog that isn't modal, such as desktop's corner prompt, passes `modal: false`: Tab goes in and out of it as the
- * page's order has it, and it takes focus only with `focus`, when the person asked for it.
+ * page's order has it, and it takes focus only with `focus`, when the person asked for it. A modal one joins the layer
+ * stack (data-layer) and answers only keys whose innermost layer is its own. `inert`, for sheets and full dialogs such
+ * as Process, Capture and Search, makes the rest of the screen inert while it's open, so nothing behind it can be
+ * reached by any means; inert lifts before focus goes back.
  */
-export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts: { modal?: boolean; focus?: boolean } = {}) {
+export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts: { modal?: boolean; focus?: boolean; inert?: boolean } = {}) {
   const modal = opts.modal ?? true;
   const focus = opts.focus ?? modal;
   const ref = useRef<E>(null);
@@ -26,9 +60,14 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
       Array.from(
         element.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'),
       );
+    if (modal) element.dataset.layer = String(++opened);
+    const inerted = modal && opts.inert ? inertAround(element) : [];
     // The dialog itself takes focus unless something inside asked for it with autoFocus, so Enter can't fire a button.
     if (focus && !element.contains(document.activeElement)) element.focus();
     const onKey = (event: KeyboardEvent) => {
+      // A key inside a layer opened in this one is that layer's.
+      const own = (event.target as Element | null)?.closest?.('[data-layer]');
+      if (modal && own && own !== element) return;
       if (event.key === 'Escape') {
         event.stopPropagation();
         close.current();
@@ -52,6 +91,7 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
     element.addEventListener('keydown', onKey);
     return () => {
       element.removeEventListener('keydown', onKey);
+      for (const el of inerted) el.inert = false;
       // Only once the dialog has gone: StrictMode also runs this cleanup on mount, with the dialog still there. And
       // only if focus went with it, so a dialog closing on its own (a sync answered it) leaves your typing alone.
       const lost = !document.activeElement || document.activeElement === document.body;

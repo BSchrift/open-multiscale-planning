@@ -18,7 +18,7 @@ export function Sheet(props: {
   children: ReactNode;
 }) {
   const { layout } = useApp();
-  const ref = useDialogFocus<HTMLDivElement>(props.onClose);
+  const ref = useDialogFocus<HTMLDivElement>(props.onClose, { inert: true });
   const shown = useContext(PaneShown);
   const flow = useContext(FlowFrame);
   // Opened from a page, it's drawn at the layout's root, so no sticky header or other stacking context there can hold

@@ -391,8 +391,9 @@ export function ToastProvider(props: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {props.children}
-      {/* The live region stays mounted so screen readers announce what appears inside it. */}
-      <div role="status" aria-live="polite">
+      {/* The live region stays mounted so screen readers announce what appears inside it. data-live keeps it out of
+          what an open sheet makes inert, so its Undo stays in reach. */}
+      <div role="status" aria-live="polite" data-live="">
         {check && (
           // The tap that puts it away lands on it, so nothing under it is pressed, and keeps focus where it was.
           <div className={`clearveil${check.leaving ? ' leaving' : ''}`} onMouseDown={(event) => event.preventDefault()} onClick={leave}>

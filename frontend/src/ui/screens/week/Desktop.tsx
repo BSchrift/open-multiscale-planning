@@ -38,7 +38,7 @@ import type { LaneItem, Placeable } from './data';
 import { LaneActions, LaneCard, laneCount, laneWords } from './lane';
 import type { WeekProps } from './index';
 import { useWeekActions } from './useWeekActions';
-import { WeekArrows } from '../../components/WeekArrows';
+import { TimeNav } from '../../components/ds/TimeNav';
 import { PracticeAsk } from './parts';
 import { ResetWeek, resetShown } from './reset';
 import { KeptFree, ShiftDays } from './shift';
@@ -347,11 +347,12 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
       <div className="between">
         <div className="row wkhead">
           {/* Planning being placed goes to another week keeping its day and time, from this week to the week of its last day. */}
-          <WeekArrows
-            week={props.week}
+          <TimeNav
+            unit="week"
+            at={props.week}
             current={model.current}
             {...(plan ? { first: model.current, last: weekStart(plan.last) } : {})}
-            onWeek={(to) => props.goWeek(to, plan && planAt ? { ...planAt, date: addDays(planAt.date, diffDays(props.week, to)) } : undefined)}
+            onGo={(to) => props.goWeek(to, plan && planAt ? { ...planAt, date: addDays(planAt.date, diffDays(props.week, to)) } : undefined)}
           />
           <div>
             <div className="date">{props.label}</div>

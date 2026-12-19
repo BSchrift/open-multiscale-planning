@@ -136,6 +136,11 @@ function Panes() {
   // At the accessibility text sizes on phone, a flow's top and bottom bars would leave its step too little room, so the
   // whole flow scrolls, bars and all, as it does on desktop.
   const big = useLargeText();
+  // One switch for the large-text layout: every stylesheet keys on :root[data-text='large'].
+  useEffect(() => {
+    if (big) document.documentElement.dataset.text = 'large';
+    else delete document.documentElement.dataset.text;
+  }, [big]);
   const visibleTab = nav.flow ? null : nav.tab;
   const tabs = Object.keys(nav.stacks) as TabId[];
   return (

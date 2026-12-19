@@ -79,6 +79,16 @@
   /* Placing at 16%: the block being placed. */
   --placing-tint: #c2410c29;
 
+  /* Named by their job, each a role under another name, so a chosen or disabled control never picks its own colour.
+     Set once here: they follow the theme with the roles they name. tokens.test.ts checks each names a role. */
+  /* A chosen chip, segment, toggle or answer: the accent's tint, an accent edge and accent words. */
+  --chosen-fill: var(--accent-tint);
+  --chosen-edge: var(--accent-text);
+  --chosen-ink: var(--accent-text);
+  /* A control that can't be used yet: no fill, these words and icon, and this edge only where it draws one at rest. */
+  --disabled-ink: var(--ink-3);
+  --disabled-edge: var(--hairline);
+
   /* Elevation: three shadows and the scrim. */
   /* Cards. */
   --shadow-1: 0 1px 2px rgba(30, 33, 38, 0.06), 0 2px 8px rgba(30, 33, 38, 0.05);
@@ -95,27 +105,30 @@
   --font: 'Instrument Sans Variable', 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --fw-regular: 400;
   --fw-strong: 600;
+  /* Every size is in points, --pt, so one setting scales them all: a pixel at the default, more at a larger Text
+     size on desktop and the Mac, and on the iPhone app a seventeenth of the Body size the phone chose. Titles grow
+     on the iPhone's curve, slower than Body once the text is large, as Apple's Title 1 does. */
   /* Display: the clock and free-time totals, with tabular numerals. */
-  --fs-display: 40px;
-  --lh-display: 44px;
+  --fs-display: calc(40 * var(--pt));
+  --lh-display: calc(44 * var(--pt));
   /* Title: page titles. */
-  --fs-title: 24px;
-  --lh-title: 30px;
-  /* Heading: card titles, the Now card's title. */
-  --fs-heading: 17px;
-  --lh-heading: 24px;
+  --fs-title: min(calc(15 * var(--pt) + 9px), calc(12 * var(--pt) + 12px));
+  --lh-title: min(calc(15 * var(--pt) + 15px), calc(12 * var(--pt) + 18px));
+  /* Heading: card titles, the Now card's title, and a flow's one commit button. */
+  --fs-heading: calc(17 * var(--pt));
+  --lh-heading: calc(24 * var(--pt));
   /* Body: rows and descriptions. */
-  --fs-body: 15px;
-  --lh-body: 22px;
+  --fs-body: calc(15 * var(--pt));
+  --lh-body: calc(22 * var(--pt));
   /* Label: buttons, chips and fields. */
-  --fs-label: 14px;
-  --lh-label: 20px;
+  --fs-label: calc(14 * var(--pt));
+  --lh-label: calc(20 * var(--pt));
   /* Meta: times, estimates and meta lines. */
-  --fs-meta: 13px;
-  --lh-meta: 18px;
+  --fs-meta: calc(13 * var(--pt));
+  --lh-meta: calc(18 * var(--pt));
   /* Caption: eyebrows, hour labels and keycaps. Nothing is smaller. */
-  --fs-caption: 12px;
-  --lh-caption: 16px;
+  --fs-caption: calc(12 * var(--pt));
+  --lh-caption: calc(16 * var(--pt));
 
   /* Spacing: eight steps on a 4px grid, named by their multiple of 4. */
   --space-1: 4px;
@@ -126,6 +139,11 @@
   --space-8: 32px;
   --space-12: 48px;
   --space-16: 64px;
+  /* Spacing by job, from the steps: a card's padding, the gap between a page's sections, and between the items of a
+     stack. designRules.test.ts requires them where those are set, so every page spaces alike. */
+  --pad-card: var(--space-4);
+  --gap-section: var(--space-6);
+  --gap-stack: var(--space-2);
 
   /* Shape: a radius per role, plus the pill and the circle. Borders: a hairline, an emphasis and the kind edge. */
   --radius-block: 6px;
@@ -138,15 +156,22 @@
   --border-emphasis: 2px;
   --edge: 4px;
 
-  /* Sizes: a tap target, the compact control on desktop, the three icon sizes on one stroke, and the mark: the clear
+  /* Sizes: a tap target, the compact control on desktop, the commit button, the three icon sizes on one stroke, and the mark: the clear
      check (DoneCheck), 64pt, growing with the text up to 96px. */
   --tap: 44px;
   --tap-compact: 36px;
+  /* A flow's one commit button (Process, the Inbox, Finish) and every button in the bar that holds it. */
+  --commit-h: 56px;
   --icon-sm: 16px;
   --icon-md: 20px;
   --icon-lg: 24px;
   --icon-stroke: 1.75;
   --mark: min(calc(64 * var(--pt)), 96px);
+
+  /* Calendars: one hour's height on Today, Week and planning's Schedule step, at rest and while blocks are being
+     moved, at the first zoom. zoom.ts keeps the same two numbers for the drawing's arithmetic (tokens.test.ts checks). */
+  --hour-rest: 40px;
+  --hour-edit: 48px;
 
   /* Layers, lowest first. */
   --z-raised: 1;
@@ -175,11 +200,11 @@
     /* Surfaces */
     --ground: #0d0e10;
     --card: #1d1f22;
-    --raised: #2a2c30;
+    --raised: #303338;
     /* Text */
     --ink: #e4e5e1;
     --ink-2: #c3c6c9;
-    --ink-3: #9ea3aa;
+    --ink-3: #a6abb2;
     /* Lines */
     --line: #787d84;
     /* Action */
@@ -201,8 +226,8 @@
     --on-kind: #1d1f22;
     --placing: #f5944d;
     /* Status */
-    --danger: #f08a80;
-    --warn: #e0a040;
+    --danger: #f39990;
+    --warn: #e8ad50;
     --ok: #6fcf97;
     --ink-action: #1f5f8b;
     /* Tags: eight colours, each an ink and the pill's fill under it, only ever inside a tag's pill (TagPill). */
@@ -234,23 +259,23 @@
     /* The accent with 18% ink: a hovered primary. */
     --accent-hover: #87bce3;
     /* Danger at 14%: the Overdue pill. */
-    --danger-tint: #f08a8024;
+    --danger-tint: #f3999024;
     /* Warn at 14%: the Behind pill. */
-    --warn-tint: #e0a04024;
+    --warn-tint: #e8ad5024;
     /* Ok at 14%: the On track pill. */
     --ok-tint: #6fcf9724;
     /* Placing at 16%: the block being placed. */
     --placing-tint: #f5944d29;
 
     /* Elevation: three shadows and the scrim. */
-    /* Cards. */
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+    /* Cards, with a 1px highlight along the top edge so a card reads as lifted off the dark ground. */
+    --shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.4);
     /* Popovers, corner cards, floating buttons, the tab bar. */
     --shadow-2: 0 10px 28px rgba(0, 0, 0, 0.5);
     /* Dialogs and sheets. */
     --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.6);
     /* Behind a dialog or sheet. */
-    --scrim: rgba(0, 0, 0, 0.5);
+    --scrim: rgba(0, 0, 0, 0.65);
     /* A ticked checkbox's mark, drawn in --on-accent on --accent. */
     --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d1f22' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   }
@@ -263,11 +288,11 @@
   /* Surfaces */
   --ground: #0d0e10;
   --card: #1d1f22;
-  --raised: #2a2c30;
+  --raised: #303338;
   /* Text */
   --ink: #e4e5e1;
   --ink-2: #c3c6c9;
-  --ink-3: #9ea3aa;
+  --ink-3: #a6abb2;
   /* Lines */
   --line: #787d84;
   /* Action */
@@ -289,8 +314,8 @@
   --on-kind: #1d1f22;
   --placing: #f5944d;
   /* Status */
-  --danger: #f08a80;
-  --warn: #e0a040;
+  --danger: #f39990;
+  --warn: #e8ad50;
   --ok: #6fcf97;
   --ink-action: #1f5f8b;
   /* Tags: eight colours, each an ink and the pill's fill under it, only ever inside a tag's pill (TagPill). */
@@ -322,35 +347,36 @@
   /* The accent with 18% ink: a hovered primary. */
   --accent-hover: #87bce3;
   /* Danger at 14%: the Overdue pill. */
-  --danger-tint: #f08a8024;
+  --danger-tint: #f3999024;
   /* Warn at 14%: the Behind pill. */
-  --warn-tint: #e0a04024;
+  --warn-tint: #e8ad5024;
   /* Ok at 14%: the On track pill. */
   --ok-tint: #6fcf9724;
   /* Placing at 16%: the block being placed. */
   --placing-tint: #f5944d29;
 
   /* Elevation: three shadows and the scrim. */
-  /* Cards. */
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  /* Cards, with a 1px highlight along the top edge so a card reads as lifted off the dark ground. */
+  --shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.4);
   /* Popovers, corner cards, floating buttons, the tab bar. */
   --shadow-2: 0 10px 28px rgba(0, 0, 0, 0.5);
   /* Dialogs and sheets. */
   --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.6);
   /* Behind a dialog or sheet. */
-  --scrim: rgba(0, 0, 0, 0.5);
+  --scrim: rgba(0, 0, 0, 0.65);
   /* A ticked checkbox's mark, drawn in --on-accent on --accent. */
   --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d1f22' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
 }
 
 /* Phone: larger text, mapped to Apple's text styles (Title 1, Headline, Body, Callout, Subheadline, Caption 1; the
-   display numerals scale with them). --pt is a point: a pixel on the web, and on the iPhone app a seventeenth of the
-   Body size the phone's text-size setting chose, so every style follows that setting. Cards round a little more. */
+   display numerals sit 12pt over Title, on its curve). --pt is a point: a pixel on the web, and on the iPhone app a
+   seventeenth of the Body size the phone's text-size setting chose, so every style follows that setting. Icons follow
+   it to twice their size. Cards round a little more, and sections sit closer. */
 [data-layout='phone'] {
-  --fs-display: calc(40 * var(--pt));
-  --lh-display: calc(44 * var(--pt));
-  --fs-title: calc(28 * var(--pt));
-  --lh-title: calc(34 * var(--pt));
+  --fs-display: min(calc(17 * var(--pt) + 23px), calc(13.6 * var(--pt) + 27.6px));
+  --lh-display: min(calc(17 * var(--pt) + 27px), calc(13.6 * var(--pt) + 31.6px));
+  --fs-title: min(calc(17 * var(--pt) + 11px), calc(13.6 * var(--pt) + 15.6px));
+  --lh-title: min(calc(17 * var(--pt) + 17px), calc(13.6 * var(--pt) + 21.6px));
   --fs-heading: calc(17 * var(--pt));
   --lh-heading: calc(24 * var(--pt));
   --fs-body: calc(17 * var(--pt));
@@ -362,7 +388,12 @@
   --fs-caption: calc(12 * var(--pt));
   --lh-caption: calc(16 * var(--pt));
   --mark: min(calc(64 * var(--pt)), 96px);
+  /* Icons grow with the text, to twice their size. */
+  --icon-sm: min(calc(16 * var(--pt)), 32px);
+  --icon-md: min(calc(20 * var(--pt)), 40px);
+  --icon-lg: min(calc(24 * var(--pt)), 48px);
   --radius-card: 14px;
+  --gap-section: var(--space-4);
 }
 
 /* Bars of fixed columns, the tab bar and the days of Today's week strip, take Caption only as far as its size at the
@@ -371,6 +402,9 @@
 [data-layout='phone'] :is(.tabs, .sfdays) {
   --fs-caption: min(calc(12 * var(--pt)), calc(12px * 23 / 17));
   --lh-caption: min(calc(16 * var(--pt)), calc(16px * 23 / 17));
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
 }
 
 /* The iPhone app takes Body's size from the phone (17pt at the default setting), and the rest from it. */

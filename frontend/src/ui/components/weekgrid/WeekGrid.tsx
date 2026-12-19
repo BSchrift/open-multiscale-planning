@@ -26,7 +26,7 @@ import { bandAt, clearLane, holdToDrag, overLane } from './drop';
 import type { useHoldToCreate } from './holdCreate';
 import './weekgrid.css';
 import { Icon } from '../ds/Icon';
-import { hourHeight, hourLabelStep } from '../zoom';
+import { HOUR_EDIT, HOUR_REST, hourHeight, hourLabelStep } from '../zoom';
 
 export interface GridBlock extends Slot {
   id: string;
@@ -182,7 +182,7 @@ const LANE_MAX = 3;
 
 const same = (a: Slot, b: Slot) => a.date === b.date && a.start === b.start && a.end === b.end;
 /** An hour's height: taller while editing, and at the zoom chosen. */
-export const hourPx = (editing: boolean, zoom = 1) => hourHeight(editing ? 40 : 26, zoom);
+export const hourPx = (editing: boolean, zoom = 1) => hourHeight(editing ? HOUR_EDIT : HOUR_REST, zoom);
 
 export function WeekGrid(props: WeekGridProps) {
   const { ctx, blocks, info = [], ghosts = [], lane = [], editing = false, lockPast = false } = props;

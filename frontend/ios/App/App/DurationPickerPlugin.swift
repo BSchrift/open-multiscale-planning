@@ -5,7 +5,7 @@ import UIKit
 /// the app (frontend/src/ui/styles/widgetTokens.test.ts) reads this file and tokens.css and fails on any difference.
 enum PickerToken {
     static let light: [String: UInt32] = ["raised": 0xFFFFFFFF, "ink": 0x1E2126FF, "accent": 0x1F5F8BFF]
-    static let dark: [String: UInt32] = ["raised": 0x2A2C30FF, "ink": 0xE4E5E1FF, "accent": 0x72B3E3FF]
+    static let dark: [String: UInt32] = ["raised": 0x303338FF, "ink": 0xE4E5E1FF, "accent": 0x72B3E3FF]
 
     static func color(_ role: String) -> UIColor {
         UIColor { traits in

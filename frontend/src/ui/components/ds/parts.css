@@ -1,0 +1,1109 @@
+/* The shared parts that replace hand-built versions on every screen (docs/design.md). Every value comes from tokens.css. */
+
+/* ActionBar: quiet, secondary, then the one primary at the end; stacked full width, primary first, at large text. */
+.actionbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-stack);
+}
+
+.actionmsg {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+.actionmsg:empty {
+  display: none;
+}
+
+.actionbtns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.actionslot {
+  display: contents;
+}
+
+.actionbar[data-text='large'] .actionbtns {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.actionbar[data-text='large'] .btn {
+  width: 100%;
+}
+
+/* A flow's one commit button, at Heading size and at least 56px, and every button beside it at its height. */
+.actionbar.commit .btn {
+  min-height: var(--commit-h);
+}
+
+.actionbar.commit .btn.pri {
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}
+
+/* PinnedBar: opaque, stuck to its scroller's edge while it fits the budget. */
+.pinnedbar {
+  background: var(--raised);
+}
+
+.pinnedbar[data-pinned='top']:not([data-unpinned]) {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+}
+
+.pinnedbar[data-pinned='bottom']:not([data-unpinned]) {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-sticky);
+  padding-block: var(--space-3);
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+/* PageHead: the title row, with the date slot and the actions at its end. */
+.pagehead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.pageheadrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.pagehead h1 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: var(--fw-strong);
+}
+
+.pageheadacts {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.pageheadmeta {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
+/* TimeNav: the arrows around the dates, then This week or Today at the end of the row. */
+.timenav {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.timenavlabel {
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+/* PageLayout: two columns from about 1100 CSS px, the aside under the main column below that. */
+.pagelayout {
+  display: grid;
+  gap: var(--gap-section);
+  align-items: start;
+}
+
+@media (min-width: 1100px) {
+  [data-layout='desktop'] .pagelayout:has(> .pageaside) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.pagemain,
+.pageaside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-section);
+  min-width: 0;
+}
+
+/* Card: its head at Heading, the meta line under the title and the one trailing action. */
+.cardheadtext {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cardhead h2 {
+  margin: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-strong);
+}
+
+.cardmeta {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
+/* FoldHeader: label, count as Meta, then the chevron straight after, with no box. */
+.foldhead {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-strong);
+}
+
+[data-layout='desktop'] .foldhead {
+  min-height: var(--tap-compact);
+}
+
+.foldcount {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-regular);
+}
+
+.foldhead .ico {
+  color: var(--ink-3);
+}
+
+/* ListRow: a leading column, then the title and meta, then the trailing column. Timed rows lead with their time. */
+.lrow.lead {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.lrow.lead:not(:has(> .lrowtrail)) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.lrow.timed.lead:has(> .lrowlead) {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+}
+
+.lrowtime {
+  min-width: calc(var(--space-12) + var(--space-4));
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.lrowtitle {
+  overflow-wrap: break-word;
+}
+
+/* An empty list keeps one row's height, with no outline; the line is the list's only content. */
+.empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding-inline: var(--space-4);
+  color: var(--ink-3);
+}
+
+.empty p {
+  margin: 0;
+}
+
+.errorstate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--pad-card);
+}
+
+/* KindMark: a short bar in the kind's edge pattern. */
+.kindmark {
+  display: inline-block;
+  flex: none;
+  width: var(--edge);
+  height: 1em;
+  min-height: var(--space-4);
+  vertical-align: middle;
+  border-inline-start: var(--edge) solid var(--project);
+}
+
+.kindmark.practice {
+  border-inline-start-style: double;
+  border-inline-start-color: var(--practice);
+}
+
+.kindmark.oneoff {
+  border-inline-start-style: dotted;
+  border-inline-start-color: var(--oneoff);
+}
+
+.kindmark.inbox {
+  border-inline-start-style: dashed;
+  border-inline-start-color: var(--ink-3);
+}
+
+/* CalendarKey: 12x16 mini blocks in em, so they grow with the words beside them. */
+.calkey {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.calkey ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calkey li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-label);
+}
+
+.keyswatch {
+  display: inline-block;
+  width: 0.75em;
+  height: 1em;
+  min-width: var(--space-3);
+  min-height: var(--space-4);
+  border-radius: var(--radius-block);
+}
+
+.keyswatch.project {
+  background: var(--project-tint);
+  box-shadow: inset var(--edge) 0 0 var(--project);
+}
+
+.keyswatch.practice {
+  background: var(--practice-tint);
+  border-inline-start: var(--edge) double var(--practice);
+}
+
+.keyswatch.oneoff {
+  background: var(--oneoff-tint);
+  border-inline-start: var(--edge) dotted var(--oneoff);
+}
+
+.keyswatch.inbox {
+  background: var(--wash);
+  border-inline-start: var(--edge) dashed var(--ink-3);
+}
+
+.keyswatch.event {
+  background: repeating-linear-gradient(135deg, var(--wash) 0 var(--space-1), var(--pressed) var(--space-1) var(--space-2));
+  box-shadow: inset var(--border-emphasis) 0 0 var(--line);
+}
+
+.keyswatch.info {
+  border: var(--border-hairline) dashed var(--line);
+}
+
+.keyswatch.strip-free {
+  background: var(--card);
+  border: var(--border-hairline) solid var(--line);
+}
+
+.keyswatch.strip-planned {
+  background: var(--project-tint);
+}
+
+.keyswatch.strip-busy {
+  background: var(--pressed);
+}
+
+.keyswatch.strip-unavailable {
+  background: repeating-linear-gradient(135deg, var(--wash) 0 var(--space-1), transparent var(--space-1) var(--space-2));
+  border: var(--border-hairline) solid var(--hairline);
+}
+
+.keyswatch.strip-thistask {
+  background: var(--placing-tint);
+  box-shadow: inset 0 0 0 var(--border-emphasis) var(--placing);
+}
+
+.keyswatch.strip-suggested {
+  border: var(--border-hairline) dashed var(--accent);
+}
+
+/* Meter: one wash track, kind fills at full strength, 2px gaps in the surface's colour, pill ends. */
+.meter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  --meter-on: var(--card);
+}
+
+.metertrack {
+  display: flex;
+  height: var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--wash);
+}
+
+[data-layout='phone'] .metertrack {
+  height: var(--space-2);
+}
+
+.meter.bare .metertrack {
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--line);
+}
+
+.meterfill {
+  flex: none;
+  background: var(--accent);
+}
+
+.meterfill + .meterfill {
+  border-inline-start: var(--border-emphasis) solid var(--meter-on);
+}
+
+.meterfill.project {
+  background-color: var(--project);
+}
+
+.meterfill.practice {
+  background-color: var(--practice);
+}
+
+.meterfill.oneoff {
+  background-color: var(--oneoff);
+}
+
+.meterline {
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
+/* BarColumns: equal fixed columns whose words cap at Caption's 23pt size, so they never run together. */
+.barcols {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  --fs-caption: min(calc(12 * var(--pt)), calc(12px * 23 / 17));
+  --lh-caption: min(calc(16 * var(--pt)), calc(16px * 23 / 17));
+}
+
+.barcols li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.barcoltrack {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: var(--space-16);
+  border-radius: var(--radius-block);
+  background: var(--wash);
+  overflow: hidden;
+}
+
+.barcolfill {
+  width: 100%;
+  background: var(--accent);
+}
+
+.barcolfill.project {
+  background: var(--project);
+}
+
+.barcolfill.practice {
+  background: var(--practice);
+}
+
+.barcolfill.oneoff {
+  background: var(--oneoff);
+}
+
+.barcollabel,
+.barcolsecond {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  text-align: center;
+}
+
+.barcolsecond {
+  color: var(--ink-3);
+}
+
+.barcols li.chosen .barcollabel {
+  font-weight: var(--fw-strong);
+  box-shadow: 0 var(--border-emphasis) 0 var(--ink);
+}
+
+/* Timeline: an axis of weeks, a track per row, diamonds, the today line and this week's column. */
+.timeline {
+  position: relative;
+}
+
+.tlaxis {
+  position: relative;
+  height: var(--lh-caption);
+  margin-bottom: var(--space-2);
+  color: var(--ink-3);
+  font-size: var(--fs-caption);
+}
+
+.tlaxis span {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.tlbody {
+  position: relative;
+}
+
+.tlbody ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tltrack {
+  position: relative;
+  display: block;
+  height: var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--wash);
+}
+
+.tlspan {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--radius-pill);
+  background: var(--project-tint);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--project);
+}
+
+.tlspan.practice {
+  background: var(--practice-tint);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--practice);
+}
+
+.tlspan.oneoff {
+  background: var(--oneoff-tint);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--oneoff);
+}
+
+.tlweek {
+  position: absolute;
+  top: calc(-1 * var(--space-2));
+  bottom: 0;
+  background: var(--wash);
+}
+
+.tltoday {
+  position: absolute;
+  top: calc(-1 * var(--space-2));
+  bottom: 0;
+  z-index: var(--z-raised);
+  border-inline-start: var(--border-emphasis) solid var(--placing);
+}
+
+.tlkey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-label);
+}
+
+.tlkey li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tlkeydia {
+  position: relative;
+  display: inline-block;
+  width: var(--space-4);
+  height: var(--space-4);
+}
+
+/* ConfirmQuestion, Prompt and RowQuestion. */
+.confirmq,
+.prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.confirmq h2,
+.prompt h2 {
+  margin: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-strong);
+}
+
+.confirmq p {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.confirmbtns,
+.promptanswers,
+.answerbtns,
+.timeoffers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rowq {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rowqtext {
+  margin-inline-end: auto;
+  font-weight: var(--fw-strong);
+}
+
+/* Tooltip: the toast's inverse look, ink with card words at Caption. */
+.tipwrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  left: 50%;
+  z-index: var(--z-toast);
+  width: max-content;
+  max-width: calc(var(--space-16) * 4);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-block);
+  background: var(--ink);
+  color: var(--card);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.tooltip[hidden] {
+  display: none;
+}
+
+/* Stepper: minus and plus at least the tap size, growing with the text, with the value in place between them. */
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.stepper .btn.btn-icon {
+  min-width: max(var(--tap), 2.5em);
+  min-height: max(var(--tap), 2.5em);
+}
+
+.stepvalue {
+  min-width: calc(var(--space-12) + var(--space-4));
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* AnswerStrip: the one place on desktop's Today, Week and Done for blocks to answer. */
+.answerstrip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--pad-card);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.answerstrip h2 {
+  margin: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}
+
+.answerstripcount {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-regular);
+}
+
+/* ChoiceField: the inline Segmented, its stacked form, and the field button that opens a list. */
+.choicefield {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.choicelabel {
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+}
+
+.seg > button[role='radio'] {
+  font-weight: var(--fw-regular);
+}
+
+.seg > button[aria-checked='true'] {
+  background: var(--chosen-fill);
+  color: var(--chosen-ink);
+  font-weight: var(--fw-strong);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--chosen-edge);
+}
+
+.seg.stacked {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  background: transparent;
+}
+
+.seg.stacked > button {
+  min-height: var(--tap);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--ink);
+  text-align: start;
+}
+
+.seg.stacked > button[aria-checked='true'] {
+  border-color: var(--chosen-edge);
+  background: var(--chosen-fill);
+  color: var(--chosen-ink);
+  box-shadow: none;
+}
+
+.fieldbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--fs-label);
+  text-align: start;
+}
+
+[data-layout='desktop'] .fieldbtn {
+  min-height: var(--tap-compact);
+}
+
+.choicelist {
+  display: flex;
+  flex-direction: column;
+}
+
+.choicelist > button {
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-block);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  text-align: start;
+}
+
+.choicelist > button[aria-checked='true'] {
+  background: var(--chosen-fill);
+  color: var(--chosen-ink);
+  font-weight: var(--fw-strong);
+}
+
+/* Toggle: control height on the control radius; on, the chosen look with a leading tick; off, the 3:1 line. */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--fs-label);
+}
+
+[data-layout='desktop'] .toggle {
+  min-height: var(--tap-compact);
+}
+
+.toggle[aria-pressed='true'] {
+  border-color: var(--chosen-edge);
+  background: var(--chosen-fill);
+  color: var(--chosen-ink);
+  font-weight: var(--fw-strong);
+}
+
+/* FormRow: the label above, then the field, help and error. */
+.formrow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.formrow > label {
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+}
+
+.formrow [aria-invalid='true'] {
+  border-color: var(--danger);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--danger);
+}
+
+.formrow .fielderr {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-meta);
+}
+
+.formrow .field::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+/* The calendar page: a compact sticky head, the grid filling the window, the placing bar pinned to its bottom. */
+.calpage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.calhead {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  padding-block: var(--space-2);
+  background: var(--ground);
+}
+
+.calgrid {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scroll-padding-top: var(--space-8);
+  scroll-padding-inline-start: var(--space-12);
+}
+
+/* PlacingBar: pinned to the bottom of every calendar, in the floating look, opaque. */
+.placingbar {
+  position: sticky;
+  bottom: var(--space-4);
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+}
+
+.placingtext {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.placingname {
+  font-weight: var(--fw-strong);
+}
+
+.placingmeta,
+.placingstatus {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}
+
+.placingbtns {
+  display: flex;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+/* NowMarker: the line with its dot and the word Now, or Busy until. */
+.nowmarker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border-top: var(--border-emphasis) solid var(--placing);
+  font-weight: var(--fw-strong);
+}
+
+.nowdot {
+  width: var(--space-2);
+  height: var(--space-2);
+  margin-top: calc(-1 * var(--space-1));
+  border-radius: var(--radius-circle);
+  background: var(--placing);
+}
+
+.nowwords {
+  font-size: var(--fs-meta);
+}
+
+/* SheetHead: on phone the grabber, the title centred and Close at the trailing edge. */
+.sheethead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sheethead h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}
+
+.sheethead.phone {
+  grid-template-columns: minmax(var(--tap), 1fr) auto minmax(var(--tap), 1fr);
+}
+
+.sheethead.phone h2 {
+  grid-column: 2;
+  text-align: center;
+}
+
+.sheethead.phone .sheetclose {
+  grid-column: 3;
+  justify-self: end;
+}
+
+.grabber {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: var(--space-8);
+  height: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--line);
+}
+
+/* FlowFrame: the top row, the step tabs with the primary at their end on desktop, the fit line and the bottom bar. */
+.flowframe {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.flowtop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: var(--border-hairline) solid var(--hairline);
+}
+
+.flowtoprow,
+.flowtabrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.flowtitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}
+
+.flowdates {
+  margin-inline-start: var(--space-2);
+  color: var(--ink-3);
+  font-weight: var(--fw-regular);
+}
+
+.flowtabs {
+  display: flex;
+  flex: 1;
+  gap: var(--space-1);
+  overflow-x: auto;
+}
+
+.flowtabs > button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+  white-space: nowrap;
+}
+
+[data-layout='desktop'] .flowtabs > button {
+  min-height: var(--tap-compact);
+}
+
+.flowtabs > button[aria-selected='true'] {
+  background: var(--chosen-fill);
+  color: var(--chosen-ink);
+  font-weight: var(--fw-strong);
+}
+
+.flowcount {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-regular);
+}
+
+.flowadd {
+  border-color: var(--line);
+}
+
+.flowpanel {
+  padding: var(--space-4);
+}
+
+.flowbottom {
+  padding-inline: var(--space-4);
+}
+
+/* PlacePicker: Inbox and One offs first, then each goal over its places, with a search. */
+.placepicker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.placelist ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.placegroup {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-strong);
+}
+
+.placeopt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-block);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-label);
+  text-align: start;
+}
+
+[data-layout='desktop'] .placeopt {
+  min-height: var(--tap-compact);
+}
+
+.placeopt.depth1 {
+  padding-inline-start: var(--space-8);
+}
+
+.placeopt.depth2 {
+  padding-inline-start: var(--space-12);
+}
+
+.placeopt[aria-current='true'] {
+  background: var(--chosen-fill);
+  color: var(--chosen-ink);
+  font-weight: var(--fw-strong);
+}
+
+.placenone {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--ink-3);
+}
+
+/* ToScheduleList: rows, or one-row cards. */
+.toschedule ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toschedule.cards ul {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+}
+
+.tscard {
+  flex: none;
+  min-width: calc(var(--space-16) * 3);
+  border: var(--border-hairline) solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+/* The state pill with its icon: small and unfocusable, on the pill radius. */
+.pill.withicon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}

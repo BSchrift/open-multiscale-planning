@@ -74,6 +74,13 @@
   padding-inline: 0 var(--space-3);
 }
 
+/* On phone a quiet button is a wash capsule at control height on the control's radius, never the pill's, so it can't
+   read as a neutral state pill: those stay small, on --wash, on the pill radius and out of the Tab order. */
+[data-layout='phone'] .btn.plain:not(.pills) {
+  background: var(--wash);
+  padding-inline: var(--space-4);
+}
+
 /* Quiet, holding tag pills, as the tag filter's is when a tag is chosen: outlined at 3:1 in ink-2, to show they're
    chosen. The look only: it says nothing to a screen reader. */
 .btn.plain.pills {
@@ -91,6 +98,26 @@
   color: var(--ink-2);
 }
 
+/* Chrome: page chrome's icon buttons (the arrows, zoom, More, a sheet's close), a tonal wash circle, the icon in ink-2. */
+.btn.btn-icon.chrome {
+  border-color: transparent;
+  border-radius: var(--radius-circle);
+  background: var(--wash);
+}
+
+/* Can't be used yet, but still in the Tab order: no fill, the disabled words and icon, its own shape. */
+.btn[aria-disabled='true'] {
+  border-color: var(--disabled-edge);
+  background: transparent;
+  color: var(--disabled-ink);
+  cursor: default;
+}
+
+.btn.btn-icon.chrome[aria-disabled='true'] {
+  border-color: transparent;
+  background: transparent;
+}
+
 [data-layout='desktop'] .btn.sm {
   min-height: var(--tap-compact);
   padding: var(--space-1) var(--space-3);
@@ -102,11 +129,11 @@
 }
 
 /* Hover and press lay the ink over whatever the button is, so every kind darkens (or, in dark, lightens) alike. */
-[data-layout='desktop'] .btn:hover:not(:disabled) {
+[data-layout='desktop'] .btn:hover:not(:disabled, [aria-disabled='true']) {
   box-shadow: inset 0 0 0 100px var(--wash);
 }
 
-.btn:active:not(:disabled) {
+.btn:active:not(:disabled, [aria-disabled='true']) {
   box-shadow: inset 0 0 0 100px var(--pressed);
 }
 

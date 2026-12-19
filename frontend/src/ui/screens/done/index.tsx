@@ -24,7 +24,7 @@ import { MissedSheet } from '../../components/blocks/MissedSheet';
 import { MilestoneDiamond } from '../../components/MilestoneDiamond';
 import { TaskName } from '../../components/task/TaskName';
 import { useFocusLanding } from '../../components/useFocusLanding';
-import { DayArrows } from '../../components/WeekArrows';
+import { TimeNav } from '../../components/ds/TimeNav';
 import { AddDone } from './AddDone';
 import { loadDoneScreen } from './data';
 import '../week/week.css';
@@ -215,7 +215,7 @@ export default function DoneScreen(props: ScreenProps) {
     </div>
   ) : (
     <div className="row wkhead donehead">
-      <DayArrows day={day} today={today} last={today} onDay={setDay} />
+      <TimeNav unit="day" at={day} current={today} last={today} onGo={setDay} />
       <div>
         <div className="date">Done</div>
         <h1 tabIndex={-1} aria-describedby={describedBy}>

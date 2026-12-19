@@ -17,13 +17,13 @@ enum Token {
         "ok": 0x1E6B3EFF, "ok-tint": 0x1E6B3E24, "warn": 0x8A5300FF, "warn-tint": 0x8A530024, "danger": 0xB3261EFF, "danger-tint": 0xB3261E24,
     ]
     static let dark: [String: UInt32] = [
-        "card": 0x1D1F22FF, "ink": 0xE4E5E1FF, "ink-2": 0xC3C6C9FF, "ink-3": 0x9EA3AAFF, "line": 0x787D84FF,
+        "card": 0x1D1F22FF, "ink": 0xE4E5E1FF, "ink-2": 0xC3C6C9FF, "ink-3": 0xA6ABB2FF, "line": 0x787D84FF,
         "accent": 0x72B3E3FF, "on-accent": 0x1D1F22FF,
         "project": 0x72B3E3FF, "project-tint": 0x213A4EFF, "project-ink": 0xB5D7F2FF,
         "practice": 0x5CC4BEFF, "practice-tint": 0x163331FF, "practice-ink": 0x98DDD8FF,
         "oneoff": 0xB1A3ECFF, "oneoff-tint": 0x2C2645FF, "oneoff-ink": 0xD2C9F7FF,
         "hairline": 0xE4E5E11C, "wash": 0xE4E5E112, "pressed": 0xE4E5E121,
-        "ok": 0x6FCF97FF, "ok-tint": 0x6FCF9724, "warn": 0xE0A040FF, "warn-tint": 0xE0A04024, "danger": 0xF08A80FF, "danger-tint": 0xF08A8024,
+        "ok": 0x6FCF97FF, "ok-tint": 0x6FCF9724, "warn": 0xE8AD50FF, "warn-tint": 0xE8AD5024, "danger": 0xF39990FF, "danger-tint": 0xF3999024,
     ]
 }
 

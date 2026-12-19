@@ -237,11 +237,12 @@ final class InboxUITests: ShellTestCase {
         app.tapWeb("Capture a task", until: capture)
         app.type("Draft the summary", into: capture)
         // The estimate is under the name from the start, with nothing typed that matches a task to list in its place.
-        let time = app.page.sliders["Estimate"]
+        let time = app.page.sliders["Time estimate"]
         exists(time)
         app.tapLabeled("Add details", until: app.labeled("Hide details"))
-        pick("Bake a sourdough loaf", in: "Send to", of: app)
-        pick("A starter that rises", in: "Milestone", of: app)
+        // Send to opens the place picker as a sheet, each project's milestones under it.
+        app.tap(app.webButton(startingWith: "Send to Inbox"))
+        app.tap(app.webButton("Bake a sourdough loaf, A starter that rises"))
         // The field's label says where it saves.
         let sending = field("Capture to Bake a sourdough loaf, A starter that rises", in: app)
         exists(sending)
@@ -249,10 +250,10 @@ final class InboxUITests: ShellTestCase {
         // The estimate first, right under the name, then where it goes, then the description.
         let notes = app.page.textViews["Description"]
         exists(notes)
-        let tops = [time, last("Send to", in: app), last("Milestone", in: app), notes].map(\.frame.minY)
-        XCTAssertTrue(zip(tops, tops.dropFirst()).allSatisfy { $0 < $1 }, "Estimate, Send to, Milestone and Description are not in that order, at \(tops)")
+        let tops = [time, app.webButton(startingWith: "Send to Bake a sourdough loaf"), notes].map(\.frame.minY)
+        XCTAssertTrue(zip(tops, tops.dropFirst()).allSatisfy { $0 < $1 }, "Time estimate, Send to and Description are not in that order, at \(tops)")
 
-        // The selects took focus from the name, and nothing has it now, so the description is tapped first.
+        // The picker took focus from the name, and nothing has it now, so the description is tapped first.
         app.tap(notes)
         app.type("Use the ", into: notes)
         app.tapLabeled("Bold")
@@ -262,7 +263,7 @@ final class InboxUITests: ShellTestCase {
         let save = app.webButton("Save")
         app.clearOfTheKeyboard([save])
         save.tap()
-        exists(app.webText("Saved to Bake a sourdough loaf, A starter that rises"))
+        exists(app.webText("Saved to Bake a sourdough loaf, A starter that rises."))
         gone(sending)
 
         // It's under the milestone, its description formatted.
@@ -324,17 +325,6 @@ final class InboxUITests: ShellTestCase {
     /// Adds to the end of a field that opens holding text, in focus with its caret after the text.
     private func typeAtEnd(_ text: String, of field: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         app.type(text, into: field, file: file, line: line)
-    }
-
-    /// Chooses in a select named by a visible label, as choose(_:in:) does in one named by its aria-label alone, since
-    /// the label's own text can carry the same name.
-    private func pick(_ option: String, in label: String, of app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let select = last(label, in: app, file: file, line: line)
-        app.tap(select, file: file, line: line)
-        let types = [XCUIElement.ElementType.button, .menuItem, .cell].map(\.rawValue)
-        let item = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", option, types)).firstMatch
-        app.tap(item, file: file, line: line)
-        reads(select, option, file: file, line: line)
     }
 
     /**

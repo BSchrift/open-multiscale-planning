@@ -357,3 +357,20 @@ export function expectOnePrimary(view: ParentNode = document.body): void {
   const filled = [...view.querySelectorAll<HTMLElement>('.btn.pri')].filter((b) => !b.closest('[inert], [hidden], [aria-hidden="true"]'));
   if (filled.length > 1) throw new Error(`Two filled buttons in one view: ${filled.map((b) => `"${b.textContent?.trim() || b.getAttribute('aria-label')}"`).join(', ')}`);
 }
+
+/** Capture's Send to: opens its place picker and picks a place, a milestone named with its project. */
+export async function sendTo(name: string): Promise<void> {
+  await userEvent.click(screen.getByRole('button', { name: /^Send to / }));
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Send to' })).getByRole('button', { name }));
+}
+
+/** The places Send to's picker lists, in order, a milestone named with its project; the picker is closed again after. */
+export async function sendToPlaces(): Promise<string[]> {
+  await userEvent.click(screen.getByRole('button', { name: /^Send to / }));
+  const names = within(screen.getByRole('dialog', { name: 'Send to' }))
+    .getAllByRole('button')
+    .map((b) => b.getAttribute('aria-label') ?? b.textContent ?? '');
+  await userEvent.keyboard('{Escape}');
+  return names;
+}
+

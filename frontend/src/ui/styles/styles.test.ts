@@ -52,6 +52,18 @@ describe('the stylesheets', () => {
     expect(kind).toEqual([]);
   });
 
+  // Capture and Search's palette is the app's, not a project's: a kind's colour round it read as where the task goes.
+  it("frame the desktop palette with the edge line, not a kind's colour", () => {
+    const rules = readFileSync(join(ui, 'styles/desktop.css'), 'utf8')
+      .split('}')
+      .filter((rule) => /\.capsheet\s*\{/.test(rule));
+    expect(rules).not.toEqual([]);
+    for (const rule of rules) {
+      expect(rule).not.toMatch(/var\(--(project|practice|oneoff)/);
+      expect(rule).toContain('0 0 0 1px var(--line)');
+    }
+  });
+
   // The current-time line passes behind blocks, so it never strikes through the block under way, and only its dot is
   // drawn in front. Each calendar draws the line before its blocks, so the line takes no z-index of its own (which would
   // lift it, dot and all, over them); the dot takes one. Phone Week's rows hold a block in the flow, under anything

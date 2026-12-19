@@ -121,7 +121,7 @@ async function captureByShortcut(d: Device, title: string) {
   const isCapture = (w: Page) => w.url().endsWith('capture.html');
   await expect.poll(() => d.app.windows().some(isCapture)).toBe(true);
   await d.app.evaluate(({ app }) => void app.emit('capture-shortcut'));
-  const field = d.app.windows().find(isCapture)!.getByRole('textbox', { name: 'Capture' });
+  const field = d.app.windows().find(isCapture)!.getByRole('textbox', { name: 'Capture to Inbox' });
   await expect(field).toBeFocused();
   await field.fill(title);
   await field.press('Enter');

@@ -32,6 +32,8 @@ export function Sheet(props: {
   footer?: ReactNode;
   /** Closing would lose unsaved changes: the ways out leave it open and say so. */
   dirty?: boolean;
+  /** A tap on the scrim leaves it open, as while something is typed in Capture; the ×, Esc and a drag still close it. */
+  keepOnScrim?: boolean;
   /** Another class for the sheet, for one that sizes itself. */
   className?: string;
   children: ReactNode;
@@ -85,7 +87,8 @@ export function Sheet(props: {
         </div>
       )}
       {props.title && (
-        <div ref={head} className="sheethead">
+        // On phone the head drags the sheet down too, as its grabber does, but for its Close.
+        <div ref={head} className="sheethead" onPointerDown={phone ? (event) => !(event.target as Element).closest('button') && dragToClose(event, leave) : undefined}>
           <h2 id={headingId}>{props.title}</h2>
           {CLOSE_AS === 'icon' ? (
             <Button variant="chrome" type="button" icon="close" label="Close" onClick={leave} />
@@ -111,7 +114,7 @@ export function Sheet(props: {
   );
   const drawn = phone ? (
     <>
-      <button className="scrim" type="button" aria-hidden="true" tabIndex={-1} style={hide} onClick={leave} />
+      <button className="scrim" type="button" aria-hidden="true" tabIndex={-1} style={hide} onClick={props.keepOnScrim ? undefined : leave} />
       {sheet}
     </>
   ) : (

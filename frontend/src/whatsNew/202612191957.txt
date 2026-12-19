@@ -1,0 +1,1 @@
+A tap outside Capture no longer closes it while something is typed.

@@ -1,6 +1,7 @@
 // Bundles the main process, preloads and capture page into dist-electron, with what this environment's build needs.
 
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
@@ -69,6 +70,9 @@ export async function compile(env, devUrl) {
   if (unlisted.length > 0) throw new Error(`Add ${unlisted.join(', ')} to ELECTRON_PACKAGES in scripts/shell-hash.ts: the Mac app's main process bundles them`);
   cpSync(join(root, 'electron/capture.html'), join(out, 'capture/capture.html'));
   cpSync(join(root, 'electron/capture.css'), join(out, 'capture/capture.css'));
+  // The app's font, beside the capture page's stylesheet that names it. Its package's version is in the shell hash.
+  const font = 'instrument-sans-latin-wght-normal.woff2';
+  cpSync(createRequire(import.meta.url).resolve(`@fontsource-variable/instrument-sans/files/${font}`), join(out, 'capture', font));
   cpSync(join(root, 'electron/assets'), join(out, 'assets'), { recursive: true });
   return { config, identity };
 }

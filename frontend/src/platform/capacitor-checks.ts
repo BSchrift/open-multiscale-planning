@@ -329,7 +329,8 @@ button('Shared', async () => {
   if (!share) return 'shared:off';
   const items = await share.peek();
   await share.remove(items.map((item) => item.id));
-  return `shared:${items.map((item) => item.text).join('|')}`;
+  // A line break as ' + ', which a label shows on one line.
+  return `shared:${items.map((item) => item.text.split('\n').join(' + ')).join('|')}`;
 });
 // A 21,000-character share, queued as the share extension queues it: it reaches the app whole, and the app cuts its
 // description on a word at 20,000 characters, and says so.

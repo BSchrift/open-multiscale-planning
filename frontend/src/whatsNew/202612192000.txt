@@ -1,0 +1,1 @@
+A page shared from Safari becomes a task named by the page's title, with its link attached.

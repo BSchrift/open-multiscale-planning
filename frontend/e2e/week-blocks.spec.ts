@@ -371,7 +371,7 @@ test('a press held on empty time on Week drafts an hour there, and Capture saves
   await page.screenshot({ path: info.outputPath('week-hold-capture.png') });
   await page.keyboard.press('Enter');
 
-  await expect(page.locator('.toast')).toContainText(phone ? 'Saved to Inbox, 5:45pm to 6:45pm' : 'Saved to Inbox, Wed Nov 4, 5:45pm to 6:45pm');
+  await expect(page.locator('.toast')).toContainText(phone ? /Saved to Inbox, 5:45pm to 6:45pm\./ : /Saved to Inbox, Wed Nov 4, 5:45pm to 6:45pm\./);
   await expect(draft).toHaveCount(0);
   const saved = phone ? page.getByRole('slider', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' }) : page.getByRole('button', { name: 'Book dentist, Wed Nov 4, 5:45pm to 6:45pm, Inbox.' });
   await expect(saved).toHaveClass(/\bk-inbox\b/);
@@ -421,7 +421,7 @@ test("desktop: a new task's draft on Week moves with the mouse to another day an
   await expect(capture.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
   await expect(page.locator('.colbody[data-drop-date="2026-11-05"] .holddraft')).toContainText('Book dentist');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.toast')).toContainText('Saved to Inbox, Thu Nov 5, 6:45pm to 7:45pm');
+  await expect(page.locator('.toast')).toContainText(/Saved to Inbox, Thu Nov 5, 6:45pm to 7:45pm\./);
   await expect(page.getByRole('button', { name: 'Book dentist, Thu Nov 5, 6:45pm to 7:45pm, Inbox.' })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -467,7 +467,7 @@ test('desktop: a mouse pressed on empty time on Week and dragged draws the draft
   await expect(capture.getByText('Wed Nov 4, 6pm to 7:30pm')).toBeVisible();
   await page.keyboard.type('Book dentist');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.toast')).toContainText('Saved to Inbox, Wed Nov 4, 6pm to 7:30pm');
+  await expect(page.locator('.toast')).toContainText(/Saved to Inbox, Wed Nov 4, 6pm to 7:30pm\./);
   await expect(page.getByRole('button', { name: 'Book dentist, Wed Nov 4, 6pm to 7:30pm, Inbox.' })).toHaveClass(/\bk-inbox\b/);
   expect(errors).toEqual([]);
 });

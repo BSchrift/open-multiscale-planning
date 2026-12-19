@@ -193,12 +193,13 @@ final class NativeUITests: XCTestCase {
         let target = safari.collectionViews.cells["Multiscale"]
         exists(target, in: safari)
         target.tap()
-        // The extension saves and closes with no screen of its own.
+        // The extension saves, shows a tick and what it saved for a moment, and closes.
         XCTAssertTrue(target.waitForNonExistence(timeout: patience))
 
         app.activate()
         exists(app.webButton("Shared"))
-        run("Shared", expect: "shared:\(url)")
+        // The page's title, then its address, which the app makes a task by the title with the address as its link.
+        run("Shared", expect: "shared:Share me + \(url)")
         run("Shared", expect: "shared:")
     }
 

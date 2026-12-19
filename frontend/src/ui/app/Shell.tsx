@@ -21,9 +21,7 @@ import { SwitchAccount } from './SwitchAccount';
 import type { AreaId, Presentation, RouteParams, TabId } from './registry';
 import { lazyScreen, preloadScreens, ScreenBoundary } from './screenLoad';
 import { useApp, useQuery } from './store';
-import { useCaptureShortcut } from './captureShortcut';
 import { useCalendarConnectToast } from '../screens/settings/useCalendarCall';
-import { DEFAULT_SHORTCUT, shortcutLabel } from '../../platform/shortcut';
 import type { Platform } from '../../platform/types';
 import { Icon } from '../components/ds/Icon';
 import type { IconName } from '../components/ds/Icon';
@@ -293,7 +291,6 @@ function DesktopNav() {
   const nav = useNav();
   const { updates } = useApp();
   const count = useInboxCount();
-  const { shortcut } = useCaptureShortcut();
   const lit = nav.flow ? FLOW_TABS[nav.flow.area] : nav.tab;
   return (
     <nav className="side" aria-label="Main">
@@ -303,7 +300,6 @@ function DesktopNav() {
       <div className="stack8">
         <Button className="capture" icon="plus" type="button" aria-keyshortcuts="Shift+Meta+Space" onClick={(e) => openCapture(nav, e)}>
           <span>Capture</span>
-          <span className="key">{shortcutLabel(shortcut?.accelerator ?? DEFAULT_SHORTCUT)}</span>
         </Button>
         <Button className="capture" icon="search" type="button" aria-keyshortcuts={onMac() ? 'Meta+K' : 'Control+K'} onClick={() => nav.openOverlay('search')}>
           <span>Search</span>

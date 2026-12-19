@@ -131,6 +131,9 @@ describe('shell on desktop', () => {
     const button = screen.getByRole('button', { name: /Capture/ });
     expect(button).toHaveClass('btn');
     expect(button).not.toHaveClass('pri');
+    // No key in it: on the Mac the capture shortcut opens the panel, wherever you are.
+    expect(button).toHaveAccessibleName('Capture');
+    expect(button.querySelector('.key')).toBeNull();
   });
 
   it('opens Capture over the page from the button and the keyboard, and returns focus on Esc', async () => {

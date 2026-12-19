@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captureWhen, findWhen, firstOverlap, nextFreeStart, overlapWords } from './captureSlot';
+import { captureWhen, endField, findWhen, firstOverlap, lengthTo, nextFreeStart, overlapWords } from './captureSlot';
 import type { AvailabilityBlock } from './types';
 import type { SlotContext, Span } from './slots';
 
@@ -93,6 +93,26 @@ describe('captureWhen, what the Day and Starts at fields place', () => {
       slot: { date: WED, start: 540, end: 570 },
       note: 'Moved to tomorrow, the earliest day.',
     });
+  });
+});
+
+describe("a set time's end, Ends at, as its start and length", () => {
+  it('shows the start and length together, and nothing with no start, no length, or past midnight', () => {
+    expect(endField(15 * 60, 30)).toBe('15:30');
+    expect(endField(23 * 60, 45)).toBe('23:45');
+    expect(endField(null, 30)).toBe('');
+    expect(endField(15 * 60, 0)).toBe('');
+    expect(endField(23 * 60, 60)).toBe('');
+  });
+
+  it('gives the length to an end typed after the start, to 5 minutes and at least 5, and nothing for one half typed, emptied or not after it', () => {
+    expect(lengthTo(15 * 60, '17:00')).toBe(120);
+    expect(lengthTo(15 * 60, '16:43')).toBe(105);
+    expect(lengthTo(15 * 60, '15:01')).toBe(5);
+    expect(lengthTo(15 * 60, '15:00')).toBeNull();
+    expect(lengthTo(15 * 60, '14:00')).toBeNull();
+    expect(lengthTo(15 * 60, '')).toBeNull();
+    expect(lengthTo(null, '17:00')).toBeNull();
   });
 });
 

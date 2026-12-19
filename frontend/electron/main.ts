@@ -664,7 +664,8 @@ function start() {
     const title = cleanCapture(text);
     if (!title) throw new Error('Nothing to save');
     await saveThroughPage(title);
-    captureWindow?.hide();
+    // The panel shows what it saved, then asks to be put away.
+    return title;
   });
   handleFrom(capture, 'capture:dismiss', () => captureWindow?.hide());
 

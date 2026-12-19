@@ -987,11 +987,12 @@ describe('Capture shortcut', () => {
     expect(within(keys).queryByRole('button', { name: 'Use ⇧⌘Space' })).toBeNull();
   });
 
-  it('the Capture button shows the shortcut saved', async () => {
+  // The key opens the Mac panel everywhere, so the sidebar's Capture, which opens the in-app Capture, shows none.
+  it('the Capture button shows no shortcut, even one saved', async () => {
     const shortcut = native();
     await shortcut.set('Control+Alt+K');
     await renderApp({ captureShortcut: shortcut });
-    expect(await screen.findByRole('button', { name: /^Capture/ })).toHaveTextContent('⌃⌥K');
+    expect(await screen.findByRole('button', { name: /^Capture/ })).toHaveTextContent(/^Capture$/);
   });
 
   it('keys another app holds are refused and the old ones stay; Escape stops listening', async () => {

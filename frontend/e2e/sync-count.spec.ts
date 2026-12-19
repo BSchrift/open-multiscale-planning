@@ -61,12 +61,7 @@ async function capture(page: Page, phone: boolean, title: string) {
   const field = dialog.getByRole('combobox', { name: /^Capture to/ });
   await field.fill(title);
   if (phone) await dialog.getByRole('button', { name: 'Save' }).click();
-  else {
-    // Desktop's stays open a moment to say so, on the clock that stopped.
-    await field.press('Enter');
-    await expect(dialog.getByRole('status')).toContainText('Saved to Inbox');
-    await page.keyboard.press('Escape');
-  }
+  else await field.press('Enter');
   await expect(dialog).toHaveCount(0);
 }
 

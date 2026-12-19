@@ -5,7 +5,7 @@ import { everyScreenLoaded, expectSaved, goOffline, reloadOnline, SCREEN_URLS } 
 import type { Offline } from './offline';
 import { grabMouse, openSeeded, pane, planPrompt, planStretch, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
 import type { Seed } from './seed';
-import { askOnBlock, openStrip, showNow } from './today';
+import { askOnBlock, openStrip, question, showNow } from './today';
 
 // Each main flow done with no connection, start to finish, by a signed-out app: everything it does is on this device,
 // so offline it should work as it does online, ask for nothing over the network, and keep the work through a reload.
@@ -313,10 +313,10 @@ test('answers time blocks on Today offline: how the last one went, then Start an
 
   // The block gone by asks how it went, in its prompt or on phone on the block itself: Partly, with the time left.
   const phone = await page.locator('[data-layout="phone"]').count() > 0;
-  const prompt = phone ? await askOnBlock(page, /^Write the report, 12pm to 1pm/) : page.getByRole('dialog', { name: 'Block ended' });
+  const prompt = phone ? await askOnBlock(page, /^Write the report, 12pm to 1pm/) : question(page, 'Block ended');
   await expect(prompt.getByText('Write the report')).toBeVisible();
   await prompt.getByRole('button', { name: 'Partly' }).click();
-  const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' });
+  const left = question(page, 'How much is left?').getByRole('slider', { name: 'Time left' });
   // It starts at the estimate's time left once the task has loaded; before that, the arrow keys have nothing to move.
   await expect(left).toHaveAttribute('aria-valuetext', '2h');
   await left.focus();
@@ -347,7 +347,7 @@ test('answers time blocks on Today offline: how the last one went, then Start an
 
   await reloadOnline(page, offline);
   await expect(phone ? (await showNow(page, true)).getByRole('button', { name: 'Mark done now' }) : page.getByRole('region', { name: 'Current block' }).getByText('In progress, time left')).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Block ended' })).toHaveCount(0);
+  await expect(question(page, 'Block ended')).toHaveCount(0);
   expectOffline(offline);
 });
 

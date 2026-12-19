@@ -170,5 +170,10 @@ export async function askOnBlock(page: Page, name: RegExp): Promise<Locator> {
 export async function answerLater(page: Page): Promise<void> {
   await expect(page.locator('[data-layout]')).toHaveCount(1);
   if ((await page.locator('[data-layout="phone"]').count()) > 0) return todayRead(page, true);
-  await page.getByRole('dialog', { name: 'Block ended' }).getByRole('button', { name: 'Answer later' }).click();
+  await question(page, 'Block ended').getByRole('button', { name: 'Answer later' }).click();
+}
+
+/** A block's question: a dialog, or on desktop's Today a row of the answer strip at its top, a group of that name. */
+export function question(page: Page, name: string): Locator {
+  return page.getByRole('dialog', { name }).or(page.getByRole('group', { name }));
 }

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { expectNoSideways, expectTapTarget, openSeeded } from './seed';
-import { askOnBlock, closeWaiting, openBlock, openStrip, phoneView, todayRead, waitingSheet } from './today';
+import { askOnBlock, closeWaiting, openBlock, openStrip, phoneView, question, todayRead, waitingSheet } from './today';
 import type { Seed } from './seed';
 
 // A practice's session and a planning block open one popup everywhere, in the task popup's frame: from Today's
@@ -204,7 +204,7 @@ test("the prompt that logs a session, or on phone the session asking on itself, 
   if (phone) {
     await askOnBlock(page, /^Piano practice, 1pm to 1:30pm/);
     await openBlock(page, page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Piano practice, 1pm to 1:30pm/ }), true);
-  } else await page.getByRole('dialog', { name: 'Block ended' }).getByRole('button', { name: 'Piano practice' }).click();
+  } else await question(page, 'Block ended').getByRole('button', { name: 'Piano practice' }).click();
   const popup = page.getByRole('dialog', { name: 'Piano practice' });
   await expectFrame(popup, 'Time block', phone);
   const asks = popup.getByRole('group', { name: 'How did it go?' });

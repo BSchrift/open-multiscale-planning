@@ -3,10 +3,11 @@
 // without answering puts it away for this session; missed blocks keep a Review row so there's always a way back. The
 // sheet, once up, stays for its last row. Today's pane stays mounted behind the other tabs, so the prompts show on
 // every tab.
+// On desktop, while Today shows, they're rows of the answer strip at its top, with missed blocks behind its Review.
 // On phone, today's blocks ask on themselves, raised on the day, so their questions don't open by themselves: a
 // notification's tap still does. Missed blocks from earlier days wait behind the Review in Today's waiting row.
 
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { createPortal } from 'react-dom';
 import { instantMs, localDate } from '../../../core/dates';
@@ -15,7 +16,8 @@ import { checkInDue, practicesToLog, recentMissed } from '../../../core/reminder
 import { PaneShown } from '../../app/nav';
 import { requestPrompt, usePromptRequest, useSnoozes } from '../../app/reminders';
 import { useApp } from '../../app/store';
-import { EndPrompt, StartCheck } from '../../components/blocks/BlockPrompts';
+import { EndPrompt, InStrip, StartCheck } from '../../components/blocks/BlockPrompts';
+import { Button } from '../../components/ds/Button';
 import { MissedSheet } from '../../components/blocks/MissedSheet';
 import type { TodayData } from './data';
 
@@ -33,8 +35,11 @@ export function usePrompts(
   putAway: PutAway,
   /** quiet: opened from Plan for To schedule, missed blocks wait in its card rather than asking by themselves. */
   opts: { onItself?: boolean; quiet?: boolean } = {},
-): { prompt: ReactNode; missed: { title: string; count: number; review(): void } | null } {
+): { prompt: ReactNode; missed: { title: string; count: number; review(): void } | null; strip: { count: number; content: ReactNode } | null } {
   const { clock } = useApp();
+  // On desktop, while Today shows, its questions are rows of the answer strip at its top, and missed blocks wait there
+  // behind Review rather than opening their sheet by themselves; on other tabs they're in the corner card.
+  const inStrip = (useContext(PaneShown) ?? true) && !opts.onItself;
   const snoozed = useSnoozes();
   const request = usePromptRequest();
   const [open, setOpen] = useState<Open>(null);
@@ -58,15 +63,18 @@ export function usePrompts(
     return block ? <EndPrompt key={id} block={block} asked={asked} onClose={close(id)} /> : null;
   };
 
-  // The sheet opens by itself for two or more, and stays up as they're answered, until none are left.
-  if (!open && !request && asks && missed.length > 1 && !later.has(sheetKey)) setOpen({ kind: 'sheet' });
+  // The sheet never opens by itself: two or more wait behind Review in the answer strip. Opened, it stays up as they're
+  // answered, until none are left.
   if (open?.kind === 'sheet' && missed.length === 0) setOpen(null);
 
   let prompt: ReactNode = null;
   let askingMissed = true;
+  // A question about a block that isn't one of the missed: the start check-in, or the Now card's Stop for now.
+  let other = false;
   if (request && find(request.blockId)) {
     const { blockId, stop } = request;
     prompt = <EndPrompt key={`request:${blockId}:${stop}`} block={find(blockId)!} partly stop={stop} onClose={() => requestPrompt(null)} />;
+    other = !missed.some((b) => b.id === blockId);
   } else if (open?.kind === 'end') {
     // From Review.
     prompt = end(open.id, true);
@@ -80,6 +88,7 @@ export function usePrompts(
     const key = `start:${starting.id}:${snoozed[starting.id] ?? ''}`;
     prompt = <StartCheck key={key} block={starting} next={next} onClose={close(key)} />;
     askingMissed = false;
+    other = true;
   } else {
     askingMissed = false;
   }
@@ -90,6 +99,26 @@ export function usePrompts(
   // still asks then, so its sheet shows though the pane doesn't. shortcut: needs Today's pane mounted, true while the
   // app always opens on Today; move the prompts into the Shell if it ever opens elsewhere.
   const host = document.querySelector<HTMLElement>('[data-layout]');
+  const waiting = missed.length > 0 && !askingMissed ? { title, count: missed.length, review } : null;
+  const sheet = open?.kind === 'sheet' && missed.length > 0;
+  if (inStrip) {
+    const count = missed.length + (other ? 1 : 0);
+    const content = (
+      <>
+        {!sheet && prompt && <InStrip.Provider value>{prompt}</InStrip.Provider>}
+        {waiting && (
+          <div className="striprow row">
+            <span>{title}</span>
+            <Button type="button" size="compact" onClick={review}>
+              Review
+            </Button>
+          </div>
+        )}
+      </>
+    );
+    const drawn = sheet && prompt && <PaneShown.Provider value>{prompt}</PaneShown.Provider>;
+    return { prompt: drawn && host ? createPortal(drawn, host) : drawn, missed: null, strip: count ? { count, content } : null };
+  }
   const shown = prompt && <PaneShown.Provider value>{prompt}</PaneShown.Provider>;
-  return { prompt: shown && host ? createPortal(shown, host) : shown, missed: missed.length > 0 && !askingMissed ? { title, count: missed.length, review } : null };
+  return { prompt: shown && host ? createPortal(shown, host) : shown, missed: waiting, strip: null };
 }

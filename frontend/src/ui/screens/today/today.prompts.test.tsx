@@ -49,10 +49,11 @@ describe('the end-of-block prompt', () => {
     expect(within(prompt).queryByRole('button', { name: /Still going/ })).toBeNull();
     await userEvent.click(within(prompt).getByRole('button', { name: 'Resume, 28m left' }));
     const now = screen.getByRole('region', { name: 'Current block' });
-    const ring = await within(now).findByRole('button', { name: 'Pause, 22 minutes spent, 44% of the block' });
+    const ring = await within(now).findByRole('button', { name: 'Pause' });
+    expect(within(now).getByRole('meter', { name: 'Time worked' })).toHaveAttribute('aria-valuetext', '22 minutes worked of 50 minutes planned');
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: null, paused_min: 38, end: at('14:28') });
     expect(await screen.findByText('Resumed. It now ends at 2:28pm.')).toBeVisible();
-    // Pressed by mistake, a tap on the ring takes it back: paused from the same moment, and the block missed again.
+    // Pressed by mistake, a tap on Pause takes it back: paused from the same moment, and the block missed again.
     await userEvent.click(ring);
     await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: at('13:22'), end: at('13:50') }));
     expect(screen.queryByText(/^Resumed/)).toBeNull();
@@ -76,7 +77,7 @@ describe('the end-of-block prompt', () => {
     await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Partly' }));
     const question = await dialog('How much is left?');
     await typeTime(question, 'Time left', '1h 10m', async () => {
-      expect(screen.getByRole('dialog', { name: 'How much is left?' })).toBeInTheDocument();
+      expect(await dialog('How much is left?')).toBeInTheDocument();
       expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toBeUndefined();
     });
     await userEvent.click(within(question).getByRole('button', { name: 'Save' }));
@@ -282,21 +283,23 @@ describe('the end-of-block prompt', () => {
     expect(await dialog('2 missed blocks')).toBeVisible();
   });
 
-  it('on desktop, missed blocks put off wait in the To schedule card, not an alert of their own', async () => {
+  it('on desktop, missed blocks wait in the answer strip at the top of Today, behind Review, never opening by themselves', async () => {
     await open(earlier);
-    await userEvent.click(within(await dialog('2 missed blocks')).getByRole('button', { name: 'Later' }));
-    const card = await screen.findByRole('region', { name: 'To schedule' });
-    expect(await within(card).findByText('Check in on 2 missed blocks')).toBeVisible();
+    const strip = await screen.findByRole('region', { name: /^To answer/ });
+    expect(await within(strip).findByText('Check in on 2 missed blocks')).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryAllByRole('status').filter((s) => /missed/.test(s.textContent ?? ''))).toEqual([]);
-    await userEvent.click(within(card).getByRole('button', { name: 'Review' }));
-    expect(await dialog('2 missed blocks')).toBeVisible();
+    await userEvent.click(within(strip).getByRole('button', { name: 'Review' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: '2 missed blocks' })).getByRole('button', { name: 'Later' }));
+    expect(await within(strip).findByText('Check in on 2 missed blocks')).toBeVisible();
+    expect(within(screen.getByRole('region', { name: 'To schedule' })).queryByText('Check in on 2 missed blocks')).toBeNull();
   });
 
-  it("on desktop, opened from Plan for what this week missed, Today lands on the To schedule card and the missed blocks wait in it", async () => {
+  it("on desktop, opened from Plan for what this week missed, Today lands on the To schedule card and the missed blocks wait in the strip", async () => {
     await open(earlier, { params: { open: 'to-schedule' } });
     const card = await screen.findByRole('region', { name: 'To schedule' });
-    expect(await within(card).findByText('Check in on 2 missed blocks')).toBeVisible();
     await waitFor(() => expect(card).toHaveFocus());
+    expect(await within(screen.getByRole('region', { name: /^To answer/ })).findByText('Check in on 2 missed blocks')).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

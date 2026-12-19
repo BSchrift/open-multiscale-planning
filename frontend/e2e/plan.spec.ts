@@ -77,8 +77,6 @@ test("This week's missed blocks open Today's To schedule, where they wait to be 
     block('b1', '2026-11-02T15:00:00.000Z', '2026-11-02T16:00:00.000Z'),
     block('b2', '2026-11-02T16:00:00.000Z', '2026-11-02T17:00:00.000Z'),
   ]);
-  // On desktop the missed blocks sheet opens by itself on Today; Later puts it away.
-  if (!phone) await page.getByRole('dialog', { name: '2 missed blocks' }).getByRole('button', { name: 'Later' }).click();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   if (phone) {
     await page.getByRole('button', { name: /^This week, .* 2 missed blocks\. Today, with To schedule$/ }).click();
@@ -86,12 +84,13 @@ test("This week's missed blocks open Today's To schedule, where they wait to be 
     return;
   }
   await page.getByRole('region', { name: 'This week' }).getByRole('button', { name: '2 missed blocks' }).click();
-  // Today lands on its To schedule card, where the missed blocks wait, rather than asking again by themselves.
+  // Today lands on its To schedule card, and the missed blocks wait behind the answer strip's Review.
   const card = page.getByRole('region', { name: 'To schedule' });
   await expect(card).toBeFocused();
-  await expect(card.getByText('Check in on 2 missed blocks')).toBeVisible();
+  const strip = page.getByRole('region', { name: /^To answer/ });
+  await expect(strip.getByText('Check in on 2 missed blocks')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await card.getByRole('button', { name: 'Review' }).click();
+  await strip.getByRole('button', { name: 'Review' }).click();
   await expect(page.getByRole('dialog', { name: '2 missed blocks' })).toBeVisible();
 });
 

@@ -31,7 +31,15 @@ const morning = async (w: Writer) => {
 };
 
 const open = (layout: Layout = 'desktop') => renderScreen('today', { now: at(14), zone: ZONE, layout, seed: morning });
-const sheet = (count = 5) => screen.findByRole('dialog', { name: `${count} missed blocks` });
+/** The sheet, which on desktop's Today the answer strip's Review opens: missed blocks wait there rather than opening it. */
+const sheet = async (count = 5) => {
+  const name = `${count} missed blocks`;
+  if (!screen.queryByRole('dialog', { name }) && document.querySelector('[data-layout="desktop"]')) {
+    const strip = await screen.findByRole('region', { name: /^To answer/ });
+    await userEvent.click(await within(strip).findByRole('button', { name: 'Review' }));
+  }
+  return screen.findByRole('dialog', { name });
+};
 const rows = (dialog: HTMLElement) => within(dialog).getAllByRole('group').map((g) => g.getAttribute('aria-label'));
 const outcome = (t: Awaited<ReturnType<typeof open>>, id: string) => getRecord(t.db, 'block_outcome', outcomeId(id));
 
@@ -303,8 +311,7 @@ describe('the missed blocks sheet', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await outcome(t, 'pb')).toBeUndefined();
 
-    // Put away, they wait in To schedule, beside the Needs a new time alert's own Review.
-    await userEvent.click(within(await screen.findByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Review' }));
+    // Put away, they wait behind the answer strip's Review.
     await sheet(4);
     await waitFor(() => expect(focusedRow()).toBe('Draft chapter five'));
     await userEvent.keyboard('s');

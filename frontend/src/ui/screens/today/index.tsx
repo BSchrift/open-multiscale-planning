@@ -31,6 +31,8 @@ import type { PutAway } from './usePrompts';
 import { NextUp } from './Views';
 import { firstControl, PhoneToday } from './Phone';
 import './today.css';
+import { AnswerStrip } from '../../components/ds/Answers';
+import { PageLayout } from '../../components/ds/Layout';
 import { Button } from '../../components/ds/Button';
 
 interface Alert {
@@ -108,7 +110,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   const { clock, layout, sync } = useApp();
   const land = useFocusLanding();
   useDrawnMark('today', true, data);
-  const { prompt, missed } = usePrompts(data, props.putAway, { quiet: props.toSchedule });
+  const { prompt, missed, strip } = usePrompts(data, props.putAway, { quiet: props.toSchedule });
   const { call } = useCalendarCall();
   const [panel, setPanel] = useState<'shift' | 'plan' | null>(null);
   // The times Plan today offers, which the day draws dashed beside it.
@@ -162,32 +164,42 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       Plan today
     </Button>
   );
+  // The day's list, or Plan today while it's open, is the page's aside, beside the day on a wide window and under it on
+  // a narrow one (ds PageLayout).
+  const aside = planning ? (
+    <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />
+  ) : listRows.length || before.length ? (
+    <DayListColumn rows={listRows} before={before} today={data.date} />
+  ) : undefined;
   return (
-    <div className={`wrap stack24 today${listRows.length || before.length || planning ? ' dlgrid' : ''}`}>
+    <div className="wrap stack24 today">
       <Head date={data.date} title="Today" action={planButton} />
-      {planning ? (
-        <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />
-      ) : (
-        <DayListColumn rows={listRows} before={before} today={data.date} />
+      {strip && (
+        <AnswerStrip title="To answer" count={strip.count}>
+          {strip.content}
+        </AnswerStrip>
       )}
-      {shown && <PlanCard card={shown} />}
-      <Alerts alerts={alerts} />
-      {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
-      {unplanned && !work ? (
-        <NextUp data={data} />
-      ) : (
-        <NowCard blocks={data.blocks} layout={layout} />
-      )}
-      {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
-      <ToSchedule date={data.date} onPlan={planToday} missed={missed} landing={props.toSchedule} />
-      <NotesToday />
-      {placing ? (
-        <PlacingDay date={data.date} placing={placing} onMoving={(at) => setPlacing({ ...placing, at })} />
-      ) : (
-        (work || !unplanned) && <DayTimeline data={data} events={data.events} offered={planning ? offered : undefined} />
-      )}
-      <DoneLine />
-      {data.connected && <p className="small quiet">Blocks mirror to the Time blocks calendar in Google, one-way. Edit them here.</p>}
+      {/* The aside's section names itself, For today or Plan today, so the aside takes no name of its own. */}
+      <PageLayout className="todaypage" aside={aside}>
+        {shown && <PlanCard card={shown} />}
+        <Alerts alerts={alerts} />
+        {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
+        {unplanned && !work ? (
+          <NextUp data={data} />
+        ) : (
+          <NowCard blocks={data.blocks} events={data.events} layout={layout} />
+        )}
+        {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
+        <ToSchedule date={data.date} onPlan={planToday} missed={missed} landing={props.toSchedule} />
+        <NotesToday />
+        {placing ? (
+          <PlacingDay date={data.date} placing={placing} onMoving={(at) => setPlacing({ ...placing, at })} />
+        ) : (
+          (work || !unplanned) && <DayTimeline data={data} events={data.events} offered={planning ? offered : undefined} />
+        )}
+        <DoneLine />
+        {data.connected && <p className="small quiet">Blocks mirror to the Time blocks calendar in Google, one-way. Edit them here.</p>}
+      </PageLayout>
       {prompt}
     </div>
   );

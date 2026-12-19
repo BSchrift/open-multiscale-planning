@@ -2,6 +2,7 @@
 // bar pinned to the bottom of every calendar, the now marker, and the one list of suggested times.
 
 import type { ReactNode } from 'react';
+import { formatTimeOfDay } from '../../../core/dates';
 import { Button } from './Button';
 
 /**
@@ -57,12 +58,31 @@ export function PlacingBar(props: {
   );
 }
 
-/** The current time on a calendar: the line with its dot, and Now, or Busy until during an event. */
-export function NowMarker(props: { top?: number; busyUntil?: string }) {
+/**
+ * The current time on every calendar, Today's day, Week and the Schedule step: the line with its dot, on today only,
+ * which drops and drags pass through. It owns what the time from now holds and where those words sit: its role=img name
+ * says the time and the words, 'Now, 1:05pm, busy until 1:30pm', on both layouts; where the words are drawn, under the
+ * line in an empty lane or in the slot kept at its end beside what covers now, they're hidden inside the image, so a
+ * finger on them still finds it and hears them once.
+ */
+export function NowMarker(props: {
+  top: number | string;
+  minutes: number;
+  /** 'Busy until 1:30pm' or 'Free until 3pm'. */
+  words?: string | undefined;
+  /** Where the words are drawn; with none, only the name says them. */
+  place?: 'below' | 'slot' | undefined;
+}) {
+  const { words } = props;
+  const said = `Now, ${formatTimeOfDay(props.minutes)}${words ? `, ${words.charAt(0).toLowerCase()}${words.slice(1)}` : ''}`;
   return (
-    <div className="nowmarker" style={props.top == null ? undefined : { top: props.top }}>
-      <span className="nowdot" aria-hidden="true" />
-      <span className="nowwords">{props.busyUntil ? `Busy until ${props.busyUntil}` : 'Now'}</span>
+    <div className="nowline" style={{ top: props.top }} role="img" aria-label={said}>
+      <i />
+      {words && props.place && (
+        <span className={`nowwords ${props.place}`} aria-hidden="true">
+          {words}
+        </span>
+      )}
     </div>
   );
 }

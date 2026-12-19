@@ -176,7 +176,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Partly | Half filled with the kind's tint, showing how much got done, a half-circle badge and the word Partly. |
 | Not done | The card with a hairline, a cross-in-a-ring badge and the words Not done. Never struck, never amber. |
 | Gone by, no answer yet | A dashed outline and a dashed-ring badge. |
-| Being placed | The placing tint with a 2px placing frame, lifted with `--shadow-2`. |
+| Being placed | The placing tint with a 2px placing frame, lifted. |
 | Can change, in planning's Schedule step or moved by hand | Its state's look, with the `drag` grip before its title and a bar in its bottom right corner, in the block's ink, shown rather than explained. On phone the bar is the 44pt handle in that corner. On desktop × sits in the top corner and takes a press 24px across; with a pointer that hovers, × and the bar show while it's on the block, and the grip always. Under two lines tall, or too narrow for the grip and a word of its title, it drops the grip, and on desktop the bar. A press darkens it with `--pressed` over the 400ms hold, then it lifts. Once the first of them is in full view as editing starts, it lifts and settles once: the first three times on a device, and never after a block has been held. With reduced motion nothing moves and "Hold and drag" is said instead. A block gone by shows none of this. |
 | Drop target | A 2px dashed accent outline over a faint accent wash. |
 | Suggested | No fill, a dashed outline in the kind's colour. |
@@ -188,7 +188,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Information only | No fill, a dashed line-coloured outline. |
 | Free time, in the phone's list | Information only's dashed outline, with a plus at the end: a tap adds a task in that time. |
 | Now, in the phone's list, with nothing under way | The current-time line, with its dot, along the top of its row and the word Now in bold ink; free time from now in free time's look, which adds a task from the next quarter hour. During an event, no outline, and the words Busy until. |
-| Selected, on the phone's Today | Its state's look, raised out of its lane as a card: over both lane edges and its own hour labels, a little taller each way, on the card's radius with `--shadow-3`, and what it can do now on it. It grows from the lane in `--dur-medium` on `--ease`, at once with reduced motion. |
+| Lifted: selected on the phone's Today, dragged, or being placed | The block itself, lifted: its own radius and kind edge, with `--shadow-2`. Selected on the phone's Today, it's raised out of its lane over both lane edges and its own hour labels, a little taller each way, with what it can do now on it. It grows from the lane in `--dur-medium` on `--ease`, at once with reduced motion. |
 
 Only Done is ever struck through. The current-time line passes behind blocks, with only its dot in front.
 

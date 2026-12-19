@@ -100,7 +100,7 @@ describe('the Now card', () => {
     expect(await screen.findByText('Nothing else planned today.')).toBeVisible();
   });
 
-  describe('the time-spent ring', () => {
+  describe('Pause and the time worked', () => {
     const running = async (w: Writer) => {
       await day(w);
       await w.set('time_block', 'b1', { started_at: at('13:00') });
@@ -108,20 +108,23 @@ describe('the Now card', () => {
     const later = (t: Harness, minutes: number) => act(() => t.clock.set(Date.parse(NOW) + minutes * 60_000));
     const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 100)));
 
-    it('shows the percent of the block spent once started, and tapping it pauses: the countdown stops and the card says when it ends', async () => {
+    it('shows the time worked as a Meter under the countdown once started, and Pause in words stops the countdown and the card says when it ends', async () => {
       const t = await open(running);
       const now = await screen.findByRole('region', { name: 'Current block' });
-      // The middle shows the percent; the name says both it and the time spent.
-      const pause = within(now).getByRole('button', { name: 'Pause, 1 hour spent, 50% of the block' });
-      expect(pause).toHaveTextContent(/^50%$/);
-      // Twelve segments, like a clock's hours, so it never looks like the week-fit ring: half the block fills six.
-      const dashes = (cls: string) => pause.querySelector(`.${cls}`)!.getAttribute('stroke-dasharray')!.split(' ').map(Number);
-      expect(dashes('rtrack')).toHaveLength(2);
-      expect(dashes('rtrack')[0]! / dashes('rtrack')[1]!).toBeCloseTo(3);
-      expect(dashes('rfill')).toHaveLength(12);
+      // No ring: a Meter bar of the time worked, of the time worked and left, filling toward the end.
+      expect(now.querySelector('.spentring')).toBeNull();
+      const meter = within(now).getByRole('meter', { name: 'Time worked' });
+      expect(meter).toHaveAttribute('aria-valuetext', '1 hour worked of 2 hours planned');
+      expect(meter).toHaveAttribute('aria-valuenow', '60');
+      expect(meter).toHaveAttribute('aria-valuemax', '120');
+      expect(meter).toHaveTextContent('1h of 2h');
+      expect(within(now).getByRole('timer').compareDocumentPosition(meter) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // Pause is a compact button in words beside Mark done now and Stop for now.
+      const pause = within(now).getByRole('button', { name: 'Pause' });
+      expect(within(now).getAllByRole('button').map((b) => b.textContent)).toEqual(['Write the report', 'Mark done now', 'Stop for now', 'Pause']);
       await userEvent.click(pause);
-      const ring = await within(now).findByRole('button', { name: 'Resume, 1 hour spent, 50% of the block' });
-      // Focus stays on the ring, which now resumes, and a toast says what happened.
+      const ring = await within(now).findByRole('button', { name: 'Resume' });
+      // Focus stays on the button, which now resumes, and a toast says what happened.
       expect(ring).toHaveFocus();
       expect(await screen.findByText('Paused Write the report')).toBeVisible();
       expect((await getRecord(t.db, 'time_block', 'b1'))?.paused_at).toBe(NOW);
@@ -134,17 +137,17 @@ describe('the Now card', () => {
     it('Resume moves the end later by the pause and says the new end, and a tap on the ring within 30 seconds takes it back exactly', async () => {
       const t = await open(running);
       const now = await screen.findByRole('region', { name: 'Current block' });
-      await userEvent.click(within(now).getByRole('button', { name: /^Pause, / }));
-      await within(now).findByRole('button', { name: /^Resume, / });
+      await userEvent.click(within(now).getByRole('button', { name: /^Pause$/ }));
+      await within(now).findByRole('button', { name: /^Resume$/ });
       later(t, 9);
-      await userEvent.click(within(now).getByRole('button', { name: /^Resume, / }));
+      await userEvent.click(within(now).getByRole('button', { name: /^Resume$/ }));
       expect(await within(now).findByText('Now, 1pm to 3:09pm')).toBeVisible();
       expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: null, paused_min: 9, end: at('15:09') });
-      expect(await within(now).findByRole('button', { name: 'Pause, 1 hour spent, 50% of the block' }, { timeout: 2000 })).toBeVisible();
+      expect(await within(now).findByRole('button', { name: 'Pause' }, { timeout: 2000 })).toBeVisible();
       // The toast says the new end, and leaves focus on the ring.
       expect(await screen.findByText('Resumed. It now ends at 3:09pm.')).toBeVisible();
-      expect(within(now).getByRole('button', { name: /^Pause, / })).toHaveFocus();
-      await userEvent.click(within(now).getByRole('button', { name: /^Pause, / }));
+      expect(within(now).getByRole('button', { name: /^Pause$/ })).toHaveFocus();
+      await userEvent.click(within(now).getByRole('button', { name: /^Pause$/ }));
       await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: NOW, end: at('15:00') }));
       expect((await getRecord(t.db, 'time_block', 'b1'))?.paused_min ?? null).toBeNull();
       // That's a Pause too: its toast takes the place of Resume's, and its Undo puts the block back as Resume left it.
@@ -157,11 +160,11 @@ describe('the Now card', () => {
     it("Undo on Pause's toast takes the pause away, with the end where it was", async () => {
       const t = await open(running);
       const now = await screen.findByRole('region', { name: 'Current block' });
-      await userEvent.click(within(now).getByRole('button', { name: /^Pause, / }));
-      await within(now).findByRole('button', { name: /^Resume, / });
+      await userEvent.click(within(now).getByRole('button', { name: /^Pause$/ }));
+      await within(now).findByRole('button', { name: /^Resume$/ });
       later(t, 9);
       await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
-      expect(await within(now).findByRole('button', { name: /^Pause, / })).toBeVisible();
+      expect(await within(now).findByRole('button', { name: /^Pause$/ })).toBeVisible();
       const b1 = await getRecord(t.db, 'time_block', 'b1');
       expect(b1).toMatchObject({ paused_at: null, end: at('15:00') });
       expect(b1?.paused_min ?? null).toBeNull();
@@ -171,14 +174,14 @@ describe('the Now card', () => {
     it("Undo on Resume's toast puts the pause back as it was: paused again, with its old end", async () => {
       const t = await open(running);
       const now = await screen.findByRole('region', { name: 'Current block' });
-      await userEvent.click(within(now).getByRole('button', { name: /^Pause, / }));
-      await within(now).findByRole('button', { name: /^Resume, / });
+      await userEvent.click(within(now).getByRole('button', { name: /^Pause$/ }));
+      await within(now).findByRole('button', { name: /^Resume$/ });
       later(t, 9);
-      await userEvent.click(within(now).getByRole('button', { name: /^Resume, / }));
+      await userEvent.click(within(now).getByRole('button', { name: /^Resume$/ }));
       expect(await screen.findByText('Resumed. It now ends at 3:09pm.')).toBeVisible();
       later(t, 10);
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-      expect(await within(now).findByRole('button', { name: /^Resume, / })).toBeVisible();
+      expect(await within(now).findByRole('button', { name: /^Resume$/ })).toBeVisible();
       const b1 = await getRecord(t.db, 'time_block', 'b1');
       expect(b1).toMatchObject({ paused_at: NOW, end: at('15:00') });
       expect(b1?.paused_min ?? null).toBeNull();
@@ -190,14 +193,14 @@ describe('the Now card', () => {
     it('a Resume another device got to first says nothing', async () => {
       const t = await open(running);
       const now = await screen.findByRole('region', { name: 'Current block' });
-      await userEvent.click(within(now).getByRole('button', { name: /^Pause, / }));
-      const ring = await within(now).findByRole('button', { name: /^Resume, / });
+      await userEvent.click(within(now).getByRole('button', { name: /^Pause$/ }));
+      const ring = await within(now).findByRole('button', { name: /^Resume$/ });
       later(t, 9);
       // Resumed elsewhere, synced in just before this tap, which then finds nothing to resume.
       const elsewhere = t.write((w) => w.set('time_block', 'b1', { paused_at: null, paused_min: 9, end: at('15:09') }));
       fireEvent.click(ring);
       await elsewhere;
-      expect(await within(now).findByRole('button', { name: /^Pause, / })).toBeVisible();
+      expect(await within(now).findByRole('button', { name: /^Pause$/ })).toBeVisible();
       await settle();
       expect(screen.queryByText(/^Resumed/)).toBeNull();
       expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: null, paused_min: 9, end: at('15:09') });
@@ -206,14 +209,14 @@ describe('the Now card', () => {
     it('P alone does nothing until Settings turns single keys on, and Option or Alt with P pauses either way (WCAG 2.1.4)', async () => {
       const t = await open(running);
       const now = await screen.findByRole('region', { name: 'Current block' });
-      const ring = await within(now).findByRole('button', { name: /^Pause, / });
+      const ring = await within(now).findByRole('button', { name: /^Pause$/ });
       expect(ring).toHaveAttribute('aria-keyshortcuts', 'Alt+P');
       await userEvent.keyboard('p');
       await settle();
       expect((await getRecord(t.db, 'time_block', 'b1'))?.paused_at ?? null).toBeNull();
       // Option with P types π on a Mac, so its code says which key it was.
       fireEvent.keyDown(window, { key: 'π', code: 'KeyP', altKey: true });
-      expect(await within(now).findByRole('button', { name: /^Resume, / })).toBeVisible();
+      expect(await within(now).findByRole('button', { name: /^Resume$/ })).toBeVisible();
       expect((await getRecord(t.db, 'time_block', 'b1'))?.paused_at).toBe(NOW);
     });
 
@@ -223,9 +226,9 @@ describe('the Now card', () => {
       it('on desktop, pauses and resumes as the ring does, with the same toast and take-back', async () => {
         const t = await open(running);
         const now = await screen.findByRole('region', { name: 'Current block' });
-        await within(now).findByRole('button', { name: /^Pause, / });
+        await within(now).findByRole('button', { name: /^Pause$/ });
         await userEvent.keyboard('p');
-        expect(await within(now).findByRole('button', { name: /^Resume, / })).toBeVisible();
+        expect(await within(now).findByRole('button', { name: /^Resume$/ })).toBeVisible();
         expect(await screen.findByText('Paused Write the report')).toBeVisible();
         expect((await getRecord(t.db, 'time_block', 'b1'))?.paused_at).toBe(NOW);
         later(t, 9);
@@ -235,7 +238,7 @@ describe('the Now card', () => {
         expect(await screen.findByText('Resumed. It now ends at 3:09pm.')).toBeVisible();
         expect(screen.queryByText('Paused Write the report')).toBeNull();
         // The ring says it's there, for screen readers.
-        expect(within(now).getByRole('button', { name: /^Pause, / })).toHaveAttribute('aria-keyshortcuts', 'P Alt+P');
+        expect(within(now).getByRole('button', { name: /^Pause$/ })).toHaveAttribute('aria-keyshortcuts', 'P Alt+P');
         // P straight after takes the Resume back, and Pause's toast takes the place of Resume's.
         await userEvent.keyboard('p');
         await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: NOW, end: at('15:00') }));
@@ -246,7 +249,7 @@ describe('the Now card', () => {
       it('does nothing while typing, with a modifier held, or with a dialog open', async () => {
         const t = await open(running);
         const now = await screen.findByRole('region', { name: 'Current block' });
-        await within(now).findByRole('button', { name: /^Pause, / });
+        await within(now).findByRole('button', { name: /^Pause$/ });
         const editable = document.createElement('div');
         editable.setAttribute('contenteditable', 'true');
         const dialog = document.createElement('div');
@@ -273,7 +276,7 @@ describe('the Now card', () => {
         expect((await getRecord(t.db, 'time_block', 'b1'))?.paused_at ?? null).toBeNull();
         // With focus back on the page, it pauses.
         await userEvent.keyboard('p');
-        expect(await within(now).findByRole('button', { name: /^Resume, / })).toBeVisible();
+        expect(await within(now).findByRole('button', { name: /^Resume$/ })).toBeVisible();
       });
 
       it('does nothing while another tab is open, though Today stays behind it', async () => {
@@ -285,19 +288,19 @@ describe('the Now card', () => {
             await running(w);
           },
         });
-        await screen.findByRole('button', { name: /^Pause, / });
+        await screen.findByRole('button', { name: /^Pause$/ });
         const tabs = screen.getByRole('navigation', { name: 'Main' });
         await userEvent.click(within(tabs).getByRole('button', { name: 'Week' }));
         // Hidden, so out of the accessibility tree, but still mounted.
-        await waitFor(() => expect(screen.queryByRole('button', { name: /^Pause, / })).toBeNull());
-        expect(document.querySelector('.spentring')).not.toBeNull();
+        await waitFor(() => expect(screen.queryByRole('button', { name: /^Pause$/ })).toBeNull());
+        expect(document.querySelector('.workedmeter')).not.toBeNull();
         await userEvent.keyboard('p');
         await settle();
         expect((await getRecord(t.db, 'time_block', 'b1'))?.paused_at ?? null).toBeNull();
         await userEvent.click(within(tabs).getByRole('button', { name: 'Today' }));
-        await screen.findByRole('button', { name: /^Pause, / });
+        await screen.findByRole('button', { name: /^Pause$/ });
         await userEvent.keyboard('p');
-        expect(await screen.findByRole('button', { name: /^Resume, / })).toBeVisible();
+        expect(await screen.findByRole('button', { name: /^Resume$/ })).toBeVisible();
       });
 
       it('does nothing on phone', async () => {
@@ -306,24 +309,24 @@ describe('the Now card', () => {
         await userEvent.click(await raisedCard());
         await waitFor(() => expect(document.querySelector('.cev.raised:not(.settling)')).not.toHaveClass('inlane'));
         const now = await raisedCard();
-        const ring = await within(now).findByRole('button', { name: /^Pause, / });
+        const ring = await within(now).findByRole('button', { name: /^Pause$/ });
         expect(ring).not.toHaveAttribute('aria-keyshortcuts');
         await userEvent.keyboard('p');
         await settle();
         expect((await getRecord(t.db, 'time_block', 'b1'))?.paused_at ?? null).toBeNull();
-        expect(within(now).getByRole('button', { name: /^Pause, / })).toBeVisible();
+        expect(within(now).getByRole('button', { name: /^Pause$/ })).toBeVisible();
       });
     });
 
     it('a tap more than 30 seconds after Resume is a new pause', async () => {
       const t = await open(running);
       const now = await screen.findByRole('region', { name: 'Current block' });
-      await userEvent.click(within(now).getByRole('button', { name: /^Pause, / }));
+      await userEvent.click(within(now).getByRole('button', { name: /^Pause$/ }));
       later(t, 9);
-      await userEvent.click(await within(now).findByRole('button', { name: /^Resume, / }));
+      await userEvent.click(await within(now).findByRole('button', { name: /^Resume$/ }));
       await within(now).findByText('Now, 1pm to 3:09pm');
       later(t, 20);
-      await userEvent.click(within(now).getByRole('button', { name: /^Pause, / }));
+      await userEvent.click(within(now).getByRole('button', { name: /^Pause$/ }));
       await waitFor(async () =>
         expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: at('14:20'), paused_min: 9, end: at('15:09') }),
       );
@@ -332,41 +335,32 @@ describe('the Now card', () => {
     it('a quick second tap leaves no trace, and its toast says the end is where it was', async () => {
       const t = await open(running);
       const now = await screen.findByRole('region', { name: 'Current block' });
-      await userEvent.click(within(now).getByRole('button', { name: /^Pause, / }));
-      await userEvent.click(await within(now).findByRole('button', { name: /^Resume, / }));
-      await within(now).findByRole('button', { name: /^Pause, / });
+      await userEvent.click(within(now).getByRole('button', { name: /^Pause$/ }));
+      await userEvent.click(await within(now).findByRole('button', { name: /^Resume$/ }));
+      await within(now).findByRole('button', { name: /^Pause$/ });
       expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: null, end: at('15:00') });
       expect(await screen.findByText('Resumed. It now ends at 3pm.')).toBeVisible();
       expect(screen.queryByText('Paused Write the report')).toBeNull();
     });
 
-    it('the ⓘ shows what the ring and its signs mean, and hides it again', async () => {
+    it('needs no key: nothing over the Meter pauses, and screen readers hear it in words', async () => {
       await open(running);
       const now = await screen.findByRole('region', { name: 'Current block' });
-      const info = within(now).getByRole('button', { name: 'What the ring means' });
-      expect(info).toHaveAttribute('aria-expanded', 'false');
-      await userEvent.click(info);
-      expect(info).toHaveAttribute('aria-expanded', 'true');
-      const key = within(now).getByRole('group', { name: 'Key' });
-      expect(within(key).getByText('Time spent, filling toward the end')).toBeVisible();
-      // On desktop it names the key that does the same.
-      expect(within(key).getByText('Tap the ring or press Alt+P to pause the countdown')).toBeVisible();
-      expect(within(key).getByText('Resume, and the end moves later')).toBeVisible();
-      await userEvent.click(info);
-      expect(within(now).queryByRole('group', { name: 'Key' })).toBeNull();
+      expect(within(now).queryByRole('button', { name: 'What the ring means' })).toBeNull();
+      expect(within(within(now).getByRole('meter', { name: 'Time worked' })).queryByRole('button')).toBeNull();
     });
 
     it('is not there before Start', async () => {
       await open(day);
       const now = await screen.findByRole('region', { name: 'Current block' });
       await within(now).findByRole('button', { name: 'Start' });
-      expect(within(now).queryByRole('button', { name: /^Pause, / })).toBeNull();
+      expect(within(now).queryByRole('button', { name: /^Pause$/ })).toBeNull();
     });
 
     it('Mark done now says the time spent, pauses left out', async () => {
       const t = await open(running);
       const now = await screen.findByRole('region', { name: 'Current block' });
-      await userEvent.click(within(now).getByRole('button', { name: /^Pause, / }));
+      await userEvent.click(within(now).getByRole('button', { name: /^Pause$/ }));
       later(t, 9);
       await userEvent.click(within(now).getByRole('button', { name: 'Mark done now' }));
       expect(await screen.findByText("Marked done after 1h. You're free until 4pm.")).toBeVisible();
@@ -506,14 +500,14 @@ describe('the Now card', () => {
         await w.create('time_block', { task_id: 't1', start: at('23:15'), end: at('01:15', '2026-11-03'), tz: ZONE, started_at: at('23:15') }, 'late');
       }, { now: at('23:30') });
       expect(await screen.findByRole('button', { name: /^Write the report, 8pm to 9pm/ })).toBeVisible();
-      await within(await screen.findByRole('region', { name: 'Current block' })).findByRole('button', { name: /^Pause, / });
+      await within(await screen.findByRole('region', { name: 'Current block' })).findByRole('button', { name: /^Pause$/ });
 
       t.clock.set(at('00:30', '2026-11-03'));
       await act(async () => void (await vi.advanceTimersByTimeAsync(30_000)));
       await waitFor(() => expect(screen.queryByRole('button', { name: /^Write the report, 8pm to 9pm/ })).toBeNull());
       const now = await screen.findByRole('region', { name: 'Current block' });
       expect(within(now).getByRole('heading', { name: 'Write the report' })).toBeVisible();
-      expect(within(now).getByRole('button', { name: /^Pause, / })).toBeVisible();
+      expect(within(now).getByRole('button', { name: /^Pause$/ })).toBeVisible();
       expect(within(now).getByRole('button', { name: 'Mark done now' })).toBeVisible();
     });
   });

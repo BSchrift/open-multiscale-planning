@@ -30,6 +30,38 @@ describe('Today on phone', () => {
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.started_at).toBeTruthy());
   });
 
+  it('the now line (ds NowMarker) says what its words say, which sit in the empty lane under it, or in a slot kept beside what covers now', async () => {
+    await open(day, { layout: 'phone', now: at('11:00') });
+    const line = await screen.findByRole('img', { name: 'Now, 11am, free until 3pm' });
+    const words = line.querySelector('.nowwords')!;
+    // Drawn once, inside the line, and out of the accessibility tree, which hears them in its name.
+    expect(words).toHaveAttribute('aria-hidden', 'true');
+    expect(words).toHaveTextContent('Free until 3pm');
+    expect(words).toHaveClass('below');
+    cleanup();
+    await open(
+      async (w) => {
+        await day(w);
+        await w.create('calendar', { connected: true, events: [{ id: 'e1', calendar: 'g1', title: 'Lunch with Ana', start: at('12:30'), end: at('13:30') }, { id: 'e2', calendar: 'g1', title: 'Dentist', start: at('13:30'), end: at('14:00') }] }, 'calendar');
+      },
+      { layout: 'phone', now: at('13:05') },
+    );
+    // Events that touch read as one busy range.
+    const busy = await screen.findByRole('img', { name: 'Now, 1:05pm, busy until 2pm' });
+    expect(busy.querySelector('.nowwords')).toHaveClass('slot');
+    cleanup();
+    // A day with nothing left draws the free time from now as its own row, which says them, so the line doesn't.
+    await open(
+      async (w) => {
+        await w.create('calendar', { connected: true, events: [{ id: 'e1', calendar: 'g1', title: 'Lunch with Ana', start: at('12:30'), end: at('13:30') }] }, 'calendar');
+      },
+      { layout: 'phone', now: at('11:00') },
+    );
+    const free = await screen.findByRole('img', { name: 'Now, 11am, free until 12:30pm' });
+    expect(free.querySelector('.nowwords')).toBeNull();
+    expect(screen.getAllByText('Free until 12:30pm')).toHaveLength(1);
+  });
+
   it('only a tap grows the block Today selects: the next one, tapped, is the card with Start early and Details', async () => {
     await open(day, { layout: 'phone', now: at('08:20') });
     await userEvent.click(await raisedCard());

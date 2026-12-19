@@ -139,7 +139,10 @@ test("on a planned week, what changed since it was planned leads the phone's To 
     await process.click();
     await expect(page.getByText('Call the plumber')).toBeVisible();
   } else {
-    // Two missed blocks ask together by themselves, once Today has read them; put off, the line keeps a way back.
+    // Two missed blocks wait together behind the answer strip's Review; put off, the line keeps a way back.
+    const strip = page.getByRole('region', { name: /^To answer/ });
+    await expect(strip.getByText('Check in on 2 missed blocks')).toBeVisible();
+    await strip.getByRole('button', { name: 'Review' }).click();
     const asking = page.getByRole('dialog', { name: '2 missed blocks' });
     await expect(asking).toBeVisible();
     await page.keyboard.press('Escape');

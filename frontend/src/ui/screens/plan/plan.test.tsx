@@ -310,6 +310,17 @@ describe('Plan page', () => {
       expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Change planning cadence']);
     });
 
+    it('with no stretch now and the next one planned, its projects take the timeline on their own', async () => {
+      await page(layout, {
+        seed: async (w) => (await seed(w), updateSettings(w, { plan_cadence: null, plan_stretch: { last_planned: '2027-01-01', one_offs: [{ start: '2027-01-01', end: '2027-03-31' }] } })),
+      });
+      const projects = await screen.findByRole('region', { name: 'Projects in the next stretch' });
+      expect(within(projects).getByRole('button', { name: /^Bake a sourdough loaf, / })).toBeVisible();
+      expect(projects.querySelectorAll('.sttrack .gdia').length).toBeGreaterThan(0);
+      expect(projects.querySelector('.staxis')).toHaveTextContent('Jan');
+      expect(projects.querySelectorAll('.stnextband')).toHaveLength(0);
+    });
+
     it('with no set cadence, a stretch set by hand ends on its date, and its last week offers the next', async () => {
       const pinned = async (w: Writer) => (await seed(w), updateSettings(w, { plan_cadence: null, plan_stretch: { last_planned: '2026-10-01', one_offs: [{ start: '2026-10-01', end: '2026-12-31' }] } }));
       await page(layout, { seed: pinned });

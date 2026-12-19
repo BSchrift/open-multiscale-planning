@@ -149,7 +149,7 @@ function withNext(data: PlanData, st: Stretch, next: Stretch, ctx: PlanContext):
  * Every project in the stretch's plan on one timeline. A row opens its project: its page on phone, in place on desktop.
  * The axis is the range shown, which for a first plan starts from when it was begun.
  */
-function StretchProjects(props: { data: PlanData; st: Stretch; axis: Stretch; next: Stretch | null; ctx: PlanContext; phone: boolean; wk: WeekOnPlan | null }) {
+function StretchProjects(props: { data: PlanData; st: Stretch; axis: Stretch; next: Stretch | null; label: string; ctx: PlanContext; phone: boolean; wk: WeekOnPlan | null }) {
   const { data, ctx, phone, wk, next } = props;
   // A planned next stretch runs the axis on to its end, as a second band.
   const st = next ? { ...props.axis, end: next.end } : props.axis;
@@ -163,7 +163,7 @@ function StretchProjects(props: { data: PlanData; st: Stretch; axis: Stretch; ne
   // On desktop, aims this week get a column of their own after the timeline.
   const aims = !phone && rows.some((r) => wk?.aims[r.plan.project.id]);
   return (
-    <section className={`card stproj${aims ? ' staims' : ''}`} aria-label="Projects in this stretch">
+    <section className={`card stproj${aims ? ' staims' : ''}`} aria-label={props.label}>
       <div className="sthead">
         <h2>Projects</h2>
         <Axis st={st} week={week} next={next} />
@@ -523,7 +523,19 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
           {wk && <ThisWeek wk={wk} phone={false} />}
         </div>
       )}
-      {cur && <StretchProjects data={data} st={cur} axis={shown ?? cur} next={planned && next.start !== cur.start ? next : null} ctx={ctx} phone={phone} wk={wk} />}
+      {/* With no stretch now, a planned one's projects take the timeline on their own. */}
+      {(cur || planned) && (
+        <StretchProjects
+          data={data}
+          st={cur ?? next}
+          axis={shown ?? cur ?? next}
+          next={cur && planned && next.start !== cur.start ? next : null}
+          label={cur ? 'Projects in this stretch' : 'Projects in the next stretch'}
+          ctx={ctx}
+          phone={phone}
+          wk={wk}
+        />
+      )}
       {cur && <OneOffsAndPractices data={data} st={cur} wk={wk} />}
     </div>
   );

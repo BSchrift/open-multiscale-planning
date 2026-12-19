@@ -3,7 +3,7 @@
 // still to answer.
 
 import { useId } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { BlockAnswer } from '../../../core/answered';
 import { Button } from './Button';
 import type { IconName } from './Icon';
@@ -68,21 +68,27 @@ export function Stepper(props: {
   label?: string;
   labelledBy?: string;
   autoFocus?: boolean;
+  /** Uneven steps, such as an estimate's, in place of `step`'s even ones. */
+  steps?: readonly number[];
+  /** The group, for a step that takes focus on it. */
+  ref?: Ref<HTMLDivElement>;
 }) {
   const { value, step, min, max } = props;
   const of = props.name ? `: ${props.name}` : '';
-  const atMin = value - step < min;
-  const atMax = value + step > max;
+  const down = props.steps ? props.steps.filter((m) => m < value).at(-1) : value - step;
+  const up = props.steps ? props.steps.find((m) => m > value) : value + step;
+  const atMin = down === undefined || down < min;
+  const atMax = up === undefined || up > max;
   return (
-    <div className="numstepper" role="group" aria-label={props.label} aria-labelledby={props.labelledBy}>
-      <Button variant="icon" icon="minus" label={`${props.less}${of}`} aria-disabled={atMin || undefined} autoFocus={props.autoFocus} onClick={() => !atMin && props.onChange(value - step)} />
+    <div ref={props.ref} className="numstepper" role="group" aria-label={props.label} aria-labelledby={props.labelledBy} tabIndex={props.ref ? -1 : undefined}>
+      <Button variant="icon" icon="minus" label={`${props.less}${of}`} aria-disabled={atMin || undefined} autoFocus={props.autoFocus} onClick={() => !atMin && props.onChange(down!)} />
       <span className="stepvalue">
         <span aria-hidden="true">{props.shown(value)}</span>
         <span className="sr" role="status">
           {props.said(value)}
         </span>
       </span>
-      <Button variant="icon" icon="plus" label={`${props.more}${of}`} aria-disabled={atMax || undefined} onClick={() => !atMax && props.onChange(value + step)} />
+      <Button variant="icon" icon="plus" label={`${props.more}${of}`} aria-disabled={atMax || undefined} onClick={() => !atMax && props.onChange(up!)} />
     </div>
   );
 }

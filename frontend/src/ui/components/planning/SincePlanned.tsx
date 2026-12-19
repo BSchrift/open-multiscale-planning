@@ -1,11 +1,11 @@
-// What changed since the week was planned (core/queue.ts sincePlanned): the missed blocks to check in on and what's new
-// in the Inbox. On phone it's the first group of To schedule's sheet, holding the check-in row as it was; on desktop,
-// the last line of Week's summary card. No new row anywhere, and nothing opens by itself.
+// What changed since the week was planned (core/queue.ts sincePlanned): the blocks to answer and what's new in the
+// Inbox. It's the first group of To schedule and of Plan today on both layouts, and the last line of desktop Week's
+// summary card. No new row anywhere, and nothing opens by itself.
 
 import type { ReactNode } from 'react';
 import { localDate } from '../../../core/dates';
 import type { SincePlanned } from '../../../core/queue';
-import { plural } from '../../../core/words';
+import { toAnswer } from '../../../core/words';
 import { useNav } from '../../app/nav';
 import { useApp } from '../../app/store';
 import { dayName } from '../blocks/describe';
@@ -36,14 +36,17 @@ export function SinceGroup(props: { since: SincePlanned | null; missed: { title:
   const checkIn = missed && (
     <div className="attn tdrow">
       <span>{missed.title}</span>
+      {/* Quiet, as Process is: it opens the blocks to answer first (foundation 5). */}
       <Button
+        variant="quiet"
         type="button"
+        aria-label={`Answer: ${missed.title}`}
         onClick={() => {
           onLeave();
           missed.review();
         }}
       >
-        Review
+        Answer
       </Button>
     </div>
   );
@@ -56,6 +59,7 @@ export function SinceGroup(props: { since: SincePlanned | null; missed: { title:
         <div className="attn tdrow">
           <span>{newWords(inbox)}</span>
           <Button
+            variant="quiet"
             type="button"
             aria-label={`Process ${inbox} new`}
             onClick={() => {
@@ -81,24 +85,24 @@ function Group(props: { since: SincePlanned; children: ReactNode }) {
   );
 }
 
-/** The foot of desktop Week's summary card: "Since you planned, Mon Nov 2: 2 missed blocks, 3 new in the Inbox". */
+/** The foot of desktop Week's summary card: "Since you planned, Mon Nov 2: 2 blocks to answer, 3 new in the Inbox". */
 export function SinceLine(props: { since: SincePlanned; onCheckIn(): void }) {
   const { since } = props;
   const title = useSinceTitle(since);
   const process = useProcess(since);
   const inbox = since.inbox.length;
-  const counts = [since.missed ? plural(since.missed, 'missed block') : '', inbox ? newWords(inbox) : ''].filter(Boolean);
+  const counts = [since.missed ? toAnswer(since.missed) : '', inbox ? newWords(inbox) : ''].filter(Boolean);
   if (!counts.length) return null;
   return (
     <div className="row">
       <span className="small">{`${title}: ${counts.join(', ')}`}</span>
       {since.missed > 0 && (
-        <Button size="compact" type="button" aria-label={`Check in on ${plural(since.missed, 'missed block')}`} onClick={props.onCheckIn}>
-          Check in
+        <Button variant="quiet" size="compact" type="button" aria-label={`Answer: ${toAnswer(since.missed)}`} onClick={props.onCheckIn}>
+          Answer
         </Button>
       )}
       {inbox > 0 && (
-        <Button size="compact" type="button" aria-label={`Process ${inbox} new`} onClick={process}>
+        <Button variant="quiet" size="compact" type="button" aria-label={`Process ${inbox} new`} onClick={process}>
           Process
         </Button>
       )}

@@ -218,7 +218,7 @@ test('plans the week offline, through each step: Inbox, Pick, Schedule and Revie
   const week = pane(page, phone ? 'Today' : 'Week');
   if (phone) {
     await expect(week.getByRole('region', { name: /^This week, / })).toBeVisible();
-    await expect(week.getByRole('button', { name: /\d+ to schedule/ })).toHaveCount(0);
+    await expect(week.getByRole('button', { name: /\d+ (today|this week)/ })).toHaveCount(0);
   } else await expect(week.getByText('Everything this week is on the calendar.')).toBeVisible();
   // Its suggested time was Tuesday's first free one.
   if (phone) await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
@@ -316,17 +316,16 @@ test('answers time blocks on Today offline: how the last one went, then Start an
   const prompt = phone ? await askOnBlock(page, /^Write the report, 12pm to 1pm/) : page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Write the report')).toBeVisible();
   await prompt.getByRole('button', { name: 'Partly' }).click();
-  const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' });
-  // It starts at the estimate's time left once the task has loaded; before that, the arrow keys have nothing to move.
-  await expect(left).toHaveAttribute('aria-valuetext', '2h');
-  await left.focus();
+  const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('group', { name: 'How much is left?' });
+  // It starts at the estimate's time left once the task has loaded.
+  await expect(left.getByRole('status')).toHaveText('2 hours left');
   // Five minutes a step, each checked before the next.
-  for (const text of ['1h 55m', '1h 50m', '1h 45m', '1h 40m', '1h 35m', '1h 30m']) {
-    await page.keyboard.press('ArrowLeft');
-    await expect(left).toHaveAttribute('aria-valuetext', text);
+  for (const text of ['1 hour 55 minutes', '1 hour 50 minutes', '1 hour 45 minutes', '1 hour 40 minutes', '1 hour 35 minutes', '1 hour 30 minutes']) {
+    await left.getByRole('button', { name: '5 minutes less' }).click();
+    await expect(left.getByRole('status')).toHaveText(`${text} left`);
   }
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Added to To schedule.')).toBeVisible();
+  await expect(page.getByText('Answered Write the report: partly, 1 hour 30 minutes left in To schedule.')).toBeVisible();
   expect(await readRecord(page, 'block_outcome', 'outcome:b1')).toMatchObject({ result: 'partly', remaining_min: 90 });
 
   // The one under way: Start, then Mark done now, and Undo puts it back. On phone, the answer handed the selection back

@@ -1,5 +1,5 @@
-// Choose a time: when to plan a week, as a sheet on phone and a centred dialog on desktop. Now (when a block fits from
-// this minute), then the times offered, each one button that says what it does. Choose another time takes the block to
+// Schedule…: when to plan a week, as a sheet on phone and a centred dialog on desktop. Now (when a block fits from
+// this minute), then the times offered, each one button that says what it does. Choose a time takes the block to
 // Week, to place by hand beside what's busy; Change length sets this block's length only.
 
 import { useId, useState } from 'react';
@@ -27,7 +27,7 @@ export function PlanningTimes(props: {
   name: string;
   /** Both plans in one block: the week the stretch's block covers, their combined length, and parting them. */
   both?: { week: LocalDate; minutes: number; onSeparate(): void };
-  /** The week of the planning flow this opened in, which Week comes back to after Choose another time. */
+  /** The week of the planning flow this opened in, which Week comes back to after Choose a time. */
   flow?: LocalDate;
   onClose(): void;
 }) {
@@ -104,10 +104,10 @@ export function PlanningTimes(props: {
             <span className="small">Schedule</span>
           </button>
         ))}
-        {!now && times.length === 0 && <p className="small">No free time fits. Choose another time.</p>}
+        {!now && times.length === 0 && <p className="small">No free time fits. Choose a time.</p>}
       </div>
       <Button type="button" onClick={another}>
-        Choose another time
+        Choose a time
       </Button>
       {changing ? (
         <Length minutes={minutes} onChange={setLength} />

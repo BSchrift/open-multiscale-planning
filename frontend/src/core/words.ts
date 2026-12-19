@@ -2,3 +2,14 @@
 
 /** '1 task', '3 tasks'. `many` is for plurals that aren't `one` plus an s. */
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** Blocks that ended with no answer yet, in the glossary's words: '1 block to answer', '2 blocks to answer'. */
+export const toAnswer = (n: number) => `${plural(n, 'block')} to answer`;
+
+/** '30 minutes', '1 hour 15 minutes': what a screen reader says for '1h 15m', and what a toast shows (foundation 13). */
+export function spokenMinutes(minutes: number): string {
+  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h ? unit(h, 'hour') : '', m || !h ? unit(m, 'minute') : ''].filter(Boolean).join(' ');
+}

@@ -534,36 +534,14 @@
   margin-top: var(--space-2);
 }
 
-[data-layout] .stlabel,
-[data-layout] .sttitle {
+/* A card's column head beside the timeline, Aim this week. */
+[data-layout] .stweekhead {
   color: var(--ink-3);
   font-size: var(--fs-meta);
   font-weight: var(--fw-strong);
 }
 
 [data-layout] .stcard .small {
-  color: var(--ink-2);
-}
-
-[data-layout] .stcard .small .latetext {
-  color: var(--danger);
-}
-
-[data-layout] .stnone {
-  align-items: center;
-  gap: var(--space-2);
-}
-
-[data-layout] .stinfo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--tap);
-  height: var(--tap);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
   color: var(--ink-2);
 }
 
@@ -710,7 +688,7 @@
   color: var(--ink-3);
 }
 
-[data-layout] .stlist .sttitle + .stitem {
+[data-layout] .stlist h2 + .stitem {
   border-top: 0;
 }
 
@@ -718,26 +696,29 @@
   color: var(--ink);
 }
 
+/* A one off's row: the dotted kind edge on its leading side, as on Today and Week. */
+[data-layout] .stitem.k-oneoff {
+  padding-left: var(--space-3);
+  border-left: var(--edge) dotted var(--oneoff);
+}
+
+/* On phone This week is one button, so its title is drawn at Heading in place of a heading inside it. */
+[data-layout] .stweekname {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-layout] .stweektitle {
+  font-size: var(--fs-heading);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-heading);
+}
+
 [data-layout] .stitemtext {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
   min-width: 0;
-}
-
-[data-layout] .stdot {
-  flex: none;
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: var(--radius-circle);
-}
-
-[data-layout] .stdot.oo {
-  background: var(--oneoff);
-}
-
-[data-layout] .stdot.pr {
-  background: var(--practice);
 }
 
 [data-layout] .stpair {
@@ -783,14 +764,6 @@
 [data-layout] .stweekcard {
   gap: var(--space-2);
   padding: var(--space-4);
-}
-
-[data-layout] .stweektop {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
 }
 
 [data-layout] .stgo {

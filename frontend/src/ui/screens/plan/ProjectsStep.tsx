@@ -960,7 +960,6 @@ export function ProjectsStep(props: {
     <div className="stack planstep">
       <div ref={headRef} className="stack8">
         <StepHead head={props.head}>What will you reach by {formatDate(st.end)}?</StepHead>
-        <p className={phone ? 'small quiet' : 'quiet'}>Add milestones to this plan. Date one only if the date matters.</p>
         {noTasks > 0 && <p className="small quiet">{noTasksLine(noTasks)}</p>}
       </div>
       {calls.length > 0 && (

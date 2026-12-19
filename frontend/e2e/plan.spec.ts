@@ -157,7 +157,7 @@ test('never planned, plans this stretch from today, its end changed, then the ne
   page.on('pageerror', (error) => errors.push(error.message));
   await openPlan(page, records);
 
-  await expect(page.getByRole('region', { name: 'This stretch', exact: true }).getByRole('heading', { name: 'Nov 2 to Dec 31' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'This stretch', exact: true })).toContainText('Nov 2 to Dec 31');
   await page.getByRole('button', { name: 'Plan your first stretch' }).click();
   await expect(page.getByRole('heading', { name: /Are these still your goals\?$/ })).toBeVisible();
   await expect(page.getByText('Your first stretch: Nov 2 to Dec 31')).toBeVisible();
@@ -176,7 +176,7 @@ test('never planned, plans this stretch from today, its end changed, then the ne
   await finish(page, phone).click();
   await expect(page.getByText('Your plan for Nov 2 to Jan 31 is set.')).toBeVisible();
   const stretch = page.getByRole('region', { name: 'This stretch', exact: true });
-  await expect(stretch.getByRole('heading', { name: 'Nov 2 to Jan 31' })).toBeVisible();
+  await expect(stretch).toContainText('Nov 2 to Jan 31');
   await expect(stretch).toContainText('Next planning Sun Jan 24');
   await expect(page.getByRole('region', { name: 'Projects in this stretch' })).toContainText('First loaf');
   expect(errors).toEqual([]);
@@ -196,7 +196,7 @@ test('types a date for a milestone, changes cadence in place, and resumes planni
   if (phone) await expectTapTarget(editor.getByRole('combobox', { name: 'In' }));
   await expect(editor).toContainText('Next stretch: Jan 1 to Feb 11');
   await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('region', { name: 'This stretch', exact: true })).toContainText('This stretch · Every 6 weeks');
+  await expect(page.getByRole('region', { name: 'This stretch', exact: true })).toContainText(' · Every 6 weeks');
   await expect(page.getByText('Your new cadence starts Jan 1.')).toBeVisible();
 
   await planEarly(page);

@@ -93,8 +93,9 @@ test('two devices sign in, sync, merge edits made offline, and sync deletes', as
   await inbox.getByRole('button', { name: 'Select', exact: true }).click();
   await inbox.getByRole('checkbox', { name: stamps }).check();
   await inbox.getByRole('checkbox', { name: bank }).check();
-  await inbox.getByRole('button', { name: 'Make one offs' }).click();
-  await expect(a.page.getByText('Made 2 one offs.')).toBeVisible();
+  await inbox.getByRole('button', { name: 'Add to…' }).click();
+  await a.page.getByRole('dialog', { name: 'Add to' }).getByRole('button', { name: 'One offs' }).click();
+  await expect(a.page.getByText('Added 2 items to One offs.')).toBeVisible();
   for (const d of [a, b]) await syncNow(d.page);
   await go(b.page, 'One offs');
   for (const title of [stamps, bank]) await expect(pane(b.page, 'One offs').getByRole('checkbox', { name: `${title} done` })).toBeVisible();

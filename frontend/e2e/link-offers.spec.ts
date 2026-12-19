@@ -70,7 +70,7 @@ test('Process dismisses an address, and the popup then never offers it', async (
   await expect(card(page).getByRole('button', { name: 'Add this link: cdc.gov' })).toBeVisible();
   await card(page).getByRole('button', { name: 'Skip' }).click();
   await expect(card(page).getByRole('heading', { name: 'Buy stamps', level: 1 })).toBeVisible();
-  await card(page).getByRole('button', { name: 'Exit' }).click();
+  await card(page).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(card(page)).toHaveCount(0);
 
   await row(page).click();

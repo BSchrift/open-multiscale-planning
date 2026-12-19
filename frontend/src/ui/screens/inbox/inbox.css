@@ -1,20 +1,5 @@
 /* Inbox: what the shared styles and its list don't cover. */
 
-[data-layout='desktop'] .inboxintro {
-  margin-bottom: var(--space-2);
-}
-
-/* Room for the docked Process button, so it never covers the last row: the button's height as drawn (--tray, from the
-   page), which grows with the text, or its least height (52px) until the page has measured it, and 20px under the row. */
-[data-layout='phone'] .inboxdocked {
-  padding-bottom: calc(var(--tray, calc(var(--space-12) + var(--space-1))) + var(--space-4) + var(--space-1));
-}
-
-/* While selecting, the list's own actions are the ones to use, so Process steps aside. */
-[data-layout='phone'] .inboxdocked:has(.inboxsel) > .tray {
-  display: none;
-}
-
 /* Empty, the page fills what's visible, and the clear check sits centred in the room under the title or the intro line:
    on phone down to just above the Capture button, and on desktop to the window's foot, through the room the pane keeps
    at its bottom (shell.css). Words too big for it scroll. */
@@ -30,10 +15,27 @@
   margin-bottom: calc(-1 * (var(--space-16) + var(--space-8)));
 }
 
-/* Desktop: the tag filter's slot after the title, on its line. */
-[data-layout='desktop'] .inboxtitle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  min-width: 0;
+/* Desktop: Process at its label's width and a standard button's size, under the title's row. */
+[data-layout='desktop'] .inboxpage .pxstart {
+  align-self: flex-start;
+  width: auto;
+  min-height: var(--tap);
+  font-size: var(--fs-label);
+}
+
+
+
+/* The head's Capture is the page's own, so the floating + steps aside on the Inbox. */
+[data-layout='phone']:has(.pane[aria-hidden='false'] .inboxpage .pagehead, .pane[aria-hidden='false'] .inboxempty .pagehead) .fab {
+  display: none;
+}
+
+/* Process pinned to the list's foot on phone, full width. */
+[data-layout='phone'] .inboxgo > .pxstart {
+  width: 100%;
+}
+
+/* While selecting, the list's own actions are the ones to use, so Process steps aside. */
+[data-layout='phone'] .inboxpage:has(.inboxselbar) > .inboxgo {
+  display: none;
 }

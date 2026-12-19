@@ -56,7 +56,7 @@ export function TagFilter(props: {
   /** Manage tags, at the picker's foot: Settings › Tags unless given. */
   onManage?(): void;
 }) {
-  const { filter, known, phone } = props;
+  const { filter, known } = props;
   const nav = useOptionalNav();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -118,26 +118,9 @@ export function TagFilter(props: {
     setQ('');
   };
 
-  // The button's pills: two joined on desktop, then "or 2 more"; on phone the first, then "or 1 more", so the slot
-  // keeps one line.
-  const pill = (tag: string) => <TagPill key={tag} tag={tag} colour={props.colourOf(tag)} />;
-  let held = null;
-  if (filter) {
-    const two = !phone && filter.tags.length === 2;
-    held = (
-      <>
-        {pill(filter.tags[0]!)}
-        {two ? (
-          <>
-            <span className="tagjoin">{joiner(filter)}</span>
-            {pill(filter.tags[1]!)}
-          </>
-        ) : (
-          filter.tags.length > 1 && <span className="tagjoin">{`${joiner(filter)} ${filter.tags.length - 1} more`}</span>
-        )}
-      </>
-    );
-  }
+  // The chosen tags, each a removable pill whose close takes it off the filter, wrapping whole in a row under the plain
+  // Tags button, with the count at the row's end. Nothing chosen is ever cut.
+  const chosen = filter?.tags.map((tag) => <TagPill key={tag} tag={tag} colour={props.colourOf(tag)} whole onRemove={() => toggle(tag)} removable="tab" />);
 
   return (
     <div className="tagslot">
@@ -146,7 +129,6 @@ export function TagFilter(props: {
           ref={button}
           variant="quiet"
           size="compact"
-          pills={!!filter}
           className="tagfilterbtn"
           type="button"
           iconEnd="chevron-down"
@@ -157,7 +139,7 @@ export function TagFilter(props: {
           title="Show only a tag (⌥T)"
           onClick={() => (open ? close() : setOpen(true))}
         >
-          {held ?? 'Tags'}
+          Tags
         </Button>
         {open && (
           <Picker
@@ -182,15 +164,18 @@ export function TagFilter(props: {
           />
         )}
       </div>
-      {filter && (
-        <Button variant="quiet" size="compact" icon="close" type="button" onClick={showAll}>
-          Show all
-        </Button>
-      )}
       {(filter || props.notice) && (
-        <span className="tagcount" aria-hidden="true">
-          {props.notice ?? count}
-        </span>
+        <div className="tagchosen">
+          {chosen}
+          {filter && (
+            <Button variant="quiet" size="compact" type="button" onClick={showAll}>
+              Show all
+            </Button>
+          )}
+          <span className="tagcount" aria-hidden="true">
+            {props.notice ?? count}
+          </span>
+        </div>
       )}
       <span id={props.statusId} className="sr" aria-live="polite">
         {status}

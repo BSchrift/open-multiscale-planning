@@ -397,11 +397,13 @@ describe('TagFilter', () => {
     expect(onChange).toHaveBeenLastCalledWith({ tags: ['town'], match: 'any' });
   });
 
-  it('with a tag on, holds its pill, then Show all and the count, and says so in the status the title points at', async () => {
+  it('with a tag on, shows it as a removable pill under a plain Tags button, then Show all and the count, and says so in the status the title points at', async () => {
     render(<Slot initial={{ tags: ['errands'], match: 'any' }} />);
     expect(button().getAttribute('aria-label')).toBe('Tags, showing only #errands');
-    expect(button().className).toBe('btn plain sm pills tagfilterbtn');
-    expect([...button().querySelectorAll('.tagpill')].map((p) => p.textContent)).toEqual(['#errands']);
+    expect(button().className).toBe('btn plain sm tagfilterbtn');
+    expect(button().textContent).toBe('Tags');
+    const chosen = document.querySelector('.tagchosen')!;
+    expect([...chosen.querySelectorAll('.tagpill.removable.whole')].map((p) => p.textContent)).toEqual(['#errands']);
     expect(screen.getByText('3 of 7')).toBeTruthy();
     expect(status()).toBe('Showing only tag errands, 3 of 7');
     expect(document.getElementById('slot-status')!.getAttribute('aria-live')).toBe('polite');
@@ -424,7 +426,7 @@ describe('TagFilter', () => {
     expect(screen.queryByRole('group', { name: 'Match' })).toBeNull();
     await userEvent.click(screen.getByRole('option', { name: '#work, 1 here' }));
     expect(button().getAttribute('aria-label')).toBe('Tags, showing #errands or #work');
-    expect(button().textContent).toBe('#errandsor#work');
+    expect([...document.querySelectorAll('.tagchosen .tagpill')].map((p) => p.textContent)).toEqual(['#errands', '#work']);
     expect(status()).toBe('Showing tags errands or work, 3 of 7');
     const match = screen.getByRole('group', { name: 'Match' });
     expect(within(match).getByRole('button', { name: 'Any' }).getAttribute('aria-pressed')).toBe('true');
@@ -433,12 +435,17 @@ describe('TagFilter', () => {
     expect(status()).toBe('Showing tags errands and work, 3 of 7');
     await userEvent.click(screen.getByRole('option', { name: '#town, 2 here' }));
     expect(button().getAttribute('aria-label')).toBe('Tags, showing #errands and #work and #town');
-    expect(button().textContent).toBe('#errandsand 2 more');
+    expect([...document.querySelectorAll('.tagchosen .tagpill')].map((p) => p.textContent)).toEqual(['#errands', '#work', '#town']);
   });
 
-  it('keeps one line on phone: from two tags, the first and how many more', () => {
-    render(<Slot initial={{ tags: ['errands', 'work'], match: 'any' }} phone />);
-    expect(button().textContent).toBe('#errandsor 1 more');
+  it('shows every chosen tag whole on phone too, and a pill\'s close takes just that tag off, from the keyboard as well', async () => {
+    const onChange = vi.fn();
+    render(<Slot initial={{ tags: ['errands', 'work'], match: 'any' }} phone onChange={onChange} />);
+    expect([...document.querySelectorAll('.tagchosen .tagpill')].map((p) => p.textContent)).toEqual(['#errands', '#work']);
+    const remove = screen.getByRole('button', { name: 'Remove tag work' });
+    expect(remove).not.toHaveAttribute('tabindex', '-1');
+    await userEvent.click(remove);
+    expect(onChange).toHaveBeenLastCalledWith({ tags: ['errands'], match: 'any' });
   });
 
   it('returns focus to the button when the picker closes, and Show all in it clears every tick and closes', async () => {

@@ -1,7 +1,8 @@
 // A page's head (docs/design.md): its title, one Meta line or the date slot TimeNav fills, and one ordered list of the
 // page's actions. Desktop shows the first two as compact secondary buttons at the end of the title row and the rest
 // under More; phone puts every one under its header menu, in the same order. On phone Capture comes first in the
-// action slot, as a secondary button with the plus icon, since nothing floats over the page.
+// action slot, as a secondary button with the plus icon, since nothing floats over the page. `slot` holds the page's own
+// controls, such as the Inbox's Tags and Select: on the title row on desktop, on the row under it on phone.
 
 import { useState } from 'react';
 import type { ReactNode, Ref } from 'react';
@@ -68,6 +69,10 @@ export function PageHead(props: {
   title: ReactNode;
   /** The title's element, for focus to land on (tabIndex -1). */
   titleRef?: Ref<HTMLHeadingElement>;
+  /** What else describes the title, such as the tag filter's status. */
+  titleDescribedBy?: string;
+  /** The page's own controls: on the title row on desktop, on the row under it on phone. */
+  slot?: ReactNode;
   /** One line under the title: a date or a range, never a description. */
   meta?: ReactNode;
   /** TimeNav, on pages that step through time. */
@@ -85,10 +90,11 @@ export function PageHead(props: {
   return (
     <header className={`pagehead${props.className ? ` ${props.className}` : ''}`}>
       <div className="pageheadrow">
-        <h1 ref={props.titleRef} tabIndex={-1}>
+        <h1 ref={props.titleRef} tabIndex={-1} aria-describedby={props.titleDescribedBy}>
           {props.title}
         </h1>
         {props.date && !phone && <div className="pageheaddate">{props.date}</div>}
+        {props.slot && !phone && <div className="pageheadslot">{props.slot}</div>}
         <div className="pageheadacts">
           {phone && props.onCapture && (
             <Button icon="plus" onClick={props.onCapture}>
@@ -104,6 +110,7 @@ export function PageHead(props: {
         </div>
       </div>
       {props.date && phone && <div className="pageheaddate">{props.date}</div>}
+      {props.slot && phone && <div className="pageheadslot">{props.slot}</div>}
       {props.meta && <p className="pageheadmeta">{props.meta}</p>}
     </header>
   );

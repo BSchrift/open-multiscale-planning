@@ -295,10 +295,16 @@ describe('Plan page', () => {
       expect(within(card).getByRole('button', { name: 'Plan your first stretch' })).toBeVisible();
     });
 
-    it('with the next stretch planned, lists it at the foot and has nothing to plan', async () => {
+    it('with the next stretch planned, draws it as a second band on the projects timeline and has nothing to plan', async () => {
       await page(layout, { seed: async (w) => (await seed(w), updateSettings(w, { plan_stretch: { last_planned: '2027-01-01' } })) });
-      const next = await screen.findByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' });
-      expect(within(next).getByText('First loaf')).toBeVisible();
+      const projects = await screen.findByRole('region', { name: 'Projects in this stretch' });
+      // No list of its own: the axis runs on to Mar 31, the next stretch a band named on it.
+      expect(screen.queryByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' })).toBeNull();
+      expect(projects.querySelector('.staxis')).toHaveTextContent('Next stretch');
+      expect(projects.querySelector('.staxis')).toHaveTextContent('Mar');
+      expect(projects.querySelectorAll('.sttrack .stnextband').length).toBeGreaterThan(0);
+      // The row's name says what the band draws.
+      expect(within(projects).getByRole('button', { name: /^Bake a sourdough loaf, .* Next stretch: First loaf\.$/ })).toBeVisible();
       expect(within(stretchCard()).queryByRole('button')).toBeNull();
       await userEvent.click(more());
       expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Change planning cadence']);

@@ -976,3 +976,13 @@
   flex-direction: column;
   align-items: flex-start;
 }
+
+/* A planned next stretch: a second band on the projects timeline, from its first day to the axis's end. */
+[data-layout] .sttrack .stnextband {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  border-left: var(--border-emphasis) dashed var(--line);
+  background: var(--wash);
+  opacity: 0.6;
+}

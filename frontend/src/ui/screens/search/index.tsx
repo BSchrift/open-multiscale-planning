@@ -277,7 +277,7 @@ export default function SearchScreen(props: ScreenProps) {
               {choices.length > 0 && (
                 <button className="capact ready" type="button" onClick={() => choose(choices[lit])}>
                   <kbd className="keycap" aria-hidden="true">
-                    ↵
+                    <Icon name="return" size="text" />
                   </kbd>
                   Open
                 </button>

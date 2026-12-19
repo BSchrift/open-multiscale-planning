@@ -664,9 +664,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // The row's own lines, the hold's look in the row's place: when, what it overlaps with Next free time (on phone a row
   // of its own, a full tap target), and why the fields moved. Not live: the status line says them.
   const nextFree = next !== null && (
-    <button className="link" type="button" onClick={toNextFree}>
+    <Button variant="link" type="button" onClick={toNextFree}>
       {`Next free time, ${formatTimeOfDay(next)}`}
-    </button>
+    </Button>
   );
   const rowLines = sched && (
     <>
@@ -740,9 +740,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       <Icon name={found?.between ? 'clock' : 'calendar'} size={16} />
       <span>
         <span>{`${offered}?`}</span>{' '}
-        <button className="link" type="button" aria-label={`${offerAction}: ${offered}`} onClick={takeOffer} {...keepFocus}>
+        <Button variant="link" type="button" aria-label={`${offerAction}: ${offered}`} onClick={takeOffer} {...keepFocus}>
           {offerAction}
-        </button>
+        </Button>
       </span>
       <button
         className="offerx"
@@ -800,9 +800,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
                   <span>
                     Link <span aria-hidden="true">·</span> {l.found.site}
                   </span>{' '}
-                  <button className="link" type="button" aria-label={`Remove link: ${l.found.site}`} onClick={() => removeLink(l)}>
+                  <Button variant="link" type="button" aria-label={`Remove link: ${l.found.site}`} onClick={() => removeLink(l)}>
                     Remove
-                  </button>
+                  </Button>
                 </span>
               </p>,
             ]
@@ -1014,7 +1014,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
                   </button>
                   <button className={`capact${text.trim() ? ' ready' : ''}`} type="submit" onPointerDown={saveTapped} {...(described ? { 'aria-describedby': described } : {})}>
                     <kbd className="keycap" aria-hidden="true">
-                      ↵
+                      <Icon name="return" size="text" />
                     </kbd>
                     Save
                   </button>

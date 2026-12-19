@@ -66,9 +66,9 @@ export function UpdateDate(props: ListProps & { plan: ProjectPlan; milestone: Mi
 /** Answer, on phone: one line until it's opened, then the three choices in place. */
 export function Answer(props: { name: string; open: boolean; onToggle(): void }) {
   return (
-    <button className="link answer" type="button" aria-expanded={props.open} aria-label={`Answer: ${props.name}`} onClick={props.onToggle}>
+    <Button variant="link" className="answer" type="button" aria-expanded={props.open} aria-label={`Answer: ${props.name}`} onClick={props.onToggle}>
       Answer
-    </button>
+    </Button>
   );
 }
 

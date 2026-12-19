@@ -215,15 +215,11 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
             How many times
           </div>
           <div className="stepper" role="group" aria-labelledby={`${id}-count`}>
-            <Button type="button" className="step" aria-label="One fewer time a week" aria-disabled={s.count <= 1} onClick={() => step(-1)}>
-              −
-            </Button>
+            <Button type="button" className="step" aria-label="One fewer time a week" aria-disabled={s.count <= 1} onClick={() => step(-1)} icon="minus" />
             <span className="stepval">
               <b>{s.count}</b> {s.count === 1 ? 'time' : 'times'} a week
             </span>
-            <Button type="button" className="step" aria-label="One more time a week" aria-disabled={s.count >= 7} onClick={() => step(1)}>
-              +
-            </Button>
+            <Button type="button" className="step" aria-label="One more time a week" aria-disabled={s.count >= 7} onClick={() => step(1)} icon="plus" />
           </div>
           {chips('Preferred days')}
           <div className="small quiet">

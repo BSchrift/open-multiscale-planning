@@ -60,7 +60,7 @@
   color: inherit;
   font: inherit;
   text-align: left;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   cursor: pointer;
 }
 

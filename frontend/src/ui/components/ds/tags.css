@@ -84,7 +84,7 @@
 
 .tagpill.whole {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; min-width: 0;
 }
 
 /* A removable pill keeps the narrow end beside its remove button, whose icon is at the text's size. */

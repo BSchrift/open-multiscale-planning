@@ -297,7 +297,7 @@
 /* A title wraps rather than being cut short, so it can be read whole at the larger text sizes. */
 [data-layout='phone'] .capform .pktitle {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; min-width: 0;
 }
 
 /* Beside the draft, with no scrim, so the time chosen stays in view. */

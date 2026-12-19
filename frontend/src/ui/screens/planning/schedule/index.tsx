@@ -475,7 +475,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     const sub = isSkipped ? 'Skipped' : last ? `${formatWeekday(last.date)} ${formatTimeOfDay(last.start)}${r.blocks.length > 1 ? `, and ${r.blocks.length - 1} more` : ''}` : '';
     // A day whose set time is taken says so, under the warning, even while it's the one being placed.
     if (r.why && !isSkipped) return { on, sub: `${dayName(r.why.date)} · ${whySaid(r.why.why, false)}`, mark: <Icon name="warning" size={16} /> };
-    return { on, sub: on ? '' : sub, mark: on ? '▸' : r.toPlace <= 0 ? '✓' : isSkipped ? '–' : r.practice ? '↻' : String(i + 1) };
+    return { on, sub: on ? '' : sub, mark: on ? <Icon name="chevron-right" size={16} /> : r.toPlace <= 0 ? <Icon name="done" size={16} /> : isSkipped ? <Icon name="minus" size={16} /> : r.practice ? null : String(i + 1) };
   };
   // Practices are up first, then tasks, each a list of its own. Tasks are numbered in the order they come up.
   const groups = [
@@ -521,15 +521,15 @@ export function ScheduleStep(props: ScheduleStepProps) {
         <h3 id={`${groupId}set`} className={phone ? undefined : 'schedgh'}>
           At their set times · {s.atSetTimes}
         </h3>
-        <button
-          className="link small"
+        <Button
+          variant="link" className="small"
           type="button"
           aria-expanded={setOpen}
           aria-label={`${setOpen ? 'Hide' : 'Show'} sessions at their set times`}
           onClick={() => setSetOpen(!setOpen)}
         >
           {setOpen ? 'Hide' : 'Show'}
-        </button>
+        </Button>
       </div>
       <ul className={phone ? 'schsheet' : 'schedlist'} aria-labelledby={`${groupId}set`}>
         {s.setTimes.map((g) => (
@@ -548,14 +548,14 @@ export function ScheduleStep(props: ScheduleStepProps) {
                         {dayName(x.date)}, {formatTimeOfDay(x.start)}
                       </span>
                       {!x.past && (
-                        <button
-                          className="link small"
+                        <Button
+                          variant="link" className="small"
                           type="button"
                           aria-label={`Remove from calendar: ${g.title}, ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}`}
                           onClick={() => void takeOff(x)}
                         >
                           Remove from calendar
-                        </button>
+                        </Button>
                       )}
                     </li>
                   ))}
@@ -715,9 +715,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
             </div>
             {s.practices.length > 0 && (
               <div className="stack8">
-                <button className="link small schlinkbtn" type="button" aria-expanded={practicesOpen} onClick={() => setPracticesOpen(!practicesOpen)}>
+                <Button variant="link" className="small schlinkbtn" type="button" aria-expanded={practicesOpen} onClick={() => setPracticesOpen(!practicesOpen)}>
                   Skip a practice this week
-                </button>
+                </Button>
                 {practicesOpen && (
                   <div className="card stack8">
                     {s.practices.map((p) => (
@@ -726,9 +726,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
                           <span>{p.title}</span>
                           <span className="quiet">{p.meta}</span>
                         </div>
-                        <button className="link small" type="button" aria-label={`${p.skipped ? 'Include this week' : 'Skip this week'}, ${p.title}`} onClick={() => togglePractice(p.id, !p.skipped)}>
+                        <Button variant="link" className="small" type="button" aria-label={`${p.skipped ? 'Include this week' : 'Skip this week'}, ${p.title}`} onClick={() => togglePractice(p.id, !p.skipped)}>
                           {p.skipped ? 'Include this week' : 'Skip this week'}
-                        </button>
+                        </Button>
                       </div>
                     ))}
                   </div>

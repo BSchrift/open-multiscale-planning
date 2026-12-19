@@ -162,9 +162,9 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
             <>
               {' · '}
               <strong>{need.n} need you</strong>{' '}
-              <button className="link small" type="button" aria-haspopup="dialog" aria-label={`Show the ${need.n} that need you`} onClick={() => setNeeds(true)}>
+              <Button variant="link" className="small" type="button" aria-haspopup="dialog" aria-label={`Show the ${need.n} that need you`} onClick={() => setNeeds(true)}>
                 Show
-              </button>
+              </Button>
             </>
           )}
         </p>

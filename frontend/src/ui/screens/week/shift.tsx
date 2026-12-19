@@ -121,8 +121,8 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
                   </div>
                   <div className="shiftstuck">
                     <WeekPills value={choice === 'drop' ? null : choice} onChange={(next) => setStuck((was) => ({ ...was, [s.block.id]: next }))} />
-                    <button
-                      className="link"
+                    <Button
+                      variant="link"
                       type="button"
                       aria-pressed={choice === 'drop'}
                       aria-label={`Drop: ${title}`}
@@ -130,7 +130,7 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
                     >
                       {choice === 'drop' && <Icon name="done" size={16} />}
                       Drop
-                    </button>
+                    </Button>
                   </div>
                 </li>
               );

@@ -45,14 +45,14 @@ export function AimsPopover(props: PickProps & { phone: boolean; onClose(): void
               />
               {a.canSkip && (
                 <div>
-                  <button
-                    className="link small"
+                  <Button
+                    variant="link" className="small"
                     type="button"
                     aria-label={`${skipLabel}, ${a.name}`}
                     onClick={() => setSkipped((now) => (off ? now.filter((b) => b !== a.bucket) : [...now, a.bucket]))}
                   >
                     {skipLabel}
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -61,9 +61,9 @@ export function AimsPopover(props: PickProps & { phone: boolean; onClose(): void
       </div>
       {!usual && (
         <div>
-          <button className="link small" type="button" onClick={() => setDraft(Object.fromEntries(aims.map((a) => [a.bucket, a.usual])))}>
+          <Button variant="link" className="small" type="button" onClick={() => setDraft(Object.fromEntries(aims.map((a) => [a.bucket, a.usual])))}>
             Back to my usual aims
-          </button>
+          </Button>
         </div>
       )}
       {said && (

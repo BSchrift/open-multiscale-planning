@@ -179,18 +179,18 @@ export function InboxList(props: {
         <div className="inboxbar">
           {selecting && (
             <>
-              <button className="link" type="button" onClick={() => setTicked(new Set(rows.map((i) => i.id)))}>
+              <Button variant="link" type="button" onClick={() => setTicked(new Set(rows.map((i) => i.id)))}>
                 {filter ? `Select all shown (${rows.length})` : 'Select all'}
-              </button>
+              </Button>
               <span className="inboxcount" role="status">
                 {selected.length} selected
               </span>
             </>
           )}
           {/* One button that changes its words, so focus stays on it either way. */}
-          <button className="link inboxtoggle" type="button" data-toggle onClick={toggleSelect}>
+          <Button variant="link" className="inboxtoggle" type="button" data-toggle onClick={toggleSelect}>
             {selecting ? 'Cancel' : 'Select'}
-          </button>
+          </Button>
         </div>
         {selecting && <SelectBar selected={selected} total={rows.length} phone={phone} onDone={done} />}
       </div>

@@ -247,21 +247,21 @@ export function EndPrompt(props: { block: BlockRow; onClose(): void; partly?: bo
         </div>
         <div className="row">
           {resumable ? (
-            <button className="link small" type="button" disabled={actions.pending} onClick={() => void actions.resume(block).then(props.onClose)}>
+            <Button variant="link" className="small" type="button" disabled={actions.pending} onClick={() => void actions.resume(block).then(props.onClose)}>
               Resume, {formatMinutes(Math.round(timeLeftMs(block, now) / 60_000))} left
-            </button>
+            </Button>
           ) : (
             // Not for one stopped when another started: it isn't still going.
             !paused &&
             !block.ended_at && (
-              <button className="link small" type="button" disabled={actions.pending} onClick={() => void actions.stillGoing(block).then(props.onClose)}>
+              <Button variant="link" className="small" type="button" disabled={actions.pending} onClick={() => void actions.stillGoing(block).then(props.onClose)}>
                 Still going, add {formatMinutes(STILL_GOING_MIN)}
-              </button>
+              </Button>
             )
           )}
-          <button className="link small" type="button" onClick={props.onClose}>
+          <Button variant="link" className="small" type="button" onClick={props.onClose}>
             Answer later
-          </button>
+          </Button>
         </div>
       </div>
     </PromptFrame>
@@ -295,13 +295,13 @@ export function StartCheck(props: { block: BlockRow; next: BlockRow | undefined;
         </div>
         <div className="row">
           {next && (
-            <button className="link small" type="button" disabled={actions.pending} onClick={() => void actions.swap(block, next).then(props.onClose)}>
+            <Button variant="link" className="small" type="button" disabled={actions.pending} onClick={() => void actions.swap(block, next).then(props.onClose)}>
               Do next block instead
-            </button>
+            </Button>
           )}
-          <button className="link small" type="button" disabled={actions.pending} onClick={() => void actions.skip(block).then(props.onClose)}>
+          <Button variant="link" className="small" type="button" disabled={actions.pending} onClick={() => void actions.skip(block).then(props.onClose)}>
             Skip, choose a new time later
-          </button>
+          </Button>
         </div>
       </div>
     </PromptFrame>

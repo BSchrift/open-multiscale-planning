@@ -250,5 +250,5 @@
 
 [data-layout='phone'] .findfield .pktitle {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; min-width: 0;
 }

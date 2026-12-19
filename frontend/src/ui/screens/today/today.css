@@ -100,7 +100,7 @@
 /* The title's words wrap at large text sizes, and Today and the menu keep together at the end, on a line of their own if
    need be, so the menu, the way to the calendar there, stays on the screen. */
 [data-layout='phone'] .tdhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); min-height: var(--tap); }
-[data-layout='phone'] .tdhead h1 { min-width: 0; margin: 0; overflow-wrap: anywhere; hyphens: auto; }
+[data-layout='phone'] .tdhead h1 { min-width: 0; margin: 0; overflow-wrap: break-word; }
 [data-layout='phone'] .tddate { color: var(--ink-3); font-size: var(--fs-meta); line-height: var(--lh-meta); }
 [data-layout='phone'] .tdacts { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; align-self: center; }
 [data-layout='phone'] .tdrow { font-size: var(--fs-meta); line-height: var(--lh-meta); text-align: left; }
@@ -135,7 +135,7 @@
 [data-layout='phone'] .tdlist.big .tlnow > .nowline { top: calc(-1 * var(--space-3) - 1px); }
 [data-layout='phone'] .tlnow .tltime { color: var(--ink); font-weight: var(--fw-strong); }
 [data-layout='phone'] .tlcard { position: relative; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; min-height: var(--tap); padding: var(--space-2) var(--space-3); border-radius: var(--radius-block); font: inherit; text-align: left; }
-[data-layout='phone'] .tlcard .blktitle { overflow-wrap: anywhere; }
+[data-layout='phone'] .tlcard .blktitle { overflow-wrap: break-word; min-width: 0; }
 [data-layout='phone'] .tlcard .time { color: inherit; font-size: var(--fs-meta); line-height: var(--lh-meta); white-space: normal; }
 [data-layout='phone'] .tlcard .cevt { white-space: normal; }
 [data-layout='phone'] .tlnow .tlcard { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); }
@@ -174,7 +174,7 @@
    they don't fit beside it, so the name never spills over the day. It carries its own card, since the one behind it is
    44pt; the date is left to the week's card, and to the bar's name for a screen reader. */
 [data-layout='phone'] .tdbig .sfslim { flex-wrap: wrap; row-gap: 0; height: auto; min-height: var(--tap); padding: var(--space-1) var(--space-3); border: 1px solid var(--hairline); background: var(--card); box-shadow: var(--shadow-1); }
-[data-layout='phone'] .tdbig .sfslim > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+[data-layout='phone'] .tdbig .sfslim > span:first-child { min-width: 0; overflow-wrap: break-word; }
 [data-layout='phone'] .tdbig .sfslim .quiet { display: none; }
 [data-layout='phone'] .tdbig .sfslimbg { display: none; }
 /* With nothing under way, the next block says Next, and the now line says the time free till then. */
@@ -399,7 +399,7 @@
 [data-layout] .ptrow + .ptrow { border-top: var(--border-hairline) solid var(--hairline); }
 [data-layout] .ptrow.k-practice { border-left: var(--edge) double var(--practice); }
 [data-layout] .ptrow.k-maint { border-left: var(--edge) dotted var(--oneoff); }
-[data-layout] .ptname { min-width: 0; overflow-wrap: anywhere; }
+[data-layout] .ptname { min-width: 0; overflow-wrap: break-word; }
 /* A row's name keeps its line's height on phone; its tap target reaches 44pt around it, as on Week and Done. */
 [data-layout='phone'] .ptname .taskname.rowname { position: relative; min-height: 0; }
 [data-layout='phone'] .ptname .taskname.rowname::before { content: ''; position: absolute; left: 0; right: 0; top: min(0px, calc((100% - var(--tap)) / 2)); bottom: min(0px, calc((100% - var(--tap)) / 2)); }

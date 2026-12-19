@@ -7,6 +7,7 @@
 // row's right-click offers Later.
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { Icon } from '../../components/ds/Icon';
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { backlogTitle, isBacklog, moveFromBacklog, orderBetween, projectFromBacklog, untouchedSince } from '../../../core/backlog';
 import { formatDate, formatMinutes, nowInstant, thisWeek, today } from '../../../core/dates';
@@ -58,9 +59,9 @@ export function SelectToggleBar(props: { selecting: boolean; count: number; onAl
     <div className="inboxbar backlogbar">
       {props.selecting && (
         <>
-          <button className="link" type="button" onClick={props.onAll}>
+          <Button variant="link" type="button" onClick={props.onAll}>
             Select all
-          </button>
+          </Button>
           <span className="inboxcount" role="status">
             {props.count} selected
           </span>
@@ -379,7 +380,7 @@ export function BacklogBody(props: {
             onPointerDown={byHandle.press(t.id, t.title)}
             onKeyDown={keys(t, index)}
           >
-            <span aria-hidden="true">⠿</span>
+            <Icon name="drag" />
           </button>
         )}
       </div>
@@ -395,9 +396,9 @@ export function BacklogBody(props: {
       {open.length > 0 && (
         <SelectToggleBar selecting={selecting} count={selected.length} onAll={() => setPicked(new Set(open.map((t) => t.id)))}>
           {/* One button that changes its words, so focus stays on it either way. */}
-          <button
+          <Button
             ref={toggleRef}
-            className="link inboxtoggle"
+            variant="link" className="inboxtoggle"
             type="button"
             aria-label={selecting ? undefined : `Select tasks in ${list}`}
             onClick={() => {
@@ -407,7 +408,7 @@ export function BacklogBody(props: {
             }}
           >
             {selecting ? 'Cancel' : 'Select'}
-          </button>
+          </Button>
         </SelectToggleBar>
       )}
       {selecting && (

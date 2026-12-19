@@ -361,9 +361,9 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
         </div>
         <div className="row">
           {offset <= 0 && !placing && (
-            <button className="link" type="button" onClick={() => nav.go('analytics', { week: data.week })}>
+            <Button variant="link" type="button" onClick={() => nav.go('analytics', { week: data.week })}>
               See this week's analytics
-            </button>
+            </Button>
           )}
           {/* A planned week changes in planning, on Schedule, which places nothing for planning itself. */}
           {isThis && model.thisPlanned && !placing && (

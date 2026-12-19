@@ -3,6 +3,7 @@
 // work, and still inside a field, so each shows with what it needs: ⌥ on a Mac, Alt+ elsewhere.
 
 import { keyText } from '../../components/Menu';
+import { keyFace } from '../../components/ds/Button';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/ds/Button';
 
@@ -18,7 +19,7 @@ export function Legend(props: { keys: readonly (readonly [cap: string, label: st
     <div className="pxlegend" aria-hidden="true">
       {props.keys.map(([cap, label]) => (
         <span key={label}>
-          <kbd className="keycap">{cap}</kbd>
+          <kbd className="keycap">{keyFace(cap)}</kbd>
           {label}
         </span>
       ))}
@@ -93,7 +94,7 @@ export function AllKeys(props: { cap(k: string): string; week: readonly [key: st
                     <kbd className="keycap">
                       {SAID[k] ? (
                         <>
-                          <span aria-hidden="true">{k}</span>
+                          <span aria-hidden="true">{keyFace(k)}</span>
                           <span className="sr">{SAID[k]}</span>
                         </>
                       ) : (

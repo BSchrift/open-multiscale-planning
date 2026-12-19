@@ -48,7 +48,7 @@
   color: var(--ink);
   font: inherit;
   text-align: left;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; min-width: 0;
 }
 
 [data-layout] .taskpopname > span:first-child {
@@ -212,14 +212,14 @@
 
 @keyframes taskpop-up {
   from {
-    transform: translateY(100%);
+    transform: translateY(calc(100% * var(--motion-distance)));
   }
 }
 
 @keyframes taskpop-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(calc(8px * var(--motion-distance)));
   }
 }
 

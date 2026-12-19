@@ -527,8 +527,8 @@ function TodayFoot(props: {
         </Button>
       )}
       {label && (
-        <button
-          className="link sfwait"
+        <Button
+          variant="link" className="sfwait"
           type="button"
           aria-haspopup="dialog"
           // The strip shows which week the count is; heard after the day's heading, the count says so first, so the words
@@ -538,7 +538,7 @@ function TodayFoot(props: {
         >
           {label}
           <Icon name="chevron-right" size={16} />
-        </button>
+        </Button>
       )}
     </>
   );

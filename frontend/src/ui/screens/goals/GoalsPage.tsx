@@ -132,7 +132,7 @@ function DeleteGoal(props: { goal: Objective; onClose(): void; onDeleted(): void
           ))}
       </div>
       <div className="row">
-        <Button {...btn} variant="primary" type="button" disabled={!data || remove.pending} onClick={confirm}>
+        <Button {...btn} variant="destructive" filled type="button" disabled={!data || remove.pending} onClick={confirm}>
           Yes, delete
         </Button>
         <Button {...btn} type="button" onClick={props.onClose}>

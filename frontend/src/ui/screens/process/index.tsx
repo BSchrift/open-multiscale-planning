@@ -24,6 +24,7 @@
 // and the week isn't offered, since weekly planning follows.
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { keyFace } from '../../components/ds/Button';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import { addWeeks, formatDate, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
 import { backlogTitle, fileToBacklog } from '../../../core/backlog';
@@ -906,7 +907,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const keyed = (k: string) => (phone ? {} : { 'aria-keyshortcuts': keyshortcuts(k, keysOn) });
   const keycap = (k: string) => (
     <kbd className="keycap" aria-hidden="true">
-      {cap(k)}
+      {keyFace(cap(k))}
     </kbd>
   );
   // Planning a stretch, weekly planning comes next, so the week isn't offered. Otherwise the pills choose the week: this

@@ -75,9 +75,9 @@ function Alerts(props: { alerts: readonly Alert[] }) {
       {more && rest.map(row)}
       {rest.length > 0 && (
         <div>
-          <button className="link small" type="button" aria-expanded={more} onClick={() => setMore(!more)}>
+          <Button variant="link" className="small" type="button" aria-expanded={more} onClick={() => setMore(!more)}>
             {more ? 'Hide' : 'Show'} {rest.length} more {rest.length === 1 ? 'alert' : 'alerts'}
-          </button>
+          </Button>
         </div>
       )}
     </div>

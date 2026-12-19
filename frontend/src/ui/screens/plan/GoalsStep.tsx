@@ -206,9 +206,9 @@ function BacklogPreview(props: {
         {open.length > 0 && (
           <SelectToggleBar selecting={selecting} count={selected.length} onAll={() => setPicked(new Set(open.map((t) => t.id)))}>
             {/* One button that changes its words, so focus stays on it either way. */}
-            <button
+            <Button
               ref={toggleRef}
-              className="link inboxtoggle"
+              variant="link" className="inboxtoggle"
               type="button"
               onClick={() => {
                 land(() => toggleRef.current);
@@ -218,7 +218,7 @@ function BacklogPreview(props: {
               }}
             >
               {selecting ? 'Cancel' : 'Make a project from these'}
-            </button>
+            </Button>
           </SelectToggleBar>
         )}
         {selecting && (
@@ -478,7 +478,7 @@ export function GoalsStep(props: {
                     aria-label={`More for ${g.title}: Not now, Drop`}
                     onClick={() => setMenu(menu === g.id ? null : g.id)}
                   >
-                    ⋯
+                    <Icon name="more" />
                   </Button>
                   {menu === g.id && (
                     <Popover label={g.title} onClose={() => setMenu(null)}>
@@ -638,10 +638,10 @@ export function GoalsStep(props: {
       {notNow.length > 0 && (
         <div className="stack8">
           <div>
-            <button className="link small" type="button" aria-expanded={notNowOpen} onClick={() => setNotNowOpen(!notNowOpen)}>
+            <Button variant="link" className="small" type="button" aria-expanded={notNowOpen} onClick={() => setNotNowOpen(!notNowOpen)}>
               <Icon name={notNowOpen ? 'chevron-down' : 'chevron-right'} size={16} />{' '}
               Not now ({notNow.length})
-            </button>
+            </Button>
           </div>
           {notNowOpen &&
             notNow.map((g) => (

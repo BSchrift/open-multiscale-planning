@@ -19,7 +19,7 @@
   @keyframes srin {
     from {
       opacity: 0;
-      transform: translateY(calc(-1 * var(--space-2)));
+      transform: translateY(calc(-1 * var(--space-2) * var(--motion-distance)));
     }
   }
 }

@@ -8,6 +8,7 @@
 // task count until opened, in place; the projects that can't be planned now, and a dashed card when there's nothing to
 // plan from. A project in the list itself never opens or closes.
 
+import { Button } from '../../../components/ds/Button';
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useNav } from '../../../app/nav';
@@ -91,9 +92,9 @@ function Group(props: ListProps & { s: PickProject; group: PickGroup; head: stri
   // A row of a project in this stretch is described by the project's heading; one outside it says where it's from.
   const where = g.outside ? { source: `, ${title}, outside this stretch` } : { describedBy: props.head };
   const hide = foldable && (
-    <button
+    <Button
       ref={foldRef}
-      className="link small foldhide"
+      variant="link" className="small foldhide"
       type="button"
       data-fold={foldKey(s, g)}
       aria-expanded
@@ -104,7 +105,7 @@ function Group(props: ListProps & { s: PickProject; group: PickGroup; head: stri
       }}
     >
       Hide {tasks}
-    </button>
+    </Button>
   );
   const head = (
     <h4 className={`gh${g.late ? ' late' : ''}`} aria-label={`${g.isMs ? 'Milestone: ' : ''}${g.head}`}>
@@ -206,9 +207,9 @@ export function OneOffsSection(props: ListProps) {
       {n > 0 && (
         <p className="pinbox small">
           {n} still in your Inbox. Sort them to pick them here.{' '}
-          <button className="link small" type="button" onClick={props.onInbox}>
+          <Button variant="link" className="small" type="button" onClick={props.onInbox}>
             Go to Inbox
-          </button>
+          </Button>
         </p>
       )}
       {!props.select.on && <OneOffAdder {...props} />}
@@ -303,8 +304,8 @@ export function EmptyCard(props: { children?: ReactNode }) {
       <p>No projects to plan from yet.</p>
       <div className="row">
         {props.children}
-        <button
-          className="link small"
+        <Button
+          variant="link" className="small"
           type="button"
           onClick={() => {
             nav.go('goals');
@@ -312,7 +313,7 @@ export function EmptyCard(props: { children?: ReactNode }) {
           }}
         >
           Go to Goals
-        </button>
+        </Button>
       </div>
     </div>
   );

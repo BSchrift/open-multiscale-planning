@@ -9,7 +9,7 @@
 // it can't be pressed; a press then does nothing. Busy keeps the label and the look and adds a spinner and aria-busy;
 // the change is said by the caller through a polite status, never by changing the label.
 
-import type { ComponentPropsWithRef, MouseEvent } from 'react';
+import type { ComponentPropsWithRef, MouseEvent, ReactNode } from 'react';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
 
@@ -82,6 +82,20 @@ export function Button(props: Props) {
  */
 export function Spinner() {
   return <span className="spinner" aria-hidden="true" />;
+}
+
+/** The Return key, as key lists name it; keyFace draws it as its icon. */
+export const RETURN = '↩';
+
+/** A key's face on a keycap: a trailing Return as its icon after any modifiers, the rest as text. */
+export function keyFace(k: string): ReactNode {
+  if (!k.endsWith(RETURN)) return k;
+  return (
+    <>
+      {k.slice(0, -RETURN.length)}
+      <Icon name="return" size="text" />
+    </>
+  );
 }
 
 /** A key, as a keycap: Return drawn as its icon, esc as text. Hidden from screen readers, which hear aria-keyshortcuts. */

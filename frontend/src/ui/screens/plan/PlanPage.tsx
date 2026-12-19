@@ -350,9 +350,9 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
       {missed && (
         <span className="stmissed">
           <Icon name="no-answer" size={16} />
-          <button type="button" className="link" onClick={toToday}>
+          <Button type="button" variant="link" onClick={toToday}>
             {missed}
-          </button>
+          </Button>
         </span>
       )}
     </section>

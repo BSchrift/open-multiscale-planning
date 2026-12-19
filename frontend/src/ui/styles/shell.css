@@ -466,7 +466,7 @@ p {
 .toast.withaction > span:first-child {
   flex: 1 1 12em;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .toastact {

@@ -804,8 +804,12 @@ function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; 
     if (d !== s.from) void setDates(act, task, moveOnce(s, d));
   };
   const half = Math.floor(length / 2);
-  const dateButton = (
-    <button ref={dateRef} className={phone ? 'link small' : 'plandate'} type="button" aria-label={`Update date for ${task.title}, ${when}`} onClick={() => setEditing(true)}>
+  const dateButton = phone ? (
+    <Button ref={dateRef} variant="link" className="small" type="button" aria-label={`Update date for ${task.title}, ${when}`} onClick={() => setEditing(true)}>
+      {when}
+    </Button>
+  ) : (
+    <button ref={dateRef} className="plandate" type="button" aria-label={`Update date for ${task.title}, ${when}`} onClick={() => setEditing(true)}>
       {when}
     </button>
   );

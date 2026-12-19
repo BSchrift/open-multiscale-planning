@@ -53,7 +53,7 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .pweekband{position:absolute;top:0;bottom:0;background:var(--project-tint)}
 .planshow{display:flex;flex-direction:column;gap:var(--space-1)}
 /* A name with nowhere to break, such as a pasted link, breaks anywhere rather than run out of the card. */
-.planshow>h3,.planshowrow .grow{overflow-wrap:anywhere}
+.planshow>h3,.planshowrow .grow{overflow-wrap: break-word; min-width: 0}
 .planshowrow .grow{flex:1 1 auto;min-width:0}
 .oodate{padding-top:var(--space-2)}
 .pdot.oo,.msdia.oo{border-color:var(--oneoff);background:var(--oneoff);border-radius:var(--radius-circle);transform:none}

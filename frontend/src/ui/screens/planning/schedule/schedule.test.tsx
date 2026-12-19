@@ -104,7 +104,7 @@ describe('Schedule on desktop', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Place here' }));
     await waitFor(async () => expect(await blocks(t, 't1')).toEqual([[at(WEEK, 14), at(WEEK, 16)]]));
     expect(await screen.findByText('1 of 3 placed')).toBeInTheDocument();
-    expect(row('Collect the sources').querySelector('.schedmark')).toHaveTextContent('✓');
+    expect(row('Collect the sources').querySelector('.schedmark [data-icon="done"]')).not.toBeNull();
     expect(within(row('Collect the sources')).getByText('Mon 2pm')).toBeInTheDocument();
 
     const next = now();
@@ -243,7 +243,8 @@ describe('Schedule on desktop', () => {
     expect(await within(now()).findByText('Wed Nov 4, 7am to 7:30am (30m)')).toBeInTheDocument();
     // Waiting while another is placed, a practice's row keeps its own mark rather than a number.
     await userEvent.click(rowButton(/^Collect the sources/));
-    expect(row('Morning stretch').querySelector('.schedmark')).toHaveTextContent('↻');
+    // A practice's row is marked by its double edge alone.
+    expect(row('Morning stretch').querySelector('.schedmark')).toBeEmptyDOMElement();
     // A practice is skipped from its own list below, so its row has no Remove from this week.
     expect(screen.queryByRole('button', { name: 'Remove Morning stretch from this week' })).toBeNull();
   });

@@ -71,13 +71,13 @@ export function Stepper(props: { block: BlockRow; value: Minutes; onChange(minut
   return (
     <div className="missstepper">
       <button type="button" aria-label={`Less time ${what}: ${nameOf(block)}`} disabled={less == null} onClick={() => less != null && props.onChange(less)}>
-        −
+        <Icon name="minus" />
       </button>
       <span aria-live="polite">
         {formatMinutes(value)} {what}
       </span>
       <button type="button" aria-label={`More time ${what}: ${nameOf(block)}`} disabled={more == null} onClick={() => more != null && props.onChange(more)}>
-        +
+        <Icon name="plus" />
       </button>
     </div>
   );
@@ -300,15 +300,15 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
         <div className="misshead">
           {selecting && !stepping ? (
             <>
-              <button type="button" className="link" onClick={() => setTicked(new Set(ids))}>
+              <Button type="button" variant="link" onClick={() => setTicked(new Set(ids))}>
                 Select all
-              </button>
+              </Button>
               <span className="misscount" role="status">
                 {selected.length} selected
               </span>
-              <button type="button" className="link" data-toggle onClick={toggleSelect}>
+              <Button type="button" variant="link" data-toggle onClick={toggleSelect}>
                 Cancel
-              </button>
+              </Button>
             </>
           ) : (
             <>
@@ -328,9 +328,9 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
                     <Icon name="info" />
                   </button>
                   <span className="grow" />
-                  <button type="button" className="link" aria-pressed="false" data-toggle onClick={toggleSelect}>
+                  <Button type="button" variant="link" aria-pressed="false" data-toggle onClick={toggleSelect}>
                     Select
-                  </button>
+                  </Button>
                 </>
               )}
             </>
@@ -435,9 +435,9 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
             ))}
           </>
         ) : (
-          <button key="later" type="button" className="link misslater" onClick={props.onClose}>
+          <Button key="later" type="button" variant="link" className="misslater" onClick={props.onClose}>
             Later
-          </button>
+          </Button>
         )}
       </div>
     </>

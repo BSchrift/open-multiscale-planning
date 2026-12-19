@@ -5,6 +5,7 @@
 // change, and closes it once that's saved.
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { keyFace, RETURN } from '../ds/Button';
 import type { FormEvent } from 'react';
 import { formatDate, formatMinutes, isDay, today } from '../../../core/dates';
 import type { GoalPick, Home } from '../../../core/tasks';
@@ -132,7 +133,7 @@ export function HomeForm(props: {
   const cap = (k: string) =>
     !phone && (
       <kbd className="keycap" aria-hidden="true">
-        {k}
+        {keyFace(k)}
       </kbd>
     );
   const ruleText = `${formatMinutes(target)} a ${per}`;
@@ -213,9 +214,9 @@ export function HomeForm(props: {
           <div className="row homeline">
             <span>{`${start === on ? 'Today' : formatDate(start)} to ${formatDate(end)}`}</span>
             <span aria-hidden="true">·</span>
-            <button className="link" type="button" aria-label="Change dates" onClick={() => setDates(true)}>
+            <Button variant="link" type="button" aria-label="Change dates" onClick={() => setDates(true)}>
               Change
-            </button>
+            </Button>
           </div>
         ))}
       {kind === 'practice' &&
@@ -243,9 +244,9 @@ export function HomeForm(props: {
           <div className="row homeline">
             <span>{ruleText}</span>
             <span aria-hidden="true">·</span>
-            <button className="link" type="button" aria-label="Change time" onClick={() => setTiming(true)}>
+            <Button variant="link" type="button" aria-label="Change time" onClick={() => setTiming(true)}>
               Change
-            </button>
+            </Button>
           </div>
         ))}
       {kind === 'goal' && (
@@ -272,7 +273,7 @@ export function HomeForm(props: {
       <div className="row homeacts">
         <Button {...btn} variant="primary" className="grow" type="submit">
           {submit}
-          {cap('↩')}
+          {cap(RETURN)}
         </Button>
         <Button {...btn} type="button" onClick={props.onClose}>
           Cancel

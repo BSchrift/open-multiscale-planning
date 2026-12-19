@@ -10,7 +10,7 @@
 [data-layout] .projectpage > :first-child,
 [data-layout] .projectbody .grow,
 [data-layout='phone'] .projectbody .glabel > :first-child {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; min-width: 0;
 }
 
 [data-layout] .projectbody .pillrow {
@@ -157,7 +157,7 @@
 [data-layout] .taskline .rowbtn > .grow,
 [data-layout] .taskline .rowstatic > .grow {
   flex: 1 1 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; min-width: 0;
 }
 
 [data-layout] .taskline {

@@ -367,7 +367,6 @@ function FinishStep(props: {
     .filter((g) => !planned.some((p) => p.project.objective_id === g.id))
     .map((g) => g.title);
   const warn = phone ? 'warn wrapwarn' : 'warn small';
-  const link = phone ? 'btn' : 'link small';
   return (
     <div className={phone ? 'stack' : 'wrap stack'}>
       <StepHead head={props.head}>Ready for {range(st)}</StepHead>
@@ -376,16 +375,16 @@ function FinishStep(props: {
           fit={fit}
           whole
           onOver={
-            <button className={link} type="button" onClick={() => props.onGo('projects')}>
+            <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" onClick={() => props.onGo('projects')}>
               Back to Projects
-            </button>
+            </Button>
           }
         />
         {fit.plans.length > 0 && (
           <div>
-            <button className="link small" type="button" aria-expanded={aims} onClick={() => setAims(!aims)}>
+            <Button variant="link" className="small" type="button" aria-expanded={aims} onClick={() => setAims(!aims)}>
               {aims ? 'Hide weekly aims' : 'Set weekly aims'}
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -393,9 +392,9 @@ function FinishStep(props: {
       {props.unseen.length > 0 && (
         <div className={warn}>
           <span className="grow">Not looked at: {andList(props.unseen.map((s) => NAMES[s]))}.</span>
-          <button className={link} type="button" onClick={() => props.onGo(props.unseen[0]!)}>
+          <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" onClick={() => props.onGo(props.unseen[0]!)}>
             Look now
-          </button>
+          </Button>
         </div>
       )}
       {overdue.length > 0 && (
@@ -431,9 +430,9 @@ function FinishStep(props: {
               <div key={c.key} className="between small changed">
                 <span className="grow">{c.text}</span>
                 {c.reverse && (
-                  <button className={link} type="button" aria-label={`Undo: ${c.text}`} onClick={() => props.onUndo(c.key)}>
+                  <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" aria-label={`Undo: ${c.text}`} onClick={() => props.onUndo(c.key)}>
                     Undo
-                  </button>
+                  </Button>
                 )}
               </div>
             ))
@@ -877,9 +876,9 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         {datesLabel}: {range(st)}{' '}
       </span>
       {!changing && (
-        <button className="link small" type="button" onClick={() => setChanging(true)}>
+        <Button variant="link" className="small" type="button" onClick={() => setChanging(true)}>
           Change
-        </button>
+        </Button>
       )}
     </>
   );

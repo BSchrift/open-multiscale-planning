@@ -271,14 +271,15 @@ export function DraftAttachments(props: { drafts: readonly NewAttachment[]; onCh
                 <span className="attachtitle">{a.name}</span>
                 <span className="small quiet">{a.kind === 'link' ? `Link · ${linkName(a.url)}` : 'Uploads when you save'}</span>
               </span>
-              <button
-                className={layout === 'phone' ? 'attachremove' : 'link small'}
-                type="button"
-                aria-label={`Remove ${a.name}`}
-                onClick={() => onChange(drafts.filter((d) => d !== a))}
-              >
-                {layout === 'phone' ? <Icon name="close" /> : 'Remove'}
-              </button>
+              {layout === 'phone' ? (
+                <button className="attachremove" type="button" aria-label={`Remove ${a.name}`} onClick={() => onChange(drafts.filter((d) => d !== a))}>
+                  <Icon name="close" />
+                </button>
+              ) : (
+                <Button variant="link" className="small" type="button" aria-label={`Remove ${a.name}`} onClick={() => onChange(drafts.filter((d) => d !== a))}>
+                  Remove
+                </Button>
+              )}
             </li>
           ))}
         </ul>
@@ -438,13 +439,19 @@ function AttachmentRow(props: { attachment: Attachment; onRemove(): void; focus?
         <span className={`small ${line.alert ? 'attachalert' : 'quiet'}`}>{problem || line.text}</span>
       </span>
       {(state?.kind === 'full' || state?.kind === 'tooMany') && files && (
-        <button className="link small" type="button" aria-label={`Retry uploading ${a.name}`} onClick={() => void files.retry(a.id)}>
+        <Button variant="link" className="small" type="button" aria-label={`Retry uploading ${a.name}`} onClick={() => void files.retry(a.id)}>
           Retry
-        </button>
+        </Button>
       )}
-      <button className={phone ? 'attachremove' : 'link small'} type="button" aria-label={`Remove ${a.name}`} onClick={props.onRemove}>
-        {phone ? <Icon name="close" /> : 'Remove'}
-      </button>
+      {phone ? (
+        <button className="attachremove" type="button" aria-label={`Remove ${a.name}`} onClick={props.onRemove}>
+          <Icon name="close" />
+        </button>
+      ) : (
+        <Button variant="link" className="small" type="button" aria-label={`Remove ${a.name}`} onClick={props.onRemove}>
+          Remove
+        </Button>
+      )}
       {viewing && (
         <Sheet label={a.name} className="attachview" onClose={() => (URL.revokeObjectURL(viewing), setViewing(null))}>
           <img src={viewing} alt={a.name} />

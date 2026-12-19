@@ -193,9 +193,9 @@ function Fields(props: {
             </>
           ) : (
             <div>
-              <button className="link small" type="button" onClick={() => setStartOpen(true)}>
+              <Button variant="link" className="small" type="button" onClick={() => setStartOpen(true)}>
                 Add start date
-              </button>
+              </Button>
             </div>
           )}
         </>

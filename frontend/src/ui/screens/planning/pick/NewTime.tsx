@@ -5,6 +5,7 @@
 // through with its own Undo. A task leaves the group once its missed block is 4 weeks old (core/queue.ts), and is an
 // ordinary task in its project.
 
+import { Button } from '../../../components/ds/Button';
 import { formatMinutes } from '../../../../core/dates';
 import { useOpenTask } from '../../../components/task/TaskName';
 import { CheckCircle } from '../../../components/TaskRow';
@@ -40,18 +41,18 @@ function NewTimeRow(props: ListProps & { row: PickTask }) {
       {dropped ? (
         <span className="ntacts">
           <span>Dropped</span>
-          <button className="link" type="button" aria-label={`Undo drop: ${r.title}`} onClick={() => props.undoDrop(r)}>
+          <Button variant="link" type="button" aria-label={`Undo drop: ${r.title}`} onClick={() => props.undoDrop(r)}>
             Undo
-          </button>
+          </Button>
         </span>
       ) : done ? (
         <span />
       ) : (
         <span className="ntacts">
           <WeekPills names={props.weekNames} value={week} letterKeys onChange={(to) => props.carriedWeek(r, to)} />
-          <button className="link ntdrop" type="button" aria-label={`Drop ${r.title}`} onClick={() => props.dropTask(r)}>
+          <Button variant="link" className="ntdrop" type="button" aria-label={`Drop ${r.title}`} onClick={() => props.dropTask(r)}>
             Drop
-          </button>
+          </Button>
         </span>
       )}
     </li>

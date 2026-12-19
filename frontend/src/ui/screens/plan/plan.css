@@ -641,7 +641,7 @@
 [data-layout] .stline .grow,
 [data-layout] .stnext > :last-child,
 [data-layout] .stitemtext > .grow {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; min-width: 0;
 }
 
 [data-layout] .sttasks {

@@ -390,9 +390,9 @@ export function ProjectBody(props: {
         {latest?.text && (
           <>
             <span className="grow">{latest.text}</span>
-            <button className="link small" type="button" onClick={() => void undo.run(plan)}>
+            <Button variant="link" className="small" type="button" onClick={() => void undo.run(plan)}>
               Undo
-            </button>
+            </Button>
           </>
         )}
       </div>
@@ -405,12 +405,16 @@ export function ProjectBody(props: {
 
       <HomeNotes home={{ type: 'project', id: plan.project.id }} filter={filter} />
 
-      <button className={layout === 'phone' ? 'card projbtn morerow' : 'link small settingsbtn'} type="button" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
-        <span>Project settings</span>
-        {layout === 'phone' && (
+      {layout === 'phone' ? (
+        <button className="card projbtn morerow" type="button" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
+          <span>Project settings</span>
           <Icon name="chevron-right" className="chev" />
-        )}
-      </button>
+        </button>
+      ) : (
+        <Button variant="link" className="small settingsbtn" type="button" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
+          <span>Project settings</span>
+        </Button>
+      )}
       {settingsOpen && (
         <ProjectSettings
           plan={plan}

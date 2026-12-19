@@ -33,8 +33,8 @@
 :where([data-layout='phone']) .planframe .frametitle h1{font-size:var(--fs-heading);font-weight:var(--fw-strong);line-height:1.25}
 :where([data-layout='phone']) .planframe .framedates{min-height:28px;padding:0;font-size:var(--fs-meta)}
 :where([data-layout='phone']) .planframe .frametabrow{margin:0 calc(-1 * var(--space-4));padding:0 var(--space-1);border-bottom:0}
-:where([data-layout='phone']) .planframe .frametab{flex:1 0 auto;flex-direction:column;justify-content:center;gap:0;padding:var(--space-1);font-size:var(--fs-caption);line-height:var(--lh-caption)}
-:where([data-layout='phone']) .planframe .tabcount{display:block}
+[data-layout='phone'] .planframe .frametab{flex:1 0 auto;flex-direction:column;justify-content:center;gap:0;padding:var(--space-1);font-size:var(--fs-caption);line-height:var(--lh-caption)}
+[data-layout='phone'] .planframe .tabcount{display:block}
 :where([data-layout='phone']) .planframe .tabdot{display:none}
 :where([data-layout='phone']) .planframe .framepanel{display:flex;flex:1 1 auto;flex-direction:column;min-height:0}
 :where([data-layout='phone']) .planframe .framebar{position:relative;flex:none;display:flex;flex-wrap:wrap;align-items:stretch;gap:var(--space-2);padding:var(--space-2) var(--space-4) max(calc(var(--space-4) + var(--space-1)),env(safe-area-inset-bottom));border-top:1px solid var(--hairline);background:var(--card)}

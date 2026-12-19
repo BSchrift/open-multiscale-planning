@@ -804,7 +804,8 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const datesLabel = first ? 'Your first stretch' : data.settings.plan_cadence ? 'Next stretch' : 'Planning for';
   const dates = !where.first && (
     <button className="framedates" type="button" aria-expanded={changing} aria-haspopup={phone ? 'dialog' : undefined} onClick={() => setChanging(!changing)}>
-      {datesLabel}: {range(st)}
+      <span className="sr">{datesLabel}: </span>
+      {range(st)}
       <Icon name="chevron-down" size="text" />
     </button>
   );
@@ -814,7 +815,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   // Does it fit, one line, once something is planned; Finish shows all of it.
   const line = step !== 'finish' ? stretchFitLine(fit) : null;
   const fitBar = line && (
-    <FitLine text={line.text} said={line.said} over={line.over} now={fit.planned} max={fit.capacity ?? fit.planned} meterSaid={line.said}>
+    <FitLine text={line.text} said={line.said} over={line.over} now={fit.planned} max={fit.capacity ?? 0} meterSaid={line.said}>
       <FitBlock fit={fit} whole />
     </FitLine>
   );

@@ -1194,7 +1194,7 @@ describe('hold to create on Week', () => {
       await userEvent.type(field, 'Book dentist');
       expect(draft()).toHaveTextContent('Book dentist, 4pm');
       await userEvent.keyboard('{Enter}');
-      expect(await screen.findByText('Saved to Inbox, Thu Nov 5, 4pm to 5pm')).toBeVisible();
+      expect(await screen.findByText('Saved Book dentist to Inbox, Thu Nov 5, 4pm to 5pm.')).toBeVisible();
       expect(draft()).toBeNull();
       expect(await screen.findByRole('button', { name: 'Book dentist, Thu Nov 5, 4pm to 5pm, Inbox.' })).toHaveClass('k-inbox');
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));

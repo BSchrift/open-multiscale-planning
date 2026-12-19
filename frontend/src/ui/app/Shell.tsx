@@ -28,6 +28,7 @@ import type { Platform } from '../../platform/types';
 import { Icon } from '../components/ds/Icon';
 import type { IconName } from '../components/ds/Icon';
 import { Button } from '../components/ds/Button';
+import { opener } from '../components/useDialogFocus';
 
 // The iPhone's widgets and their links: loaded only where they exist, so the browser's first load doesn't carry them.
 const WidgetSync = lazy(() => import('./widgets'));
@@ -68,10 +69,16 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
   const label = tabLabel(route.area);
 
   // Move focus with the page, so keyboards and screen readers land on what just changed, unless something on the page
-  // took it as it showed, such as the block a widget's link opened Today at.
+  // took it as it showed, such as the block a widget's link opened Today at. Coming back, as Back does, focus returns to
+  // what had it as the pane hid, such as the row that opened the page, while it's still there.
   const wasVisible = useRef(visible);
+  const hadFocus = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (visible && !wasVisible.current && !ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true });
+    if (visible && !wasVisible.current && !ref.current?.contains(document.activeElement)) {
+      const back = hadFocus.current;
+      if (back?.isConnected && ref.current?.contains(back)) back.focus({ preventScroll: true });
+      else ref.current?.focus({ preventScroll: true });
+    }
     wasVisible.current = visible;
   }, [visible]);
 
@@ -97,6 +104,8 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
       el.scrollTop = scrolled.current;
     } else if (el && !visible && !hidden) {
       scrolled.current = el.scrollTop;
+      const active = opener();
+      hadFocus.current = active instanceof HTMLElement && el.contains(active) && active !== el ? active : null;
       el.style.display = 'none';
     }
   }, [visible]);
@@ -373,6 +382,22 @@ function Frame() {
   useSetTimes();
 
   useEffect(() => platform.hotkey?.onCapture(() => nav.openOverlay('capture')), [platform, nav.openOverlay]);
+
+  // Esc goes back one level from a sub-page, as its Back button does, when nothing claims it: not from a field, a form,
+  // or a dialog, menu or list that handles its own Esc, and not while a flow or an overlay is up.
+  const overlay = useOverlay();
+  useEffect(() => {
+    if (!nav.backLabel || nav.flow || overlay) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || typing(event.target)) return;
+      const at = event.target instanceof Element ? event.target : null;
+      if (at?.closest('form, [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]')) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+      nav.back();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [nav.backLabel, nav.flow, nav.back, overlay]);
 
   // Back to the app while it's still running: the first frame after, once whatever the return set off has run.
   useEffect(

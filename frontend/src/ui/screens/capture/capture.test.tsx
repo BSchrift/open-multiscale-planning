@@ -207,19 +207,19 @@ describe('Capture on desktop', () => {
         await seed(w);
         await w.create('objective', { title: 'Learn to bake bread', state: 'active' }, 'g1');
         await w.create('objective', { title: 'Old goal', state: 'archived' }, 'g2');
-        await w.create('project', { objective_id: 'g1', title: 'Learn to bake bread, No project', ...running }, 'backlog:g1');
+        await w.create('project', { objective_id: 'g1', title: 'Learn to bake bread: Tasks', ...running }, 'backlog:g1');
       },
       presentation: 'overlay',
       close,
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Add details' }));
     const to = screen.getByRole('combobox', { name: 'Send to' });
-    expect(within(to).getAllByRole('option').map((o) => o.textContent)).toEqual(['Inbox', 'One offs', 'Learn to bake bread, No project', 'Paint the fence']);
-    await userEvent.selectOptions(to, 'Learn to bake bread, No project');
+    expect(within(to).getAllByRole('option').map((o) => o.textContent)).toEqual(['Inbox', 'One offs', 'Learn to bake bread: Tasks', 'Paint the fence']);
+    await userEvent.selectOptions(to, 'Learn to bake bread: Tasks');
     expect(screen.queryByRole('combobox', { name: 'Milestone' })).toBeNull();
-    expect(screen.getByText('Saves to Learn to bake bread, No project')).toBeInTheDocument();
+    expect(screen.getByText('Saves to Learn to bake bread: Tasks')).toBeInTheDocument();
     await userEvent.type(field(), 'Buy a banneton{Enter}');
-    expect(await screen.findByText('Saved to Learn to bake bread, No project')).toBeInTheDocument();
+    expect(await screen.findByText('Saved to Learn to bake bread: Tasks')).toBeInTheDocument();
     const [task] = await tasks(t.db);
     expect(task).toMatchObject({ kind: 'project', project_id: 'backlog:g1', milestone_id: null, title: 'Buy a banneton' });
     expect(typeof task?.order).toBe('number');
@@ -460,7 +460,7 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
     await w.create('task', { kind: 'inbox', title: 'Stretch' }, 'i1');
     await w.create('task', { kind: 'inbox', title: 'Stretch the old way', done_at: '2026-10-30T12:00:00Z' }, 'i2');
     await w.create('objective', { title: 'Get fit', state: 'active' }, 'g1');
-    await w.create('project', { objective_id: 'g1', title: 'Get fit, No project', ...running }, 'backlog:g1');
+    await w.create('project', { objective_id: 'g1', title: 'Get fit: Tasks', ...running }, 'backlog:g1');
     await w.create('task', { kind: 'project', project_id: 'backlog:g1', title: 'Stretch every morning', estimate_min: 15 }, 'b1');
     await w.create('practice', { title: 'Stretch', target_min: 20, per: 'day', state: 'active' }, 'pr');
   }
@@ -485,14 +485,14 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
     expect(search()).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('listbox')).toBeNull();
     await userEvent.type(search(), 'stretch');
-    await waitFor(() => expect(groups()).toEqual(['Inbox', 'One offs', 'Paint the fence', 'Get fit, No project', 'Practices']));
+    await waitFor(() => expect(groups()).toEqual(['Inbox', 'One offs', 'Paint the fence', 'Get fit: Tasks', 'Practices']));
     // A screen reader hears where each lives, which the headings show.
     expect(names()).toEqual([
       'New Inbox task: stretch',
       'Stretch, Inbox',
       'Stretch before the run, One off',
       'Stretch the canvas, Paint the fence, Project · 1h',
-      'Stretch every morning, Get fit, No project, 15m',
+      'Stretch every morning, Get fit: Tasks, 15m',
       'Stretch, Practice, 20m every day, any time',
     ]);
     // A row doesn't repeat its heading, and says a time only when there's time left.
@@ -522,7 +522,7 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
     await waitFor(() => expect(names()).toEqual(['New Inbox task: emile err', 'Call Émile, One off']));
     await userEvent.clear(search());
     await userEvent.type(search(), 'fit stretch');
-    await waitFor(() => expect(names()).toEqual(['New Inbox task: fit stretch', 'Stretch every morning, Get fit, No project, 15m']));
+    await waitFor(() => expect(names()).toEqual(['New Inbox task: fit stretch', 'Stretch every morning, Get fit: Tasks, 15m']));
     // Not from the middle of a word: "t" opened the list, which keeps only the new task.
     await userEvent.clear(search());
     await userEvent.type(search(), 'tretch');
@@ -564,8 +564,8 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
     expect(names()).toEqual(['New Inbox task: fen', 'Stretch the canvas, Paint the fence, Project · 1h']);
     await userEvent.clear(search());
     await userEvent.type(search(), 'fit');
-    expect(await screen.findByRole('group', { name: 'Get fit, No project' })).toBeVisible();
-    expect(names()).toEqual(['New Inbox task: fit', 'Stretch every morning, Get fit, No project, 15m']);
+    expect(await screen.findByRole('group', { name: 'Get fit: Tasks' })).toBeVisible();
+    expect(names()).toEqual(['New Inbox task: fit', 'Stretch every morning, Get fit: Tasks, 15m']);
     // "box" ends "Inbox", "on" starts "One offs", and "ain" is in "Paint the fence" but starts none of its words. A
     // first letter can match, which opens the list, so what's asked is that nothing but the new task is left in it.
     for (const typed of ['box', 'on', 'ain']) {

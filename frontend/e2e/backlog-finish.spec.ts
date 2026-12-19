@@ -1,4 +1,4 @@
-// Finishing a project with tasks left: one unticked box moves them to the goal's backlog, at desktop and phone sizes.
+// Finishing a project with tasks left: its question's choice moves them to the goal's own tasks, at desktop and phone sizes.
 
 import { expect, test } from '@playwright/test';
 import { expectTapTarget, openSeeded, readRecord } from './seed';
@@ -17,7 +17,7 @@ const records: Seed[] = [
   { type: 'task', id: 't2', fields: { kind: 'project', project_id: 'p1', title: 'Bake it', estimate_min: 30 } },
 ];
 
-test("Mark done moves the open tasks to the goal's backlog only when its box is ticked, with Undo", async ({ page }, info) => {
+test("Mark done moves the open tasks to the goal's own tasks only when its choice says so, with Undo", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
@@ -25,18 +25,17 @@ test("Mark done moves the open tasks to the goal's backlog only when its box is 
   await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
   await page.getByRole('button', { name: /^Rye bread/ }).click();
   await page.getByRole('button', { name: 'Project settings' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Project settings' });
-  await dialog.getByRole('button', { name: 'Mark done' }).click();
-  const ask = dialog.getByRole('alert');
-  await expect(ask).toContainText('2 tasks are still open, 1h 30m.');
-  const box = ask.getByRole('checkbox', { name: 'Move them to Learn to bake bread, No project' });
+  await page.getByRole('button', { name: 'Mark done…' }).click();
+  const ask = page.getByRole('alertdialog', { name: 'Mark Rye bread done?' });
+  await expect(ask).toContainText('2 tasks still open, 1h 30m.');
+  const box = ask.getByRole('radio', { name: 'Move them to Learn to bake bread' });
   await expect(box).not.toBeChecked();
   await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  if (phone) await expectTapTarget(box.locator('xpath=ancestor::label'));
-  await box.check();
+  if (phone) await expectTapTarget(box);
+  await box.click();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/finish-move-${info.project.name}.png` });
   await ask.getByRole('button', { name: 'Yes, mark done' }).click();
-  await expect(page.getByText('Marked Rye bread done. 2 open tasks moved to Learn to bake bread, No project.')).toBeVisible();
+  await expect(page.getByText('Marked Rye bread done. 2 open tasks moved to Learn to bake bread.')).toBeVisible();
   expect(await readRecord(page, 'task', 't1')).toMatchObject({ project_id: 'backlog:g1', milestone_id: null });
   expect(await readRecord(page, 'milestone', 'm1')).toHaveProperty('dropped_at');
   await page.getByRole('button', { name: 'Undo' }).click();

@@ -7,6 +7,7 @@ import type { Instant, LocalDate, Minutes, TimeOfDay, Weekday } from './types';
 
 export const DAY_MS = 86_400_000;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 const WEEKDAYS_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
 
@@ -205,6 +206,11 @@ export function quarterEnd(date: LocalDate): LocalDate {
 /** 'Nov 2' */
 export function formatDate(date: LocalDate): string {
   return `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}`;
+}
+
+/** 'November 2', for names a screen reader says. */
+export function formatDateLong(date: LocalDate): string {
+  return `${MONTHS_LONG[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}`;
 }
 
 /** 'Nov' */

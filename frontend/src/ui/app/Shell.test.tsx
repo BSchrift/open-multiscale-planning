@@ -284,6 +284,16 @@ describe('shell on phone', () => {
     expect(screen.queryByRole('button', { name: 'Back to More' })).toBeNull();
   });
 
+  it('gives focus back to the row that opened a sub-page when Back returns to it', async () => {
+    await renderApp({ layout: 'phone' });
+    await userEvent.click(await screen.findByRole('button', { name: 'More' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Settings/ }));
+    await showsPane('Settings');
+    await userEvent.click(screen.getByRole('button', { name: 'Back to More' }));
+    await screen.findByRole('heading', { name: 'More' });
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Settings/ })).toHaveFocus());
+  });
+
   it('has Done under More with today’s line, and Today’s Done line, there in the evening, opens it with a way back to Today', async () => {
     const answered = async (w: Writer) => {
       await planned(w);
@@ -331,6 +341,23 @@ describe('shell on phone', () => {
 });
 
 describe('navigation', () => {
+  it('Esc goes back one level from a sub-page when nothing on the page claims it, and not from a field', async () => {
+    await renderApp({ layout: 'phone' });
+    await userEvent.click(await screen.findByRole('button', { name: 'More' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Settings/ }));
+    await showsPane('Settings');
+    const back = screen.getByRole('button', { name: 'Back to More' });
+    const field = document.body.appendChild(document.createElement('input'));
+    field.focus();
+    await userEvent.keyboard('{Escape}');
+    expect(back).toBeInTheDocument();
+    field.remove();
+    document.body.focus();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Back to More' })).toBeNull());
+    expect(await screen.findByRole('heading', { name: 'More' })).toBeVisible();
+  });
+
   it('a cross-link switches tab, and back returns to the source', async () => {
     const t = await renderScreen('today', { layout: 'phone' });
     act(() => t.nav().go('goals', { project: 'p1' }));

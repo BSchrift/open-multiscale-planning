@@ -40,7 +40,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Goals, on %s', (layout) =>
     const heading = await screen.findByRole('heading', { name: 'Rye bread', level: 1 });
     expect(pills(rowOf('Buy rye flour'))).toEqual(['#errands', '#kitchen']);
     expect(rowOf('Buy rye flour').querySelector('.tagmore')).toHaveTextContent('+1');
-    expect(within(rowOf('Buy rye flour')).getByRole('button', { name: /^Edit task Buy rye flour, 30m, tags: errands, kitchen, town$/ })).toBeInTheDocument();
+    expect(within(rowOf('Buy rye flour')).getByRole('button', { name: /^Buy rye flour, 30 minutes, tags: errands, kitchen, town$/ })).toBeInTheDocument();
     expect(pills(rowOf('Read about hydration'))).toEqual([]);
     expect(pills(screen.getByText('Starter notes').closest('li')!)).toEqual(['#kitchen', '#recipes']);
     // On phone, under the title and its goal.
@@ -72,7 +72,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Goals, on %s', (layout) =>
   it("a backlog's page shows its tasks' tags, and the slot, which shows only those with the chosen tag", async () => {
     filtered({ tags: ['kitchen'], match: 'any' });
     await renderScreen('goals', { seed, layout, params: { backlog: 'g1' } });
-    const heading = await screen.findByRole('heading', { name: /No project/, level: 1 });
+    const heading = await screen.findByRole('heading', { name: /Tasks/, level: 1 });
     expect(await screen.findByText('Ask Sam for his focaccia recipe')).toBeInTheDocument();
     expect(tasks()).toEqual(['Ask Sam for his focaccia recipe']);
     expect(pills(rowOf('Ask Sam for his focaccia recipe'))).toEqual(['#calls']);

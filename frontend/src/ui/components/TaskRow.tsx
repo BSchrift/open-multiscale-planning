@@ -33,6 +33,8 @@ export function TaskRow(props: {
   onOpen?(): void;
   /** Actions or details under the title. */
   children?: ReactNode;
+  /** The row's one action, in its trailing column, lined up row to row. */
+  trailing?: ReactNode;
   /** A right-click's menu, on desktop. */
   onContextMenu?(event: MouseEvent<HTMLElement>): void;
 }) {
@@ -63,6 +65,7 @@ export function TaskRow(props: {
         )}
         {props.children}
       </div>
+      {props.trailing && <div className="rowtrail">{props.trailing}</div>}
     </div>
   );
 }

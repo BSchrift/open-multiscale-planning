@@ -13,19 +13,21 @@ import { diamondFor } from './MilestoneEditor';
 import { usePlanChange } from './usePlanChange';
 import { Button } from '../ds/Button';
 
-export function OverdueFix(props: { plan: ProjectPlan; ctx: PlanContext }) {
+/** quiet: another question holds the view's fill, so Update date steps down to secondary. */
+export function OverdueFix(props: { plan: ProjectPlan; ctx: PlanContext; quiet?: boolean }) {
   const { plan, ctx } = props;
   const late = status(plan, ctx).late;
-  // Keyed by the milestone, so the next overdue one starts on the question.
+  // Keyed by the milestone, so the next overdue one starts on the question. Focusable, for the status line's Update
+  // date to bring it into view and focus.
   return late ? (
-    <div className="panel stack8 fixpanel" role="group" aria-label={fixSummary(plan, late.id, ctx).title}>
-      <OverdueQuestion key={late.id} plan={plan} ctx={ctx} milestoneId={late.id} />
+    <div className="panel stack8 fixpanel" role="group" aria-label={fixSummary(plan, late.id, ctx).title} tabIndex={-1}>
+      <OverdueQuestion key={late.id} plan={plan} ctx={ctx} milestoneId={late.id} {...(props.quiet ? { quiet: true } : {})} />
     </div>
   ) : null;
 }
 
 /** The question itself, for a container of the caller's choosing. footer shows under the first question only. */
-export function OverdueQuestion(props: { plan: ProjectPlan; ctx: PlanContext; milestoneId: string; onSaved?(): void; footer?: ReactNode }) {
+export function OverdueQuestion(props: { plan: ProjectPlan; ctx: PlanContext; milestoneId: string; onSaved?(): void; footer?: ReactNode; quiet?: boolean }) {
   const { plan, ctx, milestoneId } = props;
   const id = useId();
   const apply = usePlanChange();
@@ -38,7 +40,7 @@ export function OverdueQuestion(props: { plan: ProjectPlan; ctx: PlanContext; mi
   const heading = (
     <div className="strong">
       <MilestoneDiamond state={diamondFor(plan, m, ctx)} />
-      Milestone: {f.title}
+      {f.title}
     </div>
   );
 
@@ -53,11 +55,11 @@ export function OverdueQuestion(props: { plan: ProjectPlan; ctx: PlanContext; mi
           {heading}
           <div className="small">{f.sub}</div>
           <div className="row fixacts">
-            <Button variant="primary" size="compact" type="button" onClick={() => setMode('move')}>
+            <Button variant={props.quiet ? 'secondary' : 'primary'} size="compact" type="button" onClick={() => setMode('move')}>
               Update date
             </Button>
-            <Button size="compact" type="button" onClick={() => setMode('drop')}>
-              Drop milestone
+            <Button variant="destructive" size="compact" type="button" onClick={() => setMode('drop')}>
+              Drop milestone…
             </Button>
             <Button
               size="compact"

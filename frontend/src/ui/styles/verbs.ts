@@ -32,6 +32,7 @@ const RETIRED: RegExp[] = [
   /\bkeep them\b/i, // Cancel
   /\bdelete\/done\b/i, // Delete…
   /\S restored\.$/, // Restored {name}.
+  /\bNo project\b(?! matches)/, // Tasks, {goal}: Tasks
 ];
 
 // Finish stays only for planning a week or a stretch, where nothing is marked done.

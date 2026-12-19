@@ -27,3 +27,22 @@
 [data-layout='phone'] .taskname.rowname {
   min-height: var(--tap);
 }
+
+/* A row's one trailing action, such as a Later row's Bring back, in a column of its own so it lines up row to row. At
+   the large text sizes it drops under the words at full width. */
+.maintrow > .rowtrail {
+  flex: none;
+  align-self: center;
+}
+
+:root[data-text='large'] .maintrow {
+  flex-wrap: wrap;
+}
+
+:root[data-text='large'] .maintrow > .rowtrail {
+  flex-basis: 100%;
+}
+
+:root[data-text='large'] .maintrow > .rowtrail > .btn {
+  width: 100%;
+}

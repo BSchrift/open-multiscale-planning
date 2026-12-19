@@ -60,19 +60,20 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await project.getByRole('button', { name: 'Project settings' }).click();
   // The sheet draws from the layout's root, outside the project that opened it.
   const settings = page.getByRole('dialog', { name: 'Project settings' });
-  await settings.getByRole('button', { name: 'Mark done', exact: true }).click();
-  await expect(settings.getByText('Mark Paint the garden fence done?')).toBeVisible();
+  await settings.getByRole('button', { name: 'Mark done…' }).click();
+  await expect(settings.getByRole('alertdialog', { name: 'Mark Paint the garden fence done?' })).toBeVisible();
   await settings.getByRole('button', { name: 'Yes, mark done' }).click();
   await expect(page.getByText('Marked Paint the garden fence done. Open tasks dropped.')).toBeVisible();
 
   // Drop asks too; Cancel keeps it.
   project = await openProject(page, phone, goal, 'Clear out the shed');
   await project.getByRole('button', { name: 'Project settings' }).click();
-  await settings.getByRole('button', { name: 'Drop', exact: true }).click();
-  await expect(settings.getByText('Drop Clear out the shed?')).toBeVisible();
-  await settings.getByRole('alert').getByRole('button', { name: 'Cancel' }).click();
-  await expect(settings.getByText('Drop Clear out the shed?')).toHaveCount(0);
-  await settings.getByRole('button', { name: 'Drop', exact: true }).click();
+  await settings.getByRole('button', { name: 'Drop…' }).click();
+  const ask = settings.getByRole('alertdialog', { name: 'Drop Clear out the shed?' });
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await expect(ask).toHaveCount(0);
+  await settings.getByRole('button', { name: 'Drop…' }).click();
   await settings.getByRole('button', { name: 'Yes, drop' }).click();
   await expect(page.getByText('Dropped Clear out the shed.')).toBeVisible();
 
@@ -81,14 +82,14 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await goals(page, phone);
   await expect(page.getByRole('button', { name: new RegExp(`^${goal}`) }).first()).toBeVisible();
   await expect(page.getByText('Still a goal?')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Archived (2)' }).click();
+  await page.getByRole('button', { name: 'Archived, 2' }).click();
   await expect(page.getByRole('button', { name: 'Restore Clear out the shed' })).toBeVisible();
   await page.getByRole('button', { name: 'Restore Paint the garden fence' }).click();
-  await expect(page.getByRole('button', { name: 'Archived (1)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Archived, 1' })).toBeVisible();
 
   // Restored with the work that marking it done cancelled.
   project = await openProject(page, phone, goal, 'Paint the garden fence');
-  await expect(project.getByRole('button', { name: 'Edit task Buy the paint, 1h' })).toBeVisible();
+  await expect(project.getByRole('button', { name: 'Buy the paint, 1 hour' })).toBeVisible();
   await project.getByRole('button', { name: /^Done, 1: / }).click();
   await expect(project.getByRole('checkbox', { name: 'Choose a colour done' })).toBeChecked();
 

@@ -11,7 +11,8 @@ describe('the retired verbs', () => {
     for (const text of ['Finish project', 'Finished', 'Cancel finishing', 'Show 3 completed', 'Already done', 'Mark met', 'Not met',
       'Cancelled', 'Discontinue practice', 'Archive', 'No, archive it', 'Take off calendar', 'Take out of this week',
       'Took 4 sessions off the calendar.', 'Keep in plan', 'Keep Renew passport in the plan', 'Move date', 'Change end date',
-      'Done moved to Dec 20.', 'Delete/done', 'Kitchen renovation restored.']) {
+      'Done moved to Dec 20.', 'Delete/done', 'Kitchen renovation restored.', 'No project', 'Learn to bake bread, No project',
+      'Removed goal, No project']) {
       expect(retired('ui/screens/x.tsx', text), text).toBe(true);
     }
   });
@@ -19,7 +20,7 @@ describe('the retired verbs', () => {
   it("leave the glossary's own words alone", () => {
     for (const text of ['Mark done', 'Mark project done', 'Done', 'Mark not done', 'Drop', 'Dropped', 'Archived', 'Delete…',
       'Remove from calendar', 'Remove from this week', 'Restored Kitchen renovation.', 'Update date', 'Update end date',
-      'Add to this week', 'Skip for now', 'Metric', 'Meeting', 'Cancel']) {
+      'Add to this week', 'Skip for now', 'Metric', 'Meeting', 'Cancel', 'Tasks', 'Learn to bake bread: Tasks', 'No projects yet.']) {
       expect(retired('ui/screens/x.tsx', text), text).toBe(false);
     }
   });

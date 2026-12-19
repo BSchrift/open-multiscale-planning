@@ -51,7 +51,7 @@ describe('editors after a failed save', () => {
 
   it('Edit milestone stays open when Save fails', async () => {
     const t = await project();
-    await userEvent.click(await screen.findByRole('button', { name: /^Edit milestone Buy the paint/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Buy the paint, milestone/ }));
     const editor = screen.getByRole('dialog', { name: 'Edit milestone' });
     await userEvent.clear(within(editor).getByLabelText('Name'));
     await userEvent.type(within(editor).getByLabelText('Name'), 'Buy white paint');
@@ -65,7 +65,7 @@ describe('editors after a failed save', () => {
 
   it('Edit milestone stays open when Mark done fails', async () => {
     const t = await project();
-    await userEvent.click(await screen.findByRole('button', { name: /^Edit milestone Prime the wood/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Prime the wood, milestone/ }));
     const editor = screen.getByRole('dialog', { name: 'Edit milestone' });
     failNextSave(t);
     await userEvent.click(within(editor).getByRole('button', { name: 'Mark done' }));
@@ -200,7 +200,7 @@ describe.each(['phone', 'desktop'] as const)('a practice editor on %s', (layout)
 describe.each(['desktop', 'phone'] as const)('Edit milestone on %s', (layout) => {
   const open = async () => {
     const t = await renderScreen('goals', { layout, seed: paint, params: { project: 'p1' } });
-    const opener = await screen.findByRole('button', { name: /^Edit milestone Buy the paint/ });
+    const opener = await screen.findByRole('button', { name: /^Buy the paint, milestone/ });
     await userEvent.click(opener);
     return { t, opener, editor: () => screen.getByRole('dialog', { name: 'Edit milestone' }) };
   };

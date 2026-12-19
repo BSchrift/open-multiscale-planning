@@ -68,7 +68,7 @@ export function describeBlock(block: Pick<BlockRow, 'practice_id' | 'task_kind'>
     return { kind, word: 'One off', path: when || 'No date' };
   }
   // A goal backlog says so, and is named by its goal, so a title an older app stored never shows.
-  if (project && isBacklog(project)) return { kind, word: 'Goal', path: `${objective?.title ?? 'Removed goal'} > No project` };
+  if (project && isBacklog(project)) return { kind, word: 'Goal', path: `${objective?.title ?? 'Removed goal'} > Tasks` };
   if (objective && project) return { kind, word: 'Goal', path: `${objective.title} > ${project.title}` };
   return { kind, word: 'Project', path: project?.title ?? '' };
 }

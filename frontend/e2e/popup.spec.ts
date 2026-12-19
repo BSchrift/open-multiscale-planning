@@ -56,7 +56,7 @@ test('Delete task takes the task and its block off Today, and Undo, which takes 
   await expect(block).toBeVisible();
 
   await openProject(page, phone);
-  await expect(page.getByRole('button', { name: 'Edit task Draft the summary, 2h' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Draft the summary, 2 hours' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -64,7 +64,7 @@ test('Cancel drops the popup’s changes, and Esc, the close button or a tap out
   const phone = info.project.name === 'phone';
   const errors = await open(page);
   await openProject(page, phone);
-  const row = page.getByRole('button', { name: 'Edit task Draft the summary, 2h' });
+  const row = page.getByRole('button', { name: 'Draft the summary, 2 hours' });
   const popup = popupOf(page, 'Draft the summary');
 
   // Unchanged, Esc just closes it. Once open, so Esc isn't pressed before the popup is there to hear it.

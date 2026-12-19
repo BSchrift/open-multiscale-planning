@@ -1,0 +1,1 @@
+In Project settings, Cancel and Save now sit at its foot, and Mark done and Drop ask in place.

@@ -61,6 +61,8 @@ import type { SchedRow } from './model';
 import './schedule.css';
 import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
 import { Icon } from '../../../components/ds/Icon';
+import { PinnedBar } from '../../../components/ds/Bars';
+import { PlacingBar } from '../../../components/ds/Calendar';
 
 interface ScheduleStepProps {
   /** The Monday being planned. */
@@ -662,7 +664,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
                     <div className="small quiet">{context}</div>
                     {b && <div className="strong">{when}</div>}
                     {said}
-                    {buttons('sm')}
+                    {/* Placing, its buttons are in the placing bar at the foot of the week; editing a block, they're here. */}
+                    {editB && buttons('sm')}
                     <p className="small quiet holdhint">Hold the block, then drag it anywhere, or click a suggested time. Hold its bottom edge and drag to change the time.</p>
                   </div>
                 </section>
@@ -760,6 +763,19 @@ export function ScheduleStep(props: ScheduleStepProps) {
                 else if (x) selectBlock(x);
               }}
             />
+            {cur && !editB && (
+              <PinnedBar edge="bottom" className="schedplacing">
+                <PlacingBar
+                  name={cur.title}
+                  meta={context}
+                  status={b ? when : "There's no free time left this week."}
+                  place="Place here"
+                  canPlace={!!draftSlot}
+                  onPlace={() => void place()}
+                  cancel={skipDay ? { label: `Skip ${DAY_NAMES[weekday(skipDay)]}`, run: () => void skipThatDay() } : { label: 'Skip for now', run: skip }}
+                />
+              </PinnedBar>
+            )}
           </div>
         </div>
       </>

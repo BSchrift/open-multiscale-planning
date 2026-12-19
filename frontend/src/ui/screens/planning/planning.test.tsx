@@ -9,10 +9,21 @@ import { fakeSyncServer } from '../../../core/sync-testing';
 import { openTestDb } from '../../../platform/node-sqlite';
 import { planningToPlace } from '../../components/planning/usePlanning';
 import { openPlanning, seedWeek } from './testing';
+import { expectOnePrimary } from '../../app/testing';
 
 afterEach(cleanup);
 
 describe('the planning frame', () => {
+  it.each(['desktop', 'phone'] as const)('on %s, keeps to one filled button on every step', async (layout) => {
+    await openPlanning({ layout });
+    const steps = await screen.findByRole('tablist', { name: 'Planning steps' });
+    for (const tab of within(steps).getAllByRole('tab')) {
+      await userEvent.click(tab);
+      await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'));
+      expectOnePrimary();
+    }
+  });
+
   it('has four steps as tabs, starting at the Inbox, with counts in words and no step arrows', async () => {
     await openPlanning({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1') });
     const steps = await screen.findByRole('tablist', { name: 'Planning steps' });
@@ -238,7 +249,7 @@ describe('Does it fit?', () => {
     await waitFor(() => expect(fit()).toHaveTextContent('Fits · 1h 30m planned · 96h 30m free'));
     expect(fit()).toHaveAccessibleName('Fits, 1 hour 30 minutes planned, 96 hours 30 minutes free');
     expect(fit()).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(fit().querySelector('.meter')).toHaveAttribute('aria-hidden', 'true');
+    expect(fit().querySelector('.fitmeter')).toHaveAttribute('aria-hidden', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }));
     await waitFor(() => expect(fit()).toHaveTextContent('Fits · 3h 30m planned · 94h 30m free'));
     const delta = within(fit()).getByText('+2h');

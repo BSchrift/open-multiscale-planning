@@ -56,7 +56,7 @@ import { GoalsStep, shownGoals } from './GoalsStep';
 import { InboxStep, itemCount } from './InboxStep';
 import { FitBlock, standing, stretchFitLine } from './FitBlock';
 import { FitLine } from '../../components/planning/FitLine';
-import { PlanFrame } from '../../components/planning/PlanFrame';
+import { FlowFrame } from '../../components/ds/FlowFrame';
 import { firstStretch, fitOf, msWhen, needsCall, oneOffsIn, oneOffWhen, planContext, range, total, whereNow } from './model';
 import type { Act, Fit } from './model';
 import { ProjectsStep } from './ProjectsStep';
@@ -804,9 +804,8 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const datesLabel = first ? 'Your first stretch' : data.settings.plan_cadence ? 'Next stretch' : 'Planning for';
   const dates = !where.first && (
     <button className="framedates" type="button" aria-expanded={changing} aria-haspopup={phone ? 'dialog' : undefined} onClick={() => setChanging(!changing)}>
-      <span className="sr">{datesLabel}: </span>
-      {range(st)}
-      <Icon name="chevron-down" size="text" />
+      <span className="sr">{datesLabel}:</span> {range(st)}
+      <Icon name="chevron-down" size={16} />
     </button>
   );
   const nextDates = changing && (
@@ -849,23 +848,23 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onClose={doneAdding} />
     ) : null;
 
-  const actions =
+  const primary =
     step === 'finish' ? (
-      <>
-        <Button type="button" onClick={() => finish(false)}>
-          Finish
-        </Button>
-        <Button variant="primary" type="button" onClick={() => finish(true)}>
-          Finish and plan the week
-        </Button>
-      </>
+      <Button variant="primary" type="button" onClick={() => finish(true)}>
+        Finish and plan the week
+      </Button>
     ) : (
       <Button variant="primary" type="button" label={mainProcesses ? startWords.name : undefined} onClick={main}>
         {mainLabel}
       </Button>
     );
+  const secondary = step === 'finish' && (
+    <Button type="button" onClick={() => finish(false)}>
+      Finish
+    </Button>
+  );
   const frame = (content: ReactNode) => (
-    <PlanFrame
+    <FlowFrame
       phone={phone}
       title={title}
       dates={dates}
@@ -877,11 +876,13 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       step={step}
       onStep={(key) => go(key as StepKey)}
       onBack={at > 0 ? () => go(steps[at - 1]!) : null}
-      actions={actions}
+      primary={primary}
+      secondary={secondary}
+      commit={step === 'finish'}
       held={showPinned ? { text: pinned.text, onUndo: () => void undo(pinned.key) } : null}
     >
       {content}
-    </PlanFrame>
+    </FlowFrame>
   );
 
   if (phone) {

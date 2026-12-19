@@ -7,7 +7,8 @@ import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Sheet } from '../Sheet';
 import { Icon } from '../ds/Icon';
-import { Meter } from '../ds/Parts';
+import { Meter } from '../ds/Meter';
+import { SheetHead } from '../ds/SheetHead';
 
 export function FitLine(props: {
   text: string;
@@ -32,9 +33,9 @@ export function FitLine(props: {
   return (
     <>
       <button ref={opener} className={`fitline${props.over ? ' isover' : ''}`} type="button" aria-haspopup="dialog" aria-label={props.said} onClick={() => setOpen(true)}>
-        {props.over && <Icon name="warning" size="text" className="fwarn" />}
+        {props.over && <Icon name="warning" size={16} className="fwarn" />}
         <span className="fittext">{props.text}</span>
-        {props.max > 0 && <Meter now={props.over ? props.now : Math.min(props.now, props.max)} max={props.over ? props.now : props.max} apart />}
+        {props.max > 0 && <span className="fitmeter" aria-hidden="true"><Meter label="Planned" value={props.over ? props.now : Math.min(props.now, props.max)} max={props.over ? props.now : props.max} valueText={props.meterSaid} kind="accent" /></span>}
         {props.note && (
           <span key={props.note} className="fdelta" aria-hidden="true">
             {props.note}
@@ -42,11 +43,10 @@ export function FitLine(props: {
         )}
       </button>
       {open && (
-        <Sheet title="Does it fit?" onClose={close}>
+        <Sheet label="Does it fit?" onClose={close}>
+          <SheetHead title="Does it fit?" onClose={close} />
           {props.max > 0 ? (
-            <Meter label="Planned" now={props.now} max={props.over ? props.now : props.max} said={props.meterSaid}>
-              {props.text}
-            </Meter>
+            <Meter label="Planned" value={props.now} max={props.over ? props.now : props.max} valueText={props.meterSaid} kind="accent" line={props.text} />
           ) : (
             <p>{props.text}</p>
           )}

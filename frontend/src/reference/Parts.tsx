@@ -291,20 +291,21 @@ export function Parts() {
         </div>
         <div className="refflow">
           <FlowFrame
-            exit={<Button variant="quiet">Save and exit</Button>}
+            phone={false}
+            onExit={() => {}}
             title="Plan the week"
             dates={<Button variant="link">Dec 21 to 27</Button>}
             steps={[
-              { id: 'review', label: 'Review' },
-              { id: 'pick', label: 'Pick', count: 4 },
-              { id: 'schedule', label: 'Schedule', count: 6 },
+              { key: 'review', label: 'Review' },
+              { key: 'pick', label: 'Pick', count: '4 to pick' },
+              { key: 'schedule', label: 'Schedule', count: '6 to place' },
             ]}
             step={step}
             onStep={setStep}
             fit={<Meter label="Does it fit" value={590} max={5880} valueText="Fits, 9 hours 50 minutes planned, 88 hours 10 minutes free" line="Fits · 9h 50m planned · 88h 10m free" kind="project" />}
-            add={{ label: 'Add task', run: () => {} }}
+            add={{ label: 'Add task', onClick: () => {} }}
             commit
-            secondary={<Button>Back</Button>}
+            onBack={() => {}}
             primary={<Button variant="primary">Continue</Button>}
           >
             <p>Pick what goes into the week.</p>

@@ -18,10 +18,12 @@ export function ActionBar(props: { primary?: ReactNode; secondary?: ReactNode; q
   const slots = large ? [props.primary, props.secondary, props.quiet] : [props.quiet, props.secondary, props.primary];
   return (
     <div className={`actionbar${props.commit ? ' commit' : ''}${props.className ? ` ${props.className}` : ''}`} data-text={large ? 'large' : undefined}>
-      {/* There from the start, empty, so a message put in it is said. */}
-      <p className="actionmsg" role="alert">
-        {props.message}
-      </p>
+      {/* There from the start, empty, so a message put in it is said; only in a bar that can carry one, such as a form's. */}
+      {'message' in props && (
+        <p className="actionmsg" role="alert">
+          {props.message}
+        </p>
+      )}
       <div className="actionbtns">
         {slots.map((slot, i) => slot && <div key={i} className="actionslot">{slot}</div>)}
       </div>

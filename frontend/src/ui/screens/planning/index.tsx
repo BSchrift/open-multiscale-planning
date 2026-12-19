@@ -38,7 +38,8 @@ import type { FitPreview, NextName } from './WeekFit';
 import './planning.css';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
-import { PlanFrame } from '../../components/planning/PlanFrame';
+import { FlowFrame } from '../../components/ds/FlowFrame';
+import { SheetHead } from '../../components/ds/SheetHead';
 import { Sheet } from '../../components/Sheet';
 
 const STEPS = ['Inbox', 'Pick tasks', 'Schedule', 'Review'] as const;
@@ -254,25 +255,28 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   // Schedule, Continue steps down.
   const own = nextName?.own;
   const quiet = !!own || !!nextName?.secondary;
-  const actions = (
-    <>
-      <Button
-        variant={quiet ? 'secondary' : 'primary'}
-        type="button"
-        data-continue={quiet ? undefined : true}
-        aria-label={quiet ? undefined : nextName?.label}
-        aria-describedby={quiet ? undefined : nextName?.describedBy}
-        onClick={step === STEPS.length - 1 ? onFinish : () => onNext(step)}
-      >
-        {next(step)}
-      </Button>
-      {own && (
-        <Button variant="primary" type="button" data-continue label={own.label} onClick={own.run}>
-          {own.text}
-        </Button>
-      )}
-    </>
+  const continueButton = (
+    <Button
+      variant={quiet ? 'secondary' : 'primary'}
+      type="button"
+      data-continue={quiet ? undefined : true}
+      aria-label={quiet ? undefined : nextName?.label}
+      aria-describedby={quiet ? undefined : nextName?.describedBy}
+      onClick={step === STEPS.length - 1 ? onFinish : () => onNext(step)}
+    >
+      {next(step)}
+    </Button>
   );
+  // ActionBar's one-primary rule: Continue is the filled one unless the step's own action, or a task waiting to be
+  // placed, takes that place.
+  const primary = own ? (
+    <Button variant="primary" type="button" data-continue label={own.label} onClick={own.run}>
+      {own.text}
+    </Button>
+  ) : quiet ? undefined : (
+    continueButton
+  );
+  const secondary = quiet ? continueButton : undefined;
   // Add: what the step offers, on a step with things to add; New task on one that makes a new task at a time; else it
   // captures to the Inbox.
   const add = {
@@ -288,12 +292,12 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   const dates = (
     <button className="framedates" type="button" aria-expanded={weekOpen} aria-haspopup={phone ? 'dialog' : undefined} onClick={() => setWeekOpen(!weekOpen)}>
       {range}
-      <Icon name="chevron-down" size="text" />
+      <Icon name="chevron-down" size={16} />
     </button>
   );
   return (
     <div ref={root} className={phone ? 'planning pflow' : 'wide planning'}>
-      <PlanFrame
+      <FlowFrame
         phone={phone}
         title="Plan the week"
         dates={dates}
@@ -305,12 +309,15 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
         step={String(step)}
         onStep={(key) => go(Number(key))}
         onBack={step > 0 ? () => go(step - 1) : null}
-        actions={actions}
+        primary={primary}
+        secondary={secondary}
+        commit={step === STEPS.length - 1}
       >
         {body}
-      </PlanFrame>
+      </FlowFrame>
       {phone && weekOpen && (
-        <Sheet title="Week to plan" onClose={() => setWeekOpen(false)}>
+        <Sheet label="Week to plan" onClose={() => setWeekOpen(false)}>
+          <SheetHead title="Week to plan" onClose={() => setWeekOpen(false)} />
           {weekArrows}
         </Sheet>
       )}

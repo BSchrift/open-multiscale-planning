@@ -466,7 +466,7 @@ describe('A first plan', () => {
       // A first plan has no stretch behind it to look back on.
       expect(screen.getByRole('heading', { name: 'Step 1 of 5, Goals. Are these still your goals?' })).toBeVisible();
       expect(screen.queryByText(/milestones due in this time/)).toBeNull();
-      expect(await screen.findByText('Your first stretch: Nov 2 to Dec 31')).toBeVisible();
+      expect(await screen.findByRole('button', { name: 'Your first stretch: Nov 2 to Dec 31' })).toBeVisible();
       expect(readFlow().begunOn).toBe('2026-11-02');
       await userEvent.click(tab('Projects'));
       expect(await screen.findByRole('button', { name: 'Remove milestone Share a loaf from this plan' })).toBeVisible();
@@ -484,12 +484,12 @@ describe('A first plan', () => {
     it('continued on a later day, still starts the day planning began', async () => {
       writeFlow({ begunOn: '2026-10-30' });
       await flow(layout, 'goals', { seed: unplanned });
-      expect(await screen.findByText('Your first stretch: Oct 30 to Dec 31')).toBeVisible();
+      expect(await screen.findByRole('button', { name: 'Your first stretch: Oct 30 to Dec 31' })).toBeVisible();
       cleanup();
       // Begun on the stretch's own first day, it's that whole stretch.
       writeFlow({ begunOn: '2026-10-01' });
       await flow(layout, 'goals', { seed: unplanned });
-      expect(await screen.findByText('Your first stretch: Oct 1 to Dec 31')).toBeVisible();
+      expect(await screen.findByRole('button', { name: 'Your first stretch: Oct 1 to Dec 31' })).toBeVisible();
     });
 
     it('started late, is short, and planning the one after waits until the next day', async () => {
@@ -521,7 +521,7 @@ describe('A first plan', () => {
       fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2026-11-02' } });
       fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '2027-03-31' } });
       await userEvent.click(screen.getByRole('button', { name: 'Set dates' }));
-      expect(await screen.findByText('Your first stretch: Nov 2 to Mar 31')).toBeVisible();
+      expect(await screen.findByRole('button', { name: 'Your first stretch: Nov 2 to Mar 31' })).toBeVisible();
       expect((await getSettings(t.db)).plan_stretch.one_offs).toEqual([{ start: '2026-11-02', end: '2027-03-31' }]);
       expect((await record(t, 'milestone', 'm3'))?.stretch).toBe('2026-11-02');
     });
@@ -776,12 +776,12 @@ describe('Planning ahead', () => {
 
     it('keeps a note on Finish and sets the next stretch dates from the top', async () => {
       const { t } = await flow(layout, 'finish');
-      expect(await screen.findByText('Next stretch: Jan 1 to Mar 31')).toBeVisible();
+      expect(await screen.findByRole('button', { name: 'Next stretch: Jan 1 to Mar 31' })).toBeVisible();
       await userEvent.type(screen.getByRole('textbox', { name: 'Anything to do differently this stretch? (optional)' }), 'Fewer projects');
       await userEvent.click(screen.getByRole('button', { name: /^(Your first stretch|Next stretch|Planning for):/ }));
       fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '2027-02-15' } });
       await userEvent.click(screen.getByRole('button', { name: 'Set dates' }));
-      expect(await screen.findByText('Next stretch: Jan 1 to Feb 15')).toBeVisible();
+      expect(await screen.findByRole('button', { name: 'Next stretch: Jan 1 to Feb 15' })).toBeVisible();
       expect((await getSettings(t.db)).plan_stretch.one_offs).toEqual([{ start: '2027-01-01', end: '2027-02-15' }]);
       await userEvent.click(tab('Goals'));
       await userEvent.click(tab('Finish'));
@@ -1606,7 +1606,7 @@ describe('Planning ahead', () => {
   it('with no cadence, Finish keeps the planned stretch, so its plan holds on the days after', async () => {
     const { t, close } = await flow('desktop', 'finish', { seed: async (w) => (await seed(w), updateSettings(w, { plan_cadence: null })) });
     expect(await screen.findByRole('heading', { name: 'Step 5 of 5, Finish. Ready for Nov 5 to Feb 5' })).toBeVisible();
-    expect(screen.getByText('Planning for: Nov 5 to Feb 5')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Planning for: Nov 5 to Feb 5' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Finish' }));
     await waitFor(() => expect(close).toHaveBeenCalled());
     const { plan_stretch } = await getSettings(t.db);

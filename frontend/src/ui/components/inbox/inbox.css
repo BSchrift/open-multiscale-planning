@@ -140,8 +140,14 @@
   min-width: 0;
 }
 
-[data-layout='phone'] .inboxacts > .btn {
+/* On phone the two actions share the bar evenly: Add to…'s button inside its picker's wrapper as well. */
+[data-layout='phone'] .inboxacts > .btn,
+[data-layout='phone'] .inboxacts > .inboxaddto {
   flex: 1 1 0;
+}
+
+[data-layout='phone'] .inboxacts > .inboxaddto > .btn {
+  width: 100%;
 }
 
 /* A question takes the whole bar in place of what it asks about. */

@@ -51,7 +51,13 @@
   grid-column: 2 / -1;
 }
 
-[data-layout='desktop'] .capgrid :is(.fieldlabel, .weeklbl, .notesname, .attachname) {
+/* Each label in the first column. Named under its wrapper too, so it outweighs the rule above that sends the wrapper's
+   other children to the second. */
+[data-layout='desktop'] .capgrid :is(.fieldlabel, .weeklbl, .notesname, .attachname),
+[data-layout='desktop']
+  .capgrid
+  :is(.sendto, .sendto > .textfield, .weekpills, .notesfield, .notesfield > .between, .attachments)
+  > :is(.fieldlabel, .weeklbl, .notesname, .attachname) {
   grid-column: 1;
   margin: 0;
   color: inherit;

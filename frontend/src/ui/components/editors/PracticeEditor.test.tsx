@@ -7,6 +7,10 @@ import type { Practice } from '../../../core/types';
 import { renderScreen } from '../../app/testing';
 import { practiceRule } from './PracticeEditor';
 
+/** Add practice's own button, which on phone sits in the sheet's pinned foot rather than in the form. */
+const addOf = (form: HTMLElement) => screen.getAllByRole<HTMLButtonElement>('button', { name: 'Add practice' }).find((b) => b.form === form)!;
+
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -112,7 +116,7 @@ describe('the practice editor', () => {
     expect(within(e.days()).getAllByRole('checkbox', { checked: true }).map((c) => c.getAttribute('aria-label'))).toEqual(['Monday', 'Tuesday', 'Friday']);
     await userEvent.click(within(e.editor).getByRole('radio', { name: 'Times a week' }));
     await userEvent.click(within(e.days()).getByRole('button', { name: 'Every day' }));
-    expect(within(e.editor).getByText(/^On any days\. Planning spreads them out, one a day at most\.$/)).toBeVisible();
+    expect(within(e.editor).queryByText(/first\.$|Planning spreads/)).toBeNull();
     expect(within(e.editor).getByText('3 sessions, 1h 30m a week')).toBeVisible();
     await e.save();
     expect(await e.read()).toMatchObject({ per: 'week', target_min: 90, sessions: 3, days: [0, 1, 2, 3, 4, 5, 6] });
@@ -122,7 +126,7 @@ describe('the practice editor', () => {
     const e = await open({ per: 'week', target_min: 90, sessions: 3 });
     expect(within(e.editor).getByRole('radio', { name: 'Times a week' })).toBeChecked();
     for (const name of ['Tuesday', 'Thursday', 'Saturday', 'Sunday']) await userEvent.click(e.day(name));
-    expect(within(e.editor).getByText(/^Mon, Wed and Fri first\. Planning spreads them out/)).toBeVisible();
+    expect(within(e.editor).getByText('Mon, Wed and Fri first.', { exact: true })).toBeVisible();
     expect(within(e.editor).getByText('3 times a week, 30m each, preferably on Mon, Wed and Fri, at 7am')).toBeVisible();
     await e.save();
     expect(await e.read()).toMatchObject({ per: 'week', target_min: 90, sessions: 3, days: [0, 2, 4] });
@@ -278,11 +282,11 @@ describe('Add practice', () => {
     await userEvent.type(within(form).getByLabelText('Name'), 'Stretching');
     await userEvent.click(within(form).getByRole('radio', { name: 'Times a week' }));
     for (let i = 0; i < 4; i++) await userEvent.click(within(form).getByRole('button', { name: 'One fewer time a week' }));
-    await userEvent.click(within(form).getByRole('button', { name: 'Add practice' }));
+    await userEvent.click(addOf(form));
     const added = (await t.db.all<{ data: string }>("SELECT data FROM records WHERE type = 'practice'")).map((r) => JSON.parse(r.data) as Practice);
     expect(added[0]).toMatchObject({ title: 'Stretching', objective_id: 'g1', per: 'week', sessions: 3, target_min: 90, preferred_times: [420], state: 'active' });
     // A count waits to be placed.
-    expect(await screen.findByText('Practice added. It waits in To schedule on Week until you give it a time.')).toBeVisible();
+    expect(await screen.findByText('Added Stretching.', { exact: true })).toBeVisible();
   });
 
   it('places one at set times on the days still ahead, with Undo', async () => {
@@ -291,9 +295,9 @@ describe('Add practice', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add practice' }));
     const form = screen.getByRole('form', { name: 'Add practice' });
     await userEvent.type(within(form).getByLabelText('Name'), 'Stretching');
-    await userEvent.click(within(form).getByRole('button', { name: 'Add practice' }));
+    await userEvent.click(addOf(form));
     // Monday's 7am has passed: Tuesday to Sunday.
-    expect(await screen.findByText('Practice added. Placed 6 sessions at their set times.')).toBeVisible();
+    expect(await screen.findByText('Added Stretching. Placed 6 sessions at their set times.')).toBeVisible();
     expect((await listRecords(t.db, 'time_block')).filter((b) => !b.cancelled)).toHaveLength(6);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await listRecords(t.db, 'time_block')).filter((b) => !b.cancelled)).toHaveLength(0));

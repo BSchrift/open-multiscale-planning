@@ -566,8 +566,8 @@ describe('Week on desktop', () => {
     await userEvent.keyboard('{ArrowDown}');
     await userEvent.keyboard('{Enter}');
     const ask = await screen.findByRole('group', { name: 'Use 7:15am in future weeks too?' });
-    expect(ask).toHaveAccessibleDescription('Piano practice moved to Wed 7:15am.');
-    expect(await within(ask).findByRole('status')).toHaveTextContent('Piano practice moved to Wed 7:15am. Use 7:15am in future weeks too?');
+    expect(ask).not.toHaveAccessibleDescription();
+    expect(await within(ask).findByRole('status')).toHaveTextContent('Use 7:15am in future weeks too?');
     expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['No, just this week', 'Yes, on Wednesdays', 'Yes, every day']);
     await userEvent.click(within(ask).getByRole('button', { name: 'Yes, every day' }));
     await waitFor(async () => expect((await getRecord(t.db, 'practice', 'pr'))?.preferred_times).toEqual([7 * 60 + 15]));

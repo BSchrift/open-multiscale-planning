@@ -92,12 +92,12 @@ describe("a practice's popup", () => {
     });
   }
 
-  it('Remove from calendar says first what it does and for how long, and Change set time goes to the schedule', async () => {
+  it('Remove from calendar carries no explanation, and Change set time goes to Starts at', async () => {
     const t = await open('today', later);
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, 4pm to 4:30pm/ }));
     const popup = await popupOf('Piano practice');
     const section = sectionOf(popup);
-    expect(within(section).getByText("Taken off, it waits in To schedule for another time today. Next Monday it's back at 4pm.")).toBeVisible();
+    expect(within(section).queryByText(/^Taken off/)).toBeNull();
     await userEvent.click(within(section).getByRole('button', { name: 'Change set time' }));
     expect(popup.querySelector('.schedfields')).toContainElement(document.activeElement as HTMLElement);
     await userEvent.click(within(section).getByRole('button', { name: 'Remove from calendar' }));
@@ -184,8 +184,12 @@ describe("a practice's popup", () => {
     expect(await screen.findByText('Paused Piano practice.')).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'practice', 'pr'))?.state).toBe('paused'));
     expect(await within(popup).findByRole('button', { name: 'Resume practice' })).toBeVisible();
+    // Paused shows by its name too, with the pause icon, as its rows on Goals and Plan show it.
+    const pill = within(popup.querySelector<HTMLElement>('.taskpophead')!).getByText('Paused').closest('.pill')!;
+    expect(pill.querySelector('[data-icon="pause"]')).not.toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'practice', 'pr'))?.state).toBe('active'));
+    await waitFor(() => expect(within(popup).queryByText('Paused')).toBeNull());
   });
 
   it("opens from a session that ended, which asks on itself on phone, and its section asks how it went in a practice's words", async () => {
@@ -273,7 +277,9 @@ describe("a practice's popup", () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Piano practice' })).toBeNull());
     await userEvent.click(await screen.findByRole('button', { name: /^Now, Piano practice, 1:45pm to 2:30pm/ }));
     const popup = await popupOf('Piano practice');
-    expect(within(popup).getByText('Piano practice was dropped. No sessions are planned, and its history stays.')).toBeVisible();
+    // Said by a Dropped pill by its name, with no sentence.
+    expect(within(popup).getByText('Dropped').closest('.pill')?.parentElement).toHaveClass('taskpophead');
+    expect(within(popup).queryByText(/was dropped/)).toBeNull();
     expect(within(popup).queryByRole('button', { name: 'Drop practice' })).toBeNull();
   });
 });

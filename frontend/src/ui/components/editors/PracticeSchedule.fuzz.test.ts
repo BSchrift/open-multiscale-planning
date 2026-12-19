@@ -71,7 +71,7 @@ describe('a practice schedule', () => {
     const slot = fc.tuple(fc.integer({ min: 0, max: 1380 }), fc.integer({ min: 15, max: 60 })).map(([start, length]) => ({ date: '2026-12-14', start, end: start + length }));
     fuzz(anyPractice(), slot, fc.integer({ min: 0, max: 6 }), fc.integer({ min: 0, max: 120 }), (p, s, day, wasMin) => {
       const q = keepQuestion(p, s, day as Weekday, wasMin);
-      const said = [q.what, q.question, q.replaces, ...q.choices.flatMap((c) => [c.label, c.done])].join(' ');
+      const said = [q.question, ...q.choices.flatMap((c) => [c.label, c.done])].join(' ');
       expect(said).not.toMatch(/NaN|undefined/);
     });
   });

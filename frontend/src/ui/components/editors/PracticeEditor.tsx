@@ -462,18 +462,29 @@ export function PracticeAdd(props: {
     if (!made?.id) return;
     props.onAdded?.(made.id);
     if ('added' in made) {
-      // On phone, To schedule is Today's: the strip's count opens it. Desktop's is on Week.
-      const waits = `Practice added. It waits in ${layout === 'phone' ? 'To schedule' : 'To schedule on Week'} until you give it a time.`;
-      toast.show(made.said ? `Practice added. ${made.said}` : waits, {
-        step: { name: 'Add', words: 'Practice added.', subject: { type: 'practice', id: made.id }, ...made.added },
-      });
+      const added = `Added ${name}.`;
+      toast.show(made.said ? `${added} ${made.said}` : added, { step: { name: 'Add', words: added, subject: { type: 'practice', id: made.id }, ...made.added } });
     }
     props.onClose();
   };
 
+  const formId = useId();
+  // On phone the buttons pin at the sheet's foot, Add practice first (the sheet stacks them at the large text sizes);
+  // in place on desktop they end the form.
+  const buttons = (
+    <div className="row btnrow">
+      <Button variant="primary" size="compact" className="grow" type="submit" form={formId}>
+        Add practice
+      </Button>
+      <Button size="compact" type="button" onClick={props.onClose}>
+        Cancel
+      </Button>
+    </div>
+  );
+  const phone = layout === 'phone';
   return (
-    <SheetOnPhone label="Add practice" onClose={props.onClose}>
-      <form className="stack8 editor" aria-label="Add practice" onSubmit={save}>
+    <SheetOnPhone label="Add practice" onClose={props.onClose} footer={phone ? buttons : undefined}>
+      <form id={formId} className="stack8 editor" aria-label="Add practice" onSubmit={save}>
         <h2>Add practice</h2>
         <label className="popfield">
           Name
@@ -504,14 +515,7 @@ export function PracticeAdd(props: {
             {error}
           </div>
         )}
-        <div className="row">
-          <Button variant="primary" size="compact" className="grow" type="submit">
-            Add practice
-          </Button>
-          <Button size="compact" type="button" onClick={props.onClose}>
-            Cancel
-          </Button>
-        </div>
+        {!phone && buttons}
       </form>
     </SheetOnPhone>
   );

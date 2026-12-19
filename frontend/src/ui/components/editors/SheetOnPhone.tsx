@@ -3,12 +3,15 @@ import type { ReactNode } from 'react';
 import { useApp } from '../../app/store';
 import { Sheet } from '../Sheet';
 
-/** An add form: in place on desktop, a sheet on phone. Either way, closing gives focus back to what opened it. */
-export function SheetOnPhone(props: { label: string; onClose(): void; children: ReactNode }) {
+/**
+ * An add form: in place on desktop, a sheet on phone, with footer's buttons pinned at its foot. Either way, closing gives
+ * focus back to what opened it.
+ */
+export function SheetOnPhone(props: { label: string; onClose(): void; footer?: ReactNode; children: ReactNode }) {
   const { layout } = useApp();
   if (layout === 'phone') {
     return (
-      <Sheet label={props.label} tall onClose={props.onClose}>
+      <Sheet label={props.label} tall onClose={props.onClose} footer={props.footer}>
         {props.children}
       </Sheet>
     );

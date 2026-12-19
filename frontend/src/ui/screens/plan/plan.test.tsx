@@ -10,6 +10,10 @@ import { goToStep, readFlow, writeFlow } from './flowState';
 import type { StepKey } from './flowState';
 import { moreLine } from './moreLine';
 
+/** Add practice's own button, which on phone sits in the sheet's pinned foot rather than in the form. */
+const addOf = (form: HTMLElement) => screen.getAllByRole<HTMLButtonElement>('button', { name: 'Add practice' }).find((b) => b.form === form)!;
+
+
 afterEach(() => {
   cleanup();
   localStorage.clear();
@@ -911,7 +915,7 @@ describe('Planning ahead', () => {
       await userEvent.click(add);
       const form = screen.getByRole('form', { name: 'Add practice' });
       await userEvent.type(within(form).getByRole('textbox', { name: 'Name' }), 'Read about baking');
-      await userEvent.click(within(form).getByRole('button', { name: 'Add practice' }));
+      await userEvent.click(addOf(form));
       await waitFor(() => expect(screen.queryByRole('form', { name: 'Add practice' })).toBeNull());
       expect(await screen.findByText('Read about baking')).toBeVisible();
       expect(screen.getByText('30m every day, at 7am')).toBeVisible();

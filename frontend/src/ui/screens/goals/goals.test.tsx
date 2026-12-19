@@ -7,6 +7,10 @@ import { holdTimers, pass, pickFrom, renderScreen, typeTime } from '../../app/te
 import type { Harness } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
+/** Add practice's own button, which on phone sits in the sheet's pinned foot rather than in the form. */
+const addOf = (form: HTMLElement) => screen.getAllByRole<HTMLButtonElement>('button', { name: 'Add practice' }).find((b) => b.form === form)!;
+
+
 afterEach(cleanup);
 
 // The harness clock is Monday Nov 2, 2026, in Chicago. The cadence is calendar quarters: Oct 1 to Dec 31.
@@ -1225,11 +1229,11 @@ describe('Goals', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'Add practice' }));
       const form = screen.getByRole('form', { name: 'Add practice' });
-      await userEvent.click(within(form).getByRole('button', { name: 'Add practice' }));
+      await userEvent.click(addOf(form));
       expect(within(form).getByRole('alert')).toHaveTextContent('Give it a name.');
       await userEvent.type(within(form).getByLabelText('Name'), 'Juggling');
-      await userEvent.click(within(form).getByRole('button', { name: 'Add practice' }));
-      expect(await screen.findByText('Practice added. Placed 6 sessions at their set times.')).toBeVisible();
+      await userEvent.click(addOf(form));
+      expect(await screen.findByText('Added Juggling. Placed 6 sessions at their set times.')).toBeVisible();
       const rows = await t.db.all<{ objective_id: string | null; target_min: number }>("SELECT objective_id, target_min FROM practice WHERE title = 'Juggling'");
       expect(rows).toEqual([{ objective_id: null, target_min: 30 }]);
     });

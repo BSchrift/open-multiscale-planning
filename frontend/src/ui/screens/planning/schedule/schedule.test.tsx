@@ -342,7 +342,7 @@ describe('Schedule on desktop', () => {
     const session = await screen.findByRole('group', { name: /^Morning stretch, Tue Nov 3, 7am to 7:30am, Practice\./ });
     fireEvent.keyDown(session, { key: 'ArrowDown' });
     const ask = await screen.findByRole('group', { name: 'Use 7:15am in future weeks too?' });
-    expect(ask).toHaveAccessibleDescription('Morning stretch moved to Tue 7:15am.');
+    expect(ask).not.toHaveAccessibleDescription();
     // Moving a block leaves the task being placed as it was.
     expect(rowButton(/^Collect the sources/)).toHaveAttribute('aria-current', 'step');
     expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['No, just this week', 'Yes, on Tuesdays', 'Yes, on Tuesdays and Wednesdays']);
@@ -908,7 +908,7 @@ describe('Schedule on phone', () => {
     fireEvent.pointerMove(window, { clientY: 348 });
     fireEvent.pointerUp(window, { clientY: 348 });
     const ask = await screen.findByRole('dialog', { name: 'Use this in future weeks too?' });
-    expect(within(ask).getByRole('group', { name: 'Use 8am in future weeks too?' })).toHaveAccessibleDescription('Morning stretch moved to Tue 8am.');
+    expect(within(ask).getByRole('group', { name: 'Use 8am in future weeks too?' })).not.toHaveAccessibleDescription();
     await userEvent.click(within(ask).getByRole('button', { name: 'No, just this week' }));
     expect(screen.queryByRole('dialog', { name: 'Use this in future weeks too?' })).toBeNull();
   });

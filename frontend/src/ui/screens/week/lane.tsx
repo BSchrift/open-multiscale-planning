@@ -109,7 +109,7 @@ export function LaneCard(props: {
  */
 export function LaneActions(props: {
   item: LaneItem;
-  /** Off for weeks other than this one, which plan through Schedule. */
+  /** Off for weeks gone by. */
   canPlace: boolean;
   onPlace(slot: Slot): void;
   onChoose?(): void;

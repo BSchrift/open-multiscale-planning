@@ -27,6 +27,8 @@ export function PopupShell(props: {
   close(): void;
   /** Under the name, such as why a task is suggested. */
   top?: ReactNode;
+  /** A state pill by the name, such as a paused practice's Paused. */
+  state?: ReactNode;
   /** What can be done to it first, then its fields. Actions that leave the popup for the calendar reach `leave`. */
   children: ReactNode;
   error?: string;
@@ -77,6 +79,7 @@ export function PopupShell(props: {
                 )}
               </h2>
             )}
+            {props.state}
             {!phone && (
               <button className="taskpopclose" type="button" aria-label="Close" onClick={props.leave}>
                 <Icon name="close" />

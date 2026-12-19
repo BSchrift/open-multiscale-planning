@@ -139,8 +139,8 @@ export interface KeepChoice {
 }
 
 /**
- * After a practice session moved to a new time on its day, or got a new length: what moved, the question, its Yes
- * choices with the narrowest first, and what the widest replaces. No, just this week, always comes first.
+ * After a practice session moved to a new time on its day, or got a new length: the question and its Yes choices with
+ * the narrowest first, the widest naming its days. No, just this week, always comes first.
  */
 export function keepQuestion(p: Practice, slot: { date: LocalDate; start: TimeOfDay; end: TimeOfDay }, day: Weekday, wasMin: Minutes) {
   const length = slot.end - slot.start;
@@ -148,25 +148,19 @@ export function keepQuestion(p: Practice, slot: { date: LocalDate; start: TimeOf
   if (length !== wasMin) {
     const minutes = formatMinutes(length);
     return {
-      what: `${p.title} is now ${minutes} on ${DAY_NAMES[day]}.`,
       question: `Use ${minutes} in future weeks too?`,
       choices: [{ label: 'Yes, for every session', keep: { length: true }, done: `${p.title} is now ${minutes} each time.` }] as KeepChoice[],
-      replaces: '',
     };
   }
-  const what = `${p.title} moved to ${DAY_NAMES[day]!.slice(0, 3)} ${at}.`;
   const question = `Use ${at} in future weeks too?`;
   const days = sorted(practiceDays(p));
-  if (p.per === 'week') return { what, question, choices: [{ label: 'Yes, for every session', keep: { time: 'every' }, done: `${p.title} is now ${at} for every session.` }] as KeepChoice[], replaces: '' };
+  if (p.per === 'week') return { question, choices: [{ label: 'Yes, for every session', keep: { time: 'every' }, done: `${p.title} is now ${at} for every session.` }] as KeepChoice[] };
   const plural = (d: Weekday) => `${DAY_NAMES[d]}s`;
   const where = isAll(days) ? 'every day' : isWeekdays(days) ? 'every weekday' : isWeekends(days) ? 'on weekends' : `on ${list(days.map(plural))}`;
   const every: KeepChoice = { label: `Yes, ${where}`, keep: { time: 'every' }, done: `${p.title} is now ${at} ${where}.` };
   const onDay: KeepChoice = { label: `Yes, on ${plural(day)}`, keep: { time: 'day' }, done: `${p.title} is now ${at} on ${plural(day)}.` };
   const choices = !days.includes(day) ? [every] : days.length > 1 ? [onDay, every] : [onDay];
-  const own = storedDayTimes(p);
-  const others = days.filter((d) => d !== day && own?.[d] != null && own[d] !== slot.start);
-  const replaces = choices.length > 1 && others.length ? `The last one replaces ${list(others.map((d) => `${DAY_NAMES[d]}'s ${formatTimeOfDay(own![d]!)}`))}.` : '';
-  return { what, question, choices, replaces };
+  return { question, choices };
 }
 
 const hhmm = (t: TimeOfDay) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
@@ -224,10 +218,7 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
             more="One more time a week"
           />
           {chips('Preferred days')}
-          <div className="small quiet">
-            {isAll(s.days) || !s.days.length ? 'On any days.' : `${list(s.days.map((d) => dayWord(d, false)))} first.`} Planning spreads them out, one a day at
-            most.
-          </div>
+          {!isAll(s.days) && s.days.length > 0 && <div className="small quiet">{`${list(s.days.map((d) => dayWord(d, false)))} first.`}</div>}
         </div>
       )}
       <div className="stack8">

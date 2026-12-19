@@ -89,6 +89,12 @@ test('Week shows them as planned, and the day whose time is taken waits above it
     await expect(week.getByRole('button', { name: /^Morning run, \w{3} \w{3} \d+, 7am/ })).toHaveCount(4);
     const chip = week.getByRole('button', { name: 'Morning run, Practice, 30 minutes on Thursday, 7 AM is taken, to schedule' });
     await expect(chip.locator('[data-icon="warning"]')).toBeVisible();
+    // Opened, next week's card says why and offers times, as phone's does.
+    await chip.click();
+    const card = week.getByRole('group', { name: 'Morning run' });
+    await expect(card.getByText('7am is taken by Dentist, so 8am')).toBeVisible();
+    await expect(card.getByRole('group', { name: 'Suggested times for Morning run' }).getByRole('button').first()).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Choose a time' })).toBeVisible();
   }
   await shoot(page, info, 'week');
 });
@@ -134,11 +140,11 @@ test('Today shows the session at its set time, and Remove from calendar puts it 
   // The toast goes before the screen is kept.
   await expect(page.getByText(/^Placed 5 practice sessions/)).toHaveCount(0, { timeout: 15_000 });
   await shoot(page, info, 'today');
-  // Its popup, a dialog on desktop and a sheet on phone, says what taking it off does before it's chosen. On phone a
+  // Its popup, a dialog on desktop and a sheet on phone, offers Remove from calendar with no explanation. On phone a
   // first tap selects the block and a second opens it.
   await openBlock(page, block, info.project.name === 'phone');
   const popup = page.getByRole('dialog', { name: 'Morning run' });
-  await expect(popup.getByText("Taken off, it waits in To schedule for another time today. Next Tuesday it's back at 7am.")).toBeVisible();
+  await expect(popup.getByText(/^Taken off/)).toHaveCount(0);
   await expect(popup.getByRole('button', { name: 'Change set time' })).toBeVisible();
   await shoot(page, info, 'remove');
   await popup.getByRole('button', { name: 'Remove from calendar' }).click();

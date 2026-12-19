@@ -5,7 +5,8 @@
 // Goals open it with no block. Top to bottom: its name, which a tap renames; the block's section, or Pause or Resume practice with no
 // block; its goal, its schedule (how often, each session's length and its time) and its notes; then Drop practice,
 // Cancel and Save. The fields save together on Save, with Undo, as the editor on Goals saves them; the actions save as
-// they go, each with its own Undo. A dropped practice shows its block and says so. Planning has no fields: it's
+// they go, each with its own Undo. A paused practice says so in a Paused pill by its name, and a dropped one shows its
+// block with a Dropped pill. Planning has no fields: it's
 // the app's own task, finished by finishing the plan, so its popup has its block's section and Close.
 
 import { useEffect } from 'react';
@@ -21,6 +22,7 @@ import { useQuery } from '../../app/store';
 import type { PopFor } from '../../components/blocks/BlockName';
 import { BlockSection } from '../../components/blocks/BlockSection';
 import { Button } from '../../components/ds/Button';
+import { Pill } from '../../components/Pill';
 import { GoalField, usePracticeActions, usePracticeDraft } from '../../components/editors/PracticeEditor';
 import { ScheduleFields } from '../../components/editors/PracticeSchedule';
 import { HomeNotes } from '../notes/NoteList';
@@ -76,9 +78,8 @@ function PracticePopup(props: { practice: Practice; goals: readonly Objective[];
   const { paused, pause, end } = usePracticeActions(p, close);
   if (p.state === 'ended') {
     return (
-      <PopupShell label={p.title} name={p.title} leave={closed(close)} close={close}>
+      <PopupShell label={p.title} name={p.title} state={<Pill tone="grey">Dropped</Pill>} leave={closed(close)} close={close}>
         {props.block}
-        <p className="small quiet">{p.title} was dropped. No sessions are planned, and its history stays.</p>
       </PopupShell>
     );
   }
@@ -86,6 +87,11 @@ function PracticePopup(props: { practice: Practice; goals: readonly Objective[];
     <PopupShell
       label={p.title}
       name={draft.form.title}
+      state={paused && (
+        <Pill tone="grey" icon="pause">
+          Paused
+        </Pill>
+      )}
       rename={(title) => draft.edit({ title })}
       leave={draft.leave}
       close={close}

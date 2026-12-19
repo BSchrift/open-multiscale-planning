@@ -93,8 +93,9 @@ test("planned without a cadence, the stretch starts in three days, Finish says t
 
   const toast = page.locator('.toast');
   await expect(toast).toContainText('Your plan for Nov 5 to Feb 5 is set.');
-  const next = page.getByRole('region', { name: 'Next stretch, Nov 5 to Feb 5' });
-  await expect(next).toContainText('First loaf');
+  // With no stretch now, the planned one's projects take the timeline on their own.
+  const next = page.getByRole('region', { name: 'Projects in the next stretch' });
+  await expect(next.locator('.sttrack .gdia').first()).toBeAttached();
   // The first plan this device has made: Undo puts back settings that had no stretch at all.
   await toast.getByRole('button', { name: 'Undo' }).click();
   await expect(next).toHaveCount(0);

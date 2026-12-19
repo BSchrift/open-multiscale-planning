@@ -447,7 +447,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     ) : movingBlock && moving ? (
       <PlacingBar
         name={movingBlock.title}
-        meta={`${KIND_WORD[movingBlock.kind]} · ${when(moving.at)}`}
+        meta={`Moving · ${when(moving.at)}`}
         status={slotNotes({ ...moving.at, id: movingBlock.id }, { kind: movingBlock.kind === 'one_off' ? 'one_off' : 'project' }, model.ctx).join(' ')}
         place="Move here"
         onPlace={() => void moveHere()}

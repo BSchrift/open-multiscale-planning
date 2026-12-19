@@ -551,7 +551,7 @@ describe('Week on desktop', () => {
     await userEvent.keyboard('{ArrowDown}');
     // Nothing is saved until Move here.
     expect((await block('b1')(t))?.start).toBe(at('18:00', TUE));
-    expect(await screen.findByText(/ · Tue Nov 3, 6:15pm to 7:15pm \(1h\)$/)).toBeVisible();
+    expect(await screen.findByText(/^Moving · Tue Nov 3, 6:15pm to 7:15pm \(1h\)$/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Move here' }));
     await waitFor(async () => expect((await block('b1')(t))?.start).toBe(at('18:15', TUE)));
     expect(screen.queryByRole('region', { name: 'Placing Draft the summary' })).toBeNull();

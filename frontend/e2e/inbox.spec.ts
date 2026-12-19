@@ -751,14 +751,14 @@ for (const [width, height, keyboard] of [
     };
     const cancel = sheet.getByRole('button', { name: 'Cancel' });
     // The name, Estimate under it, and Cancel and Save all clear the keyboard.
-    for (const control of [field, sheet.getByRole('slider', { name: 'Estimate' }), cancel, save]) await clear(control);
+    for (const control of [field, sheet.getByRole('slider', { name: 'Time estimate' }), cancel, save]) await clear(control);
 
     // Typing what matches opens the list, with Estimate waiting in Add details; the name, the first match, whole and inside
     // the list, and Cancel and Save still clear the keyboard, and the sheet doesn't scroll.
     await field.pressSequentially('the');
     const list = sheet.getByRole('listbox', { name: 'A new task or one you have' });
     await expect(list.getByRole('option')).toHaveCount(3);
-    await expect(sheet.getByRole('slider', { name: 'Estimate' })).toHaveCount(0);
+    await expect(sheet.getByRole('slider', { name: 'Time estimate' })).toHaveCount(0);
     const match = list.getByRole('option').nth(1);
     for (const control of [field, match, cancel, save]) await clear(control);
     const [row, box] = [(await match.boundingBox())!, (await list.boundingBox())!];

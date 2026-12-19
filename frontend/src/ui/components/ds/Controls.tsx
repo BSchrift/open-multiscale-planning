@@ -43,6 +43,7 @@ export function Switch(props: {
  * One choice of two or three values, such as Calendar | List, or of options longer than a few words in its stacked form,
  * one option a line: a radio group with one tab stop, the arrow keys moving the choice. At the large text sizes every
  * Segmented stacks (the large-text stylesheet), still one radio group.
+ * Wide, it is as wide as the fields around it, its choices sharing the width.
  */
 export function Segmented<T extends string>(props: {
   label: string;
@@ -51,6 +52,8 @@ export function Segmented<T extends string>(props: {
   onChange(value: T): void;
   /** One option a line, for options longer than a few words, at every text size. */
   stacked?: boolean;
+  /** As wide as the fields around it, its choices sharing the width. */
+  wide?: boolean;
 }) {
   const { options, value, onChange } = props;
   const at = options.findIndex(([v]) => v === value);
@@ -63,7 +66,7 @@ export function Segmented<T extends string>(props: {
     (event.currentTarget.parentElement?.children[to] as HTMLElement | undefined)?.focus();
   };
   return (
-    <div className={`seg${props.stacked ? ' stacked' : ''}`} role="radiogroup" aria-label={props.label}>
+    <div className={`seg${props.stacked ? ' stacked' : ''}${props.wide ? ' segwide' : ''}`} role="radiogroup" aria-label={props.label}>
       {options.map(([v, text], i) => (
         <button
           key={v}

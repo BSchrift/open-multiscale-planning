@@ -145,7 +145,7 @@ describe('a one off at a time of day', () => {
     const t = await renderScreen('oneoffs', { seed: seedList });
     const form = await screen.findByRole('form', { name: 'Add a one off' });
     const addTime = () => within(form).queryByRole('button', { name: 'Add time' });
-    const time = () => within(form).queryByLabelText('Set time');
+    const time = () => within(form).queryByLabelText('Starts at');
     // It starts with no day and no time, and a time waits for a day.
     expect(within(form).queryByLabelText('Day')).toBeNull();
     expect(addTime()).toBeNull();
@@ -155,7 +155,9 @@ describe('a one off at a time of day', () => {
     fireEvent.change(within(form).getByLabelText('Day'), { target: { value: '2026-11-04' } });
     await userEvent.click(addTime()!);
     await userEvent.click(within(form).getByRole('radio', { name: 'Set time' }));
-    expect(time()).toHaveAccessibleDescription("With a time, it's placed then by itself when that time is free.");
+    // No line under it to explain it: the time says what it does.
+    expect(time()).not.toHaveAccessibleDescription();
+    expect(within(form).queryByText(/placed then by itself/)).toBeNull();
     await userEvent.click(within(form).getByRole('button', { name: 'Add end date' }));
     fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '2026-11-05' } });
     expect(time()).toBeNull();
@@ -172,6 +174,26 @@ describe('a one off at a time of day', () => {
     expect((await blocks()).map((b) => b.start)).toEqual(['2026-11-04T15:00:00Z']);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await blocks()).toEqual([]));
+  });
+
+  it('ends a set time at its start and Time estimate, each moving the other', async () => {
+    await renderScreen('oneoffs', { seed: seedList });
+    const form = await screen.findByRole('form', { name: 'Add a one off' });
+    const estimate = within(form).getByRole('slider', { name: 'Time estimate' });
+    await userEvent.click(within(form).getByRole('button', { name: 'Add day' }));
+    fireEvent.change(within(form).getByLabelText('Day'), { target: { value: '2026-11-04' } });
+    await userEvent.click(within(form).getByRole('button', { name: 'Add time' }));
+    await userEvent.click(within(form).getByRole('radio', { name: 'Set time' }));
+    const ends = () => within(form).getByLabelText<HTMLInputElement>('Ends at');
+    fireEvent.change(within(form).getByLabelText('Starts at'), { target: { value: '09:00' } });
+    await userEvent.click(within(form).getByRole('button', { name: 'Add end time' }));
+    // The form's Time estimate starts at 30m.
+    expect(ends().value).toBe('09:30');
+    fireEvent.change(ends(), { target: { value: '10:30' } });
+    fireEvent.focusOut(ends());
+    expect(estimate).toHaveAttribute('aria-valuetext', '1h 30m');
+    fireEvent.change(within(form).getByLabelText('Starts at'), { target: { value: '11:00' } });
+    expect(ends().value).toBe('12:30');
   });
 
   it('adds one with a day and a time range, and Clear day and Clear time take them off before it is added', async () => {
@@ -211,7 +233,7 @@ describe('a one off at a time of day', () => {
     const t = await renderScreen('oneoffs', { seed: timed });
     await userEvent.click(await screen.findByRole('button', { name: 'Renew passport' }));
     const popup = await screen.findByRole('dialog', { name: 'Renew passport' });
-    fireEvent.change(within(popup).getByLabelText('Set time'), { target: { value: '10:30' } });
+    fireEvent.change(within(popup).getByLabelText('Starts at'), { target: { value: '10:30' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved Renew passport. Moved Renew passport to Wed 10:30am.')).toBeVisible();
     expect((await block(t, '2026-11-04'))?.start).toBe('2026-11-04T16:30:00Z');

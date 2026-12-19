@@ -187,7 +187,7 @@ describe('Later in Process, desktop', () => {
     expect(within(card()).getByRole('group', { name: 'Later, in One offs' })).toBeInTheDocument();
   });
 
-  it("lists L in All keys, and says what a goal's backlog is, in a person's first runs, by the words Later leaves it", async () => {
+  it("lists L in All keys, and names a goal's own list once, with no label, in a person's first runs", async () => {
     laterOn();
     localStorage.setItem('multiscale.processRuns', '0');
     await open();
@@ -203,7 +203,8 @@ describe('Later in Process, desktop', () => {
     ]);
     await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     await userEvent.click(picker());
-    expect(screen.getByRole('option', { name: 'A goal, no project…' })).toHaveAccessibleDescription('A goal, no project');
+    // A goal's own list is named once, under its goal, with no label after it.
+    expect(screen.getByRole('option', { name: /^No project, / })).not.toHaveAttribute('aria-describedby');
   });
 });
 

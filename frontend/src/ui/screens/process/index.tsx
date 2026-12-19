@@ -4,8 +4,8 @@
 // joins the window's undo history, in order. The desktop card and the phone card differ: on phone the field sits low,
 // in thumb reach, and its list opens in a sheet, as does the form for a new home.
 //
-// A goal's backlog takes an item too: B, or A goal's backlog in the list, swaps the picker for the goals on desktop, and
-// opens a sheet of them on phone. With Later on this device, L or Later, after Mark done, sends it to One offs as Later,
+// A goal's backlog takes an item too: its No project in the list, under the goal, adds it there at once, and on desktop B
+// swaps the picker for the goals. With Later on this device, L or Later, after Mark done, sends it to One offs as Later,
 // in the same way: its choices of when it comes back in place of the picker, or a sheet of them (Later.tsx). Not with a
 // project in the picker. K, or Save as a note, asks where the note lives, Attach note to, in one search over
 // goals, projects and practices with On its own first: in place of the picker on desktop, in a sheet on phone. The home
@@ -61,7 +61,7 @@ import type { MenuEntry } from '../../components/Menu';
 import { dayDraft, emptyDraft, oneOffFields } from '../../components/oneoff';
 import { useDialogFocus } from '../../components/useDialogFocus';
 import { useToast } from '../../components/Toast';
-import { BacklogChooser, BacklogSheet } from './BacklogChooser';
+import { BacklogChooser } from './BacklogChooser';
 import { loadProcess } from './data';
 import { Milestones } from './Milestones';
 import type { MilestoneChoice } from './Milestones';
@@ -223,9 +223,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [form, setForm] = useState<{ kind: HomeKind; name?: string; keep: boolean; opener: string } | null>(null);
   // The goal picked last, where the next form starts.
   const [lastGoal, setLastGoal] = useState('');
-  // Choosing a goal's backlog: the goals in place of the picker on desktop, a sheet on phone.
+  // Choosing a goal's backlog from B: the goals in place of the picker, on desktop.
   const [choosing, setChoosing] = useState(false);
-  const [lastBacklog, setLastBacklog] = useState('');
   // Later's choices of when it comes back: in place of the picker on desktop, a sheet on phone.
   const laterOn = useLater();
   const [latering, setLatering] = useState(false);
@@ -698,7 +697,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       },
     );
     if (!done || !made) return false;
-    if (filing) setLastBacklog(made.id);
     // The picker holds a project just made, over a place picked before it.
     if (home.keep && made.type === 'project') setPick(null);
     if (home.kind !== 'goal') setLastGoal(made.goal ?? (home.goal && 'id' in home.goal ? home.goal.id : ''));
@@ -718,10 +716,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const added = () => `Added ${name} to ${backlogTitle(goal.title)}${s.week ? `, ${weekWords}` : ''}.`;
     setChoosing(false);
     const change = { name: 'Add', words: added };
-    return commit(run, () => ({ sorted: s.sorted + 1 }), added, { change, look: () => ({ look: 'backlog', text: backlogTitle(goal.title) }) }).then((done) => {
-      if (done) setLastBacklog(goalId);
-      return done;
-    });
+    return commit(run, () => ({ sorted: s.sorted + 1 }), added, { change, look: () => ({ look: 'backlog', text: backlogTitle(goal.title) }) });
   };
   const closeChooser = () => {
     setChoosing(false);
@@ -1010,8 +1005,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       onClear={() => setCleared(item.id)}
       first={firstRun ? { last: placeOf(lastKey) } : null}
       item={name}
-      backlogs={data.backlogs.length > 0}
-      later={laterOn}
+      ownLists={data.backlogs}
+      ownNote={dateOff && `Its date, ${dateOff}, comes off.`}
       tag={s.week ? { text: weekNames ? (s.week === 'next' ? `+ ${afterSaid}` : '+ the plan') : s.week === 'next' ? '+ next week' : '+ this week', says: weekWords } : null}
       fieldRef={pickRef}
       typedRef={typedRef}
@@ -1022,7 +1017,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         setNoteTo(null);
         setPick({ itemId: item.id, key: placeKey(place) });
       }}
-      onBacklog={() => setChoosing(true)}
+      onOwnList={(id) => void file(id)}
       onNote={() => setNoting(true)}
       onNew={openForm}
     />
@@ -1230,7 +1225,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
                 </div>
               )}
             </div>
-            {choosing && <BacklogSheet goals={data.backlogs} dateOff={dateOff} last={lastBacklog} onAdd={(id) => void file(id)} onClose={closeChooser} />}
             {latering && <LaterSheet settings={data.settings} today={today} dateOff={dateOff} onLater={toLater} onClose={closeLater} />}
             {noting && attachList && (
               <Sheet label="Attach note to" tall className="pksheet" onClose={closeNoting}>

@@ -204,8 +204,7 @@ describe('Process on desktop, the toast after filing an item with a block', () =
   it("says each line once, to a goal's backlog", async () => {
     const text = await filed(backlog, async () => {
       await userEvent.click(picker());
-      await userEvent.click(screen.getByRole('option', { name: 'A goal, no project…' }));
-      await userEvent.click(within(card()).getByRole('button', { name: /^Add to Keep the house/ }));
+      await userEvent.click(screen.getByRole('option', { name: 'No project, Keep the house' }));
     });
     expect(text).toBe('Added Book dentist to Keep the house, No project.');
   });
@@ -275,21 +274,25 @@ describe('Process on desktop', () => {
     expect(card().querySelector('.btn.pri')).toHaveAccessibleName('Add to Learn to bake bread and next week');
   });
 
-  it('opens a list with One offs, every active or paused project under its goal, then every other home at its foot, nothing lit', async () => {
+  it("opens a list with One offs, every active or paused project under its goal with the goal's own list once after them, then every other home at its foot, nothing lit", async () => {
     await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     await waitFor(() => expect(picker()).toHaveFocus());
     await userEvent.keyboard('{ArrowDown}');
     expect(picker()).toHaveAttribute('aria-expanded', 'true');
-    expect(options()).toEqual(['One offs', 'Paint the fence, Keep the house', 'Plant the garden, Keep the house', 'Learn to bake bread', 'Write the report', 'A goal, no project…', 'Save as a note…', 'New project', 'New practice', 'New goal']);
-    expect(within(screen.getByRole('group', { name: 'Keep the house' })).getAllByRole('option')).toHaveLength(2);
+    expect(options()).toEqual(['One offs', 'Paint the fence, Keep the house', 'Plant the garden, Keep the house', 'No project, Keep the house', 'Learn to bake bread', 'Write the report', 'Save as a note…', 'New project', 'New practice', 'New goal']);
+    expect(within(screen.getByRole('group', { name: 'Keep the house' })).getAllByRole('option')).toHaveLength(3);
     expect(within(screen.getByRole('group', { name: 'No goal' })).getAllByRole('option')).toHaveLength(2);
-    expect(within(screen.getByRole('group', { name: 'Somewhere else' })).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['A goal, no project…', 'Save as a note…']);
+    expect(within(screen.getByRole('group', { name: 'Somewhere else' })).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Save as a note…']);
+    // Projects and One offs lead with their kind's mark, the goal's own list with the goal icon.
+    expect(screen.getByRole('option', { name: 'One offs' }).querySelector('.kindmark.k-oneoff')).not.toBeNull();
+    expect(screen.getByRole('option', { name: 'Paint the fence, Keep the house' }).querySelector('.kindmark.k-project')).not.toBeNull();
+    expect(screen.getByRole('option', { name: 'No project, Keep the house' }).querySelector('svg[data-icon="goals"]')).not.toBeNull();
     expect(within(screen.getByRole('group', { name: 'Make a new home' })).getAllByRole('option')).toHaveLength(3);
     // On desktop the foot stays in view while the projects scroll.
     expect(list().querySelector('.pkfoot')).toContainElement(screen.getByRole('group', { name: 'Make a new home' }));
     // Each foot row with a key names it, and shows it at the row's end.
-    for (const [name, k] of [['A goal, no project…', 'B'], ['Save as a note…', 'K'], ['New practice', 'P'], ['New goal', 'G']]) {
+    for (const [name, k] of [['Save as a note…', 'K'], ['New practice', 'P'], ['New goal', 'G']]) {
       expect(screen.getByRole('option', { name })).toHaveAttribute('aria-keyshortcuts', `Alt+${k}`);
       expect(screen.getByRole('option', { name }).querySelector('kbd')).toHaveTextContent(`Alt+${k}`);
     }
@@ -314,9 +317,9 @@ describe('Process on desktop', () => {
       'One offs',
       'Paint the fence, Keep the house',
       'Plant the garden, Keep the house',
+      'No project, Keep the house',
       'Learn to bake bread',
       'Write the report',
-      'A goal, no project…',
       'Save as a note…',
       'New project',
       'New practice',
@@ -329,7 +332,7 @@ describe('Process on desktop', () => {
       null,
       null,
       null,
-      'A goal, no project',
+      null,
       'Not a task',
       'Several tasks',
       'Done regularly',
@@ -378,27 +381,47 @@ describe('Process on desktop', () => {
     expect(within(list()).getByRole('option', { name: 'One offs' })).not.toHaveAttribute('aria-describedby');
   });
 
-  it('fits the open list in the window: below the field, or above it when there is more room there, scrolling as one when it still does not fit', async () => {
-    // A list 500px tall, under a field 40px tall, in a window 768px tall.
+  it('opens the list below the field, the foot whole and the places scrolling in what is left; above only when below cannot hold the foot and a few places; as one when neither can', async () => {
+    // A foot 200px tall, under a field 40px tall, in a window 768px tall.
     let field = { top: 100, bottom: 140 };
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(500);
+    let foot = 200;
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('pkfoot') ? foot : 0;
+    });
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       return (this.classList.contains('pkwrap') ? { ...field, left: 0, right: 600, width: 600, height: 40 } : { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }) as DOMRect;
     });
     const box = () => list().closest<HTMLElement>('.pklist')!;
+    const reopen = async () => {
+      await userEvent.keyboard('{Escape}');
+      await userEvent.click(picker());
+    };
     await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.click(picker());
-    // Room below: 768 - 140, less the list's 6px gap and 16px from the window's edge.
+    // Room below: 768 - 140, less the list's 6px gap and 16px from the window's edge; the places take what the foot leaves.
     expect(box().style.getPropertyValue('--room')).toBe('606px');
+    expect(box().style.getPropertyValue('--places')).toBe('404px');
     expect(box()).not.toHaveAttribute('data-up');
     expect(box()).not.toHaveAttribute('data-short');
-    await userEvent.keyboard('{Escape}');
-    // Low in the window, more room above: it opens there, and with too little room even there it scrolls as one.
-    field = { top: 420, bottom: 460 };
-    await userEvent.click(picker());
-    expect(box().style.getPropertyValue('--room')).toBe('398px');
+    // Lower in the window, below still holds the foot and three rows: it stays below.
+    field = { top: 370, bottom: 410 };
+    await reopen();
+    expect(box().style.getPropertyValue('--room')).toBe('336px');
+    expect(box().style.getPropertyValue('--places')).toBe('134px');
+    expect(box()).not.toHaveAttribute('data-up');
+    expect(box()).not.toHaveAttribute('data-short');
+    // Near the foot of the window, with more room above: it opens there.
+    field = { top: 560, bottom: 600 };
+    await reopen();
+    expect(box().style.getPropertyValue('--room')).toBe('538px');
     expect(box()).toHaveAttribute('data-up');
+    expect(box()).not.toHaveAttribute('data-short');
+    // A foot too tall for either: the whole list scrolls as one.
+    field = { top: 200, bottom: 240 };
+    foot = 600;
+    await reopen();
+    expect(box()).not.toHaveAttribute('data-up');
     expect(box()).toHaveAttribute('data-short');
   });
 
@@ -477,9 +500,9 @@ describe('Process on desktop', () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.type(picker(), 'house');
-    expect(options()).toEqual(['Paint the fence, Keep the house', 'Plant the garden, Keep the house', 'A goal, no project…', 'Save as a note…', 'New project “house”', 'New practice “house”', 'New goal “house”']);
+    expect(options()).toEqual(['Paint the fence, Keep the house', 'Plant the garden, Keep the house', 'No project, Keep the house', 'Save as a note…', 'New project “house”', 'New practice “house”', 'New goal “house”']);
     expect(lit()).toHaveAccessibleName('Paint the fence, Keep the house');
-    expect(within(card()).getByText('2 matches')).toHaveClass('sr');
+    expect(within(card()).getByText('3 matches')).toHaveClass('sr');
     // Typing only narrows, and Enter only picks: nothing is added until the second Enter.
     expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
     await userEvent.keyboard('{ArrowDown}');
@@ -490,12 +513,12 @@ describe('Process on desktop', () => {
     expect(toast()).toHaveTextContent('Added Call the bank to Plant the garden.');
 
     await userEvent.type(picker(), 'one');
-    expect(options()).toEqual(['One offs', 'A goal, no project…', 'Save as a note…', 'New project “one”', 'New practice “one”', 'New goal “one”']);
+    expect(options()).toEqual(['One offs', 'Save as a note…', 'New project “one”', 'New practice “one”', 'New goal “one”']);
     expect(within(card()).getByText('1 match')).toBeInTheDocument();
     await userEvent.clear(picker());
     await userEvent.type(picker(), 'zzz');
     // No project matches, so it says so, and New project is lit, named for what was typed.
-    expect(options()).toEqual(['A goal, no project…', 'Save as a note…', 'New project “zzz”', 'New practice “zzz”', 'New goal “zzz”']);
+    expect(options()).toEqual(['Save as a note…', 'New project “zzz”', 'New practice “zzz”', 'New goal “zzz”']);
     expect(lit()).toHaveAccessibleName('New project “zzz”');
     expect(within(list()).getByText('No project matches “zzz”.')).toBeInTheDocument();
     expect(within(card()).getByText('No matches')).toBeInTheDocument();
@@ -523,14 +546,14 @@ describe('Process on desktop', () => {
     await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.type(picker(), 'note');
-    expect(options()).toEqual(['Save as a note…', 'A goal, no project…', 'New project “note”', 'New practice “note”', 'New goal “note”']);
+    expect(options()).toEqual(['Save as a note…', 'New project “note”', 'New practice “note”', 'New goal “note”']);
     expect(lit()).toHaveAccessibleName('Save as a note…');
     expect(lit().querySelector('b')).toHaveTextContent('note');
     expect(within(list()).queryByText(/No project matches/)).toBeNull();
-    expect(within(screen.getByRole('group', { name: 'Somewhere else' })).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['A goal, no project…']);
+    expect(screen.queryByRole('group', { name: 'Somewhere else' })).toBeNull();
     await userEvent.clear(picker());
     await userEvent.type(picker(), 'no project');
-    expect(lit()).toHaveAccessibleName('A goal, no project…');
+    expect(lit()).toHaveAccessibleName('No project, Keep the house');
     await userEvent.clear(picker());
     await userEvent.type(picker(), 'notes');
     expect(lit()).toHaveAccessibleName('Save as a note…');
@@ -2700,7 +2723,7 @@ describe('Process for planning a stretch', () => {
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.click(picker());
     expect(within(screen.getByRole('group', { name: 'In this stretch' })).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Plant the garden, Keep the house']);
-    expect(options()).toEqual(['One offs', 'Plant the garden, Keep the house', 'Paint the fence', 'A goal, no project…', 'Save as a note…', 'New project', 'New practice', 'New goal']);
+    expect(options()).toEqual(['One offs', 'Plant the garden, Keep the house', 'No project, Keep the house', 'Paint the fence', 'Save as a note…', 'New project', 'New practice', 'New goal']);
     expect(within(card()).queryByRole('button', { name: /this week|the plan/ })).toBeNull();
     await userEvent.keyboard('{Escape}');
     key('w');
@@ -2813,7 +2836,7 @@ describe('Process on phone', () => {
     const sheet = screen.getByRole('dialog', { name: 'Where it goes' });
     expect(picker()).toHaveFocus();
     expect(picker()).toHaveAttribute('placeholder', 'Search projects or One offs');
-    expect(options()).toEqual(['One offs', 'Paint the fence, Keep the house', 'Plant the garden, Keep the house', 'Learn to bake bread', 'Write the report', 'A goal, no project…', 'Save as a note…', 'New project', 'New practice', 'New goal']);
+    expect(options()).toEqual(['One offs', 'Paint the fence, Keep the house', 'Plant the garden, Keep the house', 'No project, Keep the house', 'Learn to bake bread', 'Write the report', 'Save as a note…', 'New project', 'New practice', 'New goal']);
     // Nothing used yet, so nothing is lit for return to add.
     expect(within(list()).queryByRole('option', { selected: true })).toBeNull();
     await userEvent.type(picker(), 'garden');
@@ -2856,7 +2879,7 @@ describe('Process on phone', () => {
     expect(options()).toEqual(['Save as a note…', 'New project “notes”', 'New practice “notes”', 'New goal “notes”']);
     await userEvent.clear(picker());
     await userEvent.type(picker(), 'no project');
-    expect(options()).toEqual(['A goal, no project…', 'New project “no project”', 'New practice “no project”', 'New goal “no project”']);
+    expect(options()).toEqual(['No project, Keep the house', 'New project “no project”', 'New practice “no project”', 'New goal “no project”']);
     await userEvent.clear(picker());
     await userEvent.type(picker(), 'note');
     await userEvent.click(screen.getByRole('option', { name: 'Save as a note…' }));

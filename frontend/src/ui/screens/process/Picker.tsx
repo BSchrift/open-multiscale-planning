@@ -1,13 +1,14 @@
 // Where an item goes: one searchable field, "Where it goes", and its list of every home. One offs first, then every
-// project under its goal, then at the foot the homes that aren't a project: a goal's backlog and a note ("Somewhere
-// else"), and the three new homes ("Make a new home"). Typing narrows the projects to those whose name or goal has the
+// project under its goal with the goal's own list, No project, once after them, then at the foot the homes that aren't a
+// place: a note ("Somewhere else"), and the three new homes ("Make a new home"). Typing narrows the projects to those whose name or goal has the
 // words (core/search.ts), each goal moving beside its project, lights the best match for Enter, and names each new home
 // for what it will be. The other kinds of save are found by their names and a few plain words, "note" Save as a note;
 // only when no place matches does one move to the top and take the light. Picking a project or One offs, by Enter or a tap, only chooses where the item goes: closed, the field shows that
-// place and the card's filled button adds the item there. A foot row opens its own chooser or form. The list never opens
-// by itself. On desktop it opens under the field, or above it where there's more room, its foot in view while the
-// projects scroll; with too little room for that, the whole list scrolls as one. On phone the field is a button that opens
-// it in a sheet, ready to search, where the foot follows the projects.
+// place and the card's filled button adds the item there; a goal's No project adds it there at once. A foot row opens its
+// own chooser or form. The list never opens by itself. On desktop it opens as a popover under the field, capped at the
+// window less its gutters so the foot stays whole while the places scroll, and above the field only when below can't
+// hold the foot and a few places; with too little room either way, the whole list scrolls as one. On phone the field is a
+// button that opens it in a sheet, ready to search, where the foot follows the projects.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, MutableRefObject, ReactNode, RefObject } from 'react';
@@ -19,6 +20,7 @@ import { Sheet } from '../../components/Sheet';
 import type { Destination, PickGroup } from './data';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { KindMark } from '../../components/ds/Parts';
 
 /** A place to add an item to: a project, or One offs as null. */
 export type Place = Destination | null;
@@ -31,7 +33,9 @@ const LABEL = 'Where it goes';
 const PLACEHOLDER = 'Search projects or One offs';
 
 /** For a person's first runs, a few words on One offs and each foot row. */
-const LABELS = { one: 'One task', backlog: 'For later', note: 'Not a task', project: 'Several tasks', practice: 'Done regularly', goal: 'Holds projects' } as const;
+const LABELS = { one: 'One task', note: 'Not a task', project: 'Several tasks', practice: 'Done regularly', goal: 'Holds projects' } as const;
+/** A goal's own list, for tasks in no project (goals-10). */
+const OWN_LIST = 'No project';
 
 /**
  * What a new home made from what's typed starts as, and whether the item stays on the card. A project takes what's
@@ -45,16 +49,23 @@ export function homeName(kind: HomeKind, typed: string, item: string): { name?: 
   return item.toLowerCase().includes(typed.toLowerCase()) ? { name: item, keep: false } : { name: typed, keep: true };
 }
 
-type Foot = 'backlog' | 'note' | HomeKind;
-type Row = { key: string; kind: 'one' } | { key: string; kind: 'project'; dest: Destination } | { key: string; kind: 'foot'; foot: Foot };
+type Foot = 'note' | HomeKind;
+type Goal = { id: string; title: string };
+type Row =
+  | { key: string; kind: 'one' }
+  | { key: string; kind: 'project'; dest: Destination }
+  | { key: string; kind: 'own'; goal: Goal }
+  | { key: string; kind: 'foot'; foot: Foot };
 
 /** What the foot rows that aren't a new home say. */
-const SOMEWHERE = { backlog: 'A goal, no project…', note: 'Save as a note…' } as const;
+const SOMEWHERE = { note: 'Save as a note…' } as const;
 /** The words each kind of save is found by besides its name, and One offs' (the full-text search spec). */
-const SAVE_WORDS: Record<Foot, string> = { backlog: SOMEWHERE.backlog, note: `${SOMEWHERE.note} notes`, project: 'New project', practice: 'New practice', goal: 'New goal' };
+const SAVE_WORDS: Record<Foot, string> = { note: `${SOMEWHERE.note} notes`, project: 'New project', practice: 'New practice', goal: 'New goal' };
 const ONE_OFFS_WORDS = 'One offs one off oneoff';
 /** The keys that open a foot row from anywhere on the card. A new project has none: the list is its way in. */
-const FOOT_KEYS: Partial<Record<Foot, string>> = { backlog: 'B', note: 'K', practice: 'P', goal: 'G' };
+const FOOT_KEYS: Partial<Record<Foot, string>> = { note: 'K', practice: 'P', goal: 'G' };
+/** On desktop, the least room for places beside the foot before the list opens above the field instead: about three rows. */
+const LEAST_PLACES = 132;
 
 export function Picker(props: {
   phone: boolean;
@@ -70,10 +81,10 @@ export function Picker(props: {
   first: { last: Place | undefined } | null;
   /** The item's title, which a new practice or goal keeps when what's typed is in it. */
   item: string;
-  /** Whether there's a goal to hold a backlog. */
-  backlogs: boolean;
-  /** Whether Later is on this device, so "For later" no longer says what a goal's backlog is. */
-  later?: boolean;
+  /** The goals whose own list can take the item, each shown once under its goal's heading. */
+  ownLists: readonly Goal[];
+  /** What filing to a goal's own list changes, said on its rows before one is picked: the date that comes off. */
+  ownNote?: string | null | undefined;
   /** What the lit row adds besides, while the week toggle is on: its tag, and the words a screen reader hears. */
   tag: { text: string; says: string } | null;
   /** Why adding the item to a project would leave its date after the deadline, or null. It only warns. */
@@ -87,8 +98,9 @@ export function Picker(props: {
   onAdd(): void;
   /** A place picked from the list, which only chooses where the item goes. */
   onPick(place: Place): void;
-  /** A foot row: a goal's backlog, a note, or a new home, named by the rule above. */
-  onBacklog(): void;
+  /** A goal's own list, picked: the item goes there at once. */
+  onOwnList(goalId: string): void;
+  /** A foot row: a note, or a new home, named by the rule above. */
   onNote(): void;
   onNew(kind: HomeKind, name: string | undefined, keep: boolean): void;
 }) {
@@ -107,25 +119,37 @@ export function Picker(props: {
   const m = matcher(typed);
   const all = groups.flatMap((g) => g.dests);
   const found = lq ? all.filter((d) => m.test([d.title, d.goal])) : all;
+  const ownOf = (goalId: string | undefined) => (goalId ? props.ownLists.find((o) => o.id === goalId) : undefined);
+  const projectRow = (dest: Destination): Row => ({ key: dest.plan.project.id, kind: 'project', dest });
+  const ownRow = (goal: Goal): Row => ({ key: `own:${goal.id}`, kind: 'own', goal });
+  const ownFound = lq ? props.ownLists.filter((o) => m.test([o.title, OWN_LIST])) : [];
+  // The places in the order drawn: typed, the projects that match then the goals' own lists that do; else each goal's
+  // projects with its own list after them.
+  const placeRows: Row[] = lq
+    ? [...found.map(projectRow), ...ownFound.map(ownRow)]
+    : groups.flatMap((g) => {
+        const own = ownOf(g.goalId);
+        return [...g.dests.map(projectRow), ...(own ? [ownRow(own)] : [])];
+      });
   const oneShown = !lq || m.test([ONE_OFFS_WORDS]);
   const saves = (f: Foot) => !!lq && m.test([SAVE_WORDS[f]]);
-  const ways: Foot[] = [...(props.backlogs ? (['backlog'] as const) : []), 'note', 'project', 'practice', 'goal'];
+  const ways: Foot[] = ['note', 'project', 'practice', 'goal'];
   // With no place to light, the kinds of save that match go first, the first of them lit: "note" lights Save as a note.
-  const head = lq && !found.length && !oneShown ? ways.filter(saves) : [];
-  // On phone, typing leaves only what can be named for it, the projects that match and the new homes, and the other
+  const head = lq && !placeRows.length && !oneShown ? ways.filter(saves) : [];
+  // On phone, typing leaves only what can be named for it, the places that match and the new homes, and the other
   // ways to save whose words it matches.
-  const foot = ways.filter((f) => !head.includes(f) && (!(lq && phone) || (f !== 'backlog' && f !== 'note') || saves(f)));
+  const foot = ways.filter((f) => !head.includes(f) && (!(lq && phone) || f !== 'note' || saves(f)));
   const rows: Row[] = [
     ...head.map((f): Row => ({ key: `foot:${f}`, kind: 'foot', foot: f })),
     ...(oneShown ? [{ key: ONE_OFFS, kind: 'one' as const }] : []),
-    ...found.map((dest): Row => ({ key: dest.plan.project.id, kind: 'project', dest })),
+    ...placeRows,
     ...foot.map((f): Row => ({ key: `foot:${f}`, kind: 'foot', foot: f })),
   ];
   const index = new Map(rows.map((r, i) => [r.key, i]));
   const lastKey = first?.last !== undefined ? placeKey(first.last) : null;
   // Typed, the best place, else the first kind of save that matches, else New project named for it. Not typed, nothing,
   // but for the place last used in a first run.
-  const start = lq ? (found.length ? index.get(found[0]!.plan.project.id)! : oneShown || head.length ? 0 : index.get('foot:project')!) : lastKey !== null ? (index.get(lastKey) ?? -1) : -1;
+  const start = lq ? (placeRows.length ? index.get(placeRows[0]!.key)! : oneShown || head.length ? 0 : index.get('foot:project')!) : lastKey !== null ? (index.get(lastKey) ?? -1) : -1;
   const lit = at ?? start;
   const name = props.note ?? (value === undefined ? '' : placeName(value));
 
@@ -143,7 +167,7 @@ export function Picker(props: {
     reset();
     if (row.kind === 'project') props.onPick(row.dest);
     else if (row.kind === 'one') props.onPick(null);
-    else if (row.foot === 'backlog') props.onBacklog();
+    else if (row.kind === 'own') props.onOwnList(row.goal.id);
     else if (row.foot === 'note') props.onNote();
     else {
       const made = homeName(row.foot, typed, props.item);
@@ -172,9 +196,10 @@ export function Picker(props: {
     const field = inputRef.current;
     if (q === null && field && document.activeElement === field) field.select();
   }, [q, shownKey]);
-  // On desktop the open list fits in the window, as Popover's does: below the field, or above it if there's more room
-  // there and not enough below. When the foot and the projects' least height still don't fit, the projects stop
-  // scrolling on their own and the whole list scrolls, so every row can be reached.
+  // On desktop the open list is a popover under the field, capped at the window less its gutters: the foot stays whole
+  // and the places scroll in what's left. Only when below can't hold the foot and a few places, and above has more room,
+  // does it open above. When neither can, the places stop scrolling on their own and the whole list scrolls, so every
+  // row can be reached.
   // shortcut: measured once, as it opens, so typing or resizing while it's open keeps that room; measure again if
   // someone hits that.
   useLayoutEffect(() => {
@@ -184,12 +209,14 @@ export function Picker(props: {
     // The list's 6px gap from the field, and 16px from the window's edge.
     const below = window.innerHeight - at.bottom - 22;
     const above = at.top - 22;
-    const tall = list.offsetHeight;
-    const up = tall > below && above > below;
+    const foot = list.querySelector<HTMLElement>('.pkfoot')?.offsetHeight ?? 0;
+    const need = foot + LEAST_PLACES;
+    const up = below < need && above > below;
     const room = Math.max(0, up ? above : below);
     list.toggleAttribute('data-up', up);
-    list.toggleAttribute('data-short', tall > room);
+    list.toggleAttribute('data-short', room < need);
     list.style.setProperty('--room', `${room}px`);
+    list.style.setProperty('--places', `${Math.max(0, room - foot - 2)}px`);
   }, [open, phone]);
   // The lit row stays in view as the arrows move it.
   useEffect(() => {
@@ -211,17 +238,25 @@ export function Picker(props: {
   };
 
   const footWords = (f: Foot) => {
-    if (f === 'backlog' || f === 'note') return SOMEWHERE[f];
+    if (f === 'note') return SOMEWHERE[f];
     const made = homeName(f, typed, props.item);
     return typed ? `New ${f} “${made.name}”` : `New ${f}`;
   };
-  const labelOf = (row: Row) =>
-    !first || row.kind === 'project' ? null : row.kind === 'foot' && row.foot === 'backlog' && props.later ? 'A goal, no project' : LABELS[row.kind === 'one' ? 'one' : row.foot];
+  const labelOf = (row: Row) => (row.kind === 'own' ? (props.ownNote ?? null) : !first || row.kind === 'project' ? null : LABELS[row.kind === 'one' ? 'one' : row.foot]);
   const option = (row: Row) => {
     const i = index.get(row.key)!;
     const on = i === lit;
-    const said = row.kind === 'project' ? (row.dest.goal ? `${row.dest.title}, ${row.dest.goal}` : row.dest.title) : row.kind === 'one' ? 'One offs' : footWords(row.foot);
-    const place = row.kind !== 'foot';
+    const said =
+      row.kind === 'project'
+        ? row.dest.goal
+          ? `${row.dest.title}, ${row.dest.goal}`
+          : row.dest.title
+        : row.kind === 'own'
+          ? `${OWN_LIST}, ${row.goal.title}`
+          : row.kind === 'one'
+            ? 'One offs'
+            : footWords(row.foot);
+    const place = row.kind === 'one' || row.kind === 'project';
     const tagged = on && place && tag;
     const same = place && lastKey === row.key;
     const late = row.kind === 'project' ? props.late(row.dest) : null;
@@ -229,9 +264,11 @@ export function Picker(props: {
     const key = row.kind === 'foot' ? FOOT_KEYS[row.foot] : undefined;
     const mark_: ReactNode =
       row.kind === 'foot' ? (
-        <Icon name={row.foot === 'backlog' ? 'goals' : row.foot === 'note' ? 'note' : 'plus'} size={16} />
+        <Icon name={row.foot === 'note' ? 'note' : 'plus'} size={16} />
+      ) : row.kind === 'own' ? (
+        <Icon name="goals" size={16} />
       ) : (
-        <span className={row.kind === 'one' ? 'pkdot' : 'pkdot pkproj'} />
+        <KindMark kind={row.kind === 'one' ? 'oneoff' : 'project'} />
       );
     return (
       <div
@@ -250,8 +287,9 @@ export function Picker(props: {
         <span className="pkmark" aria-hidden="true">
           {mark_}
         </span>
-        <span>{row.kind === 'project' ? mark(row.dest.title, typed) : row.kind === 'foot' && row.foot in SOMEWHERE ? mark(said, typed) : said}</span>
+        <span>{row.kind === 'project' ? mark(row.dest.title, typed) : row.kind === 'own' ? mark(OWN_LIST, typed) : row.kind === 'foot' && row.foot in SOMEWHERE ? mark(said, typed) : said}</span>
         {row.kind === 'project' && lq && row.dest.goal && <span className="pkgoal">{mark(row.dest.goal, typed)}</span>}
+        {row.kind === 'own' && lq && <span className="pkgoal">{mark(row.goal.title, typed)}</span>}
         {label && (
           <span id={`${listId}-${i}-label`} className="pklabel">
             {label}
@@ -281,21 +319,27 @@ export function Picker(props: {
       )
     );
   };
-  const empty = !lq && !all.length ? 'No projects yet.' : lq && !found.length && !oneShown && !head.length ? `No project matches “${typed}”.` : null;
+  const empty = !lq && !placeRows.length ? 'No projects yet.' : lq && !placeRows.length && !oneShown && !head.length ? `No project matches “${typed}”.` : null;
   const places = (
     <>
       {head.map((f) => option({ key: `foot:${f}`, kind: 'foot', foot: f }))}
       {oneShown && option({ key: ONE_OFFS, kind: 'one' })}
       {lq
-        ? found.map((dest) => option({ key: dest.plan.project.id, kind: 'project', dest }))
-        : groups.map((g) => (
-            <div key={g.label} role="group" aria-label={g.label}>
-              <div className="pkhead" aria-hidden="true">
-                {g.label}
-              </div>
-              {g.dests.map((d) => option({ key: d.plan.project.id, kind: 'project', dest: d }))}
-            </div>
-          ))}
+        ? placeRows.map(option)
+        : groups.map((g) => {
+            const own = ownOf(g.goalId);
+            return (
+              (g.dests.length > 0 || own) && (
+                <div key={g.label} role="group" aria-label={g.label}>
+                  <div className="pkhead" aria-hidden="true">
+                    {g.label}
+                  </div>
+                  {g.dests.map((d) => option(projectRow(d)))}
+                  {own && option(ownRow(own))}
+                </div>
+              )
+            );
+          })}
       {/* Not an option, so out of the listbox's tree; it describes the list instead. */}
       {empty && (
         <div id={`${listId}-empty`} className="pkempty" aria-hidden="true">
@@ -306,7 +350,7 @@ export function Picker(props: {
   );
   const footRows = (
     <>
-      {footGroup('Somewhere else', ['backlog', 'note'])}
+      {footGroup('Somewhere else', ['note'])}
       {footGroup('Make a new home', ['project', 'practice', 'goal'])}
     </>
   );
@@ -365,7 +409,7 @@ export function Picker(props: {
       />
       {lq && (
         <span className="sr" aria-live="polite">
-          {count(found.length + (oneShown ? 1 : 0) + head.length)}
+          {count(placeRows.length + (oneShown ? 1 : 0) + head.length)}
         </span>
       )}
     </>

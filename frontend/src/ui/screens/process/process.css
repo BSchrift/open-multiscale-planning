@@ -591,8 +591,9 @@
   overflow: visible;
 }
 
+/* The places take what the window leaves under the field beside the foot (Picker.tsx's --places), up to half of it. */
 [data-layout='desktop'] .pkplaces {
-  max-height: min(296px, 32vh);
+  max-height: min(var(--places, 296px), 50vh);
   padding: var(--space-1) 0;
   overflow-y: auto;
 }

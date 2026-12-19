@@ -539,6 +539,32 @@ for (const count of [3, 12]) {
   });
 }
 
+test('phone at the largest text: in select mode Tags, Select all and Cancel each show whole', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'the phone at the largest text size');
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [...records, { type: 'task', fields: { kind: 'inbox', title: 'Water the plants', tags: ['home'] } }]);
+  await nav(page).getByRole('button', { name: /^Inbox/ }).click();
+  await textSize(page, 53);
+  await inboxPane(page).getByRole('button', { name: 'Select', exact: true }).click();
+  for (const name of [/^Tags/, /^Select all$/, /^Cancel$/]) {
+    const button = inboxPane(page).getByRole('button', { name });
+    await expect(button).toBeInViewport({ ratio: 1 });
+    // Its words and icon stay inside it, rather than spilling past its edges.
+    const inside = await button.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const words = range.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return words.left >= box.left - 1 && words.right <= box.right + 1;
+    });
+    expect(inside, String(name)).toBe(true);
+  }
+  const tags = (await inboxPane(page).getByRole('button', { name: /^Tags/ }).boundingBox())!;
+  const all = (await inboxPane(page).getByRole('button', { name: /^Select all$/ }).boundingBox())!;
+  // Tags gives way to Select all only down to its own width, then takes a line of its own.
+  expect(tags.x >= 0 && (tags.y + tags.height <= all.y + 1 || tags.x + tags.width <= all.x + 1)).toBe(true);
+});
+
 test('select mode adds to a project or One offs, and deletes, many items at once', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page, phone);

@@ -170,7 +170,8 @@ function createMainWindow(rollbackOpenTransaction: () => void, startHidden: bool
     backgroundColor: pageBackground(),
     width: 1360,
     height: 900,
-    minWidth: 900,
+    // Half a 13-inch display, where Week scrolls its seven days sideways.
+    minWidth: 720,
     minHeight: 600,
     show: false,
     webPreferences: {

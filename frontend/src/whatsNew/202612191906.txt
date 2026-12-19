@@ -1,0 +1,1 @@
+In planning, Drop is marked as destructive and names what it drops, overdue items show an Overdue pill, and the time popover lines up its sliders.

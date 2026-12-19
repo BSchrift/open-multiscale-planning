@@ -63,7 +63,7 @@ describe('Schedule on desktop', () => {
     await open();
     expect(await screen.findByText('0 of 3 placed')).toBeInTheDocument();
     const list = screen.getByRole('list', { name: 'Tasks' });
-    expect([...list.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['Collect the sources', '2Write chapter one', '3Paint the fence']);
+    expect([...list.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['1Collect the sources', '2Write chapter one', '3Paint the fence']);
     expect(within(list).getByRole('button', { name: /^Collect the sources/ })).toHaveAttribute('aria-current', 'step');
     expect(row('Paint the fence')).toHaveClass('is-maint');
     const cur = now();
@@ -104,6 +104,16 @@ describe('Schedule on desktop', () => {
     expect(document.querySelectorAll('.colbody')[0]).toContainElement(line);
     // 2pm is 8 hours after 6am, at 40px an hour.
     expect(line).toHaveStyle({ top: `${8 * 40}px` });
+  });
+
+  it('keeps the current row\'s number, tinted and marked as the step, with no chevron', async () => {
+    await open();
+    await screen.findByRole('region', { name: 'Placing' });
+    const btn = within(document.querySelector<HTMLElement>('.schedcard')!).getByRole('button', { name: /^Collect the sources/ });
+    expect(btn).toHaveAttribute('aria-current', 'step');
+    expect(btn.closest('li')).toHaveClass('cur');
+    expect(btn.querySelector('.schedmark')).toHaveTextContent('1');
+    expect(btn.querySelector('[data-icon="chevron-right"]')).toBeNull();
   });
 
   it('Place here puts the block on the week; a shorter block keeps the task current, and a placed task is ticked', async () => {
@@ -599,19 +609,19 @@ describe('Schedule on desktop', () => {
     expect(within(now()).getByText('1h more of this task stays to place')).toBeInTheDocument();
   });
 
-  it('pins the task being placed at the top under Now; the list below keeps its order, and a clicked row keeps focus', async () => {
+  it('pins the task being placed at the top in the placing bar; the list below keeps its order, and a clicked row keeps focus', async () => {
     await open();
     const tasks = await screen.findByRole('list', { name: 'Tasks' });
     expect(now().compareDocumentPosition(tasks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const order = () => [...tasks.querySelectorAll('.schedbtn')].map((b) => b.textContent);
-    expect(order()).toEqual(['Collect the sources', '2Write chapter one', '3Paint the fence']);
+    expect(order()).toEqual(['1Collect the sources', '2Write chapter one', '3Paint the fence']);
     const fence = rowButton(/^Paint the fence/);
     await userEvent.click(fence);
     await closePopup();
     expect(within(now()).getByRole('heading', { name: 'Paint the fence' })).toBeInTheDocument();
     expect(within(now()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
     // Nothing in the list moved, so the row clicked is still there, with focus.
-    expect(order()).toEqual(['1Collect the sources', '2Write chapter one', 'Paint the fence']);
+    expect(order()).toEqual(['1Collect the sources', '2Write chapter one', '3Paint the fence']);
     expect(fence).toBeInTheDocument();
     expect(fence).toHaveFocus();
     expect(fence).toHaveAttribute('aria-current', 'step');

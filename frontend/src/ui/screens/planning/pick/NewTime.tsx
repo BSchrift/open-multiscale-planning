@@ -6,6 +6,7 @@
 // ordinary task in its project.
 
 import { Button } from '../../../components/ds/Button';
+import { KindMark } from '../../../components/ds/Parts';
 import { formatMinutes } from '../../../../core/dates';
 import { useOpenTask } from '../../../components/task/TaskName';
 import { CheckCircle } from '../../../components/TaskRow';
@@ -28,13 +29,13 @@ function NewTimeRow(props: ListProps & { row: PickTask }) {
           className="tt"
           type="button"
           aria-haspopup="dialog"
-          aria-label={`Edit task ${r.title}${done ? ', done' : dropped ? ', dropped' : ''}`}
+          aria-label={`${r.title}${dropped ? ', dropped' : ''}`}
           onClick={() => openTask(r.c.task.id, r.note)}
         >
           {r.title}
         </button>
         <span className="tm">
-          {r.where !== 'One offs' && <span className="projmark" aria-hidden="true" />}
+          {r.where !== 'One offs' && <KindMark kind="project" />}
           {r.where} · {r.missed}
         </span>
       </span>
@@ -50,7 +51,7 @@ function NewTimeRow(props: ListProps & { row: PickTask }) {
       ) : (
         <span className="ntacts">
           <WeekPills names={props.weekNames} value={week} letterKeys onChange={(to) => props.carriedWeek(r, to)} />
-          <Button variant="link" className="ntdrop" type="button" aria-label={`Drop ${r.title}`} onClick={() => props.dropTask(r)}>
+          <Button variant="destructive" size="compact" className="ntdrop" type="button" aria-label={`Drop ${r.where === 'One offs' ? 'one off' : 'task'}: ${r.title}`} onClick={() => props.dropTask(r)}>
             Drop
           </Button>
         </span>

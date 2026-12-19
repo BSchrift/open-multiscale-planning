@@ -55,3 +55,5 @@
 /* The step's one key: beside the week on desktop; on phone behind Key, over the strip it explains. */
 [data-layout] .planning .schkey { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
 [data-layout='desktop'] .planning .planright > .calkey { padding: var(--space-2) var(--space-3); }
+/* The current row keeps its number, on the accent tint, its title strong. */
+[data-layout] .planning .schedrow.cur { background: var(--accent-tint); border-radius: var(--radius-control); }

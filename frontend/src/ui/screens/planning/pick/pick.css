@@ -25,10 +25,8 @@
 :where([data-layout]) .planning .pn{min-width:0;font-weight:var(--fw-strong)}
 :where([data-layout]) .planning .ppr{margin-left:auto;font-weight:var(--fw-regular);color:var(--ink-2)}
 :where([data-layout]) .planning .rtag{display:inline-flex;align-items:center;gap:var(--space-1);padding:1px var(--space-2);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--card);color:var(--ink-2);font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:1.5}
-:where([data-layout]) .planning .rtag::before{content:'';flex:none;width:6px;height:6px;border:1.5px solid currentColor;transform:rotate(45deg)}
 :where([data-layout]) .planning .rtag.red{border-color:var(--danger);background:var(--danger-tint);color:var(--danger)}
 :where([data-layout]) .planning .rtag.blue{border-color:var(--hairline);background:var(--accent-tint);color:var(--project-ink)}
-:where([data-layout]) .planning .rtag.new::before{border-radius:var(--radius-circle);transform:none;background:currentColor}
 :where([data-layout]) .planning .pproj.oo{box-shadow:inset 4px 0 0 var(--oneoff)}
 :where([data-layout]) .planning .pproj.oo .pn{color:var(--oneoff-ink)}
 :where([data-layout]) .planning .pinbox{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);margin:var(--space-2) 0 var(--space-1) var(--space-4);color:var(--ink-2)}
@@ -71,7 +69,7 @@
 :where([data-layout]) .planning .emptyline{padding:var(--space-1) var(--space-1) var(--space-3) var(--space-4)}
 /* A milestone's line: its diamond, name and date. An overdue one asks its question on the same line. */
 :where([data-layout]) .planning .gh{display:flex;align-items:center;gap:var(--space-2);margin:0;padding:var(--space-3) var(--space-2) var(--space-1) var(--space-4);font-size:var(--fs-meta);font-weight:var(--fw-strong);color:var(--ink-2)}
-:where([data-layout]) .planning .gh.late{color:var(--danger)}
+:where([data-layout]) .planning .gh.late{color:var(--ink)}
 :where([data-layout]) .planning .gh .msdia{flex:none;margin:0 var(--space-1) 0 0}
 :where([data-layout]) .planning .msl{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);padding:var(--space-2) 0 var(--space-1)}
 :where([data-layout]) .planning .msl .mslw{flex:1 1 240px;min-width:0;display:flex;flex-direction:column}
@@ -326,3 +324,12 @@
 /* Pick's own heading row on phone: the step's name, then Add suggested and More. */
 :where([data-layout]) .planning .pickhead{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-1) 0}
 :where([data-layout]) .planning .pickhead h2{margin:0}
+
+/* The time popover: each slider's label above it, its value at the end of that line in the same capsule, so both tracks
+   start at the same edge. */
+:where([data-layout]) .planning .timepop .estslider{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-1) var(--space-2);max-width:none}
+:where([data-layout]) .planning .timepop .estslider>label{grid-column:1;grid-row:1;max-width:none}
+:where([data-layout]) .planning .timepop .estslider>.estval{grid-column:2;grid-row:1;margin:0;min-width:0;text-align:right}
+:where([data-layout]) .planning .timepop .estslider>input{grid-column:1/3;grid-row:2;min-width:0}
+:where([data-layout]) .planning .timepop .estcap{display:inline-flex;align-items:center;min-height:var(--tap-compact);padding:0 var(--space-2);font-weight:var(--fw-strong);color:var(--ink);white-space:nowrap}
+:where([data-layout]) .planning .timepop .timeacts{flex-wrap:wrap;gap:var(--space-2)}

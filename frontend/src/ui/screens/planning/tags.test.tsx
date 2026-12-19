@@ -104,7 +104,7 @@ describe.each(['desktop', 'phone'] as const)('Pick tasks, on %s', (layout) => {
     filtered(weekend);
     const t = await openPlanning({ step: 1, seed, layout });
     await screen.findByRole('region', { name: 'Learn to bake bread' });
-    if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: 'More: change aims, select' }));
+    if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: 'More' }));
     await userEvent.click(screen.getByRole('button', { name: 'Select' }));
     await userEvent.click(screen.getByRole('button', { name: 'Select all shown (2)' }));
     // The fence is in this week already, so Add counts only the loaf.

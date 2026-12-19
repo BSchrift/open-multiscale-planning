@@ -97,7 +97,7 @@ export function PickDesktop(props: PickProps) {
             {props.tags.slot}
           </div>
           {!empty && (
-            <Button ref={selectRef} size="compact" className="selbtn" type="button" aria-pressed={sel.on} onClick={() => (sel.on ? sel.exit() : sel.start())}>
+            <Button ref={selectRef} variant="quiet" size="compact" className="selbtn" type="button" aria-pressed={sel.on} onClick={() => (sel.on ? sel.exit() : sel.start())}>
               Select
             </Button>
           )}

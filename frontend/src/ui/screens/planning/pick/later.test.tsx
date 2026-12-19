@@ -58,9 +58,7 @@ describe.each(['desktop', 'phone'] as const)('Pick tasks with Later, on %s', (la
     expect(fold).toHaveAttribute('aria-expanded', 'true');
     const rows = document.getElementById(fold.getAttribute('aria-controls')!)!;
     expect(
-      within(rows)
-        .getAllByRole('button', { name: /^Edit task / })
-        .map((b) => b.textContent),
+      [...rows.querySelectorAll('.tt')].map((b) => b.textContent),
     ).toEqual(['Try the ramen place', 'Sort the garage']);
   });
 

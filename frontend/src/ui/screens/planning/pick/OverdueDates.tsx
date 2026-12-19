@@ -48,7 +48,7 @@ function Choices(props: ListProps & { o: Overdue }) {
           <Button size="compact" type="button" aria-label={`Update date: ${m.title}`} aria-expanded={keeping} onClick={() => setKeeping(!keeping)}>
             Update date
           </Button>
-          <Button size="compact" type="button" aria-label={`Drop ${m.title}`} onClick={() => props.dropMilestone(o.plan, m)}>
+          <Button variant="destructive" size="compact" type="button" aria-label={`Drop milestone: ${m.title}`} onClick={() => props.dropMilestone(o.plan, m)}>
             Drop
           </Button>
         </span>

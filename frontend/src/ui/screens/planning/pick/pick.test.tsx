@@ -91,7 +91,7 @@ describe('Pick tasks: Other projects', () => {
     expect(line).toHaveTextContent('Build the shed2 tasks');
     await userEvent.click(line);
     const shed = screen.getByRole('region', { name: 'Build the shed' });
-    await waitFor(() => expect(within(shed).getByRole('button', { name: 'Edit task Draw the plans' })).toHaveFocus());
+    await waitFor(() => expect(within(shed).getByRole('button', { name: 'Draw the plans' })).toHaveFocus());
     // Time added inside it doesn't move it: it stays open where it is.
     await userEvent.click(within(shed).getByRole('button', { name: 'Add 2h to this week: Draw the plans' }));
     await waitFor(async () => expect(await minutesOf(t, 's1')).toBe(120));
@@ -118,7 +118,7 @@ describe('Pick tasks: one list', () => {
     // The aim's meter is on the project's heading, as in Planned; with no aim, nothing is.
     expect(within(report).getByRole('heading', { level: 3 })).toHaveTextContent(/^Write the report0m of 4h$/);
     expect(within(report).getByRole('img', { name: 'Weekly aim 4h, 0m planned, 4h short' })).toBeInTheDocument();
-    expect(within(report).queryByText('Overdue')).toBeNull();
+    expect(within(within(report).getByRole('heading', { level: 3 })).queryByText(/Overdue/)).toBeNull();
     expect(within(screen.getByRole('region', { name: 'Planned' })).getByRole('img', { name: 'Weekly aim 4h, 0m planned, 4h short' })).toBeInTheDocument();
     await userEvent.click(within(report).getByRole('button', { name: 'Add 2h to this week: Collect the sources' }));
     await waitFor(async () => expect(await minutesOf(t, 't1')).toBe(120));
@@ -195,13 +195,13 @@ describe('Pick tasks: one list', () => {
 
   it("a task's title opens its popup, which renames it and gives focus back, and its time button still adds it", async () => {
     const t = await openPlanning({ step: 1, seed: seedWeek });
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit task Collect the sources' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Collect the sources' }));
     const popup = await popupOf('Collect the sources');
     await renameIn(popup, 'Collect the sources', 'Collect the papers');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.title).toBe('Collect the papers'));
     expect(screen.queryByRole('dialog', { name: /Collect the/ })).toBeNull();
-    const renamed = await screen.findByRole('button', { name: 'Edit task Collect the papers' });
+    const renamed = await screen.findByRole('button', { name: 'Collect the papers' });
     await waitFor(() => expect(renamed).toHaveFocus());
     await userEvent.click(screen.getByRole('button', { name: 'Add 2h to this week: Collect the papers' }));
     await waitFor(async () => expect(await minutesOf(t, 't1')).toBe(120));
@@ -210,7 +210,7 @@ describe('Pick tasks: one list', () => {
 
   it('sets an estimate on a task with none, which Pick then shows and its time button adds', async () => {
     const t = await openPlanning({ step: 1, seed: seedUnestimated });
-    const open = await screen.findByRole('button', { name: 'Edit task Outline chapter two' });
+    const open = await screen.findByRole('button', { name: 'Outline chapter two' });
     const row = open.closest<HTMLElement>('li')!;
     expect(within(row).getByText('No estimate')).toBeInTheDocument();
     await userEvent.click(open);
@@ -227,7 +227,7 @@ describe('Pick tasks: one list', () => {
     const t = await openPlanning({ step: 1, seed: seedUnestimated });
     const oneOffs = await screen.findByRole('region', { name: 'One offs' });
     expect(oneOffs).toHaveClass('oo');
-    await userEvent.click(within(oneOffs).getByRole('button', { name: 'Edit task Call the plumber' }));
+    await userEvent.click(within(oneOffs).getByRole('button', { name: 'Call the plumber' }));
     const popup = await popupOf('Call the plumber');
     await renameIn(popup, 'Call the plumber', 'Call the electrician');
     setEstimate(within(popup).getByRole('slider', { name: 'Time estimate' }), 30);
@@ -235,7 +235,7 @@ describe('Pick tasks: one list', () => {
     await waitFor(async () => expect(await getRecord(t.db, 'task', 'o3')).toMatchObject({ title: 'Call the electrician', estimate_min: 30 }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await within(oneOffs).findByRole('button', { name: 'Add 30m to this week: Call the electrician' })).toBeInTheDocument();
-    await waitFor(() => expect(within(oneOffs).getByRole('button', { name: 'Edit task Call the electrician' })).toHaveFocus());
+    await waitFor(() => expect(within(oneOffs).getByRole('button', { name: 'Call the electrician' })).toHaveFocus());
   });
 });
 
@@ -244,8 +244,9 @@ describe('Pick tasks: overdue where it is', () => {
     await openPlanning({ step: 1, seed: seedWeek });
     const report = await screen.findByRole('region', { name: 'Write the report' });
     const ask = within(report).getByRole('group', { name: 'Milestone: Gather notes, overdue since Oct 18' });
-    expect(ask).toHaveTextContent('Gather notes, overdue since Oct 180 of 1 task done, 2h left.');
-    for (const name of ['Mark done: Gather notes', 'Update date: Gather notes', 'Drop Gather notes']) expect(within(ask).getByRole('button', { name })).toBeInTheDocument();
+    // The title in ink, and Overdue as a pill.
+    expect(ask).toHaveTextContent('Gather notesOverdue since Oct 180 of 1 task done, 2h left.');
+    for (const name of ['Mark done: Gather notes', 'Update date: Gather notes', 'Drop milestone: Gather notes']) expect(within(ask).getByRole('button', { name })).toBeInTheDocument();
     expect(ask.nextElementSibling).toContainElement(rowOf('Collect the sources'));
   });
 
@@ -302,7 +303,10 @@ describe('Pick tasks: overdue where it is', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeNull());
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Drop Gather notes' }));
+    const drop = await screen.findByRole('button', { name: 'Drop milestone: Gather notes' });
+    // Outlined in the danger colour, and compact like the choices beside it.
+    expect(drop).toHaveClass('danger');
+    await userEvent.click(drop);
     await waitFor(async () => expect((await getRecord(t.db, 'milestone', 'm1'))?.dropped_at).toBeTruthy());
     expect(await screen.findByText('Dropped Gather notes.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -347,7 +351,7 @@ describe('Pick tasks: overdue where it is', () => {
     await waitFor(async () => expect(await nextMinutesOf(t, 't5')).toBeNull());
     expect(await screen.findByText('Removed Measure the flour from Nov 9 to 15.')).toBeInTheDocument();
 
-    await userEvent.click(within(rowOf('Measure the flour')).getByRole('button', { name: 'Drop Measure the flour' }));
+    await userEvent.click(within(rowOf('Measure the flour')).getByRole('button', { name: 'Drop task: Measure the flour' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't5'))?.cancelled_at).toBeTruthy());
     expect(await screen.findByText('Dropped Measure the flour.')).toBeInTheDocument();
     // Dropped, it stays where it was, struck through, with its own Undo.
@@ -355,7 +359,7 @@ describe('Pick tasks: overdue where it is', () => {
     expect(dropped).toHaveTextContent(/Dropped/);
     await userEvent.click(within(dropped).getByRole('button', { name: 'Undo drop: Measure the flour' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't5'))?.cancelled_at).toBeFalsy());
-    expect(await within(rowOf('Measure the flour')).findByRole('button', { name: 'Drop Measure the flour' })).toBeInTheDocument();
+    expect(await within(rowOf('Measure the flour')).findByRole('button', { name: 'Drop task: Measure the flour' })).toBeInTheDocument();
   });
 
   it('on phone, one added from Needs a new time is listed under its project in Planned', async () => {
@@ -441,7 +445,7 @@ describe('Pick tasks: two or more overdue milestones', () => {
     expect(answer).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(answer);
     for (const name of ['Mark done: Scan the albums', 'Update date: Scan the albums']) expect(within(sheet).getByRole('button', { name })).toBeInTheDocument();
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Drop Scan the albums' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Drop milestone: Scan the albums' }));
     await waitFor(async () => expect((await getRecord(t.db, 'milestone', 'scan'))?.dropped_at).toBeTruthy());
     expect(await screen.findByText('Dropped Scan the albums.')).toBeInTheDocument();
   });
@@ -775,14 +779,14 @@ describe('Pick tasks on phone', () => {
     await openPlanning({ step: 1, layout: 'phone', seed: seedWeek });
     const ask = await screen.findByRole('group', { name: 'Milestone: Gather notes, overdue since Oct 18' });
     expect(cardOf('Write the report')).toContainElement(ask);
-    expect(within(ask).getByRole('heading')).toHaveTextContent(/^Gather notes, overdue$/);
+    expect(within(ask).getByRole('heading')).toHaveTextContent(/^Gather notesOverdue$/);
     const answer = within(ask).getByRole('button', { name: 'Answer: Gather notes, overdue since Oct 18' });
     expect(answer).toHaveAttribute('aria-expanded', 'false');
     expect(within(ask).queryByRole('button', { name: 'Update date: Gather notes' })).toBeNull();
     await userEvent.click(answer);
     expect(answer).toHaveAttribute('aria-expanded', 'true');
     const names = within(ask).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(['Answer: Gather notes, overdue since Oct 18', 'Mark done: Gather notes', 'Update date: Gather notes', 'Drop Gather notes']);
+    expect(names).toEqual(['Answer: Gather notes, overdue since Oct 18', 'Mark done: Gather notes', 'Update date: Gather notes', 'Drop milestone: Gather notes']);
     await userEvent.click(within(ask).getByRole('button', { name: 'Update date: Gather notes' }));
     const sheet = screen.getByRole('dialog', { name: 'Date for Gather notes' });
     expect(within(sheet).getByRole('form', { name: 'Date for Gather notes' })).toBeInTheDocument();
@@ -868,7 +872,7 @@ describe('Pick tasks on phone', () => {
 
   it('More holds Change aims and Select', async () => {
     const t = await openPlanning({ step: 1, layout: 'phone', seed: seedWeek });
-    const more = await screen.findByRole('button', { name: 'More: change aims, select' });
+    const more = await screen.findByRole('button', { name: 'More' });
     await userEvent.click(more);
     await userEvent.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Change aims for this week' }));
     const aims = screen.getByRole('dialog', { name: 'Aims for this week' });
@@ -887,13 +891,13 @@ describe('Pick tasks on phone', () => {
   it("a task's title opens its popup, with why it's suggested, which renames it, and its time button still adds it", async () => {
     const t = await openPlanning({ step: 1, layout: 'phone', seed: seedWeek });
     const card = await screen.findByRole('region', { name: 'Write the report' });
-    await userEvent.click(within(card).getByRole('button', { name: 'Edit task Collect the sources' }));
+    await userEvent.click(within(card).getByRole('button', { name: 'Collect the sources' }));
     const popup = await popupOf('Collect the sources');
     expect(within(popup).getByText('Suggested: milestone overdue')).toBeInTheDocument();
     await renameIn(popup, 'Collect the sources', 'Collect the papers');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.title).toBe('Collect the papers'));
-    const renamed = await within(card).findByRole('button', { name: 'Edit task Collect the papers' });
+    const renamed = await within(card).findByRole('button', { name: 'Collect the papers' });
     await waitFor(() => expect(renamed).toHaveFocus());
     await userEvent.click(within(card).getByRole('button', { name: 'Add 2h to this week: Collect the papers' }));
     await waitFor(async () => expect(await minutesOf(t, 't1')).toBe(120));
@@ -920,7 +924,7 @@ describe('Pick tasks: estimates and Mark done', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^(?!Add).* this week: Collect the sources$/ }));
     const pop = screen.getByRole('dialog', { name: 'Collect the sources' });
     const before = (await getRecord(t.db, 'task', 't1'))?.estimate_min;
-    await typeTime(pop, 'Estimate', '5h 20m', async () => {
+    await typeTime(pop, 'Time estimate', '5h 20m', async () => {
       expect(screen.getByRole('dialog', { name: 'Collect the sources' })).toBeInTheDocument();
       expect((await getRecord(t.db, 'task', 't1'))?.estimate_min).toBe(before);
     });
@@ -936,7 +940,7 @@ describe('Pick tasks: estimates and Mark done', () => {
     // With no estimate there's nothing to take a share of, so it says what's on the calendar.
     expect(within(pop).getByText('1h is on your calendar this week.')).toBeInTheDocument();
     expect(within(pop).queryByRole('slider', { name: 'This week' })).toBeNull();
-    setEstimate(within(pop).getByRole('slider', { name: 'Estimate' }), 60);
+    setEstimate(within(pop).getByRole('slider', { name: 'Time estimate' }), 60);
     expect(within(pop).getByText('All 1h is on your calendar this week.')).toBeInTheDocument();
     expect(within(pop).queryByRole('slider', { name: 'This week' })).toBeNull();
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
@@ -968,7 +972,7 @@ describe('Pick tasks: estimates and Mark done', () => {
     const pop = screen.getByRole('dialog', { name: 'Write the abstract' });
     expect(within(pop).getByText('All 15m is on your calendar this week.')).toBeInTheDocument();
     expect(within(pop).queryByRole('slider', { name: 'This week' })).toBeNull();
-    expect(within(pop).getByRole('slider', { name: 'Estimate' })).toHaveAttribute('aria-valuetext', '15m');
+    expect(within(pop).getByRole('slider', { name: 'Time estimate' })).toHaveAttribute('aria-valuetext', '15m');
     for (const name of ['Mark done', 'Remove from this week', 'Save', 'Cancel']) expect(within(pop).getByRole('button', { name })).toBeInTheDocument();
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
     expect(screen.queryByRole('dialog', { name: 'Write the abstract' })).toBeNull();
@@ -1058,11 +1062,11 @@ describe('Pick tasks: estimates and Mark done', () => {
     await openReport();
     await userEvent.click(await screen.findByRole('button', { name: '15m of Write the abstract on your calendar this week' }));
     const pop = screen.getByRole('dialog', { name: 'Write the abstract' });
-    setEstimate(within(pop).getByRole('slider', { name: 'Estimate' }), 45);
+    setEstimate(within(pop).getByRole('slider', { name: 'Time estimate' }), 45);
     expect(within(pop).getByRole('slider', { name: 'This week' })).toHaveAttribute('aria-valuetext', '30m of 30m');
     expect(within(pop).getByText('15m already on your calendar')).toBeInTheDocument();
     expect(within(pop).queryByText(/^All /)).toBeNull();
-    setEstimate(within(pop).getByRole('slider', { name: 'Estimate' }), 15);
+    setEstimate(within(pop).getByRole('slider', { name: 'Time estimate' }), 15);
     expect(within(pop).queryByRole('slider', { name: 'This week' })).toBeNull();
     expect(within(pop).getByText('All 15m is on your calendar this week.')).toBeInTheDocument();
   });
@@ -1072,7 +1076,7 @@ describe('Pick tasks: estimates and Mark done', () => {
     await openPlanning({ step: 1, layout: 'phone', seed: allPlaced(0) });
     const tray = await screen.findByRole('region', { name: 'Write the report' });
     expect(within(tray).getByRole('button', { name: '15m of Write the abstract on your calendar this week' })).toHaveTextContent(/^15m on calendar/);
-    await userEvent.click(screen.getByRole('button', { name: 'More: change aims, select' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Select' }));
     expect(screen.getByRole('checkbox', { name: 'Select Write the abstract, in this week' }).closest('li')).toHaveTextContent('In this week · 15m on calendar');
     await userEvent.click(within(screen.getByRole('region', { name: 'Selected tasks' })).getByRole('button', { name: 'Cancel' }));
@@ -1087,7 +1091,7 @@ describe('Pick tasks: estimates and Mark done', () => {
     const time = await screen.findByRole('button', { name: '2h this week: Collect the sources' });
     await userEvent.click(time);
     let pop = screen.getByRole('dialog', { name: 'Collect the sources' });
-    setEstimate(within(pop).getByRole('slider', { name: 'Estimate' }), 60);
+    setEstimate(within(pop).getByRole('slider', { name: 'Time estimate' }), 60);
     await userEvent.keyboard('{Escape}');
     expect(within(pop).getByRole('alert')).toHaveTextContent("Your changes aren't saved. Save them, or Cancel to drop them.");
     expect(within(pop).getByRole('button', { name: 'Save' })).toHaveFocus();
@@ -1098,7 +1102,7 @@ describe('Pick tasks: estimates and Mark done', () => {
     await userEvent.click(time);
     pop = screen.getByRole('dialog', { name: 'Collect the sources' });
     // All of it was in the week, so the week's share follows the estimate.
-    setEstimate(within(pop).getByRole('slider', { name: 'Estimate' }), 180);
+    setEstimate(within(pop).getByRole('slider', { name: 'Time estimate' }), 180);
     expect((await getRecord(t.db, 'task', 't1'))?.estimate_min).toBe(120);
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Collect the sources, 3h this week, 3h estimate.')).toBeVisible();
@@ -1117,11 +1121,11 @@ describe('Pick tasks: estimates and Mark done', () => {
     await userEvent.click(within(tray).getByRole('button', { name: 'Add 2h to this week: Collect the sources' }));
     await userEvent.click(await within(tray).findByRole('button', { name: '2h this week: Collect the sources' }));
     const sheet = screen.getByRole('dialog', { name: 'Collect the sources' });
-    setEstimate(within(sheet).getByRole('slider', { name: 'Estimate' }), 60);
+    setEstimate(within(sheet).getByRole('slider', { name: 'Time estimate' }), 60);
     await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.estimate_min).toBe(60));
     await userEvent.click(within(tray).getByRole('checkbox', { name: 'Mark done: Collect the sources' }));
-    await waitFor(() => expect(within(tray).getByRole('button', { name: 'Edit task Collect the sources, done' }).closest('li')).toHaveClass('done'));
+    await waitFor(() => expect(within(tray).getByRole('button', { name: 'Collect the sources' }).closest('li')).toHaveClass('done'));
   });
 });
 
@@ -1327,7 +1331,7 @@ describe('Pick tasks: dragging an estimate', () => {
     await openCard('Write the report');
     await userEvent.click(screen.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }));
     await userEvent.click(await screen.findByRole('button', { name: '2h this week: Collect the sources' }));
-    const slider = within(screen.getByRole('dialog', { name: 'Collect the sources' })).getByRole('slider', { name: 'Estimate' });
+    const slider = within(screen.getByRole('dialog', { name: 'Collect the sources' })).getByRole('slider', { name: 'Time estimate' });
     let saves = 0;
     const stop = t.db.subscribe((change) => void (change.source === 'local' && saves++));
     // A drag from 2h up past 3h and back: an input event at each step, then a change event when it's let go.
@@ -1382,7 +1386,7 @@ describe('Pick tasks: quick fixes', () => {
     expect(add.querySelector('svg')).not.toBeNull();
   });
 
-  it('keeps a finished row where it was, says what it freed, and names it done', async () => {
+  it('keeps a finished row where it was, says what it freed, and names it by its title, its tick saying done', async () => {
     const t = await openPlanning({ step: 1, seed: twoInGroup });
     await userEvent.click(await screen.findByRole('button', { name: 'Add 2h to this week: Collect the sources' }));
     await waitFor(() => expect(said()).toBe('Collect the sources added. 3h 30m planned, 94h 30m free of 98h.'));
@@ -1390,7 +1394,8 @@ describe('Pick tasks: quick fixes', () => {
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeTruthy());
     expect((await screen.findByText('Collect the sources done. 2h freed.')).closest('.toast')).toHaveTextContent('2h freed. 96h 30m free of 98h.');
     const tasks = screen.getByRole('region', { name: 'Write the report' });
-    expect(firstButtons(tasks, 'name')).toEqual(['Edit task Collect the sources, done', 'Edit task Read the old reports', 'Edit task Write chapter one']);
+    expect(firstButtons(tasks, 'name')).toEqual(['Collect the sources', 'Read the old reports', 'Write chapter one']);
+    expect(screen.getByRole('checkbox', { name: 'Mark done: Collect the sources' })).toBeChecked();
   });
 
   it("a short task's This week slider reaches its whole time", async () => {
@@ -1480,7 +1485,7 @@ describe('Pick tasks: the row', () => {
     expect(week).toHaveAttribute('aria-valuetext', '2h of 2h');
     // Five-minute stops: 1h is the twelfth.
     fireEvent.change(week, { target: { value: '11' } });
-    setEstimate(within(pop).getByRole('slider', { name: 'Estimate' }), 180);
+    setEstimate(within(pop).getByRole('slider', { name: 'Time estimate' }), 180);
     expect(week).toHaveAttribute('aria-valuetext', '1h of 3h');
     expect(await minutesOf(t, 't1')).toBe(120);
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
@@ -1583,7 +1588,7 @@ describe('Pick tasks: the row', () => {
     expect(ticked).toBeChecked();
     expect(ticked).toHaveFocus();
     expect(ticked.closest('li')).toHaveClass('done');
-    expect(screen.getByRole('button', { name: 'Edit task Collect the sources, done' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Collect the sources' })).toBeInTheDocument();
     await userEvent.click(ticked);
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy());
     expect(await minutesOf(t, 't1')).toBe(120);
@@ -1621,7 +1626,7 @@ describe('Pick tasks: the row', () => {
     expect(add).toHaveAttribute('aria-haspopup', 'dialog');
     await userEvent.click(add);
     const pop = screen.getByRole('dialog', { name: 'Outline chapter two' });
-    setEstimate(within(pop).getByRole('slider', { name: 'Estimate' }), 90);
+    setEstimate(within(pop).getByRole('slider', { name: 'Time estimate' }), 90);
     expect(within(pop).getByRole('slider', { name: 'This week' })).toHaveAttribute('aria-valuetext', '1h 30m of 1h 30m');
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect(await minutesOf(t, 't3')).toBe(90));
@@ -1872,7 +1877,7 @@ describe('Pick tasks on phone: this stretch first', () => {
 
   it('select mode hides the strip; it comes back when select mode ends', async () => {
     await openPlanning({ step: 1, layout: 'phone', seed: seedStretch });
-    await userEvent.click(await screen.findByRole('button', { name: 'More: change aims, select' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'More' }));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Select' }));
     expect(document.querySelector('.needstrip')).toBeNull();
     await userEvent.click(within(screen.getByRole('region', { name: 'Selected tasks' })).getByRole('button', { name: 'Cancel' }));

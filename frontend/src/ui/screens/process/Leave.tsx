@@ -105,7 +105,7 @@ export function LeaveMark(props: { leaving: Leaving; onDone(): void }) {
         <>
           {leaving.look === 'backlog' && <Icon name="goals" size={16} />}
           {leaving.look === 'note' && <Icon name="note" size={16} />}
-          {leaving.text}
+          <span className="pxleavetext">{leaving.text}</span>
         </>
       )}
     </span>

@@ -80,11 +80,12 @@ const newProject = async (name: string) => {
 /** The legend of keys under the desktop card's choices, each cap with what it does. */
 const legend = () => [...card().querySelectorAll('.pxlegend > span')].map((k) => k.textContent);
 /** Delete: from More's menu on desktop, its own button in More's slot on phone. */
-const askDelete = async () => {
+/** Delete, at once: More's item on desktop, its own button on phone. */
+const deleteIt = async () => {
   const more = within(card()).queryByRole('button', { name: /^More for / });
-  if (!more) return userEvent.click(btn('Delete…'));
+  if (!more) return userEvent.click(btn('Delete'));
   await userEvent.click(more);
-  await userEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }));
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
 };
 /** The app's toast, apart from the card. */
 const toast = () => document.querySelector<HTMLElement>('.toast');
@@ -129,8 +130,7 @@ describe('Process on desktop, an Inbox item with a time block', () => {
   it('Delete takes its block off too, and says so, and Undo puts both back', async () => {
     const t = await open({ seed: withBlock });
     await screen.findByRole('heading', { name: 'Book dentist' });
-    await askDelete();
-    await userEvent.click(btn('Yes, delete'));
+    await deleteIt();
     await screen.findByRole('heading', { name: 'Call the bank' });
     expect(toast()).toHaveTextContent('Deleted Book dentist and its block at 5:45pm.');
     expect(await heldBlock(t.db)).toMatchObject({ cancelled: true });
@@ -672,10 +672,6 @@ describe('Process on desktop', () => {
     expect(picker()).toHaveAttribute('aria-expanded', 'true');
     veil();
     expect(picker()).toHaveAttribute('aria-expanded', 'false');
-    // The delete question, as Cancel.
-    await askDelete();
-    veil();
-    expect(within(card()).queryByRole('alertdialog')).toBeNull();
     // A title being edited with something typed stays; with nothing typed, it closes.
     await userEvent.click(within(title()).getByRole('button'));
     await userEvent.type(within(card()).getByRole('textbox', { name: 'Title' }), ' about the card');
@@ -860,7 +856,7 @@ describe('Process on desktop', () => {
     expect(within(card()).getByText('1 of 5')).toBeInTheDocument();
   });
 
-  it('draws the choices in words only, keeps Delete in More after a separator, and asks in place of the choices', async () => {
+  it('draws the choices in words only, keeps Delete in More after a separator, and deletes at once, with Undo', async () => {
     await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     expect(btn('Mark done').className).toBe('btn sm');
@@ -873,54 +869,29 @@ describe('Process on desktop', () => {
     const menu = screen.getByRole('menu', { name: 'More for Call the bank' });
     expect(within(menu).getAllByRole('menuitem').map((m) => [m.textContent, m.getAttribute('aria-keyshortcuts')])).toEqual([
       ['All keysAlt+H', 'Alt+H'],
-      ['Delete…Alt+D', 'Alt+D'],
+      ['DeleteAlt+D', 'Alt+D'],
     ]);
-    const del = within(menu).getByRole('menuitem', { name: 'Delete…' });
+    const del = within(menu).getByRole('menuitem', { name: 'Delete' });
     expect(del).toHaveClass('mdanger');
     expect(del.querySelector('svg')).toBeNull();
     // Esc closes the menu, back on More.
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
     expect(btn('More for Call the bank')).toHaveFocus();
-    await askDelete();
-    // The question takes the choices' place, named by the item, with focus on its Cancel, so a stray Enter cancels.
-    const ask = within(card()).getByRole('alertdialog', { name: 'Delete Call the bank?' });
-    expect(ask).toHaveAccessibleDescription('It goes from the Inbox.');
-    expect(btn('Cancel')).toHaveFocus();
-    expect(within(card()).queryByRole('button', { name: 'Skip' })).toBeNull();
-    expect(legend()).toEqual(['Alt+DYes, delete']);
-    // Yes, delete is the one filled button while it asks; the card's own steps down.
-    expect(btn('Yes, delete').className).toBe('btn pri danger');
-    expect(card().querySelectorAll('.btn.pri')).toHaveLength(1);
-    expect(btn('Choose where it goes…').className).toContain('btn pxgo');
-    expect(btn('Cancel')).toHaveAttribute('aria-keyshortcuts', 'Escape');
-    await userEvent.keyboard('{Enter}');
-    expect(within(card()).queryByRole('alertdialog')).toBeNull();
-    expect(title()).toHaveTextContent('Call the bank');
-    expect(btn('More for Call the bank')).toHaveFocus();
-    await askDelete();
-    await userEvent.keyboard('{Escape}');
-    expect(within(card()).queryByRole('alertdialog')).toBeNull();
-    expect(title()).toHaveTextContent('Call the bank');
-    await askDelete();
-    await userEvent.click(btn('Yes, delete'));
+    // No question: it goes, the toast says so, the next item comes up, and Process's own Undo brings it back.
+    await deleteIt();
     await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(within(card()).queryByRole('alertdialog')).toBeNull();
     expect(toast()).toHaveTextContent('Deleted Call the bank.');
+    await userEvent.click(btn('Undo and go back'));
+    await screen.findByRole('heading', { name: 'Call the bank' });
   });
 
-  it('asks from Option D in the place field, Option D again deleting, and Esc goes back to the field', async () => {
+  it('deletes from Option D in the place field, at once', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.type(picker(), 'Paint the fence{Enter}');
-    expect(btn('Add to Paint the fence')).toHaveAttribute('aria-keyshortcuts', 'Enter');
     altKey('KeyD', picker());
-    expect(within(card()).getByRole('alertdialog')).toHaveAccessibleName('Delete Call the bank?');
-    expect(btn('Cancel')).toHaveFocus();
-    await userEvent.keyboard('{Escape}');
-    expect(within(card()).queryByRole('alertdialog')).toBeNull();
-    expect(picker()).toHaveFocus();
-    altKey('KeyD', picker());
-    altKey('KeyD', btn('Cancel'));
     await screen.findByRole('heading', { name: 'Fix the gate' });
     expect(toast()).toHaveTextContent('Deleted Call the bank.');
     expect((await task(t.db, 'i1'))?.deleted_at).toBeTruthy();
@@ -981,12 +952,7 @@ describe('Process on desktop', () => {
     expect(toast()).toHaveTextContent('Skipped Buy stamps.');
     expect(toastUndo()).toBeInTheDocument();
 
-    await askDelete();
-    expect(within(card()).getByRole('alertdialog')).toHaveAccessibleName('Delete Return the books?');
-    await userEvent.click(btn('Cancel'));
-    expect(title()).toHaveTextContent('Return the books');
-    await askDelete();
-    await userEvent.click(btn('Yes, delete'));
+    await deleteIt();
     // That was the last: Process closes, and the last toast shows once the check has gone.
     await waitFor(() => expect(close).toHaveBeenCalled());
     expect((await task(t.db, 'i5'))?.deleted_at).toBeTruthy();
@@ -1053,12 +1019,7 @@ describe('Process on desktop', () => {
     key('w');
     key('w');
     expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'false');
-    altKey('KeyD', picker());
-    expect(within(card()).getByRole('alertdialog')).toHaveAccessibleName('Delete Fix the gate?');
-    key('Escape', within(card()).getByRole('alertdialog'));
-    expect(within(card()).queryByRole('alertdialog')).toBeNull();
     expect(close).not.toHaveBeenCalled();
-    key('d');
     key('d');
     await screen.findByRole('heading', { name: 'Read the article' });
     expect((await task(t.db, 'i2'))?.deleted_at).toBeTruthy();
@@ -1096,12 +1057,6 @@ describe('Process on desktop', () => {
     expect(within(card()).queryByRole('alertdialog')).toBeNull();
     expect(legend()).toContain('Alt+SSkip');
 
-    altKey('KeyD');
-    expect(within(card()).getByRole('alertdialog')).toHaveAccessibleName('Delete Call the bank?');
-    // The question's own D needs Option or Alt too, and Enter from the card isn't a yes.
-    key('d');
-    key('Enter', within(card()).getByRole('alertdialog'));
-    expect(title()).toHaveTextContent('Call the bank');
     altKey('KeyD');
     await screen.findByRole('heading', { name: 'Fix the gate' });
     expect((await task(t.db, 'i1'))?.deleted_at).toBeTruthy();
@@ -1253,8 +1208,7 @@ describe('Process on desktop', () => {
       expect(m.animated.length).toBe(copies);
       expect(title()).toHaveTextContent('Return the books');
       // Delete: a short fade and drop, and no chip.
-      await askDelete();
-      await userEvent.click(btn('Yes, delete'));
+      await deleteIt();
       await waitFor(() => expect(m.ghost().keyframes.at(-1)).toEqual({ opacity: 0, transform: 'translateY(12px)' }));
     } finally {
       still();
@@ -1322,8 +1276,7 @@ describe('When the last item is handled', () => {
     await screen.findByRole('heading', { name: 'Buy stamps' });
     await userEvent.click(btn('Skip'));
     await screen.findByRole('heading', { name: 'Return the books' });
-    await askDelete();
-    await userEvent.click(btn('Yes, delete'));
+    await deleteIt();
     await waitFor(() => expect(close).toHaveBeenCalled());
     expect(check()).toHaveTextContent('3 items processed2 to sort');
     expect(check()).not.toHaveTextContent('Inbox clear');
@@ -2755,7 +2708,7 @@ describe('Process on phone', () => {
     );
   const thumb = () => card().querySelector<HTMLElement>('.pxthumb')!;
 
-  it('puts the item under the progress row, Undo at its end, and pins the whole decision in the thumb bar on a tall phone: the place, the week, the filled button, then Skip, Mark done, Later and Delete…', async () => {
+  it('puts the item under the progress row, Undo at its end, and pins the whole decision in the thumb bar on a tall phone: the place, the week, the filled button, then Skip, Mark done, Later and Delete', async () => {
     screenSize(390, 844);
     await open({ layout: 'phone' });
     await screen.findByRole('heading', { name: 'Call the bank' });
@@ -2774,7 +2727,7 @@ describe('Process on phone', () => {
       'Skip',
       'Mark done',
       'Later',
-      'Delete…',
+      'Delete',
     ]);
     expect(within(thumb()).getByRole('button', { name: 'Where it goes: Search projects or One offs' })).toBeInTheDocument();
     expect(within(thumb()).getByRole('group', { name: 'Add to a week' })).toBeInTheDocument();
@@ -2805,29 +2758,25 @@ describe('Process on phone', () => {
       'Skip',
       'Mark done',
       'Later',
-      'Delete…',
+      'Delete',
     ]);
     const scroll = card().querySelector<HTMLElement>('.pxscroll')!;
     expect(within(scroll).getByRole('button', { name: 'Where it goes: Search projects or One offs' })).toBeInTheDocument();
     expect(order().indexOf('Where it goes: Search projects or One offs')).toBeGreaterThan(order().indexOf('Time'));
   });
 
-  it('puts Delete… in More\'s slot, outlined in danger, and asks in place of the bottom row', async () => {
+  it('puts Delete in More\'s slot, outlined in danger, and deletes at once, with Undo', async () => {
     const t = await open({ layout: 'phone' });
     await screen.findByRole('heading', { name: 'Call the bank' });
     expect(within(card()).queryByRole('button', { name: /^More/ })).toBeNull();
-    expect(btn('Delete…').className).toBe('btn danger sm');
-    await userEvent.click(btn('Delete…'));
-    expect(within(card()).getByRole('alertdialog')).toHaveAccessibleName('Delete Call the bank?');
-    expect(within(card()).queryByRole('button', { name: 'Skip' })).toBeNull();
-    await waitFor(() => expect(btn('Cancel')).toHaveFocus());
-    await userEvent.click(btn('Cancel'));
-    await waitFor(() => expect(btn('Delete…')).toHaveFocus());
-    await userEvent.click(btn('Delete…'));
-    expect(btn('Yes, delete').className).toBe('btn pri danger');
-    await userEvent.click(btn('Yes, delete'));
+    expect(btn('Delete').className).toBe('btn danger sm');
+    await userEvent.click(btn('Delete'));
     await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(within(card()).queryByRole('alertdialog')).toBeNull();
     expect((await task(t.db, 'i1'))?.deleted_at).toBeTruthy();
+    await userEvent.click(btn('Undo and go back'));
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await waitFor(async () => expect((await task(t.db, 'i1'))?.deleted_at).toBeFalsy());
   });
 
   it('opens Add to as a sheet, ready to search; a tap on a row picks it, Add to adds there, and next time that is one tap', async () => {

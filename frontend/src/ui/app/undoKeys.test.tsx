@@ -56,16 +56,31 @@ describe('Cmd+Z', () => {
     expect(await screen.findByText('Nothing to undo.')).toBeInTheDocument();
   });
 
-  it('is Ctrl+Z too, off the Mac, and Z with Shift or Alt is not', async () => {
+  it('is Ctrl+Z too, off the Mac, and Z with Alt is not', async () => {
     const h = await setup();
     await h.rename();
-    expect(cmdZ(document.body, { metaKey: true, shiftKey: true })).toBe(true);
     expect(cmdZ(document.body, { ctrlKey: true, altKey: true })).toBe(true);
     expect(fireEvent.keyDown(document.body, { key: 'z' })).toBe(true);
     await settled();
     expect(h.history.next().undo).toBe('Rename');
     expect(cmdZ(document.body, { ctrlKey: true })).toBe(false);
     await waitFor(async () => expect(await h.title()).toBe('Paint the fence'));
+  });
+
+  it('Shift+Cmd+Z redoes what it undid, and says what it redid', async () => {
+    const h = await setup();
+    await h.rename();
+    cmdZ();
+    await waitFor(async () => expect(await h.title()).toBe('Paint the fence'));
+    expect(cmdZ(document.body, { metaKey: true, shiftKey: true })).toBe(false);
+    await waitFor(async () => expect(await h.title()).toBe('Paint the gate'));
+    expect(await screen.findByText('Redid: Renamed to Paint the gate.')).toBeInTheDocument();
+    cmdZ(document.body, { ctrlKey: true, shiftKey: true });
+    expect(await screen.findByText('Nothing to redo.')).toBeInTheDocument();
+    // A text field keeps it for its own redo.
+    const field = screen.getByLabelText('Title');
+    field.focus();
+    expect(cmdZ(field, { metaKey: true, shiftKey: true })).toBe(true);
   });
 
   it("leaves a text field its own undo, but not a checkbox", async () => {

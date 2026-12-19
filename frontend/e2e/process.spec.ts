@@ -78,7 +78,6 @@ test('an Inbox item with a block shows its time on its row and its card, and fil
 
   await expect(title(page, 'Call the plumber')).toBeVisible();
   await deleteFromProcess(page);
-  await card(page).getByRole('alertdialog', { name: 'Delete Call the plumber?' }).getByRole('button', { name: 'Yes, delete' }).click();
   await expect(card(page)).toHaveCount(0);
   // The last item's toast waits until the Inbox clear check has gone.
   await expect(page.locator('.clearveil')).toHaveCount(0, { timeout: 4000 });
@@ -104,13 +103,10 @@ test("Skip keeps an item for later, Delete's Cancel keeps it too, and leaving pa
 
   await expect(title(page, 'Fix the gate')).toBeVisible();
   await expect(card(page).getByText('2 of 3')).toBeVisible();
+  // Delete goes at once; Process's own Undo brings it back.
   await deleteFromProcess(page);
-  const ask = card(page).getByRole('alertdialog', { name: 'Delete Fix the gate?' });
-  // Focus starts on Cancel, so Return can't delete by accident.
-  await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  if (phone) for (const name of ['Yes, delete', 'Cancel']) await expectTapTarget(ask.getByRole('button', { name }));
-  await ask.getByRole('button', { name: 'Cancel' }).click();
-  await expect(ask).toHaveCount(0);
+  await expect(toast(page)).toContainText('Deleted Fix the gate.');
+  await card(page).getByRole('button', { name: 'Undo and go back' }).click();
   await expect(title(page, 'Fix the gate')).toBeVisible();
   await processTo(page, phone, 'One offs');
   await expect(toast(page)).toContainText('Added Fix the gate to One offs.');
@@ -313,20 +309,13 @@ test('a title being edited when the item is added is saved to that item, and the
   expect(errors).toEqual([]);
 });
 
-test('desktop: W, E and G do what their buttons do, D asks and a second D deletes, never Return, and Ctrl or Cmd with Z steps back', async ({ page }, info) => {
+test('desktop: W, E and G do what their buttons do, D deletes, and Ctrl or Cmd with Z steps back', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'Keyboard shortcuts are for the desktop card.');
   const errors = await open(page, false);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
   const picker = page.getByRole('combobox', { name: 'Where it goes' });
   await expect(picker).toBeFocused();
 
-  // Return never says yes: focus is on Cancel, so it cancels; a second D answers.
-  await page.keyboard.press('Alt+KeyD');
-  await expect(card(page).getByRole('alertdialog', { name: 'Delete Call the bank?' })).toBeVisible();
-  await page.keyboard.press('Enter');
-  await expect(card(page).getByRole('alertdialog')).toHaveCount(0);
-  await expect(title(page, 'Call the bank')).toBeVisible();
-  await page.keyboard.press('Alt+KeyD');
   await page.keyboard.press('Alt+KeyD');
   await expect(toast(page)).toContainText('Deleted Call the bank.');
   await expect(title(page, 'Fix the gate')).toBeVisible();
@@ -362,22 +351,19 @@ test('desktop: W, E and G do what their buttons do, D asks and a second D delete
   await expect(keys).toHaveCount(0);
   await expect(title(page, 'Call the bank')).toBeVisible();
 
-  // A second D answers.
-  await page.keyboard.press('Alt+KeyD');
-  await expect(card(page).getByRole('alertdialog', { name: 'Delete Call the bank?' })).toBeVisible();
   await page.keyboard.press('Alt+KeyD');
   await expect(toast(page)).toContainText('Deleted Call the bank.');
   await expect(title(page, 'Fix the gate')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('Mark done is plain words, Delete… is outlined red in More on desktop and in the bar on phone, and Yes, delete is the one filled button', async ({ page }, info) => {
+test('Mark done is plain words, Delete is outlined red in More on desktop and in the bar on phone, and deletes at once', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
   const done = card(page).getByRole('button', { name: 'Mark done', exact: true });
   const more = card(page).getByRole('button', { name: 'More for Call the bank' });
-  const remove = phone ? card(page).getByRole('button', { name: 'Delete…', exact: true }) : page.getByRole('menuitem', { name: 'Delete…' });
+  const remove = phone ? card(page).getByRole('button', { name: 'Delete', exact: true }) : page.getByRole('menuitem', { name: 'Delete', exact: true });
   // A token as the page has it now, as the rgb() a computed style gives.
   const token = (name: string) =>
     page.evaluate((n) => {
@@ -424,13 +410,9 @@ test('Mark done is plain words, Delete… is outlined red in More on desktop and
   await expect(card(page).locator('.pxtop > .pxundo')).toHaveCount(1);
   if (!phone) await more.click();
   await remove.click();
-  const ask = card(page).getByRole('alertdialog', { name: 'Delete Call the bank?' });
-  const yes = ask.getByRole('button', { name: 'Yes, delete' });
-  // While it asks, Yes, delete is the one filled button: the place button steps down to secondary.
-  await expect(yes).toHaveCSS('background-color', await token('--danger'));
-  await expect(card(page).getByRole('button', { name: /^Choose where it goes/ })).not.toHaveCSS('background-color', await token('--accent'));
-  await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  await page.screenshot({ path: info.outputPath('process-delete-ask.png') });
+  await expect(toast(page)).toContainText('Deleted Call the bank.');
+  await expect(title(page, 'Fix the gate')).toBeVisible();
+  await expect(card(page).getByRole('alertdialog')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -675,7 +657,7 @@ test('phone: the decision is pinned in a thumb bar, whole on a tall phone and on
   const thumb = card(page).locator('.pxthumb');
   const field = card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true });
   const go = card(page).getByRole('button', { name: 'Choose where it goes' });
-  const bottom = ['Undo and go back', 'Skip', 'Mark done', 'Later', 'Delete…'].map((name) => card(page).getByRole('button', { name, exact: true }));
+  const bottom = ['Undo and go back', 'Skip', 'Mark done', 'Later', 'Delete'].map((name) => card(page).getByRole('button', { name, exact: true }));
   /** Everything pinned is in view and in reach, and the bar doesn't cover the card's title. */
   const pinnedInView = async () => {
     for (const button of [go, ...bottom]) {

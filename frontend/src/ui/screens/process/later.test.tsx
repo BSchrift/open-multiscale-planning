@@ -209,7 +209,7 @@ describe('Later in Process, desktop', () => {
 });
 
 describe('Later in Process, phone', () => {
-  it('sits with Skip, Mark done and Delete… two by two, and opens a sheet of the choices, each of which adds it', async () => {
+  it('sits with Skip, Mark done and Delete two by two, and opens a sheet of the choices, each of which adds it', async () => {
     laterOn();
     const t = await open('phone');
     await first();
@@ -219,7 +219,7 @@ describe('Later in Process, phone', () => {
       within(acts as HTMLElement)
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label') ?? b.textContent),
-    ).toEqual(['Skip', 'Mark done', 'Later', 'Delete…']);
+    ).toEqual(['Skip', 'Mark done', 'Later', 'Delete']);
     await userEvent.click(btn('Later'));
     const sheet = await screen.findByRole('dialog', { name: 'Later' });
     expect([...sheet.querySelectorAll('.pxlaterrow')].map((b) => b.getAttribute('aria-label'))).toEqual([

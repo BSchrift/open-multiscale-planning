@@ -285,6 +285,13 @@ export async function createCapacitorPlatform(env: AppEnv = 'prod'): Promise<Pla
     setAppearance: (appearance) => NativeAppearance.set({ appearance }),
     // iPhones ignore the browser's vibrate, so this is the only way the phone taps back.
     haptic: () => Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined),
+    // A shake, or AssistiveTouch's Shake, undoes: the native shell sends it as a window event (BridgeViewController).
+    // shortcut: undo only, with no redo by shake; offer iOS's Undo or Redo choice if people ask for redo on iPhone.
+    onUndo: (listener) => {
+      const shaken = () => void listener();
+      window.addEventListener('multiscaleshake', shaken);
+      return () => window.removeEventListener('multiscaleshake', shaken);
+    },
     // An app installed before the wheel has no plugin for it, though its page may be newer, sent over the air.
     ...(Capacitor.isPluginAvailable('MultiscaleDurationPicker')
       ? {

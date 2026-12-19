@@ -146,6 +146,14 @@ describe('the iOS project', () => {
     });
   });
 
+  // shortcut: checked as text, since no simulator runs here per change; the iPhone UI test is where a real shake belongs.
+  it('passes a shake, or AssistiveTouch’s Shake, to the page as one window event, which undoes', () => {
+    const bridge = read('App/BridgeViewController.swift');
+    expect(bridge).toMatch(/override func motionEnded\(_ motion: UIEvent\.EventSubtype, with event: UIEvent\?\)/);
+    expect(bridge).toContain('motion == .motionShake');
+    expect(bridge).toContain('triggerWindowJSEvent(eventName: "multiscaleshake")');
+  });
+
   it('shows as Multiscale and answers the sign-in scheme', () => {
     expect(info).toMatch(/<key>CFBundleDisplayName<\/key>\s*<string>Multiscale<\/string>/);
     expect(info).toMatch(/<key>CFBundleURLSchemes<\/key>\s*<array>\s*<string>multiscale<\/string>/);

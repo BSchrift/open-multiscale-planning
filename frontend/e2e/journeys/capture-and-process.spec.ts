@@ -82,12 +82,11 @@ test('capture, process each item to its place, then one offs across the week', a
   await practice.getByRole('button', { name: 'Make it a practice' }).click();
   await expect(page.locator('.toast')).toContainText('Stretch every morning is now a practice.');
 
-  // And the bin, after asking.
+  // And the bin, at once.
   await expect(card.getByRole('heading', { name: 'An old idea to let go' })).toBeVisible();
   // From More on phone; on desktop by Option D, since the Mac app draws More as macOS's own menu, out of the page's reach.
   if (phone) await deleteFromProcess(page);
   else await page.keyboard.press('Alt+KeyD');
-  await card.getByRole('button', { name: 'Yes, delete' }).click();
   // Process closes itself, and a check over the Inbox says it's clear.
   await expect(card).toHaveCount(0);
   await expect(page.locator('.clearveil')).toHaveText('Inbox clear5 items processed');

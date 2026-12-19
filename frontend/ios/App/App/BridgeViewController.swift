@@ -129,6 +129,13 @@ class BridgeViewController: CAPBridgeViewController {
 
     override func router() -> Router { PageRouter() }
 
+    /// A shake, or AssistiveTouch's Shake, which sends the same motion, undoes the page's newest change, as Cmd+Z does on
+    /// a Mac. A text field that is being edited keeps iOS's own shake to undo typing: WebKit takes the shake first then.
+    override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
+        guard motion == .motionShake else { return super.motionEnded(motion, with: event) }
+        bridge?.triggerWindowJSEvent(eventName: "multiscaleshake")
+    }
+
     override func instanceDescriptor() -> InstanceDescriptor {
         let descriptor = super.instanceDescriptor()
         #if DEBUG

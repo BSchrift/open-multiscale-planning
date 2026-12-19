@@ -77,7 +77,6 @@ import { homeName, ONE_OFFS, Picker, placeKey, placeName } from './Picker';
 import type { Place } from './Picker';
 import './process.css';
 import { Button } from '../../components/ds/Button';
-import { ConfirmQuestion } from '../../components/ds/Parts';
 import { WeekPills } from '../../components/ds/WeekPills';
 import type { WeekChoice } from '../../components/ds/WeekPills';
 import { nothingTagged, tagsNamed, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
@@ -208,7 +207,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // since a change can finish saving after its card has moved on.
   const [edits, setEdits] = useState<Record<string, RecordWrite[]>>({});
   const [history, setHistory] = useState<Entry[]>([]);
-  const [delAsk, setDelAsk] = useState(false);
   // More: Delete and All keys, a menu below its button on desktop, a sheet on phone.
   const [more, setMore] = useState(false);
   const moreAt = useRef({ x: 0, y: 0 });
@@ -245,8 +243,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const addRef = useRef<HTMLButtonElement | null>(null);
   const dateRef = useRef<HTMLButtonElement | null>(null);
   const detailsRef = useRef<HTMLButtonElement | null>(null);
-  // Where focus goes back to once the delete question is answered no: More, or wherever Option D was pressed.
-  const backRef = useRef<HTMLElement | null>(null);
   // A toast's Undo can come after Process has closed, or after the step it reports has been stepped back over.
   const live = useRef(true);
   const historyRef = useRef(history);
@@ -341,7 +337,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     if (noting) closeNoting();
     else if (form) closeForm();
     else if (editing) closeEditing();
-    else if (delAsk) cancelDelete();
     // From Add to a project just made, or from its milestones, back into the picker to put the item somewhere else.
     else if ((addRef.current && document.activeElement === addRef.current) || document.activeElement?.closest('.pkms')) focusPicker();
     else if (isField(document.activeElement)) focusTitle();
@@ -351,7 +346,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   useEffect(() => {
     const to = refocus.current;
     if (!to || form || (refocusFor.current !== undefined && refocusFor.current !== item?.id)) return;
-    const targets: Record<string, RefObject<HTMLElement | null>> = { pick: pickRef, add: addRef, date: dateRef, card: ref, more: moreRef, back: backRef };
+    const targets: Record<string, RefObject<HTMLElement | null>> = { pick: pickRef, add: addRef, date: dateRef, card: ref, more: moreRef };
     const el = !item || to === 'title' ? titleRef.current : (targets[to]?.current ?? (to === 'date' ? detailsRef.current : null));
     if (!el) return;
     refocus.current = null;
@@ -443,7 +438,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     log.current = log.current.filter((l) => !back.changes.includes(l.change));
     setHistory((h) => h.slice(0, -1));
     setS(back.step);
-    setDelAsk(false);
     setForm(null);
     setEditing(null);
     setNaming(false);
@@ -519,7 +513,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       : { step: s, reverse, title: name, changes, ...(options.home ? { home: options.home() } : {}) };
     setHistory((h) => [...(merged ? h.slice(0, -1) : h), entry]);
     setS(step);
-    setDelAsk(false);
     // A run counts once it has handled an item.
     if (!counted.current) {
       counted.current = true;
@@ -753,7 +746,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   };
 
   const skip = () => item && void commit(null, () => ({}), () => `Skipped ${name}.`, { look: () => ({ look: 'skip' }) });
-  // Done finishes the item as any task finishes, so Done lists it; Delete asks first and leaves no trace there.
+  // Done finishes the item as any task finishes, so Done lists it; Delete goes at once, with Undo, and leaves no trace there.
   // shortcut: an item that repeats, which only a field-by-field merge from another device can make, fails to finish as
   // done and says so; give Done a repeat's own finish if that ever turns up.
   const markDone = () =>
@@ -802,10 +795,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // More, from its button: macOS's own menu in the Mac app, else the app's Menu below it on desktop, a sheet on phone.
   const keyFor = (k: string) => (keysOn ? k : `Alt+${k}`);
   // No icons, since no other item has one.
-  const moreEntries: MenuEntry[] = [{ id: 'keys', label: 'All keys', shortcut: keyFor('H') }, 'separator', { id: 'delete', label: 'Delete…', tone: 'danger', shortcut: keyFor('D') }];
+  const moreEntries: MenuEntry[] = [{ id: 'keys', label: 'All keys', shortcut: keyFor('H') }, 'separator', { id: 'delete', label: 'Delete', tone: 'danger', shortcut: keyFor('D') }];
   const openMore = (from: HTMLElement) => {
     if (!phone && platform.showMenu) {
-      void platform.showMenu(nativeMenu(moreEntries)).then((id) => (id === 'delete' ? askDelete() : id === 'keys' ? setAllKeys(true) : undefined));
+      void platform.showMenu(nativeMenu(moreEntries)).then((id) => (id === 'delete' ? remove() : id === 'keys' ? setAllKeys(true) : undefined));
       return;
     }
     moreAt.current = below(from);
@@ -841,10 +834,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       setMore(false);
       fn();
     };
-    // While it asks, D says yes; Return goes to the focused button, Cancel to start with.
-    if (delAsk && !command && k === 'd' && (keysOn || event.altKey)) return run(remove);
     // In Add to, Cmd or Ctrl and Z steps back only while nothing is typed, else it's the field's own undo.
-    if (delAsk || (isField(target) && !(inPicker && (event.altKey || (command && !target.dataset.typed))))) return;
+    if ((isField(target) && !(inPicker && (event.altKey || (command && !target.dataset.typed))))) return;
     if (command) return k === 'z' && !event.shiftKey && !event.altKey ? run(undo) : undefined;
     const single = event.altKey || (keysOn && !inPicker);
     if (k === 'z' && single) return run(undo);
@@ -854,7 +845,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       e: () => setEditing('title'),
       s: skip,
       f: markDone,
-      d: () => askDelete(target),
+      d: remove,
       h: () => setAllKeys(true),
       p: () => openHome('practice'),
       g: () => openHome('goal'),
@@ -875,7 +866,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // item. A button keeps Enter too, as does the place field, whose own Enter adds.
   const onEnter = (event: ReactKeyboardEvent) => {
     if (event.key !== 'Enter' || event.altKey || event.shiftKey || event.metaKey || event.ctrlKey) return;
-    if (form || phone || delAsk || choosing || latering || allKeys || !item) return;
+    if (form || phone || choosing || latering || allKeys || !item) return;
     const target = event.target as HTMLElement;
     if (target !== ref.current && (target as HTMLInputElement).type !== 'range') return;
     event.preventDefault();
@@ -932,7 +923,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     if (form || (editing && pending.current)) return;
     if (noting) return closeNoting();
     if (editing) return closeEditing();
-    if (delAsk) return cancelDelete();
     if (choosing) return closeChooser();
     if (latering) return closeLater();
     void leaveProcess();
@@ -1047,8 +1037,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     pickRef.current?.focus();
     pickRef.current?.click();
   };
-  // One filled button in the view: while the delete question or an editor is open, its Yes or Save takes the fill.
-  const stepsDown = delAsk || editing === 'title' || editing === 'notes' || editing === 'date';
+  // One filled button in the view: while an editor is open, its Save takes the fill.
+  const stepsDown = editing === 'title' || editing === 'notes' || editing === 'date';
   const goButton = item && (
     <Button ref={addRef} variant={stepsDown ? 'secondary' : 'primary'} className="pxgo" type="button" {...(phone ? {} : { 'aria-keyshortcuts': 'Enter' })} onClick={() => (note ? saveNote(note) : shown === undefined ? openPicker() : void send(shown))}>
       {/* Drawn again when the label changes, which fades it in place. */}
@@ -1098,33 +1088,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         onTags={(next) => void saveTags(next)}
       />
     );
-  const askDelete = (from: HTMLElement | null = moreRef.current) => {
-    setMore(false);
-    setDelAsk(true);
-    backRef.current = from;
-    // The question puts focus on its Cancel, so a stray Enter cancels. No puts focus back on Delete… or More, or where
-    // Option D was pressed.
-    refocus.current = null;
-  };
-  const cancelDelete = () => {
-    setDelAsk(false);
-    refocus.current = backRef.current?.isConnected ? 'back' : 'more';
-  };
-  // In the choices' slot: Yes, delete is the view's one filled button while it asks.
-  const deleteAsk = (
-    <ConfirmQuestion
-      question={`Delete ${name}?`}
-      line={block ? `It goes from the Inbox, and its block${blockAt} comes off the calendar.` : 'It goes from the Inbox.'}
-      yes="Yes, delete"
-      verb="destructive"
-      onYes={remove}
-      onCancel={cancelDelete}
-    />
-  );
-  // On phone a menu of one item would be that item, so Delete… takes More's slot; desktop's More also holds All keys.
+  // On phone a menu of one item would be that item, so Delete takes More's slot; desktop's More also holds All keys.
+  // Delete goes at once: the toast says what went, focus goes on to the next item, and Undo brings it back.
   const moreButton = phone ? (
-    <Button ref={moreRef} variant="destructive" size="compact" type="button" onClick={(event) => askDelete(event.currentTarget)}>
-      Delete…
+    <Button ref={moreRef} variant="destructive" size="compact" type="button" onClick={remove}>
+      Delete
     </Button>
   ) : (
     <Button
@@ -1213,17 +1181,13 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
             <div className="pxthumb" data-dock>
               {full && decision}
               {goButton}
-              {delAsk ? (
-                deleteAsk
-              ) : (
-                // Fixed slots for the whole run, words only, so nothing moves under the thumb: with Later, two by two.
-                <div className={laterButton ? 'pxacts pxacts4' : 'pxacts'}>
-                  {skipButton}
-                  {markDoneButton}
-                  {laterButton}
-                  {moreButton}
-                </div>
-              )}
+              {/* Fixed slots for the whole run, words only, so nothing moves under the thumb: with Later, two by two. */}
+              <div className={laterButton ? 'pxacts pxacts4' : 'pxacts'}>
+                {skipButton}
+                {markDoneButton}
+                {laterButton}
+                {moreButton}
+              </div>
             </div>
             {latering && <LaterSheet settings={data.settings} today={today} dateOff={dateOff} onLater={toLater} onClose={closeLater} />}
             {noting && attachList && (
@@ -1247,17 +1211,14 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     );
   }
 
-  // While Delete asks, Return goes to the focused Cancel, whose esc shows inside it; only D's own yes is listed.
-  const legend: (readonly [string, string])[] = delAsk
-    ? [[cap('D'), 'Yes, delete']]
-    : [
-        ['↩', note ? 'Save' : shown === undefined ? 'Choose' : 'Add'],
-        [cap('S'), 'Skip'],
-        [cap('F'), 'Mark done'],
-        ...(canLater ? [[cap('L'), 'Later'] as const] : []),
-        [cap('Z'), 'Undo'],
-        [cap('H'), 'All keys'],
-      ];
+  const legend: (readonly [string, string])[] = [
+    ['↩', note ? 'Save' : shown === undefined ? 'Choose' : 'Add'],
+    [cap('S'), 'Skip'],
+    [cap('F'), 'Mark done'],
+    ...(canLater ? [[cap('L'), 'Later'] as const] : []),
+    [cap('Z'), 'Undo'],
+    [cap('H'), 'All keys'],
+  ];
   return (
     <div
       className="pxwrap"
@@ -1299,16 +1260,12 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
                 {placeLine}
                 {goButton}
                 <div className="pxfoot">
-                  {delAsk ? (
-                    deleteAsk
-                  ) : (
-                    <div className="row pxchoices">
-                      {skipButton}
-                      {markDoneButton}
-                      {laterButton}
-                      {moreButton}
-                    </div>
-                  )}
+                  <div className="row pxchoices">
+                    {skipButton}
+                    {markDoneButton}
+                    {laterButton}
+                    {moreButton}
+                  </div>
                   <Legend keys={legend} />
                 </div>
               </>
@@ -1322,7 +1279,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
             label={`More for ${name}`}
             entries={moreEntries}
             at={moreAt.current}
-            onChoose={(id) => (id === 'delete' ? askDelete() : openAllKeys())}
+            onChoose={(id) => (id === 'delete' ? (closeMore(), remove()) : openAllKeys())}
             onClose={closeMore}
           />
         )}

@@ -621,3 +621,19 @@ describe('saving a file', () => {
     expect(platform.database).toBe('@capacitor-community/sqlite');
   });
 });
+
+describe('shake to undo', () => {
+  it("passes a shake, or AssistiveTouch's Shake, which the native shell sends as one window event, to undo until stopped", async () => {
+    // These tests run in Node, with no window of their own.
+    vi.stubGlobal('window', new EventTarget());
+    const { onUndo } = await createCapacitorPlatform();
+    const undo = vi.fn(() => true);
+    const stop = onUndo!(undo);
+    window.dispatchEvent(new Event('multiscaleshake'));
+    expect(undo).toHaveBeenCalledOnce();
+    stop();
+    window.dispatchEvent(new Event('multiscaleshake'));
+    expect(undo).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+});

@@ -150,15 +150,9 @@
   flex: 1 1 0;
 }
 
-/* A question takes the whole bar or row in place of what it asks about. */
-[data-layout] .inboxacts > .confirmq,
-[data-layout] .inboxasking > .confirmq {
+/* A question takes the whole bar in place of what it asks about. */
+[data-layout] .inboxacts > .confirmq {
   flex: 1 1 100%;
-}
-
-[data-layout] .inboxlist > .inboxasking {
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--hairline);
 }
 
 /* At the large text sizes, Delete… goes after the rows. */

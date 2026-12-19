@@ -134,9 +134,12 @@ export async function deleteFromInbox(page: Page, title: string) {
   if (await onCard.isVisible()) await onCard.click();
   else {
     await more.click();
-    await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();
+    await page.getByRole('menuitem', { name: /^Delete…?$/ }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: /^Delete…?$/ })).click();
   }
-  await card.getByRole('button', { name: 'Yes, delete' }).click();
+  // This release deletes at once; the last asked first.
+  const yes = card.getByRole('button', { name: 'Yes, delete' });
+  await expect.poll(async () => (await yes.isVisible()) || !(await card.getByRole('heading', { name: title }).count())).toBe(true);
+  if (await yes.isVisible()) await yes.click();
   await expect(card.getByRole('heading', { name: title })).toHaveCount(0);
   // Process closes by itself after the last item; otherwise Exit.
   if (await card.count()) await card.getByRole('button', { name: 'Close', exact: true }).click();

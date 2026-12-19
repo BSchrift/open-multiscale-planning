@@ -1,5 +1,5 @@
-// Select mode's actions: Add to…, whose place picker has One offs at its top, and Delete…, which asks first, as Process
-// does to one. Each action is one transaction with one Undo in the toast. At the large text sizes the list shows them
+// Select mode's actions: Add to…, whose place picker has One offs at its top, and Delete…, which asks first, since it
+// deletes many at once; one item deletes at once, with Undo. Each action is one transaction with one Undo in the toast. At the large text sizes the list shows them
 // apart (part): Add to… pinned over the rows, Delete… after them, as a form's Delete goes last.
 
 import { useRef, useState } from 'react';

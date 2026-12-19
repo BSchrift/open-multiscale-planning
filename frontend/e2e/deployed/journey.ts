@@ -170,13 +170,16 @@ export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Co
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('button', { name: /Inbox/ }).click();
   const process = page.getByRole('dialog', { name: 'Process Inbox' });
-  // From this release a desktop row has no Process button of its own: its menu's Delete… asks in the row's place.
+  // From this release a desktop row has no Process button of its own: its menu's Delete deletes at once. A release
+  // between asked first, in the row's place, so a question is answered if one comes.
   const leftRows = page.locator('.inboxrow.whole .rowname').filter({ hasText: new RegExp(`^${checks}`) });
   while (!(await page.getByRole('button', { name: new RegExp(`^(Assign|Process) ${checks}`) }).count()) && (await leftRows.count())) {
     const name = (await leftRows.first().innerText()).trim();
     await leftRows.first().click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Delete…' }).click();
-    await page.getByRole('button', { name: 'Yes, delete' }).click();
+    await page.getByRole('menuitem', { name: /^Delete…?$/ }).click();
+    const asked = page.getByRole('button', { name: 'Yes, delete' });
+    await expect.poll(async () => (await asked.isVisible()) || !(await page.getByRole('button', { name: rowButton(name) }).count())).toBe(true);
+    if (await asked.isVisible()) await asked.click();
     await expect(page.getByRole('button', { name: rowButton(name) })).toHaveCount(0);
   }
   for (let left = page.getByRole('button', { name: new RegExp(`^(Assign|Process) ${checks}`) }); await left.count(); ) {
@@ -198,9 +201,11 @@ export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Co
     if (await card.isVisible()) {
       if (await more.isVisible()) {
         await more.click();
-        await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();
+        await page.getByRole('menuitem', { name: /^Delete…?$/ }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: /^Delete…?$/ })).click();
       } else if (await del.isVisible()) await del.click();
-      await yes.click();
+      // This release deletes at once; the ones before asked.
+      await expect.poll(async () => (await yes.isVisible()) || !(await card.count())).toBe(true);
+      if (await yes.isVisible()) await yes.click();
       await expect(card).toHaveCount(0);
     }
     // The last one closes this release's Process by itself.

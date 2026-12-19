@@ -28,6 +28,7 @@ import { AimMeter } from './WeekShape';
 import type { PickProps } from './PickStep';
 import type { Selection } from './Select';
 import { Icon } from '../../../components/ds/Icon';
+import { KindMark } from '../../../components/ds/Parts';
 import { plural } from '../../../../core/words';
 
 export interface ListProps extends PickProps {
@@ -156,7 +157,7 @@ export function ProjectSection(props: ListProps & { s: PickProject }) {
       <h3 className="pph">
         {/* Its rows are described by its name alone, not the aim's figures. */}
         <span className="pn" id={head}>
-          <span className="projmark" aria-hidden="true" />
+          <KindMark kind="project" />
           {project.title}
         </span>
         {s.reason && (
@@ -186,12 +187,12 @@ export function ProjectSection(props: ListProps & { s: PickProject }) {
 /** One offs, never folded: those this week, then the rest, and what's still in the Inbox, with a way back to it. */
 export function OneOffsSection(props: ListProps) {
   const { view } = props;
+  const nav = useNav();
   const n = view.inbox;
   return (
     <section className="pproj oo" aria-label="One offs">
       <h3 className="pph">
         <span className="pn">One offs</span>
-        <span className="ppr small">Not part of a project or goal</span>
       </h3>
       {view.oneOffs.groups.map((g) =>
         g.later ? (
@@ -206,9 +207,9 @@ export function OneOffsSection(props: ListProps) {
       {!view.oneOffs.groups.some((g) => !g.later) && !props.tags.filter && <p className="small quiet emptyline">Nothing due this week.</p>}
       {n > 0 && (
         <p className="pinbox small">
-          {n} still in your Inbox. Sort them to pick them here.{' '}
-          <Button variant="link" className="small" type="button" onClick={props.onInbox}>
-            Go to Inbox
+          {n} to sort in the Inbox{' '}
+          <Button variant="quiet" size="compact" type="button" aria-haspopup="dialog" onClick={() => nav.openOverlay('process', { planning: props.week })}>
+            Process {n} {n === 1 ? 'item' : 'items'}
           </Button>
         </p>
       )}
@@ -257,7 +258,7 @@ export function OtherProjects(props: ListProps) {
             }}
           >
             <span className="pn">
-              <span className="projmark" aria-hidden="true" />
+              <KindMark kind="project" />
               {project.title}
             </span>
             <span className="ppr small">{tasks}</span>
@@ -274,7 +275,7 @@ export function OtherLine(props: { title: string; pill: ReactNode; sum: string }
   return (
     <section className="pother" aria-label={props.title}>
       <span className="pn">
-        <span className="projmark" aria-hidden="true" />
+        <KindMark kind="project" />
         {props.title}
       </span>
       {props.pill}

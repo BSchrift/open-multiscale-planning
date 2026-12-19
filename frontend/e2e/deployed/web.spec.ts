@@ -324,7 +324,7 @@ test('stretch planning walks Goals, Practices, Projects, the Inbox and Finish, w
   // stretch was begun and is never planned there, so it offers Keep planning the stretch, while staging's compat suite
   // finishes a plan on every run and then takes the next stretch's back, since a planned next stretch has no way in. So
   // staging's is the next stretch's: early from More for Plan mid-stretch, or the card's button in its last week.
-  const steps = page.getByRole('navigation', { name: 'Planning steps' });
+  const steps = page.getByRole('tablist', { name: 'Planning steps' });
   await planStretch(page, page, NETWORK.timeout);
   const shown: [string, RegExp][] = [
     ['Goals', /^Step \d of \d, Goals\. (Are these still your goals|What are your goals)\?$/],

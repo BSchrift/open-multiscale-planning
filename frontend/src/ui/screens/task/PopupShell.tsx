@@ -97,7 +97,7 @@ export function PopupShell(props: {
         </div>
         <div className="taskpopbar">
           {props.remove && (
-            <Button variant="link" className="taskpopdelete" type="button" onClick={props.remove.run}>
+            <Button variant="destructive" size="compact" className="taskpopdelete" type="button" onClick={props.remove.run}>
               {props.remove.label}
             </Button>
           )}

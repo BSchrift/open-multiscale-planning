@@ -17,6 +17,7 @@ import { useFit } from '../WeekFit';
 import type { ListProps } from './Cards';
 import type { PickGroup, PickTask } from './model';
 import { Button } from '../../../components/ds/Button';
+import { Pill } from '../../../components/Pill';
 
 /** 'A (2h)', 'A (2h) and B (1h)', 'A (2h), B (1h) and C (30m)'. */
 const listed = (rows: readonly PickTask[]) => {
@@ -66,7 +67,7 @@ export function UpdateDate(props: ListProps & { plan: ProjectPlan; milestone: Mi
 /** Answer, on phone: one line until it's opened, then the three choices in place. */
 export function Answer(props: { name: string; open: boolean; onToggle(): void }) {
   return (
-    <Button variant="link" className="answer" type="button" aria-expanded={props.open} aria-label={`Answer: ${props.name}`} onClick={props.onToggle}>
+    <Button variant="quiet" size="compact" className="answer" type="button" aria-expanded={props.open} aria-label={`Answer: ${props.name}`} onClick={props.onToggle}>
       Answer
     </Button>
   );
@@ -93,10 +94,10 @@ export function MilestoneLine(props: ListProps & { plan: ProjectPlan; milestone:
       <Button {...btn} type="button" aria-label={`Mark done: ${m.title}`} onClick={() => props.milestoneDone(plan, m)}>
         Mark done
       </Button>
-      <Button ref={keepRef} {...btn} type="button" aria-label={`Update date: ${m.title}`} aria-expanded={keeping} onClick={() => setKeeping(!keeping)}>
+      <Button ref={keepRef} {...btn} variant="quiet" type="button" aria-label={`Update date: ${m.title}`} aria-expanded={keeping} onClick={() => setKeeping(!keeping)}>
         Update date
       </Button>
-      <Button {...btn} type="button" aria-label={`Drop ${m.title}`} onClick={() => props.dropMilestone(plan, m)}>
+      <Button {...btn} variant="destructive" type="button" aria-label={`Drop milestone: ${m.title}`} onClick={() => props.dropMilestone(plan, m)}>
         Drop
       </Button>
     </span>
@@ -106,7 +107,8 @@ export function MilestoneLine(props: ListProps & { plan: ProjectPlan; milestone:
       <div className="mslw">
         <h4 id={headId} className="gh late" aria-label={`Milestone: ${g.head}`}>
           <MilestoneDiamond {...(g.state ? { state: g.state } : {})} />
-          {phone ? g.short : g.head}
+          {m.title}
+          <Pill tone="red">{phone ? 'Overdue' : `Overdue since ${due}`}</Pill>
         </h4>
         {!phone && <span className="small msub">{sub}</span>}
       </div>

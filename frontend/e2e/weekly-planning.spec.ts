@@ -21,8 +21,8 @@ const records: Seed[] = [
 ];
 const inboxItem: Seed = { type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Rake the leaves' } };
 
-const steps = (page: Page) => page.getByRole('navigation', { name: 'Planning steps' });
-const current = (page: Page) => steps(page).locator('[aria-current="step"]');
+const steps = (page: Page) => page.getByRole('tablist', { name: 'Planning steps' });
+const current = (page: Page) => steps(page).locator('[aria-selected="true"]');
 
 async function open(page: Page, extra: readonly Seed[] = []) {
   const errors: string[] = [];
@@ -38,25 +38,25 @@ test('the step arrows and tabs move between the steps, and each main button name
   // The Inbox's item and Schedule's pick to place are counted on their tabs.
   const errors = await open(page, [inboxItem]);
   if (phone) {
-    const bar = page.locator('.flowbot');
+    const bar = page.locator('.framebar');
     const next = bar.locator('[data-continue]');
     await expect(current(page)).toHaveText('Inbox1');
     // The tabs go back a step, so the bar holds only Continue and +.
     await expect(bar.getByRole('button', { name: 'Previous step' })).toHaveCount(0);
     await expect(next).toHaveText('Continue to picking tasks');
     const header = [page.getByRole('button', { name: 'Save and exit' }), page.getByRole('button', { name: 'Previous week' }), page.getByRole('button', { name: 'Next week' })];
-    for (const target of [next, ...header, ...(await steps(page).getByRole('button').all())]) await expectTapTarget(target);
+    for (const target of [next, ...header, ...(await steps(page).getByRole('tab').all())]) await expectTapTarget(target);
     await next.click();
     await expect(current(page)).toHaveText('Pick');
-    await steps(page).getByRole('button', { name: 'Inbox' }).click();
+    await steps(page).getByRole('tab', { name: 'Inbox' }).click();
     await expect(current(page)).toHaveText('Inbox1');
-    await steps(page).getByRole('button', { name: 'Schedule' }).click();
+    await steps(page).getByRole('tab', { name: 'Schedule' }).click();
     await expect(current(page)).toHaveText(/^Schedule\d$/);
     await expect(next).toHaveText('Continue to review');
     await next.click();
     await expect(current(page)).toHaveText('Review');
     await expect(next).toHaveText('Finish plan');
-    await steps(page).getByRole('button', { name: 'Schedule' }).click();
+    await steps(page).getByRole('tab', { name: 'Schedule' }).click();
     await expect(current(page)).toHaveText(/^Schedule\d$/);
   } else {
     const nav = page.locator('.stepsnav');
@@ -75,7 +75,7 @@ test('the step arrows and tabs move between the steps, and each main button name
     await expect(page.getByRole('button', { name: 'Finish plan' })).toBeVisible();
     await back.click();
     await expect(current(page)).toHaveText(/^3\. Schedule\d$/);
-    await steps(page).getByRole('button', { name: '1. Inbox' }).click();
+    await steps(page).getByRole('tab', { name: 'Inbox' }).click();
     await expect(current(page)).toHaveText('1. Inbox1');
   }
   expect(errors).toEqual([]);
@@ -103,7 +103,7 @@ test('the Inbox step processes into the plan for the week being planned, then mo
   // tab is muted with no number.
   await expect(card).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /^Pick tasks/, level: 2 })).toBeFocused();
-  await expect(steps(page).getByRole('button', { name: phone ? 'Inbox, nothing to decide' : '1. Inbox, nothing to decide' })).toHaveText(phone ? 'Inbox' : '1. Inbox');
+  await expect(steps(page).getByRole('tab', { name: phone ? 'Inbox, nothing to decide' : '1. Inbox, nothing to decide' })).toHaveText(phone ? 'Inbox' : '1. Inbox');
   // In the week, an hour since it had no estimate, waiting for a time.
   expect(await readRecord(page, 'week_pick', `pick:${WEEK}:i1`)).toMatchObject({ week_start: WEEK, task_id: 'i1', minutes: 60 });
   expect(await readRecord(page, 'task', 'i1')).toMatchObject({ kind: 'project', project_id: 'report' });
@@ -113,7 +113,7 @@ test('the Inbox step processes into the plan for the week being planned, then mo
 test('Skip a practice this week takes its sessions out of the week, and Include this week puts them back', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page);
-  await steps(page).getByRole('button', { name: phone ? 'Schedule' : '3. Schedule' }).click();
+  await steps(page).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
   let list = page.locator('.planning');
   if (phone) {
     await page.getByRole('button', { name: /^All picked tasks, / }).click();
@@ -146,7 +146,7 @@ test("desktop: Yes on Schedule's practice question keeps the new time on that da
     { type: 'time_block', id: 's1', fields: { practice_id: 'pr', start: '2026-11-03T13:00:00Z', end: '2026-11-03T13:30:00Z', tz: 'America/Chicago' } },
     { type: 'time_block', id: 's2', fields: { practice_id: 'pr', start: '2026-11-04T13:00:00Z', end: '2026-11-04T13:30:00Z', tz: 'America/Chicago' } },
   ]);
-  await steps(page).getByRole('button', { name: '3. Schedule' }).click();
+  await steps(page).getByRole('tab', { name: 'Schedule' }).click();
   await page.getByRole('group', { name: /^Morning stretch, Tue Nov 3, 7am to 7:30am, Practice\./ }).focus();
   await page.keyboard.press('ArrowDown');
   const ask = page.getByRole('group', { name: 'Use 7:15am in future weeks too?' });
@@ -168,7 +168,7 @@ test('Review says whether each aim is reached, the weekly one offs aim among the
     { type: 'time_block', id: 'b1', fields: { task_id: 't1', start: '2026-11-03T15:00:00Z', end: '2026-11-03T17:00:00Z', tz: 'America/Chicago' } },
     { type: 'settings', id: 'settings', fields: { one_offs_weekly_aim: 60 } },
   ]);
-  await steps(page).getByRole('button', { name: phone ? 'Review' : '4. Review' }).click();
+  await steps(page).getByRole('tab', { name: phone ? 'Review' : '4. Review' }).click();
   const aims = page.getByRole('region', { name: 'Aims' }).getByRole('listitem');
   await expect(aims.filter({ hasText: 'Write the report' })).toContainText('2h of 2hReached');
   await expect(aims.filter({ hasText: 'One offs' })).toContainText('0m of 1hNot reached');
@@ -176,7 +176,7 @@ test('Review says whether each aim is reached, the weekly one offs aim among the
   // The aim taken off in Settings, on this device or another, Review follows.
   await seed(page, [{ type: 'settings', id: 'settings', fields: { one_offs_weekly_aim: null } }]);
   await expect(aims.filter({ hasText: 'One offs' })).toHaveCount(0);
-  await (phone ? page.locator('.flowbot').getByRole('button', { name: 'Finish plan' }) : page.getByRole('button', { name: 'Finish plan' })).click();
+  await (phone ? page.locator('.framebar').getByRole('button', { name: 'Finish plan' }) : page.getByRole('button', { name: 'Finish plan' })).click();
   await expect(steps(page)).toHaveCount(0);
   const toast = page.locator('.toast');
   await expect(toast).toContainText('Week planned.');

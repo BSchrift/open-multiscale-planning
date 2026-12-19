@@ -1,0 +1,1 @@
+In stretch planning, a practice opens its popup when tapped, as it does on Plan.

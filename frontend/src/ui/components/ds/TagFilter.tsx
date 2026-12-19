@@ -222,7 +222,8 @@ function Picker(props: {
   // A chosen tag stays listed, ticked, while its last item goes.
   const names = [...new Set([...props.known, ...chosen])];
   const found = new Set(suggestTags(props.q, names.map((tag) => ({ tag, n: 0 }))).map((t) => t.tag));
-  const row = (tag: string) => ({ tag, said: `#${tag}, ${here(props.here.get(tag))}`, count: here(props.here.get(tag)), checked: chosen.includes(tag) });
+  // The count shows as its number alone, none on a tag elsewhere; its name says "3 here".
+  const row = (tag: string) => ({ tag, said: `#${tag}, ${here(props.here.get(tag))}`, count: String(props.here.get(tag) || ''), checked: chosen.includes(tag) });
   const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   // Tags with items here first, by count; then Elsewhere, A to Z, which can be chosen too, since the filter carries on.
   const groups: TagGroup[] = [
@@ -240,7 +241,7 @@ function Picker(props: {
       )}
       <button type="button" className="tagall" aria-label={`Show all, ${props.total} here`} onClick={props.onShowAll}>
         Show all{' '}
-        <span className="tagcount">{props.total} here</span>
+        <span className="tagcount">{props.total}</span>
       </button>
     </TagChooser>
   );

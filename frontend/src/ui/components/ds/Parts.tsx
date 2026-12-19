@@ -80,19 +80,24 @@ export const Stepper = forwardRef<
     more: string;
     /** The row's name, for a list of several steppers. */
     row?: string;
+    /** Uneven steps, such as an estimate's, in place of `step`: minus and plus go to the one either side. */
+    steps?: readonly number[];
   }
 >(function Stepper(props, ref) {
   const named = (words: string) => (props.row ? `${words}: ${props.row}` : words);
+  const { value, min, max, steps } = props;
+  const down = steps ? steps.filter((n) => n < value && n >= min).at(-1) : value > min ? Math.max(min, value - props.step) : undefined;
+  const up = steps ? steps.find((n) => n > value && n <= max) : value < max ? Math.min(max, value + props.step) : undefined;
   return (
     <div ref={ref} className="stepper" role="group" aria-labelledby={props.labelledBy} tabIndex={-1}>
-      <Button variant="icon" type="button" icon="minus" label={named(props.less)} disabled={props.value <= props.min} onClick={() => props.onChange(Math.max(props.min, props.value - props.step))} />
+      <Button variant="icon" type="button" icon="minus" label={named(props.less)} disabled={down === undefined} onClick={() => down !== undefined && props.onChange(down)} />
       <span className="stepval">
-        <span aria-hidden="true">{props.shown(props.value)}</span>
+        <span aria-hidden="true">{props.shown(value)}</span>
         <span className="sr" role="status">
-          {props.said(props.value)}
+          {props.said(value)}
         </span>
       </span>
-      <Button variant="icon" type="button" icon="plus" label={named(props.more)} disabled={props.value >= props.max} onClick={() => props.onChange(Math.min(props.max, props.value + props.step))} />
+      <Button variant="icon" type="button" icon="plus" label={named(props.more)} disabled={up === undefined} onClick={() => up !== undefined && props.onChange(up)} />
     </div>
   );
 });

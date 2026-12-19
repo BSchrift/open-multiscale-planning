@@ -115,6 +115,11 @@ export function useWeekScreen(props: ScreenProps, tab: 'week' | 'today', start?:
     if (week === seen) setWeek(current);
   }
   const [place, setPlace] = useState<string | null>(props.params.place ?? null);
+  // Choose a time from a popup over Week asks again with Week open.
+  const asked = props.params.place;
+  useEffect(() => {
+    if (asked) setPlace(asked);
+  }, [asked]);
   const [move, setMove] = useState<string | null>(props.params.move ?? null);
   // Where planning being placed waits, carried from week to week by the arrows.
   const [carry, setCarry] = useState<Slot | undefined>(plan?.at);

@@ -515,12 +515,6 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                     <span className="strong">To schedule</span>{' '}
                     <span className="quiet">{model.cards.length ? laneCount(model.cards) : 'Everything this week is on the calendar.'}</span>
                   </div>
-                  {/* Schedule places the week's picks and practices, not work that didn't get done. */}
-                  {model.cards.some((x) => !x.carried) && (
-                    <Button size="compact" type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
-                      Schedule one at a time
-                    </Button>
-                  )}
                 </div>
                 {anyDay.length > 0 && (
                   <div className="lanerow">
@@ -538,11 +532,6 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                       />
                     ))}
                   </div>
-                )}
-                {isThis && (
-                  <p className="small quiet">
-                    Drag to schedule
-                  </p>
                 )}
               </section>
             )}

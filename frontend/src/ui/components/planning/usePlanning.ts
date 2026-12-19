@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 import type { Clock } from '../../../core/clock';
 import { formatDate, formatDayLong, formatTime, formatTimeOfDay, formatWeekday, thisWeek, weekRange, weekStart } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
+import { plural } from '../../../core/words';
 import {
   deleteBoth,
   deletePlanning,
@@ -65,13 +66,7 @@ export const shortTime = (s: Slot) => `${formatWeekday(s.date)} ${formatTimeOfDa
 /** 'Friday, Nov 6 at 5pm', for a control's name. */
 export const longTime = (s: Slot) => `${formatDayLong(s.date)} at ${formatTimeOfDay(s.start)}`;
 
-/** '30 minutes', '1 hour 15 minutes': what a screen reader says for '1h 15m'. */
-export function spokenMinutes(minutes: Minutes): string {
-  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return [h ? unit(h, 'hour') : '', m || !h ? unit(m, 'minute') : ''].filter(Boolean).join(' ');
-}
+export { spokenMinutes } from '../../../core/words';
 
 async function loadInput(sql: Sql, clock: Clock, p: PlanningFor) {
   const current = thisWeek(clock);
@@ -191,7 +186,7 @@ export function usePlanningActions() {
         until = started.until;
         return { writes: [...started.reverse.writes, ...mark.writes] };
       });
-      if (done && marked) toast.show(`Marked ${marked} missed.`, { step: { name: 'Mark missed', subject: of(p), ...done } });
+      if (done && marked) toast.show(`Started planning and marked ${plural(marked, 'block')} not done.`, { step: { name: 'Mark not done', subject: of(p), ...done } });
       else if (done && until) toast.show(`Planning until ${formatTime(until, zone)}.`, { step: { name: 'Start', subject: of(p), ...done } });
       if (isWeek(p)) nav.openFlow('planning', { week: p });
       else nav.openFlow('plan');

@@ -323,7 +323,7 @@ describe("To schedule, from Today's strip footer", () => {
     vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({ width: 100, height, top, left: 0, right: 100, bottom: top + height, x: 0, y: top, toJSON: () => ({}) });
   const waitingSheet = async () => {
     // On today the count opens Plan today, whose link leads to the week's sheet.
-    await userEvent.click(await screen.findByRole('button', { name: /^(This|Next) week: \d+ to schedule/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /\d+ (this|next) week/ }));
     await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Plan today' })).findByRole('button', { name: 'To schedule this week' }));
     return screen.findByRole('dialog', { name: 'To schedule' });
   };
@@ -538,7 +538,7 @@ describe("the week's blocks on Today's day", () => {
     const popup = await screen.findByRole('dialog', { name: 'Paint the fence' });
     const asks = within(popup).getByRole('group', { name: 'How did it go?' });
     await userEvent.click(within(asks).getByRole('button', { name: 'Not done' }));
-    expect(await screen.findByText("Paint the fence: not done. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText('Answered Paint the fence: not done, in To schedule.')).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b3')))?.result).toBe('not'));
     // Answered, the question goes and the section says how it went.
     await waitFor(() => expect(within(popup).queryByRole('group', { name: 'How did it go?' })).toBeNull());
@@ -642,7 +642,7 @@ describe("adding a task to this week on Today", () => {
   it("Add a task in the footer's sheet places one at a suggested time", async () => {
     const t = await open({ seed: async (w) => { await planned(w); await setWeekPick(w, MON, 't1', 180); } });
     // On today the count opens Plan today, whose link leads to the week's sheet.
-    await userEvent.click(await screen.findByRole('button', { name: /^(This|Next) week: \d+ to schedule/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /\d+ (this|next) week/ }));
     await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Plan today' })).findByRole('button', { name: 'To schedule this week' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'To schedule' })).getByRole('button', { name: 'Add a task' }));
     const drawer = await screen.findByRole('dialog', { name: 'Add to this week' });
@@ -807,8 +807,8 @@ describe('placing on Today from a link', () => {
   });
 });
 
-describe('placing planning from Choose another time, on Today', () => {
-  // Friday, Nov 6 at 10am, the week planned: next week's planning task waits for a time, and Choose another time in
+describe('placing planning from Choose a time, on Today', () => {
+  // Friday, Nov 6 at 10am, the week planned: next week's planning task waits for a time, and Choose a time in
   // its sheet brought it here, 45 minutes long, waiting at 6pm today.
   const PLAN = 'planning:week:2026-11-09';
   const later: PlanningPlace = { for: '2026-11-09', minutes: 45, at: { date: FRI, start: 18 * 60, end: 18 * 60 + 45 } };

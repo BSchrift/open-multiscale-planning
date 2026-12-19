@@ -24,7 +24,7 @@ import type { Db } from '../../../core/db';
 import { snoozeUntil } from '../../../core/reminders';
 import { closeTask, tickOneOff } from '../../../core/tasks';
 import { snoozeBlock, STILL_GOING_MIN } from '../../app/reminders';
-import { saidOf } from './MissedSheet';
+import { saidOfAnswer } from './MissedSheet';
 import { useApp } from '../../app/store';
 import { useToastOr } from '../Toast';
 import type { Say } from '../Toast';
@@ -81,20 +81,13 @@ export function useBlockActions(say?: Say) {
   return {
     pending,
     /**
-     * The end-of-block answer, with Undo. Done on work says so, as the day's Done does; Partly or Not done says where it
-     * went; a practice says what was logged.
+     * The end-of-block answer, with Undo, said in the one form every answer takes (saidOf): 'Answered Write the report:
+     * partly, 45 minutes left in To schedule.'
      */
     answer: async (block: BlockRow, answer: BlockAnswer) => {
       const done = await run((w) => answerBlock(w, block.id, answer, clock));
       if (!done) return;
-      const message = block.practice_id
-        ? answer.result === 'done'
-          ? `Logged ${formatMinutes(answer.logged_min ?? 0)}`
-          : "Skipped. It doesn't need a new time."
-        : answer.result === 'done'
-          ? saidOf(block, 'done', 0, 0)
-          : QUEUED;
-      toast.show(message, { step: { name: 'Answer', subject: of(block), ...done } });
+      toast.show(saidOfAnswer(block, answer), { step: { name: 'Answer', subject: of(block), ...done } });
     },
     /**
      * Answers from the missed blocks sheet, one row or several, in one transaction with one Undo. The message hears

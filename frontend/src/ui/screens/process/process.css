@@ -1056,6 +1056,20 @@
   padding: 0;
 }
 
+/* Phone: the top bar wraps, so the chip lies over the bar's end, just before Undo, rather than taking room that would
+   push Undo onto a line of its own. */
+[data-layout='phone'] .pxtop {
+  position: relative;
+}
+
+[data-layout='phone'] .pxtop > .pxleave {
+  position: absolute;
+  top: calc(var(--tap) / 2);
+  right: calc(var(--tap) + var(--space-3));
+  max-width: 55%;
+  translate: 0 -50%;
+}
+
 @keyframes pxleave {
   0% {
     opacity: 0;

@@ -41,13 +41,13 @@ describe.each(['desktop', 'phone'] as const)("a project's Add task on %s", (layo
     const { title } = await open();
     expect(title).toHaveAttribute('aria-expanded', 'false');
     await userEvent.type(title, 'shape');
-    await waitFor(() => expect(groups()).toEqual(['Bake a sourdough loaf', 'Inbox', 'One offs', 'Learn to bake bread, No project', 'Practices']));
+    await waitFor(() => expect(groups()).toEqual(['Bake a sourdough loaf', 'Inbox', 'One offs', 'Learn to bake bread: Tasks', 'Practices']));
     expect(names()).toEqual([
       'New task: shape',
       'Shape the dough, Bake a sourdough loaf, Project · 1h',
       'Shape notes from Sam, Inbox',
       'Shape the hedge, One off',
-      'Shape a batard, Learn to bake bread, No project, 30m',
+      'Shape a batard, Learn to bake bread: Tasks, 30m',
       'Shape up, Practice, 15m every day, any time',
     ]);
     expect(title).toHaveAttribute('aria-expanded', 'true');
@@ -131,11 +131,11 @@ describe("a goal backlog's Add task", () => {
   it('lists its backlog first, and picking a task opens its popup with the backlog first in Belongs to', async () => {
     const t = await renderScreen('goals', { seed: bread });
     await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
-    await userEvent.click(screen.getByRole('button', { name: /^No project, / }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add task to Learn to bake bread, No project' }));
-    const editor = await screen.findByRole('dialog', { name: 'Add task to Learn to bake bread, No project' });
+    await userEvent.click(screen.getByRole('button', { name: /^Tasks, / }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add task to Learn to bake bread: Tasks' }));
+    const editor = await screen.findByRole('dialog', { name: 'Add task to Learn to bake bread: Tasks' });
     await userEvent.type(within(editor).getByRole('combobox', { name: 'Title' }), 'shape');
-    await waitFor(() => expect(groups()).toEqual(['Learn to bake bread, No project', 'Inbox', 'One offs', 'Bake a sourdough loaf', 'Practices']));
+    await waitFor(() => expect(groups()).toEqual(['Learn to bake bread: Tasks', 'Inbox', 'One offs', 'Bake a sourdough loaf', 'Practices']));
     await userEvent.click(within(list()).getByRole('option', { name: 'Shape the hedge, One off' }));
     await waitFor(() => expect(t.nav().overlay).toEqual({ area: 'task', params: { task: 'o1', here: 'b:g1' } }));
     expect(await screen.findByRole('dialog', { name: 'Shape the hedge' })).toBeVisible();

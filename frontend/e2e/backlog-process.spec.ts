@@ -40,14 +40,14 @@ test("files Inbox items to a goal's backlog in two keys or two taps, with Undo",
     await opener.click();
     const sheet = page.getByRole('dialog', { name: 'Which goal?' });
     await sheet.getByRole('button', { name: /^Learn to bake bread/ }).click();
-    for (const target of [sheet.getByRole('button', { name: /^Stay fit/ }), sheet.getByRole('button', { name: 'Add to Learn to bake bread, No project' })]) await expectTapTarget(target);
+    for (const target of [sheet.getByRole('button', { name: /^Stay fit/ }), sheet.getByRole('button', { name: 'Add to Learn to bake bread: Tasks' })]) await expectTapTarget(target);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/process-backlog-phone.png` });
-    await sheet.getByRole('button', { name: 'Add to Learn to bake bread, No project' }).click();
+    await sheet.getByRole('button', { name: 'Add to Learn to bake bread: Tasks' }).click();
     await expect(card(page).getByRole('heading', { name: 'Order rye flour', level: 1 })).toBeVisible();
     // The same goal again: two taps.
     await card(page).getByRole('button', { name: /^Where it goes/ }).click();
     await page.getByRole('option', { name: /^A goal, no project…/ }).click();
-    await page.getByRole('dialog', { name: 'Which goal?' }).getByRole('button', { name: 'Add to Learn to bake bread, No project' }).click();
+    await page.getByRole('dialog', { name: 'Which goal?' }).getByRole('button', { name: 'Add to Learn to bake bread: Tasks' }).click();
   } else {
     // Keys work with Option or Alt until Settings makes them work alone.
     await page.keyboard.press('Alt+KeyB');
@@ -112,7 +112,7 @@ test("a new goal made from Process takes the item into its backlog, with one Und
   await shots(page, 'new-goal-form', phone, filing);
   await form.getByRole('button', { name: 'Add goal' }).click();
   await expect(card(page).getByRole('heading', { name: 'Order rye flour', level: 1 })).toBeVisible();
-  await expect(page.locator('.toast')).toContainText('Added Buy a banneton to Bake for friends, No project.');
+  await expect(page.locator('.toast')).toContainText('Added Buy a banneton to Bake for friends: Tasks.');
   await shots(page, 'new-goal-filed', phone);
   const filed = await readRecord(page, 'task', 'i1');
   expect(filed).toMatchObject({ kind: 'project', project_id: expect.stringMatching(/^backlog:/) });

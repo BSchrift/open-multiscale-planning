@@ -23,7 +23,7 @@ async function seed(w: Writer) {
   await w.create('objective', { title: 'Learn to bake bread', state: 'active' }, 'g1');
   await w.create(
     'project',
-    { objective_id: 'g1', title: 'Learn to bake bread, No project', state: 'active', start: '2026-10-01', end: '2027-03-31' },
+    { objective_id: 'g1', title: 'Learn to bake bread: Tasks', state: 'active', start: '2026-10-01', end: '2027-03-31' },
     'backlog:g1',
   );
   await w.create('task', { kind: 'project', project_id: 'backlog:g1', title: 'Watch a shaping video', estimate_min: 60, order: 1 }, 'k1');
@@ -82,7 +82,7 @@ describe.each(['desktop', 'phone'] as const)('Pick tasks with Later, on %s', (la
 
   it('gives each goal backlog its live tasks, then its own closed Later group', { timeout: 15000 }, async () => {
     await open();
-    const band = await screen.findByRole('region', { name: 'No project' }, { timeout: 5000 });
+    const band = await screen.findByRole('region', { name: 'Tasks' }, { timeout: 5000 });
     const group = within(band).getByRole('button', { name: /Learn to bake bread/ });
     expect(group).toHaveTextContent('1 task, 1h');
     await userEvent.click(group);

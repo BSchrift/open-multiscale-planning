@@ -684,9 +684,7 @@ describe('Planning ahead', () => {
       const open = within(sheet).getByRole('button', { name: 'Open project in Goals' });
       expect(open).toHaveAccessibleDescription('Opening the project saves planning first, as Save and exit does.');
       await userEvent.click(open);
-      // On desktop it opens in place on Goals, under its goal, with focus on its row.
-      if (layout === 'phone') expect(await screen.findByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
-      else await waitFor(() => expect(screen.getByRole('button', { name: /^Bake a sourdough loaf/, expanded: true })).toHaveFocus());
+      expect(await screen.findByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
       expect(screen.queryByRole('navigation', { name: 'Planning steps' })).toBeNull();
       expect(await screen.findByText('Planning saved.')).toBeVisible();
       await waitFor(async () => expect((await getSettings(t.db)).stretch_planning).toMatchObject({ start: '2027-01-01', min: 4 }));

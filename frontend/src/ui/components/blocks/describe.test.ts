@@ -9,9 +9,9 @@ describe('describeBlock', () => {
     expect(describeBlock({ practice_id: null, task_kind: 'project' }, { project, objective })).toEqual({ kind: 'project', word: 'Goal', path: 'Learn to bake bread > Rye bread' });
   });
 
-  it("reads a backlog task's block as Goal > No project, with the Goal kind word, whatever title an older app stored", () => {
+  it("reads a backlog task's block as Goal > Tasks, with the Goal kind word, whatever title an older app stored", () => {
     const project = { id: 'backlog:bread', title: 'Old name, Backlog', state: 'active' as const, start: '2026-11-01', end: '2026-12-01' };
-    expect(describeBlock({ practice_id: null, task_kind: 'project' }, { project, objective })).toEqual({ kind: 'project', word: 'Goal', path: 'Learn to bake bread > No project' });
+    expect(describeBlock({ practice_id: null, task_kind: 'project' }, { project, objective })).toEqual({ kind: 'project', word: 'Goal', path: 'Learn to bake bread > Tasks' });
     expect(KIND_WORD.project).toBe('Project');
   });
 

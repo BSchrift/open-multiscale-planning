@@ -17,10 +17,11 @@ async function rye(w: Writer, goal: string | null = 'g1') {
   await w.create('task', { kind: 'project', project_id: 'p1', title: 'Buy rye', estimate_min: 30, done_at: '2026-10-20T15:00:00Z' }, 't3');
 }
 
-// The project's state actions sit on it, beside its status, and ask in place.
+// The project's state actions sit in its settings, after its fields, and ask in place there.
 const open = async (seed: (w: Writer) => Promise<void> = rye) => {
   const t = await renderScreen('goals', { seed, layout: 'phone', params: { project: 'p1' } });
-  await screen.findByRole('button', { name: 'Mark done…' });
+  await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
+  await within(screen.getByRole('dialog', { name: 'Project settings' })).findByRole('button', { name: 'Mark done…' });
   return { t };
 };
 

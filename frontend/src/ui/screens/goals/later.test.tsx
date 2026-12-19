@@ -29,10 +29,10 @@ async function bread(w: Writer) {
 const open = async () => {
   const t = await renderScreen('goals', { seed: bread });
   await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
-  await userEvent.click(await screen.findByRole('button', { name: /^No project, / }));
+  await userEvent.click(await screen.findByRole('button', { name: /^Tasks, / }));
   return t;
 };
-const live = () => within(screen.getByRole('group', { name: 'Tasks in Learn to bake bread, No project' }));
+const live = () => within(screen.getByRole('group', { name: 'Tasks in Learn to bake bread: Tasks' }));
 const fold = () => screen.getByRole('button', { name: /^Later, / });
 
 describe("Later in a goal's backlog", () => {
@@ -43,7 +43,7 @@ describe("Later in a goal's backlog", () => {
     expect(fold()).toHaveAccessibleName('Later, 2 tasks');
     expect(fold()).toHaveTextContent('Later 2 tasks, 2h 30m');
     await userEvent.click(fold());
-    const group = within(screen.getByRole('group', { name: 'Later in Learn to bake bread, No project' }));
+    const group = within(screen.getByRole('group', { name: 'Later in Learn to bake bread: Tasks' }));
     expect(group.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Try a sourdough class done', 'Look at bread ovens done']);
     // Drawn as One offs' Later rows are: the name, then when it comes back, and Bring back as the row's one action.
     const row = group.getByRole('button', { name: 'Try a sourdough class' }).closest('.maintrow')!;

@@ -172,7 +172,7 @@ describe('Process on desktop, the toast after filing an item with a block', () =
   };
   const backlog = async (w: Writer) => {
     await withBlock(w);
-    await w.create('project', { objective_id: 'g1', title: 'Keep the house, No project', ...running }, 'backlog:g1');
+    await w.create('project', { objective_id: 'g1', title: 'Keep the house: Tasks', ...running }, 'backlog:g1');
   };
   const filed = async (seedWith: (w: Writer) => Promise<void>, go: () => Promise<void>) => {
     await open({ seed: seedWith });
@@ -206,7 +206,7 @@ describe('Process on desktop, the toast after filing an item with a block', () =
       await userEvent.click(screen.getByRole('option', { name: 'A goal, no project…' }));
       await userEvent.click(within(card()).getByRole('button', { name: /^Add to Keep the house/ }));
     });
-    expect(text).toBe('Added Book dentist to Keep the house, No project. Its block at 5:45pm stays.');
+    expect(text).toBe('Added Book dentist to Keep the house: Tasks. Its block at 5:45pm stays.');
   });
 
   it('says each line once, saved as a note', async () => {
@@ -1133,7 +1133,7 @@ describe('Process on desktop', () => {
       altKey('KeyB', picker());
       await userEvent.click(within(card()).getByRole('button', { name: /^Add to Keep the house/ }));
       await screen.findByRole('heading', { name: 'Fix the gate' });
-      expect(m.mark()).toHaveTextContent('Keep the house, No project');
+      expect(m.mark()).toHaveTextContent('Keep the house: Tasks');
       expect(m.mark()!.querySelector('svg[data-icon="goals"]')).not.toBeNull();
       // A note on its own: the note icon and "In Notes".
       altKey('KeyK', picker());
@@ -1754,7 +1754,7 @@ describe('Making a home from the card', () => {
     expect(within(form()).queryByRole('checkbox', { name: 'Keep it on this card to file next' })).toBeNull();
     await userEvent.click(within(form()).getByRole('button', { name: 'Add goal' }));
     await screen.findByRole('heading', { name: 'Fix the gate' });
-    expect(toast()).toHaveTextContent('Added Call the bank to Money in order, No project.');
+    expect(toast()).toHaveTextContent('Added Call the bank to Money in order: Tasks.');
     const [goal] = await t.db.all<{ id: string }>("SELECT id FROM objective WHERE title = 'Money in order' AND deleted_at IS NULL");
     expect(await task(t.db, 'i1')).toMatchObject({ kind: 'project', project_id: `backlog:${goal!.id}`, milestone_id: null });
 

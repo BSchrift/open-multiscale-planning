@@ -1,1 +1,1 @@
-A project's Pause, Mark done and Drop now sit beside its status, with Update date when it's late.
+In Project settings, Cancel and Save now sit at its foot, and Mark done and Drop ask in place.

@@ -351,9 +351,9 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     if (phone) {
       return (
         <div className="prow">
-          <button ref={headRef(key)} className="prowbtn backlogbtn" type="button" aria-label={`No project, ${summary}`} onClick={() => nav.go('goals', { backlog: goal.id })}>
+          <button ref={headRef(key)} className="prowbtn backlogbtn" type="button" aria-label={`Tasks, ${summary}`} onClick={() => nav.go('goals', { backlog: goal.id })}>
             <span className="grow">
-              <span className="lineblock">No project</span>
+              <span className="lineblock">Tasks</span>
               <span className="small quiet lineblock">{summary}</span>
             </span>
             <Icon name="chevron-right" size="text" className="rowchev" />
@@ -363,9 +363,9 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     }
     return (
       <div className="prow backlogrow">
-        <button ref={headRef(key)} className="prowbtn pmain" type="button" aria-expanded={!!open[key]} aria-label={`No project, ${summary}`} onClick={() => toggle(key)}>
+        <button ref={headRef(key)} className="prowbtn pmain" type="button" aria-expanded={!!open[key]} aria-label={`Tasks, ${summary}`} onClick={() => toggle(key)}>
           <span className="grow">
-            <span className="lineblock">No project</span>
+            <span className="lineblock">Tasks</span>
             <span className="small quiet lineblock">{summary}</span>
           </span>
           <Icon name={open[key] ? 'chevron-up' : 'chevron-down'} size="text" className="rowchev" />

@@ -34,8 +34,7 @@ const rowOf = (title: string) => screen.getByText(title).closest<HTMLElement>('.
 const tasks = () => [...document.querySelectorAll('.taskline .rowbtn > .grow')].map((n) => n.textContent);
 const notes = () => [...document.querySelectorAll('.homenotes .ntitle')].map((n) => n.textContent);
 
-// Only phone has a project's page and a backlog's: desktop opens both in place on the list of goals, which has no slot.
-describe.each(['phone'] as const)('tags in Goals, on %s', (layout) => {
+describe.each(['desktop', 'phone'] as const)('tags in Goals, on %s', (layout) => {
   it("shows a project's tasks and notes with their tags, and the slot after its page's title", async () => {
     await renderScreen('goals', { seed, layout, params: { project: 'p1' } });
     const heading = await screen.findByRole('heading', { name: 'Rye bread', level: 1 });
@@ -46,14 +45,14 @@ describe.each(['phone'] as const)('tags in Goals, on %s', (layout) => {
     expect(pills(screen.getByText('Starter notes').closest('li')!)).toEqual(['#kitchen', '#recipes']);
     // On phone, under the title and its goal.
     const slot = slotButton().closest('.tagslot')!;
-    expect(heading.parentElement!.nextElementSibling === slot).toBe(true);
+    expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : heading.parentElement!.nextElementSibling === slot).toBe(true);
   });
 
   it("with a tag chosen, a project's page shows only its tasks and notes with it, counted, without that tag on them", async () => {
     await renderScreen('goals', { seed, layout, params: { project: 'p1' } });
     const heading = await screen.findByRole('heading', { name: 'Rye bread', level: 1 });
     await userEvent.click(slotButton());
-    const picker = screen.getByRole('dialog', { name: 'Tags' });
+    const picker = screen.getByRole('dialog', { name: layout === 'phone' ? 'Tags' : 'Show only a tag' });
     await userEvent.click(within(picker).getByRole('option', { name: '#kitchen, 2 here' }));
     await userEvent.keyboard('{Escape}');
     expect(tasks()).toEqual(['Feed the starter', 'Buy rye flour']);
@@ -73,7 +72,7 @@ describe.each(['phone'] as const)('tags in Goals, on %s', (layout) => {
   it("a backlog's page shows its tasks' tags, and the slot, which shows only those with the chosen tag", async () => {
     filtered({ tags: ['kitchen'], match: 'any' });
     await renderScreen('goals', { seed, layout, params: { backlog: 'g1' } });
-    const heading = await screen.findByRole('heading', { name: /No project/, level: 1 });
+    const heading = await screen.findByRole('heading', { name: /Tasks/, level: 1 });
     expect(await screen.findByText('Ask Sam for his focaccia recipe')).toBeInTheDocument();
     expect(tasks()).toEqual(['Ask Sam for his focaccia recipe']);
     expect(pills(rowOf('Ask Sam for his focaccia recipe'))).toEqual(['#calls']);

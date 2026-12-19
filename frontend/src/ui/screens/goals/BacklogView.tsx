@@ -563,7 +563,7 @@ export function BacklogPage(props: { goal: Objective | undefined; plan: ProjectP
       tabIndex={-1}
       aria-describedby={known.length > 0 || filter ? statusId : undefined}
     >
-      <span className="small quiet lineblock">{props.goal.title}</span> No project
+      <span className="small quiet lineblock">{props.goal.title}</span> Tasks
     </h1>
   );
   const slot = (

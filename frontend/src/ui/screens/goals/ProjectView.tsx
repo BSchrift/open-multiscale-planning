@@ -5,7 +5,6 @@
 // opens in place on desktop and as a page on phone.
 
 import { useId, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
 import type { FormEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { formatDate, formatDateLong, formatMinutes, formatWeekdayLong, isDay, localDate } from '../../../core/dates';
 import {
@@ -155,7 +154,6 @@ export function ProjectBody(props: {
   const [fold, setFold] = useState<Record<string, boolean>>({});
   const [settingsOpen, setSettingsOpen] = useState(false);
   // While Mark done… or Drop… asks, its Yes is the body's one filled button, so the overdue question's steps down.
-  const [asking, setAsking] = useState(false);
   const fixRef = useRef<HTMLDivElement>(null);
   const emptyHeld = useRef(plan.tasks.length === 0);
   const showCompleted = useShowCompleted();
@@ -329,7 +327,6 @@ export function ProjectBody(props: {
   // Held while an editor is open, so Add task's form stays where it opened as its first task arrives.
   if (!editing) emptyHeld.current = plan.tasks.length === 0;
   const empty = emptyHeld.current;
-  const running = plan.project.state === 'active' || plan.project.state === 'paused';
   const paused = plan.project.state === 'paused';
   const addMilestone = (
     <div className="editrow addrow">
@@ -347,12 +344,6 @@ export function ProjectBody(props: {
   };
   // A paused project's time shows once, on its meter.
   const word = paused && !empty ? '' : st.word;
-  const pauseButton: ReactNode = running && (
-    <Button size="compact" type="button" onClick={() => apply(() => (paused ? resumeProject(plan, ctx) : pauseProject(plan, ctx)))}>
-      {paused ? 'Resume' : 'Pause'}
-    </Button>
-  );
-
   return (
     <div className="stack projectbody">
       <div className="stack8 projtop">
@@ -374,8 +365,8 @@ export function ProjectBody(props: {
             <span className="badge">{badge}</span>
           </div>
         )}
-        {/* Its state actions, beside its status: Pause or Resume act at once; Mark done… and Drop… ask in place. */}
-        {running && <CloseProject plan={plan} ctx={ctx} changeEnd={!!st.ended} lead={pauseButton} onAsking={setAsking} {...(props.onClosed ? { onClosed: props.onClosed } : {})} />}
+        {/* Past its end, it asks up front: Mark done, Drop, or Update end date. */}
+        {st.ended && <CloseProject plan={plan} ctx={ctx} {...(props.onClosed ? { onClosed: props.onClosed } : {})} />}
         {empty && (
           <div className="row">
             {addTaskButton('project', null, true)}
@@ -466,7 +457,7 @@ export function ProjectBody(props: {
       {!empty && <ProjectProgress plan={plan} ctx={ctx} st={st} />}
 
       <div ref={fixRef}>
-        <OverdueFix plan={plan} ctx={ctx} quiet={asking} />
+        <OverdueFix plan={plan} ctx={ctx} />
       </div>
 
       <div className="row small changeline" role="status">
@@ -503,8 +494,9 @@ export function ProjectBody(props: {
 
 /**
  * A sheet of the project's fields, which change nothing until Save, which writes them in one go, with Undo; Cancel drops
- * them, and Esc or the backdrop does when nothing has changed. Cancel and Save are pinned at its foot, Save its one
- * filled button. Its state actions live on the project itself, beside its status.
+ * them, and Esc or the backdrop does when nothing has changed. Then a row of the project's state actions, which act at
+ * once: Pause or Resume, and Mark done… and Drop…, which ask in place. Cancel and Save are pinned at its foot, Save the
+ * one filled button until a question asks: then the question's Yes takes the fill and Save steps down.
  */
 function ProjectSettings(props: {
   plan: ProjectPlan;
@@ -534,6 +526,15 @@ function ProjectSettings(props: {
   const older = (project.slip_log ?? []).slice(0, -1).reverse();
   const formId = useId();
   const btn = { size: 'compact' as const, className: layout === 'phone' ? 'grow' : undefined };
+  const [asking, setAsking] = useState(false);
+  const st = status(plan, ctx);
+  const paused = project.state === 'paused';
+  const running = project.state === 'active' || paused;
+  const pauseButton = (
+    <Button size="compact" type="button" onClick={() => apply(() => (paused ? resumeProject(plan, ctx) : pauseProject(plan, ctx)))}>
+      {paused ? 'Resume' : 'Pause'}
+    </Button>
+  );
   const edit = (fields: Partial<typeof live>) => {
     setEdits({ ...edits, ...fields });
     setError('');
@@ -576,7 +577,7 @@ function ProjectSettings(props: {
             <Button {...btn} type="button" onClick={props.onClose}>
               Cancel
             </Button>
-            <Button ref={saveRef} {...btn} variant="primary" type="submit" form={formId}>
+            <Button ref={saveRef} {...btn} variant={asking ? 'secondary' : 'primary'} type="submit" form={formId}>
               Save
             </Button>
           </div>
@@ -603,6 +604,12 @@ function ProjectSettings(props: {
           <EstimateSlider kind="aim" label="Weekly aim" noneLabel="None" value={form.weekly_aim} onChange={(aim) => edit({ weekly_aim: aim || null })} />
         )}
       </form>
+      {/* Past its end, Mark done and Drop ask on the project itself, so only Pause or Resume stays here. */}
+      {running && (st.ended ? (
+        <div className="row">{pauseButton}</div>
+      ) : (
+        <CloseProject plan={plan} ctx={ctx} changeEnd={false} lead={pauseButton} onAsking={setAsking} {...(props.onClosed ? { onClosed: props.onClosed } : {})} />
+      ))}
       {older.length > 0 && (
         <div className="stack8">
           <h3>Earlier changes</h3>

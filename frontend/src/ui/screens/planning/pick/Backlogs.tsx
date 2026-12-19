@@ -11,9 +11,9 @@ export function BacklogsSection(props: ListProps) {
   const { view, out } = props;
   if (!view.backlogs.length) return null;
   return (
-    <section className="pproj bl" aria-label="No project">
+    <section className="pproj bl" aria-label="Tasks">
       <h3 className="pph">
-        <span className="pn">No project</span>
+        <span className="pn">Tasks</span>
         <span className="ppr small">For a goal, not part of a project</span>
       </h3>
       {view.backlogs.map((b) => {

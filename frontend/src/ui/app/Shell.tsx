@@ -383,6 +383,22 @@ function Frame() {
 
   useEffect(() => platform.hotkey?.onCapture(() => nav.openOverlay('capture')), [platform, nav.openOverlay]);
 
+  // Esc goes back one level from a sub-page, as its Back button does, when nothing claims it: not from a field, a form,
+  // or a dialog, menu or list that handles its own Esc, and not while a flow or an overlay is up.
+  const overlay = useOverlay();
+  useEffect(() => {
+    if (!nav.backLabel || nav.flow || overlay) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || typing(event.target)) return;
+      const at = event.target instanceof Element ? event.target : null;
+      if (at?.closest('form, [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]')) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+      nav.back();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [nav.backLabel, nav.flow, nav.back, overlay]);
+
   // Back to the app while it's still running: the first frame after, once whatever the return set off has run.
   useEffect(
     () =>

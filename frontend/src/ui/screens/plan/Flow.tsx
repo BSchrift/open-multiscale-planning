@@ -516,8 +516,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => stop.run())
       .then(() => {
         close();
-        // The goal's No project, where its preview's tasks are: in place on desktop, its page on phone.
-        nav.go('goals', { backlog: id });
+        nav.go('goals', { show: id });
         toast.show('Planning saved.');
       });
   const openProject = (id: string) =>

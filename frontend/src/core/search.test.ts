@@ -232,7 +232,7 @@ describe('the search list', () => {
 
   it("names a goal's backlog by its goal", async () => {
     await write(async (w) => {
-      await w.create('project', { title: 'New fence, No project', state: 'active', start: '2026-12-01', end: '2027-12-01', weekly_aim: 0 }, backlogId('goal'));
+      await w.create('project', { title: 'New fence: Tasks', state: 'active', start: '2026-12-01', end: '2027-12-01', weekly_aim: 0 }, backlogId('goal'));
       await w.create('task', { kind: 'project', project_id: backlogId('goal'), title: 'Ask the neighbours' }, 'ask');
     });
     const list = searchList(db);

@@ -1,10 +1,42 @@
+/* The Mac capture panel draws with the app's tokens and font. It can't read the app's stylesheet, so these are copies of
+   tokens.css, which tokens.test.ts keeps the same. */
+@font-face {
+  font-family: 'Instrument Sans Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src: url('instrument-sans-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+:root {
+  --raised: #fff;
+  --line: #85877f;
+  --ink: #1e2126;
+  --ink-3: #5e646e;
+  --danger: #b3261e;
+  --fs-heading: 17px;
+  --lh-heading: 24px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --raised: #2a2c30;
+    --line: #787d84;
+    --ink: #e4e5e1;
+    --ink-3: #9ea3aa;
+    --danger: #f08a80;
+  }
+}
+
 html,
 body {
   height: 100%;
   margin: 0;
-  background: #fff;
-  color: #1e2126;
-  font: 18px system-ui, -apple-system, sans-serif;
+  background: var(--raised);
+  color: var(--ink);
+  font-family: 'Instrument Sans Variable', 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
 }
 
 body {
@@ -13,6 +45,7 @@ body {
   gap: 12px;
   padding: 0 18px;
   box-sizing: border-box;
+  border: 1px solid var(--line);
   -webkit-app-region: drag;
 }
 
@@ -29,12 +62,12 @@ input {
 }
 
 input::placeholder {
-  color: #6b7079;
+  color: var(--ink-3);
 }
 
 [data-problem] {
   margin: 0;
-  color: #8f1e18;
+  color: var(--danger);
   font-size: 14px;
   white-space: nowrap;
 }
@@ -43,18 +76,32 @@ input::placeholder {
   display: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  html,
-  body {
-    background: #1e2126;
-    color: #f1f1ed;
-  }
+/* Saved: the tick and what it saved where, in place of the field, until the panel goes. Nothing fades or moves. */
+[data-saved] {
+  display: none;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
 
-  input::placeholder {
-    color: #a4a8ae;
-  }
+[data-saved] > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-  [data-problem] {
-    color: #f3a59f;
-  }
+[data-saved] > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+body.saved [data-saved] {
+  display: flex;
+}
+
+body.saved input {
+  display: none;
 }

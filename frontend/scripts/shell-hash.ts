@@ -17,7 +17,7 @@ const NOT_SHIPPED =
  * new Mac app.
  */
 export const ELECTRON_PACKAGES = new Set([
-  'electron', 'better-sqlite3', 'electron-builder',
+  'electron', 'better-sqlite3', 'electron-builder', '@fontsource-variable/instrument-sans',
   'electron-updater', 'electron-updater/node_modules/fs-extra', 'electron-updater/node_modules/semver', 'builder-util-runtime', 'debug', 'graceful-fs',
   'has-flag', 'js-yaml', 'jsonfile', 'lazy-val', 'lodash.escaperegexp', 'lodash.isequal', 'ms', 'sax', 'supports-color', 'universalify',
 ]);

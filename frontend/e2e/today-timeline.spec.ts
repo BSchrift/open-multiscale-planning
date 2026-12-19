@@ -145,7 +145,8 @@ test('zoom draws the calendar taller a step at a time and back, each button stop
   const errors = await open(page, [planned, fence, block('b2', { task_id: 't2' }, '16:00', '17:00')]);
   await settled(page);
   const hour = page.getByRole(phone ? 'slider' : 'button', { name: /^Paint the fence, 4pm to 5pm/ });
-  // An hour's block is an hour of the calendar, less a pixel of gap: 30, 48, 72 and 96 pixels an hour.
+  // An hour's block is an hour of the calendar, less a pixel of gap: on desktop 40, 64, 96 and 128 pixels an hour, and on
+  // phone 30, 48, 72 and 96pt.
   const height = async () => Math.round((await hour.boundingBox())!.height);
   if (phone) {
     // In Today's menu, which offers only the steps there are. The phone's day opens at 72pt an hour.
@@ -171,14 +172,14 @@ test('zoom draws the calendar taller a step at a time and back, each button stop
   const zoom = page.getByRole('group', { name: 'Calendar zoom' });
   const [zoomIn, zoomOut] = [zoom.getByRole('button', { name: 'Zoom in' }), zoom.getByRole('button', { name: 'Zoom out' })];
   await expect(zoomOut).toBeDisabled();
-  expect(await height()).toBe(29);
-  for (const px of [48, 72, 96]) {
+  expect(await height()).toBe(39);
+  for (const px of [64, 96, 128]) {
     await zoomIn.click();
     await expect.poll(height).toBe(px - 1);
   }
   await expect(zoomIn).toBeDisabled();
   await page.screenshot({ path: info.outputPath(`today-zoomed-${info.project.name}.png`) });
-  for (const px of [72, 48, 30]) {
+  for (const px of [96, 64, 40]) {
     await zoomOut.click();
     await expect.poll(height).toBe(px - 1);
   }
@@ -522,15 +523,15 @@ test('on desktop, a new task\'s draft moves with the mouse while Capture is open
   await expect(capture.getByText('Today, 5:45pm to 6:45pm')).toBeVisible();
   await page.keyboard.type('Book dentist');
 
-  // Pressed and dragged an hour down at once, 30px at desktop's first zoom: the draft and Capture's time follow, and
+  // Pressed and dragged an hour down at once, 40px at desktop's first zoom: the draft and Capture's time follow, and
   // Capture stays open with the name still being typed.
   const box = (await draft.boundingBox())!;
   const from = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
   await withClockStill(page, async () => {
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
-    await page.mouse.move(from.x, from.y + 15, { steps: 2 });
-    await page.mouse.move(from.x, from.y + 30, { steps: 2 });
+    await page.mouse.move(from.x, from.y + 20, { steps: 2 });
+    await page.mouse.move(from.x, from.y + 40, { steps: 2 });
     await page.mouse.up();
   });
   await expect(draft).toHaveAttribute('title', '6:45pm to 7:45pm');
@@ -547,7 +548,7 @@ test('on desktop, a new task\'s draft moves with the mouse while Capture is open
   const edge = { x: drawn.x + drawn.width / 3, y: drawn.y + drawn.height - 2 };
   await page.mouse.move(edge.x, edge.y);
   await page.mouse.down();
-  await page.mouse.move(edge.x, edge.y + 15, { steps: 4 });
+  await page.mouse.move(edge.x, edge.y + 20, { steps: 4 });
   await page.mouse.up();
   await expect(draft).toHaveAttribute('title', '6:45pm to 8:15pm');
   await expect(capture.getByText('Today, 6:45pm to 8:15pm')).toBeVisible();

@@ -93,6 +93,11 @@ describe('Done', () => {
     for (const name of ['Done', 'Time worked', 'Not marked yet']) expect(screen.getByRole('heading', { name, level: 3 })).toBeVisible();
     expect(rows('Time worked')[0]).toBe('8:30amPiano practicePractice30m');
     expect(rows('Not marked yet')).toEqual(['3:30pmFix the login redirectWebsite refresh, until 4:30pmMark how it went']);
+    // Today is as far as it goes there too: the arrow stays in the tab order, unavailable, and does nothing.
+    const next = screen.getByRole('button', { name: 'Next day' });
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(next);
+    expect(screen.getByRole('heading', { name: 'Thursday, Nov 12', level: 2 })).toBeVisible();
   });
 
   it('steps a day at a time, with Today to come back, and opens a day with nothing done', async () => {

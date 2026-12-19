@@ -201,7 +201,8 @@ export default function DoneScreen(props: ScreenProps) {
             {title}
           </h2>
         </div>
-        <button className="icbtn" type="button" aria-label="Next day" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>
+        {/* At today it stays in the tab order, announced as unavailable, as TimeNav's arrows do on desktop. */}
+        <button className="icbtn" type="button" aria-label="Next day" aria-disabled={day >= today || undefined} onClick={() => day < today && setDay(addDays(day, 1))}>
           <Icon name="chevron-right" />
         </button>
       </div>

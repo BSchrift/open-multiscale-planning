@@ -550,9 +550,9 @@ test('on desktop, a 15-minute block moves from wherever it is pressed, even righ
   const x = box.x + box.width / 3;
   const y = box.y + box.height - 2;
   await grabMouse(page, { x, y });
-  // 15px is half an hour: start and end both move.
-  await page.mouse.move(x, y + 8, { steps: 3 });
-  await page.mouse.move(x, y + 15, { steps: 3 });
+  // 20px is half an hour: start and end both move.
+  await page.mouse.move(x, y + 10, { steps: 3 });
+  await page.mouse.move(x, y + 20, { steps: 3 });
   await page.mouse.up();
   await expect(page.getByText('Write the report is now 4:30pm to 4:45pm.')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);

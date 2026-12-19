@@ -284,6 +284,12 @@ p {
   max-height: min(86dvh, var(--sheet-room));
   overflow-y: auto;
   padding-bottom: max(var(--space-8), env(safe-area-inset-bottom));
+  /* The browser scrolls a field it focuses, and the line being typed in it, only as far as the sheet's edge, under the
+     buttons pinned at its foot (below) and the padding their shadow fills, so the words being written were hidden. They
+     stop above them instead: the padding, a button's height at the text size, and a gap or a bar's own padding.
+     shortcut: buttons that wrap onto a second row at the largest text still cover the line's foot; measure the bar if
+     that's seen. */
+  scroll-padding-bottom: calc(max(var(--space-8), env(safe-area-inset-bottom)) + max(var(--tap), calc(var(--lh-label) + 2 * var(--space-2) + 2 * var(--border-hairline))) + var(--space-4));
 }
 
 /* A form's buttons stay at the foot of its sheet, in reach while the form scrolls under them, as Capture's Save does

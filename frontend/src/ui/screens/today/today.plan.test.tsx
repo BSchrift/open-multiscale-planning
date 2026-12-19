@@ -469,6 +469,16 @@ describe('To schedule on Today', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Write the report, .*, Project, to schedule$/ })).toBeNull());
   });
 
+  it("once the week is planned, Change this week's plan is a quiet button at the foot of To schedule, to the plan's Schedule step (ts-17 A1)", async () => {
+    const t = await open(picks);
+    const lane = await screen.findByRole('region', { name: 'To schedule' });
+    const change = within(lane).getByRole('button', { name: "Change this week's plan" });
+    expect(change).toHaveClass('plain');
+    expect(screen.getAllByRole('button', { name: "Change this week's plan" })).toHaveLength(1);
+    await userEvent.click(change);
+    expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-02', step: 'schedule' } });
+  });
+
   it("is a card headed To schedule, whose meta says what can go today and a quiet button for the week's, to Week (ts-10 A)", async () => {
     const t = await open(picks);
     const lane = await screen.findByRole('region', { name: 'To schedule' });

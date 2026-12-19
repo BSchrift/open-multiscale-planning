@@ -163,19 +163,26 @@ describe('Plan page', () => {
       expect(t.nav().flow?.area).toBe('plan');
     });
 
-    it('changes cadence in place from More for Plan, from when this plan ends', async () => {
+    it('changes the planning cadence in a sheet from More for Plan, from when this plan ends', async () => {
       const t = await page(layout);
       await userEvent.click(await screen.findByRole('button', { name: 'More for Plan' }));
       await userEvent.click(screen.getByRole('menuitem', { name: 'Change planning cadence' }));
       const before = await getSettings(t.db);
-      const editor = within(stretchCard()).getByRole('group', { name: 'Change planning cadence' });
-      expect(within(editor).getByRole('radio', { name: 'When this plan ends, Dec 31' })).toBeChecked();
-      await userEvent.selectOptions(within(editor).getByRole('combobox', { name: 'How often' }), 'every');
+      // A sheet over Plan, built from the app's own controls: a switch, segmented choices and a slider.
+      const editor = screen.getByRole('dialog', { name: 'Planning cadence' });
+      expect(within(stretchCard()).queryByRole('dialog')).toBeNull();
+      expect(within(editor).getByRole('switch', { name: 'Planning cadence' })).toHaveAttribute('aria-checked', 'true');
+      expect(within(editor).queryByRole('combobox')).toBeNull();
+      expect(within(editor).queryByRole('checkbox')).toBeNull();
+      const when = within(editor).getByRole('radiogroup', { name: 'When should it start?' });
+      expect(within(when).getByRole('radio', { name: 'When this plan ends, Dec 31' })).toHaveAttribute('aria-checked', 'true');
+      await userEvent.click(within(within(editor).getByRole('radiogroup', { name: 'How often' })).getByRole('radio', { name: 'Every few weeks or months' }));
       fireEvent.change(within(editor).getByRole('slider', { name: 'Every' }), { target: { value: '6' } });
-      await userEvent.selectOptions(within(editor).getByRole('combobox', { name: 'In' }), 'weeks');
+      await userEvent.click(within(within(editor).getByRole('radiogroup', { name: 'Weeks or months' })).getByRole('radio', { name: 'Weeks' }));
       expect(within(editor).getByText('Next stretch: Jan 1 to Feb 11')).toBeVisible();
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Your new cadence starts Jan 1.')).toBeVisible();
+      expect(await screen.findByText('Set the planning cadence from Jan 1.')).toBeVisible();
+      expect(screen.queryByRole('dialog', { name: 'Planning cadence' })).toBeNull();
       await waitFor(() => expect(stretchCard()).toHaveTextContent(/ · Every 6 weeks/));
       const settings = await getSettings(t.db);
       expect(settings.plan_cadence).toEqual({ every: 6, unit: 'weeks', anchor: '2027-01-01' });
@@ -193,8 +200,8 @@ describe('Plan page', () => {
     it('a saved cadence has Undo, which puts the last one back', async () => {
       const t = await page(layout, { params: { cadence: 'edit' } });
       const before = await getSettings(t.db);
-      const editor = await screen.findByRole('group', { name: 'Change planning cadence' });
-      await userEvent.selectOptions(within(editor).getByRole('combobox', { name: 'How often' }), 'every');
+      const editor = await screen.findByRole('dialog', { name: 'Planning cadence' });
+      await userEvent.click(within(editor).getByRole('radio', { name: 'Every few weeks or months' }));
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
       await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
       await waitFor(() => expect(stretchCard()).toHaveTextContent(/ · Calendar quarters/));
@@ -202,13 +209,13 @@ describe('Plan page', () => {
       expect([after.plan_cadence, after.plan_stretch]).toEqual([before.plan_cadence, before.plan_stretch]);
     });
 
-    it('turning the schedule off says so, with Undo', async () => {
+    it('turning the planning cadence off says so, with Undo', async () => {
       const t = await page(layout, { params: { cadence: 'edit' } });
-      const editor = await screen.findByRole('group', { name: 'Change planning cadence' });
-      await userEvent.click(within(editor).getByRole('checkbox', { name: 'Remind me to plan on a schedule' }));
-      expect(within(editor).getByText('No stretches or reminders after Dec 31.')).toBeVisible();
+      const editor = await screen.findByRole('dialog', { name: 'Planning cadence' });
+      await userEvent.click(within(editor).getByRole('switch', { name: 'Planning cadence' }));
+      expect(within(editor).getByText('No planning cadence after Dec 31.')).toBeVisible();
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Planning is no longer on a schedule.')).toBeVisible();
+      expect(await screen.findByText('Turned off the planning cadence.')).toBeVisible();
       expect((await getSettings(t.db)).plan_cadence).toBeNull();
       // This stretch runs to its end date.
       await waitFor(() => expect(stretchCard()).not.toHaveTextContent('Calendar quarters'));
@@ -1632,9 +1639,11 @@ describe('Planning ahead', () => {
     ]);
     expect(screen.getByText('Your first stretch: Nov 3 to Dec 31')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Edit goals' })).toBeNull();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'How often' }), 'every');
+    // The start date is a field button in the app's short day, named by its label then the date.
+    expect(screen.getByRole('button', { name: 'Starting Tue Nov 3' })).toBeVisible();
+    await userEvent.click(screen.getByRole('radio', { name: 'Every few weeks or months' }));
     await act(async () => fireEvent.change(screen.getByRole('slider', { name: 'Every' }), { target: { value: '2' } }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'In' }), 'weeks');
+    await userEvent.click(screen.getByRole('radio', { name: 'Weeks' }));
     expect(await screen.findByText('Your first stretch: Nov 3 to Nov 16')).toBeVisible();
     expect((await getSettings(t.db)).plan_cadence).toEqual({ every: 2, unit: 'weeks', anchor: '2026-11-03' });
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));

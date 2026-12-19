@@ -189,15 +189,16 @@ test('types a date for a milestone, changes cadence in place, and resumes planni
   await openPlan(page);
 
   await fromMenu(page, 'Change planning cadence');
-  const editor = page.getByRole('group', { name: 'Change planning cadence' });
-  await editor.getByRole('combobox', { name: 'How often' }).selectOption('every');
+  const editor = page.getByRole('dialog', { name: 'Planning cadence' });
+  await editor.getByRole('radio', { name: 'Every few weeks or months' }).click();
   await editor.getByRole('slider', { name: 'Every' }).fill('6');
-  await editor.getByRole('combobox', { name: 'In' }).selectOption('weeks');
-  if (phone) await expectTapTarget(editor.getByRole('combobox', { name: 'In' }));
+  await editor.getByRole('radio', { name: 'Weeks' }).click();
+  if (phone) await expectTapTarget(editor.getByRole('radio', { name: 'Weeks' }));
   await expect(editor).toContainText('Next stretch: Jan 1 to Feb 11');
   await editor.getByRole('button', { name: 'Save' }).click();
+  await expect(editor).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'This stretch', exact: true })).toContainText(' · Every 6 weeks');
-  await expect(page.getByText('Your new cadence starts Jan 1.')).toBeVisible();
+  await expect(page.getByText('Set the planning cadence from Jan 1.')).toBeVisible();
 
   await planEarly(page);
   const steps = page.getByRole('navigation', { name: 'Planning steps' });

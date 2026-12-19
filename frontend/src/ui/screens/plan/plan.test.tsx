@@ -118,6 +118,11 @@ describe('Plan page', () => {
       expect(projects.querySelector('.sttrack')).toHaveAttribute('aria-hidden', 'true');
       expect(projects.querySelector('.tlkey')).toHaveAttribute('aria-hidden', 'true');
       expect(projects.querySelector('.sttoday')).not.toBeNull();
+      // On phone, each row's span and next date in words, for the largest text, which drops the shared axis.
+      const spans = [...projects.querySelectorAll('.stspanline')];
+      expect(spans).toHaveLength(layout === 'phone' ? 2 : 0);
+      if (layout === 'phone') expect(spans[0]).toHaveAttribute('aria-hidden', 'true');
+      if (layout === 'phone') expect(spans[0]!.textContent).toMatch(/^[A-Z][a-z]{2} \d+ to [A-Z][a-z]{2} \d+( · Next [A-Z][a-z]{2} \d+)?$/);
       // One key for every timeline, directly under the rows, naming only the marks drawn, Overdue never Late.
       const key = projects.querySelector('.tlkey')!;
       expect([...key.children].map((s) => s.textContent)).toEqual(['Overdue', 'Project end', 'Today']);

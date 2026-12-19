@@ -956,3 +956,23 @@
     display: none;
   }
 }
+
+/* The largest text: the shared axis would sit screens above most tracks, so each row writes its span and next date
+   under its own track instead, and a row's task count drops under its name. Desktop's rows sit by the axis. */
+[data-layout] .stspanline {
+  display: none;
+}
+
+:root[data-text='large'] [data-layout='phone'] .staxis {
+  display: none;
+}
+
+:root[data-text='large'] [data-layout='phone'] .stspanline {
+  display: block;
+  color: var(--ink-2);
+}
+
+:root[data-text='large'] [data-layout='phone'] .stline {
+  flex-direction: column;
+  align-items: flex-start;
+}

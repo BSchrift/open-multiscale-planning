@@ -3,7 +3,7 @@
 // changes a plan: a project opens on its own page on phone and in place on desktop, where milestones and aims change.
 
 import { useMemo, useState } from 'react';
-import { addDays, formatMonth, thisWeek } from '../../../core/dates';
+import { addDays, formatDate, formatMonth, thisWeek } from '../../../core/dates';
 import { cadenceLabel, planningOpens } from '../../../core/plan';
 import type { PlanContext, Stretch } from '../../../core/plan';
 import { updateSettings } from '../../../core/records';
@@ -113,6 +113,13 @@ function Track(props: { row: StretchRow; st: Stretch; on: string; week: LocalDat
   );
 }
 
+/** Where the largest text drops the shared axis: the row's span and its next date, in words under its track. */
+function spanLine(row: StretchRow, on: LocalDate) {
+  const { project } = row.plan;
+  const next = row.marks.filter((m) => !m.state.met && m.date >= on).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
+  return `${formatDate(project.start)} to ${formatDate(project.end)}${next ? ` · Next ${formatDate(next.date)}` : ''}`;
+}
+
 function Axis(props: { st: Stretch; week: LocalDate }) {
   const col = weekColumn(props.st, props.week);
   return (
@@ -188,7 +195,7 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
                   <span className="strong grow">{project.title}</span>{' '}
                   <span className="sttasks">
                     {plural(row.tasks, 'task')}
-                    <Icon name={!phone && isOpen ? 'chevron-down' : 'chevron-right'} size={16} />
+                    <Icon name={!phone && isOpen ? 'chevron-down' : 'chevron-right'} size="text" />
                   </span>
                 </span>{' '}
                 <span className="stnext">
@@ -198,6 +205,11 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
                 {phone && aim && <span className="stweekline">{aim.text}</span>}
               </span>{' '}
               <Track row={row} st={st} on={on} week={week} />{' '}
+              {phone && (
+                <span className="stspanline small" aria-hidden="true">
+                  {spanLine(row, on)}
+                </span>
+              )}
               {aims && (
                 <span className="stweekcol">
                   {aim && (

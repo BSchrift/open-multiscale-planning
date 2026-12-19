@@ -1,5 +1,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { localToInstant } from '../../../core/dates';
 import { getRecord, outcomeId, weekPlanId } from '../../../core/records';
@@ -131,6 +133,13 @@ describe('the blocks to answer sheet', () => {
     await userEvent.click(within(await sheet(4)).getByRole('button', { name: 'Not done: Email the editor' }));
     // A practice's first answer, Did it, is its Done.
     expect(filled(await sheet(3))).toEqual(['Did it: Piano']);
+  });
+
+  it('at the largest text, the minutes stepper wraps, its value over minus and plus, in the sheet and the popup (ts-01 A)', () => {
+    // jsdom draws no layout, so the rule itself is what's checked; the largest-text screenshots show it drawn.
+    const css = readFileSync(join(__dirname, 'missed.css'), 'utf8');
+    expect(css).toMatch(/:root\[data-text='large'\] \[data-layout\] :is\(\.missed \.missstep, \.blockstep\) \.stepper \{ flex-wrap: wrap;/);
+    expect(css).toMatch(/:is\(\.missed \.missstep, \.blockstep\) \.stepval \{ flex: 1 1 100%; order: -1;/);
   });
 
   it('Partly asks for the time left inside the sheet, from what was left, and Back saves nothing', async () => {

@@ -51,6 +51,11 @@
 :root[data-text='large'] [data-layout] .missed .misslist { flex: 1 0 auto; overflow: visible; }
 :root[data-text='large'] [data-layout] .missed .misshead { flex-wrap: wrap; }
 :root[data-text='large'] [data-layout] .missed .missanswers { flex-direction: column; align-items: stretch; }
+/* The minutes' stepper wraps at the largest text, its value on a line of its own over minus and plus, so the row's
+   name and value stay on the page (ts-01 A). */
+:root[data-text='large'] [data-layout] .missed .missstep { grid-template-columns: minmax(0, 1fr); }
+:root[data-text='large'] [data-layout] :is(.missed .missstep, .blockstep) .stepper { flex-wrap: wrap; justify-self: stretch; }
+:root[data-text='large'] [data-layout] :is(.missed .missstep, .blockstep) .stepval { flex: 1 1 100%; order: -1; min-width: 0; text-align: start; }
 :root[data-text='large'] [data-layout] .missed .missrow:has(.misstick) { flex-direction: column; align-items: stretch; }
 :root[data-text='large'] [data-layout] .missed .misstick { flex-wrap: wrap; }
 :root[data-text='large'] [data-layout] .missed .missbar { position: sticky; bottom: 0; flex-direction: column; align-items: stretch; background: var(--raised); }

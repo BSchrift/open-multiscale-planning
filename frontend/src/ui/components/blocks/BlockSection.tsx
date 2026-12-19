@@ -191,7 +191,7 @@ export function BlockSection(props: {
               ))}
             </div>
           ) : (
-            <div className="stack8">
+            <div className="stack8 blockstep">
               <div id={stepId} className="strong">
                 {practice ? 'How much did you do?' : 'How much is left?'}
               </div>

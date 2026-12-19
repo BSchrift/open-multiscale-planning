@@ -57,22 +57,24 @@ test('with no cadence, Plan your first stretch asks how often first, and the fir
   // Calendar quarters to start, from tomorrow.
   await expect(heading(page, 'Step 1 of 6, Start. How often do you want to plan?')).toBeFocused();
   const card = page.locator('.cadfields');
-  await expect(card.getByLabel('Starting')).toHaveValue('2026-11-03');
+  // The start is a field button in the app's short day, over the date input it opens.
+  await expect(card.getByRole('button', { name: 'Starting Tue Nov 3' })).toBeVisible();
   await expect(page.getByText('Your first stretch: Nov 3 to Dec 31')).toBeVisible();
-  await card.getByRole('combobox', { name: 'How often' }).selectOption('every');
+  await card.getByRole('radio', { name: 'Every few weeks or months' }).click();
   await expect(page.getByText('Your first stretch: Nov 3 to Dec 2')).toBeVisible();
-  await card.getByRole('combobox', { name: 'In' }).selectOption('weeks');
+  await card.getByRole('radio', { name: 'Weeks', exact: true }).click();
   await card.getByRole('slider', { name: 'Every' }).fill('6');
   await expect(card.getByRole('slider', { name: 'Every' })).toHaveAttribute('aria-valuetext', 'Every 6 weeks');
   await expect(page.getByText('Your first stretch: Nov 3 to Dec 14')).toBeVisible();
-  if (phone) for (const name of ['How often', 'In']) await expectTapTarget(card.getByRole('combobox', { name }));
+  if (phone) for (const name of ['Calendar quarters', 'Weeks']) await expectTapTarget(card.getByRole('radio', { name, exact: true }));
+  if (phone) await expectTapTarget(card.getByRole('button', { name: 'Starting Tue Nov 3' }));
   await main(page, phone, 'Continue').click();
   await expect(heading(page, 'Step 2 of 6, Goals. Are these still your goals?')).toBeFocused();
 
   // Each change was saved as it was made.
   await page.getByRole('button', { name: 'Save and exit' }).click();
-  await expect(stretchCard(page)).toContainText('Next stretch · Every 6 weeks');
-  await expect(stretchCard(page).getByRole('heading', { name: 'Nov 3 to Dec 14' })).toBeVisible();
+  await expect(stretchCard(page)).toContainText(' · Every 6 weeks');
+  await expect(stretchCard(page)).toContainText('Nov 3 to Dec 14');
   await expect(stretchCard(page)).toContainText('Starts Tue Nov 3');
   await expect(stretchCard(page).getByRole('button', { name: 'Keep planning the stretch' })).toBeVisible();
   expect(errors).toEqual([]);
@@ -105,53 +107,53 @@ test('a new cadence can end this plan now, which opens planning for a stretch fr
   const phone = info.project.name === 'phone';
   const errors = await open(page, [...records, planned]);
   await fromMenu(page, 'Change planning cadence');
-  const editor = page.getByRole('group', { name: 'Change planning cadence' });
-  await editor.getByRole('combobox', { name: 'How often' }).selectOption('every');
+  const editor = page.getByRole('dialog', { name: 'Planning cadence' });
+  await editor.getByRole('radio', { name: 'Every few weeks or months' }).click();
   await editor.getByRole('slider', { name: 'Every' }).fill('2');
   // By default the change waits for this plan to end.
-  const when = editor.getByRole('group', { name: 'When should it start?' });
-  await expect(when.getByRole('radio', { name: 'When this plan ends, Dec 31' })).toBeChecked();
+  const when = editor.getByRole('radiogroup', { name: 'When should it start?' });
+  await expect(when.getByRole('radio', { name: 'When this plan ends, Dec 31' })).toHaveAttribute('aria-checked', 'true');
   await expect(editor.getByText('Next stretch: Jan 1 to Feb 28')).toBeVisible();
   const now = when.getByRole('radio', { name: 'End this plan now and start again' });
-  if (phone) await expectTapTarget(now.locator('xpath=ancestor::label'));
-  await now.check();
+  if (phone) await expectTapTarget(now);
+  await now.click();
   await expect(editor.getByText('New stretch: Nov 3 to Jan 2')).toBeVisible();
   await editor.getByRole('button', { name: 'End this plan and start again' }).click();
 
   await expect(heading(page, 'Step 1 of 5, Goals. Are these still your goals?')).toBeFocused();
   await expect(page.getByText('Next stretch: Nov 3 to Jan 2')).toBeVisible();
   await page.getByRole('button', { name: 'Save and exit' }).click();
-  await expect(stretchCard(page)).toContainText('This stretch · Every 2 months');
-  await expect(stretchCard(page).getByRole('heading', { name: 'Oct 1 to Nov 2' })).toBeVisible();
+  await expect(stretchCard(page)).toContainText(' · Every 2 months');
+  await expect(stretchCard(page)).toContainText('Oct 1 to Nov 2');
   await expect(stretchCard(page)).toContainText('Ends Mon Nov 2');
   await expect(stretchCard(page).getByRole('button', { name: 'Keep planning the stretch' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('turning the schedule off says there will be no stretches after this one; Cancel keeps the cadence, and Save keeps this stretch to its end date', async ({ page }, info) => {
+test('turning the planning cadence off says there will be no stretches after this one; Cancel keeps the cadence, and Save keeps this stretch to its end date', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [...records, planned]);
   const change = () => fromMenu(page, 'Change planning cadence');
   await change();
-  const editor = page.getByRole('group', { name: 'Change planning cadence' });
-  const scheduled = editor.getByRole('checkbox', { name: 'Remind me to plan on a schedule' });
-  if (phone) await expectTapTarget(scheduled.locator('xpath=ancestor::label'));
-  await scheduled.uncheck();
-  await expect(editor.getByText('No stretches or reminders after Dec 31.', { exact: true })).toBeVisible();
-  await expect(editor.getByRole('combobox', { name: 'How often' })).toHaveCount(0);
+  const editor = page.getByRole('dialog', { name: 'Planning cadence' });
+  const scheduled = editor.getByRole('switch', { name: 'Planning cadence' });
+  if (phone) await expectTapTarget(scheduled);
+  await scheduled.click();
+  await expect(editor.getByText('No planning cadence after Dec 31.', { exact: true })).toBeVisible();
+  await expect(editor.getByRole('radiogroup', { name: 'How often' })).toHaveCount(0);
   await editor.getByRole('button', { name: 'Cancel' }).click();
   await expect(editor).toHaveCount(0);
-  await expect(stretchCard(page)).toContainText('This stretch · Calendar quarters');
+  await expect(stretchCard(page)).toContainText(' · Calendar quarters');
   await expect(stretchCard(page)).toContainText('Next planning Thu Dec 24');
 
   // Opened again, the editor starts from what's saved.
   await change();
-  await expect(scheduled).toBeChecked();
-  await scheduled.uncheck();
+  await expect(scheduled).toHaveAttribute('aria-checked', 'true');
+  await scheduled.click();
   await editor.getByRole('button', { name: 'Save' }).click();
-  // With no schedule this stretch runs to its end, and the next is planned whenever you like.
-  await expect(page.getByText('Planning is no longer on a schedule.')).toBeVisible();
-  await expect(stretchCard(page).getByRole('heading', { name: 'Oct 1 to Dec 31' })).toBeVisible();
+  // With no cadence this stretch runs to its end, and the next is planned whenever you like.
+  await expect(page.getByText('Turned off the planning cadence.')).toBeVisible();
+  await expect(stretchCard(page)).toContainText('Oct 1 to Dec 31');
   await expect(stretchCard(page)).toContainText('Ends Thu Dec 31');
   await expect(stretchCard(page)).not.toContainText('Calendar quarters');
   await fromMenu(page, 'Plan the next stretch early');
@@ -230,7 +232,7 @@ test('a first plan begun on another device continues at its step, and from Finis
   await expect(steps(page)).toHaveCount(0);
   await expect(stretchCard(page).getByRole('button', { name: 'Keep planning the stretch' })).toBeVisible();
   // Still a first plan, from the day it began: Save and exit planned nothing.
-  await expect(stretchCard(page).getByRole('heading', { name: 'Nov 1 to Dec 31' })).toBeVisible();
+  await expect(stretchCard(page)).toContainText('Nov 1 to Dec 31');
   expect(errors).toEqual([]);
 });
 

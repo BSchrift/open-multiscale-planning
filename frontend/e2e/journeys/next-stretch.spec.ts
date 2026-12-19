@@ -22,7 +22,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   const plan = pane(page, 'Plan');
   await plan.getByRole('button', { name: 'Plan your first stretch' }).click();
   await expect(page.getByText('Your first stretch: Dec 7 to Dec 31')).toBeVisible();
-  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Finish$/ }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: /Finish$/ }).click();
   await (phone ? page.locator('.flowdock').getByRole('button', { name: 'Finish' }) : page.getByRole('button', { name: 'Finish', exact: true })).click();
   await expect(page.getByText('Your plan for Dec 7 to Dec 31 is set.')).toBeVisible();
 
@@ -71,8 +71,8 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   // starting brings over that spot, and over + New goal under it.
   const planNow = plan.getByRole('button', { name: /^(Plan now|Plan the next stretch)/ }).first();
   await (phone ? planNow.tap() : planNow.click());
-  const steps = page.getByRole('navigation', { name: 'Planning steps' });
-  const next = (name: string) => (phone ? page.locator('.flowbot').getByRole('button', { name }) : page.getByRole('button', { name, exact: true })).click();
+  const steps = page.getByRole('tablist', { name: 'Planning steps' });
+  const next = (name: string) => (phone ? page.locator('.framebar').getByRole('button', { name }) : page.getByRole('button', { name, exact: true })).click();
 
   // Goals: how the stretch went, and each goal on a card with what it got. A new goal is one change, with Undo.
   await expect(page.getByRole('heading', { name: 'Step 1 of 5, Goals. Are these still your goals?' })).toBeFocused();
@@ -208,7 +208,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   // Today reads the new day before its card names this week: Start planning pressed before then plans the week it named.
   await expect(pane(page, 'Today').getByRole('heading', { name: 'Plan Jan 4 to 10' })).toBeVisible();
   await startPlanningThenUndo(page);
-  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Schedule/ }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: /Schedule/ }).click();
   if (phone) {
     await page.getByRole('button', { name: /^All picked tasks/ }).click();
     await expect(page.getByRole('dialog', { name: 'All picked tasks' })).toContainText('Read about bread');

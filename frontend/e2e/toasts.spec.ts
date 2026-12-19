@@ -72,7 +72,7 @@ test("phone: a toast sits above planning's bottom bar at any text size", async (
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   // With no aim and nothing that needs you, the report is under Other projects, and opens in place.
   await page.getByRole('button', { name: 'Show Write the report, 2 tasks', exact: true }).click();
-  const bar = page.locator('.flowbot');
+  const bar = page.locator('.framebar');
   for (const body of [17, 28, 53]) {
     if (body !== 17) await textSize(page, body);
     await page.getByRole('checkbox', { name: 'Mark done: Collect the sources' }).click();

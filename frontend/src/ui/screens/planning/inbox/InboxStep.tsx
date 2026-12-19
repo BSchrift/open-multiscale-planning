@@ -14,7 +14,8 @@ import { useQuery } from '../../../app/store';
 import { InboxClear } from '../../../components/inbox/InboxClear';
 import { InboxList, processWords } from '../../../components/inbox/InboxList';
 import { useHeadingAfterProcess } from '../../../components/inbox/useHeadingAfterProcess';
-import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
+import { nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
+import { useNextName } from '../WeekFit';
 
 /** onEmptied: Process has closed with the Inbox empty. */
 export function InboxStep(props: { week: LocalDate; layout: Layout; onNext(): void; onEmptied(): void }) {
@@ -31,13 +32,15 @@ export function InboxStep(props: { week: LocalDate; layout: Layout; onNext(): vo
   const shown = data?.rows.filter((r) => matchesFilter(r.tags, filter));
   // With tags chosen, Process can leave the items without them, so only an empty Inbox moves on.
   useHeadingAfterProcess(heading, shown?.length === 0, undefined, data?.rows.length === 0 ? props.onEmptied : undefined);
+  const process = (item?: string) => nav.openOverlay('process', item ? { planning: week, item } : { planning: week });
+  const start = processWords(shown?.length ?? 0, filter);
+  // While the Inbox has items, Process them is the step's primary, with Continue beside it.
+  useNextName(shown?.length ? { own: { text: start.text, label: start.name, run: () => process() } } : {});
   if (!data || !shown) return null;
   const { rows, settings } = data;
   const known = tags ?? [];
-  const process = (item?: string) => nav.openOverlay('process', item ? { planning: week, item } : { planning: week });
   const phone = layout === 'phone';
   const tagColour = (tag: string) => colourOf(tag, settings);
-  const start = processWords(shown.length, filter);
   const title = (
     <h2 ref={heading} tabIndex={-1} aria-describedby={known.length > 0 || filter ? statusId : undefined}>
       Inbox
@@ -75,22 +78,9 @@ export function InboxStep(props: { week: LocalDate; layout: Layout; onNext(): vo
           <InboxClear inline />
         ) : filter && shown.length === 0 ? (
           <p className="quiet">{nothingTagged('the Inbox', filter)}</p>
-        ) : (
-          <div>
-            <Button variant="primary" className="pxstart" type="button" label={start.name} onClick={() => process()}>
-              {start.text}
-            </Button>
-          </div>
-        )}
+        ) : null}
         <InboxList rows={shown} phone={phone} onOpen={process} colourOf={tagColour} filter={filter} />
       </div>
-      {!phone && (
-        <div className="row">
-          <Button variant="primary" type="button" onClick={props.onNext}>
-            Continue to picking tasks
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

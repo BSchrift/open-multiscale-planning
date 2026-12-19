@@ -4,7 +4,7 @@
 // of it.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { formatDate, formatMinutes } from '../../../core/dates';
 import { applyPlanChange, doneInPlan, effectiveDue, msInPlan, msReached, pinStretch, planMinutes, planningOpens, planStretch, plannedIds, stretchError, withChange } from '../../../core/plan';
 import type { PlanChange, PlanContext, Stretch } from '../../../core/plan';
@@ -29,7 +29,6 @@ import { AddMenu } from '../../components/AddMenu';
 import { Pill } from '../../components/Pill';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
-import { useLargeText } from '../../app/largeText';
 import { CadenceFields, draftOf } from './Cadence';
 import type { CadenceDraft } from './Cadence';
 import { loadLookBack } from './data';
@@ -55,7 +54,9 @@ import type { StepKey } from './flowState';
 import { GoalField, NewGoalForm, useAdd } from './GoalPicker';
 import { GoalsStep, shownGoals } from './GoalsStep';
 import { InboxStep, itemCount } from './InboxStep';
-import { FitBlock, standing } from './FitBlock';
+import { FitBlock, standing, stretchFitLine } from './FitBlock';
+import { FitLine } from '../../components/planning/FitLine';
+import { FlowFrame } from '../../components/ds/FlowFrame';
 import { firstStretch, fitOf, msWhen, needsCall, oneOffsIn, oneOffWhen, planContext, range, total, whereNow } from './model';
 import type { Act, Fit } from './model';
 import { ProjectsStep } from './ProjectsStep';
@@ -78,17 +79,6 @@ const STEP_KIND: Partial<Record<StepKey, AddKind>> = { goals: 'goal', practices:
 /** 'Goals', 'Goals and Practices', 'Goals, Practices and Inbox'. */
 const andList = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
-function Continue(props: { phone: boolean; label?: string; onClick(): void }) {
-  if (props.phone) return null;
-  return (
-    <div>
-      <Button variant="primary" type="button" onClick={props.onClick}>
-        {props.label ?? 'Continue'}
-      </Button>
-    </div>
-  );
-}
-
 function StartStep(props: { data: PlanData; st: Stretch; phone: boolean; head: Head; onNext(): void }) {
   const on = useToday();
   const [draft, setDraft] = useState(() => draftOf(props.data.settings.plan_cadence, on));
@@ -107,7 +97,6 @@ function StartStep(props: { data: PlanData; st: Stretch; phone: boolean; head: H
         <CadenceFields value={draft} showAnchor onChange={change} />
         <p>Your first stretch: {range(props.st)}</p>
       </div>
-      <Continue phone={props.phone} onClick={props.onNext} />
     </div>
   );
 }
@@ -270,7 +259,6 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
           Add practice
         </Button>
       </div>
-      <Continue phone={phone} label="Practices look right" onClick={props.onNext} />
     </div>
   );
 }
@@ -367,7 +355,6 @@ function FinishStep(props: {
     .filter((g) => !planned.some((p) => p.project.objective_id === g.id))
     .map((g) => g.title);
   const warn = phone ? 'warn wrapwarn' : 'warn small';
-  const link = phone ? 'btn' : 'link small';
   return (
     <div className={phone ? 'stack' : 'wrap stack'}>
       <StepHead head={props.head}>Ready for {range(st)}</StepHead>
@@ -376,16 +363,16 @@ function FinishStep(props: {
           fit={fit}
           whole
           onOver={
-            <button className={link} type="button" onClick={() => props.onGo('projects')}>
+            <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" onClick={() => props.onGo('projects')}>
               Back to Projects
-            </button>
+            </Button>
           }
         />
         {fit.plans.length > 0 && (
           <div>
-            <button className="link small" type="button" aria-expanded={aims} onClick={() => setAims(!aims)}>
+            <Button variant="link" className="small" type="button" aria-expanded={aims} onClick={() => setAims(!aims)}>
               {aims ? 'Hide weekly aims' : 'Set weekly aims'}
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -393,9 +380,9 @@ function FinishStep(props: {
       {props.unseen.length > 0 && (
         <div className={warn}>
           <span className="grow">Not looked at: {andList(props.unseen.map((s) => NAMES[s]))}.</span>
-          <button className={link} type="button" onClick={() => props.onGo(props.unseen[0]!)}>
+          <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" onClick={() => props.onGo(props.unseen[0]!)}>
             Look now
-          </button>
+          </Button>
         </div>
       )}
       {overdue.length > 0 && (
@@ -431,9 +418,9 @@ function FinishStep(props: {
               <div key={c.key} className="between small changed">
                 <span className="grow">{c.text}</span>
                 {c.reverse && (
-                  <button className={link} type="button" aria-label={`Undo: ${c.text}`} onClick={() => props.onUndo(c.key)}>
+                  <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" aria-label={`Undo: ${c.text}`} onClick={() => props.onUndo(c.key)}>
                     Undo
-                  </button>
+                  </Button>
                 )}
               </div>
             ))
@@ -456,16 +443,6 @@ function FinishStep(props: {
         />
       </div>
       <p className="small quiet">{data.settings.plan_cadence ? `Next planning: ${formatDate(planningOpens(st))}.` : 'Plan again whenever you like.'}</p>
-      {!phone && (
-        <div className="row">
-          <Button variant="primary" type="button" onClick={() => props.onFinish(true)}>
-            Finish and plan the week
-          </Button>
-          <Button type="button" onClick={() => props.onFinish(false)}>
-            Finish
-          </Button>
-        </div>
-      )}
     </div>
   );
 }
@@ -473,8 +450,6 @@ function FinishStep(props: {
 export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void }) {
   const { layout, close } = props;
   const phone = layout === 'phone';
-  // At the accessibility text sizes, Does it fit pinned would leave a step too little room, so on phone it scrolls with it.
-  const big = useLargeText();
   const { clock } = useApp();
   const nav = useNav();
   const overlay = useOverlay();
@@ -580,14 +555,6 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   // The Inbox as Process opened on it, so the step can say what it sorted once Process closes.
   const [ran, setRan] = useState<string[] | null>(null);
   const processing = useRef(false);
-  // Opened again after an earlier visit: say where planning was.
-  const [welcome, setWelcome] = useState(() => {
-    const was = withProgress(readFlow(), props.data.settings, on);
-    if (!was.seen.length) return null;
-    const done = steps.filter((s) => was.done.includes(s)).map((s) => NAMES[s]);
-    const verb = done.length > 1 || done[0]?.endsWith('s') ? 'are' : 'is';
-    return `Welcome back.${done.length ? ` ${andList(done)} ${verb} done.` : ''} You were on ${NAMES[stepOf(was, steps)]}.`;
-  });
 
   // However the flow was opened, it now counts as begun, so leaving it offers Continue planning, and a first plan
   // keeps the day it began as its start.
@@ -596,7 +563,6 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     setOpened(null);
     if (!readFlow().begun) beginFlow();
     if (!readFlow().begunOn) writeFlow({ begunOn: on });
-    if (welcome) setSaid(welcome);
   }, []);
   // Drawn, a mark the debug build passes on to XCUITest (BridgeViewController.swift), which waits for it before it
   // reads or taps the flow: the tree can keep a flow it read before it drew. The flow opens with its data, so that's on
@@ -643,10 +609,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     }
   }, [overlay]);
 
-  const go = (key: StepKey) => {
-    setWelcome(null);
-    goToStep(key);
-  };
+  const go = (key: StepKey) => goToStep(key);
   const next = () => {
     markDone(step);
     go(steps[Math.min(at + 1, steps.length - 1)]!);
@@ -795,7 +758,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         head={stepHead}
         summary={summary}
         summaryRef={summaryRef}
-        mainProcesses={phone && mainProcesses}
+        mainProcesses={mainProcesses}
         onProcess={process}
         onSkip={() => inboxNext(false)}
         onNext={() => inboxNext(true)}
@@ -836,64 +799,24 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
               : 'Continue';
   const main = step === 'finish' ? () => finish(true) : mainProcesses ? () => process() : step === 'inbox' ? () => inboxNext(true) : next;
 
-  const tabs = (
-    <nav className={phone ? 'flowsteps' : 'steps'} aria-label="Planning steps">
-      {steps.map((key, i) => {
-        const done = flow.done.includes(key);
-        const n = counts[key];
-        return (
-          <button
-            key={key}
-            type="button"
-            className={`${phone ? 'flowstep' : 'steptab'}${key === step ? ' on' : ''}`}
-            aria-current={key === step ? 'step' : undefined}
-            aria-label={`${phone ? '' : `${i + 1}. `}${NAMES[key]}${done ? ', done' : ''}${n ? `, ${n.long}` : ''}`}
-            onClick={() => go(key)}
-          >
-            {phone ? (
-              <>
-                <span className="stepname">{NAMES[key]}</span>
-                <span className="stepmark" aria-hidden="true">
-                  {done ? <Icon name="done" size={16} /> : (n?.short.split(' ')[0] ?? '')}
-                </span>
-              </>
-            ) : (
-              <>
-                {i + 1}. {NAMES[key]}
-                {done && <span className="stepmark"><Icon name="done" size={16} /></span>}
-                {n && <span className="stepmark">· {n.short}</span>}
-              </>
-            )}
-          </button>
-        );
-      })}
-    </nav>
-  );
+  const frameSteps = steps.map((key) => ({ key, label: NAMES[key], count: counts[key]?.long, done: flow.done.includes(key), note: flow.done.includes(key) ? 'done' : undefined }));
 
   const datesLabel = first ? 'Your first stretch' : data.settings.plan_cadence ? 'Next stretch' : 'Planning for';
   const dates = !where.first && (
-    <>
-      <span className={phone ? 'small quiet grow' : undefined}>
-        {datesLabel}: {range(st)}{' '}
-      </span>
-      {!changing && (
-        <button className="link small" type="button" onClick={() => setChanging(true)}>
-          Change
-        </button>
-      )}
-    </>
+    <button className="framedates" type="button" aria-expanded={changing} aria-haspopup={phone ? 'dialog' : undefined} onClick={() => setChanging(!changing)}>
+      <span className="sr">{datesLabel}:</span> {range(st)}
+      <Icon name="chevron-down" size={16} />
+    </button>
   );
   const nextDates = changing && (
     <NextDates data={data} st={st} first={first} held={held?.change ?? null} onClose={() => setChanging(false)} leaveRef={leaveDates} />
   );
-  const fitBar = step !== 'finish' && <FitBlock fit={fit} />;
-  const welcomeLine = welcome && (
-    <div className="planundo welcome">
-      <span className="grow">{welcome}</span>
-      <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" aria-label="OK, dismiss Welcome back" onClick={() => setWelcome(null)}>
-        OK
-      </Button>
-    </div>
+  // Does it fit, one line, once something is planned; Finish shows all of it.
+  const line = step !== 'finish' ? stretchFitLine(fit) : null;
+  const fitBar = line && (
+    <FitLine text={line.text} said={line.said} over={line.over} now={fit.planned} max={fit.capacity ?? 0} meterSaid={line.said}>
+      <FitBlock fit={fit} whole />
+    </FitLine>
   );
   const status = (
     <div className="sr" role="status">
@@ -924,110 +847,72 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     ) : adding === 'practice' ? (
       <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onClose={doneAdding} />
     ) : null;
-  // Behind Process or the capture form, the flow is inert: VoiceOver on iPhone doesn't reliably keep to aria-modal.
-  const inert = !!overlay || undefined;
+
+  const primary =
+    step === 'finish' ? (
+      <Button variant="primary" type="button" onClick={() => finish(true)}>
+        Finish and plan the week
+      </Button>
+    ) : (
+      <Button variant="primary" type="button" label={mainProcesses ? startWords.name : undefined} onClick={main}>
+        {mainLabel}
+      </Button>
+    );
+  const secondary = step === 'finish' && (
+    <Button type="button" onClick={() => finish(false)}>
+      Finish
+    </Button>
+  );
+  const frame = (content: ReactNode) => (
+    <FlowFrame
+      phone={phone}
+      title={title}
+      dates={dates}
+      onExit={exit}
+      add={{ label: 'Add a goal, practice, project or Inbox task', ref: addRef, expanded: menu, onClick: () => setMenu(!menu), menu: menuEl }}
+      under={!phone && nextDates}
+      fit={fitBar}
+      steps={frameSteps}
+      step={step}
+      onStep={(key) => go(key as StepKey)}
+      onBack={at > 0 ? () => go(steps[at - 1]!) : null}
+      primary={primary}
+      secondary={secondary}
+      commit={step === 'finish'}
+      held={showPinned ? { text: pinned.text, onUndo: () => void undo(pinned.key) } : null}
+    >
+      {content}
+    </FlowFrame>
+  );
 
   if (phone) {
     return (
-      <div ref={root} className="planflow" inert={inert}>
-        <h1 className="sr">{title}</h1>
-        <div className="flowtop two">
-          <Button type="button" onClick={exit}>
-            Save and exit
-          </Button>
-          {dates}
-          {tabs}
-          {!big && fitBar}
-        </div>
+      <div ref={root} className="planflow">
+        {frame(
+          <div className="scroll">
+            {status}
+            {body}
+          </div>,
+        )}
         {changing && (
           <Sheet label="Change dates" onClose={() => (leaveDates.current ? leaveDates.current() : setChanging(false))}>
             {nextDates}
           </Sheet>
         )}
-        <div className="scroll">
-          {big && fitBar}
-          {welcomeLine}
-          {status}
-          {body}
-        </div>
-        {showPinned && (
-          <div className="flowdock plundo" data-dock>
-            <span className="small grow">{pinned.text}</span>
-            <Button type="button" aria-label={`Undo: ${pinned.text}`} onClick={() => void undo(pinned.key)}>
-              Undo
-            </Button>
-          </div>
-        )}
-        {step === 'finish' && (
-          <div className="flowdock" data-dock>
-            <Button className="wide100" type="button" onClick={() => finish(false)}>
-              Finish
-            </Button>
-          </div>
-        )}
-        <div className="flowbot" data-dock>
-          <button className="icbtn" type="button" aria-label="Previous step" disabled={at === 0} onClick={() => go(steps[at - 1]!)}>
-            <Icon name="chevron-left" />
-          </button>
-          <Button variant="primary" className="grow" type="button" label={mainProcesses ? startWords.name : undefined} onClick={main}>
-            {mainLabel}
-          </Button>
-          <button ref={addRef} className="flowcap" type="button" aria-haspopup="dialog" aria-label="Add a goal, practice, project or Inbox task" onClick={() => setMenu(true)}>
-            <Icon name="plus" />
-          </button>
-        </div>
-        {menuEl}
         {addForm}
       </div>
     );
   }
 
   return (
-    <div ref={root} className="wide stack24 planflow" inert={inert}>
-      <div className="between">
-        <div className="stack8">
-          <h1>{title}</h1>
-          {dates && <p className="quiet">{dates}</p>}
-        </div>
-        <div className="row">
-          <div className="editrow addwrap">
-            <Button ref={addRef} icon="plus" type="button" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(!menu)}>
-              Add <Icon name="chevron-down" size={16} />
-            </Button>
-            {menuEl}
-          </div>
-          <Button type="button" onClick={exit}>
-            Save and exit
-          </Button>
-        </div>
-      </div>
-      {nextDates}
-      <div className="stepsnav">
-        <Button size="compact" className="steparrow" type="button" aria-label="Previous step" disabled={at === 0} onClick={() => go(steps[at - 1]!)}>
-          <Icon name="chevron-left" />
-        </Button>
-        {tabs}
-        <Button size="compact" className="steparrow" type="button" aria-label="Next step" disabled={at === steps.length - 1} onClick={() => go(steps[at + 1]!)}>
-          <Icon name="chevron-right" />
-        </Button>
-      </div>
-      {(fitBar || showPinned) && (
-        <div className="planpin">
-          {fitBar}
-          {showPinned && (
-            <div className="planundo">
-              <span className="grow">{pinned.text}</span>
-              <Button size="compact" type="button" aria-label={`Undo: ${pinned.text}`} onClick={() => void undo(pinned.key)}>
-                Undo
-              </Button>
-            </div>
-          )}
-        </div>
+    <div ref={root} className="wide planflow">
+      {frame(
+        <div className="stack24">
+          {status}
+          {addForm}
+          {body}
+        </div>,
       )}
-      {welcomeLine}
-      {status}
-      {addForm}
-      {body}
     </div>
   );
 }

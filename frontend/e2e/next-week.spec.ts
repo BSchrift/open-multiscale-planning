@@ -64,7 +64,7 @@ test('processes an item to next week, then plans next week and finds it already 
     await page.getByRole('button', { name: 'Next week' }).first().click();
     await page.getByRole('button', { name: /^Plan next week|^Start planning/ }).first().click();
   }
-  const steps = page.getByRole('navigation', { name: 'Planning steps' });
+  const steps = page.getByRole('tablist', { name: 'Planning steps' });
   await expect(steps).toBeVisible();
   await steps.getByRole('button', { name: /Pick/ }).click();
   await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();

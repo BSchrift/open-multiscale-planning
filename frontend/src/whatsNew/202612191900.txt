@@ -1,0 +1,1 @@
+Weekly and stretch planning now share one frame, with the steps as tabs and one main button.

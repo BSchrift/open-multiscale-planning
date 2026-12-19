@@ -80,13 +80,6 @@ export function InboxStep(props: {
           </Button>
         </div>
       )}
-      {!phone && (
-        <div>
-          <Button variant={summary || !total ? 'primary' : 'secondary'} type="button" onClick={props.onNext}>
-            Continue to Finish
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

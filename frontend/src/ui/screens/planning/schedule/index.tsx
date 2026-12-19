@@ -53,7 +53,7 @@ import type { GridBlock, GridGhost, PlacedBlock } from '../../../components/week
 import { DayStrip, PackedDay } from '../../../components/week/DayStrip';
 import { DragDay } from '../../week/DragDay';
 import type { PlanningData, WeekModel } from '../model';
-import { useNewTask } from '../WeekFit';
+import { ContinueSecondary, useNewTask } from '../WeekFit';
 import { pickChange } from '../pick/PickStep';
 import type { SuggestedTime } from '../pick/PickStep';
 import { scheduleModel } from './model';
@@ -61,6 +61,8 @@ import type { SchedRow } from './model';
 import './schedule.css';
 import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
 import { Icon } from '../../../components/ds/Icon';
+import { PinnedBar } from '../../../components/ds/Bars';
+import { PlacingBar } from '../../../components/ds/Calendar';
 
 interface ScheduleStepProps {
   /** The Monday being planned. */
@@ -629,6 +631,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
     const ghosts: GridGhost[] = others.map((o) => ({ ...o, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => moveTo(o) }));
     return (
       <>
+        {/* While a task waits, or a placed block is open, its bar's button is the one filled. */}
+        <ContinueSecondary on={!!b} />
         {/* The slot takes the step's width, above the list and the week, so its pills have room. */}
         {slot}
         <div className="planlay">
@@ -642,11 +646,6 @@ export function ScheduleStep(props: ScheduleStepProps) {
                   {noneTitle}
                 </h2>
                 {noneText && <p className="small quiet">{noneText}</p>}
-                <div>
-                  <Button variant="primary" type="button" onClick={props.onContinue}>
-                    Continue to review
-                  </Button>
-                </div>
               </div>
             )}
             <div className="stack8">
@@ -665,7 +664,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
                     <div className="small quiet">{context}</div>
                     {b && <div className="strong">{when}</div>}
                     {said}
-                    {buttons('sm')}
+                    {/* Placing, its buttons are in the placing bar at the foot of the week; editing a block, they're here. */}
+                    {editB && buttons('sm')}
                     <p className="small quiet holdhint">Hold the block, then drag it anywhere, or click a suggested time. Hold its bottom edge and drag to change the time.</p>
                   </div>
                 </section>
@@ -763,6 +763,19 @@ export function ScheduleStep(props: ScheduleStepProps) {
                 else if (x) selectBlock(x);
               }}
             />
+            {cur && !editB && (
+              <PinnedBar edge="bottom" className="schedplacing">
+                <PlacingBar
+                  name={cur.title}
+                  meta={context}
+                  status={b ? when : "There's no free time left this week."}
+                  place="Place here"
+                  canPlace={!!draftSlot}
+                  onPlace={() => void place()}
+                  cancel={skipDay ? { label: `Skip ${DAY_NAMES[weekday(skipDay)]}`, run: () => void skipThatDay() } : { label: 'Skip for now', run: skip }}
+                />
+              </PinnedBar>
+            )}
           </div>
         </div>
       </>
@@ -803,6 +816,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
 
   return (
     <>
+      <ContinueSecondary on={!!b} />
       <div className="scroll">
         <div className="stack8">
           {slot}

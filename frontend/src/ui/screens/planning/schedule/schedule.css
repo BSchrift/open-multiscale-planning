@@ -52,3 +52,7 @@
 [data-layout] .setsessions > li { min-height: 32px; }
 [data-layout='phone'] .setsessions > li { min-height: var(--tap); }
 [data-layout='phone'] .setsessions .link { min-height: var(--tap); }
+
+/* The placing bar sticks to the foot of the window: the page's scroller keeps room at its foot, which sticky would
+   otherwise leave under the bar. */
+[data-layout] .planright .schedplacing{bottom:calc(-1 * (var(--space-16) + var(--space-8)))}

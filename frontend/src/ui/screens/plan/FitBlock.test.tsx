@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { FitBlock } from './FitBlock';
+import { FitBlock, stretchFitLine } from './FitBlock';
 import type { Fit } from './model';
 
 afterEach(cleanup);
@@ -50,4 +50,16 @@ describe('the key to the bars', () => {
       });
     });
   }
+});
+
+describe('the pinned line', () => {
+  it('leads with how it stands, then planned, then what is spare, and says it in full words', () => {
+    expect(stretchFitLine(fit(120, 1140))).toEqual({ text: 'Fits · 2h planned · 17h to spare at your pace', said: 'Fits, 2 hours planned, 17 hours to spare at your pace', over: false });
+    expect(stretchFitLine(fit(1680, 1140))).toEqual({ text: 'Over by 9h · 28h planned', said: 'Over by 9 hours, 28 hours planned', over: true });
+    expect(stretchFitLine(fit(720, null))).toEqual({ text: 'No pace yet · 12h planned', said: 'No pace yet, 12 hours planned', over: false });
+  });
+
+  it('shows only once there is something to fit', () => {
+    expect(stretchFitLine(fit(0, 1140))).toBeNull();
+  });
 });

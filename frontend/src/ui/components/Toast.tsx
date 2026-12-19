@@ -69,6 +69,8 @@ interface ToastApi {
   check(title: string, detail: string, done: boolean, anchor?: string): void;
   /** Cmd+Z: the toast's Undo while it shows one, else the newest change in the undo history, saying what it undid. */
   undo(): void;
+  /** Shift+Cmd+Z: redoes the newest change undone, saying what it redid. */
+  redo(): void;
   /** The name of the change Cmd+Z would undo; '' for a toast's Undo that isn't in the undo history, null for nothing. */
   next(): string | null;
   /** Calls back when what Cmd+Z would undo may have changed. Returns what stops it. */
@@ -193,6 +195,9 @@ export function ToastProvider(props: { children: ReactNode }) {
           void undo();
           setCurrent(null);
         } else if (history) void history.undo().then((outcome) => show(undoMessage(outcome)));
+      },
+      redo: () => {
+        if (history) void history.redo().then((outcome) => show(undoMessage(outcome)));
       },
       next: () => {
         const toast = shown.current;

@@ -233,36 +233,26 @@ describe('Inbox rows', () => {
       const row = await hold('Fix the gate');
       fireEvent.click(row);
       const menu = screen.getByRole('menu', { name: 'Fix the gate' });
-      expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Process', 'Open', 'Delete…']);
+      expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Process', 'Open', 'Delete']);
       expect(t.nav().overlay).toBeFalsy();
       await userEvent.click(within(menu).getByRole('menuitem', { name: 'Process' }));
       expect(t.nav().overlay).toEqual({ area: 'process', params: { item: 'i2' } });
     });
 
-    it('Open opens the popup, and Delete… asks in place, focus on Cancel, then deletes it, with Undo', async () => {
+    it('Open opens the popup, and Delete deletes it at once, with focus on the toast’s Undo, which takes it back', async () => {
       const t = await renderScreen('inbox', { seed, layout: 'phone' });
       await hold('Fix the gate');
       await userEvent.click(within(screen.getByRole('menu', { name: 'Fix the gate' })).getByRole('menuitem', { name: 'Open' }));
       expect(t.nav().overlay).toEqual({ area: 'task', params: { task: 'i2' } });
       act(() => t.nav().closeOverlay());
       await hold('Call the bank');
-      await userEvent.click(within(screen.getByRole('menu', { name: 'Call the bank' })).getByRole('menuitem', { name: 'Delete…' }));
-      // Asked in the row's place; Cancel puts it back with focus on its name.
-      let ask = screen.getByRole('alertdialog', { name: 'Delete Call the bank?' });
-      expect(ask).toHaveAccessibleDescription('It goes from the Inbox.');
-      await waitFor(() => expect(within(ask).getByRole('button', { name: 'Cancel' })).toHaveFocus());
-      await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Call the bank' })).toHaveFocus());
-      expect((await getRecord(t.db, 'task', 'i1'))?.deleted_at).toBeFalsy();
-
-      await hold('Call the bank');
-      await userEvent.click(within(screen.getByRole('menu', { name: 'Call the bank' })).getByRole('menuitem', { name: 'Delete…' }));
-      ask = screen.getByRole('alertdialog', { name: 'Delete Call the bank?' });
-      await userEvent.click(within(ask).getByRole('button', { name: 'Yes, delete' }));
+      await userEvent.click(within(screen.getByRole('menu', { name: 'Call the bank' })).getByRole('menuitem', { name: 'Delete' }));
+      // No question: it goes at once, and says so.
+      expect(screen.queryByRole('alertdialog')).toBeNull();
       expect(await screen.findByText('Deleted Call the bank.')).toBeVisible();
       await waitFor(async () => expect((await getRecord(t.db, 'task', 'i1'))?.deleted_at).toEqual(expect.any(String)));
-      // Focus goes on to the next row.
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Fix the gate' })).toHaveFocus());
+      // Its row is gone, so focus goes to the toast's Undo, the one way back.
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus());
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
       await waitFor(async () => expect((await getRecord(t.db, 'task', 'i1'))?.deleted_at).toBeFalsy());
     });

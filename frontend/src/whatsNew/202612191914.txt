@@ -1,0 +1,1 @@
+One Inbox item deletes at once with Undo, Shift-Cmd-Z redoes, and on iPhone a shake undoes.

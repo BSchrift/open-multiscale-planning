@@ -1,5 +1,6 @@
 // Cmd+Z, or Ctrl+Z off the Mac, undoes the newest change on every screen, its toast gone or not: the toast's Undo while
-// it shows, else the undo history's newest step. A text field keeps the keys for its own undo, an open menu keeps them
+// it shows, else the undo history's newest step. Shift with it redoes what was undone. On iPhone a shake undoes, which
+// the native shell forwards as the Mac app forwards Edit › Undo. A text field keeps the keys for its own undo, an open menu keeps them
 // from changing what it acts on, and Process, while open, has its own steps, which join the history as it closes. The
 // Mac app's Edit › Undo comes here too, and says what it would undo.
 
@@ -15,15 +16,21 @@ export function useUndoKeys(off: boolean): void {
   useEffect(() => {
     if (off) return;
     // Whether it took it: not in a text field, nor with a menu open.
+    const free = () => !typing(document.activeElement) && !document.querySelector('[role=menu]');
     const undo = () => {
-      if (typing(document.activeElement) || document.querySelector('[role=menu]')) return false;
+      if (!free()) return false;
       toast.undo();
       return true;
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.key.toLowerCase() !== 'z' || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
-      // Taken, it's kept from the browser's own undo, and in the Mac app from Edit › Undo.
-      if (undo()) event.preventDefault();
+      if (event.defaultPrevented || event.key.toLowerCase() !== 'z' || !(event.metaKey || event.ctrlKey) || event.altKey) return;
+      // Taken, it's kept from the browser's own undo or redo, and in the Mac app from Edit › Undo.
+      if (!event.shiftKey) {
+        if (undo()) event.preventDefault();
+      } else if (free()) {
+        event.preventDefault();
+        toast.redo();
+      }
     };
     window.addEventListener('keydown', onKey);
     const stopMenu = platform.onUndo?.(undo);

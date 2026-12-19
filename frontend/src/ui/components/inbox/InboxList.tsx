@@ -1,6 +1,6 @@
 // What's waiting in the Inbox, in added order with those given a day first, as rows of one card that end clean: the whole
 // row opens the item's popup, to rename it, write its description or Process it. Process for one item is also a long
-// press on phone or a right-click on desktop, whose menu has Process, Open and Delete…, which asks in place; on phone a
+// press on phone or a right-click on desktop, whose menu has Process, Open and Delete, which deletes at once; on phone a
 // swipe, and a button only screen readers reach, say the same, since WebKit doesn't reliably offer custom actions on web
 // content. Select ticks many items and gives them all a home at once, so a long Inbox takes a few actions rather than a
 // card each. A page can put its own controls at the start of the Select row (lead) and after it (trail). The Inbox, the Plan screen and planning's Inbox step show it. Given colourOf, each row's tags
@@ -30,7 +30,6 @@ import { SelectBar } from './SelectBar';
 import './inbox.css';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
-import { ConfirmQuestion } from '../ds/Parts';
 import { TagPills } from '../ds/TagPill';
 
 /** How far a row is swiped before letting go opens Process: two tap targets, past any wobble of a scroll. */
@@ -40,7 +39,7 @@ const MENU: readonly MenuEntry[] = [
   { id: 'process', label: 'Process' },
   { id: 'open', label: 'Open' },
   'separator',
-  { id: 'delete', label: 'Delete…', tone: 'danger' },
+  { id: 'delete', label: 'Delete', tone: 'danger' },
 ];
 
 /** What the Process button says; with tags chosen it counts what shows, and its name says which tags, as the slot above does. */
@@ -67,8 +66,6 @@ export function InboxList(props: {
   const land = useFocusLanding();
   const large = useLargeText();
   const [selecting, setSelecting] = useState(false);
-  // The row whose Delete… is asking, in its place.
-  const [asking, setAsking] = useState<string | null>(null);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   // The row whose menu is open, where it opens, and the row's name to give focus back to.
   const [menu, setMenu] = useState<{ row: InboxRow; at: { x: number; y: number }; from: HTMLElement | null } | null>(null);
@@ -144,29 +141,20 @@ export function InboxList(props: {
     menu?.from?.focus();
     setMenu(null);
   };
-  const rowEl = (id: string | undefined) => [...(list.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((el) => el.dataset.id === id);
   const choose = (id: string) => {
     const row = menu?.row;
     setMenu(null);
     if (!row) return;
     if (id === 'process') return onOpen(row.id);
     if (id === 'open') return openTask(row.id);
-    // Asks in place, focus on its Cancel.
-    setAsking(row.id);
+    void deleteRow(row);
   };
-  const cancelDelete = (id: string) => {
-    setAsking(null);
-    land(() => rowEl(id)?.querySelector<HTMLElement>('.rowname'));
-  };
+  // At once, with Undo: the row is gone, so focus goes to the toast's Undo, the one way back; after the toast has gone,
+  // Cmd+Z still takes it back from the undo history.
   const deleteRow = async (row: InboxRow) => {
-    const at = rows.indexOf(row);
-    const next = rows[at + 1] ?? rows[at - 1];
     const done = await remove.run(row.id);
-    setAsking(null);
     if (!done) return;
-    // Focus goes on to the next row; with nothing left in the list, Undo is the one place left for it.
-    if (next) land(() => rowEl(next.id)?.querySelector<HTMLElement>('.rowname'));
-    toast.show(`Deleted ${row.title}.`, { step: { name: 'Delete', subject: { type: 'task', id: row.id }, ...done }, focusUndo: !next });
+    toast.show(`Deleted ${row.title}.`, { step: { name: 'Delete', subject: { type: 'task', id: row.id }, ...done }, focusUndo: true });
   };
 
   // Only items still in the Inbox count, so one given a home elsewhere meanwhile drops out.
@@ -275,21 +263,6 @@ export function InboxList(props: {
                   {meta && <span className="small quiet inboxmeta">{meta}</span>}
                 </span>
               </label>
-            );
-          }
-          if (asking === i.id) {
-            return (
-              <div key={i.id} className="inboxrow inboxasking" data-id={i.id}>
-                <ConfirmQuestion
-                  question={`Delete ${i.title}?`}
-                  line={i.block_start ? 'It goes from the Inbox, and its block comes off the calendar.' : 'It goes from the Inbox.'}
-                  yes="Yes, delete"
-                  verb="destructive"
-                  busy={remove.pending}
-                  onYes={() => void deleteRow(i)}
-                  onCancel={() => cancelDelete(i.id)}
-                />
-              </div>
             );
           }
           const name = <TaskName id={i.id} title={i.title} details={!!i.has_notes} className={phone ? 'rowname inboxname' : 'rowname'} />;

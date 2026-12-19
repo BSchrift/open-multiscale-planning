@@ -156,9 +156,9 @@ export interface Platform {
    */
   showMenu?(items: readonly NativeMenuItem[]): Promise<string | null>;
   /**
-   * Only in the Mac app: Edit › Undo, chosen, or pressed where the page left Cmd+Z alone. The listener returns false to
-   * leave it to the focused text field's own undo. Returns an unsubscribe function. Missing in a Mac app from before it,
-   * whose Edit › Undo is only for text.
+   * In the Mac app, Edit › Undo, chosen, or pressed where the page left Cmd+Z alone; on iPhone, a shake. The listener
+   * returns false to leave it to the focused text field's own undo. Returns an unsubscribe function. Missing in a Mac app
+   * from before it, whose Edit › Undo is only for text; an iPhone app from before it never sends a shake.
    */
   onUndo?(listener: () => boolean): () => void;
   /**

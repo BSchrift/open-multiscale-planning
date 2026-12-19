@@ -146,7 +146,6 @@ test('processes the Inbox offline: a home for each item, Undo, and Delete', asyn
   await addTo('one', 'One offs, same as last, and to this week');
   await expect(card.getByRole('heading', { name: 'Buy stamps' })).toBeVisible();
   await deleteFromProcess(page);
-  await card.getByRole('button', { name: 'Yes, delete' }).click();
   await expect(card).toHaveCount(0);
   await expect(page.locator('.clearveil')).toHaveText('Inbox clear3 items processed');
   expect(await readRecord(page, 'task', 'i1')).toMatchObject({ kind: 'project', project_id: 'p1' });

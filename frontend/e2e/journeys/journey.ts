@@ -165,13 +165,13 @@ export async function processTo(page: Page, phone: boolean, place: string) {
   }
 }
 
-/** Delete…: its own button in the phone's thumb bar, in More's menu on desktop. The question that follows is the caller's. */
+/** Delete, at once: its own button in the phone's thumb bar, in More's menu on desktop. */
 export async function deleteFromProcess(page: Page) {
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
-  const own = card.getByRole('button', { name: 'Delete…', exact: true });
+  const own = card.getByRole('button', { name: 'Delete', exact: true });
   if (await own.count()) return own.click();
   await card.getByRole('button', { name: /^More for / }).click();
-  await page.getByRole('menuitem', { name: 'Delete…' }).click();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
 }
 
 /** Opens Process's place list, under the field on desktop and in its sheet on phone, and chooses a row in it. */

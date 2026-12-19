@@ -156,7 +156,7 @@ test('processes the Inbox one card at a time: one picker for where it goes, and 
   await expect(field).toBeFocused();
   await page.screenshot({ path: info.outputPath('process.png') });
   if (phone) {
-    for (const name of ['Where it goes: Search projects or One offs', 'Choose where it goes…', 'Undo and go back', 'Skip', 'Mark done', 'Later', 'Delete…']) {
+    for (const name of ['Where it goes: Search projects or One offs', 'Choose where it goes…', 'Undo and go back', 'Skip', 'Mark done', 'Later', 'Delete']) {
       await expectTapTarget(card(page).getByRole('button', { name, exact: true }));
     }
     for (const name of ['Add to this week', 'Add to next week']) await expectTapTarget(card(page).getByRole('button', { name }));
@@ -211,8 +211,6 @@ test('processes the Inbox one card at a time: one picker for where it goes, and 
   await expect(toast).toContainText('Added Fix the gate to Write the report.');
 
   await deleteFromProcess(page);
-  await expect(card(page).getByRole('alertdialog', { name: /^Delete .*\?$/ })).toBeVisible();
-  await card(page).getByRole('button', { name: 'Yes, delete' }).click();
   // That was the last: Process closes itself, and a green check over the empty Inbox says so, then fades.
   await expect(card(page)).toHaveCount(0);
   const check = page.locator('.clearveil');

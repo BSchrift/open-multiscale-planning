@@ -463,25 +463,12 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
           </div>
         </>
       )}
-      {editing ? (
-        <CadenceEditor
-          settings={settings}
-          cur={cur}
-          on={on}
-          onClose={() => setEditing(false)}
-          onRestart={() => {
-            beginFlow({ restart: true, changes: [] });
-            nav.openFlow('plan');
-          }}
-        />
-      ) : (
-        cta && (
-          <div>
-            <Button variant="primary" type="button" onClick={cta.run}>
-              {cta.label}
-            </Button>
-          </div>
-        )
+      {cta && (
+        <div>
+          <Button variant="primary" type="button" onClick={cta.run}>
+            {cta.label}
+          </Button>
+        </div>
       )}
     </section>
   );
@@ -505,6 +492,18 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
           />
         )}
       </div>
+      {editing && (
+        <CadenceEditor
+          settings={settings}
+          cur={cur}
+          on={on}
+          onClose={() => setEditing(false)}
+          onRestart={() => {
+            beginFlow({ restart: true, changes: [] });
+            nav.openFlow('plan');
+          }}
+        />
+      )}
       {menuAt && (
         <Menu
           label="More for Plan"

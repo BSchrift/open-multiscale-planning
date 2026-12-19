@@ -1118,6 +1118,11 @@ describe('Goals', () => {
     const ask = within(editor).getByRole('alertdialog', { name: 'Drop Try rye?' });
     expect(within(ask).getByRole('button', { name: 'Cancel' })).toHaveFocus();
     await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    // Esc backs out of just the question, before the editor around it hears it.
+    await userEvent.click(within(editor).getByRole('button', { name: 'Drop milestone…' }));
+    await userEvent.keyboard('{Escape}');
+    expect(within(editor).queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Edit milestone' })).toBeInTheDocument();
     await userEvent.click(within(editor).getByRole('button', { name: 'Drop milestone…' }));
     await userEvent.click(within(editor).getByRole('button', { name: 'Yes, drop' }));
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Milestone: Try rye' })).toBeNull());

@@ -37,10 +37,10 @@ function stuckLine(minutes: number, due: LocalDate | null, week: LocalDate): str
   return `${formatMinutes(minutes)} · due ${weekStart(due) === week ? formatWeekday(due) : formatDate(due)}`;
 }
 
-/** A row's name: a task's opens the task popup. */
+/** A row's name, by its title: a task's opens the task popup. What follows it is read at its own stop. */
 function RowName(props: { block: BlockRow }) {
   const title = props.block.title ?? 'Time block';
-  return props.block.task_id ? <TaskName className="rowname" id={props.block.task_id} title={title} label={`Edit task ${title}`} /> : <div>{title}</div>;
+  return props.block.task_id ? <TaskName className="rowname" id={props.block.task_id} title={title} label={title} /> : <div>{title}</div>;
 }
 
 /** onDone closes it once the shift is saved, when focus goes to the toast's Undo rather than back where it opened. */
@@ -66,7 +66,8 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
   const choiceOf = (id: string): StuckChoice => (id in stuck ? stuck[id]! : 'this');
   const moved = preview.moves.length;
   const skipped = preview.sessions.filter((s) => !keep.includes(s.id));
-  const label = moved ? `Move ${plural(moved, 'block')}` : `Keep ${plural(days.length, 'day')} free`;
+  // Says what it will do once a day is chosen; until then, what it is.
+  const label = !days.length ? 'Shift days' : moved ? `Move ${plural(moved, 'block')}` : `Keep ${plural(days.length, 'day')} free`;
   const minutes = (xs: readonly { from: { start: number; end: number } }[]) => xs.reduce((sum, x) => sum + x.from.end - x.from.start, 0);
   const said = days.length
     ? [plural(moved, 'block') + ' to move', preview.stuck.length ? `${preview.stuck.length} that doesn't fit` : '', skipped.length ? plural(skipped.length, 'practice session') + ' skipped' : '']
@@ -91,8 +92,17 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
         {[0, 1, 2, 3, 4, 5, 6].map((i) => {
           const date = addDays(week, i);
           const words = date === today ? 'Today' : formatWeekday(date);
+          // A day gone by is unavailable and drawn unchosen, never filled.
+          const gone = date < today;
           return (
-            <Chip key={date} pressed={days.includes(date)} disabled={date < today} aria-label={`${words}, ${dayName(date)}`} onClick={() => toggle(date)}>
+            <Chip
+              key={date}
+              className={gone ? 'gone' : undefined}
+              pressed={!gone && days.includes(date)}
+              aria-disabled={gone || undefined}
+              aria-label={`${words}, ${dayName(date)}`}
+              onClick={() => !gone && toggle(date)}
+            >
               {words}
             </Chip>
           );

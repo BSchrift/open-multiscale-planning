@@ -282,7 +282,9 @@ test('the links between areas reach their page and come back', async ({ page }, 
   if (phone) await phoneView(page, "See this week's analytics");
   else {
     await tab(page, phone, 'Week');
-    await page.getByRole('button', { name: "See this week's analytics" }).click();
+    // In Week's ⋯.
+    await pane(page, 'Week').getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: "See this week's analytics" }).click();
   }
   await expect(shown('Analytics')).toBeVisible();
   await expect(shown('Analytics').getByText('Nov 2 to Nov 8', { exact: true })).toBeVisible();

@@ -102,7 +102,7 @@ test('the List view is the day by time, with free time to fill; a tap grows a bl
   const passport = page.getByRole('button', { name: /^Renew passport, 3:30pm to 4pm/ });
   await passport.click();
   await expect(passport).toHaveAccessibleName(/Selected\.$/);
-  await expect(card.getByRole('button', { name: 'Move' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Move to…' })).toBeVisible();
   await passport.click();
   await expect(page.getByRole('dialog', { name: 'Renew passport' })).toBeVisible();
   await page.getByRole('dialog', { name: 'Renew passport' }).getByRole('button', { name: 'Cancel' }).click();

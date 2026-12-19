@@ -87,8 +87,8 @@ test('a tap selects a block, which grows as the one before settles back; a secon
   await expect(page.locator('.cev.raised.settling')).toHaveCount(0);
   await expect(card(page)).toContainText('3:30pm to 4pm, One off');
   await expect(passport).toHaveAccessibleName(/Selected\.$/);
-  await expectTapTarget(card(page).getByRole('button', { name: 'Move' }));
-  await card(page).getByRole('button', { name: 'Move' }).click();
+  await expectTapTarget(card(page).getByRole('button', { name: 'Move to…' }));
+  await card(page).getByRole('button', { name: 'Move to…' }).click();
   await expect(page.getByRole('menu', { name: 'Move Renew passport' })).toBeVisible();
   await page.keyboard.press('Escape');
   // The card covers the block, so a tap on it is the second tap.

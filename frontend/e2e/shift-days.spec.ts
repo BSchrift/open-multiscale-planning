@@ -54,7 +54,7 @@ test('a fire on Tuesday and Wednesday: the plan moves off them in one go, the da
   const panel = await shiftDays(page, phone);
   const days = panel.getByRole('group', { name: 'Days to shift' });
   // Monday has gone by; Tuesday is today, from now on.
-  await expect(days.getByRole('button', { name: /^Mon/ })).toBeDisabled();
+  await expect(days.getByRole('button', { name: /^Mon/ })).toHaveAttribute('aria-disabled', 'true');
   await days.getByRole('button', { name: /^Today/ }).click();
   await days.getByRole('button', { name: /^Wed/ }).click();
   if (phone) await expectTapTarget(days.getByRole('button', { name: /^Wed/ }));
@@ -64,7 +64,7 @@ test('a fire on Tuesday and Wednesday: the plan moves off them in one go, the da
   await expect(panel.getByRole('region', { name: 'Moves' })).toContainText('Skips 2 practice sessions');
   await panel.getByRole('button', { name: 'Move 2 blocks' }).click();
 
-  await expect(page.getByText('Moved 2 blocks. 1 to schedule.')).toBeVisible();
+  await expect(page.getByText('Moved 3 blocks: 2 to other days, 1 to To schedule.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
   expect((await readRecord(page, 'week_plan', 'week:2026-11-02'))?.kept_free_days).toEqual(['2026-11-03', '2026-11-04']);
   expect((await readRecord(page, 'time_block', 'b-ch1'))?.start).not.toBe(at(3, '09:00'));

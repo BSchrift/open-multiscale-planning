@@ -25,16 +25,23 @@ import { plural } from '../../../core/words';
 import { resetWeek } from '../../../core/weekReset';
 import type { Placeable } from './data';
 
-/** "Moved 2 blocks. 1 to schedule.", or with nothing to move, "Kept 2 days free." */
+/**
+ * In the one colon form (foundation 12): "Moved 3 blocks: 2 to other days, 1 to To schedule.", "Moved 2 blocks to other
+ * days.", or with nothing moved to another day, "Kept 2 days free: 1 block to next week, 1 dropped."
+ */
 export function shiftMessage(c: ShiftCounts, days: number): string {
-  return [
-    c.moved ? `Moved ${plural(c.moved, 'block')}.` : `Kept ${plural(days, 'day')} free.`,
-    c.toSchedule ? `${c.toSchedule} to schedule.` : '',
-    c.nextWeek ? `${c.nextWeek} to next week.` : '',
-    c.dropped ? `Dropped ${c.dropped}.` : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const tails = [
+    c.moved ? `${c.moved} to other days` : '',
+    c.toSchedule ? `${c.toSchedule} to To schedule` : '',
+    c.nextWeek ? `${c.nextWeek} to next week` : '',
+    c.dropped ? `${c.dropped} dropped` : '',
+  ].filter(Boolean);
+  if (c.moved) {
+    if (tails.length === 1) return `Moved ${plural(c.moved, 'block')} to other days.`;
+    return `Moved ${plural(c.moved + c.toSchedule + c.nextWeek + c.dropped, 'block')}: ${tails.join(', ')}.`;
+  }
+  const first = tails[0]?.replace(/^(\d+) /, (_, n: string) => `${plural(Number(n), 'block')} `);
+  return `Kept ${plural(days, 'day')} free${first ? `: ${[first, ...tails.slice(1)].join(', ')}` : ''}.`;
 }
 
 /** A placed block as both layouts hold it. */

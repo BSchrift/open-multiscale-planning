@@ -215,7 +215,7 @@ export function BlockSection(props: {
           )}
           {moves.length > 0 && (
             <Button ref={moveButton} size="compact" type="button" aria-haspopup="menu" aria-expanded={!!moveAt} disabled={actions.pending} onClick={openMoves}>
-              Move…
+              Move to…
             </Button>
           )}
           {props.onRemove && (

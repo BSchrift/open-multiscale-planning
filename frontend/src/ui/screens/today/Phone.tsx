@@ -19,6 +19,7 @@ import { PaneShown, useNav } from '../../app/nav';
 import { useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
+import { CalendarKey } from '../../components/ds/Parts';
 import { sincePlanned } from '../../../core/queue';
 import { Sheet } from '../../components/Sheet';
 import { onTaps } from '../../components/Toast';
@@ -267,15 +268,19 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
 
   const zoomIn = ZOOM.find((z) => z > ph);
   const zoomOut = [...ZOOM].reverse().find((z) => z < ph);
+  // The view's items, then Key on the calendar; no item has an icon.
   const viewMenu: MenuEntry[] = [
-    ...(view === 'calendar' && zoomIn ? [{ id: 'in', label: 'Zoom in', icon: 'zoom-in' as const }] : []),
-    ...(view === 'calendar' && zoomOut ? [{ id: 'out', label: 'Zoom out', icon: 'zoom-out' as const }] : []),
-    view === 'calendar' ? { id: 'list', label: 'Show as a list', icon: 'list' } : { id: 'calendar', label: 'Show as a calendar', icon: 'calendar' },
+    ...(view === 'calendar' && zoomIn ? [{ id: 'in', label: 'Zoom in' }] : []),
+    ...(view === 'calendar' && zoomOut ? [{ id: 'out', label: 'Zoom out' }] : []),
+    view === 'calendar' ? { id: 'list', label: 'Show as a list' } : { id: 'calendar', label: 'Show as a calendar' },
+    ...(view === 'calendar' ? [{ id: 'key', label: 'Key' }] : []),
   ];
+  const [keyOpen, setKeyOpen] = useState(false);
   const choose = (id: string, w: HostWeek) => {
     if (id === 'in' && zoomIn) setPh(zoomIn);
     if (id === 'out' && zoomOut) setPh(zoomOut);
     if (id === 'list' || id === 'calendar') setView(id);
+    if (id === 'key') setKeyOpen(true);
     if (id.startsWith('week.')) w.choose(id);
   };
   const phoneDay = (w: HostWeek, current: boolean) => ({
@@ -463,7 +468,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
             {menuAt && (
               <Menu
                 label="View and week"
-                entries={menuAt.week.menu.length ? [...viewMenu, 'separator', ...menuAt.week.menu] : viewMenu}
+                entries={tidy([...viewMenu, 'separator', ...menuAt.week.menu])}
                 at={menuAt}
                 onClose={() => {
                   menuAt.from.focus({ preventScroll: true });
@@ -478,12 +483,26 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                 }}
               />
             )}
+            {keyOpen && (
+              <Sheet label="Key" onClose={() => setKeyOpen(false)}>
+                <div className="between">
+                  <h2>Key</h2>
+                  <Button variant="icon" icon="close" label="Close" type="button" onClick={() => setKeyOpen(false)} />
+                </div>
+                <CalendarKey strip />
+              </Sheet>
+            )}
             {prompt}
           </>
         ),
       }}
     />
   );
+}
+
+/** A menu's entries with no separator first, last or beside another. */
+function tidy(entries: MenuEntry[]): MenuEntry[] {
+  return entries.filter((e, i) => e !== 'separator' || (i > 0 && i < entries.length - 1 && entries[i - 1] !== 'separator'));
 }
 
 /** Another day of the week, drawn as today is, from its week's data. Only today has a now, so nothing's under way. */

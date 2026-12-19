@@ -52,7 +52,7 @@ async function openWeek(page: Page, list = records) {
  */
 async function moveByHand(page: Page, block: ReturnType<Page['getByRole']>, title: string) {
   await block.click();
-  await page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   const moving = page.getByRole('group', { name: new RegExp(`^${title}, .* Being placed\\.`) });
   await expect(moving).toBeFocused();
@@ -110,7 +110,7 @@ test("desktop: a block moved by hand has a bottom edge that snaps its length to 
   await page.mouse.move(x, edge.y + edge.height / 2 + (hour * 20) / 60, { steps: 3 });
   await page.mouse.up();
   await expect(page.getByRole('group', { name: /^Draft the summary, Tue Nov 3, 6pm to 7:15pm/ })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Placing Draft the summary' })).toContainText('Tue Nov 3, 6pm to 7:15pm (1h 15m)');
+  await expect(page.getByRole('group', { name: 'Moving Draft the summary' })).toContainText('Tue Nov 3, 6pm to 7:15pm (1h 15m)');
 
   await page.getByRole('group', { name: /^Draft the summary, Tue Nov 3, 6pm to 7:15pm/ }).focus();
   for (const end of ['7:30pm', '7:15pm', '7pm', '6:45pm', '6:30pm', '6:15pm']) {
@@ -164,7 +164,7 @@ test("phone: a task's block on another day of Today's week changes its length on
   const section = popup.getByRole('region', { name: 'Time block' });
   const length = section.getByRole('slider', { name: 'Length' });
   await expect(length).toHaveAttribute('aria-valuetext', '1h');
-  for (const name of ['Move…', 'Remove from calendar']) await expectTapTarget(section.getByRole('button', { name, exact: true }));
+  for (const name of ['Move to…', 'Remove from calendar']) await expectTapTarget(section.getByRole('button', { name, exact: true }));
   await expectTapTarget(length);
   await length.focus();
   await page.keyboard.press('ArrowRight');
@@ -197,8 +197,7 @@ test("a past week can be read but not changed: its blocks don't move, open their
   const errors = await openWeek(page, [...records, ...last]);
   await page.getByRole('button', { name: 'Previous week' }).click();
   // On phone, the strip on Today, which names its week so.
-  await expect(phone ? page.getByRole('region', { name: /^Past week, / }) : page.getByRole('heading', { name: 'Past week' })).toBeVisible();
-  await expect(page.getByText('Past weeks can be viewed but not changed.')).toBeVisible();
+  await expect(phone ? page.getByRole('region', { name: /^Last week, / }) : page.getByRole('heading', { name: 'Last week' })).toBeVisible();
   await expect(page.getByRole('button', { name: "Change this week's plan" })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'To schedule' })).toHaveCount(0);
 
@@ -241,7 +240,11 @@ test("a past week can be read but not changed: its blocks don't move, open their
     const analytics = page.getByRole('menuitem', { name: "See that week's analytics" });
     await expectTapTarget(analytics);
     await analytics.click();
-  } else await page.getByRole('button', { name: "See this week's analytics" }).click();
+  } else {
+    // On desktop, in Week's ⋯.
+    await pane(page, 'Week').getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: "See that week's analytics" }).click();
+  }
   const a = pane(page, 'Analytics');
   await expect(a.getByText('Oct 26 to Nov 1')).toBeVisible();
   await expect(a.getByText('Past week')).toBeVisible();

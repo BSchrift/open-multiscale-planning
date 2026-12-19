@@ -165,7 +165,7 @@ describe("Today's day as a list, on phone", () => {
     await showList();
     await userEvent.click(screen.getByRole('button', { name: /^Rake the leaves, 4:30pm to 5pm, Project\.$/ }));
     const selected = await waitFor(() => screen.getByRole('button', { name: /^Rake the leaves, 4:30pm to 5pm, Project\. Selected\.$/ }));
-    expect(within(await card()).getByRole('button', { name: 'Move' })).toBeVisible();
+    expect(within(await card()).getByRole('button', { name: 'Move to…' })).toBeVisible();
     // The block in progress goes back to a plain row.
     expect(screen.getByRole('button', { name: /^Now, Paint the fence, 1:30pm to 3pm/ }).closest('.tlrow')).toHaveTextContent(/^1:30pmNow Paint the fence1h 30m$/);
     await userEvent.click(selected);

@@ -1,0 +1,1 @@
+On Week, the placing bar stays at the top, and the corner card shrinks to one line meanwhile.

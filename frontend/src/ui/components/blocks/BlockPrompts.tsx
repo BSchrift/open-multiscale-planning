@@ -6,14 +6,15 @@
 // One that opens while you're typing or in another dialog waits until you're done. The block's name opens its
 // popup, its task's or practice's, as it does anywhere a block is named.
 
-import { useEffect, useId, useLayoutEffect, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { halfOfPractice, isPaused, partlyLeft, spentLine, timeLeftMs, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
 import { formatMinutes, instantMs, localDate } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
-import { useOverlay } from '../../app/nav';
+import { useNav, useOverlay } from '../../app/nav';
+import { useCornerQuiet } from '../../app/cornerQuiet';
 import { STILL_GOING_MIN } from '../../app/reminders';
 import { useApp, useQuery } from '../../app/store';
 import { EstimateSlider } from '../EstimateSlider';
@@ -24,10 +25,8 @@ import { useBlockActions } from './useBlockActions';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
 
-function DesktopPrompt(props: { label: string; said?: string; asked?: boolean; onClose(): void; children: ReactNode }) {
-  const ref = useDialogFocus<HTMLDivElement>(props.onClose, { modal: false, focus: !!props.asked });
-  // The corner card sits over the page, so the page gets room at its foot as tall as the card: scrolled to the end,
-  // nothing is left under it, such as an Inbox row's button or the timeline's times (shell.css, --prompt).
+/** The corner card's height, written for the page's room and scroll padding at its foot (shell.css, --prompt). */
+function useCornerRoom(ref: { current: HTMLElement | null }) {
   useLayoutEffect(() => {
     const el = ref.current;
     const root = el?.closest<HTMLElement>('[data-layout]');
@@ -41,12 +40,55 @@ function DesktopPrompt(props: { label: string; said?: string; asked?: boolean; o
       root.style.removeProperty('--prompt');
     };
   }, [ref]);
+}
+
+/**
+ * The corner card as its one-line pill (week-03 A), while a calendar places or moves a block, Shift days is open or a
+ * flow is: "Feed the starter ended · Answer", with no filled button. Pressed, it opens the question as one asked for.
+ * Arriving by itself, it's said once, politely, and focus stays where it was.
+ */
+function CornerPill(props: { text: string; said: string; onOpen(): void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useCornerRoom(ref);
+  const [said, setSaid] = useState('');
+  useEffect(() => setSaid(props.said), []);
+  return (
+    <>
+      <button ref={ref} type="button" className="prompt promptpill" data-dock aria-haspopup="dialog" onClick={props.onOpen}>
+        {props.text}
+      </button>
+      <div className="sr" role="status">
+        {said}
+      </div>
+    </>
+  );
+}
+
+function DesktopPrompt(props: { label: string; said?: string; asked?: boolean; fromPill?: boolean; onClose(): void; children: ReactNode }) {
+  const ref = useDialogFocus<HTMLDivElement>(props.onClose, { modal: false, focus: !!props.asked });
+  // Opened from its pill: once answered and gone, focus goes to the page's title rather than being lost.
+  const fromPill = !!props.fromPill;
+  useEffect(() => {
+    if (!fromPill) return;
+    const card = ref.current;
+    return () => {
+      const active = document.activeElement;
+      if (active && active !== document.body && !card?.contains(active)) return;
+      const title = document.querySelector<HTMLElement>('.pane:not([aria-hidden="true"]) h1');
+      if (!title) return;
+      title.tabIndex = -1;
+      title.focus();
+    };
+  }, [fromPill, ref]);
+  // The corner card sits over the page, so the page gets room at its foot as tall as the card: scrolled to the end,
+  // nothing is left under it, such as an Inbox row's button or the timeline's times (shell.css, --prompt).
+  useCornerRoom(ref);
   // Filled once the empty region is in the page, so screen readers hear the change.
   const [said, setSaid] = useState('');
   useEffect(() => setSaid(props.said ?? props.label), []);
   return (
     <>
-      <div ref={ref} className="prompt stack" role="dialog" aria-label={props.label} tabIndex={-1}>
+      <div ref={ref} className="prompt stack" role="dialog" aria-label={props.label} tabIndex={-1} data-dock>
         {props.children}
       </div>
       {!props.asked && (
@@ -71,9 +113,22 @@ const BUSY_CHECK_MS = 250;
  * busy, looking again each time it re-renders and every BUSY_CHECK_MS while it waits. `asked` is for one the person
  * asked for, which takes focus on desktop; one that opens by itself says `said`, or its label, instead.
  */
-export function PromptFrame(props: { label: string; said?: string; asked?: boolean; onClose(): void; tall?: boolean; sheet?: string; children: ReactNode }) {
+export function PromptFrame(props: {
+  label: string;
+  said?: string;
+  /** Its one line as the corner's pill: "Feed the starter ended · Answer". */
+  brief?: string;
+  asked?: boolean;
+  onClose(): void;
+  tall?: boolean;
+  sheet?: string;
+  children: ReactNode;
+}) {
   const { layout } = useApp();
   const [ready, setReady] = useState(false);
+  // While a calendar places or moves a block, Shift days is open or a flow is, the corner card is its pill.
+  const quiet = useCornerQuiet() || !!useNav().flow;
+  const [opened, setOpened] = useState(false);
   // Read only to render again when Capture or Process closes, which renders nothing else here.
   useOverlay();
   // After commit, so a prompt this one replaces has already gone. Closing a block's popup renders nothing here, so it
@@ -97,7 +152,8 @@ export function PromptFrame(props: { label: string; said?: string; asked?: boole
       </Sheet>
     );
   }
-  return <DesktopPrompt {...props} />;
+  if (quiet && !opened && !props.asked) return <CornerPill text={props.brief ?? props.label} said={props.said ?? props.label} onOpen={() => setOpened(true)} />;
+  return <DesktopPrompt {...props} asked={props.asked || opened} fromPill={opened} />;
 }
 
 function useTask(block: BlockRow) {
@@ -160,7 +216,7 @@ function PracticeLog(props: { block: BlockRow; asked?: boolean; onClose(): void 
   const answer = (logged: number) =>
     void actions.answer(block, logged ? { result: 'done', logged_min: logged } : { result: 'not', logged_min: 0 }).then(props.onClose);
   return (
-    <PromptFrame label="Block ended" said={ended(block)} asked={props.asked} onClose={props.onClose}>
+    <PromptFrame label="Block ended" said={ended(block)} brief={`${block.title ?? 'Block'} ended · Answer`} asked={props.asked} onClose={props.onClose}>
       <Heading over="Block ended" title={<BlockName block={block} />} />
       {minutes !== null && (
         <div className="stack8">
@@ -227,7 +283,7 @@ export function EndPrompt(props: { block: BlockRow; onClose(): void; partly?: bo
   // Resume would stretch an earlier day's block into today, so only the day's own block offers it.
   const resumable = paused && localDate(block.start, clock.zone()) === localDate(now, clock.zone());
   return (
-    <PromptFrame label="Block ended" said={ended(block)} asked={props.asked} onClose={props.onClose}>
+    <PromptFrame label="Block ended" said={ended(block)} brief={`${block.title ?? 'Block'} ended · Answer`} asked={props.asked} onClose={props.onClose}>
       <Heading over="Block ended" title={<BlockName block={block} />} />
       {spent && <div className="small">{spent}</div>}
       <div className="stack8">
@@ -275,7 +331,7 @@ export function StartCheck(props: { block: BlockRow; next: BlockRow | undefined;
   const actions = useBlockActions();
   const ago = Math.max(1, Math.round((clock.now() - instantMs(block.start)) / 60_000));
   return (
-    <PromptFrame label="Have you started?" said={block.title ? `Have you started ${block.title}?` : undefined} onClose={props.onClose}>
+    <PromptFrame label="Have you started?" said={block.title ? `Have you started ${block.title}?` : undefined} brief={`${block.title ?? 'Block'} started · Answer`} onClose={props.onClose}>
       <Heading over={`Started ${ago} ${ago === 1 ? 'minute' : 'minutes'} ago`} title={block.title ? <>Have you started <BlockName block={block} />?</> : 'Have you started this block?'} />
       <div className="stack8">
         <div className="row">

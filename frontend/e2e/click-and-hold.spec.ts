@@ -153,7 +153,7 @@ test('Week, desktop: a click that wobbles opens a block or a card, and a mouse d
 
   // Moved by hand, from Move…'s Choose a time, it waits on the grid to drag.
   await block.click();
-  await page.getByRole('dialog', { name: 'Write the report' }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Write the report' }).getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   const report = page.getByRole('group', { name: /^Write the report, Mon Nov 2, 4pm to 5pm, .* Being placed\./ });
   await expect(report).toBeFocused();
@@ -182,7 +182,7 @@ test("Week on phone's Today: a block moved by hand doesn't move under a swipe ac
   const errors = await open(page);
   await todayRead(page, true);
   await openBlock(page, page.getByRole('region', { name: "Today's timeline" }).getByRole('slider', { name: /^Write the report, 4pm to 5pm/ }), true);
-  await page.getByRole('dialog', { name: 'Write the report' }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Write the report' }).getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   const report = page.getByRole('slider', { name: /^Time for Write the report/ });
   await expect(report).toHaveAttribute('aria-valuetext', 'Mon Nov 2, 4pm to 5pm');
@@ -293,7 +293,7 @@ test("Today: Move… in a block's popup offers its quick menu's new times, and t
   await openBlock(page, report, phone);
   const section = page.getByRole('dialog', { name: 'Write the report' }).getByRole('region', { name: 'Time block' });
   const buttons = section.getByRole('button');
-  await expect(buttons).toHaveText(['Start now', 'Mark done', 'Move…', 'Remove from calendar']);
+  await expect(buttons).toHaveText(['Start now', 'Mark done', 'Move to…', 'Remove from calendar']);
   // Every one fits inside the section, wrapping onto a second line if it must, and on phone each is a full tap target.
   const box = (await section.boundingBox())!;
   for (const b of await buttons.all()) {
@@ -305,7 +305,7 @@ test("Today: Move… in a block's popup offers its quick menu's new times, and t
   await shot('popup-move');
   await dark('popup-move');
 
-  const move = section.getByRole('button', { name: 'Move…' });
+  const move = section.getByRole('button', { name: 'Move to…' });
   await (phone ? move.tap() : move.click());
   const menu = page.getByRole('menu', { name: 'Move to' });
   await expect(menu.getByRole('menuitem')).toHaveText(['Next free time, 5pm', 'Tomorrow, 4pm', 'Choose a time…']);
@@ -357,7 +357,7 @@ test("Today: Move… in a block's popup, Tomorrow asks first when tomorrow has a
   await report.scrollIntoViewIfNeeded();
   await openBlock(page, report, phone);
   const section = page.getByRole('dialog', { name: 'Write the report' }).getByRole('region', { name: 'Time block' });
-  await press(section.getByRole('button', { name: 'Move…' }));
+  await press(section.getByRole('button', { name: 'Move to…' }));
   await press(page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Tomorrow, 4pm' }));
   const ask = page.getByRole('dialog', { name: 'Schedule both at the same time?' });
   await expect(ask).toContainText('Write the report overlaps Paint the fence.');

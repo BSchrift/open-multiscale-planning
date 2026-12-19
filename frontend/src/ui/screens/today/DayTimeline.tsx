@@ -13,21 +13,20 @@
 
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { HTMLAttributes, KeyboardEvent, ReactNode, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, TouchEvent } from 'react';
-import { currentBlock, isPaused, nextBlock } from '../../../core/blocks';
+import { currentBlock, nextBlock } from '../../../core/blocks';
 import { formatTime, formatTimeOfDay, instantMs, localDate, localMinutes, today, weekStart } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { dayOffer, dragResult, DRAWN_DAY, freeSlot, GRID, slotContext, slotNotes } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
 import type { CalendarEvent } from '../../../core/types';
 import { useNav } from '../../app/nav';
-import { requestPrompt } from '../../app/reminders';
 import { requestShowBlock, useShowBlockRequest } from '../../app/showBlock';
 import { useApp, useStickyState } from '../../app/store';
 import { popFor } from '../../components/blocks/BlockName';
 import type { PopFor } from '../../components/blocks/BlockName';
 import { BlockSection } from '../../components/blocks/BlockSection';
-import { WORDS } from '../../components/blocks/MissedSheet';
-import { stageOf, useBlockCommands } from '../../components/blocks/useBlockCommands';
+import { useBlockCommands } from '../../components/blocks/useBlockCommands';
+import { useBlockMenu } from './blockMenu';
 import { dayName, describeBlock, formatRange, isTaskBlock, KIND_WORD, OUTCOME_WORD } from '../../components/blocks/describe';
 import { KeptFree } from '../week/shift';
 import type { BlockKind } from '../../components/blocks/describe';
@@ -36,7 +35,7 @@ import { blockClass, blockLead, BlockMarks, blockState, LOOK } from '../../compo
 import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
 import type { Shortened } from '../../components/editors/SplitAsk';
 import { Menu, nativeMenu } from '../../components/Menu';
-import type { MenuChoice, MenuEntry } from '../../components/Menu';
+import type { MenuEntry } from '../../components/Menu';
 import { useToast } from '../../components/Toast';
 import { NowLine } from '../../components/NowLine';
 import { columnStyle, holdToDrag, MORE_INSET, MORE_PX, overlapGroups, overlapNote, overlapsText, shownColumns, useWidth } from '../../components/weekgrid';
@@ -45,7 +44,6 @@ import { MoreButton } from '../../components/weekgrid/MoreButton';
 import { DraftBlock, HoldRing, overlapWords, SECOND_LINE, useHoldToCreate } from '../../components/weekgrid/holdCreate';
 import { DraftCapture } from '../capture/DraftCapture';
 import { BlockPopup } from '../practice';
-import { DeleteTask } from '../task';
 import type { DayData } from './data';
 import type { Offered } from './PlanToday';
 import { Button } from '../../components/ds/Button';
@@ -159,8 +157,6 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const [pop, setPop] = useState<PopFor | null>(null);
   /** A block's quick menu, open at a point, and what had focus when it opened, to give it back. */
   const [menu, setMenu] = useState<{ id: string; at: { x: number; y: number }; from: HTMLElement } | null>(null);
-  /** Delete task from a block's menu, asking first. */
-  const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
   // A task's block made shorter asks what about the rest, under the timeline, until answered.
   const [split, setSplit] = useState<Shortened | null>(null);
   const helpId = useId();
@@ -305,9 +301,9 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const tap = (i: Item) => (pd && (pd.selected !== i.id || inLane(i)) ? pd.select(i.id) : openItem(i));
   const [moveMenu, setMoveMenu] = useState<{ id: string; at: { x: number; y: number }; from: HTMLElement } | null>(null);
   const popBlock = pop && data.blocks.find((b) => b.id === pop.block);
+  const opens = { 'aria-haspopup': 'dialog' as const };
   // One not yet started can come off the calendar, as Have you started's Skip takes it.
   const removable = (b: BlockRow) => !b.started_at && !b.result && !b.ended_at && instantMs(b.end) > clock.now();
-  const opens = { 'aria-haspopup': 'dialog' as const };
 
   // Week's rules: an answered block stays put, one under way keeps its start, and nothing moves into time gone by.
   // shortcut: a block not drawn whole, running past midnight, stays put; until the timeline draws the next day too.
@@ -432,65 +428,15 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   };
 
   // The popup's Move… choices, so both move it alike; Choose a time moves it by hand, on Week on desktop.
-  const moveTo = (b: BlockRow): MenuChoice[] => {
-    const entries = actions.moveChoices(b, ctx);
-    return entries.length ? [{ id: 'move', label: 'Move to', icon: 'calendar', submenu: entries }] : [];
-  };
   const chooseOnWeek = (b: BlockRow) => {
     setPop(null);
     if (pd?.choose) pd.choose(b.id);
     else nav.go('week', { move: b.id });
   };
-  // What can be done to a block where it is in its day: the popup's own actions, with "Did it" and "Remove from calendar"
-  // for a practice. None for a planning block, which has its own flow, nor for another calendar's event.
-  const menuOf = (i: Item): MenuEntry[] | null => {
-    const b = i.block;
-    const practice = i.kind === 'practice';
-    if (!b || !i.kind || (!isTaskBlock(i.kind) && !practice)) return null;
-    const words = WORDS[practice ? 'practice' : 'task'];
-    const done: MenuChoice = { id: 'done', label: words.done, icon: 'done', tone: 'ok' };
-    const open: MenuChoice = { id: 'open', label: 'Open', icon: 'notes' };
-    const remove: MenuChoice[] = !removable(b) ? [] : [{ id: 'remove', label: 'Remove from calendar', icon: 'close' }];
-    const del: MenuChoice[] = practice ? [] : [{ id: 'delete', label: 'Delete task…', icon: 'bin', tone: 'danger' }];
-    const after = (rest: MenuChoice[]): MenuEntry[] => (rest.length ? ['separator', ...rest] : []);
-    switch (stageOf(b, clock.now())) {
-      case 'later':
-        return [done, { id: 'start', label: 'Start now', icon: 'clock' }, ...moveTo(b), open, ...after([...remove, ...del])];
-      case 'now': {
-        const timer: MenuChoice = !b.started_at ? { id: 'start', label: 'Start', icon: 'clock' } : isPaused(b) ? { id: 'resume', label: 'Resume', icon: 'clock' } : { id: 'pause', label: 'Pause', icon: 'clock' };
-        return [done, timer, ...moveTo(b), open, ...after([...remove, ...del])];
-      }
-      case 'gone':
-        return [done, { id: 'partly', label: `${words.partly}…`, icon: 'partly' }, { id: 'not', label: words.not, icon: 'not-done' }, ...after([open, ...del])];
-      case 'answered':
-        return [open, ...after(del)];
-    }
-  };
-  const act = (i: Item, id: string) => {
-    const b = i.block!;
-    if (id.startsWith('move:')) return void actions.moveTo(b, id, ctx, () => chooseOnWeek(b));
-    switch (id) {
-      case 'done':
-        return void actions.done(b, nextBlock(data.blocks.filter((x) => x.id !== b.id), clock));
-      case 'start':
-        return void actions.startNow(b);
-      case 'pause':
-        return void actions.pause(b);
-      case 'resume':
-        return void actions.resume(b);
-      // Partly asks how much is left, or for a practice how much was done, as the end of a block does.
-      case 'partly':
-        return requestPrompt(b.id);
-      case 'not':
-        return void actions.answer(b, 'not');
-      case 'open':
-        return openItem(i);
-      case 'remove':
-        return void actions.skip(b);
-      case 'delete':
-        return setDeleting({ id: b.task_id!, title: records.tasks.get(b.task_id!)?.title ?? i.title });
-    }
-  };
+  // What can be done to a block where it is in its day, the one menu Week's grid opens too.
+  const blockMenu = useBlockMenu({ blocks: data.blocks, ctx, open: (b) => setPop(popFor(b)), chooseOnWeek, taskTitle: (id) => records.tasks.get(id)?.title, actions });
+  const menuOf = (i: Item): MenuEntry[] | null => (i.block ? blockMenu.entriesOf(i.block, i.kind) : null);
+  const act = (i: Item, id: string) => blockMenu.act(i.block!, id);
   const below = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
     return { x: r.left, y: r.bottom + MENU_GAP };
@@ -1081,7 +1027,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           }}
         />
       )}
-      {deleting && <DeleteTask task={deleting} onClose={() => setDeleting(null)} />}
+      {blockMenu.shown}
     </div>
   );
 }

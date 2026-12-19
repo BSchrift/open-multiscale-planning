@@ -152,7 +152,7 @@ test("from a block on Today: the block's section takes the actions' place, and M
   await openBlock(page, block, phone);
   const popup = popupOf(page, 'Draft the summary');
   const section = popup.getByRole('region', { name: 'Time block' });
-  await expect(section.getByRole('button')).toHaveText(['Start now', 'Mark done', 'Move…', 'Remove from calendar']);
+  await expect(section.getByRole('button')).toHaveText(['Start now', 'Mark done', 'Move to…', 'Remove from calendar']);
   await expect(popup.getByRole('region', { name: 'Actions' })).toHaveCount(0);
   // The same fields below it as from a list, a project's task with no day yet and no repeat.
   await expect(popup.getByRole('button', { name: 'Add day' })).toBeVisible();

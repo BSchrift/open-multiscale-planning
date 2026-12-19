@@ -30,20 +30,25 @@ export interface OverlapGroup<T> {
   items: Columned<T>[];
 }
 
-export function overlapGroups<T extends { start: number; end: number }>(list: readonly T[]): OverlapGroup<T>[] {
+/**
+ * `drawnEnd`, where a block's box ends when it's drawn taller than its time (a floor height): blocks whose boxes meet
+ * share columns, while `with` still lists only those whose times overlap.
+ */
+export function overlapGroups<T extends { start: number; end: number }>(list: readonly T[], drawnEnd: (item: T) => number = (item) => item.end): OverlapGroup<T>[] {
   const groups: OverlapGroup<T>[] = [];
   let ends: number[] = [];
   for (const item of [...list].sort((a, b) => a.start - b.start || b.end - a.end)) {
+    const end = drawnEnd(item);
     let group = groups[groups.length - 1];
     if (!group || item.start >= group.end) {
-      group = { start: item.start, end: item.end, cols: 0, items: [] };
+      group = { start: item.start, end, cols: 0, items: [] };
       groups.push(group);
       ends = [];
     }
-    let col = ends.findIndex((end) => end <= item.start);
+    let col = ends.findIndex((e) => e <= item.start);
     if (col < 0) col = ends.length;
-    ends[col] = item.end;
-    group.end = Math.max(group.end, item.end);
+    ends[col] = end;
+    group.end = Math.max(group.end, end);
     group.cols = Math.max(group.cols, col + 1);
     group.items.push({ item, col, with: [] });
   }

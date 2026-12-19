@@ -69,12 +69,12 @@
   min-width: 260px;
 }
 
-[data-layout='desktop'] .planflow .undated {
-  padding: var(--space-1) 0;
+[data-layout] .planflow .tlkey {
+  margin-top: var(--space-2);
 }
 
-[data-layout='desktop'] .planflow .plankey {
-  margin-top: var(--space-2);
+[data-layout='desktop'] .planflow .undated {
+  padding: var(--space-1) 0;
 }
 
 /* Phone: the flow fills its pane, with the steps on top, the step scrolling, and docks above the bottom bar. */
@@ -126,18 +126,6 @@
 [data-layout='phone'] .planflow .prow .qbtn {
   min-height: var(--tap);
   width: 100%;
-}
-
-[data-layout='phone'] .planflow .plankey {
-  margin-top: var(--space-2);
-}
-
-[data-layout='phone'] .planflow .plankey i {
-  width: 1px;
-  height: 14px;
-  vertical-align: -2px;
-  border-radius: 0;
-  background: var(--ink-3);
 }
 
 [data-layout='phone'] .planflow .undated {
@@ -694,26 +682,10 @@
   margin-top: calc(-1 * var(--space-1) - 1px);
 }
 
-[data-layout] .stlegend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
+/* The key sits directly under the rows. */
+[data-layout] .stproj .tlkey {
   padding: var(--space-2) 0;
   border-top: var(--border-hairline) solid var(--hairline);
-  color: var(--ink-2);
-}
-
-[data-layout] .stlegend span {
-  display: inline-flex;
-  align-items: center;
-}
-
-[data-layout] .sttodaykey {
-  display: inline-block;
-  width: 2px;
-  height: var(--space-3);
-  margin-right: var(--space-2);
-  background: var(--ink);
 }
 
 [data-layout] .stmore,

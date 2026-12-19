@@ -116,8 +116,12 @@ describe('Plan page', () => {
       expect(rows[0]).toHaveTextContent('3 tasks');
       // The timeline says nothing to a screen reader: each row's name has its words.
       expect(projects.querySelector('.sttrack')).toHaveAttribute('aria-hidden', 'true');
-      expect(projects.querySelector('.stlegend')).toHaveAttribute('aria-hidden', 'true');
+      expect(projects.querySelector('.tlkey')).toHaveAttribute('aria-hidden', 'true');
       expect(projects.querySelector('.sttoday')).not.toBeNull();
+      // One key for every timeline, directly under the rows, naming only the marks drawn, Overdue never Late.
+      const key = projects.querySelector('.tlkey')!;
+      expect([...key.children].map((s) => s.textContent)).toEqual(['Overdue', 'Project end', 'Today']);
+      expect(key.compareDocumentPosition(within(projects).getByRole('button', { name: '1 more project in Goals' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       await userEvent.click(within(projects).getByRole('button', { name: '1 more project in Goals' }));
       expect(t.nav().route.area).toBe('goals');
     });

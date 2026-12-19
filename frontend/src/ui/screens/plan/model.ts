@@ -29,6 +29,7 @@ import { onceOverlaps, onceWhen } from '../../../core/schedule';
 import { isOpenTask } from '../../../core/tasks';
 import type { LocalDate, Milestone, Minutes, Task } from '../../../core/types';
 import type { ProjectStatus } from '../../../core/status';
+import { diamondFor, doneDiamond } from '../../components/editors/MilestoneEditor';
 import type { DiamondState } from '../../components/MilestoneDiamond';
 import { weekModel } from '../week/data';
 import type { PlanData, PlanWeek } from './data';
@@ -327,8 +328,8 @@ export function stretchRows(data: PlanData, stretch: Stretch, ctx: PlanContext):
           : { text: upcoming ? `${upcoming.title}, ${dayDate(effectiveDue(plan, upcoming, ctx))}` : `Project end, ${dayDate(project.end)}`, late: false };
       const marks: StretchRow['marks'] = live
         .filter((m) => inside(effectiveDue(plan, m, ctx)))
-        .map((m) => ({ key: m.id, date: effectiveDue(plan, m, ctx), state: msReached(plan, m) ? { met: true } : { on: true, late: msLate(m, ctx) } }));
-      if (inside(project.end)) marks.push({ key: 'end', date: project.end, state: { on: true, done: true } });
+        .map((m) => ({ key: m.id, date: effectiveDue(plan, m, ctx), state: diamondFor(plan, m, ctx) }));
+      if (inside(project.end)) marks.push({ key: 'end', date: project.end, state: doneDiamond(plan, ctx) });
       const span = [
         project.start > stretch.start ? `starts ${formatDate(project.start)}` : '',
         project.end > stretch.end ? `runs past ${formatDate(stretch.end)}` : `${project.end < on ? 'ended' : 'ends'} ${dayDate(project.end)}`,

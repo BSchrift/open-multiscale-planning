@@ -17,7 +17,7 @@ import { useOpenPractice } from '../../components/blocks/BlockName';
 import { practiceRule } from '../../components/editors/PracticeSchedule';
 import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
-import { diamondClass, MilestoneDiamond, TimelineDiamond } from '../../components/MilestoneDiamond';
+import { diamondClass, MilestoneDiamond, TimelineDiamond, TimelineKey } from '../../components/MilestoneDiamond';
 import { Pill } from '../../components/Pill';
 import { useOpenTask } from '../../components/task/TaskName';
 import { axisMonths, axisPercent } from '../../components/TimelineBar';
@@ -131,31 +131,6 @@ function Axis(props: { st: Stretch; week: LocalDate }) {
   );
 }
 
-const Legend = () => (
-  <div className="stlegend small" aria-hidden="true">
-    <span>
-      <MilestoneDiamond state={{ on: true }} />
-      Milestone
-    </span>
-    <span>
-      <MilestoneDiamond state={{ met: true }} />
-      Done
-    </span>
-    <span>
-      <MilestoneDiamond state={{ on: true, late: true }} />
-      Late
-    </span>
-    <span>
-      <MilestoneDiamond state={{ on: true, done: true }} />
-      Project end
-    </span>
-    <span>
-      <i className="sttodaykey" />
-      Today
-    </span>
-  </div>
-);
-
 /** An aim's week on desktop: done solid, planned striped, the aim as a tick. Its words are beside it and in the row's name. */
 function AimBar(props: { aim: WeekAim }) {
   const { aim, done, ahead } = props.aim;
@@ -236,19 +211,19 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
             </button>
             {isOpen && (
               <div className="stdetail">
-                <ProjectBody plan={row.plan} ctx={ctx} goals={data.objectives} colourOf={(tag) => colourOf(tag, data.settings)} />
+                <ProjectBody plan={row.plan} ctx={ctx} goals={data.objectives} colourOf={(tag) => colourOf(tag, data.settings)} inPlace />
               </div>
             )}
           </div>
         );
       })}
+      {rows.length > 0 && <TimelineKey marks={rows.flatMap((r) => r.marks.map((m) => m.state))} today={on >= st.start && on <= st.end} />}
       {others > 0 && (
         <button type="button" className="stmore" onClick={() => nav.go('goals')}>
           <span className="grow">{`${plural(others, 'more project')} in Goals`}</span>
           <Icon name="chevron-right" size={16} />
         </button>
       )}
-      {rows.length > 0 && <Legend />}
     </section>
   );
 }

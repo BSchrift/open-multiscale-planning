@@ -213,6 +213,11 @@ describe('block prompts', () => {
     await showsPane('Goals');
     await waitFor(() => expect(screen.queryByRole('region', { name: 'To answer 1' })).toBeNull());
     expect(await screen.findByRole('dialog', { name: 'Block ended' })).toHaveClass('prompt stack', { exact: true });
+    // Back on Today it's in Today's strip, the one page shown.
+    await userEvent.click(tab('Today'));
+    await showsPane('Today');
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Today' })).toContainElement(screen.getByRole('region', { name: 'To answer 1' })));
+    expect(screen.getAllByRole('dialog', { name: 'Block ended' })).toHaveLength(1);
   });
 
   // Screens out of sight don't read changes, but Today's prompts show on every tab, so what they ask from is read.

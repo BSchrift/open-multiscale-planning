@@ -283,16 +283,23 @@
   padding: 0 var(--space-3) var(--space-1);
   box-shadow: var(--shadow-1);
 }
+/* "3 more" sits at the end of the heading's line. A count too long for the line beside it is cut short, since the
+   heading's name says it whole. */
 .dlhead {
-  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 .dlh {
+  flex: 1;
+  min-width: 0;
   margin: 0;
 }
 .dlfold {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  max-width: 100%;
   min-height: var(--tap);
   padding: 0;
   border: 0;
@@ -308,21 +315,21 @@
   font-weight: var(--fw-strong);
 }
 .dlfold .dlcount {
+  min-width: 0;
+  overflow: hidden;
   color: var(--ink-3);
   font-size: var(--fs-meta);
   line-height: var(--lh-meta);
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 /* FoldHeader's look: the label, its count as Meta, the chevron straight after. */
 .dlfold .ico {
+  flex: none;
   color: var(--ink-3);
 }
-/* "3 more" sits at the end of the heading's line. */
 .dlhead .dlmore {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  transform: translateY(-50%);
+  flex: none;
 }
 .dlband .dldone {
   align-self: flex-start;
@@ -356,9 +363,8 @@
 .dlbig .dlfold {
   flex-wrap: wrap;
 }
-.dlbig .dlhead .dlmore {
-  position: static;
-  transform: none;
+.dlbig .dlhead {
+  display: block;
 }
 
 /* Desktop: the day's list as a column beside the Now card and the timeline, from the Now card's top, held in view as the

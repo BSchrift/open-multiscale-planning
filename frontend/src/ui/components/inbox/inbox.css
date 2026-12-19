@@ -121,12 +121,6 @@
   accent-color: var(--accent);
 }
 
-/* The tag filter's slot takes what the row leaves, so a chosen tag shows in full and wraps as a whole. */
-[data-layout] .inboxbar > .tagslot {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
 [data-layout='phone'] .inboxlist > .inboxtick {
   padding-right: var(--space-4);
 }

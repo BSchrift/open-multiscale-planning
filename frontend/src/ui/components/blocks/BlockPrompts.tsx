@@ -74,7 +74,7 @@ function DesktopPrompt(props: { label: string; said?: string; asked?: boolean; f
     return () => {
       const active = document.activeElement;
       if (active && active !== document.body && !card?.contains(active)) return;
-      const title = document.querySelector<HTMLElement>('.pane:not([hidden]) h1');
+      const title = document.querySelector<HTMLElement>('.pane:not([aria-hidden="true"]) h1');
       if (!title) return;
       title.tabIndex = -1;
       title.focus();

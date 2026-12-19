@@ -94,7 +94,7 @@ test('pinching out draws the day taller around the time under the fingers, up to
   await expect.poll(async () => (await middle(again)).height).toBeCloseTo(3 * 72 - 1, 0);
   // A block moved by hand is placed on the same hours: 17 of them, three times 72pt each.
   await openPopup(page, again, true);
-  await page.getByRole('dialog', { name: 'Paint the fence' }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Paint the fence' }).getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   await expect.poll(async () => (await page.locator('.day.dragday').boundingBox())!.height).toBeCloseTo(17 * 216, 0);
 });

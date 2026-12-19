@@ -10,6 +10,7 @@
 // Everything here is in local dates and minutes after midnight, as core/slots.ts works.
 
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { diffDays, formatMinutes, formatTimeOfDay, formatWeekdayLong, instantMs, weekDates } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
@@ -92,6 +93,9 @@ export function placedBlocks(placed: readonly Span[], rows: readonly BlockRow[],
 /** '4 done' under a day's heading, which opens Done on that day. */
 export const finishedCount = (n: number) => (n ? `${n} done` : 'Nothing done');
 
+/** No block is drawn shorter, so its name has a line to sit on (al-12). */
+export const BLOCK_MIN_PX = 24;
+
 /** '5pm to 6:30pm' */
 export const slotRange = (s: { start: number; end: number }) => `${formatTimeOfDay(s.start)} to ${formatTimeOfDay(s.end)}`;
 
@@ -155,6 +159,8 @@ export interface WeekGridProps {
   onMore?(date: LocalDate): void;
   /** A click on a block, or Enter on it. */
   onOpen?(id: string): void;
+  /** Opens a block's quick menu at a point, and says whether it has one. */
+  onMenu?(id: string, at: { x: number; y: number }, from: HTMLElement): boolean;
   /** The block whose details are open, when not editing. */
   openId?: string | null;
   /** Now, in the week's zone: a line marks it across today's column, when today is in the week. */
@@ -182,7 +188,7 @@ const LANE_MAX = 3;
 
 const same = (a: Slot, b: Slot) => a.date === b.date && a.start === b.start && a.end === b.end;
 /** An hour's height: taller while editing, and at the zoom chosen. */
-export const hourPx = (editing: boolean, zoom = 1) => hourHeight(editing ? 40 : 26, zoom);
+export const hourPx = (editing: boolean, zoom = 1) => hourHeight(editing ? 40 : 32, zoom);
 
 export function WeekGrid(props: WeekGridProps) {
   const { ctx, blocks, info = [], ghosts = [], lane = [], editing = false, lockPast = false } = props;
@@ -205,13 +211,34 @@ export function WeekGrid(props: WeekGridProps) {
     const b = want && blocks.find((x) => x.id === want.id);
     if (!want || !b || !same(b, want.slot)) return;
     refocus.current = null;
+    const el = [...(grid.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((e) => e.dataset.id === want.id);
+    // Moved by keys, it stays in sight, clear of a placing bar over the pane's top (its scroll padding).
+    el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     if (document.activeElement && document.activeElement !== document.body) return;
-    [...(grid.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((e) => e.dataset.id === want.id)?.focus();
+    el?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [positions]);
 
+  // Its quick menu, as Today's: a right-click, Shift-F10 or the menu key.
+  const menuKey = (event: KeyboardEvent, b: GridBlock) => {
+    if (!props.onMenu || (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10'))) return false;
+    const el = event.currentTarget as HTMLElement;
+    const r = el.getBoundingClientRect();
+    if (props.onMenu(b.id, { x: r.left + 24, y: r.bottom }, el)) event.preventDefault();
+    return true;
+  };
+  const menuOn = (b: GridBlock) =>
+    props.onMenu && !b.draft
+      ? {
+          onContextMenu: (e: MouseEvent<HTMLElement>) => {
+            if (props.onMenu?.(b.id, { x: e.clientX, y: e.clientY }, e.currentTarget)) e.preventDefault();
+          },
+        }
+      : {};
+
   const holdNew = props.hold;
   const held = holdNew?.draft?.slot;
+  const tip = useGridTip();
 
   const days = weekDates(ctx.week);
   // Blocks at the same time sit side by side, laid out where they're saved, so one being dragged keeps its column.
@@ -219,7 +246,11 @@ export function WeekGrid(props: WeekGridProps) {
   // floats over them instead.
   const laneOf = new Map(
     days.flatMap((date) =>
-      overlapGroups(blocks.filter((b) => b.date === date && !b.draft))
+      // By where they're drawn: a short block drawn BLOCK_MIN_PX tall that then meets the next goes beside it.
+      overlapGroups(
+        blocks.filter((b) => b.date === date && !b.draft),
+        (b) => Math.max(b.end, b.start + (BLOCK_MIN_PX * 60) / hr),
+      )
         .filter((group) => group.cols > 1)
         .flatMap((group) => {
           const left = group.items.some((c) => c.item.clash) ? '50%' : '2px';
@@ -276,6 +307,7 @@ export function WeekGrid(props: WeekGridProps) {
   const onKey = (event: KeyboardEvent, b: GridBlock) => {
     // Keys on the × inside belong to it: Enter removes, and arrows don't move the block.
     if (event.target !== event.currentTarget) return;
+    if (menuKey(event, b)) return;
     if (event.key === 'Enter') {
       event.preventDefault();
       props.onOpen?.(b.id);
@@ -286,7 +318,7 @@ export function WeekGrid(props: WeekGridProps) {
     event.preventDefault();
     const next = dragResult(b, event.shiftKey && step[1] ? 'resize' : 'move', step[0], step[1], []);
     if (same(next, b) || isPast(next.date, next.start)) return;
-    if (next.date !== b.date) refocus.current = { id: b.id, slot: next };
+    refocus.current = { id: b.id, slot: next };
     props.onChange?.(b.id, next);
   };
 
@@ -306,10 +338,14 @@ export function WeekGrid(props: WeekGridProps) {
   const gridH = (TO - FROM) * (hr / 60);
   const hours: number[] = [];
   for (let h = FROM / 60; h < TO / 60; h += hourLabelStep(hr)) hours.push(h);
+  const railedAt = (date: LocalDate, s: { start: number; end: number }) => !!props.ranges?.some((r) => r.date === date && r.from < s.end && s.start < r.to);
 
   return (
-    <div className="gridbox">
-      <div ref={grid} className="grid" role="group" aria-label="Week calendar">
+    // Seven days that don't fit scroll sideways inside it, the hour gutter kept in view (al-18): a named region that
+    // takes focus, so the keys scroll it too.
+    <div className="gridbox" role="region" aria-label="Week calendar" tabIndex={0}>
+      {tip.shown}
+      <div ref={grid} className="grid">
         <div className="hours" aria-hidden="true" style={{ height: gridH, marginTop: `calc(48px + ${laneH}px)` }}>
           {hours.map((h) => (
             <span key={h} style={{ top: (h * 60 - FROM) * (hr / 60) }}>
@@ -331,13 +367,9 @@ export function WeekGrid(props: WeekGridProps) {
           }
           return (
             <div key={date}>
-              {count !== undefined ? (
-                <button
-                  type="button"
-                  className={`colhead dnhead${free < base * TIGHT_SHARE ? ' tight' : ''}`}
-                  aria-label={`Done on ${dayName(date)}: ${finishedCount(count).toLowerCase()}`}
-                  onClick={() => props.done!.open(date)}
-                >
+              {/* The one Done line (da-08), named by what it shows; nothing at 0. */}
+              {count ? (
+                <button type="button" className={`colhead dnhead${free < base * TIGHT_SHARE ? ' tight' : ''}`} onClick={() => props.done!.open(date)}>
                   <span className="strong">{dayName(date)}</span>{' '}
                   <span className="free dnlink">
                     {finishedCount(count)} <Icon name="chevron-right" size={16} />
@@ -418,17 +450,28 @@ export function WeekGrid(props: WeekGridProps) {
                 {/* Over closed time but before what's drawn on the day, so it passes behind events and blocks. */}
                 {props.now?.date === date && props.now.minutes >= FROM && props.now.minutes <= TO && <NowLine top={y(props.now.minutes)} minutes={props.now.minutes} />}
                 {/* Planning is busy too, but its own block is drawn instead, so the gaps between columns stay clear. */}
+                {/* Beside a time range's rail, as blocks keep, so a range's row never covers one. */}
                 {ctx.busy
                   .filter((e) => e.date === date && !blocks.some((b) => b.id === e.id))
                   .map((e, i) => (
-                    <div key={`b${i}`} className={`ev ${blockClass('event', 'planned')}`} style={{ top: y(e.start), height: y(e.end) - y(e.start) }}>
+                    <div
+                      key={`b${i}`}
+                      className={`ev ${blockClass('event', 'planned')}${railedAt(date, e) ? ' railclear' : ''}`}
+                      style={{ top: y(e.start), height: Math.max(BLOCK_MIN_PX, y(e.end) - y(e.start)) }}
+                      {...tip.on(e.title || 'Busy')}
+                    >
                       {e.title || 'Busy'}
                     </div>
                   ))}
                 {info
                   .filter((e) => e.date === date)
                   .map((e, i) => (
-                    <div key={`i${i}`} className={`ev ${blockClass('info', 'planned')}`} style={{ top: y(e.start), height: y(e.end) - y(e.start) }} title={e.title ?? ''}>
+                    <div
+                      key={`i${i}`}
+                      className={`ev ${blockClass('info', 'planned')}${railedAt(date, e) ? ' railclear' : ''}`}
+                      style={{ top: y(e.start), height: Math.max(BLOCK_MIN_PX, y(e.end) - y(e.start)) }}
+                      {...tip.on(e.title ?? '')}
+                    >
                       {e.title}
                     </div>
                   ))}
@@ -440,10 +483,12 @@ export function WeekGrid(props: WeekGridProps) {
                 {blocks.map((b) => {
                   const at = drag?.id === b.id ? { ...b, ...drag.slot } : b;
                   if (at.date !== date) return null;
-                  const railed = !!props.ranges?.some((r) => r.date === date && r.from < at.end && at.start < r.to);
+                  const railed = railedAt(date, at);
                   const h = y(at.end) - y(at.start);
                   const lane = laneOf.get(b.id);
-                  const style = { top: y(at.start), height: Math.max(13, h), ...lane?.style };
+                  const style = { top: y(at.start), height: Math.max(BLOCK_MIN_PX, h), ...lane?.style };
+                  // Its full name, with what's off about it, for when the box cuts it.
+                  const tipText = b.note ? `${b.title}. ${b.note}` : b.title;
                   const when = `${dayName(at.date)}, ${formatTimeOfDay(at.start)} to ${formatTimeOfDay(at.end)}`;
                   // The block being placed floats beside what it overlaps, so nothing under it moves or hides.
                   const beside = b.draft && [...blocks.filter((o) => !o.draft), ...ctx.busy].some((o) => o.date === at.date && o.start < at.end && at.start < o.end);
@@ -474,8 +519,9 @@ export function WeekGrid(props: WeekGridProps) {
                         tabIndex={0}
                         role="group"
                         aria-label={said + help}
-                        title={b.note}
                         style={style}
+                        {...tip.on(tipText)}
+                        {...menuOn(b)}
                         onPointerDown={(e) => startDrag(e, at, 'move')}
                         onKeyDown={(e) => onKey(e, b)}
                       >
@@ -514,7 +560,9 @@ export function WeekGrid(props: WeekGridProps) {
                         style={style}
                         aria-label={said}
                         {...(b.popup ? { 'aria-haspopup': 'dialog' as const } : { 'aria-expanded': props.openId === b.id })}
-                        title={b.note}
+                        {...tip.on(tipText)}
+                        {...menuOn(b)}
+                        onKeyDown={(e) => menuKey(e, b)}
                         onClick={() => props.onOpen?.(b.id)}
                       >
                         <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
@@ -524,7 +572,7 @@ export function WeekGrid(props: WeekGridProps) {
                     );
                   }
                   return (
-                    <div key={b.id} className={cls} style={style} title={said}>
+                    <div key={b.id} className={cls} style={style} aria-label={said} {...tip.on(tipText)}>
                       <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
                       <OutcomeTag result={b.result} />
                       <span className="blktitle">{b.title}</span>
@@ -535,7 +583,7 @@ export function WeekGrid(props: WeekGridProps) {
                   <div
                     ref={holdNew!.draftRef}
                     className={`ev holddraft ${blockClass('project', 'placing', { short: y(held.end) - y(held.start) < 30 })}${sharedWith(held, blocks, ctx).length ? ' beside' : ''}${holdNew!.draft!.fresh ? ' pop' : ''}`}
-                    style={{ top: y(held.start), height: Math.max(13, y(held.end) - y(held.start)) }}
+                    style={{ top: y(held.start), height: Math.max(BLOCK_MIN_PX, y(held.end) - y(held.start)) }}
                     title={slotRange(held)}
                     aria-hidden="true"
                   >
@@ -585,3 +633,80 @@ function closedZones(date: LocalDate, ctx: SlotContext, y: (m: number) => number
   }
   return zones;
 }
+
+/**
+ * The foundation's tooltip (components/ds/Tooltip.tsx, docs/design.md) for a box on the grid whose name it cuts: the
+ * same recipe and rules (hover and keyboard focus, kept while the pointer is over it, Esc hides it and leaves focus),
+ * but drawn fixed over the page, since a day column clips what's inside it. The name is in the box's own accessible
+ * name already, so the tip only repeats it and isn't tied to it.
+ */
+function useGridTip() {
+  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  const leave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    if (!tip) return;
+    // It stays where it was drawn, so it goes once the page under it scrolls.
+    const gone = () => setTip(null);
+    // Esc hides it wherever focus is, as a pointer's tip has none (WCAG 1.4.13), and is its alone while it shows.
+    const esc = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      setTip(null);
+    };
+    window.addEventListener('scroll', gone, true);
+    window.addEventListener('keydown', esc, true);
+    return () => {
+      window.removeEventListener('scroll', gone, true);
+      window.removeEventListener('keydown', esc, true);
+    };
+  }, [tip]);
+  useEffect(() => () => clearTimeout(leave.current), []);
+  const show = (el: HTMLElement, text: string) => {
+    clearTimeout(leave.current);
+    const name = el.querySelector<HTMLElement>('.blktitle') ?? el;
+    if (!cut(name) && text === name.textContent) return;
+    const r = el.getBoundingClientRect();
+    setTip({ text, x: r.left + r.width / 2, y: r.top });
+  };
+  const hide = () => {
+    // A moment, so the pointer can cross onto the tip itself (WCAG 1.4.13).
+    clearTimeout(leave.current);
+    leave.current = setTimeout(() => setTip(null), 120);
+  };
+  return {
+    on: (text: string) => ({
+      onPointerEnter: (e: ReactPointerEvent<HTMLElement>) => show(e.currentTarget, text),
+      onPointerLeave: hide,
+      onFocus: (e: { currentTarget: HTMLElement; target: EventTarget }) => {
+        if (e.target === e.currentTarget && focusVisible(e.currentTarget)) show(e.currentTarget, text);
+      },
+      onBlur: () => setTip(null),
+    }),
+    shown:
+      tip &&
+      createPortal(
+        <span
+          role="tooltip"
+          className="tooltip gridtip"
+          style={{ left: tip.x, top: tip.y }}
+          onPointerEnter={() => clearTimeout(leave.current)}
+          onPointerLeave={hide}
+        >
+          {tip.text}
+        </span>,
+        document.body,
+      ),
+  };
+}
+
+/** Whether a name runs past its box, across or down. Unmeasured, as in tests, nothing is cut. */
+const cut = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+
+function focusVisible(el: Element): boolean {
+  try {
+    return el.matches(':focus-visible');
+  } catch {
+    return true;
+  }
+}
+

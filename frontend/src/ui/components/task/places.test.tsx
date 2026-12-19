@@ -124,7 +124,7 @@ describe('the task popup opens from', () => {
       const block = await screen.findByRole('button', { name: /^Draft the summary/ });
       expect(block).toHaveAttribute('aria-haspopup', 'dialog');
       await userEvent.click(block);
-      expect(within(blockSection(await popup('Draft the summary'))).getByRole('button', { name: 'Move…' })).toBeVisible();
+      expect(within(blockSection(await popup('Draft the summary'))).getByRole('button', { name: 'Move to…' })).toBeVisible();
       await closeBackTo(block);
     });
   }

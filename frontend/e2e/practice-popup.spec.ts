@@ -78,7 +78,7 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   const later = timeline.getByRole(phone ? 'slider' : 'button', { name: /^Piano practice, 4pm to 4:30pm/ });
   await openBlock(page, later, phone);
   await expectFrame(popup, 'Time block', phone);
-  await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start now', 'Mark done', 'Move…', 'Remove from calendar', 'Change its set times']);
+  await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start now', 'Mark done', 'Move to…', 'Remove from calendar', 'Change its set times']);
   await expect(popup.getByRole('heading', { name: 'Piano practice' })).toBeFocused();
   await shoot(page, popup, shot('today-calendar'));
   await popup.getByLabel('Goal').selectOption({ label: 'Keep fit' });
@@ -109,7 +109,7 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   // A planning block has the same frame, with its own Start planning and no fields.
   await openBlock(page, timeline.getByRole(phone ? 'slider' : 'button', { name: /^Plan the week of Nov 9, 7pm to 7:30pm/ }), phone);
   const planning = page.getByRole('dialog', { name: 'Plan the week of Nov 9' });
-  await expect(planning.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start planning', 'Move…', 'Remove from calendar']);
+  await expect(planning.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start planning', 'Move to…', 'Remove from calendar']);
   await expect(planning.locator('.taskpopbar').getByRole('button')).toHaveText(['Close']);
   if (phone) await expectTapTarget(planning.locator('.taskpopbar').getByRole('button', { name: 'Close' }));
   await shoot(page, planning, shot('planning'));

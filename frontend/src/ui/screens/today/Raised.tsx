@@ -207,7 +207,7 @@ export function CardBody(props: CardProps) {
       <div className="rcacts">
         {props.onMove && (
           <Button type="button" className="grow" aria-haspopup="menu" onClick={(e) => props.onMove!(e.currentTarget)}>
-            Move
+            Move to…
           </Button>
         )}
         {details}

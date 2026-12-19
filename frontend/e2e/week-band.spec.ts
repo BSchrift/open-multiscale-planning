@@ -38,7 +38,7 @@ async function openWeek(page: Page) {
   await page.clock.install({ time: new Date(at(9, '13:00')) });
   await openSeeded(page, SEEDS);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();
-  await expect(page.getByRole('group', { name: 'Week calendar' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Week calendar' })).toBeVisible();
 }
 
 test.describe('desktop', () => {
@@ -62,7 +62,6 @@ test.describe('desktop', () => {
       const lane = page.getByRole('region', { name: 'To schedule' });
       await expect(lane.getByText('Read the chapter 2 notes')).toBeVisible();
       await expect(lane.getByText('Email Sam the figures')).toHaveCount(0);
-      await expect(page.locator('.wklegend').getByText('Inbox')).toBeVisible();
       await page.locator('.wkgrid').evaluate((el) => el.scrollIntoView({ block: 'start' }));
       await page.screenshot({ path: shots(`week-desktop-${theme}`) });
     });
@@ -97,12 +96,12 @@ test.describe('desktop', () => {
     await expect.poll(async () => (await readRecord(page, 'task', 't-notes'))?.schedule).toEqual({ type: 'once', from: '2026-12-11', to: null });
     await expect(page.getByRole('region', { name: 'To schedule' }).getByText('Read the chapter 2 notes')).toHaveCount(0);
 
-    // Thursday's chip onto Thursday's hours, 26px an hour from 6am: 8am.
+    // Thursday's chip onto Thursday's hours, 32px an hour from 6am: 8am.
     const chip = band(page, '2026-12-10').locator('.dlchip', { hasText: 'Order a present' });
     const box = (await chip.boundingBox())!;
     const thu = (await page.locator('[data-drop-date="2026-12-10"]').boundingBox())!;
     await grabMouse(page, { x: box.x + 60, y: box.y + 10 });
-    await page.mouse.move(thu.x + thu.width / 2, thu.y + 26 * 2 + 1, { steps: 8 });
+    await page.mouse.move(thu.x + thu.width / 2, thu.y + 32 * 2 + 1, { steps: 8 });
     await page.mouse.up();
     await expect(page.getByText(/^Placed Order a present, Thu Dec 10, 8am/)).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Order a present done' })).toHaveCount(0);

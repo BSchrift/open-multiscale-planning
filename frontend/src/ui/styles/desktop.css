@@ -132,7 +132,9 @@
 :where([data-layout='desktop']) .tlbtn:hover{background:var(--wash)}
 :where([data-layout='desktop']) .tlbusy{display:grid;grid-template-columns:128px minmax(0,1fr);align-items:center;gap:var(--space-2);min-height:40px;padding:var(--space-2) var(--space-1);color:var(--ink-3)}
 :where([data-layout='desktop']) .tlcur{background:var(--accent-tint)}
-:where([data-layout='desktop']) .prompt{position:fixed;right:24px;bottom:24px;width:380px;max-width:calc(100vw - 32px);border:1px solid var(--line);border-radius:var(--radius-card);background:var(--card);padding:var(--space-4);box-shadow:var(--shadow-2);z-index:var(--z-nav)}
+:where([data-layout='desktop']) .prompt{position:fixed;right:24px;bottom:24px;width:380px;max-width:calc(100vw - 32px);border:1px solid var(--line);border-radius:var(--radius-card);background:var(--raised);padding:var(--space-4);box-shadow:var(--shadow-2);z-index:var(--z-nav)}
+:where([data-layout='desktop']) .prompt.promptpill{width:auto;max-width:min(380px,calc(100vw - 32px));min-height:var(--tap);padding:var(--space-2) var(--space-4);border-radius:var(--radius-pill);color:var(--ink);font:inherit;font-size:var(--fs-meta);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+:where([data-layout='desktop']) .prompt.promptpill:hover{background:var(--wash)}
 :where([data-layout='desktop']) .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;max-width:calc(100vw - 32px);padding:var(--space-3) var(--space-4);border-radius:var(--radius-control);background:var(--ink);color:var(--card);font-size:var(--fs-label);z-index:var(--z-toast)}
 :where([data-layout='desktop']) .overlay{position:fixed;inset:0;overflow-y:auto;background:var(--scrim);display:flex;justify-content:center;align-items:flex-start;padding:calc(var(--space-16) + var(--space-8)) var(--space-4);z-index:var(--z-overlay)}
 :where([data-layout='desktop']) .sheet{width:100%;max-width:560px;background:var(--raised);border:1px solid var(--line);border-radius:var(--radius-sheet);box-shadow:var(--shadow-3);padding:var(--space-4)}

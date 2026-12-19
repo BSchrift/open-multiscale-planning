@@ -9,8 +9,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { addDays, diffDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, localMinutes, today, weekday, weekStart } from '../../../core/dates';
-import { fitState, numbersWords } from '../../../core/weekNumbers';
-import { FitRing } from '../../components/week/FitRing';
+import { plannedFree } from '../../../core/weekNumbers';
+import { Meter } from '../../components/ds/Parts';
 import { FIRST_BLOCK_MIN } from '../../../core/plan';
 import { closestFit, defaultSlot, DRAWN_DAY, GRID, offers, slotNotes } from '../../../core/slots';
 import { SLIDER_STEP } from '../../components/EstimateSlider';
@@ -375,8 +375,10 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       </div>
     </div>
   );
+  // The placing bar on phone: the full-width tray at the foot on the floating recipe, the + hidden while it's up, and the
+  // toast docked above it (data-dock).
   const placingTray = placing && at && (
-    <div className="tray dragbar">
+    <div className="tray dragbar" role="group" aria-label={`${placing.mode === 'move' ? 'Moving' : 'Placing'} ${drawnOf(placing).title}`} data-dock>
       <div role="status">
         <div className="strong">{`${dayName(at.date)}, ${slotRange(at)}`}</div>
         <div className="small">{placingText}</div>
@@ -441,13 +443,15 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       day: selDay,
       offset,
       heading: words,
+      // In this order, with no icons: the week's plan, analytics and next week, then Reset… after a separator.
       menu: [
-        // A planned week changes in planning, on Schedule, which places nothing for planning itself.
-        ...(isThis && model.thisPlanned && !placing ? [{ id: 'week.change', label: "Change this week's plan", icon: 'pen' as const }] : []),
-        ...(!placing && resetShown(data, offset, now) ? [{ id: 'week.reset', label: `Reset ${offset === 0 ? 'this' : 'next'} week's plan`, icon: 'undo' as const }] : []),
-        ...(offset <= 0 ? [{ id: 'week.analytics', label: isThis ? "See this week's analytics" : "See that week's analytics", icon: 'week' as const }] : []),
+        // Only once planned, so it never stands in for Today's card to plan. A planned week changes on Schedule.
+        ...(isThis && model.thisPlanned && !placing ? [{ id: 'week.change', label: "Change this week's plan" }] : []),
+        ...(offset <= 0 ? [{ id: 'week.analytics', label: isThis ? "See this week's analytics" : "See that week's analytics" }] : []),
         // Today's card plans next week from Friday; before then, and until it's planned, it's here.
-        ...(isThis && !placing && !data.nextPlanning.plan?.finished_at ? [{ id: 'week.next', label: 'Plan next week', icon: 'calendar' as const }] : []),
+        ...(isThis && !placing && !data.nextPlanning.plan?.finished_at ? [{ id: 'week.next', label: 'Plan next week' }] : []),
+        'separator' as const,
+        ...(!placing && resetShown(data, offset, now) ? [{ id: 'week.reset', label: `Reset ${offset === 0 ? 'this' : 'next'} week's plan…` }] : []),
       ],
       choose: (id) => {
         if (id === 'week.change') nav.openFlow('planning', { week: data.week, step: 'schedule' });
@@ -476,8 +480,9 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       },
     };
     const dataOn = (date: LocalDate) => (weekStart(date) === data.week ? data : weekStart(date) === besideWeek && besideData?.week === besideWeek ? besideData : null);
-    // Under each day, its hours planned; before the week's planned, its hours free, as Week says.
+    // Under each day its free time, as Week's headings say; a day gone by has none, so it says what was planned.
     const plannedOn = (date: LocalDate) => {
+      if (date >= today(clock)) return undefined;
       const mins = stripModel.blocks.filter((b) => b.date === date && b.kind !== 'planning').reduce((sum, b) => sum + b.end - b.start, 0);
       return { text: mins ? formatMinutes(mins) : '', say: mins ? `${formatMinutes(mins)} planned` : '' };
     };
@@ -493,6 +498,8 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
     return (
       <div ref={root} className={`${host.className} week tdweek`} aria-busy={host.busy}>
         {host.head(w)}
+        {/* Asked in place, under the head its menu opened it from. */}
+        <ResetWeek data={data} offset={offset} asking={{ open: resetAsking, set: setResetAsking }} />
         {isThis && host.above}
         <StripFold
           label={`${stripTitle}, ${stripLabel}`}
@@ -517,7 +524,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
                 placed={stripCtx.placed}
                 draft={placing ? at : null}
                 hint={(date) => ({ noFit: noFit(date), waiting: 0 })}
-                {...(gated ? {} : { under: plannedOn })}
+                under={plannedOn}
                 {...(host.count ? { tasks: host.count } : {})}
                 onPick={pickDay}
               />
@@ -527,13 +534,26 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
             <div className="sffootrow">
               {/* A week gone by has no time ahead to count. */}
               {stripWeek >= stripModel.current && (
+                // Under each day its free time, as desktop's headings say; here the week's '{planned} planned · {free}
+                // free', its fit the kinds stacked on a --wash track.
                 <span className="sfsum">
-                  {!gated && <FitRing share={stripModel.numbers.share} state={fitState(stripModel.numbers, false)} />}
-                  <span className="strong">{gated ? 'Not planned yet' : numbersWords(stripModel.numbers).planned}</span>{' '}
-                  <span className={stripModel.numbers.free < 0 ? 'weekover' : 'quiet'}>
-                    {stripModel.numbers.free < 0 && <Icon name="warning" size={16} className="fwarn" />}
-                    {numbersWords(stripModel.numbers).rest}
-                  </span>
+                  {gated ? (
+                    <span className="strong">Not planned yet</span>
+                  ) : (
+                    <>
+                      <Meter
+                        label="Planned of the week's free time"
+                        now={stripModel.numbers.planned.total}
+                        max={stripModel.numbers.free < 0 ? stripModel.numbers.planned.total : Math.max(1, stripModel.numbers.available - stripModel.numbers.events)}
+                        parts={{ project: stripModel.numbers.planned.project, practice: stripModel.numbers.planned.practice, oneoff: stripModel.numbers.planned.one_off }}
+                        said={plannedFree(stripModel.numbers).replace(' · ', ', ')}
+                      />
+                      <span className={stripModel.numbers.free < 0 ? 'weekover' : undefined} aria-hidden="true">
+                        {stripModel.numbers.free < 0 && <Icon name="warning" size={16} className="fwarn" />}
+                        {plannedFree(stripModel.numbers)}
+                      </span>
+                    </>
+                  )}
                 </span>
               )}
               {!placing && host.foot(w)}
@@ -548,7 +568,6 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
           }}
         />
         {!showDrag && host.band(selDay)}
-        {offset < 0 && <p className="small quiet">Past weeks can be viewed but not changed.</p>}
         <PackedDay date={selDay} ctx={ctx} />
         {ask && <PracticeAsk ask={ask} model={model} onDone={() => setAsk(null)} />}
         {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
@@ -589,7 +608,6 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
         )}
         {placingTray}
         {sheets}
-        <ResetWeek data={data} offset={offset} asking={{ open: resetAsking, set: setResetAsking }} />
         {host.extra}
       </div>
     );

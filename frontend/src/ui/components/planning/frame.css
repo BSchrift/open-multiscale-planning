@@ -45,6 +45,9 @@
 /* At the accessibility text sizes the flow pane scrolls the whole flow (shell.css): the frame grows with the step, the
    top bar scrolls with it, and only the bottom bar stays, pinned to the foot. */
 :where([data-layout='phone']) .flowpane.big .planframe{flex:none;height:auto}
+/* At the largest sizes Save and exit and Add keep the first row, and the title takes the full width under them. */
+:where([data-layout='phone']) .flowpane.big .planframe .framerow{flex-wrap:wrap;justify-content:space-between}
+:where([data-layout='phone']) .flowpane.big .planframe .frametitle{order:1;flex-basis:100%}
 :where([data-layout='phone']) .flowpane.big .planframe .framepanel{flex:none}
 :where([data-layout='phone']) .flowpane.big .planframe .framebar{position:sticky;bottom:0;z-index:calc(var(--z-raised) + 6);flex-wrap:wrap}
 :where([data-layout='phone']) .flowpane.big .planframe .framebar > .btn{flex:1 1 100%}

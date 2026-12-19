@@ -35,7 +35,7 @@ const KEY: readonly [KeyMark, string][] = [
   ['end', 'Project end'],
   ['today', 'Today'],
 ];
-const KEY_STATE: Record<Exclude<KeyMark, 'today'>, DiamondState> = { on: { on: true }, off: {}, met: { met: true }, late: { on: true, late: true }, end: { on: true, done: true } };
+const KEY_STATE: Record<Exclude<KeyMark, 'today'>, DiamondState> = { on: { on: true }, off: {}, met: { met: true }, late: { on: true, late: true }, end: { done: true } };
 
 /** Which of the key's marks a diamond is: an overdue Project end is both. */
 function keyMarks(state: DiamondState): KeyMark[] {

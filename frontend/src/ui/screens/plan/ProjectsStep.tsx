@@ -304,7 +304,7 @@ function ProjectRow(props: RowProps) {
       const inPlan = msInPlan(plan, m, st);
       const due = effectiveDue(plan, m, ctx);
       const day = dayOf(m.id, due);
-      const what = reached ? 'done' : `${late(m) ? `overdue, was due ${formatDate(due)}` : msWhen(plan, m, ctx)}${inPlan ? ', in this plan' : ', not in this plan'}`;
+      const what = reached ? 'done' : `${late(m) ? `Overdue, due ${formatDate(due)}` : msWhen(plan, m, ctx)}${inPlan ? ', in this plan' : ', not in this plan'}`;
       return {
         key: m.id,
         day,
@@ -334,7 +334,7 @@ function ProjectRow(props: RowProps) {
   const items = [
     ...open.map((m) => {
       const inPlan = msInPlan(plan, m, st);
-      const when = late(m) ? `was due ${formatDate(effectiveDue(plan, m, ctx))}` : msWhen(plan, m, ctx);
+      const when = late(m) ? formatDate(effectiveDue(plan, m, ctx)) : msWhen(plan, m, ctx);
       return {
         key: m.id,
         name: m.title,

@@ -251,7 +251,7 @@ test('builds Mon, Tue and Fri with Friday at 9:30, which reopens as kept, with c
     return page.getByRole('dialog', { name: 'Stretch' });
   };
   let editor = await open();
-  // Arrow keys move between the radios of each group, as native radios do.
+  // Arrow keys move the choice within each Segmented, one tab stop each.
   await editor.getByRole('radio', { name: 'Set days' }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(editor.getByRole('radio', { name: 'Times a week' })).toBeChecked();
@@ -275,8 +275,8 @@ test('builds Mon, Tue and Fri with Friday at 9:30, which reopens as kept, with c
       const controls = [
         ...(await days.locator('.daychip').all()),
         ...(await days.getByRole('button').all()),
-        ...(await editor.locator('.seg').all()),
-        editor.locator('.switchrow'),
+        ...(await editor.locator('.seg > button').all()),
+        editor.getByRole('switch', { name: 'Different time on some days' }),
         rows.getByRole('button', { name: 'Use the set time, 7 AM, on Friday' }),
       ];
       for (const control of controls) await expectTapTarget(control);

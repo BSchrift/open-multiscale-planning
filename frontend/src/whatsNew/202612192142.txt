@@ -1,0 +1,1 @@
+A practice's schedule uses the same controls as the rest of the app, and chosen days no longer look like the Save button.

@@ -114,7 +114,8 @@ async function editStretch(editor: HTMLElement) {
   await userEvent.clear(name);
   await userEvent.type(name, 'Stretch daily');
   fireEvent.change(within(editor).getByRole('slider', { name: 'Each session' }), { target: { value: '30' } });
-  await userEvent.selectOptions(within(editor).getByRole('combobox', { name: 'Goal' }), 'Run a 10k');
+  await userEvent.click(within(editor).getByRole('button', { name: /^Goal / }));
+  await userEvent.click(within(screen.getByRole('menu', { name: 'Goal' })).getByRole('menuitem', { name: 'Run a 10k' }));
   await userEvent.click(within(editor).getByRole('button', { name: 'Weekdays' }));
   fireEvent.change(within(editor).getByLabelText('Starts at'), { target: { value: '18:30' } });
 }

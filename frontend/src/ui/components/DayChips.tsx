@@ -1,5 +1,6 @@
-// Days of the week as seven checkboxes, Monday first and named in full, with Every day, Weekdays and Weekends to fill
-// them in one tap. The one off form's weekly days and the practice editor's use it.
+// Days of the week as seven checkboxes, Monday first and named in full, with Every day, Weekdays and Weekends as quiet
+// buttons on one line above them to fill them in one tap. A chosen day takes Chip's chosen look. The one off form's
+// weekly days and the practice editor's use it.
 
 import { useId } from 'react';
 import type { Ref } from 'react';
@@ -24,7 +25,7 @@ export function DayChips(props: { legend: string; days: readonly Weekday[]; onCh
       <legend className="small quiet">{props.legend}</legend>
       <div className="daychipfill" role="group" aria-label="Fill in days">
         {FILLS.map(([label, days]) => (
-          <Button key={label} type="button" size="compact" onClick={() => props.onChange(days)}>
+          <Button key={label} variant="quiet" type="button" size="compact" onClick={() => props.onChange(days)}>
             {label}
           </Button>
         ))}

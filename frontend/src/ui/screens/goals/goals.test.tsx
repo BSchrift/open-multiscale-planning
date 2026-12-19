@@ -1189,7 +1189,8 @@ describe('Goals', () => {
       await userEvent.click(within(popup).getByRole('button', { name: 'Pause practice' }));
       await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.state).toBe('paused'));
       expect(await screen.findByText('Paused Stretch.')).toBeVisible();
-      await userEvent.selectOptions(within(popup).getByLabelText('Goal'), 'Run a 10k');
+      await userEvent.click(within(popup).getByRole('button', { name: /^Goal / }));
+      await userEvent.click(within(screen.getByRole('menu', { name: 'Goal' })).getByRole('menuitem', { name: 'Run a 10k' }));
       expect((await record(t, 'practice', 'pr1'))?.target_min).toBe(15);
       await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
       await waitFor(async () => expect(await record(t, 'practice', 'pr1')).toMatchObject({ target_min: 30, objective_id: 'g2' }));

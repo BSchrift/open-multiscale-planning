@@ -128,16 +128,34 @@ describe('the practice editor', () => {
     expect(await e.read()).toMatchObject({ per: 'week', target_min: 90, sessions: 3, days: [0, 2, 4] });
   });
 
-  it('the count goes from 1 to 7, says each press, and says why at a limit without losing focus', async () => {
+  it("the count is the design system's Stepper, from 1 to 7, saying each value and keeping focus at a limit", async () => {
     const e = await open({ per: 'week', target_min: 60, sessions: 1 });
-    const fewer = within(e.editor).getByRole('button', { name: 'One fewer time a week' });
+    const count = within(e.editor).getByRole('group', { name: 'How many times' });
+    const fewer = within(count).getByRole('button', { name: 'One fewer time a week' });
     expect(fewer).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(fewer);
     expect(fewer).toHaveFocus();
-    expect(within(e.editor).getByText('1 time a week is the least.')).toBeInTheDocument();
-    await userEvent.click(within(e.editor).getByRole('button', { name: 'One more time a week' }));
-    expect(within(e.editor).getByText('2 times a week', { selector: '[aria-live]' })).toBeInTheDocument();
-    expect(fewer).toHaveAttribute('aria-disabled', 'false');
+    expect(within(count).getByRole('status')).toHaveTextContent('1 time a week');
+    await userEvent.click(within(count).getByRole('button', { name: 'One more time a week' }));
+    expect(within(count).getByRole('status')).toHaveTextContent('2 times a week');
+    expect(fewer).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('How often and Time are Segmented, the days are filled from quiet buttons, and the per-day times sit behind a Switch', async () => {
+    const e = await open({ days: [0, 1, 4] });
+    for (const [group, options] of [['How often', ['Set days', 'Times a week']], ['Time', ['Set time', 'Any time']]] as const) {
+      const seg = within(e.editor).getByRole('radiogroup', { name: group });
+      expect(within(seg).getAllByRole('radio').map((r) => r.textContent)).toEqual(options);
+    }
+    expect(within(e.editor).getByRole('radio', { name: 'Set days' })).toHaveAttribute('aria-checked', 'true');
+    const fills = within(e.editor).getByRole('group', { name: 'Fill in days' });
+    for (const b of within(fills).getAllByRole('button')) expect(b).toHaveClass('plain');
+    const perDay = within(e.editor).getByRole('switch', { name: 'Different time on some days' });
+    expect(perDay).toHaveClass('switch');
+    expect(perDay).not.toBeChecked();
+    await userEvent.click(perDay);
+    expect(perDay).toBeChecked();
+    expect(within(e.editor).getByRole('group', { name: 'Time on each day' })).toBeVisible();
   });
 
   it('Save with no days keeps it open, says so under the chips, and puts focus on Monday', async () => {

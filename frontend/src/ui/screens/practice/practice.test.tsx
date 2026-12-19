@@ -48,7 +48,7 @@ function sections(popup: HTMLElement): string[] {
   return [...popup.querySelector('.taskpopbody')!.children].flatMap((el) => {
     if (el.matches('.blocksec')) return ['Time block'];
     if (el.matches('.taskacts')) return ['Actions'];
-    if (el.querySelector('select[aria-label="Goal"]')) return ['Goal'];
+    if (el.querySelector('.fieldbtn')?.textContent?.length && el.textContent!.startsWith('Goal')) return ['Goal'];
     if (el.matches('.schedfields')) return ['Schedule'];
     if (el.matches('.homenotes')) return ['Notes'];
     if (el.matches('p')) return [el.textContent!];
@@ -56,6 +56,13 @@ function sections(popup: HTMLElement): string[] {
   });
 }
 const FIELDS = ['Goal', 'Schedule', 'Notes'];
+
+/** Picks a practice's goal from its field button's list. */
+async function chooseGoal(scope: HTMLElement, goal: string) {
+  await userEvent.click(within(scope).getByRole('button', { name: /^Goal / }));
+  await userEvent.click(within(screen.getByRole('menu', { name: 'Goal' })).getByRole('menuitem', { name: goal }));
+}
+
 const buttonsIn = (el: HTMLElement) => within(el).getAllByRole('button').map((b) => b.textContent);
 const bar = (popup: HTMLElement) => buttonsIn(popup.querySelector<HTMLElement>('.taskpopbar')!);
 const popupOf = async (name: string) => {
@@ -79,7 +86,7 @@ describe("a practice's popup", () => {
       expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
       expect(buttonsIn(sectionOf(popup))).toEqual(['Start now', 'Mark done', 'Move…', 'Remove from calendar', 'Change set time']);
       expect(within(sectionOf(popup)).getByText('Mon Nov 2, 4pm to 4:30pm')).toBeVisible();
-      expect(within(popup).getByLabelText('Goal')).toHaveDisplayValue('Play music');
+      expect(within(popup).getByRole('button', { name: 'Goal Play music' })).toHaveAttribute('aria-haspopup', 'menu');
       expect(bar(popup)).toEqual(['Drop practice', 'Cancel', 'Save']);
       expect(within(popup).queryByRole('button', { name: 'Close' }) === null).toBe(layout === 'phone');
     });
@@ -225,7 +232,7 @@ describe("a practice's popup", () => {
     await userEvent.click(within(popup).getByRole('button', { name: 'Rename Piano practice' }));
     await userEvent.clear(within(popup).getByLabelText('Name'));
     await userEvent.type(within(popup).getByLabelText('Name'), 'Scales');
-    await userEvent.selectOptions(within(popup).getByLabelText('Goal'), 'Keep fit');
+    await chooseGoal(popup, 'Keep fit');
     fireEvent.change(within(popup).getByRole('slider', { name: 'Each session' }), { target: { value: '45' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -239,7 +246,7 @@ describe("a practice's popup", () => {
     await open('today', later);
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, 4pm to 4:30pm/ }));
     const popup = await popupOf('Piano practice');
-    await userEvent.selectOptions(within(popup).getByLabelText('Goal'), 'Keep fit');
+    await chooseGoal(popup, 'Keep fit');
     await userEvent.keyboard('{Escape}');
     expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved. Save them, or Cancel to drop them.");
     expect(screen.getByRole('dialog', { name: 'Piano practice' })).toBeVisible();

@@ -27,10 +27,12 @@ import { Menu } from '../Menu';
 import { useFocusLanding } from '../useFocusLanding';
 import { BlockDetailBody } from './BlockDetail';
 import { dayName, formatRange } from './describe';
+import { sayMinutes } from '../editors/PracticeSchedule';
 import { CHOICES, Stepper, WORDS } from './MissedSheet';
 import { useBlockCommands } from './useBlockCommands';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
+import { Stepper as CountStepper } from '../ds/Parts';
 
 /**
  * "Taken off, it waits in To schedule for another time today. Next Monday it's back at 4pm.", or with no set time that
@@ -178,7 +180,23 @@ export function BlockSection(props: {
             </div>
           ) : (
             <div className="row blocksecacts">
-              <Stepper block={block} value={left} onChange={setLeft} />
+              {practice ? (
+                // A practice's minutes done take the design system's Stepper (ts-14 A), 5 minutes a step up to its length.
+                <CountStepper
+                  labelledBy={askId}
+                  value={left}
+                  min={5}
+                  max={Math.max(5, workMinutes(block))}
+                  step={5}
+                  onChange={setLeft}
+                  shown={(m) => `${formatMinutes(m)} done`}
+                  said={(m) => `${sayMinutes(m)} done`}
+                  less="5 minutes less"
+                  more="5 minutes more"
+                />
+              ) : (
+                <Stepper block={block} value={left} onChange={setLeft} />
+              )}
               <Button variant={loud} size="compact" type="button" disabled={actions.pending} onClick={() => answer('partly', left)}>
                 {practice ? `Log ${formatMinutes(left)}` : 'Save Partly'}
               </Button>

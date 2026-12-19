@@ -21,7 +21,7 @@ import { useQuery } from '../../app/store';
 import type { PopFor } from '../../components/blocks/BlockName';
 import { BlockSection } from '../../components/blocks/BlockSection';
 import { Button } from '../../components/ds/Button';
-import { GoalSelect, usePracticeActions, usePracticeDraft } from '../../components/editors/PracticeEditor';
+import { GoalField, usePracticeActions, usePracticeDraft } from '../../components/editors/PracticeEditor';
 import { ScheduleFields } from '../../components/editors/PracticeSchedule';
 import { HomeNotes } from '../notes/NoteList';
 import { TaskPopupFor } from '../task';
@@ -108,7 +108,7 @@ function PracticePopup(props: { practice: Practice; goals: readonly Objective[];
           </div>
         </section>
       )}
-      <GoalSelect goals={props.goals} value={draft.form.objective_id ?? ''} onChange={(id) => draft.edit({ objective_id: id || null })} />
+      <GoalField goals={props.goals} value={draft.form.objective_id ?? ''} onChange={(id) => draft.edit({ objective_id: id || null })} />
       <ScheduleFields value={draft.form.schedule} onChange={(schedule) => draft.edit({ schedule })} daysError={draft.daysError} mondayRef={draft.monday} />
       <HomeNotes home={{ type: 'practice', id: p.id }} />
     </PopupShell>

@@ -27,7 +27,8 @@ import { HomeNotes } from '../../screens/notes/NoteList';
 import { UNSAVED, useLeave } from './useLeave';
 import { Button } from '../ds/Button';
 import { MAX_TITLE } from '../../../core/captureTitle';
-import { useFieldError } from '../ds/Controls';
+import { FieldButton, useFieldError } from '../ds/Controls';
+import { Menu } from '../Menu';
 
 export { practiceRule };
 
@@ -124,6 +125,45 @@ export function GoalSelect(props: {
         New goal
       </Button>
     </div>
+  );
+}
+
+const NO_GOAL = 'none';
+/** Where a field button's list opens: this far below the field. */
+const LIST_GAP = 4;
+
+/**
+ * A practice's goal as a field button, named Goal then its value, since the goals are a list longer than a few: it opens
+ * a menu, a sheet of rows on phone and a popover on desktop, with No goal first.
+ */
+export function GoalField(props: { goals: readonly Objective[]; value: string; onChange(id: string): void }) {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const goals = linkable(props.goals);
+  const close = () => {
+    setAt(null);
+    button.current?.focus();
+  };
+  const open = () => {
+    const r = button.current!.getBoundingClientRect();
+    setAt({ x: r.left, y: r.bottom + LIST_GAP });
+  };
+  return (
+    <>
+      <FieldButton ref={button} label="Goal" value={goals.find((g) => g.id === props.value)?.title ?? 'No goal'} open={!!at} popup="menu" onClick={open} />
+      {at && (
+        <Menu
+          label="Goal"
+          entries={[{ id: NO_GOAL, label: 'No goal' }, ...goals.map((g) => ({ id: g.id, label: g.title }))]}
+          at={at}
+          onChoose={(id) => {
+            close();
+            props.onChange(id === NO_GOAL ? '' : id);
+          }}
+          onClose={close}
+        />
+      )}
+    </>
   );
 }
 
@@ -352,7 +392,7 @@ export function PracticeFields(props: {
         />
       </label>
       {props.goalField?.(form.objective_id, (id) => edit({ objective_id: id })) ?? (
-        <GoalSelect goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
+        <GoalField goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
       )}
       <ScheduleFields value={form.schedule} onChange={(schedule) => edit({ schedule })} daysError={daysError} mondayRef={monday} />
       {error && (
@@ -449,7 +489,7 @@ export function PracticeAdd(props: {
             }}
           />
         </label>
-        <GoalSelect goals={props.goals} value={goal} onChange={setGoal} />
+        <GoalField goals={props.goals} value={goal} onChange={setGoal} />
         <ScheduleFields
           value={schedule}
           onChange={(s) => {

@@ -51,7 +51,10 @@ describe('A goal backlog on Goals, desktop', () => {
     const list = screen.getByRole('group', { name: 'Tasks in Learn to bake bread, No project' });
     const ticks = within(list).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'));
     expect(ticks).toEqual(['Ask Sam for his focaccia recipe done', 'Watch a shaping video done']);
-    expect(screen.getByText("Tasks for this goal that aren't part of a project.")).toBeVisible();
+    // No line explaining itself, and no Edit on a row: each is a button named by its title, then its meta in words.
+    expect(screen.queryByText(/part of a project/)).toBeNull();
+    expect(within(list).queryByText('Edit')).toBeNull();
+    expect(within(list).getByRole('button', { name: 'Ask Sam for his focaccia recipe, 20 minutes, untouched since April 2' })).toBeVisible();
     // Untouched for over six months gets a quiet line, and no buttons.
     expect(screen.getAllByText('Untouched since Apr 2')).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: /^Add task/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Add task to Learn to bake bread, No project']);
@@ -69,7 +72,18 @@ describe('A goal backlog on Goals, desktop', () => {
     });
     expect(await screen.findByText('1 practice, 2 tasks with no project')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: /^Run a 10k/ }));
-    expect(screen.getByRole('button', { name: 'No project, No tasks' })).toBeVisible();
+    // Empty, No project isn't a row; the goal's own Add task adds to it.
+    expect(screen.queryByRole('button', { name: /^No project/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add task to Run a 10k, No project' })).toBeVisible();
+  });
+
+  it("never counts a goal's own tasks as a project when the goal is deleted", async () => {
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Rename Learn to bake bread' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete goal…' }));
+    const ask = await screen.findByRole('alertdialog', { name: 'Delete Learn to bake bread?' });
+    expect(ask).toHaveTextContent('Everything under it goes too: 1 project: Rye bread, with 0 milestones and 1 task; and 2 tasks with no project.');
+    expect(within(ask).getByRole('button', { name: 'Cancel' })).toHaveFocus();
   });
 
   it('adds a task with no milestone, closing on Add, with Undo, and focus back on Add task', async () => {
@@ -158,6 +172,23 @@ describe('A goal backlog on Goals, desktop', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(screen.getAllByRole('checkbox')[0]).toHaveAccessibleName('Ask Sam for his focaccia recipe done'));
     expect((await backlogTasks(t)).length).toBe(2);
+  });
+
+  it('moves a task from its handle with Move up and Move down, with no drag, focus back on the handle', async () => {
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: 'No project, 2 tasks, 1h 20m' }));
+    const handle = screen.getByRole('button', { name: 'Reorder Watch a shaping video, 2 of 2' });
+    expect(handle).toHaveAttribute('aria-haspopup', 'menu');
+    expect(handle).toHaveAccessibleDescription('Up and down arrows move it.');
+    await userEvent.click(handle);
+    const menu = await screen.findByRole('menu', { name: 'Watch a shaping video' });
+    // The last row moves only up.
+    expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Move up']);
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Move up' }));
+    expect(await screen.findByText('Moved Watch a shaping video to 1 of 2.')).toBeVisible();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reorder Watch a shaping video, 1 of 2' })).toHaveFocus());
+    await userEvent.click(screen.getByRole('button', { name: 'Reorder Watch a shaping video, 1 of 2' }));
+    expect(within(await screen.findByRole('menu', { name: 'Watch a shaping video' })).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Move down']);
   });
 
   it('makes a project from selected tasks, under the goal, with one Undo, and focus on the new project', async () => {

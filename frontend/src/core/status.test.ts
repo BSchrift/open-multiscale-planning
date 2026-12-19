@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { context, milestone, reportPlan, task } from './plan-testing';
 import { dropMilestone, moveMilestone, withChange } from './plan';
 import type { ProjectPlan } from './plan';
-import { fixSummary, previewMove, status, withStatusLine } from './status';
+import { fixSummary, previewMove, shortWord, status, withStatusLine } from './status';
 
 /** Past its first two weeks with no milestones, and enough done to be on pace. */
 function paced(done: number, left: number, project = {}): ProjectPlan {
@@ -16,7 +16,8 @@ function paced(done: number, left: number, project = {}): ProjectPlan {
 describe('status, where the first match wins', () => {
   it('is Overdue for the earliest late milestone', () => {
     const s = status(reportPlan(), context());
-    expect(s).toMatchObject({ tone: 'red', pill: 'Overdue', word: 'Gather notes was due 12 days ago', rank: 3 });
+    expect(s).toMatchObject({ tone: 'red', pill: 'Overdue', word: 'Gather notes, due Oct 18', rank: 3 });
+    expect(shortWord(s)).toBe('Due Oct 18');
     expect(s.late?.id).toBe('m1');
     expect(s.ended).toBeUndefined();
   });
@@ -44,7 +45,7 @@ describe('status, where the first match wins', () => {
     p.tasks.push(task('c', 'u', 1));
     expect(status(p, context()).late).toBeUndefined();
     const after = context({ clock: { now: () => Date.parse('2026-11-05T12:00:00Z'), zone: () => 'UTC' } });
-    expect(status(p, after)).toMatchObject({ pill: 'Overdue', word: 'Pick a title was due 5 days ago' });
+    expect(status(p, after)).toMatchObject({ pill: 'Overdue', word: 'Pick a title, due Oct 31' });
   });
 
   it('never shows an undated milestone outside any plan Overdue', () => {
@@ -70,7 +71,7 @@ describe('status, where the first match wins', () => {
     expect(status(empty('2026-10-23'), context())).toMatchObject({
       tone: 'amber',
       pill: 'No tasks',
-      word: 'Add tasks so this can be scheduled',
+      word: '',
       leftMin: 0,
     });
     expect(status(empty('2026-10-24'), context()).pill).toBe('On track');
@@ -95,7 +96,7 @@ describe('status, where the first match wins', () => {
   });
 
   it('shows the grey states first, whatever else is true', () => {
-    expect(status(reportPlan({ state: 'paused' }), context())).toMatchObject({ tone: 'grey', pill: 'Paused', word: '1h done, 8h left', rank: 0 });
+    expect(status(reportPlan({ state: 'paused' }), context())).toMatchObject({ tone: 'grey', pill: 'Paused', word: '1h done · 8h left', rank: 0 });
     expect(status(reportPlan({ state: 'finished' }), context())).toMatchObject({ tone: 'grey', pill: 'Done', word: '1h logged' });
     expect(status(reportPlan({ state: 'dropped' }), context())).toMatchObject({ tone: 'grey', pill: 'Dropped' });
     expect(status(reportPlan({ start: '2026-11-15' }), context())).toMatchObject({ tone: 'grey', pill: 'Not started', word: 'Starts Nov 15' });

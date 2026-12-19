@@ -364,26 +364,26 @@ test("saves a task's popup offline, and Undo takes it back", async ({ page, cont
     await page.getByRole('button', { name: /^Report/ }).click();
   };
   const rename = async (from: string, to: string) => {
-    await page.getByRole('button', { name: new RegExp(`^Edit task ${from}`) }).click();
+    await page.getByRole('button', { name: new RegExp(`^${from}, `) }).click();
     const popup = page.getByRole('dialog', { name: from });
     await popup.getByRole('button', { name: `Rename ${from}` }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill(to);
     await popup.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText(`Saved ${to}.`)).toBeVisible();
-    await expect(page.getByRole('button', { name: new RegExp(`^Edit task ${to}`) })).toBeVisible();
+    await expect(page.getByRole('button', { name: new RegExp(`^${to}, `) })).toBeVisible();
   };
   await openProject();
   await rename('Draft the summary', 'Draft the executive summary');
   expect(await readRecord(page, 'task', 't1')).toMatchObject({ title: 'Draft the executive summary' });
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('button', { name: /^Edit task Draft the summary/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Draft the summary, / })).toBeVisible();
   expect(await readRecord(page, 'task', 't1')).toMatchObject({ title: 'Draft the summary' });
   await rename('Draft the summary', 'Draft the short summary');
   await expectSaved(page, 'task', 't1', { title: 'Draft the short summary' });
 
   await reloadOnline(page, offline);
   await openProject();
-  await expect(page.getByRole('button', { name: /^Edit task Draft the short summary/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Draft the short summary, / })).toBeVisible();
   expectOffline(offline);
 });
 
@@ -442,9 +442,9 @@ test('adds a goal, a project and a task offline, and finishes a task', async ({ 
   };
   await goals(page, phone);
 
-  if (phone) await page.getByRole('button', { name: 'New goal', exact: true }).click();
-  await page.getByRole('textbox', { name: 'New goal' }).fill('Write a book');
-  await page.getByRole('textbox', { name: 'New goal' }).press('Enter');
+  await page.getByRole('button', { name: 'Add goal' }).click();
+  await page.getByRole('textbox', { name: 'Goal name' }).fill('Write a book');
+  await page.getByRole('textbox', { name: 'Goal name' }).press('Enter');
   await page.getByRole('button', { name: /^Write a book/ }).click();
   await page.getByRole('button', { name: 'Add project' }).click();
   const form = page.getByRole('form', { name: 'Add project' });
@@ -460,7 +460,7 @@ test('adds a goal, a project and a task offline, and finishes a task', async ({ 
   await editor.getByRole('button', { name: 'Add' }).click();
   await expect(editor.getByText('Added Proof the dough.')).toBeVisible();
   await editor.getByRole('button', { name: 'Close' }).click();
-  await expect(page.getByRole('button', { name: 'Edit task Proof the dough, 1h' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Proof the dough, 1 hour' })).toBeVisible();
   await page.getByRole('checkbox', { name: 'Feed the starter done' }).click();
   await expect(page.getByText('Marked Feed the starter done.')).toBeVisible();
   expect(await readRecord(page, 'task', 't2')).toMatchObject({ done_at: expect.any(String) });
@@ -471,7 +471,7 @@ test('adds a goal, a project and a task offline, and finishes a task', async ({ 
   await page.getByRole('button', { name: /^Write a book/ }).click();
   await expect(page.getByRole('button', { name: /^Draft chapters/ })).toBeVisible();
   await openProject();
-  await expect(page.getByRole('button', { name: 'Edit task Proof the dough, 1h' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Proof the dough, 1 hour' })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Feed the starter done' })).toHaveCount(0);
   expectOffline(offline);
 });

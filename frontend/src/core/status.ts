@@ -46,19 +46,20 @@ export function status(plan: ProjectPlan, ctx: PlanContext): ProjectStatus {
   if (project.state === 'finished' || project.state === 'dropped') {
     return { ...base, tone: 'grey', pill: project.state === 'finished' ? 'Done' : 'Dropped', word: `${done} logged`, rank: 0 };
   }
-  if (project.state === 'paused') return { ...base, tone: 'grey', pill: 'Paused', word: `${done} done, ${left} left`, rank: 0 };
+  if (project.state === 'paused') return { ...base, tone: 'grey', pill: 'Paused', word: `${done} done · ${left} left`, rank: 0 };
   if (elapsed < 0) return { ...base, tone: 'grey', pill: 'Not started', word: `Starts ${formatDate(project.start)}`, rank: 0 };
   const late = lateMilestone(plan, ctx);
   if (late) {
-    const ago = diffDays(effectiveDue(plan, late, ctx), on);
-    return { ...base, tone: 'red', pill: 'Overdue', word: `${late.title} was due ${days(ago)} ago`, rank: 3, late };
+    // The milestone and the date it was due, beside the Overdue pill.
+    return { ...base, tone: 'red', pill: 'Overdue', word: `${late.title}, due ${formatDate(effectiveDue(plan, late, ctx))}`, rank: 3, late };
   }
   if (project.end < on) {
     const word = `Should have ended ${days(diffDays(project.end, on))} ago; ${left} left`;
     return { ...base, tone: 'red', pill: 'Past end date', word, rank: 3, ended: true };
   }
   if (tasks.length === 0 && elapsed >= 7) {
-    return { ...base, tone: 'amber', pill: 'No tasks', word: 'Add tasks so this can be scheduled', rank: 2 };
+    // The pill says it; Add task sits right under it.
+    return { ...base, tone: 'amber', pill: 'No tasks', word: '', rank: 2 };
   }
   if (elapsed > 14 && expected - pct > 15) return { ...base, tone: 'amber', pill: 'Behind', word: pace, rank: 2 };
   return { ...base, tone: 'green', pill: 'On track', word: pace, rank: 1 };
@@ -70,7 +71,7 @@ export function shortWord(st: ProjectStatus): string {
   return st.word
     .replace(' by now', '')
     .replace(/^Should have ended (.*) ago; /, 'Ended $1 ago, ')
-    .replace(/^.* was due (.*) ago$/, '$1 late');
+    .replace(/^.*, due (\w{3} \d+)$/, 'Due $1');
 }
 
 function expectedPct(start: LocalDate, end: LocalDate, on: LocalDate, ctx: PlanContext): number {

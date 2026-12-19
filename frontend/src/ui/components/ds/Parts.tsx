@@ -34,7 +34,8 @@ export function ConfirmQuestion<T extends string = never>(props: {
       role="alertdialog"
       aria-labelledby={`${id}-q`}
       aria-describedby={`${id}-line`}
-      onKeyDown={(event) => {
+      // In capture, so a sheet or popover around it doesn't hear Esc first and close with it.
+      onKeyDownCapture={(event) => {
         if (event.key !== 'Escape') return;
         event.stopPropagation();
         props.onCancel();
@@ -143,6 +144,9 @@ export function Meter(props: {
   apart?: boolean;
   /** No figures in words beside it: the track takes a 1px --line outline. */
   bare?: boolean;
+  /** Where a mark such as expected-by-now sits, in percent of the whole: a 2px --ink line past the bar, edged in the
+   *  surface's colour so it reads against fill and track alike. */
+  tick?: number;
 }) {
   const whole = props.max > 0 ? props.max : 1;
   const order: Kind[] = ['project', 'practice', 'oneoff'];
@@ -157,10 +161,19 @@ export function Meter(props: {
       )}
     </span>
   );
-  if (props.apart) return bar;
+  const drawn =
+    props.tick == null ? (
+      bar
+    ) : (
+      <span className="metertrack" aria-hidden="true">
+        {bar}
+        <i className="metertick" style={{ left: `${Math.max(0, Math.min(100, props.tick))}%` }} />
+      </span>
+    );
+  if (props.apart) return drawn;
   return (
     <div className="meterwrap" role="meter" aria-label={props.label} aria-valuemin={0} aria-valuenow={props.now} aria-valuemax={props.max} aria-valuetext={props.said}>
-      {bar}
+      {drawn}
       {props.children && <span aria-hidden="true">{props.children}</span>}
     </div>
   );

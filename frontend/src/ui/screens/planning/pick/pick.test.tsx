@@ -162,14 +162,14 @@ describe('Pick tasks: one list', () => {
 
   it('a project past its end is marked as a project, and asks to mark it done, change the end date or drop it', async () => {
     const t = await openPlanning({ step: 1, seed: seedPastEnd });
-    expect(await screen.findByRole('button', { name: 'Mark project done' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Mark project done…' })).toBeInTheDocument();
     expect(screen.queryByText(/cancels the 3h left/)).toBeNull();
     // The project's mark and colour, as on every project heading in the list, and buttons that name it.
     const heading = screen.getByRole('heading', { name: 'Sort the photos' });
     expect(heading.querySelector('.projmark')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByRole('heading', { name: /^Write the report/ }).querySelector('.projmark')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Mark project done' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Drop project' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mark project done…' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Drop project…' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Finish' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Update end date' }));
     await userEvent.click(screen.getByRole('button', { name: '2 weeks' }));
@@ -178,10 +178,10 @@ describe('Pick tasks: one list', () => {
     cleanup();
 
     const u = await openPlanning({ step: 1, seed: seedPastEnd });
-    expect(await screen.findByRole('button', { name: 'Mark project done' })).not.toHaveClass('danger');
-    expect(screen.getByRole('button', { name: 'Drop project' })).toHaveClass('danger');
-    await userEvent.click(screen.getByRole('button', { name: 'Mark project done' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Mark Sort the photos done and drop its 3h left?');
+    expect(await screen.findByRole('button', { name: 'Mark project done…' })).not.toHaveClass('danger');
+    expect(screen.getByRole('button', { name: 'Drop project…' })).toHaveClass('danger');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark project done…' }));
+    expect(screen.getByRole('alertdialog', { name: 'Mark Sort the photos done?' })).toHaveTextContent(/still open, 3h\./);
     expect(screen.getByRole('button', { name: 'Yes, mark done' })).toHaveClass('pri');
     await userEvent.click(screen.getByRole('button', { name: 'Yes, mark done' }));
     await waitFor(async () => expect((await getRecord(u.db, 'project', 'photos'))?.state).toBe('finished'));

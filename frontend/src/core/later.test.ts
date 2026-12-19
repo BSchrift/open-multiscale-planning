@@ -376,7 +376,7 @@ describe('for now wins', () => {
 
 describe('words', () => {
   it('says when a Later task comes back, and Back with the weekday it came back on', () => {
-    expect(untilWords('2027-03-01')).toBe('Until Mar 1');
+    expect(untilWords('2027-03-01')).toBe('Until Mon, Mar 1');
     expect(untilWords(null)).toBe('No date');
     expect(backWords(TODAY, TODAY)).toEqual({
       text: 'Back today',

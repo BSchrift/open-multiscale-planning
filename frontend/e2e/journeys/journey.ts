@@ -139,7 +139,8 @@ export async function addTasks(page: Page | Locator, milestone: string, tasks: r
   }
   await editor.getByRole('button', { name: 'Close' }).click();
   await expect(editor).toHaveCount(0);
-  for (const t of tasks) await expect(page.getByRole('button', { name: `Edit task ${t.title}, ${t.estimate}` })).toBeVisible();
+  // Each row is named by its title, then its estimate in full words.
+  for (const t of tasks) await expect(page.getByRole('button', { name: new RegExp(`^${t.title}, \\d`) })).toBeVisible();
 }
 
 /**

@@ -304,7 +304,7 @@ describe('Plan page', () => {
     cleanup();
     await page('phone', { params: { project: 'p1' } });
     expect(await screen.findByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
-    expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveAccessibleName(/^Milestone: Make a starter/);
+    expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveAccessibleName(/^Make a starter, milestone/);
   });
 
   it('on desktop, a project row opens the project in place, starting with its tasks', async () => {
@@ -313,10 +313,10 @@ describe('Plan page', () => {
     expect(row).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(row);
     expect(row).toHaveAttribute('aria-expanded', 'true');
-    expect(await screen.findByRole('heading', { level: 2, name: /^Milestone: Make a starter/ })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Edit task Feed the starter, 1h' })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 2, name: /^Make a starter, milestone/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Feed the starter, 1 hour' })).toBeVisible();
     await userEvent.click(row);
-    expect(screen.queryByRole('heading', { level: 2, name: /^Milestone: Make a starter/ })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2, name: /^Make a starter, milestone/ })).toBeNull();
   });
 
 });
@@ -654,7 +654,7 @@ describe('Planning ahead', () => {
       expect(within(sheet).getByRole('heading', { name: 'Bake a sourdough loaf' })).toBeVisible();
       expect(within(sheet).getByText('Goal: Learn to bake bread. Runs Oct 1 to Jun 30.')).toBeVisible();
       expect(within(sheet).getByText('Overdue', { selector: '.pill' })).toBeVisible();
-      expect(within(sheet).getByText('Make a starter was due 8 days ago')).toBeVisible();
+      expect(within(sheet).getByText('Make a starter, due Oct 25')).toBeVisible();
       // The project page's own timeline: progress, then each milestone.
       expect(within(sheet).getByRole('img', { name: /Whole project, .* done, .* left\. Milestone Make a starter, overdue since Oct 25\./ })).toBeVisible();
 
@@ -684,7 +684,9 @@ describe('Planning ahead', () => {
       const open = within(sheet).getByRole('button', { name: 'Open project in Goals' });
       expect(open).toHaveAccessibleDescription('Opening the project saves planning first, as Save and exit does.');
       await userEvent.click(open);
-      expect(await screen.findByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
+      // On desktop it opens in place on Goals, under its goal, with focus on its row.
+      if (layout === 'phone') expect(await screen.findByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
+      else await waitFor(() => expect(screen.getByRole('button', { name: /^Bake a sourdough loaf/, expanded: true })).toHaveFocus());
       expect(screen.queryByRole('navigation', { name: 'Planning steps' })).toBeNull();
       expect(await screen.findByText('Planning saved.')).toBeVisible();
       await waitFor(async () => expect((await getSettings(t.db)).stretch_planning).toMatchObject({ start: '2027-01-01', min: 4 }));

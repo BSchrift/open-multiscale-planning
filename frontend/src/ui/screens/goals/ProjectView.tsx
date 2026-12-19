@@ -1,10 +1,13 @@
-// A project: its status, then milestones as collapsible groups of tasks, then its pace or timeline, the overdue
-// question and the latest change with Undo, and Project settings in a dialog. The same body opens inline on desktop
-// and as a page on phone.
+// A project: its status line with what needs doing in view (Update date for an overdue milestone, and the state actions
+// Pause or Resume, Mark done… and Drop…, which ask in place), then milestones as collapsible groups of tasks, each with its
+// own Add task, then its pace or timeline, the overdue question and the latest change with Undo, and Project settings, its
+// fields only, in a sheet. A project with no tasks shows only Add task and Add milestone under its status. The same body
+// opens in place on desktop and as a page on phone.
 
 import { useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { FormEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { formatDate, formatMinutes, isDay, localDate } from '../../../core/dates';
+import { formatDate, formatDateLong, formatMinutes, formatWeekdayLong, isDay, localDate } from '../../../core/dates';
 import {
   applyPlanChange,
   doneDateError,
@@ -29,8 +32,10 @@ import type { Milestone, Objective, Settings, Task } from '../../../core/types';
 import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation } from '../../app/store';
 import { CloseProject, diamondFor, doneDiamond, GoalSelect, MilestoneEditor, OverdueFix, TaskEditor, UNSAVED, useLeave, usePlanChange } from '../../components/editors';
+import type { DiamondState } from '../../components/MilestoneDiamond';
 import { EstimateSlider } from '../../components/EstimateSlider';
-import { LateWarning, lateSaid, lateText } from '../../components/LateWarning';
+import { LateWarning, lateText } from '../../components/LateWarning';
+import { spokenMinutes } from '../../components/planning/usePlanning';
 import { MilestoneDiamond } from '../../components/MilestoneDiamond';
 import { Pill } from '../../components/Pill';
 import { Sheet } from '../../components/Sheet';
@@ -53,12 +58,24 @@ type Editing =
 
 const LOOSE = 'loose';
 
+/** A date as a name says it, with its non-breaking space so it never splits across lines where it shows. */
+const keepDate = (text: string) => text.replace(/\b([A-Z][a-z]{2}) (\d+)\b/g, '$1\u00a0$2');
+
+/** A milestone's state where only its diamond's fill shows it, for its name: ', overdue', ', in this plan'. */
+const diamondSaid = (d: DiamondState) => (d.met ? '' : d.late ? ', overdue' : d.on ? ', in this plan' : ', not in this plan');
+
+/** A one-time task's day or days in full words: 'Thursday, November 19', or 'November 19 to November 21'. */
+const whenSaid = (s: Task['schedule']) => {
+  if (s?.type !== 'once' || !s.from) return '';
+  return s.to && s.to !== s.from ? `${formatDateLong(s.from)} to ${formatDateLong(s.to)}` : `${formatWeekdayLong(s.from)}, ${formatDateLong(s.from)}`;
+};
+
 type Point = { clientX: number; clientY: number };
 
 /**
  * Phone: holding a task lifts it, and letting go over a group ([data-drop]) moves it there. Moving before the hold
  * scrolls instead. The Milestone selector in the task's sheet does the same without dragging. A goal backlog's rows use
- * it too, with no hold for a desktop drag handle.
+ * it too, with no hold for a drag handle, whose press without a drag stays a click, which opens Move up and Move down.
  */
 export function useHoldToMove(onDrop: (taskId: string, key: string) => void, holdMs = HOLD_MS) {
   const [drag, setDrag] = useState<{ id: string; title: string; y: number; over: string } | null>(null);
@@ -68,6 +85,7 @@ export function useHoldToMove(onDrop: (taskId: string, key: string) => void, hol
     const x0 = e.clientX;
     const y0 = e.clientY;
     let lifted = false;
+    let travelled = false;
     const over = (m: Point) => document.elementFromPoint?.(m.clientX, m.clientY)?.closest('[data-drop]')?.getAttribute('data-drop') ?? '';
     const track = (m: Point) => setDrag({ id, title, y: m.clientY, over: over(m) });
     const block = (ev: Event) => {
@@ -76,12 +94,16 @@ export function useHoldToMove(onDrop: (taskId: string, key: string) => void, hol
     const on: Record<string, (ev: Event) => void> = {
       pointermove: (ev) => {
         const m = ev as PointerEvent;
-        if (lifted) track(m);
-        else if (Math.abs(m.clientX - x0) > SLOP_PX || Math.abs(m.clientY - y0) > SLOP_PX) stop();
+        if (lifted) {
+          travelled ||= Math.abs(m.clientX - x0) > SLOP_PX || Math.abs(m.clientY - y0) > SLOP_PX;
+          track(m);
+        } else if (Math.abs(m.clientX - x0) > SLOP_PX || Math.abs(m.clientY - y0) > SLOP_PX) stop();
       },
       pointerup: (ev) => {
         stop();
-        if (!lifted) return;
+        // A handle pressed and let go where it was is a tap, left for its click.
+        if (lifted && !travelled && holdMs === 0) setDrag(null);
+        if (!lifted || (!travelled && holdMs === 0)) return;
         // The release after a drop also clicks the row; that click shouldn't open it.
         swallowClick(row);
         setDrag(null);
@@ -132,6 +154,10 @@ export function ProjectBody(props: {
   const openTask = useOpenTask();
   const [fold, setFold] = useState<Record<string, boolean>>({});
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // While Mark done… or Drop… asks, its Yes is the body's one filled button, so the overdue question's steps down.
+  const [asking, setAsking] = useState(false);
+  const fixRef = useRef<HTMLDivElement>(null);
+  const emptyHeld = useRef(plan.tasks.length === 0);
   const showCompleted = useShowCompleted();
   const tickAway = useTickAway();
   const ticked = useRef(new Map<string, PlanChange>());
@@ -159,7 +185,8 @@ export function ProjectBody(props: {
   const firstOpen = live.find((m) => !msReached(plan, m))?.id ?? (loose.length ? LOOSE : undefined);
   const [nextOpen, setNextOpen] = useState(firstOpen);
   if (nextOpen === undefined && firstOpen !== undefined) setNextOpen(firstOpen);
-  const isOpen = (key: string) => fold[key] ?? key === nextOpen;
+  // Project end with no tasks has nothing to fold away, so it shows open, its Add task in view.
+  const isOpen = (key: string) => fold[key] ?? (key === nextOpen || (key === LOOSE && !loose.length));
   const close = () => setEditing(null);
   // The same words on phone and desktop, so a screen reader and Voice Control hear the same command on both.
   const plus = (what: string) => (
@@ -188,12 +215,22 @@ export function ProjectBody(props: {
     const meta = t.cancelled_at ? 'Dropped' : `${t.estimate_min ? formatMinutes(t.estimate_min) : 'No estimate'}${from ? `, from ${from}` : ''}`;
     // Its own date, a day or a range, beside its estimate, with a warning when it falls after its deadline.
     const when = t.schedule?.type === 'once' ? onceWhen(t.schedule) : '';
-    const lateBy = when && !t.done_at && !t.cancelled_at ? dueAfter(plan, t, ctx) : null;
-    const late = lateBy && lateText(lateBy);
-    const editable = !locked && !t.cancelled_at && !t.done_at;
-    const cls = t.done_at || t.cancelled_at ? 'done' : undefined;
     // Its tags at the end of its line, less those the filter chose.
     const tags = tagsShown(tagsOf(t.tags), filter);
+    const lateBy = when && !t.done_at && !t.cancelled_at ? dueAfter(plan, t, ctx) : null;
+    const late = lateBy && lateText(lateBy);
+    // Its name: the title, then its meta in full words, with no verb.
+    const said = [
+      t.title,
+      whenSaid(t.schedule),
+      t.cancelled_at ? 'Dropped' : t.estimate_min ? spokenMinutes(t.estimate_min) : 'No estimate',
+      from ? `from ${from}` : '',
+      lateBy ? `due after ${lateBy.milestone ? lateBy.milestone.title : 'the project ends'}, ${formatDateLong(lateBy.due)}` : '',
+      t.notes ? 'has details' : '',
+      tags.length ? `tags: ${tags.join(', ')}` : '',
+    ].filter(Boolean);
+    const editable = !locked && !t.cancelled_at && !t.done_at;
+    const cls = t.done_at || t.cancelled_at ? 'done' : undefined;
     const line = (
       <span className={tags.length ? 'small quiet rowmeta' : 'small quiet'}>
         {tags.length ? <span>{when ? `${when} · ${meta}` : meta}</span> : when ? `${when} · ${meta}` : meta}
@@ -218,7 +255,7 @@ export function ProjectBody(props: {
           <button
             className="rowbtn"
             type="button"
-            aria-label={`Edit task ${t.title}, ${when ? `${when}, ` : ''}${meta}${lateSaid(late)}${t.notes ? ', has details' : ''}${tags.length ? `, tags: ${tags.join(', ')}` : ''}`}
+            aria-label={said.join(', ')}
             onPointerDown={phone ? press(t.id, t.title) : undefined}
             onClick={() => openTask(t.id)}
           >
@@ -227,9 +264,6 @@ export function ProjectBody(props: {
               {t.notes && <NoteMark />}
             </span>
             {line}
-            <span className="editcue" aria-hidden="true">
-              Edit
-            </span>
             {late && <LateWarning text={late} />}
           </button>
         ) : (
@@ -253,12 +287,14 @@ export function ProjectBody(props: {
     );
   };
 
-  const addTaskButton = (at: string, milestone: Milestone | null) => (
+  // Each group's own Add task, named by its group; a project with no tasks has one, under its status.
+  const addTaskButton = (at: string, milestone: Milestone | null, alone = false) => (
     <div className="editrow addrow">
       <Button
-        variant={layout === 'phone' ? 'quiet' : 'secondary'} size="compact"
+        variant="quiet"
+        size="compact"
         type="button"
-        aria-label={milestone ? `Add task to ${milestone.title}` : undefined}
+        aria-label={alone ? undefined : `Add task to ${milestone ? milestone.title : 'Project end'}`}
         onClick={() => setEditing({ kind: 'addTask', at, milestone: milestone?.id ?? null })}
       >
         {plus('Task')}
@@ -267,14 +303,15 @@ export function ProjectBody(props: {
     </div>
   );
 
-  const milestoneMeta = (m: Milestone) => {
-    if (m.dropped_at) return `Dropped ${formatDate(localDate(m.dropped_at, clock.zone()))}`;
-    if (m.met_at) return `Done ${formatDate(localDate(m.met_at, clock.zone()))}`;
-    if (msReached(plan, m)) return 'Done';
+  /** '1 of 2 done, due Oct 25' as shown; with fmt formatDateLong, as said. */
+  const milestoneMeta = (m: Milestone, fmt = formatDate) => {
+    if (m.dropped_at) return `${fmt === formatDate ? 'Dropped' : 'dropped'} ${fmt(localDate(m.dropped_at, clock.zone()))}`;
+    if (m.met_at) return `${fmt === formatDate ? 'Done' : 'done'} ${fmt(localDate(m.met_at, clock.zone()))}`;
+    if (msReached(plan, m)) return fmt === formatDate ? 'Done' : 'done';
     const own = plan.tasks.filter((t) => t.milestone_id === m.id && !t.cancelled_at);
     const progress = own.length ? `${own.filter((t) => t.done_at).length} of ${own.length} done, ` : '';
-    const was = m.due && originalDue(plan, m, ctx) !== m.due ? `, was ${formatDate(originalDue(plan, m, ctx))}` : '';
-    return `${progress}${m.due ? 'due' : 'by'} ${formatDate(effectiveDue(plan, m, ctx))}${was}`;
+    const was = m.due && originalDue(plan, m, ctx) !== m.due ? `, was ${fmt(originalDue(plan, m, ctx))}` : '';
+    return `${progress}${m.due ? 'due' : 'by'} ${fmt(effectiveDue(plan, m, ctx))}${was}`;
   };
 
   const foldButton = (key: string, label: string) => (
@@ -285,20 +322,64 @@ export function ProjectBody(props: {
       aria-label={`${label} tasks`}
       onClick={() => setFold({ ...fold, [key]: !isOpen(key) })}
     >
-      <span aria-hidden="true"><Icon name={isOpen(key) ? 'chevron-down' : 'chevron-right'} size={16} /></span>
+      <Icon name={isOpen(key) ? 'chevron-up' : 'chevron-down'} size="text" />
     </button>
+  );
+
+  // Held while an editor is open, so Add task's form stays where it opened as its first task arrives.
+  if (!editing) emptyHeld.current = plan.tasks.length === 0;
+  const empty = emptyHeld.current;
+  const running = plan.project.state === 'active' || plan.project.state === 'paused';
+  const paused = plan.project.state === 'paused';
+  const addMilestone = (
+    <div className="editrow addrow">
+      <Button variant="quiet" size="compact" type="button" onClick={() => setEditing({ kind: 'addMilestone' })}>
+        {plus('Milestone')}
+      </Button>
+      {editing?.kind === 'addMilestone' && <MilestoneEditor plan={plan} ctx={ctx} onClose={close} />}
+    </div>
+  );
+  // The overdue question sits after the tasks, as tested; its Update date here brings it into view and focus.
+  const toFix = () => {
+    const fix = fixRef.current?.querySelector<HTMLElement>('.fixpanel');
+    fix?.scrollIntoView?.({ block: 'nearest' });
+    fix?.focus();
+  };
+  // A paused project's time shows once, on its meter.
+  const word = paused && !empty ? '' : st.word;
+  const pauseButton: ReactNode = running && (
+    <Button size="compact" type="button" onClick={() => apply(() => (paused ? resumeProject(plan, ctx) : pauseProject(plan, ctx)))}>
+      {paused ? 'Resume' : 'Pause'}
+    </Button>
   );
 
   return (
     <div className="stack projectbody">
-      <div>
-        <div className="pillrow">
-          {props.page && <Pill tone={st.tone}>{st.pill}</Pill>}
-          <span className={props.page ? 'small' : 'small quiet'}>{st.word}</span>
+      <div className="stack8 projtop">
+        <div className="pillrow statusline">
+          {props.page && (
+            <Pill tone={st.tone} icon={paused ? 'pause' : undefined}>
+              {st.pill}
+            </Pill>
+          )}
+          {word && <span className={props.page ? 'small' : 'small quiet'}>{keepDate(word)}</span>}
+          {st.late && (
+            <Button variant="quiet" size="compact" type="button" aria-label={`Update date: ${st.late.title}`} onClick={toFix}>
+              Update date
+            </Button>
+          )}
         </div>
         {badge && (
           <div className="badgeline">
             <span className="badge">{badge}</span>
+          </div>
+        )}
+        {/* Its state actions, beside its status: Pause or Resume act at once; Mark done… and Drop… ask in place. */}
+        {running && <CloseProject plan={plan} ctx={ctx} changeEnd={!!st.ended} lead={pauseButton} onAsking={setAsking} {...(props.onClosed ? { onClosed: props.onClosed } : {})} />}
+        {empty && (
+          <div className="row">
+            {addTaskButton('project', null, true)}
+            {addMilestone}
           </div>
         )}
       </div>
@@ -308,35 +389,35 @@ export function ProjectBody(props: {
           const late = st.late?.id === m.id;
           const meta = milestoneMeta(m);
           const own = plan.tasks.filter((t) => t.milestone_id === m.id);
+          const diamond = diamondFor(plan, m, ctx);
+          // Its name, then the word milestone, the diamond's state, then its meta, in full words.
+          const name = m.dropped_at ? `${m.title}, milestone, ${milestoneMeta(m, formatDateLong)}` : `${m.title}, milestone${diamondSaid(diamond)}, ${milestoneMeta(m, formatDateLong)}`;
           return (
             <div key={m.id} className={`msgroup${dropOn(m.id)}`} role="group" aria-label={`Milestone: ${m.title}`} data-drop={m.dropped_at ? undefined : m.id}>
               <div className="mshead editrow">
-                {foldButton(m.id, m.title)}
                 {/* Milestone names are headings, so a screen reader can move between the groups. */}
                 {m.dropped_at ? (
-                  <h2 className="msname" aria-label={`Milestone: ${m.title}, ${meta}`}>
-                    <div className="rowstatic taskstatic grow">
+                  <h2 className="msname" aria-label={name}>
+                    <div className="rowstatic taskstatic grow msline">
                       <span className="grow strong small done">
                         <MilestoneDiamond />
-                        Milestone: {m.title}
+                        {m.title}
                       </span>
-                      <span className="small quiet">{meta}</span>
+                      <span className="small quiet msmeta">{keepDate(meta)}</span>
                     </div>
                   </h2>
                 ) : (
-                  <h2 className="msname" aria-label={`Milestone: ${m.title}, ${meta}`}>
-                    <button className="rowbtn" type="button" aria-label={`Edit milestone ${m.title}, ${meta}`} onClick={() => setEditing({ kind: 'milestone', id: m.id })}>
+                  <h2 className="msname" aria-label={name}>
+                    <button className="rowbtn msline" type="button" aria-label={name} onClick={() => setEditing({ kind: 'milestone', id: m.id })}>
                       <span className="grow strong small">
-                        <MilestoneDiamond state={diamondFor(plan, m, ctx)} />
-                        <span className={late ? 'latetext' : undefined}>Milestone: {m.title}</span>
+                        <MilestoneDiamond state={diamond} />
+                        <span className={late ? 'latetext' : undefined}>{m.title}</span>
                       </span>
-                      <span className="small quiet">{meta}</span>
-                      <span className="editcue" aria-hidden="true">
-                        Edit
-                      </span>
+                      <span className="small quiet msmeta">{keepDate(meta)}</span>
                     </button>
                   </h2>
                 )}
+                {foldButton(m.id, m.title)}
                 {editing?.kind === 'milestone' && editing.id === m.id && <MilestoneEditor plan={plan} ctx={ctx} milestoneId={m.id} onClose={close} />}
               </div>
               {isOpen(m.id) && (
@@ -348,22 +429,30 @@ export function ProjectBody(props: {
             </div>
           );
         })}
-        {/* The implicit Project end: the project's end, always last, holding the tasks with no milestone. */}
-        <div className={`msgroup${dropOn(LOOSE)}`} role="group" aria-label={`Project end, due ${formatDate(plan.project.end)}`} data-drop={LOOSE}>
-          <div className="mshead">
-            {foldButton(LOOSE, 'Project end')}
-            <h2 className="msname" aria-label={`Project end, due ${formatDate(plan.project.end)}`}>
-              <div className="rowstatic taskstatic grow">
-                <span className="grow strong small">
-                  <MilestoneDiamond state={doneDiamond(plan, ctx)} />
-                  Project end
-                </span>
-                <span className="small quiet">due {formatDate(plan.project.end)}</span>
+        {/* The implicit Project end: the project's end, always last, holding the tasks with no milestone, and its own Add
+            task. Left out while the project has no tasks, when Add task sits under the status. */}
+        {!empty && (
+          <div className={`msgroup${dropOn(LOOSE)}`} role="group" aria-label={`Project end, due ${formatDate(plan.project.end)}`} data-drop={LOOSE}>
+            <div className="mshead">
+              <h2 className="msname" aria-label={`Project end, due ${formatDateLong(plan.project.end)}`}>
+                <div className="rowstatic taskstatic grow msline">
+                  <span className="grow strong small">
+                    <MilestoneDiamond state={doneDiamond(plan, ctx)} />
+                    Project end
+                  </span>
+                  <span className="small quiet msmeta">due {keepDate(formatDate(plan.project.end))}</span>
+                </div>
+              </h2>
+              {foldButton(LOOSE, 'Project end')}
+            </div>
+            {isOpen(LOOSE) && (
+              <div className="mstasks">
+                {taskRows(loose, false, 'Project end')}
+                {addTaskButton('project', null)}
               </div>
-            </h2>
+            )}
           </div>
-          {isOpen(LOOSE) && <div className="mstasks">{taskRows(loose, false, 'Project end')}</div>}
-        </div>
+        )}
         {drag && (
           <div className="taskghost" style={{ top: drag.y }} aria-hidden="true">
             {drag.title}
@@ -371,20 +460,14 @@ export function ProjectBody(props: {
         )}
       </div>
 
-      <div className="row">
-        {addTaskButton('project', null)}
-        <div className="editrow addrow">
-          <Button variant={layout === 'phone' ? 'quiet' : 'secondary'} size="compact" type="button" onClick={() => setEditing({ kind: 'addMilestone' })}>
-            {plus('Milestone')}
-          </Button>
-          {editing?.kind === 'addMilestone' && <MilestoneEditor plan={plan} ctx={ctx} onClose={close} />}
-        </div>
-      </div>
+      {!empty && addMilestone}
 
       {/* The tasks come first; the timeline and the questions about the project follow them. */}
-      <ProjectProgress plan={plan} ctx={ctx} st={st} />
+      {!empty && <ProjectProgress plan={plan} ctx={ctx} st={st} />}
 
-      <OverdueFix plan={plan} ctx={ctx} />
+      <div ref={fixRef}>
+        <OverdueFix plan={plan} ctx={ctx} quiet={asking} />
+      </div>
 
       <div className="row small changeline" role="status">
         {latest?.text && (
@@ -397,24 +480,13 @@ export function ProjectBody(props: {
         )}
       </div>
 
-      {st.ended && (
-        <div className="panel stack8">
-          <CloseProject plan={plan} ctx={ctx} {...(props.onClosed ? { onClosed: props.onClosed } : {})} />
-        </div>
-      )}
-
       <HomeNotes home={{ type: 'project', id: plan.project.id }} filter={filter} />
 
-      {layout === 'phone' ? (
-        <button className="card projbtn morerow" type="button" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
-          <span>Project settings</span>
-          <Icon name="chevron-right" className="chev" />
-        </button>
-      ) : (
-        <Button variant="link" className="small settingsbtn" type="button" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
-          <span>Project settings</span>
+      <div>
+        <Button variant="quiet" size="compact" className="settingsbtn" type="button" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
+          Project settings
         </Button>
-      )}
+      </div>
       {settingsOpen && (
         <ProjectSettings
           plan={plan}
@@ -430,9 +502,9 @@ export function ProjectBody(props: {
 }
 
 /**
- * A dialog whose fields change nothing until Save, which writes them in one go, with Undo; Cancel drops them, and Esc
- * or the backdrop does when nothing has changed. Pause, Finish and Drop act at once, as they do elsewhere, each with
- * its Undo.
+ * A sheet of the project's fields, which change nothing until Save, which writes them in one go, with Undo; Cancel drops
+ * them, and Esc or the backdrop does when nothing has changed. Cancel and Save are pinned at its foot, Save its one
+ * filled button. Its state actions live on the project itself, beside its status.
  */
 function ProjectSettings(props: {
   plan: ProjectPlan;
@@ -459,8 +531,8 @@ function ProjectSettings(props: {
   const form = { ...live, ...edits };
   const [error, setError] = useState('');
   const tie = useFieldError(error !== UNSAVED && error);
-  const st = status(plan, ctx);
   const older = (project.slip_log ?? []).slice(0, -1).reverse();
+  const formId = useId();
   const btn = { size: 'compact' as const, className: layout === 'phone' ? 'grow' : undefined };
   const edit = (fields: Partial<typeof live>) => {
     setEdits({ ...edits, ...fields });
@@ -489,9 +561,29 @@ function ProjectSettings(props: {
   };
 
   return (
-    <Sheet label="Project settings" tall onClose={leave}>
-      <form className="stack8 editor" onSubmit={save}>
-        <h2>Project settings</h2>
+    <Sheet
+      title="Project settings"
+      tall
+      onClose={leave}
+      footer={
+        <>
+          {error && (
+            <div className="fielderr" {...tie.message} role="alert">
+              {error}
+            </div>
+          )}
+          <div className="btnrow">
+            <Button {...btn} type="button" onClick={props.onClose}>
+              Cancel
+            </Button>
+            <Button ref={saveRef} {...btn} variant="primary" type="submit" form={formId}>
+              Save
+            </Button>
+          </div>
+        </>
+      }
+    >
+      <form id={formId} className="stack8 editor" onSubmit={save}>
         <label className="popfield">
           Name
           <input maxLength={MAX_TITLE} className="field" {...tie.field(!form.title.trim())} value={form.title} onChange={(event) => edit({ title: event.target.value })} />
@@ -510,34 +602,7 @@ function ProjectSettings(props: {
         {project.state === 'active' && (
           <EstimateSlider kind="aim" label="Weekly aim" noneLabel="None" value={form.weekly_aim} onChange={(aim) => edit({ weekly_aim: aim || null })} />
         )}
-        {error && (
-          <div className="fielderr" {...tie.message} role="alert">
-            {error}
-          </div>
-        )}
-        <div className="row">
-          <Button ref={saveRef} {...btn} variant="primary" type="submit">
-            Save
-          </Button>
-          <Button {...btn} type="button" onClick={props.onClose}>
-            Cancel
-          </Button>
-        </div>
       </form>
-      {(project.state === 'active' || project.state === 'paused') && (
-        <div className="stack8">
-          <div>
-            <Button
-              size="compact"
-              type="button"
-              onClick={() => apply(() => (project.state === 'paused' ? resumeProject(plan, ctx) : pauseProject(plan, ctx)))}
-            >
-              {project.state === 'paused' ? 'Resume' : 'Pause'}
-            </Button>
-          </div>
-        </div>
-      )}
-      {!st.ended && <CloseProject plan={plan} ctx={ctx} changeEnd={false} {...(props.onClosed ? { onClosed: props.onClosed } : {})} />}
       {older.length > 0 && (
         <div className="stack8">
           <h3>Earlier changes</h3>

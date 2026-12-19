@@ -182,7 +182,10 @@ export const COLUMN_GAP = 4;
 // Shorter than this, a block draws no edge to change its length: the edge, at least 4px, would take more than a quarter
 // of it, and most presses would change its length instead of moving it. Shift and the arrow keys still do.
 const EDGE_MIN = 16;
-const LANE_ROW = 28;
+// A band row holds a chip of two lines (week-07 A2), so more names show whole.
+const LANE_ROW = 40;
+// A time range's rail is at least a one-line row tall.
+const RAIL_MIN = 28;
 /** A day's band shows this many rows at most, the last saying how many more there are. */
 const LANE_MAX = 3;
 
@@ -388,7 +391,7 @@ export function WeekGrid(props: WeekGridProps) {
                   // Across its days it's one chip, from its first: each later day has its words for a screen reader.
                   if (first !== date) return covers(a, date) && a.draw ? <span key={a.id} className="sr">{a.alt}</span> : null;
                   const span = diffDays(first, a.to > days[6]! ? days[6]! : a.to) + 1;
-                  const style = { top: laneAt.rows[i]! * LANE_ROW + 2, width: `calc(${span} * 100% + ${(span - 1) * COLUMN_GAP}px)` };
+                  const style = { top: laneAt.rows[i]! * LANE_ROW + 2, height: LANE_ROW - 4, width: `calc(${span} * 100% + ${(span - 1) * COLUMN_GAP}px)` };
                   if (a.draw) return <span key={a.id}>{a.draw(style)}</span>;
                   return (
                     <button
@@ -478,7 +481,7 @@ export function WeekGrid(props: WeekGridProps) {
                 {props.ranges
                   ?.filter((r) => r.date === date)
                   .map((r) => (
-                    <Fragment key={r.key}>{r.draw(y(r.from), Math.max(LANE_ROW, y(r.to) - y(r.from)))}</Fragment>
+                    <Fragment key={r.key}>{r.draw(y(r.from), Math.max(RAIL_MIN, y(r.to) - y(r.from)))}</Fragment>
                   ))}
                 {blocks.map((b) => {
                   const at = drag?.id === b.id ? { ...b, ...drag.slot } : b;

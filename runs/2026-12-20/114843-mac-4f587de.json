@@ -1,0 +1,116 @@
+{
+ "kind": "mac",
+ "commit": "4f587deeaf917e57eb0459477ff9d387dd6f198d",
+ "runner": "macos-15",
+ "at": "2026-12-20T11:48:43.112Z",
+ "rows": [
+  {
+   "kpi": "capture.open",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 200,
+   "p50": 6,
+   "p95": 19.1,
+   "p99": 29.5
+  },
+  {
+   "kpi": "capture.global",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 200,
+   "p50": 1.4,
+   "p95": 18.3,
+   "p99": 27.5
+  },
+  {
+   "kpi": "capture.key",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 600,
+   "p50": 5.3,
+   "p95": 29.7,
+   "p99": 43
+  },
+  {
+   "kpi": "capture.save",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 200,
+   "p50": 15.7,
+   "p95": 48.1,
+   "p99": 68.1
+  },
+  {
+   "kpi": "start.cold",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 20,
+   "p50": 5387.7,
+   "p95": 6188.7,
+   "p99": 6840.2
+  },
+  {
+   "kpi": "start.warm",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 20,
+   "p50": 1566.3,
+   "p95": 2179,
+   "p99": 2423.2
+  },
+  {
+   "kpi": "start.resume",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 200,
+   "p50": 13.3,
+   "p95": 22.6,
+   "p99": 27.3
+  },
+  {
+   "kpi": "nav.today",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 200,
+   "p50": 18.5,
+   "p95": 33.1,
+   "p99": 37.9
+  },
+  {
+   "kpi": "nav.week",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 200,
+   "p50": 23,
+   "p95": 36.7,
+   "p99": 46.4
+  },
+  {
+   "kpi": "nav.done",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 200,
+   "p50": 17.3,
+   "p95": 32.1,
+   "p99": 42.6
+  },
+  {
+   "kpi": "nav.analytics",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 200,
+   "p50": 19.7,
+   "p95": 28.3,
+   "p99": 34.1
+  },
+  {
+   "kpi": "mem.heap",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 1,
+   "p50": 147.5,
+   "p95": 147.5,
+   "p99": 147.5
+  }
+ ]
+}

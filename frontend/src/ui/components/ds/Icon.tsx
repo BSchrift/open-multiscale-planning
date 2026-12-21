@@ -163,6 +163,21 @@ const PATHS = {
     </>
   ),
   live: <circle className="fc" cx="12" cy="12" r="4.5" />,
+  // Mock (kind marks, option B): a project as a flag at its end, a practice as a loop that comes round each week.
+  project: (
+    <>
+      <path d="M6.5 20.5V4" />
+      <path d="M6.5 4.5h11l-2.5 4 2.5 4h-11" />
+    </>
+  ),
+  practice: (
+    <>
+      <path d="M4.5 12.5V11a4 4 0 0 1 4-4h11" />
+      <path d="M16.5 4l3 3-3 3" />
+      <path d="M19.5 11.5V13a4 4 0 0 1-4 4h-11" />
+      <path d="M7.5 20l-3-3 3-3" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

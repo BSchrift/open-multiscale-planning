@@ -5,6 +5,7 @@
 // the same row lit when they close; a goal, project or practice on its page. On desktop it's a dialog near the top,
 // built like Capture's.
 
+import { KindIcon, KindMark, kindOption } from '../../components/ds/KindMock';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { backlogGoal, isBacklog } from '../../../core/backlog';
@@ -332,6 +333,15 @@ function Chips(props: { kind: SearchKind | null; onKind(kind: SearchKind | null)
 
 const DOTS = { project: LOOK.project, oneoff: LOOK.one_off } as const;
 
+/** Mock (kind marks): a place row's mark by option, or null for main's. */
+function placeMark(row: ResultRow) {
+  const kind = row.hit.kind === 'place' && (row.mark === 'project' || row.mark === 'practice') ? row.mark : null;
+  if (!kind) return null;
+  if (kindOption === 'a' || kindOption === 'c') return <KindMark kind={kind} />;
+  if (kindOption === 'b') return <KindIcon kind={kind} />;
+  return null;
+}
+
 /** A row: its mark on the title's line, the title with the words typed in bold, the meta line, then the match's line. */
 function RowBody(props: { row: ResultRow; typed: string; colourOf: Parameters<typeof TagPills>[0]['colourOf'] }) {
   const { row, typed } = props;
@@ -339,13 +349,13 @@ function RowBody(props: { row: ResultRow; typed: string; colourOf: Parameters<ty
   return (
     <>
       <span className="srmark" aria-hidden="true">
-        {dot ? (
+        {placeMark(row) ?? (dot ? (
           <span className={`pkkind k-${dot}`} />
         ) : row.mark === 'done' || row.mark === 'cancelled' ? (
           <AnswerBadge answer={row.mark === 'done' ? 'done' : 'notdone'} small />
         ) : (
           <Icon name={row.mark === 'note' ? 'note' : row.mark === 'inbox' ? 'inbox' : 'goals'} size={16} />
-        )}
+        ))}
       </span>
       <span className="pkmain">
         <span className="pktitle">{mark(row.title, typed)}</span>

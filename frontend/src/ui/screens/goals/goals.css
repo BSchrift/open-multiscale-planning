@@ -496,3 +496,74 @@
   font: inherit;
   color: inherit;
 }
+
+/* Mock only (kind marks, round 1, ds/KindMock.tsx). Options a and b put their lead in the rows' indent, so titles stay
+   where they are; c's headings sit where the rows' titles start; d's meters take a column at each row's end. */
+[data-layout='phone'] .goalspage.kopt-a .projbtn:not(.backlogbtn),
+[data-layout='phone'] .goalspage.kopt-b .projbtn:not(.backlogbtn) {
+  padding-left: calc(var(--space-8) + var(--space-1) - var(--kindslot) - var(--space-2));
+}
+
+[data-layout='desktop'] .goalspage.kopt-a .prow:not(.backlogrow) .prowhead,
+[data-layout='desktop'] .goalspage.kopt-b .prow:not(.backlogrow) .prowhead {
+  padding-left: calc(var(--space-8) + var(--space-3) - var(--kindslot) - var(--space-3));
+}
+
+[data-layout] .goalspage.kopt-c {
+  --kindslot: var(--space-3);
+}
+
+[data-layout='phone'] .goalspage .kindgroup > .kindhead {
+  padding: var(--space-4) var(--space-4) var(--space-1);
+  border-top: 1px solid var(--hairline);
+}
+
+[data-layout='phone'] .goalspage .kindgroup > .kindhead + .projbtn,
+[data-layout='phone'] .goalspage .kindgroup > .kindhead + div > .projbtn {
+  border-top: 0;
+}
+
+[data-layout='phone'] .goalspage .kindgroup > .row {
+  padding: 0 var(--space-4) var(--space-1) calc(var(--space-8) + var(--space-1));
+  border-top: 1px solid var(--hairline);
+}
+
+[data-layout='desktop'] .goalspage .kindgroup > .kindhead {
+  padding: var(--space-4) 0 var(--space-1) calc(var(--space-8) + var(--space-3) - var(--kindslot) - var(--space-2));
+}
+
+[data-layout='desktop'] .goalspage .nested > .kindgroup + .kindgroup {
+  border-top: 1px solid var(--hairline);
+}
+
+[data-layout='desktop'] .goalspage .kindgroup > .kindhead + .prow {
+  border-top: 0;
+}
+
+[data-layout='desktop'] .goalspage .kindgroup > .row {
+  padding: var(--space-1) 0 var(--space-4) calc(var(--space-8) + var(--space-3));
+}
+
+[data-layout='desktop'] .goalspage .kindgroup + .prow {
+  border-top: 1px solid var(--hairline);
+}
+
+[data-layout='desktop'] .goalspage .pmain > .kindmeter {
+  margin-left: auto;
+}
+
+/* At the largest text sizes, d's meter drops under the row's words, as a trailing column does. */
+[data-layout='phone'] .goalspage.kopt-d.kbig .projbtn {
+  flex-wrap: wrap;
+}
+
+[data-layout='phone'] .goalspage.kopt-d.kbig .projbtn > .kindmeter {
+  order: 2;
+  flex-basis: 100%;
+  justify-content: flex-start;
+}
+
+[data-layout='phone'] .goalspage.kopt-d.kbig .projbtn > .kindmeter .weekring {
+  width: 1em;
+  height: 1em;
+}

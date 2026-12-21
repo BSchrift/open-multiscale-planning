@@ -8,6 +8,7 @@
 // they go, each with its own Undo. A dropped practice shows its block and says so. Planning has no fields: it's
 // the app's own task, finished by finishing the plan, so its popup has its block's section and Close.
 
+import { KindLine, kindOption } from '../../components/ds/KindMock';
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../core/dates';
@@ -86,6 +87,8 @@ function PracticePopup(props: { practice: Practice; goals: readonly Objective[];
     <PopupShell
       label={p.title}
       name={draft.form.title}
+      // The Goal field below says where it lives, so the line says only its kind.
+      {...(kindOption ? { top: <KindLine kind="practice" /> } : {})}
       rename={(title) => draft.edit({ title })}
       leave={draft.leave}
       close={close}

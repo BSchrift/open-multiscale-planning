@@ -31,6 +31,8 @@ import { Icon } from '../../components/ds/Icon';
 import { GoalNotes } from '../notes/NoteList';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
+import { useLargeText } from '../../app/largeText';
+import { EndBar, KindGroup, KindLead, kindOption, kindSaid, WeekRing } from '../../components/ds/KindMock';
 
 const NO_GOAL = 'nogoal';
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -234,16 +236,32 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     const week = data.practiceWeek[p.id];
     const time = week ? `${formatMinutes(week.spent_min)} of ${formatMinutes(week.target_min)} this week` : '';
     const paused = p.state === 'paused' && <Pill tone="grey">Paused</Pill>;
+    // Mock (kind marks): each option's lead, meter, meta words and the kind said where no word shows it.
+    const lead = (kindOption === 'a' || kindOption === 'b') && (
+      <span className="kindslot">
+        <KindLead kind="practice" />
+      </span>
+    );
+    const meter = kindOption === 'd' && week && (
+      <span className="kindmeter">
+        <WeekRing spent={week.spent_min} target={week.target_min} />
+      </span>
+    );
+    const said = kindOption && kindOption !== 'a' && <span className="sr">{kindSaid('practice')}</span>;
+    const meta = kindOption === 'a' ? `Practice${p.state === 'active' && time ? ` · ${time}` : ''}` : time;
     if (phone) {
       return (
         <div key={p.id}>
           <button ref={headRef(`practice:${p.id}`)} className="projbtn" type="button" aria-haspopup="dialog" onClick={() => setPracticeOpen(p.id)}>
+            {lead}
             <span className="grow">
               <span className="lineblock">
-                {p.title} {paused}
+                {p.title}
+                {said} {paused}
               </span>
-              <span className="small quiet lineblock">{time}</span>
+              <span className="small quiet lineblock">{meta}</span>
             </span>
+            {meter}
             <Icon name="chevron-right" className="chev" />
           </button>
         </div>
@@ -253,10 +271,13 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
       <div key={p.id} className="prow">
         <div className="prowhead">
           <button ref={headRef(`practice:${p.id}`)} className="pmain" type="button" aria-haspopup="dialog" onClick={() => setPracticeOpen(p.id)}>
+            {lead}
             <span className="grow">
-              <span className="strong">{p.title}</span> {paused}
-              <span className="small quiet lineblock">Practice{p.state === 'active' && time ? `, ${time}` : ''}</span>
+              <span className="strong">{p.title}</span>
+              {said} {paused}
+              <span className="small quiet lineblock">{kindOption ? meta : `Practice${p.state === 'active' && time ? `, ${time}` : ''}`}</span>
             </span>
+            {meter}
           </button>
         </div>
       </div>
@@ -266,16 +287,32 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
   const projectRow = (plan: ProjectPlan) => {
     const st = status(plan, ctx);
     const { project } = plan;
+    const lead = (kindOption === 'a' || kindOption === 'b') && (
+      <span className="kindslot">
+        <KindLead kind="project" />
+      </span>
+    );
+    const meter = kindOption === 'd' && st.pill !== 'Not started' && (
+      <span className="kindmeter">
+        <EndBar pct={st.pct} {...(project.state === 'paused' ? {} : { expected: st.expected })} />
+      </span>
+    );
+    const said = kindOption && <span className="sr">{kindSaid('project')}</span>;
     if (phone) {
       return (
         <button key={project.id} className="projbtn" type="button" onClick={() => nav.go('goals', { project: project.id })}>
+          {lead}
           <span className="grow">
-            <span className="lineblock">{project.title}</span>
+            <span className="lineblock">
+              {project.title}
+              {said}
+            </span>
             <span className="pillrow">
               <Pill tone={st.tone}>{st.pill}</Pill>
               <span className="small quiet">{shortWord(st)}</span>
             </span>
           </span>
+          {meter}
           <Icon name="chevron-right" className="chev" />
         </button>
       );
@@ -286,14 +323,17 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
       <div key={project.id} className="prow" data-project={project.id}>
         <div className="prowhead">
           <button ref={headRef(key)} className="pmain" type="button" aria-expanded={!!open[key]} onClick={() => toggle(key)}>
+            {lead}
             <span className="qcaret" aria-hidden="true">
               <Icon name={open[key] ? 'chevron-down' : 'chevron-right'} size={16} />
             </span>
             <span className="row grow">
               <span className="strong">{project.title}</span>
+              {said}
               <Pill tone={st.tone}>{st.pill}</Pill>
               <span className="small quiet">{count ? plural(count, 'milestone') : 'No milestones'}</span>
             </span>
+            {meter}
           </button>
         </div>
         {open[key] && (
@@ -315,7 +355,16 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     );
   };
 
-  const addButtons = (goal: string | null, withProject: boolean, backlogGoal?: Objective) => (
+  // Mock (kind marks, option c): each group's own Add at its end.
+  const addOne = (kind: 'project' | 'practice', goal: string) => (
+    <div className="row">
+      <Button variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" onClick={() => setAdding({ kind, goal })}>
+        {kind === 'project' ? 'Add project' : 'Add practice'}
+      </Button>
+    </div>
+  );
+
+  const addButtons = (goal: string | null, withProject: boolean, backlogGoal?: Objective, withPractice = true) => (
     <div className="row">
       {/* On desktop Add task lives inside the backlog; on phone the backlog is a page away, so the card keeps Add task. */}
       {phone && backlogGoal && (
@@ -328,9 +377,11 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
           Add project
         </Button>
       )}
-      <Button variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" onClick={() => setAdding({ kind: 'practice', goal })}>
-        Add practice
-      </Button>
+      {withPractice && (
+        <Button variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" onClick={() => setAdding({ kind: 'practice', goal })}>
+          Add practice
+        </Button>
+      )}
     </div>
   );
 
@@ -400,7 +451,13 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     const worst = flagged[0];
     const isOpen = !!open[goal.id];
     const inBacklog = backlogTasks ? `${plural(backlogTasks, 'task')} with no project` : '';
-    const counts = [own.length ? plural(own.length, 'practice') : '', projects.length ? plural(projects.length, 'project') : '', inBacklog].filter(Boolean).join(', ');
+    const counts = (
+      kindOption === 'c'
+        ? [projects.length ? plural(projects.length, 'project') : '', own.length ? plural(own.length, 'practice') : '', inBacklog]
+        : [own.length ? plural(own.length, 'practice') : '', projects.length ? plural(projects.length, 'project') : '', inBacklog]
+    )
+      .filter(Boolean)
+      .join(', ');
     const idle = inBacklog ? `Nothing active. ${inBacklog.charAt(0).toUpperCase()}${inBacklog.slice(1)}.` : 'Nothing active.';
     const line = notNow ? `Not now. Asking again ${formatDate(goal.not_now_until!)}.` : has ? counts : asks ? `${idle} Still a goal?` : idle;
     // Open, a goal with nothing active asks inside instead.
@@ -453,8 +510,25 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
         </div>
         {isOpen && (
           <div className="nested stack8">
-            {own.map(practiceRow)}
-            {projects.map(projectRow)}
+            {kindOption === 'c' ? (
+              <>
+                {projects.length > 0 && (
+                  <KindGroup kind="project" count={projects.length} add={addOne('project', goal.id)}>
+                    {projects.map(projectRow)}
+                  </KindGroup>
+                )}
+                {own.length > 0 && (
+                  <KindGroup kind="practice" count={own.length} add={addOne('practice', goal.id)}>
+                    {own.map(practiceRow)}
+                  </KindGroup>
+                )}
+              </>
+            ) : (
+              <>
+                {own.map(practiceRow)}
+                {projects.map(projectRow)}
+              </>
+            )}
             {backlogRow(goal)}
             <GoalNotes
               goal={goal}
@@ -479,7 +553,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
               </div>
             )}
             {addForms(goal.id, goal.title)}
-            {addButtons(goal.id, true, goal)}
+            {kindOption === 'c' ? (phone || !projects.length || !own.length) && addButtons(goal.id, !projects.length, goal, !own.length) : addButtons(goal.id, true, goal)}
           </div>
         )}
       </div>
@@ -524,8 +598,9 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
   // On the page rather than in the row, so it stays open when its practice moves to another goal.
   const sheetPractice = practices.find((p) => p.id === practiceOpen);
   const stretchPlanning = useStretchPlanning();
+  const big = useLargeText();
   return (
-    <div className={phone ? 'stack goalspage' : 'wrap stack goalspage'}>
+    <div className={`${phone ? 'stack goalspage' : 'wrap stack goalspage'}${kindOption ? ` kopt-${kindOption}` : ''}${kindOption && big ? ' kbig' : ''}`}>
       <h1>Goals</h1>
       {/* Today's row asks to plan the stretch; here, once its planning has a time, only when. */}
       {phone && stretchPlanning.at && (

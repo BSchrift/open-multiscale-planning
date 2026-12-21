@@ -2,6 +2,7 @@
 // question and the latest change with Undo, and Project settings in a dialog. The same body opens inline on desktop
 // and as a page on phone.
 
+import { KindLine, kindOption } from '../../components/ds/KindMock';
 import { useId, useRef, useState } from 'react';
 import type { FormEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { formatDate, formatMinutes, isDay, localDate } from '../../../core/dates';
@@ -598,7 +599,13 @@ export function ProjectPage(props: {
             {slot}
           </div>
         )}
-        <div className="small quiet">{props.goal ?? 'No goal'}</div>
+        {kindOption ? (
+          <div>
+            <KindLine kind="project" goal={props.goal ?? 'No goal'} />
+          </div>
+        ) : (
+          <div className="small quiet">{props.goal ?? 'No goal'}</div>
+        )}
       </div>
       {phone && slot}
       {filter && tags.length > 0 && !shown && <p className="quiet">{nothingTagged(plan.project.title, filter)}</p>}

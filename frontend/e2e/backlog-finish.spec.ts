@@ -1,6 +1,6 @@
 // Finishing a project with tasks left: one unticked box moves them to the goal's backlog, at desktop and phone sizes.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import { expectTapTarget, openSeeded, readRecord } from './seed';
 import type { Seed } from './seed';
 

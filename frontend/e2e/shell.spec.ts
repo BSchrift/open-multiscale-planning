@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page, Route } from '@playwright/test';
 // By pane rather than by content, so this keeps working whatever each screen goes on to render.
 import { openSeeded, pane, settled, textSize } from './seed';

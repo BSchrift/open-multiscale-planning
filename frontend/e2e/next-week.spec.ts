@@ -1,7 +1,7 @@
 // Adding to next week from Process, Capture, and in Pick to the week after the one planned, named by its dates: the same
 // week pick dated a week later, so that week's planning opens with the task already picked. At desktop and phone size.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { processTo } from './journeys/journey';
 import { NOW as PICK_NOW, SAMPLE } from './pick-sample';

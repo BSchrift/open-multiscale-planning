@@ -1,7 +1,7 @@
 // A day's list of tasks with no time: on phone, "For today" pinned under the strip's day row, three rows and "N more",
 // ticked in place; "For tomorrow" on the day after; and at the accessibility text sizes, scrolling with the page, folded.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, readRecord } from './seed';
 import type { Seed } from './seed';

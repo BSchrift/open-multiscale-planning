@@ -273,6 +273,48 @@ jobs:
             frontend/playwright-report
             frontend/test-results
 
+  # The browser's desktop screen specs in the Mac app, each test in a freshly launched app on a data folder of its own
+  # (scripts/e2e.sh electron-screens). Starting the app for every test is slow, so they're split across runners to end
+  # before e2e-browser, one app at a time on each: two apps on one display take the window focus from each other, which
+  # ends a drag part way. With a virtual display the size of a desktop screen.
+  e2e-electron-screens:
+    runs-on: ubuntu-latest
+    needs: [frontend]
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      # As e2e-electron fetches it.
+      - id: electron-version
+        run: echo "version=$(node -p "require('electron/package.json').version")" >>"$GITHUB_OUTPUT"
+        working-directory: frontend
+      - id: electron
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ steps.electron-version.outputs.version }}
+      - name: Download Electron
+        run: ../scripts/retry.sh "the Electron download" node node_modules/electron/install.js
+        working-directory: frontend
+      - run: xvfb-run -a -s "-screen 0 1920x1200x24" npm run e2e:electron -- --project=desktop --shard=${{ matrix.shard }}/4
+        working-directory: frontend
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: e2e-electron-screens-${{ matrix.shard }}
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+
   # Whether the iPhone and widgets jobs run, since they hold the few macOS runners: always on main and on a run started
   # by hand, and for a pull request only when it changes that job's native code, its app shell or what runs its tests,
   # or has the ios label (scripts/ci-changes.sh, and "When the iPhone tests run" in docs/testing.md). The run's summary

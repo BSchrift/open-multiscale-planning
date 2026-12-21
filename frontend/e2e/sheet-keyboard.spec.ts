@@ -2,7 +2,7 @@
 // can't open a keyboard in a test, so this sets what app/keyboard.ts measures with an iPhone's keyboard and the bar of
 // arrows and Done above it up, 380pt in all, and draws a stand-in keyboard there for the screenshots. The iPhone's own
 // versions of these, with the real keyboard, are in TaskPopupUITests and CaptureUITests.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openSeeded } from './seed';
 import type { Seed } from './seed';

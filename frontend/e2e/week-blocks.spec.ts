@@ -2,7 +2,7 @@
 // layouts, Remove on phone, and a past week, which can be read but not changed. week.spec.ts has moving blocks, To
 // schedule and the week arrows.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, pane, pressOn, release, withClockStill } from './seed';
 import type { Seed } from './seed';

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { goals, openProject } from './journeys/journey';
 import { openSeeded, pane, startPlanningOnToday, textSize } from './seed';

@@ -3,7 +3,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { openSeeded, readRecord, startPlanningOnToday } from './seed';
+import { openSeeded, planStretch, readRecord, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Los_Angeles' });
@@ -42,7 +42,8 @@ test('Mark project done on Pick sends each task where it was chosen, and one Und
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
   await startPlanningOnToday(page);
-  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  // With nothing in the Inbox, planning opens on Pick tasks.
+  await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();
   await page.getByRole('button', { name: 'Mark project done' }).click();
   const dialog = page.getByRole('dialog', { name: 'Mark Kitchen renovation done?' });
   await expect(dialog.getByRole('heading', { name: 'Mark Kitchen renovation done?' })).toBeFocused();
@@ -72,7 +73,7 @@ test("Drop project in stretch planning's Overdue sends All 4 tasks to One offs",
   await openSeeded(page, [...records, { type: 'week_plan', id: 'week:2026-12-07', fields: { week_start: '2026-12-07', finished_at: '2026-12-07T16:00:00Z' } }]);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
-  await page.getByRole('button', { name: 'Plan now' }).click();
+  await planStretch(page);
   await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Projects/ }).click();
   await page.getByRole('button', { name: 'Drop project: Kitchen renovation' }).click();
   const dialog = page.getByRole('dialog', { name: 'Drop Kitchen renovation?' });

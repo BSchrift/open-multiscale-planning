@@ -321,8 +321,8 @@
   stroke: var(--ink-3);
 }
 
-/* Mock only (kind marks, round 1, KindMock.tsx). KindMark is PR #765's rule as it stands, so the mock draws the audit's
-   mark exactly. */
+/* Mock only (kind marks, round 1, KindMock.tsx). KindMark is PR #765's rule without its margin: here a slot or its line's
+   gap spaces it, and a heading that holds it inline gives it the margin. */
 .kindmark {
   display: inline-block;
   flex: none;
@@ -379,6 +379,10 @@
 .kindline .kindicon .ico {
   width: var(--icon-sm);
   height: var(--icon-sm);
+}
+
+.sttitle > .kindmark {
+  margin-right: var(--space-2);
 }
 
 /* Option c: a goal's group heading, the kind's mark and word in the eyebrow style, and how many. */

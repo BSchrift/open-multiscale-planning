@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { openSeeded, pane, readRecord, textSize } from './seed';
+import { openSeeded, pane, readRecord, screenStill, textSize } from './seed';
 import type { Seed } from './seed';
 
 // Tags in One offs, Done tasks, Done and Goals: pills on the rows, and the tag filter's slot, which carries from one
@@ -52,6 +52,8 @@ async function go(page: Page, phone: boolean, label: 'One offs' | 'Done') {
   } else {
     await nav.getByRole('button', { name: label, exact: true }).click();
   }
+  await expect(pane(page, label)).toBeVisible();
+  await screenStill(page);
 }
 
 /** Shows only one tag from the slot's picker, after Show all when a tag is chosen. */

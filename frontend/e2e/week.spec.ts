@@ -3,7 +3,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, grabMouse, openSeeded, overNowLine, textSize, touchDrag } from './seed';
+import { expectTapTarget, grabMouse, openSeeded, overNowLine, screenStill, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
 import { isPhone, nowCard, openBlock, openStrip, todayRead, waitingSheet } from './today';
 
@@ -38,7 +38,11 @@ async function openWeek(page: Page, list = records, now = NOW) {
     // Today makes the first stretch's planning task by itself, and its row then comes in above the day, moving the day
     // down the page.
     await expect(page.getByRole('region', { name: 'Plan your first stretch' })).toBeVisible();
-  } else await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();
+  } else {
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();
+    await expect(page.getByRole('group', { name: 'Week calendar' })).toBeVisible();
+    await screenStill(page);
+  }
   return errors;
 }
 

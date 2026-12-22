@@ -1,7 +1,7 @@
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { addDetail, deleteFromProcess, fromPlaceList, openProject } from './journeys/journey';
-import { expectTapTarget, openSeeded, settled, textSize } from './seed';
+import { expectTapTarget, openSeeded, screenStill, settled, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -231,6 +231,7 @@ test('an empty Inbox shows its quiet check and Inbox clear, centred in what is v
   const clear = inboxPane(page).locator('.inboxclear');
   await expect(clear).toHaveText('Inbox clear');
   await expect(inboxPane(page).getByText(/Inbox is empty|Anything you capture/)).toHaveCount(0);
+  await screenStill(page);
   const mark = (await clear.locator('.doneck').boundingBox())!;
   expect(mark.width).toBe(64);
   // The ring quiet, the tick green.

@@ -272,7 +272,7 @@ test('on phone, Open the day from a time in Add suggested draws that time dashed
   await page.getByRole('button', { name: /^Add suggested/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Add suggested' });
   const time = sheet.getByRole('button', { name: /^Time for Bake a test loaf: / });
-  // Its name ends with the time's words, such as 'Tue 5pm'.
+  // Its name ends with the time's words, such as 'Tue, 5pm'.
   const at = (await time.getAttribute('aria-label'))!.split(' ').at(-1)!;
   await time.click();
   await sheet.getByRole('button', { name: /^Open the day: / }).click();

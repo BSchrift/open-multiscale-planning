@@ -538,7 +538,7 @@ describe('a one off whose time or date changes', () => {
     const t = await setup(FRI, passport);
     await t.place();
     const done = await change(t, { time: 10 * 60 });
-    expect(done.said).toBe('Moved it to Wed 10am.');
+    expect(done.said).toBe('Moved it to Wed, 10am.');
     expect(await block(t)).toMatchObject({ start: at('2026-12-02', '10:00'), end: at('2026-12-02', '10:30') });
     await t.run((w) => applyPlanChange(w, done));
     expect(await block(t)).toMatchObject({ start: at('2026-12-02', '09:00') });
@@ -549,7 +549,7 @@ describe('a one off whose time or date changes', () => {
     const t = await setup(FRI, passport);
     await t.place();
     const done = await change(t, { schedule: { type: 'once', from: '2026-12-03' }, next_due: '2026-12-03' });
-    expect(done.said).toBe('Placed it at its set time, Thu 9am.');
+    expect(done.said).toBe('Placed it at its set time, Thu, 9am.');
     expect((await block(t))?.cancelled).toBe(true);
     expect(await block(t, 'due:pass:2026-12-03')).toMatchObject({ start: at('2026-12-03', '09:00') });
   });
@@ -558,7 +558,7 @@ describe('a one off whose time or date changes', () => {
     const t = await setup(FRI, passport);
     await t.place();
     const taken = await change(t, { time: 7 * 60 });
-    expect(taken.said).toBe('Removed it from Wed 9am and moved it to To schedule.');
+    expect(taken.said).toBe('Removed it from Wed, 9am and moved it to To schedule.');
     await t.run((w) => applyPlanChange(w, taken));
     const cleared = await change(t, { time: null });
     expect(cleared.said).toBe('');

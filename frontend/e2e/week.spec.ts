@@ -384,7 +384,7 @@ test("phone: Today's strip of days, a block's sheet, and Move to another day", a
   await expectTapTarget(sheet.getByRole('button', { name: 'Move to…', exact: true }));
   await sheet.getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
-  await expect(page.getByText('Moving Draft the summary, 1h, from Tue 6pm')).toBeVisible();
+  await expect(page.getByText('Moving Draft the summary, 1h, from Tue, 6pm')).toBeVisible();
   const handle = page.getByRole('slider', { name: /^Time for Draft the summary/ });
   await handle.focus();
   await page.keyboard.press('ArrowDown');
@@ -499,7 +499,7 @@ test('phone: a day with no slot stays readable', async ({ page }, info) => {
   await expect(block).toHaveAccessibleName(/Selected\.$/);
   await nowCard(page, true).getByRole('button', { name: 'Move' }).tap();
   await page.getByRole('menuitem', { name: 'Choose a time…' }).click();
-  await expect(page.getByText('Moving Draft the summary, 1h, from Tue 6pm')).toBeVisible();
+  await expect(page.getByText('Moving Draft the summary, 1h, from Tue, 6pm')).toBeVisible();
   const thursday = (await openStrip(page)).getByRole('button', { name: /^Thu.*no slot for this task/ });
   await expect(thursday).toContainText('No slot');
   const contrast = await thursday.locator('.wfree').evaluate((el) => {
@@ -758,7 +758,7 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   await lane.getByRole('button', { name: friday }).click();
   const panel = phone ? page.getByRole('dialog', { name: 'Morning run' }) : page.getByRole('group', { name: 'Morning run' });
   await expect(panel.getByText('Practice, 30m on Friday, usually 9:30am')).toBeVisible();
-  await panel.getByRole('button', { name: 'Fri 9:30am to 10am' }).click();
+  await panel.getByRole('button', { name: 'Fri, 9:30am to 10am' }).click();
   await expect(page.getByText('Placed Morning run, Fri Nov 6, 9:30am')).toBeVisible();
   await expect(lane.getByRole('button', { name: friday })).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -768,7 +768,7 @@ test("a set-day practice taken off its set times waits above its own days: Frida
 
   // Tuesday's at 7am, then moved to 8:30, kept for Tuesdays only.
   await page.getByRole('button', { name: 'Morning run, Practice, 30 minutes on Tuesday around 7 AM, to schedule' }).click();
-  await page.getByRole('group', { name: 'Morning run' }).getByRole('button', { name: 'Tue 7am to 7:30am' }).click();
+  await page.getByRole('group', { name: 'Morning run' }).getByRole('button', { name: 'Tue, 7am to 7:30am' }).click();
   await moveByHand(page, page.getByRole('button', { name: /^Morning run, Tue Nov 3, 7am/ }), 'Morning run');
   // Each press moves it a quarter hour, keeping focus, and Enter saves it.
   for (const time of ['7:15', '7:30', '7:45', '8', '8:15', '8:30']) {
@@ -777,7 +777,7 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   }
   await page.keyboard.press('Enter');
   const ask = page.getByRole('group', { name: 'Use 8:30am in future weeks too?' });
-  await expect(ask).toHaveAccessibleDescription('Morning run moved to Tue 8:30am.');
+  await expect(ask).toHaveAccessibleDescription('Morning run moved to Tue, 8:30am.');
   await expect(ask.getByText("The last one replaces Friday's 9:30am.")).toBeVisible();
   await ask.getByRole('button', { name: 'Yes, on Tuesdays' }).click();
   await expect(page.getByText('Morning run is now 8:30am on Tuesdays.')).toBeVisible();

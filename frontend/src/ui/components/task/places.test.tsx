@@ -12,7 +12,7 @@ import { renderScreen } from '../../app/testing';
 
 afterEach(cleanup);
 
-// Monday, Nov 2 in Chicago, at 2pm.
+// Monday Nov 2 in Chicago, at 2pm.
 const ZONE = 'America/Chicago';
 const DAY = '2026-11-02';
 const at = (hour: number) => localToInstant(DAY, hour * 60, ZONE);

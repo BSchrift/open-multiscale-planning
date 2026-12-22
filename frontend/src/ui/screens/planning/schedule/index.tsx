@@ -302,7 +302,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     reset();
   };
   /** A practice's session waits in To schedule for its day, so it says where it was. */
-  const tookOffWords = (x: PlacedBlock) => `Removed ${x.title} from ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}.`;
+  const tookOffWords = (x: PlacedBlock) => `Removed ${x.title} from ${formatWeekday(x.date)}, ${formatTimeOfDay(x.start)}.`;
   const tookOff = (x: PlacedBlock) => oneSentence(tookOffWords(x), 'Moved it to To schedule.');
   const remove = async (x: PlacedBlock) => {
     const done = await run((w) => removeBlock(w, x.id));
@@ -326,7 +326,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
         return notify(`${x.title} is already on ${DAY_NAMES[weekday(slot.date)]}.`);
       }
       const day = sessionDay(x.id, x.practice_id) ?? x.date;
-      const text = `Moved ${DAY_NAMES[weekday(day)]}'s ${x.title} to ${formatWeekday(slot.date)} ${formatTimeOfDay(slot.start)}, this week only.`;
+      const text = `Moved ${DAY_NAMES[weekday(day)]}'s ${x.title} to ${formatWeekday(slot.date)}, ${formatTimeOfDay(slot.start)}, this week only.`;
       return run((w) => moveBlock(w, x.id, slotInstants(slot, zone))).then((done) => done && notify(text, { name: 'Move', subject: ofBlock(x), ...done }));
     }
     // A failed save resolves to nothing, so the block goes back, and nothing asks about a change that didn't happen.
@@ -465,7 +465,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   );
   // A practice's other sessions this week, as Place the rest would put them.
   const also = cur?.practice && !editB && usual && usual.length > 1 ? usual.filter((x) => !same(x, usual[0]!)) : [];
-  const alsoText = also.length ? `Also this week: ${new Intl.ListFormat('en-GB').format(also.map((x) => `${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}`))}.` : '';
+  const alsoText = also.length ? `Also this week: ${new Intl.ListFormat('en-GB').format(also.map((x) => `${formatWeekday(x.date)}, ${formatTimeOfDay(x.start)}`))}.` : '';
   const oneOffCls = (cur?.oneOff ?? editB?.kind === 'one_off') ? 'schoneoff' : '';
   const curKind = cur?.practice ? 'practice' : cur?.oneOff ? 'one_off' : 'project';
 
@@ -473,7 +473,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     const on = r === cur;
     const last = r.blocks[r.blocks.length - 1];
     const isSkipped = skipped.includes(r.id);
-    const sub = isSkipped ? 'Skipped' : last ? `${formatWeekday(last.date)} ${formatTimeOfDay(last.start)}${r.blocks.length > 1 ? `, and ${r.blocks.length - 1} more` : ''}` : '';
+    const sub = isSkipped ? 'Skipped' : last ? `${formatWeekday(last.date)}, ${formatTimeOfDay(last.start)}${r.blocks.length > 1 ? `, and ${r.blocks.length - 1} more` : ''}` : '';
     // A day whose set time is taken says so, under the warning, even while it's the one being placed.
     if (r.why && !isSkipped) return { on, sub: `${dayName(r.why.date)} · ${whySaid(r.why.why, false)}`, mark: <Icon name="warning" size={16} /> };
     return { on, sub: on ? '' : sub, mark: on ? <Icon name="chevron-right" size={16} /> : r.toPlace <= 0 ? <Icon name="done" size={16} /> : isSkipped ? <Icon name="minus" size={16} /> : r.practice ? null : String(i + 1) };
@@ -552,7 +552,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                         <Button
                           variant="link" className="small"
                           type="button"
-                          aria-label={`Remove from calendar: ${g.title}, ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}`}
+                          aria-label={`Remove from calendar: ${g.title}, ${formatWeekday(x.date)}, ${formatTimeOfDay(x.start)}`}
                           onClick={() => void takeOff(x)}
                         >
                           Remove from calendar

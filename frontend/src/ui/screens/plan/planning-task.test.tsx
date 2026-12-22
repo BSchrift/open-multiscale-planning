@@ -13,7 +13,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-// Quarters, Oct 1 to Dec 31 planned: the stretch from Jan 1 is next, and its planning opens on Thursday, Dec 24.
+// Quarters, Oct 1 to Dec 31 planned: the stretch from Jan 1 is next, and its planning opens on Thursday Dec 24.
 const ZONE = 'America/Chicago';
 const at = (date: string, time: string) => localToInstant(date, Number(time.slice(0, 2)) * 60 + Number(time.slice(3)), ZONE);
 const ID = stretchPlanningId('2027-01-01');
@@ -56,7 +56,7 @@ describe("the stretch's planning row on Today", () => {
   });
 
   it("waits behind the card to plan next week when both are due", async () => {
-    // Friday, Dec 25: next week's planning is due too.
+    // Friday Dec 25: next week's planning is due too.
     await renderScreen('today', {
       now: at('2026-12-25', '10:00'),
       zone: ZONE,
@@ -86,7 +86,7 @@ describe('the stretch flow and its planning task', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Finish' }));
     await waitFor(() => expect(close).toHaveBeenCalled());
-    expect(await screen.findByText('Planned Jan 1 to Mar 31 and removed its Sat 9am block.')).toBeVisible();
+    expect(await screen.findByText('Planned Jan 1 to Mar 31 and removed its Sat, 9am block.')).toBeVisible();
     expect((await getRecord(t.db, 'task', ID))?.done_at).toBe(THURSDAY);
     expect((await getRecord(t.db, 'time_block', 'sb'))?.cancelled).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -103,7 +103,7 @@ describe('the stretch flow and its planning task', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Finish' }));
     await waitFor(() => expect(close).toHaveBeenCalled());
-    await screen.findByText('Planned Jan 1 to Mar 31 and removed its Sat 9am block.');
+    await screen.findByText('Planned Jan 1 to Mar 31 and removed its Sat, 9am block.');
     t.clock.set(at('2026-12-24', '10:01'));
     expect(t.history.next().undo).toBe('Finish');
     expect((await t.history.undo()).kind).toBe('done');

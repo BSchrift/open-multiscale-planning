@@ -99,7 +99,7 @@ describe('this week before it is planned, on Today', () => {
         await w.create('time_block', { task_id: 'planning:week:2026-11-02', start: '2026-11-04T00:00:00Z', end: '2026-11-04T00:30:00Z', tz: 'America/Chicago' }, 'p1');
       },
     });
-    const set = await screen.findByRole('region', { name: 'Planning is set for Tue 6pm.' });
+    const set = await screen.findByRole('region', { name: 'Planning is set for Tue, 6pm.' });
     expect(screen.queryByRole('button', { name: 'Plan this week' })).toBeNull();
     await userEvent.click(within(set).getByRole('button', { name: 'Start now' }));
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-02' } });
@@ -414,8 +414,8 @@ describe("the week's strip and figures on Today", () => {
     const days = await strip();
     // Only what's still ahead: today's block and four piano sessions still to place.
     expect(screen.getByText('6h 30m planned')).toBeVisible();
-    expect(screen.getByText('42h 30m free of 49h')).toBeVisible();
-    expect(screen.getByText('6h 30m planned').closest('.sfsum')!.querySelector('.fitring')).toHaveClass('calm');
+    expect(screen.getByText('42h 30m free')).toBeVisible();
+    expect(screen.getByText('6h 30m planned').closest('.sfsum')!.querySelector('.fitmeter')).toHaveClass('calm');
     // Today has only its evening left, so it's packed. Under each day, its hours planned.
     expect(days[2]).toHaveAttribute('aria-pressed', 'true');
     expect(days[2]).toHaveAccessibleName('Wed Nov 4, W 4, 5h planned, 30m free, packed');
@@ -459,7 +459,7 @@ describe("the week's strip and figures on Today", () => {
     await heading('Today');
     await userEvent.click(await screen.findByRole('button', { name: 'Next week' }));
     expect(await screen.findByText('Nov 9 to Nov 15')).toBeVisible();
-    expect(screen.getByText('61h 30m free of 65h')).toBeVisible();
+    expect(screen.getByText('61h 30m free')).toBeVisible();
   });
 
   it('the strip draws each kind of block in its own colour', async () => {
@@ -619,7 +619,7 @@ describe("the week's blocks on Today's day", () => {
     await userEvent.click(within(await within(popup).findByRole('region', { name: 'Time block' })).getByRole('button', { name: 'Move to…' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Move to' })).getByRole('menuitem', { name: 'Choose a time…' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(await screen.findByText('Moving Draft the summary, 1h, from Tue 6pm')).toBeVisible();
+    expect(await screen.findByText('Moving Draft the summary, 1h, from Tue, 6pm')).toBeVisible();
     await userEvent.click((await strip())[5]!);
     await userEvent.click(screen.getByRole('button', { name: 'Move here' }));
     await waitFor(async () => expect((await block('b1')(t))?.start).toBe(at('18:00', '2026-11-07')));
@@ -808,7 +808,7 @@ describe('placing on Today from a link', () => {
 });
 
 describe('placing planning from Choose another time, on Today', () => {
-  // Friday, Nov 6 at 10am, the week planned: next week's planning task waits for a time, and Choose another time in
+  // Friday Nov 6 at 10am, the week planned: next week's planning task waits for a time, and Choose another time in
   // its sheet brought it here, 45 minutes long, waiting at 6pm today.
   const PLAN = 'planning:week:2026-11-09';
   const later: PlanningPlace = { for: '2026-11-09', minutes: 45, at: { date: FRI, start: 18 * 60, end: 18 * 60 + 45 } };
@@ -835,7 +835,7 @@ describe('placing planning from Choose another time, on Today', () => {
     (await handle()).focus();
     await userEvent.keyboard('{ArrowDown}');
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
-    expect(await screen.findByText('Scheduled planning for Fri 6:15pm.')).toBeVisible();
+    expect(await screen.findByText('Scheduled planning for Fri, 6:15pm.')).toBeVisible();
     await waitFor(async () => expect(await blocksOf(t)).toMatchObject([{ start: at('18:15', FRI), end: at('19:00', FRI) }]));
     expect(screen.queryByRole('button', { name: 'Place here' })).toBeNull();
     expect(close).not.toHaveBeenCalled();
@@ -854,7 +854,7 @@ describe('placing planning from Choose another time, on Today', () => {
     expect(await handle()).toHaveAttribute('aria-valuetext', 'Fri Nov 13, 6pm to 6:45pm');
     expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
-    expect(await screen.findByText('Scheduled planning for Fri 6pm.')).toBeVisible();
+    expect(await screen.findByText('Scheduled planning for Fri, 6pm.')).toBeVisible();
     await waitFor(async () => expect(await blocksOf(t)).toMatchObject([{ start: at('18:00', '2026-11-13'), end: at('18:45', '2026-11-13') }]));
   });
 
@@ -896,7 +896,7 @@ describe('placing planning from Choose another time, on Today', () => {
     expect(screen.getByRole('button', { name: 'Place here' })).toBeDisabled();
     await userEvent.click((await strip())[5]!);
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
-    expect(await screen.findByText(/^Scheduled planning for Sat /)).toBeVisible();
+    expect(await screen.findByText(/^Scheduled planning for Sat, /)).toBeVisible();
     await waitFor(async () => expect(await blocksOf(t, 'planning:stretch:2026-10-26')).toHaveLength(1));
     expect((await getRecord(t.db, 'task', 'planning:stretch:2026-10-26'))?.plans).toEqual(['stretch:2026-10-26', 'week:2026-11-09']);
   });

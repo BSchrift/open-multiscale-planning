@@ -68,7 +68,7 @@ test('the card to plan, next week’s planning task, and finishing it', async ({
 
   // Monday: the week was planned on Friday, so nothing asks.
   await jumpTo(page, chicago('2026-11-09', '08:00'));
-  await expect(pane(page, 'Today').getByText(phone ? 'Mon, Nov 9' : 'Monday, Nov 9')).toBeVisible();
+  await expect(pane(page, 'Today').getByText(phone ? 'Mon Nov 9' : 'Monday Nov 9')).toBeVisible();
   await expect(pane(page, 'Today').getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
   await expect(page.getByRole('region', { name: /^Plan Nov|not planned$/ })).toHaveCount(0);
 

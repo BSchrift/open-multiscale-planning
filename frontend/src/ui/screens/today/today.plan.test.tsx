@@ -167,7 +167,7 @@ describe('work that needs a new time waits in To schedule', () => {
       }
     });
     const times = within(await opened()).getByRole('group', { name: 'Suggested times for Rake the leaves' });
-    expect(within(times).getAllByRole('button')[0]).toHaveTextContent(/^(Mon|Tue|Wed|Thu) /);
+    expect(within(times).getAllByRole('button')[0]).toHaveTextContent(/^(Mon|Tue|Wed|Thu), /);
   });
 
   it('offers no time on a day Shift days kept free', async () => {
@@ -176,8 +176,8 @@ describe('work that needs a new time waits in To schedule', () => {
       await w.create('week_plan', { week_start: DAY, kept_free_days: ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'] }, weekPlanId(DAY));
     });
     const times = within(await opened()).getByRole('group', { name: 'Suggested times for Rake the leaves' });
-    expect(within(times).getAllByRole('button')[0]).toHaveTextContent(/^Fri /);
-    for (const b of within(times).getAllByRole('button')) expect(b).not.toHaveTextContent(/^(Mon|Tue|Wed|Thu) /);
+    expect(within(times).getAllByRole('button')[0]).toHaveTextContent(/^Fri, /);
+    for (const b of within(times).getAllByRole('button')) expect(b).not.toHaveTextContent(/^(Mon|Tue|Wed|Thu), /);
   });
 
   it("when nothing fits this week, offers next week's first open time", async () => {
@@ -185,7 +185,7 @@ describe('work that needs a new time waits in To schedule', () => {
     await open(missed(at('09:00')), { now: at('21:30', '2026-11-08') });
     const times = within(await opened()).getByRole('group', { name: 'Suggested times for Rake the leaves' });
     expect(within(times).getAllByRole('button')).toHaveLength(1);
-    expect(within(times).getByRole('button')).toHaveTextContent(/^Mon Nov 9 \S+ to /);
+    expect(within(times).getByRole('button')).toHaveTextContent(/^Mon Nov 9, \S+ to /);
   });
 
   it("when nothing fits this week, next week's time isn't on a day Shift days kept free there", async () => {
@@ -197,7 +197,7 @@ describe('work that needs a new time waits in To schedule', () => {
       { now: at('21:30', '2026-11-08') },
     );
     const times = within(await opened()).getByRole('group', { name: 'Suggested times for Rake the leaves' });
-    expect(within(times).getByRole('button')).toHaveTextContent(/^Tue Nov 10 \S+ to /);
+    expect(within(times).getByRole('button')).toHaveTextContent(/^Tue Nov 10, \S+ to /);
   });
 
   it('asks Still want this? about work passed over at the last planning: Keep, then times; Drop, each with Undo', async () => {
@@ -303,7 +303,7 @@ describe('when the week is not planned', () => {
     expect(await screen.findByText('Nov 2 to 8 not planned')).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     // Still there to answer, from the day's Review row.
-    await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Answer' }));
     expect(await dialog('Block ended')).toBeVisible();
   });
 
@@ -494,8 +494,8 @@ describe('To schedule on Today', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Morning run, 30m, usually 7:30am, Practice on Tuesday, to schedule' }));
     const panel = layout === 'phone' ? await dialog('Morning run') : screen.getByRole('group', { name: 'Morning run' });
     const times = within(within(panel).getByRole('group', { name: 'Suggested times for Morning run' })).getAllByRole('button');
-    expect(times[0]).toHaveTextContent(/^Tue 7:30am to 8am$/);
-    for (const time of times) expect(time).toHaveTextContent(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d/);
+    expect(times[0]).toHaveTextContent(/^Tue, 7:30am to 8am$/);
+    for (const time of times) expect(time).toHaveTextContent(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d/);
     await userEvent.click(within(panel).getByRole('button', { name: 'Choose a time' }));
     // Week on desktop; on phone Week is Today's, which places it over its day (weekOnToday.test.tsx).
     expect(t.nav().route).toMatchObject({ area: layout === 'phone' ? 'today' : 'week', params: { place: 'run:2026-11-03' } });

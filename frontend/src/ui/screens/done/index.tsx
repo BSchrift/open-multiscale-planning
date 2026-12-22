@@ -8,7 +8,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { addDays, formatDayLong, formatMinutes, formatTime } from '../../../core/dates';
+import { addDays, formatDayLong, formatMinutes, formatTime, formatWeekdayLong } from '../../../core/dates';
 import { doneShown } from '../../../core/done';
 import type { DoneBlock, DoneDay, DoneFinish, DoneKind, DoneWork } from '../../../core/done';
 import { colourOf, hereCounts, tagsShown } from '../../../core/tags';
@@ -249,7 +249,7 @@ export default function DoneScreen(props: ScreenProps) {
         <Totals done={done} />
       ) : (
         <div className="card doneempty">
-          {untagged ? nothingTagged('Done', filter) : date === today ? 'Nothing done yet today' : `Nothing done on ${title.split(',')[0]}`}
+          {untagged ? nothingTagged('Done', filter) : date === today ? 'Nothing done yet today.' : `Nothing done on ${formatWeekdayLong(date)}.`}
         </div>
       )}
       {/* Add something you did sits under the day's finished list, or under the line that says there's none. It follows

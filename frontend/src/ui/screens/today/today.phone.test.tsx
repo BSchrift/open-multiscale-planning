@@ -260,7 +260,7 @@ describe("Today on phone, with the week's strip over the day", () => {
     expect(within(sheet).getByText('4 · 3h')).toBeVisible();
     const sections = within(sheet).getAllByRole('region');
     // Tomorrow is said from today, Monday, so each day says its date too.
-    expect(sections.map((s) => s.getAttribute('aria-label'))).toEqual(['Waiting for Wednesday, Nov 4', 'Waiting for tomorrow, Nov 3', 'Waiting for Thursday, Nov 5']);
+    expect(sections.map((s) => s.getAttribute('aria-label'))).toEqual(['Waiting for Wednesday Nov 4', 'Waiting for tomorrow, Nov 3', 'Waiting for Thursday Nov 5']);
     expect(within(sections[0]!).getByRole('heading', { name: 'Wednesday Nov 4' })).toBeVisible();
     expect(within(sections[1]!).getByRole('heading', { name: 'Tomorrow Nov 3' })).toBeVisible();
     // Work that didn't get done is a card with no day of its own, so it waits for the day shown, first.
@@ -289,7 +289,7 @@ describe("Today on phone, with the week's strip over the day", () => {
     const sheet = await dialog('To schedule next week');
     expect(within(sheet).getByText('Next week, Nov 9 to Nov 15')).toBeVisible();
     expect(within(sheet).getByText('Nothing is waiting for Monday.')).toBeVisible();
-    expect(within(within(sheet).getByRole('region', { name: 'Waiting for Wednesday, Nov 11' })).getByRole('button', { name: /^Morning run/ })).toBeVisible();
+    expect(within(within(sheet).getByRole('region', { name: 'Waiting for Wednesday Nov 11' })).getByRole('button', { name: /^Morning run/ })).toBeVisible();
   });
 
   it("another day's block is selected by a tap, and Choose a time… waits on the day, for the strip to carry to another day", async () => {
@@ -298,7 +298,7 @@ describe("Today on phone, with the week's strip over the day", () => {
     await userEvent.click(await screen.findByRole('slider', { name: /^Paint the fence, 9am to 10am/ }));
     await userEvent.click(await within(await raisedCard()).findByRole('button', { name: 'Move' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: /^Move/ })).getByRole('menuitem', { name: 'Choose a time…' }));
-    expect(await screen.findByText('Moving Paint the fence, 1h, from Wed 9am')).toBeVisible();
+    expect(await screen.findByText('Moving Paint the fence, 1h, from Wed, 9am')).toBeVisible();
     await userEvent.click(within(await strip()).getByRole('button', { name: /^Thu Nov 5/ }));
     await heading('Thursday');
     // One text, which VoiceOver, and the iPhone's tests, read whole.

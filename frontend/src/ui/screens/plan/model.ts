@@ -2,7 +2,7 @@
 
 import type { Pace } from '../../../core/analytics';
 import type { Clock } from '../../../core/clock';
-import { addDays, diffDays, formatDate, formatMinutes, formatWeekday, formatWeekRange, localDate, today } from '../../../core/dates';
+import { addDays, diffDays, formatDate, formatDay, formatMinutes, formatWeekRange, localDate, today } from '../../../core/dates';
 import { status } from '../../../core/status';
 import {
   currentStretch,
@@ -37,7 +37,7 @@ import type { PlanFlow } from './flowState';
 export const range = (st: Stretch) => `${formatDate(st.start)} to ${formatDate(st.end)}`;
 
 /** 'Thu Dec 24' */
-export const dayDate = (d: LocalDate) => `${formatWeekday(d)} ${formatDate(d)}`;
+export const dayDate = formatDay;
 
 /**
  * Writes one planning change and keeps its reverse for the Undo line and What changed. Resolves to whether it saved.

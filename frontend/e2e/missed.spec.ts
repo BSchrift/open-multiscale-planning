@@ -15,8 +15,8 @@ const at = (day: number, time: string) => {
   // Chicago is five hours behind UTC until Nov 1, and six after.
   return new Date(Date.UTC(2026, 9, day, h! + (day < 32 ? 5 : 6), m ?? 0)).toISOString().replace('.000Z', 'Z');
 };
-const THU = 29; // Thursday, Oct 29.
-const MON = 33; // Monday, Nov 2, as a day of October.
+const THU = 29; // Thursday Oct 29.
+const MON = 33; // Monday Nov 2, as a day of October.
 const TUE = 34;
 
 const task = (id: string, title: string, fields: Record<string, unknown> = {}): Seed => ({

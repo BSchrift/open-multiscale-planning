@@ -9,7 +9,7 @@ import { renderScreen } from '../../app/testing';
 
 afterEach(cleanup);
 
-// Monday, Nov 2 in Chicago. The harness clock reads 2pm there.
+// Monday Nov 2 in Chicago. The harness clock reads 2pm there.
 const ZONE = 'America/Chicago';
 const DAY = '2026-11-02';
 const at = (h: number, m = 0) => localToInstant(DAY, h * 60 + m, ZONE);
@@ -304,7 +304,7 @@ describe('the missed blocks sheet', () => {
     expect(await outcome(t, 'pb')).toBeUndefined();
 
     // Put away, they wait in To schedule, beside the Needs a new time alert's own Review.
-    await userEvent.click(within(await screen.findByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Review' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Answer' }));
     await sheet(4);
     await waitFor(() => expect(focusedRow()).toBe('Draft chapter five'));
     await userEvent.keyboard('s');
@@ -318,7 +318,7 @@ describe('the missed blocks sheet', () => {
     await open();
     await userEvent.click(within(await sheet()).getByRole('button', { name: 'Later' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Answer' }));
     expect(await sheet()).toBeVisible();
   });
 
@@ -331,7 +331,7 @@ describe('the missed blocks sheet', () => {
     await renderScreen('today', { now: localToInstant('2026-11-03', 14 * 60, ZONE), zone: ZONE, layout: 'phone', seed: morning });
     await userEvent.click(await screen.findByRole('button', { name: '4 to answer' }));
     // On today the count opens Plan today, which starts with them.
-    await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Plan today' })).findByRole('button', { name: 'Review' }));
+    await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Plan today' })).findByRole('button', { name: 'Answer' }));
     const dialog = await sheet(4);
     expect(dialog).toHaveAttribute('data-layer');
     expect(within(dialog).getByRole('button', { name: 'Later' })).toBeVisible();

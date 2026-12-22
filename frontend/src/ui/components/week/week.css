@@ -338,10 +338,10 @@
   line-height: var(--lh-meta);
 }
 
-/* The week's figures, after the week-fit ring. */
-[data-layout='phone'] .sfsum .fitring {
+/* The week's figures, after the fit bar. */
+[data-layout='phone'] .sfsum .fitmeter {
   margin-right: var(--space-2);
-  vertical-align: text-bottom;
+  vertical-align: middle;
 }
 
 [data-layout='phone'] .sfwait {
@@ -362,57 +362,15 @@
   }
 }
 
-/* The week-fit meter (FitRing.tsx): an arc on a track, from 12 o'clock, at the size of an icon beside its words. */
-[data-layout] .fitring {
+/* The fit bar (FitBar.tsx): beside its words it's a short bar on their line; on its own, the width of its card. */
+[data-layout] .fitmeter:has(> .meter) {
   flex: none;
-  width: var(--icon-md);
-  height: var(--icon-md);
-  transform: rotate(-90deg);
+  display: inline-flex;
+  width: 5em;
 }
 
-[data-layout] .fitring.large {
-  width: var(--icon-lg);
-  height: var(--icon-lg);
-}
-
-[data-layout] .fitring circle {
-  fill: none;
-  stroke-width: 6;
-}
-
-[data-layout] .fitring .ftrack {
-  stroke: var(--wash);
-}
-
-[data-layout] .fitring .ffill {
-  stroke: var(--accent);
-  transition: stroke-dasharray var(--dur-slow) var(--ease), stroke var(--dur-slow);
-}
-
-[data-layout] .fitring .fnew {
-  stroke: var(--accent);
-  opacity: 0.45;
-}
-
-[data-layout] .fitring.nearly .ffill {
-  stroke: var(--warn);
-}
-
-[data-layout] .fitring.over .ffill {
-  stroke: var(--danger);
-}
-
-/* How far over, as a thin line inside the red ring. */
-[data-layout] .fitring .flap {
-  stroke: var(--card);
-  stroke-width: 1.5;
-  transition: stroke-dasharray var(--dur-slow) var(--ease);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-layout] .fitring circle {
-    transition: none;
-  }
+[data-layout] .fitmeter:has(> .meterwrap) {
+  display: block;
 }
 
 /* Nearly full's words, only in planning. */

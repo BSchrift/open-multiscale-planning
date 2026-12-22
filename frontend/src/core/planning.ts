@@ -480,7 +480,7 @@ export function planningReminder(
     at: toInstant(instantMs(start) - REMIND_BEFORE_MS),
     title: "Next week isn't planned yet",
     // Counts only: the lock screen shows it.
-    body: `About ${formatMinutes(estimate)}. ${input.counts.length ? `${input.counts.join(' · ')}. ` : ''}${formatWeekdayShort(slot.date)} ${formatTimeOfDay(slot.start)} is free.`,
+    body: `About ${formatMinutes(estimate)}. ${input.counts.length ? `${input.counts.join(' · ')}. ` : ''}${formatWeekdayShort(slot.date)}, ${formatTimeOfDay(slot.start)} is free.`,
     actions: [{ id: REMINDER_ACTION.choosePlanningTime, title: 'Choose a time', opens_app: true }],
   };
 }

@@ -56,7 +56,7 @@ describe('the end-of-block prompt', () => {
     await userEvent.click(ring);
     await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: at('13:22'), end: at('13:50') }));
     expect(screen.queryByText(/^Resumed/)).toBeNull();
-    expect(await screen.findByRole('button', { name: 'Review' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Answer' })).toBeVisible();
   });
 
   it('Partly sets the time left on a slider that starts at what is left', async () => {
@@ -139,7 +139,7 @@ describe('the end-of-block prompt', () => {
     expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.deleted_at).toBeTruthy();
 
     // Asked again, Partly's time left goes back too.
-    await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Answer' }));
     await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Partly' }));
     slideTo(within(await dialog('How much is left?')).getByRole('slider', { name: 'Time left' }), 90);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -180,7 +180,7 @@ describe('the end-of-block prompt', () => {
     await open(ended);
     await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Answer later' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Answer' }));
     expect(await dialog('Block ended')).toBeVisible();
   });
 
@@ -278,7 +278,7 @@ describe('the end-of-block prompt', () => {
     // On today, the row opens Plan today, which starts with them.
     const sheet = await dialog('Plan today');
     expect(await within(sheet).findByText('2 blocks to answer')).toBeVisible();
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Review' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Answer' }));
     expect(await dialog('2 blocks to answer')).toBeVisible();
   });
 
@@ -288,7 +288,7 @@ describe('the end-of-block prompt', () => {
     const card = await screen.findByRole('region', { name: 'To schedule' });
     expect(await within(card).findByText('2 blocks to answer')).toBeVisible();
     expect(screen.queryAllByRole('status').filter((s) => /missed/.test(s.textContent ?? ''))).toEqual([]);
-    await userEvent.click(within(card).getByRole('button', { name: 'Review' }));
+    await userEvent.click(within(card).getByRole('button', { name: 'Answer' }));
     expect(await dialog('2 blocks to answer')).toBeVisible();
   });
 

@@ -14,7 +14,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { backlogGoal, backlogTitle, fileToBacklog, isBacklog } from '../../../core/backlog';
-import { formatDate, formatWeekday, localDate } from '../../../core/dates';
+import { formatDay, localDate } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { applyPlanChange } from '../../../core/plan';
 import { tidyTitle } from '../../../core/linkOffers';
@@ -69,8 +69,8 @@ const placeOf = (task: Task) => {
 /** The day or days a task is dated, for the note that moving it to a backlog clears them. */
 function dateOf(task: Task): string {
   const s = task.schedule?.type === 'once' ? task.schedule : null;
-  if (s?.from) return s.to && s.to !== s.from ? onceWhen(s) : `${formatWeekday(s.from)} ${formatDate(s.from)}`;
-  return task.next_due && !isRepeating(task) ? `${formatWeekday(task.next_due)} ${formatDate(task.next_due)}` : '';
+  if (s?.from) return s.to && s.to !== s.from ? onceWhen(s) : formatDay(s.from);
+  return task.next_due && !isRepeating(task) ? formatDay(task.next_due) : '';
 }
 
 /**

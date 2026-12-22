@@ -789,7 +789,7 @@ test("a practice on set days, taken off its set time, waits in To schedule on it
   await page.clock.install({ time: new Date('2026-11-04T14:00:00Z') });
   await openSeeded(page, [planned, run]);
   // Friday's own 9:30 is its set time, so the app places it there; Undo takes it off, to wait for a time.
-  await expect(page.getByText('Placed Morning run at its set time, Fri 9:30am.')).toBeVisible();
+  await expect(page.getByText('Placed Morning run at its set time, Fri, 9:30am.')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   // On phone, To schedule is in the sheet behind the strip's count, which is the week's: Friday's session waits under
   // Friday, with nothing under today.
@@ -813,7 +813,7 @@ test("a practice on set days, taken off its set time, waits in To schedule on it
   if (phone) await page.getByRole('button', { name: 'Skip for now' }).click();
   const card = (phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Morning run, 30m, usually 9:30am, Practice on Friday, to schedule' });
   await card.click();
-  await expect(page.getByRole('group', { name: 'Suggested times for Morning run' }).getByRole('button').first()).toHaveText('Fri 9:30am to 10am');
+  await expect(page.getByRole('group', { name: 'Suggested times for Morning run' }).getByRole('button').first()).toHaveText('Fri, 9:30am to 10am');
   await page.screenshot({ path: info.outputPath(`today-practice-${info.project.name}.png`) });
   await expect(page.getByRole('button', { name: 'Skip Friday' })).toBeVisible();
   // Choose a time opens Week with the session waiting at 9:30, to drag or place there.

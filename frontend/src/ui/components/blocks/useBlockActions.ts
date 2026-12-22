@@ -176,12 +176,12 @@ export function useBlockActions(say?: Say) {
       withUndo(
         (w) => unscheduleBlock(w, block.id, weekStart(localDate(block.start, clock.zone())), clock),
         block.practice_id
-          ? `Removed ${block.title ?? 'it'} from ${formatWeekday(localDate(block.start, clock.zone()))} ${formatTime(block.start, clock.zone())} and moved it to To schedule.`
+          ? `Removed ${block.title ?? 'it'} from ${formatWeekday(localDate(block.start, clock.zone()))}, ${formatTime(block.start, clock.zone())} and moved it to To schedule.`
           : `Removed ${block.title ?? 'it'} from the calendar and moved it to To schedule.`,
         {
           name: 'Remove from calendar',
           words: block.practice_id
-            ? `Removed ${block.title ?? 'it'} from ${formatWeekday(localDate(block.start, clock.zone()))} ${formatTime(block.start, clock.zone())}.`
+            ? `Removed ${block.title ?? 'it'} from ${formatWeekday(localDate(block.start, clock.zone()))}, ${formatTime(block.start, clock.zone())}.`
             : `Removed ${block.title ?? 'it'} from the calendar.`,
           subject: of(block),
         },

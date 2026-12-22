@@ -19,7 +19,7 @@ import { openBlock, openStrip, todayRead } from './today';
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "the phone's layout"));
 
-// Days of Monday, Nov 2, 2026's week, in Chicago, six hours behind UTC.
+// Days of Monday Nov 2, 2026's week, in Chicago, six hours behind UTC.
 const at = (day: number, time: string) => {
   const [h, m] = time.split(':').map(Number);
   return new Date(Date.UTC(2026, 10, day, h! + 6, m ?? 0)).toISOString().replace('.000Z', 'Z');

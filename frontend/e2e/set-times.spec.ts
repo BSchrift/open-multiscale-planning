@@ -142,7 +142,7 @@ test('Today shows the session at its set time, and Remove from calendar puts it 
   await expect(popup.getByRole('button', { name: 'Change its set times' })).toBeVisible();
   await shoot(page, info, 'remove');
   await popup.getByRole('button', { name: 'Remove from calendar' }).click();
-  await expect(page.getByText("Removed Morning run from Tue 7am and moved it to To schedule.")).toBeVisible();
+  await expect(page.getByText("Removed Morning run from Tue, 7am and moved it to To schedule.")).toBeVisible();
   // The popup stays, with the practice's fields; Cancel puts it away.
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toHaveCount(0);
@@ -152,7 +152,7 @@ test('Today shows the session at its set time, and Remove from calendar puts it 
   await expect(card.getByText('30m · usually 7am')).toBeVisible();
   await card.click();
   // Its set time first: in the card on desktop, in a sheet on phone.
-  await expect(page.getByRole('button', { name: /^Tue 7am to 7:30am$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Tue, 7am to 7:30am$/ })).toBeVisible();
   await shoot(page, info, 'removed');
 });
 
@@ -176,7 +176,7 @@ test('a one off added with a date and a time of day lands then, said with Undo, 
   await form.getByLabel('Set time', { exact: true }).fill('09:00');
   await shoot(page, info, 'oneoff-form');
   await form.getByRole('button', { name: 'Add one off' }).click();
-  await expect(page.getByText('Placed Renew passport at its set time, Wed 9am.')).toBeVisible();
+  await expect(page.getByText('Placed Renew passport at its set time, Wed, 9am.')).toBeVisible();
   await expect(list.getByText('Dec 2, 9am, 30m')).toBeVisible();
   if (phone) return;
   // On Week, it's a block at its time, as a block placed by hand is.

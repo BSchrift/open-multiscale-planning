@@ -229,7 +229,7 @@ const sessions = (n: number) => `${n} ${n === 1 ? 'session' : 'sessions'}`;
  * week.", or for one, "Placed Morning run at its set time, Thu 7am."
  */
 export function placedMessage(placed: readonly PlacedSession[], clock: Clock): string {
-  if (placed.length === 1) return `Placed ${placed[0]!.title} at its set time, ${formatWeekday(placed[0]!.date)} ${formatTimeOfDay(placed[0]!.start)}.`;
+  if (placed.length === 1) return `Placed ${placed[0]!.title} at its set time, ${formatWeekday(placed[0]!.date)}, ${formatTimeOfDay(placed[0]!.start)}.`;
   const current = thisWeek(clock);
   const thisOne = placed.some((s) => weekStart(s.date) === current);
   const next = placed.some((s) => weekStart(s.date) !== current);
@@ -359,11 +359,11 @@ export async function followOneOff(w: Writer, before: Task, after: Task, clock: 
       const times = slotInstants({ date: now.date, start, end: start + length }, zone);
       if (times.start !== b.start || times.end !== b.end) {
         await set(times);
-        said.push(`Moved it to ${formatWeekday(now.date)} ${formatTimeOfDay(start)}.`);
+        said.push(`Moved it to ${formatWeekday(now.date)}, ${formatTimeOfDay(start)}.`);
       }
     } else {
       await set({ cancelled: true });
-      if (!now || now.date === was!.date) said.push(`Removed it from ${formatWeekday(was!.date)} ${formatTimeOfDay(was!.time)} and moved it to To schedule.`);
+      if (!now || now.date === was!.date) said.push(`Removed it from ${formatWeekday(was!.date)}, ${formatTimeOfDay(was!.time)} and moved it to To schedule.`);
     }
   }
   const placed = await placeSetTimes(w, clock, after);

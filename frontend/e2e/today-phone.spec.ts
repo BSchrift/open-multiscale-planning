@@ -12,7 +12,7 @@ import { waitingSheet } from './today';
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "Today's phone layout"));
 
-// Monday, Nov 2, 2026 in Chicago, six hours behind UTC.
+// Monday Nov 2, 2026 in Chicago, six hours behind UTC.
 const at = (time: string, day = 2) => {
   const [h, m] = time.split(':').map(Number);
   return new Date(Date.UTC(2026, 10, day, h! + 6, m ?? 0)).toISOString().replace('.000Z', 'Z');

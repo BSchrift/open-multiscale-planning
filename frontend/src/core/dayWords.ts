@@ -3,7 +3,7 @@
 
 import { betweenOf } from './dayList';
 import type { DayListRow } from './dayList';
-import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, formatWeekdayLong, isDay, spokenMinutes } from './dates';
+import { addDays, dayWords, formatMinutes, formatTimeOfDay, formatWeekday, formatWeekdayLong, isDay, spokenMinutes } from './dates';
 import type { LocalDate, Minutes, Task } from './types';
 
 /** "For today", "For tomorrow", then "For Fri". */
@@ -78,14 +78,6 @@ export function listCount(rows: readonly DayListRow[]): { shown: string; said: s
   const shown = total ? `${open.length} · ${formatMinutes(total)}${unknown ? '+' : ''}` : `${open.length}`;
   const said = [tasks, total ? spokenMinutes(total) : '', unknown ? (unknown === open.length ? 'not estimated' : `${unknown} not estimated`) : ''].filter(Boolean).join(', ');
   return { shown, said };
-}
-
-/** A day in a row's meta: 'Today', 'Tomorrow', 'Fri' in the six days ahead, else 'Fri Dec 18'; said in full. */
-function dayWords(d: LocalDate, today: LocalDate): { shown: string; said: string } {
-  if (d === today) return { shown: 'Today', said: 'today' };
-  if (d === addDays(today, 1)) return { shown: 'Tomorrow', said: 'tomorrow' };
-  if (d > today && d < addDays(today, 7)) return { shown: formatWeekday(d), said: formatWeekdayLong(d) };
-  return { shown: `${formatWeekday(d)} ${formatDate(d)}`, said: `${formatWeekdayLong(d)} ${formatDate(d)}` };
 }
 
 /**

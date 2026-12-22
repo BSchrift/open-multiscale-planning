@@ -146,7 +146,7 @@ export function keepQuestion(p: Practice, slot: { date: LocalDate; start: TimeOf
       replaces: '',
     };
   }
-  const what = `${p.title} moved to ${DAY_NAMES[day]!.slice(0, 3)} ${at}.`;
+  const what = `${p.title} moved to ${DAY_NAMES[day]!.slice(0, 3)}, ${at}.`;
   const question = `Use ${at} in future weeks too?`;
   const days = sorted(practiceDays(p));
   if (p.per === 'week') return { what, question, choices: [{ label: 'Yes, for every session', keep: { time: 'every' }, done: `Changed ${p.title} to ${at} for every session.` }] as KeepChoice[], replaces: '' };

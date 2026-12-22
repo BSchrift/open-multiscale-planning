@@ -18,7 +18,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// Monday, Nov 2 in Chicago. The harness clock reads 2pm there.
+// Monday Nov 2 in Chicago. The harness clock reads 2pm there.
 const ZONE = 'America/Chicago';
 const MON = '2026-11-02';
 const WED = '2026-11-04';
@@ -94,7 +94,7 @@ describe("a practice's popup", () => {
     await userEvent.click(within(section).getByRole('button', { name: 'Change its set times' }));
     expect(popup.querySelector('.schedfields')).toContainElement(document.activeElement as HTMLElement);
     await userEvent.click(within(section).getByRole('button', { name: 'Remove from calendar' }));
-    expect(await screen.findByText("Removed Piano practice from Mon 4pm and moved it to To schedule.")).toBeVisible();
+    expect(await screen.findByText("Removed Piano practice from Mon, 4pm and moved it to To schedule.")).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'bp'))?.cancelled).toBe(true));
   });
 

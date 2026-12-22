@@ -145,6 +145,8 @@ export function Meter(props: {
   children?: ReactNode;
   /** The bar alone, hidden: its words and role are elsewhere. */
   apart?: boolean;
+  /** More after the parts, drawn pale: a change shown before it's made. */
+  extra?: number;
   /** No figures in words beside it: the track takes a 1px --line outline. */
   bare?: boolean;
 }) {
@@ -153,9 +155,12 @@ export function Meter(props: {
   const bar = (
     <span className={`meter${props.bare ? ' bare' : ''}`} aria-hidden="true">
       {props.parts ? (
-        order
-          .filter((k) => (props.parts?.[k] ?? 0) > 0)
-          .map((k) => <span key={k} className={`meterfill k-${k}`} style={{ width: `${(100 * (props.parts![k] ?? 0)) / whole}%` }} />)
+        <>
+          {order
+            .filter((k) => (props.parts?.[k] ?? 0) > 0)
+            .map((k) => <span key={k} className={`meterfill k-${k}`} style={{ width: `${(100 * (props.parts![k] ?? 0)) / whole}%` }} />)}
+          {!!props.extra && <span className="meterfill extra" style={{ width: `${Math.min(100 - (100 * props.now) / whole, (100 * props.extra) / whole)}%` }} />}
+        </>
       ) : (
         <span className={`meterfill k-${props.kind ?? 'accent'}`} style={{ width: `${Math.min(100, (100 * props.now) / whole)}%` }} />
       )}

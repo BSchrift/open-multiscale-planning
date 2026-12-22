@@ -189,9 +189,9 @@ test("on phone, To schedule's count is the week's, on Today's strip footer as on
   await expect(sheet.getByText('2 · 2h')).toBeVisible();
   await expect
     .poll(() => sheet.getByRole('region').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label'))))
-    .toEqual(['Waiting for Wednesday, Nov 4']);
-  await expect(sheet.getByRole('region', { name: 'Waiting for Wednesday, Nov 4' }).getByRole('button', { name: /^Write the report, 1h, Not done today, Project/ })).toBeVisible();
-  await expect(sheet.getByRole('region', { name: 'Waiting for Wednesday, Nov 4' }).getByRole('button', { name: /^Read the notes, .*, Project/ })).toBeVisible();
+    .toEqual(['Waiting for Wednesday Nov 4']);
+  await expect(sheet.getByRole('region', { name: 'Waiting for Wednesday Nov 4' }).getByRole('button', { name: /^Write the report, 1h, Not done today, Project/ })).toBeVisible();
+  await expect(sheet.getByRole('region', { name: 'Waiting for Wednesday Nov 4' }).getByRole('button', { name: /^Read the notes, .*, Project/ })).toBeVisible();
   await expect(sheet.getByRole('button', { name: /^(Pay the bill|Call the bank), / })).toHaveCount(0);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });

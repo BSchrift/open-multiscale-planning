@@ -80,9 +80,9 @@ test('desktop: moving a practice session asks whether to use the new time in fut
   await session.focus();
   await page.keyboard.press('ArrowDown');
   const ask = page.getByRole('group', { name: 'Use 7:15am in future weeks too?' });
-  await expect(ask).toHaveAccessibleDescription('Morning stretch moved to Tue 7:15am.');
+  await expect(ask).toHaveAccessibleDescription('Morning stretch moved to Tue, 7:15am.');
   // Announced rather than focused, so the arrow keys go on moving the session; from inside it, Escape is No.
-  await expect(ask.getByRole('status')).toHaveText('Morning stretch moved to Tue 7:15am. Use 7:15am in future weeks too?');
+  await expect(ask.getByRole('status')).toHaveText('Morning stretch moved to Tue, 7:15am. Use 7:15am in future weeks too?');
   await ask.getByRole('button', { name: 'No, just this week' }).focus();
   await page.keyboard.press('Escape');
   await expect(ask).toHaveCount(0);
@@ -222,7 +222,7 @@ test("a practice's row reads its schedule, and on desktop Place the rest puts ea
   await startPlanningThenUndo(page);
   await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
   await expect(page.getByText('Practice, 30m on Tue around 7am, Wed around 9am').first()).toBeVisible();
-  await expect(page.getByText('Also this week: Wed 9am.')).toBeVisible();
+  await expect(page.getByText('Also this week: Wed, 9am.')).toBeVisible();
   await page.screenshot({ path: info.outputPath(`schedule-practice-${info.project.name}.png`) });
   if (phone) return expect(errors).toEqual([]);
   await page.getByRole('button', { name: 'Place the rest at suggested times' }).click();

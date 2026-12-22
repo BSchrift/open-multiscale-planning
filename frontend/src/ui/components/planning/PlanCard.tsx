@@ -90,7 +90,7 @@ export function PlanningSet(props: { week: LocalDate; block: TimeBlock }) {
   const planning = usePlanningTimes(week);
   const act = usePlanningActions();
   const zone = clock.zone();
-  const when = `${formatWeekday(localDate(block.start, zone))} ${formatTime(block.start, zone)}`;
+  const when = `${formatWeekday(localDate(block.start, zone))}, ${formatTime(block.start, zone)}`;
   const title = `Planning is set for ${when}.`;
   return (
     <section className="attn planset" aria-label={title}>

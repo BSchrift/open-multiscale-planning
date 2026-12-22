@@ -697,7 +697,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     const sorted = flow.inbox !== null && data.inbox.every((i) => flow.inbox!.includes(i.id));
     resetFlow();
     const zone = clock.zone();
-    const freed = done.closed.freed && `Removed its ${formatWeekday(localDate(done.closed.freed, zone))} ${formatTime(done.closed.freed, zone)} block.`;
+    const freed = done.closed.freed && `Removed its ${formatWeekday(localDate(done.closed.freed, zone))}, ${formatTime(done.closed.freed, zone)} block.`;
     const words = `Planned ${range(st)}.`;
     toast.show(oneSentence(words, freed), {
       step: { name: 'Finish', subject: { type: 'task', id: stretchPlanningId(planning.stretch.start) }, ...(freed ? { words } : {}), ...done.rec, apply: (w) => unfinish(w, done) },

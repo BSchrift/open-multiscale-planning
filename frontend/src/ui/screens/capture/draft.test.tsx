@@ -12,7 +12,7 @@ import { DraftCapture } from './DraftCapture';
 
 afterEach(cleanup);
 
-// Monday, Nov 2 in Chicago, at 2pm. A hold drafted 5:45pm to 6:45pm, with Team sync prep's block at 7pm after it.
+// Monday Nov 2 in Chicago, at 2pm. A hold drafted 5:45pm to 6:45pm, with Team sync prep's block at 7pm after it.
 async function seed(w: Writer) {
   await planned(w);
   await w.create('project', { title: 'Report', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p');

@@ -76,7 +76,7 @@ export function useWeekActions() {
         return false;
       }
       const day = sessionDay(b.id, b.practice_id ?? '') ?? b.date;
-      const to = `${formatWeekday(slot.date)} ${formatTimeOfDay(slot.start)}`;
+      const to = `${formatWeekday(slot.date)}, ${formatTimeOfDay(slot.start)}`;
       return !!(await withUndo((w) => moveBlock(w, b.id, slotInstants(slot, zone)), `Moved ${DAY_NAMES[weekday(day)]}'s ${b.title} to ${to}, this week only.`, { name: 'Move', subject: block(b.id) }));
     },
     /** The control that removed it goes with the block, so focus moves to Undo. */

@@ -52,12 +52,12 @@ describe('shell on desktop', () => {
     // Opened on a day, it's a page above Done's own, which stays hidden.
     expect(await screen.findByRole('region', { name: 'Done' })).toBeVisible();
     expect(tab('Done')).toHaveAttribute('aria-current', 'page');
-    expect(await screen.findByRole('heading', { name: 'Monday, Nov 2', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Monday Nov 2', level: 1 })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Previous day' }));
-    expect(await screen.findByRole('heading', { name: 'Sunday, Nov 1', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Sunday Nov 1', level: 1 })).toBeVisible();
     // Choosing Done again comes back to today.
     await userEvent.click(tab('Done'));
-    expect(await screen.findByRole('heading', { name: 'Monday, Nov 2', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Monday Nov 2', level: 1 })).toBeVisible();
   });
 
   it('switches tabs, and keeps the old one mounted but hidden', async () => {
@@ -295,7 +295,7 @@ describe('shell on phone', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Done: nothing done yet today' }));
     await showsPane('Done');
     expect(tab('More')).toHaveAttribute('aria-current', 'page');
-    expect(await screen.findByRole('heading', { name: 'Monday, Nov 2' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Monday Nov 2' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Back to Today' }));
     await showsPane('Today');
     await userEvent.click(tab('More'));

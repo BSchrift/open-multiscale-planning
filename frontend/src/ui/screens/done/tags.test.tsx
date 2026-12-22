@@ -17,7 +17,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-// Thursday, Nov 12, at 5:40pm in Chicago.
+// Thursday Nov 12, at 5:40pm in Chicago.
 const ZONE = 'America/Chicago';
 const NOW = '2026-11-12T23:40:00Z';
 const THU = '2026-11-12';
@@ -51,7 +51,7 @@ const rowOf = (title: string) => screen.getByText(title).closest('li')!;
 describe.each(['desktop', 'phone'] as const)('tags in Done, on %s', (layout) => {
   it("shows a finished row's tags at the end of its line, and the slot after the title", async () => {
     await open(layout);
-    const heading = await screen.findByRole('heading', { name: 'Thursday, Nov 12', level: layout === 'phone' ? 2 : 1 });
+    const heading = await screen.findByRole('heading', { name: 'Thursday Nov 12', level: layout === 'phone' ? 2 : 1 });
     expect(pills(rowOf('Draft the summary'))).toEqual(['#writing', '#client-a']);
     expect(within(rowOf('Draft the summary')).getByText('tags: writing, client-a')).toHaveClass('sr');
     expect(pills(rowOf('Pay the water bill'))).toEqual(['#errands']);
@@ -62,7 +62,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Done, on %s', (layout) => 
 
   it('with a tag chosen shows only what has it in Done and Time worked, and the totals add up only that', async () => {
     await open(layout);
-    const heading = await screen.findByRole('heading', { name: 'Thursday, Nov 12', level: layout === 'phone' ? 2 : 1 });
+    const heading = await screen.findByRole('heading', { name: 'Thursday Nov 12', level: layout === 'phone' ? 2 : 1 });
     await userEvent.click(await findSlotButton());
     const picker = screen.getByRole('dialog', { name: layout === 'phone' ? 'Tags' : 'Show only a tag' });
     // Here is what Done lists: the finishes and the time worked.

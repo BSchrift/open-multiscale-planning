@@ -13,7 +13,7 @@ import { createContext, useContext, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { halfOfPractice, isPaused, nextBlock, partlyLeft, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
-import { dayRange, formatDayLong, formatTimeOfDay, instantMs, localDate, spokenMinutes, weekday } from '../../../core/dates';
+import { dayRange, formatWeekdayLong, formatTimeOfDay, instantMs, localDate, spokenMinutes, weekday } from '../../../core/dates';
 import { planningWeekOf } from '../../../core/planning';
 import { blocksInRange } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
@@ -38,7 +38,7 @@ import { Icon } from '../ds/Icon';
  */
 function takenOffLine(date: LocalDate, today: boolean, p: Practice | undefined): string {
   const day = weekday(date);
-  const name = formatDayLong(date).split(',')[0]!;
+  const name = formatWeekdayLong(date);
   const when = today ? 'today' : `on ${name}`;
   const time = p && p.per === 'day' && practiceDays(p).includes(day) ? practiceTime(p, day) : null;
   return `Taken off, it waits in To schedule for another time ${when}.${time === null ? '' : ` Next ${name} it's back at ${formatTimeOfDay(time)}.`}`;

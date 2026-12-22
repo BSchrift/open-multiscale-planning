@@ -163,7 +163,7 @@ export function ToSchedule(props: {
             {props.missed.title}
           </span>
           <Button size="compact" type="button" onClick={props.missed.review}>
-            Review
+            Answer
           </Button>
         </div>
       )}

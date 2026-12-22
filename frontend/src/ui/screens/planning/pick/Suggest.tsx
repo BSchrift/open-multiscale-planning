@@ -24,7 +24,7 @@ import type { PickProps } from './PickStep';
 import { KindMark } from '../../../components/ds/Parts';
 
 /** 'Tue 9am' */
-const timeWords = (s: Slot) => `${formatWeekday(s.date)} ${formatTimeOfDay(s.start)}`;
+const timeWords = (s: Slot) => `${formatWeekday(s.date)}, ${formatTimeOfDay(s.start)}`;
 
 const KIND: Record<string, BlockKind> = { practice: 'practice', one_off: 'one_off', planning: 'planning', inbox: 'inbox' };
 

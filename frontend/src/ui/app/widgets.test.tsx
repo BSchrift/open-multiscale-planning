@@ -8,7 +8,7 @@ import { memoryWidgets } from '../../platform/memory';
 import type { AppSync } from '../../core/syncRunner';
 import { renderApp } from './testing';
 
-// The harness's Monday, Nov 2, 2pm in Chicago. One block began at 1:30pm and hasn't been started; one is at 4pm.
+// The harness's Monday Nov 2, 2pm in Chicago. One block began at 1:30pm and hasn't been started; one is at 4pm.
 const at = (time: string) => `2026-11-02T${time}:00Z`;
 async function seed(w: Writer) {
   // A planned week, so Today shows the day rather than asking to plan it.

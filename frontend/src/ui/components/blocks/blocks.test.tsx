@@ -8,7 +8,7 @@ import { landsOn } from './BothAsk';
 
 afterEach(cleanup);
 
-// Monday, Nov 2 in Chicago. The harness clock reads 2pm there.
+// Monday Nov 2 in Chicago. The harness clock reads 2pm there.
 const ZONE = 'America/Chicago';
 const DAY = '2026-11-02';
 const at = (h: number, m = 0) => localToInstant(DAY, h * 60 + m, ZONE);

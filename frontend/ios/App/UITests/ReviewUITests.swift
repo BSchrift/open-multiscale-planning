@@ -40,7 +40,7 @@ final class DoneUITests: ShellTestCase {
 
         // A day back has nothing done, and Next day comes back to today, the last day there is.
         app.tapLabeled("Previous day", until: app.labeled(written(yesterday, "EEEE, MMM d")))
-        exists(app.labeled("Nothing done on \(written(yesterday, "EEEE"))"))
+        exists(app.labeled("Nothing done on \(written(yesterday, "EEEE"))."))
         app.tapLabeled("Next day", until: app.labeled(todayTitle))
         XCTAssertFalse(app.labeled("Next day").isEnabled, "Next day goes past today")
 

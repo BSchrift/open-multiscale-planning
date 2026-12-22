@@ -1249,7 +1249,7 @@ describe('Goals', () => {
       seed: async (w) => {
         await planned(w);
         await w.create('task', { kind: 'planning', title: 'Plan Jan 1 to Mar 31', plans: ['stretch:2027-01-01'] }, 'planning:stretch:2027-01-01');
-        // Sunday, Dec 27 at 9am in Chicago.
+        // Sunday Dec 27 at 9am in Chicago.
         await w.create('time_block', { task_id: 'planning:stretch:2027-01-01', start: '2026-12-27T15:00:00Z', end: '2026-12-27T15:45:00Z', tz: 'America/Chicago' });
       },
     });

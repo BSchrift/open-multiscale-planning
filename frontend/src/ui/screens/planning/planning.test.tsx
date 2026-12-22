@@ -206,14 +206,14 @@ describe('Does it fit?', () => {
   it('stays under the steps on every step, and shows each change beside it', async () => {
     await openPlanning({ step: 1, seed: seedWeek });
     // Paint the fence is dated this week, so it starts picked: 1h 30m of the 98h left.
-    await waitFor(() => expect(fit()).toHaveTextContent('1h 30m planned · 96h 30m free of 98h'));
+    await waitFor(() => expect(fit()).toHaveTextContent('1h 30m planned · 96h 30m free'));
     await userEvent.click(screen.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }));
-    await waitFor(() => expect(fit()).toHaveTextContent('3h 30m planned · 94h 30m free of 98h'));
+    await waitFor(() => expect(fit()).toHaveTextContent('3h 30m planned · 94h 30m free'));
     const delta = within(fit()).getByText('+2h');
     expect(delta).toHaveAttribute('aria-hidden', 'true');
     for (const step of [/^1\. Inbox/, /^3\. Schedule/, '4. Review']) {
       await userEvent.click(within(screen.getByRole('tablist', { name: 'Planning steps' })).getByRole('tab', { name: step }));
-      await waitFor(() => expect(fit()).toHaveTextContent('3h 30m planned · 94h 30m free of 98h'));
+      await waitFor(() => expect(fit()).toHaveTextContent('3h 30m planned · 94h 30m free'));
     }
   });
 
@@ -226,7 +226,7 @@ describe('Does it fit?', () => {
     await waitFor(() => expect(fit()).toHaveTextContent('101h 30m planned · 3h 30m over'));
     expect(within(fit()).getByText('3h 30m over')).toHaveClass('over');
     expect(within(fit()).getByText('3h 30m over').querySelector('[data-icon="warning"]')).not.toBeNull();
-    expect(fit().querySelector('.fitring')).toHaveClass('over');
+    expect(fit().querySelector('.fitmeter')).toHaveClass('over');
     expect(within(fit()).queryByText(/stays on its project/)).toBeNull();
   });
 
@@ -236,9 +236,9 @@ describe('Does it fit?', () => {
       await w.create('task', { kind: 'one_off', title: 'Paint the house', estimate_min: 5000, schedule: { type: 'once', from: '2026-11-03' } }, 'o9');
     };
     await openPlanning({ step: 0, seed: near });
-    await waitFor(() => expect(fit()).toHaveTextContent('Nearly full · 84h 50m planned · 13h 10m free of 98h'));
+    await waitFor(() => expect(fit()).toHaveTextContent('Nearly full · 84h 50m planned · 13h 10m free'));
     expect(within(fit()).getByText(/^Nearly full/)).toHaveClass('weeknearly');
-    expect(fit().querySelector('.fitring')).toHaveClass('nearly');
+    expect(fit().querySelector('.fitmeter')).toHaveClass('nearly');
   });
 
   it('on phone, sits in the top bar, and on every step opens what it is worked out from', async () => {
@@ -248,11 +248,11 @@ describe('Does it fit?', () => {
     };
     await openPlanning({ step: 3, layout: 'phone', seed: withDayTask });
     // The task given Thursday counts at its estimate, as a day task.
-    const open = await screen.findByRole('button', { name: 'Does it fit? 2h 15m planned, 95h 45m free of 98h' });
+    const open = await screen.findByRole('button', { name: 'Does it fit? 2h 15m planned, 95h 45m free' });
     expect(open.closest('.flowtop')).not.toBeNull();
     for (const step of ['Pick', /^Inbox/]) {
       await userEvent.click(screen.getByRole('tab', { name: step }));
-      await userEvent.click(screen.getByRole('button', { name: 'Does it fit? 2h 15m planned, 95h 45m free of 98h' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Does it fit? 2h 15m planned, 95h 45m free' }));
       const sheet = await screen.findByRole('dialog', { name: 'Does it fit?' });
       expect(within(sheet).getByText('2h 15m')).toBeInTheDocument();
       const rows = within(sheet)
@@ -355,7 +355,7 @@ describe('the Review step', () => {
     expect(rows).toEqual(['Write the report0m of 4hNot reached', 'Learn to bake bread0m of 2hNot reached']);
     const waiting = screen.getByRole('region', { name: 'To schedule' });
     expect(within(waiting).getByText('Collect the sources · 2h')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Does it fit?' })).toHaveTextContent('3h 30m planned · 94h 30m free of 98h');
+    expect(screen.getByRole('region', { name: 'Does it fit?' })).toHaveTextContent('3h 30m planned · 94h 30m free');
     // One figure for the week's time, and no second meter.
     expect(screen.queryByRole('region', { name: "How this week's time is used" })).toBeNull();
   });
@@ -500,7 +500,7 @@ describe('the Review step', () => {
   });
 
   describe("Review's next planning row", () => {
-    // Sunday, Nov 8 at 5:05pm in Chicago, planning the week of Nov 9.
+    // Sunday Nov 8 at 5:05pm in Chicago, planning the week of Nov 9.
     const SUNDAY = '2026-11-08T23:05:00Z';
 
     it('offers the same time a week on, and shows with the rest of Review, so Finish plan under it never moves as it loads', async () => {
@@ -546,10 +546,10 @@ describe('the Review step', () => {
 
     it('Finish plan ahead of its block finishes the task and frees the block, with Undo', async () => {
       const close = vi.fn();
-      // Sunday, Nov 8 at 5pm in Chicago.
+      // Sunday Nov 8 at 5pm in Chicago.
       const t = await openPlanning({ step: 3, params: { week: '2026-11-09' }, close, seed: seed({ start: '2026-11-08T23:00:00Z', end: '2026-11-08T23:30:00Z' }) });
       await userEvent.click(await screen.findByRole('button', { name: 'Finish plan' }));
-      expect(await screen.findByText('Planned the week, removed its Sun 5pm block and scheduled the next planning for Mon Nov 9, 2pm.')).toBeVisible();
+      expect(await screen.findByText('Planned the week, removed its Sun, 5pm block and scheduled the next planning for Mon Nov 9, 2pm.')).toBeVisible();
       expect((await getRecord(t.db, 'task', PLAN))?.done_at).toBe('2026-11-02T20:00:00Z');
       expect((await getRecord(t.db, 'time_block', 'p1'))?.cancelled).toBe(true);
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));

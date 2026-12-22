@@ -9,7 +9,7 @@ import type { HarnessOptions } from '../../app/testing';
 
 afterEach(cleanup);
 
-// The harness clock reads Monday, Nov 2 at 2pm in Chicago.
+// The harness clock reads Monday Nov 2 at 2pm in Chicago.
 const ZONE = 'America/Chicago';
 const WEEK = '2026-11-02';
 const TUE = '2026-11-03';
@@ -50,8 +50,8 @@ describe('Shift days, on desktop', () => {
 
     for (const day of [/^Today/, /^Tue/, /^Wed/]) await userEvent.click(within(days).getByRole('button', { name: day }));
     const moves = within(panel).getByRole('region', { name: 'Moves' });
-    expect(within(moves).getByText('Write chapter one').nextSibling).toHaveTextContent(/^\w{3} \d+(am|pm), was Tue 6pm$/);
-    expect(within(moves).getByText('Write chapter two').nextSibling).toHaveTextContent(/, was Wed 6pm$/);
+    expect(within(moves).getByText('Write chapter one').nextSibling).toHaveTextContent(/^\w{3}, \d+(am|pm), was Tue, 6pm$/);
+    expect(within(moves).getByText('Write chapter two').nextSibling).toHaveTextContent(/, was Wed, 6pm$/);
     expect(within(moves).getByRole('button', { name: /^Skips 1 practice session/ })).toHaveTextContent('Piano practice Tue');
     // Due Wednesday, the passport has no time left before it's due, with today chosen too.
     const stuck = within(panel).getByRole('region', { name: "Doesn't fit" });

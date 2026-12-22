@@ -11,7 +11,7 @@ import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
 
-// Thursday, Nov 19, 2026, 8:30am in Chicago, six hours behind UTC.
+// Thursday Nov 19, 2026, 8:30am in Chicago, six hours behind UTC.
 const at = (day: number, time: string) => {
   const [h, m] = time.split(':').map(Number);
   return new Date(Date.UTC(2026, 10, day, h! + 6, m ?? 0)).toISOString().replace('.000Z', 'Z');

@@ -197,15 +197,15 @@ export function PickStep(
     );
   }, [data, model, clock, filter, later, droppedHere]);
   if (!data || !model || !view) return null;
-  const { open, use, weekPlan, numbers } = model;
+  const { open, use, weekPlan } = model;
 
-  // The week's time once a change is made, as Does it fit says it: '7h 5m planned, 22h 55m free of 30h', '25h 20m
+  // The week's time once a change is made, as Does it fit says it: '7h 5m planned, 22h 55m free', '25h 20m
   // planned, 1h 20m over'.
-  const fitWords = (after: Minutes) => Object.values(numbersWords({ planned: { total: after }, free: open - after, available: numbers.available })).join(', ');
+  const fitWords = (after: Minutes) => (({ planned, rest }) => `${planned}, ${rest}`)(numbersWords({ planned: { total: after }, free: open - after }));
   // Adding and removing are said aloud, from the time used before. A slider's steps aren't, since the slider says its
   // own value, and a change with a toast isn't, since the toast says it.
   const changeBy = (title: string, delta: Minutes, verb: 'added' | 'removed') => setSaid(`${title} ${verb}. ${fitWords(use.used + delta)}.`);
-  const freeWords = (free: Minutes) => numbersWords({ planned: { total: open - free }, free, available: numbers.available }).rest;
+  const freeWords = (free: Minutes) => numbersWords({ planned: { total: open - free }, free }).rest;
   const undoable = (
     done: Recorded | undefined,
     message: string,

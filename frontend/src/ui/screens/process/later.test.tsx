@@ -89,8 +89,8 @@ describe('Later in Process, desktop', () => {
         .getAllByRole('button')
         .filter((b) => b.dataset.later);
       // Each named by the words it shows.
-      expect(rows.map((b) => b.getAttribute('aria-label'))).toEqual(['No date', 'Until Mon, Nov 9, Next week', 'Until Jan 1, Next stretch', 'Until a date…']);
-      expect(rows.map((b) => b.textContent)).toEqual(['1No date', '2Until Mon, Nov 9Next week', '3Until Jan 1Next stretch', '4Until a date…']);
+      expect(rows.map((b) => b.getAttribute('aria-label'))).toEqual(['No date', 'Until Mon Nov 9, Next week', 'Until Jan 1, Next stretch', 'Until a date…']);
+      expect(rows.map((b) => b.textContent)).toEqual(['1No date', '2Until Mon Nov 9Next week', '3Until Jan 1Next stretch', '4Until a date…']);
       expect(rows.map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual(['1 Alt+1', '2 Alt+2', '3 Alt+3', '4 Alt+4']);
       await waitFor(() => expect(rows[0]).toHaveFocus());
       await userEvent.keyboard('{Enter}');
@@ -222,13 +222,13 @@ describe('Later in Process, phone', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Later' });
     expect([...sheet.querySelectorAll('.pxlaterrow')].map((b) => b.getAttribute('aria-label'))).toEqual([
       'No date',
-      'Until Mon, Nov 9, Next week',
+      'Until Mon Nov 9, Next week',
       'Until Jan 1, Next stretch',
       'Until a date…',
     ]);
     await userEvent.click(
       within(sheet).getByRole('button', {
-        name: 'Until Mon, Nov 9, Next week',
+        name: 'Until Mon Nov 9, Next week',
       }),
     );
     expect(await screen.findByRole('heading', { name: 'Book a haircut', level: 1 })).toBeInTheDocument();

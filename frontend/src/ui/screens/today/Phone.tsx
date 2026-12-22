@@ -636,7 +636,7 @@ function WaitingSheet(props: {
         // Today and Tomorrow are said from today, not the day shown, so each day says its date too.
         const name = day ? dayName(day) : g.date === 'earlier' ? 'Earlier this week' : 'No open day left';
         return (
-        <section key={g.date ?? 'none'} className="stack8" aria-label={day ? `Waiting for ${daySaid(day)}, ${formatDate(day)}` : name}>
+        <section key={g.date ?? 'none'} className="stack8" aria-label={day ? `Waiting for ${daySaid(day)}${/day$/.test(dayName(day)) && !/^(Today|Yesterday)$/.test(dayName(day)) ? '' : ','} ${formatDate(day)}` : name}>
           <h3 className="tdsh">
             {name}
             {day && <> <span className="quiet">{formatDate(day)}</span></>}

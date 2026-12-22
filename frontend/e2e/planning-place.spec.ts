@@ -75,7 +75,7 @@ test('the sheet shows whole, over the tab bar and the + button', async ({ page }
   expect(errors).toEqual([]);
 });
 
-/** 'Tue Nov 3, 6:15pm to 6:45pm' read off the block, as the toast says it: 'Tue 6:15pm'. */
+/** 'Tue Nov 3, 6:15pm to 6:45pm' read off the block, as the toast says it: 'Tue, 6:15pm'. */
 const said = (when: string) => {
   const [, day, time] = /(Mon|Tue|Wed|Thu|Fri|Sat|Sun) Nov \d+, (\S+) to /.exec(when)!;
   return `${day} ${time}`;

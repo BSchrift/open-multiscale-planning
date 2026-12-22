@@ -719,6 +719,11 @@
   background: var(--oneoff);
 }
 
+/* What a change not yet made would add. */
+.meterfill.extra {
+  background: var(--pressed);
+}
+
 .meterfill.k-accent {
   background: var(--accent);
 }

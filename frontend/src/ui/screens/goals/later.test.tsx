@@ -71,7 +71,7 @@ describe("Later in a goal's backlog", () => {
     await userEvent.click(live().getByRole('button', { name: /^Watch a shaping video/ }));
     const popup = await screen.findByRole('dialog', { name: /Watch a shaping video/ });
     await userEvent.click(within(popup).getByRole('button', { name: 'Later' }));
-    await userEvent.click(within(await screen.findByRole('menu', { name: 'Later' })).getByRole('menuitem', { name: 'Until Mon, Nov 9' }));
+    await userEvent.click(within(await screen.findByRole('menu', { name: 'Later' })).getByRole('menuitem', { name: 'Until Mon Nov 9' }));
     await waitFor(async () => expect(await getRecord(t.db, 'task', 'shaping')).toMatchObject({ later_until: '2026-11-09' }));
   });
 

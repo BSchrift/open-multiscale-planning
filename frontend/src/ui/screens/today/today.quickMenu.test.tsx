@@ -125,7 +125,7 @@ describe("a block's quick menu", () => {
     });
     rightClick(await screen.findByRole('button', { name: /^Piano practice, 6pm to 6:30pm/ }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove from calendar' }));
-    expect(await screen.findByText("Removed Piano practice from Mon 6pm and moved it to To schedule.")).toBeVisible();
+    expect(await screen.findByText("Removed Piano practice from Mon, 6pm and moved it to To schedule.")).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'session:pr:2026-11-02')).toMatchObject({ cancelled: true });
     // It waits in To schedule, with its set time first.
     const lane = await screen.findByRole('region', { name: 'To schedule' });

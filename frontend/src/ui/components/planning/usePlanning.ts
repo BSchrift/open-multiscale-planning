@@ -61,7 +61,7 @@ export function usePlanningRequest(): LocalDate | null {
 }
 
 /** 'Fri 5pm' */
-export const shortTime = (s: Slot) => `${formatWeekday(s.date)} ${formatTimeOfDay(s.start)}`;
+export const shortTime = (s: Slot) => `${formatWeekday(s.date)}, ${formatTimeOfDay(s.start)}`;
 /** 'Friday, Nov 6 at 5pm', for a control's name. */
 export const longTime = (s: Slot) => `${formatDayLong(s.date)} at ${formatTimeOfDay(s.start)}`;
 

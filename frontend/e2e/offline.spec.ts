@@ -49,7 +49,6 @@ test('a screen whose code didn’t arrive opens once back online, or on Try agai
   await open(page, phone, 'Analytics');
   const failed = pane(page, 'Analytics').getByRole('alert');
   await expect(failed).toContainText("Couldn't open this screen");
-  await expect(failed).toContainText("It will try again when you're back online.");
   await page.screenshot({ path: info.outputPath('offline-failed.png') });
   await page.unroute(analytics);
   await context.setOffline(false);

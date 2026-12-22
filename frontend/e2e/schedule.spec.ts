@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectOnTop, expectTapTarget, grabMouse, openSeeded, pressOn, release, startPlanningThenUndo } from './seed';
+import { arrived, expectOnTop, expectTapTarget, grabMouse, openSeeded, pressOn, release, startPlanningThenUndo } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -339,6 +339,7 @@ test('phone: All tasks lists practices first, and a task comes out of this week 
   await page.screenshot({ path: info.outputPath('schedule-long-phone.png') });
   await page.getByRole('button', { name: 'All picked tasks, 19 to place · 2 at their set times' }).click();
   const sheet = page.getByRole('dialog', { name: 'All picked tasks' });
+  await arrived(sheet);
   const practices = sheet.getByRole('list', { name: 'Practices' });
   await expect(practices.getByRole('button', { name: /^Evening walk/ })).toHaveAttribute('aria-current', 'step');
   expect((await practices.boundingBox())!.y).toBeLessThan((await sheet.getByRole('list', { name: 'Tasks' }).boundingBox())!.y);

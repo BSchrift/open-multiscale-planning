@@ -51,6 +51,8 @@ for (const theme of ['light', 'dark'] as const) {
       await page.locator('.dayhr', { hasText: /^3pm$/ }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await touchDrag(page, books, await threePm(page), 600, 300);
     } else {
+      // To schedule is read on its own, and moves the day down when it draws, so 3pm is found only after it has.
+      await expect(page.getByRole('region', { name: 'To schedule' })).toBeVisible();
       const box = (await books.boundingBox())!;
       await grabMouse(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
       const to = await threePm(page);

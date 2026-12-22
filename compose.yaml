@@ -2,10 +2,11 @@
 # Ports are overridable so that several Compose projects can run side by side.
 services:
   dynamodb:
-    # A fixed release, by digest, from AWS's own ECR Public copy: Docker Hub's :latest failed to resolve on CI now and
-    # then, and a tag can move under the tests. Raise both together, from
-    # https://gallery.ecr.aws/aws-dynamodb-local/aws-dynamodb-local.
-    image: public.ecr.aws/aws-dynamodb-local/aws-dynamodb-local:3.3.2@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86
+    # A fixed release, by digest, since a tag can move under the tests. From Docker Hub, where AWS is a verified publisher,
+    # so its images have no pull limit. ECR Public has the same image but limits what one address downloads, and GitHub's
+    # runners share theirs, so it refused CI's pulls. Raise the release and the digest together, from
+    # https://hub.docker.com/r/amazon/dynamodb-local/tags.
+    image: amazon/dynamodb-local:3.3.2@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86
     command: ["-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
     ports:
       - "${DYNAMODB_PORT:-8000}:8000"

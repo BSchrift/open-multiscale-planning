@@ -78,8 +78,6 @@ const BACKLOG = 'b:';
 /** How long desktop shows what it saved before it fades and closes. */
 const SAVED_MS = 700;
 const FADE_MS = 120;
-/** How long typing pauses before a screen reader hears the count, so it isn't talked over by each key's. */
-const SAY_MS = 500;
 /** How long the day and time rest before a screen reader hears the line, so a wheel turning isn't read at each step. */
 const SAY_WHEN_MS = 600;
 
@@ -347,14 +345,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const described = sched ? [whenText && ids.when, clash && ids.overlap, rowNote && ids.note].filter(Boolean).join(' ') : '';
   // The phone's line, which takes focus, reads itself and then what it overlaps or why it moved.
   const lineDescribed = [clash && ids.overlap, rowNote && ids.note].filter(Boolean).join(' ');
-  // A day and time in the name, offered while the row is closed, and only placed once taken. Read once typing pauses, so
-  // the line changes once rather than coming and going with each key; taking it reads the name as it is then.
-  const [rested, setRested] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setRested(text), SAY_MS);
-    return () => clearTimeout(timer);
-  }, [text]);
-  const found = !slot && !sched && !saved ? findWhen(rested, earliest) : null;
+  // A day and time in the name, offered while the row is closed, and only placed once taken. Read at each key, so the
+  // offer shows as soon as it's typed; a screen reader hears it once typing pauses, through the task list's status line.
+  const found = !slot && !sched && !saved ? findWhen(text, earliest) : null;
   const offered = found && found.words !== timeDismissed && offerWords(found, today);
   const offerAction = found?.deadline ? 'Add this deadline' : 'Add this day and time';
 

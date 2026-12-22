@@ -241,7 +241,7 @@ describe("a practice's popup", () => {
     const popup = await popupOf('Piano practice');
     await userEvent.selectOptions(within(popup).getByLabelText('Goal'), 'Keep fit');
     await userEvent.keyboard('{Escape}');
-    expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved. Save them, or Cancel to drop them.");
+    expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
     expect(screen.getByRole('dialog', { name: 'Piano practice' })).toBeVisible();
   });
 

@@ -312,7 +312,12 @@
   border-radius: var(--radius-circle);
   background: var(--card);
   box-shadow: var(--shadow-1);
-  transition: transform var(--dur-fast) var(--ease);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .switchthumb {
+    transition: transform var(--dur-fast) var(--ease);
+  }
 }
 
 .switch[aria-checked='true'] .switchtrack {
@@ -410,7 +415,7 @@
   font-weight: var(--fw-regular);
 }
 
-/* A field button: the value in the field's box, a chevron at its end. */
+/* A field button: the whole value in the field's box, its icon at the end: a chevron for a list, the calendar for a day. */
 .fieldbtn {
   display: flex;
   align-items: center;
@@ -424,13 +429,69 @@
   min-height: var(--tap-compact);
 }
 
-.fieldbtn > span {
+.fieldvalue {
+  flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: break-word;
 }
 
+.fieldbtn .kindmark {
+  margin-right: 0;
+}
+
 .fieldbtn .ico {
   color: var(--ink-2);
+}
+
+/* The platform's date picker opens from here, so it hangs from the field; the button over it is what's seen and pressed. */
+.datepick,
+.placefield {
+  position: relative;
+}
+
+.datepicker {
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A choice's list: the menu's look on desktop, a sheet's rows of at least a tap on phone. */
+.choices:focus {
+  outline: none;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap-compact);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-block);
+  cursor: pointer;
+}
+
+[data-layout='phone'] .choice {
+  min-height: var(--tap);
+}
+
+.choice[aria-selected='true'] {
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 var(--border-emphasis) var(--accent-text);
+  font-weight: var(--fw-strong);
+}
+
+/* The row the keys or the pointer are on. */
+.choice.lit:not([aria-selected='true']) {
+  background: var(--wash);
+  box-shadow: inset var(--edge) 0 0 var(--accent);
+}
+
+.choice.lit[aria-selected='true'] {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
 }
 
 .fieldhelp {

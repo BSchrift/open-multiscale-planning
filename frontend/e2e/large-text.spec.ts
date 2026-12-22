@@ -332,7 +332,7 @@ for (const size of [0, 53]) {
     await startPlanningOnToday(page);
     await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Pick', exact: true }).click();
     if (size) await textSize(page, size);
-    const row = page.locator('.planning .tk.editrow').filter({ has: page.getByRole('button', { name: 'Edit task Write chapter two', exact: true }) });
+    const row = page.locator('.planning .tk.editrow').filter({ has: page.getByRole('button', { name: 'Write chapter two', exact: true }) });
     await expect(row).toBeVisible();
     const name = (await row.locator('.tt').boundingBox())!;
     const time = (await row.locator('.tp').boundingBox())!;
@@ -421,7 +421,7 @@ test("at the largest text, the task popup's and the note popup's Delete, Cancel 
   await startPlanningOnToday(page);
   await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Pick', exact: true }).click();
   await textSize(page, 53);
-  await page.getByRole('button', { name: /^Edit task Write chapter two/ }).click();
+  await page.getByRole('button', { name: /^Write chapter two/ }).click();
   const task = page.getByRole('dialog', { name: 'Write chapter two' });
   expect(await scrollingShareIn(task), "the task popup's share that scrolls").toBeGreaterThanOrEqual(0.5);
   await expectBarApart(task, 'the task popup');

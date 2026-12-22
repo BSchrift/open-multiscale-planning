@@ -982,7 +982,12 @@
   white-space: nowrap;
   pointer-events: none;
   transform-origin: left center;
-  animation: pxleave calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) forwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout] .pxleave {
+    animation: pxleave calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) forwards;
+  }
 }
 
 [data-layout] .pxleave-project {
@@ -1046,8 +1051,7 @@
    the chip away before it ever showed. */
 @media (prefers-reduced-motion: reduce) {
   [data-layout] .pxleave {
-    animation-name: pxleavefade;
-    animation-duration: calc(var(--dur-medium) + 2 * var(--dur-fast)) !important;
+    animation: pxleavefade calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) forwards !important;
   }
 }
 

@@ -360,9 +360,14 @@ p {
   background: var(--card);
   box-shadow: var(--shadow-3);
   text-align: center;
-  animation: ck-in var(--dur-slow) var(--ease) both;
   /* Moved so its check lands on the page's, where Toast.tsx found one. */
   translate: var(--land, none);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .clearcard {
+    animation: ck-in var(--dur-slow) var(--ease) both;
+  }
 }
 
 /* The card's DoneCheck: the ring draws, then the tick. */
@@ -374,12 +379,22 @@ p {
   stroke-dasharray: 151;
   transform: rotate(-90deg);
   transform-origin: 50% 50%;
-  animation: ck-ring var(--dur-slow) var(--ease) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .clearcard .doneck circle {
+    animation: ck-ring var(--dur-slow) var(--ease) both;
+  }
 }
 
 .clearcard .doneck path {
   stroke-dasharray: 32;
-  animation: ck-tick var(--dur-slow) var(--dur-slow) var(--ease) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .clearcard .doneck path {
+    animation: ck-tick var(--dur-slow) var(--dur-slow) var(--ease) both;
+  }
 }
 
 .cleartitle {
@@ -763,19 +778,55 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
 }
 
 /* Sheet (Sheet.tsx). Its panel sets the ink and Body size, so no sheet takes the grey or Label size of what it opens
-   from. It opens with a short rise, multiplied by --motion-distance, and ends with no transform, so a sheet opened inside
-   it is never held in its box. */
+   from. */
 .sheet {
   color: var(--ink);
   font-size: var(--fs-body);
   line-height: var(--lh-body);
-  animation: sheet-in var(--dur-medium) var(--ease);
 }
 
-@keyframes sheet-in {
+/* Every layer comes in one of two ways. On phone a sheet rises while its scrim fades in; on desktop a sheet, popover or
+   menu, and a toast on both, fades and lifts 8px. They move by translate, not transform, which stays the layer's own, and
+   end with none, so a sheet opened inside one is never held in its box. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout='phone'] :is(.sheet, .imenu) {
+    animation: layer-rise var(--dur-slow) var(--ease);
+  }
+
+  [data-layout='phone'] :is(.scrim, .menucatch),
+  [data-layout='desktop'] :is(.overlay, .capoverlay) {
+    animation: layer-fade var(--dur-medium) var(--ease);
+  }
+
+  [data-layout='desktop'] :is(.sheet, .popover, .cmenu, .capsheet),
+  .toast {
+    animation: layer-lift var(--dur-medium) var(--ease);
+  }
+}
+
+/* With less motion they only fade. */
+@media (prefers-reduced-motion: reduce) {
+  :is(.sheet, .imenu, .cmenu, .popover, .capsheet, .toast, .scrim, .overlay) {
+    animation: layer-fade var(--dur-medium) var(--ease) !important;
+  }
+}
+
+@keyframes layer-rise {
+  from {
+    translate: 0 calc(100% * var(--motion-distance));
+  }
+}
+
+@keyframes layer-lift {
   from {
     opacity: 0;
-    transform: translateY(calc(var(--space-6) * var(--motion-distance)));
+    translate: 0 calc(var(--space-2) * var(--motion-distance));
+  }
+}
+
+@keyframes layer-fade {
+  from {
+    opacity: 0;
   }
 }
 
@@ -816,6 +867,13 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   flex: none;
   min-width: var(--tap);
   min-height: var(--tap);
+}
+
+/* On desktop a sheet with a head is never taller than its window less gutters: its body scrolls between head and foot. */
+[data-layout='desktop'] .sheet.headed {
+  max-height: calc(100vh - var(--space-16) - var(--space-16));
+  max-height: calc(100dvh - var(--space-16) - var(--space-16));
+  overflow-y: auto;
 }
 
 /* Its pinned footer, on --raised, marked data-dock. */

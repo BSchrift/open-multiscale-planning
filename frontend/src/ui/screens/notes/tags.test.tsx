@@ -153,7 +153,7 @@ describe("the note popup's tags", () => {
     // Not as you go: nothing is written before Save, and Esc says the changes aren't saved.
     expect(await tagsOn(t, 'note:n1')).toEqual(['gifts', 'family']);
     await userEvent.keyboard('{Escape}');
-    expect(within(popup()).getByRole('alert')).toHaveTextContent("Your changes aren't saved. Save them, or Cancel to drop them.");
+    expect(within(popup()).getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
     await userEvent.click(within(popup()).getByRole('button', { name: 'Rename Gift ideas for Mum' }));
     await userEvent.type(within(popup()).getByRole('textbox', { name: 'Name' }), ' and Dad');
     await userEvent.click(within(popup()).getByRole('button', { name: 'Save' }));

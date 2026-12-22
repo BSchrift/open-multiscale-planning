@@ -9,7 +9,6 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { matcher } from '../../../core/search';
 import { useApp } from '../../app/store';
-import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
 import { KindMark } from '../ds/Parts';
 import { count, mark, optionId, SearchList, step } from '../SearchList';
@@ -25,8 +24,8 @@ export interface PlaceOption {
   shown?: string;
   /** What a screen reader hears, if not its label: "Lay the base, in Build the garden shed". */
   said?: string;
-  /** A project's mark before it, or indented under its project. */
-  kind?: 'project' | 'milestone';
+  /** Which mark leads it: a project's, One offs' or the Inbox's; a milestone is indented under its project instead. */
+  kind?: 'project' | 'milestone' | 'oneoffs' | 'inbox';
   /** Red, as Delete is. */
   danger?: boolean;
 }
@@ -125,13 +124,7 @@ export function PlacePicker(props: {
 
   if (phone) {
     return (
-      <Sheet label={props.label} tall className="pksheet plsheet" onClose={close}>
-        <div className="between">
-          <h2>{props.label}</h2>
-          <Button type="button" onClick={close}>
-            Close
-          </Button>
-        </div>
+      <Sheet title={props.label} tall className="pksheet plsheet" onClose={close}>
         {body}
       </Sheet>
     );
@@ -151,7 +144,7 @@ function choice(o: PlaceOption, typed: string): Choice {
     className: [!typed && o.kind === 'milestone' ? 'ind' : '', o.danger ? 'del' : ''].filter(Boolean).join(' '),
     body: (
       <>
-        {o.kind === 'project' && <KindMark kind="project" />}
+        {o.kind && o.kind !== 'milestone' && <KindMark kind={o.kind === 'oneoffs' ? 'oneoff' : o.kind} />}
         <span className="grow">{mark(text, typed)}</span>
       </>
     ),

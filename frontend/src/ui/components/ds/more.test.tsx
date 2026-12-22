@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Card, Chip, FieldButton, Icon, ListRow, Segmented, Switch, TextField } from '.';
+import { Card, Chip, Icon, ListRow, Segmented, Switch, TextField } from '.';
 
 afterEach(cleanup);
 const css = readFileSync(join(import.meta.dirname, 'ds.css'), 'utf8');
@@ -101,13 +101,5 @@ describe('Segmented', () => {
     expect(screen.getByRole('radiogroup', { name: 'When should it start?' })).toHaveClass('seg stacked');
     expect(css).toMatch(/\.seg\.stacked,\s*:root\[data-text='large'\] \.seg \{[^}]*flex-direction: column/);
     expect(css).toMatch(/\.seg > button\[aria-checked='true'\] \{[^}]*background: var\(--accent-tint\)/);
-  });
-});
-
-describe('FieldButton', () => {
-  it('is named by its label, then its value, and says it opens a popup', () => {
-    render(<FieldButton label="Day" value="Tomorrow" onClick={() => {}} />);
-    const field = screen.getByRole('button', { name: 'Day Tomorrow' });
-    expect(field).toHaveAttribute('aria-haspopup', 'dialog');
   });
 });

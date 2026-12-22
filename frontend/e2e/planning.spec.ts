@@ -44,13 +44,13 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
 
   // Pick: one list, each project's tasks under its name. A task's title opens its popup, and a rename shows at once,
   // with focus back on the title.
-  await page.getByRole('button', { name: /^Edit task Write chapter one/ }).click();
+  await page.getByRole('button', { name: /^Write chapter one/ }).click();
   const editor = page.getByRole('dialog', { name: 'Write chapter one' });
   await editor.getByRole('button', { name: 'Rename Write chapter one' }).click();
   await editor.getByRole('textbox', { name: 'Name' }).fill('Write the first chapter');
   await editor.getByRole('button', { name: 'Save' }).click();
   await expect(editor).toHaveCount(0);
-  const renamed = page.getByRole('button', { name: /^Edit task Write the first chapter/ });
+  const renamed = page.getByRole('button', { name: /^Write the first chapter/ });
   await expect(renamed).toBeFocused();
   if (phone) expect((await renamed.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 

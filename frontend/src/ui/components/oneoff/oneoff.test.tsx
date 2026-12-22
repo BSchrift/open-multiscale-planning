@@ -303,7 +303,7 @@ describe('OneOffDateForm', () => {
     await inApp(<OneOffDateForm task={t} commit={commit} onClose={onClose} />);
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-09' } });
     await userEvent.keyboard('{Escape}');
-    expect(screen.getByRole('alert')).toHaveTextContent("This date isn't set yet. Set it, or Cancel to drop it.");
+    expect(screen.getByRole('alert')).toHaveTextContent("This date isn't set yet.");
     expect(screen.getByRole('button', { name: 'Set date' })).toHaveFocus();
     expect(onClose).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));

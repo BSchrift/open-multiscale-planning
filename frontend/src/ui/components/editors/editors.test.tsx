@@ -88,7 +88,7 @@ async function expectUnchanged(t: Harness) {
   expect(practice).toMatchObject(unchanged);
   expect(practice?.objective_id ?? null).toBeNull();
 }
-const unsaved = "Your changes aren't saved. Save them, or Cancel to drop them.";
+const unsaved = "Your changes aren't saved.";
 
 /** Opens Stretch's popup from its row, on desktop or phone. */
 async function openStretch(layout: 'desktop' | 'phone') {

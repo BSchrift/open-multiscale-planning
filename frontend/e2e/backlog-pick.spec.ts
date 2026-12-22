@@ -32,7 +32,7 @@ test('picks a backlog task for the week from its closed group, and takes it off 
   await expect(group).toHaveAttribute('aria-expanded', 'false');
   if (phone) await expectTapTarget(group);
   await group.click();
-  await expect(band.getByRole('button', { name: 'Edit task Watch a shaping video', exact: true })).toBeVisible();
+  await expect(band.getByRole('button', { name: 'Watch a shaping video', exact: true })).toBeVisible();
   await band.scrollIntoViewIfNeeded();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pick-backlogs-${info.project.name}.png` });
   // The row's time button is the same as a project row's.

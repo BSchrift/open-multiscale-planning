@@ -474,7 +474,8 @@ describe('a ready Mac app update', () => {
     expect(statusIn()).toHaveTextContent('Update ready. Installs when Multiscale quits or your Mac restarts.');
     await userEvent.click(within(main()).getByRole('button', { name: 'Restart to update' }));
     expect(updates.app!.restart).toHaveBeenCalled();
-    expect(within(main()).getByRole('button', { name: 'Restarting…' })).toBeDisabled();
+    expect(within(main()).getByRole('button', { name: 'Restart to update' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByText('Restarting to update.')).toBeInTheDocument();
   });
 
   it('hides with Later until the app next opens', async () => {

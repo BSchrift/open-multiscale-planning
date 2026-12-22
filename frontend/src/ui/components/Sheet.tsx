@@ -15,10 +15,10 @@ import { useApp } from '../app/store';
 import { dragToClose } from './dragToClose';
 import { Button } from './ds/Button';
 import { useDialogFocus } from './useDialogFocus';
+import { UNSAVED } from './editors/useLeave';
 
 /** How a sheet's head offers the way out, per pc-05's answer: a × named Close, or the word Close. */
 export const CLOSE_AS: 'icon' | 'word' = 'icon';
-export const UNSAVED = "Your changes aren't saved.";
 
 export function Sheet(props: {
   /** Its name, when it draws no title of its own. */
@@ -42,7 +42,12 @@ export function Sheet(props: {
   const shown = useContext(PaneShown);
   const flow = useContext(FlowFrame);
   const [unsaved, setUnsaved] = useState(false);
-  const leave = () => (props.dirty ? setUnsaved(true) : props.onClose());
+  // Changes not saved keep it open, with the line that says so over Cancel and Save, and focus on Save.
+  const leave = () => {
+    if (!props.dirty) return props.onClose();
+    setUnsaved(true);
+    ref.current?.querySelector<HTMLElement>('.sheetfoot .btn.pri')?.focus();
+  };
   // Out of sight with the pane it opened from, it holds its layer back, so the pane in view stays live.
   const ref = useDialogFocus<HTMLDivElement>(leave, { layer: shown !== false });
   const headingId = useId();

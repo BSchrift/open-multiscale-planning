@@ -290,19 +290,21 @@ describe('Settings', () => {
       expect(t.history.next().undo).toBeNull();
     });
 
-    it('while a sync is under way, says so in place of Sync now, so pressing it starts no second one', async () => {
+    it('while a sync is under way, Sync now keeps its name and is busy, a status says so, and pressing it starts no second one', async () => {
       const sync = fakeSync();
       const t = await renderScreen('settings', { sync });
       await syncState(t, '2026-11-02T19:30:00Z', null);
       const account = section('Account');
       await within(account).findByText('Synced');
       act(() => sync.setSyncing(true));
-      const running = within(account).getByRole('button', { name: 'Syncing…' });
-      expect(running).toBeDisabled();
+      const running = within(account).getByRole('button', { name: 'Sync now' });
+      expect(running).toHaveAttribute('aria-busy', 'true');
+      expect(within(account).getByText('Syncing.')).toBeInTheDocument();
       await userEvent.click(running);
       expect(sync.syncNow).not.toHaveBeenCalled();
       act(() => sync.setSyncing(false));
-      expect(within(account).getByRole('button', { name: 'Sync now' })).toBeEnabled();
+      expect(running).not.toHaveAttribute('aria-busy');
+      expect(within(account).queryByText('Syncing.')).toBeNull();
     });
 
     it('a sync on another day shows its date', async () => {
@@ -917,12 +919,13 @@ describe('Settings updates on a Mac app that updates itself', () => {
     expect(within(card()).getByText('Downloading an update… 42%').closest('[aria-live],[role=status]')).toBeNull();
   });
 
-  it('restarts to update, saying so on the button, and offers the versioned disk image', async () => {
+  it('restarts to update, the button busy and a status saying so, and offers the versioned disk image', async () => {
     const { updates, t } = render({ state: 'app-ready', ...named });
     await t;
     await userEvent.click(within(card()).getByRole('button', { name: 'Restart to update' }));
     expect(updates.app!.restart).toHaveBeenCalled();
-    expect(within(card()).getByRole('button', { name: 'Restarting…' })).toBeDisabled();
+    expect(within(card()).getByRole('button', { name: 'Restart to update' })).toHaveAttribute('aria-busy', 'true');
+    expect(within(card()).getByText('Restarting to update.')).toBeInTheDocument();
     cleanup();
     const failed = render({ state: 'failed', failure: 'app-mismatch', ...named });
     const harness = await failed.t;

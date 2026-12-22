@@ -218,7 +218,7 @@ export function ProjectBody(props: {
           <button
             className="rowbtn"
             type="button"
-            aria-label={`Edit task ${t.title}, ${when ? `${when}, ` : ''}${meta}${lateSaid(late)}${t.notes ? ', has details' : ''}${tags.length ? `, tags: ${tags.join(', ')}` : ''}`}
+            aria-label={`${t.title}, ${when ? `${when}, ` : ''}${meta}${lateSaid(late)}${t.notes ? ', has details' : ''}${tags.length ? `, tags: ${tags.join(', ')}` : ''}`}
             onPointerDown={phone ? press(t.id, t.title) : undefined}
             onClick={() => openTask(t.id)}
           >

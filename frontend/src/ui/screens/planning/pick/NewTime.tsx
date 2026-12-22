@@ -29,7 +29,7 @@ function NewTimeRow(props: ListProps & { row: PickTask }) {
           className="tt"
           type="button"
           aria-haspopup="dialog"
-          aria-label={`Edit task ${r.title}${done ? ', done' : dropped ? ', dropped' : ''}`}
+          aria-label={`${r.title}${done ? ', done' : dropped ? ', dropped' : ''}`}
           onClick={() => openTask(r.c.task.id, r.note)}
         >
           {r.title}

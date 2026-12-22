@@ -135,10 +135,10 @@ describe('Shift days, on desktop', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Shift days' }));
     const panel = screen.getByRole('region', { name: 'Shift days' });
     for (const day of [/^Today/, /^Tue/, /^Wed/]) await userEvent.click(within(panel).getByRole('button', { name: day }));
-    await userEvent.click(within(within(panel).getByRole('region', { name: 'Moves' })).getByRole('button', { name: 'Edit task Write chapter one' }));
+    await userEvent.click(within(within(panel).getByRole('region', { name: 'Moves' })).getByRole('button', { name: 'Write chapter one' }));
     expect(await screen.findByRole('dialog', { name: /Write chapter one/ })).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    await userEvent.click(within(within(panel).getByRole('region', { name: "Doesn't fit" })).getByRole('button', { name: 'Edit task Renew the passport' }));
+    await userEvent.click(within(within(panel).getByRole('region', { name: "Doesn't fit" })).getByRole('button', { name: 'Renew the passport' }));
     expect(await screen.findByRole('dialog', { name: /Renew the passport/ })).toBeVisible();
   });
 });

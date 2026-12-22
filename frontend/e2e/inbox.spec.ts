@@ -434,7 +434,7 @@ test("a date set on the card goes with the item to a project, warned in the pick
   await expect(card(page)).toHaveCount(0);
 
   await openProject(page, phone, 'Keep the house', 'Paint the fence');
-  const row = page.getByRole('button', { name: 'Edit task Call the bank, Feb 10, No estimate, due after the project ends (Jan 31)' });
+  const row = page.getByRole('button', { name: 'Call the bank, Feb 10, No estimate, due after the project ends (Jan 31)' });
   await expect(row).toBeVisible();
   await expect(row.locator('.latewarn')).toHaveText('Due after the project ends (Jan 31)');
   await page.screenshot({ path: info.outputPath('project-late.png') });

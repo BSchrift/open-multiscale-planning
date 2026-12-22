@@ -51,7 +51,7 @@ test('a task opens in its popup from its project, to read and change everything 
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
   await openProject(page, phone);
-  const row = page.getByRole('button', { name: 'Edit task Draft the summary, 2h, has details' });
+  const row = page.getByRole('button', { name: 'Draft the summary, 2h, has details' });
   await row.click();
 
   const popup = popupOf(page, 'Draft the summary');
@@ -83,9 +83,9 @@ test('a task opens in its popup from its project, to read and change everything 
   await description.pressSequentially('\n- Attach the charts');
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Changed Draft the executive summary.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Edit task Draft the executive summary/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Draft the executive summary/ })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('button', { name: 'Edit task Draft the summary, 2h, has details' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Draft the summary, 2h, has details' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -105,7 +105,7 @@ test('Belongs to searches the places a task can go: typing narrows them, and the
     { type: 'milestone', id: 'm4', fields: { project_id: 'p3', title: 'Cabinets in', due: '2026-12-12' } },
   ]);
   await openProject(page, phone);
-  await page.getByRole('button', { name: 'Edit task Draft the summary, 2h, has details' }).click();
+  await page.getByRole('button', { name: 'Draft the summary, 2h, has details' }).click();
   const popup = popupOf(page, 'Draft the summary');
   const list = page.getByRole('listbox', { name: 'Belongs to' });
   // Desktop's field opens the list under it; phone's button opens a sheet, ready to search.
@@ -153,7 +153,7 @@ test('the body scrolls once the popup reaches 70% of the window, with its name a
   await page.clock.install({ time: NOW });
   await openSeeded(page, [...records.filter((r) => r.id !== 't1'), { ...records.find((r) => r.id === 't1')!, fields: { ...records.find((r) => r.id === 't1')!.fields, notes: long } }]);
   await openProject(page, phone);
-  await page.getByRole('button', { name: /^Edit task Draft the summary/ }).click();
+  await page.getByRole('button', { name: /^Draft the summary/ }).click();
   const popup = popupOf(page, 'Draft the summary');
   await page.waitForTimeout(300);
   await expectShape(page, popup, phone);
@@ -291,6 +291,6 @@ test("Capture shows Time under the name, and Add details opens under it with Sen
   else await description.press('ControlOrMeta+Enter');
   await expect(page.getByText(/^Saved .+ to Report, Drafts\.$/)).toBeVisible();
   await openProject(page, phone);
-  await page.getByRole('button', { name: /^Edit task Draft the appendix, No estimate, has details/ }).click();
+  await page.getByRole('button', { name: /^Draft the appendix, No estimate, has details/ }).click();
   await expect(popupOf(page, 'Draft the appendix').locator('.notes strong')).toHaveText('Q3 numbers');
 });

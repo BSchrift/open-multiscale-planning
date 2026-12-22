@@ -224,11 +224,12 @@ function UpdateNotice(props: { updates: Updater }) {
           <span className="small">{line}</span>
           <div className="row">
             {kind === 'ready' ? (
-              <Button variant="primary" size="compact" type="button" disabled={restarting} onClick={() => {
+              <Button variant="primary" size="compact" type="button" busy={restarting} onClick={() => {
                 setRestarting(true);
+                setSaid('Restarting to update.');
                 void updates.app?.restart();
               }}>
-                {restarting ? 'Restarting…' : 'Restart to update'}
+                Restart to update
               </Button>
             ) : (
               <Button variant="primary" size="compact" type="button" onClick={() => setHowTo(true)}>

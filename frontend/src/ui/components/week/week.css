@@ -185,12 +185,16 @@
   padding-inline: var(--space-1);
 }
 
-[data-layout='phone'] .sfslide[data-from='next'] .wstrip {
-  animation: sf-slide-next var(--dur-slow) var(--ease);
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout='phone'] .sfslide[data-from='next'] .wstrip {
+    animation: sf-slide-next var(--dur-slow) var(--ease);
+  }
 }
 
-[data-layout='phone'] .sfslide[data-from='previous'] .wstrip {
-  animation: sf-slide-previous var(--dur-slow) var(--ease);
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout='phone'] .sfslide[data-from='previous'] .wstrip {
+    animation: sf-slide-previous var(--dur-slow) var(--ease);
+  }
 }
 
 @keyframes sf-slide-next {
@@ -257,12 +261,16 @@
   margin-left: auto;
 }
 
-[data-layout='phone'] .sfdots[data-from='next'] {
-  animation: sf-dots-next var(--dur-slow) var(--ease);
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout='phone'] .sfdots[data-from='next'] {
+    animation: sf-dots-next var(--dur-slow) var(--ease);
+  }
 }
 
-[data-layout='phone'] .sfdots[data-from='previous'] {
-  animation: sf-dots-previous var(--dur-slow) var(--ease);
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout='phone'] .sfdots[data-from='previous'] {
+    animation: sf-dots-previous var(--dur-slow) var(--ease);
+  }
 }
 
 @keyframes sf-dots-next {

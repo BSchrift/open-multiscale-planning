@@ -74,7 +74,7 @@ async function expectFirstLine(row: Locator, short: Locator, parts: (row: Locato
 }
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const taskRow = (scope: Locator, name: string) => scope.locator('.taskline').filter({ has: scope.page().getByRole('button', { name: new RegExp(`^Edit task ${escape(name)},`) }) });
+const taskRow = (scope: Locator, name: string) => scope.locator('.taskline').filter({ has: scope.page().getByRole('button', { name: new RegExp(`^${escape(name)},`) }) });
 const rowParts = (row: Locator) => [row.locator('.taskcheck'), row.locator('.rowbtn > .small'), row.locator('.editcue')];
 const rowName = (row: Locator) => row.locator('.rowbtn > .grow');
 
@@ -118,7 +118,7 @@ test('Pick tasks: a long name and a long link wrap inside the name, with the che
   await expect(page.getByText('Does it fit?', { exact: true })).toBeVisible();
   // With no aim and nothing that needs you, the fence starts under Other projects, and opens in place.
   await page.getByRole('button', { name: 'Show Paint the fence, 5 tasks', exact: true }).click();
-  const row = (name: string) => page.locator('.tk.editrow').filter({ has: page.getByRole('button', { name: `Edit task ${name}`, exact: true }) });
+  const row = (name: string) => page.locator('.tk.editrow').filter({ has: page.getByRole('button', { name: `${name}`, exact: true }) });
   const parts = (r: Locator) => [r.locator('.checkcircle'), r.locator('.tp')];
   const name = (r: Locator) => r.locator('.tt');
   await expectFirstLine(row(LONG), row('Buy paint'), parts, name);

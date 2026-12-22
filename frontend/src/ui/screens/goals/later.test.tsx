@@ -39,13 +39,13 @@ describe("Later in a goal's backlog", () => {
   it('folds Later tasks into a closed group under the rest, and one back today says so', async () => {
     await open();
     expect(live().getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Ask Sam for his focaccia recipe done', 'Watch a shaping video done']);
-    expect(live().getByRole('button', { name: 'Edit task Watch a shaping video, Back today, 1 hour' })).toHaveTextContent('Back today, 1h');
+    expect(live().getByRole('button', { name: 'Watch a shaping video, Back today, 1 hour' })).toHaveTextContent('Back today, 1h');
     expect(fold()).toHaveAccessibleName('Later, 2 tasks');
     expect(fold()).toHaveTextContent('Later 2 tasks, 2h 30m');
     await userEvent.click(fold());
     const group = within(screen.getByRole('group', { name: 'Later in Learn to bake bread, No project' }));
     expect(group.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Try a sourdough class done', 'Look at bread ovens done']);
-    expect(group.getByRole('button', { name: 'Edit task Try a sourdough class, Until Jan 4, 2 hours' })).toHaveTextContent('Until Jan 4, 2h');
+    expect(group.getByRole('button', { name: 'Try a sourdough class, Until Jan 4, 2 hours' })).toHaveTextContent('Until Jan 4, 2h');
   });
 
   it('Bring back puts a task back among the rest, focus on the next Bring back', async () => {
@@ -68,7 +68,7 @@ describe("Later in a goal's backlog", () => {
     await waitFor(() => expect(fold()).toHaveAccessibleName('Later, 3 tasks'));
     expect(await getRecord(t.db, 'task', 'focaccia')).toMatchObject({ later_on: '2026-11-02', later_until: null, project_id: 'backlog:g1' });
 
-    await userEvent.click(live().getByRole('button', { name: /^Edit task Watch a shaping video/ }));
+    await userEvent.click(live().getByRole('button', { name: /^Watch a shaping video/ }));
     const popup = await screen.findByRole('dialog', { name: /Watch a shaping video/ });
     await userEvent.click(within(popup).getByRole('button', { name: 'Later' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Later' })).getByRole('menuitem', { name: 'Until Mon, Nov 9' }));

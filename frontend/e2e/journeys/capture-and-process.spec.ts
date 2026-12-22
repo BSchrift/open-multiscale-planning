@@ -96,7 +96,7 @@ test('capture, process each item to its place, then one offs across the week', a
   // Each landed where it was sent.
   // A project task keeps its date, shown on its row under its milestone.
   await openProject(page, phone, 'Learn to bake bread', 'Bake a sourdough loaf');
-  await expect(page.getByRole('button', { name: /^Edit task Buy a proofing basket, Nov 13, / })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Buy a proofing basket, Nov 13, / })).toBeVisible();
 
   await tab(page, phone, 'One offs');
   const oneOffs = pane(page, 'One offs');

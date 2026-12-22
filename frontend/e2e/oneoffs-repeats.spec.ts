@@ -120,7 +120,7 @@ test("changes a one off's date in place to a range and clears it, each with Undo
   await expect(dates.getByLabel('Date', { exact: true })).toHaveValue('2026-11-07');
   await dates.getByLabel('Date', { exact: true }).fill('2026-11-09');
   await page.keyboard.press('Escape');
-  await expect(dates.getByRole('alert')).toHaveText("This date isn't set yet. Set it, or Cancel to drop it.");
+  await expect(dates.getByRole('alert')).toHaveText("This date isn't set yet.");
   await expect(dates.getByRole('button', { name: 'Set date' })).toBeFocused();
   await dates.getByRole('button', { name: 'Add end date', exact: true }).click();
   await dates.getByLabel('End date').fill('2026-11-11');

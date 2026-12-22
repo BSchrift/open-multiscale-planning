@@ -6,10 +6,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { colourOf, TAG_COLOURS } from '../core/tags';
 import type { TagColour, TagFilter as Filter } from '../core/tags';
-import { AnswerBadge, blockClass, BlockMarks, Button, CalendarKey, Card, Chip, ConfirmQuestion, DoneCheck, FieldButton, FoldHeader, Icon, ICON_NAMES, KindMark, ListRow, Meter, Pill, Segmented, Stepper, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
+import { AnswerBadge, blockClass, BlockMarks, Button, CalendarKey, Card, Chip, ChoiceField, ConfirmQuestion, DateField, DoneCheck, FoldHeader, Icon, ICON_NAMES, KindMark, ListRow, Meter, Pill, Segmented, Stepper, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
 import type { BlockLook, BlockState } from '../ui/components/ds';
 import { OutcomeTag } from '../ui/components/blocks/Outcome';
 import { EstimateSlider } from '../ui/components/EstimateSlider';
+import { PlaceField } from '../ui/components/editors/PlaceField';
 import { WeekPills } from '../ui/components/ds/WeekPills';
 import { InboxClear } from '../ui/components/inbox/InboxClear';
 
@@ -249,7 +250,9 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         </div>
         <TextField label="Title" value="Call the bank" onChange={() => {}} help="Short and specific" />
         <TextField label="Estimate" value="" onChange={() => {}} error="Give it an estimate" />
-        <FieldButton label="Day" value="Tomorrow" onClick={() => {}} />
+        <ChoiceField<'once' | 'week'> label="Repeats" value="week" options={[['once', 'Never'], ['week', 'Every week']]} onChange={() => {}} />
+        <DateField label="Day" value="2026-11-07" shown={() => 'Sat Nov 7'} onChange={() => {}} />
+        <PlaceField label="Belongs to" groups={[{ key: 'g', options: [{ key: 'p', label: 'Build the garden shed, Lay the base', kind: 'milestone' }] }]} value="p" onChange={() => {}} />
         <div className="small quiet" id="ref-times">
           How many times
         </div>

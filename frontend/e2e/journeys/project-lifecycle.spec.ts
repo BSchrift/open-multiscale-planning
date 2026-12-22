@@ -92,7 +92,7 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
 
   // Restored with the work that marking it done cancelled.
   project = await openProject(page, phone, goal, 'Paint the garden fence');
-  await expect(project.getByRole('button', { name: 'Edit task Buy the paint, 1h' })).toBeVisible();
+  await expect(project.getByRole('button', { name: 'Buy the paint, 1h' })).toBeVisible();
   await project.getByRole('button', { name: /^Done, 1: / }).click();
   await expect(project.getByRole('checkbox', { name: 'Choose a colour done' })).toBeChecked();
 

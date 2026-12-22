@@ -6,6 +6,13 @@ let pressed: HTMLElement | null = null;
 document.addEventListener('pointerdown', (event) => void (pressed = (event.target as Element).closest?.<HTMLElement>('button,a[href]') ?? null), true);
 document.addEventListener('keydown', () => void (pressed = null), true);
 
+/** A key in a one-line text field that has no use for Enter itself: not notes, a list's own field such as tags, or a form's. */
+function plainField(event: KeyboardEvent): boolean {
+  const el = event.target;
+  if (event.defaultPrevented || event.isComposing || event.repeat || !(el instanceof HTMLInputElement)) return false;
+  return !el.form && el.getAttribute('role') !== 'combobox' && !el.hasAttribute('data-own-enter') && !/^(checkbox|radio|range|button|submit|reset|file|date|time|search)$/.test(el.type);
+}
+
 /**
  * Traps Tab inside a dialog, but for a toast's Undo, closes on Esc, and returns focus to where it was on close. A modal
  * dialog is a layer (layers.ts): the rest of the screen is inert while it's open, lifted before focus goes back. A
@@ -44,6 +51,12 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
       if (event.key === 'Escape') {
         event.stopPropagation();
         close.current();
+      } else if (event.key === 'Enter' && plainField(event)) {
+        // In a text field outside a form Enter presses the view's one filled button, as a form's own submit does.
+        const fill = [...element.querySelectorAll<HTMLElement>('.btn.pri:not([aria-disabled="true"])')].find((b) => ownsKey(element, { target: b } as unknown as Event) && b.getClientRects().length > 0);
+        if (!fill) return;
+        event.preventDefault();
+        fill.click();
       } else if (event.key === 'Tab' && modal) {
         const items = focusables();
         const first = items[0];

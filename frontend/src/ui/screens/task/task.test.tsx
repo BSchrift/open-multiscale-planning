@@ -236,7 +236,7 @@ describe('the task popup', () => {
       const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
       fireEvent.change(within(popup).getByRole('slider', { name: 'Time estimate' }), { target: { value: String(EST_STEPS.indexOf(180)) } });
       await userEvent.keyboard('{Escape}');
-      expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved. Save them, or Cancel to drop them.");
+      expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
       expect(within(popup).getByRole('button', { name: 'Save' })).toHaveFocus();
       // Desktop's close icon, phone's backdrop.
       await userEvent.click(layout === 'phone' ? document.querySelector<HTMLElement>('.scrim')! : screen.getByRole('button', { name: 'Close' }));
@@ -401,7 +401,7 @@ describe('the same popup wherever a task opens', () => {
     cleanup();
 
     await renderScreen('goals', { seed: everywhere, params: { project: 'p1' } });
-    await userEvent.click(await screen.findByRole('button', { name: /^Edit task Draft the summary/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Draft the summary/ }));
     popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
     expect(buttonsIn(within(popup).getByRole('region', { name: 'Actions' }))).toEqual(['Start now', 'Mark done', 'Schedule…']);
@@ -968,7 +968,7 @@ describe("the popup's tags", () => {
     expect(pills(popup)).toEqual(['#errands', '#home']);
     // A change to the tags is a change: Esc keeps the popup open and says so.
     await userEvent.keyboard('{Escape}');
-    expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved. Save them, or Cancel to drop them.");
+    expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
     expect(await tagsOn(t, 't1')).toEqual(['errands', 'calls']);
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Changed Draft the summary.')).toBeVisible();

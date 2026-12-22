@@ -205,7 +205,12 @@
   height: 18px;
   border-radius: var(--radius-circle);
   background: var(--card);
-  transition: transform var(--dur-fast);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout] .switchrow input::after {
+    transition: transform var(--dur-fast);
+  }
 }
 
 [data-layout] .switchrow input:checked {

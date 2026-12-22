@@ -195,7 +195,7 @@ export async function go(page: Page, label: string, heading: string | RegExp = l
 
 /**
  * Presses Sync now and waits for it to finish, allowing for a deployment's slower network. A sync already under way
- * finishes first, since the button reads Syncing… until then, so a caller that may meet one passes a timeout for it.
+ * finishes first, since the button is off until then, so a caller that may meet one passes a timeout for it.
  */
 export async function syncNow(page: Page, timeout = 30_000) {
   await go(page, 'Settings');
@@ -203,7 +203,7 @@ export async function syncNow(page: Page, timeout = 30_000) {
   await expect(account(page).getByRole('button', { name: SYNCING, disabled: true })).toHaveCount(0, { timeout });
 }
 
-/** Sync now's button while a sync runs: Syncing…, or in a bundle from before, Sync now greyed out. */
+/** Sync now's button while a sync runs: busy under its own name, or in a bundle from before, Syncing…. */
 export const SYNCING = /^(Syncing…|Sync now)$/;
 
 /** Today's card to plan a week, "Plan Nov 2 to 8". */

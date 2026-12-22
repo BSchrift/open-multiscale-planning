@@ -314,7 +314,7 @@ describe('Plan page', () => {
     await userEvent.click(row);
     expect(row).toHaveAttribute('aria-expanded', 'true');
     expect(await screen.findByRole('heading', { level: 2, name: /^Milestone: Make a starter/ })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Edit task Feed the starter, 1h' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Feed the starter, 1h' })).toBeVisible();
     await userEvent.click(row);
     expect(screen.queryByRole('heading', { level: 2, name: /^Milestone: Make a starter/ })).toBeNull();
   });
@@ -827,7 +827,7 @@ describe('Planning ahead', () => {
       expect(screen.getByRole('button', { name: 'Edit Stretch and breathe' })).toHaveFocus();
       await userEvent.click(screen.getByRole('button', { name: 'Edit Stretch and breathe' }));
       await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), ' slowly{Escape}');
-      expect(screen.getByRole('alert')).toHaveTextContent("Your changes aren't saved. Save them, or Cancel to drop them.");
+      expect(screen.getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
       expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
       expect(screen.queryByRole('group', { name: 'Edit Stretch and breathe' })).toBeNull();
@@ -1064,7 +1064,7 @@ describe('Planning ahead', () => {
       fireEvent.change(within(form).getByLabelText('Date for First loaf'), { target: { value: '2027-02-01' } });
       within(form).getByLabelText('Date for First loaf').focus();
       await userEvent.keyboard('{Escape}');
-      expect(within(form).getByRole('alert')).toHaveTextContent("This date isn't set yet. Set it, or Cancel to drop it.");
+      expect(within(form).getByRole('alert')).toHaveTextContent("This date isn't set yet.");
       await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
       expect(screen.queryByRole('form', { name: 'Date for First loaf' })).toBeNull();
       expect((await record(t, 'milestone', 'm2'))?.due).toBe('2027-01-20');
@@ -1282,7 +1282,7 @@ describe('Planning ahead', () => {
       fireEvent.change(within(menu).getByLabelText('Start date'), { target: { value: '2026-10-05' } });
       expect((await record(t, 'project', 'p1'))?.start).toBe('2026-10-01');
       await userEvent.keyboard('{Escape}');
-      expect(within(menu).getByRole('alert')).toHaveTextContent("Your changes aren't saved. Save them, or Cancel to drop them.");
+      expect(within(menu).getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
       expect(within(menu).getByRole('button', { name: 'Save' })).toHaveFocus();
       await userEvent.click(within(menu).getByRole('button', { name: 'Cancel' }));
       expect(screen.queryByRole('dialog')).toBeNull();

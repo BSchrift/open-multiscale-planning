@@ -98,7 +98,7 @@ final class GoalsUITests: ShellTestCase {
         app.hideKeyboard()
         app.tapLast("Close")
         gone(title)
-        let task = app.labeled("Edit task Proof the dough, 1h")
+        let task = app.labeled("Proof the dough, 1h")
         exists(task)
 
         // A new milestone needs a date, from the system's calendar.

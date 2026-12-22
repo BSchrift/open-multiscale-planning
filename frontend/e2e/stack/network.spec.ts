@@ -485,7 +485,7 @@ test('on a slow network the app stays usable while a sync waits, and what was ed
   await go(a.page, 'Settings');
   await syncButton.click();
   await expect.poll(() => waiting).toBe(true);
-  await expect(account(a.page).getByRole('button', { name: 'Syncing…' })).toBeDisabled();
+  await expect(account(a.page).getByRole('button', { name: 'Sync now' })).toHaveAttribute('aria-busy', 'true');
   // Meanwhile everything else works.
   await capture(a.page, title);
   await go(a.page, 'Inbox');

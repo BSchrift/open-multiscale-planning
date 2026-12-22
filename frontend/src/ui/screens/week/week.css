@@ -93,7 +93,13 @@
 [data-layout] .collane .oochip { touch-action: none; user-select: none; -webkit-user-select: none; }
 /* A set day's practice session, waiting above its own day. */
 [data-layout] .collane .oochip.pracchip { border-color: var(--practice); border-left-style: double; background: var(--practice-tint); color: var(--practice-ink); }
-[data-layout] .lanecard { -webkit-touch-callout: none; transition: transform var(--dur-fast); }
+[data-layout] .lanecard { -webkit-touch-callout: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout] .lanecard {
+    transition: transform var(--dur-fast);
+  }
+}
 /* Held long enough on phone: the card lifts out of the row. */
 [data-layout] .lanecard.lifted { opacity: .4; }
 /* Phone: a block on the day lifts the same way, to be let go on another row, so a hold brings up no menu. */

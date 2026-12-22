@@ -42,14 +42,13 @@
 [data-layout] .missed .missnote { flex: 1 1 100%; margin: 0; }
 
 [data-layout='desktop'] .overlay:has(> .sheet.missed) { align-items: center; padding: var(--space-6); }
-[data-layout='desktop'] .sheet.missed { width: min(440px, calc(100vw - 48px)); max-width: none; max-height: 70vh; animation: missed-in var(--dur-medium) var(--ease); }
+[data-layout='desktop'] .sheet.missed { width: min(440px, calc(100vw - 48px)); max-width: none; max-height: 70vh; }
 
 /* On phone, as tall as its rows up to about 60% of the screen, above the keyboard; the top strip takes the swipe. */
 [data-layout='phone'] .sheet.missed {
   max-height: min(60vh, var(--sheet-room));
   max-height: min(60dvh, var(--sheet-room));
   padding-top: 0;
-  animation: missed-up var(--dur-slow) var(--ease);
 }
 [data-layout='phone'] .missed .misstop { touch-action: none; }
 [data-layout='phone'] .missed .missgrab { width: 36px; height: 5px; margin: var(--space-2) auto var(--space-1); border-radius: var(--radius-block); background: var(--line); }
@@ -60,9 +59,3 @@
 [data-layout='phone'] .missed .missbar .btn { flex: 1 1 0; padding-left: var(--space-2); padding-right: var(--space-2); white-space: nowrap; }
 [data-layout='phone'] .missed .missbar .btn.pri { flex-grow: 3; }
 [data-layout='phone'] .missed .misskey { top: auto; bottom: calc(100% + 8px); }
-
-@keyframes missed-up { from { transform: translateY(calc(100% * var(--motion-distance))); } }
-@keyframes missed-in { from { opacity: 0; transform: translateY(calc(8px * var(--motion-distance))); } }
-@media (prefers-reduced-motion: reduce) {
-  [data-layout] .sheet.missed { animation: none; }
-}

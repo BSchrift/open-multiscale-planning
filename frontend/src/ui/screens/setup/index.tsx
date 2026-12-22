@@ -79,7 +79,7 @@ export default function Screen(props: ScreenProps) {
       <div className={`${layout === 'phone' ? 'stack setup' : 'wrap stack setup'} welcome`}>
         <p className="signing" role="status">
           <span className="spinner" aria-hidden="true" />
-          Signing in…
+          Signing in.
         </p>
       </div>
     );

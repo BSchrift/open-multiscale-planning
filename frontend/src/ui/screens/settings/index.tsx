@@ -105,9 +105,12 @@ function Account(props: { layout: Layout }) {
               </Button>
             ) : (
               <>
-                <Button {...btn} type="button" disabled={syncing} onClick={() => void sync.syncNow()}>
-                  {syncing ? 'Syncing…' : 'Sync now'}
+                <Button {...btn} type="button" busy={syncing} onClick={() => void sync.syncNow()}>
+                  Sync now
                 </Button>
+                <span className="sr" role="status">
+                  {syncing ? 'Syncing.' : ''}
+                </span>
                 <Button
                   {...btn}
                   type="button"
@@ -611,7 +614,7 @@ function Diagnostics(props: { layout: Layout }) {
 
 const UPDATE_LINE: Record<UpdateStatus['state'], string | null> = {
   idle: null,
-  checking: 'Checking…',
+  checking: 'Checking for updates.',
   current: 'Up to date.',
   failed: "Couldn't check for updates. It tries again later.",
   ready: 'An update is ready. It starts the next time Multiscale opens.',
@@ -759,11 +762,12 @@ function Updates(props: { layout: Layout; updates: Updater }) {
     switch (kind) {
       case 'restart':
         return (
-          <Button key={kind} {...btn} variant="primary" type="button" disabled={restarting} onClick={() => {
+          <Button key={kind} {...btn} variant="primary" type="button" busy={restarting} onClick={() => {
             setRestarting(true);
+            setSaid('Restarting to update.');
             void (app && status.state !== 'ready' ? app.restart() : updates.apply());
           }}>
-            {restarting ? 'Restarting…' : 'Restart to update'}
+            Restart to update
           </Button>
         );
       case 'move':
@@ -813,7 +817,7 @@ function Updates(props: { layout: Layout; updates: Updater }) {
         <div className="row">
           {actions.map(action)}
           {check && (
-            <Button {...btn} type="button" disabled={status.state === 'checking'} onClick={() => void updates.check()}>
+            <Button {...btn} type="button" busy={status.state === 'checking'} onClick={() => void updates.check()}>
               Check for updates
             </Button>
           )}

@@ -40,7 +40,7 @@ function stuckLine(minutes: number, due: LocalDate | null, week: LocalDate): str
 /** A row's name: a task's opens the task popup. */
 function RowName(props: { block: BlockRow }) {
   const title = props.block.title ?? 'Time block';
-  return props.block.task_id ? <TaskName className="rowname" id={props.block.task_id} title={title} label={`Edit task ${title}`} /> : <div>{title}</div>;
+  return props.block.task_id ? <TaskName className="rowname" id={props.block.task_id} title={title} label={`${title}`} /> : <div>{title}</div>;
 }
 
 /** onDone closes it once the shift is saved, when focus goes to the toast's Undo rather than back where it opened. */

@@ -93,10 +93,10 @@ test('answers the overdue question and adds and edits tasks on a project', async
   if (phone) await expectTapTarget(editor.getByRole('button', { name: 'Close' }));
   await editor.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Edit task Proof the dough, 1h' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Proof the dough, 1h' })).toBeVisible();
 
   // From the keyboard: Enter opens the task's popup, Esc closes it and puts focus back on its row.
-  const row = page.getByRole('button', { name: 'Edit task Feed the starter, 2h' });
+  const row = page.getByRole('button', { name: 'Feed the starter, 2h' });
   await row.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog', { name: 'Feed the starter' })).toBeVisible();
@@ -168,7 +168,7 @@ test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, S
 
   await dialog.getByLabel('Name').fill('Bake two loaves');
   await page.keyboard.press('Escape');
-  await expect(dialog.getByRole('alert')).toHaveText("Your changes aren't saved. Save them, or Cancel to drop them.");
+  await expect(dialog.getByRole('alert')).toHaveText("Your changes aren't saved.");
   await expect(dialog.getByRole('button', { name: 'Save' })).toBeFocused();
   if (phone) await expectTapTarget(dialog.getByRole('button', { name: 'Cancel' }));
   await dialog.getByRole('button', { name: 'Cancel' }).click();

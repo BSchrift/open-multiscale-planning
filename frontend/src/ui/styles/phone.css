@@ -76,11 +76,11 @@
 :where([data-layout='phone']) .skey.free{background:var(--wash)}
 /* Nothing is drawn there, so its key is an outline. */
 :where([data-layout='phone']) .skey.closed{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
-:where([data-layout='phone']) .tlnoslot{display:block;width:100%;min-height:44px;margin-bottom:var(--space-2);padding:var(--space-2) var(--space-3);border:1.5px dashed var(--accent);border-radius:var(--radius-control);background:var(--card);color:var(--project-ink);font-size:var(--fs-meta);text-align:left}
+:where([data-layout='phone']) .tlnoslot{display:block;width:100%;min-height:44px;margin-bottom:var(--space-2);padding:var(--space-2) var(--space-3);border:1.5px dashed var(--accent);border-radius:var(--radius-control);background:var(--card);color:var(--accent-text);font-size:var(--fs-meta);text-align:left}
 :where([data-layout='phone']) .candbtn{display:flex;justify-content:space-between;align-items:center;gap:var(--space-2);width:100%;min-height:48px;padding:var(--space-2) 0;border:0;background:transparent;text-align:left}
 :where([data-layout='phone']) .candsel{padding:0 0 var(--space-3)}
 :where([data-layout='phone']) .offer{display:flex;justify-content:space-between;gap:var(--space-2);width:100%;min-height:48px;padding:var(--space-2) var(--space-3);border:1px solid var(--hairline);border-radius:var(--radius-control);background:var(--card);text-align:left}
-:where([data-layout='phone']) .checkcircle{flex:none;appearance:none;-webkit-appearance:none;width:28px;height:28px;margin:0;padding:0;border:1.5px solid var(--line);border-radius:var(--radius-circle);background:var(--card) center/16px no-repeat}
+:where([data-layout='phone']) .checkcircle{flex:none;appearance:none;-webkit-appearance:none;width:max(20px,1em);height:max(20px,1em);margin:0;padding:0;border:1.5px solid var(--line);border-radius:var(--radius-circle);background:var(--card) center/80% no-repeat}
 :where([data-layout='phone']) .fab{position:fixed;right:16px;width:60px;height:60px;display:flex;align-items:center;justify-content:center;border:0;border-radius:var(--radius-circle);background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow-2);z-index:calc(var(--z-nav) + 1)}
 :where([data-layout='phone']) .fab svg{width:var(--icon-lg);height:var(--icon-lg)}
 :where([data-layout='phone']) .backbtn{align-self:flex-start;min-height:44px;padding:0;border:0;background:transparent;color:var(--accent-text)}
@@ -90,7 +90,7 @@
 :where([data-layout='phone']) .morelist>.morerow{padding:var(--space-2) var(--space-4)}
 :where([data-layout='phone']) .morelist>.morerow:first-child{border-top:0}
 :where([data-layout='phone']) .taskrow{display:flex;align-items:center;gap:var(--space-3);min-height:44px}
-:where([data-layout='phone']) .taskrow input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--accent)}
+:where([data-layout='phone']) .taskrow input{width:max(20px,1em);height:max(20px,1em);flex:none;margin:0;accent-color:var(--accent)}
 :where([data-layout='phone']) .taskline{display:flex;align-items:center;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 :where([data-layout='phone']) .taskline.lifted{opacity:.35}
 :where([data-layout='phone']) .dropon{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--radius-control);background:var(--wash)}
@@ -123,7 +123,6 @@
 :where([data-layout='phone']) .rz{position:absolute;right:0;bottom:-22px;z-index:var(--z-raised);display:flex;align-items:center;justify-content:center;width:44px;height:44px;touch-action:pan-y;cursor:ns-resize}
 :where([data-layout='phone']) .rz i{display:block;width:24px;height:6px;border-radius:var(--radius-block);background:currentColor;border:1px solid var(--card)}
 :where([data-layout='phone']) .tlbtn{width:100%;border:0;border-top:1px solid var(--hairline);background:transparent;text-align:left}
-:where([data-layout='phone']) .tlbtn.cur{width:calc(100% + 16px);background:var(--accent-tint)}
 :where([data-layout='phone']) .rowbtn{display:flex;align-items:center;gap:var(--space-2);flex:1;min-width:0;width:100%;min-height:44px;padding:var(--space-1) 0;border:0;background:transparent;text-align:left}
 :where([data-layout='phone']) .rowstatic{display:flex;align-items:center;gap:var(--space-2);flex:1;min-width:0;min-height:44px;padding:var(--space-1) 0}
 :where([data-layout='phone']) .editcue{flex:none;color:var(--accent-text);font-size:var(--fs-caption);line-height:var(--lh-meta)}

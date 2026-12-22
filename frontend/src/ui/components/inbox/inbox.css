@@ -239,7 +239,6 @@
 /* Desktop's Process at the row's end: quiet, in ink-2, turning accent on hover and focus. */
 [data-layout='desktop'] .inboxrow > .btn.plain {
   color: var(--ink-2);
-  font-weight: var(--fw-regular);
 }
 
 [data-layout='desktop'] .inboxrow > .btn.plain:is(:hover, :focus-visible) {

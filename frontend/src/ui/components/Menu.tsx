@@ -1,6 +1,6 @@
 // A menu of what can be done to one thing, as a right-click opens. On desktop it hangs at the pointer in the popover
 // look, capped at the window less gutters and scrolling inside, and a submenu opens beside its item; on phone it's a
-// sheet of 44pt rows at the foot of the screen, at every text size, and a submenu takes its place with Back at the top. Focus starts on the first item: the arrow keys move it, Home and End jump, Enter or Space chooses,
+// sheet of 44pt rows at the foot of the screen, named in a sheet's head, at every text size, and a submenu takes its place with Back at the top. Focus starts on the first item: the arrow keys move it, Home and End jump, Enter or Space chooses,
 // Right and Left open and close a submenu, and Esc, Tab or a press outside closes it, for whoever opened it to put
 // focus back. The Mac app draws the same items as macOS's own menu instead (nativeMenu). A choice with a key shows it in
 // a column of keycaps, as macOS's menu shows a key equivalent; the screen handles the key itself.
@@ -10,6 +10,7 @@ import type { KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { NativeMenuItem } from '../../platform/types';
 import { useApp } from '../app/store';
+import { Button } from './ds/Button';
 import { Icon } from './ds/Icon';
 import type { IconName } from './ds/Icon';
 import './menu.css';
@@ -200,9 +201,21 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
           onClose();
         }}
       />
-      <div ref={main} className={cls} role="menu" aria-label={phone && parent ? parent.label : label} style={phone ? undefined : { left: at.x, top: at.y }} onKeyDown={onKey(false)}>
-        {draw(shown)}
-      </div>
+      {phone ? (
+        <div className={cls}>
+          <div className="sheethead">
+            <h2>{parent ? parent.label : label}</h2>
+            <Button variant="icon" icon="close" label="Close" type="button" tabIndex={-1} onClick={onClose} />
+          </div>
+          <div ref={main} role="menu" aria-label={parent ? parent.label : label} onKeyDown={onKey(false)}>
+            {draw(shown)}
+          </div>
+        </div>
+      ) : (
+        <div ref={main} className={cls} role="menu" aria-label={label} style={{ left: at.x, top: at.y }} onKeyDown={onKey(false)}>
+          {draw(shown)}
+        </div>
+      )}
       {!phone && parent?.submenu && (
         <div ref={side} className={cls} role="menu" aria-label={parent.label} onKeyDown={onKey(true)}>
           {draw(parent.submenu)}

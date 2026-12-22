@@ -19,7 +19,7 @@ async function openPick(page: Page, records: readonly Seed[] = SAMPLE, now = NOW
 }
 
 const project = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-const row = (page: Page, title: string) => page.locator('li', { has: page.getByRole('button', { name: `Edit task ${title}`, exact: true }) });
+const row = (page: Page, title: string) => page.locator('li', { has: page.getByRole('button', { name: `${title}`, exact: true }) });
 
 test('walks every way a task could go unseen, and the toggle shows the rest in place', async ({ page }, info) => {
   const phone = info.project.name === 'phone';

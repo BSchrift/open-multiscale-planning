@@ -834,7 +834,8 @@
   position: absolute;
   top: -2px;
   bottom: -2px;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: var(--wash);
+  border-inline: var(--border-hairline) solid var(--line);
 }
 
 /* Two caption lines: This week's name over the months. */

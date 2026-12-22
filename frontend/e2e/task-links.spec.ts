@@ -63,14 +63,14 @@ test('a link added in Process while planning shows in the task’s popup and ope
   await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeFocused();
   // With no aim and nothing that needs you, the fence is under Other projects, and opens in place.
   await page.getByRole('button', { name: 'Show Paint the fence, 1 task', exact: true }).click();
-  await page.getByRole('button', { name: 'Edit task Call the bank', exact: true }).click();
+  await page.getByRole('button', { name: 'Call the bank', exact: true }).click();
   await expectLink(page, info.outputPath(`popup-link-${info.project.name}.png`));
   await page.getByRole('dialog', { name: 'Call the bank' }).getByRole('button', { name: 'Cancel' }).click();
 
   // And after planning, so does the project's page.
   await page.getByRole('button', { name: 'Save and exit' }).click();
   const project = await openProject(page, phone, 'Keep the house', 'Paint the fence');
-  await project.getByRole('button', { name: /^Edit task Call the bank,/ }).click();
+  await project.getByRole('button', { name: /^Call the bank,/ }).click();
   await expectLink(page);
   expect(errors).toEqual([]);
 });

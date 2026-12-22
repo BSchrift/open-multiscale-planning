@@ -94,7 +94,7 @@ final class InboxUITests: ShellTestCase {
         app.tapWeb(startingWith: "Fix up the house", until: app.webElement(startingWith: "Water the plants"))
         XCTAssertFalse(app.webElement(startingWith: "Fix the gate").exists, "the practice Undo took back is still under its goal")
         app.tapWeb(startingWith: "Fix up the shed", until: app.webElement(startingWith: "Edit milestone Roof watertight"))
-        exists(app.webButton(startingWith: "Edit task Call the bank"))
+        exists(app.webButton(startingWith: "Call the bank"))
     }
 
     func testProcessEditsTheItemOnItsCardThenUndoPutsItBackAsItArrivedAndItGoesToOneOffsAndThisWeek() {
@@ -225,8 +225,8 @@ final class InboxUITests: ShellTestCase {
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"))
-        app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Edit task Call the bank"))
-        exists(app.webButton(startingWith: "Edit task Buy stamps"))
+        app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Call the bank"))
+        exists(app.webButton(startingWith: "Buy stamps"))
         app.open("One offs")
         exists(app.labeled("Fix the gate done"))
     }
@@ -268,8 +268,8 @@ final class InboxUITests: ShellTestCase {
         // It's under the milestone, its description formatted.
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
-        app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webButton(startingWith: "Edit task Draft the summary"))
-        app.tapLabeled("Edit task Draft the summary, No estimate, has details", until: app.labeled("Rename Draft the summary"))
+        app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webButton(startingWith: "Draft the summary"))
+        app.tapLabeled("Draft the summary, No estimate, has details", until: app.labeled("Rename Draft the summary"))
         exists(app.webText(styled: "rye"))
     }
 

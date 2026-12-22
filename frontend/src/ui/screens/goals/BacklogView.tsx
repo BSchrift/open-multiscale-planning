@@ -175,7 +175,7 @@ export function BacklogBody(props: {
     if (!focusAfter || goingBack) return;
     setFocusAfter(null);
     const next = focusAfter.after.map((id) => bringBacks.current.get(id)).find((b) => b?.isConnected);
-    const back = [...document.querySelectorAll<HTMLElement>('.backlogtasks .rowbtn')].find((b) => b.getAttribute('aria-label')?.startsWith(`Edit task ${focusAfter.title},`));
+    const back = [...document.querySelectorAll<HTMLElement>('.backlogtasks .rowbtn')].find((b) => b.getAttribute('aria-label')?.startsWith(`${focusAfter.title},`));
     (next ?? foldRef.current?.querySelector<HTMLElement>('.laterfold') ?? back)?.focus();
   }, [focusAfter, goingBack]);
   const bringBack = async (task: Task) => {
@@ -350,7 +350,7 @@ export function BacklogBody(props: {
           <button
             className="rowbtn"
             type="button"
-            aria-label={`Edit task ${t.title}, ${meta}${since ? `, untouched since ${formatDate(since)}` : ''}${t.notes ? ', has details' : ''}${tags.length ? `, tags: ${tags.join(', ')}` : ''}`}
+            aria-label={`${t.title}, ${meta}${since ? `, untouched since ${formatDate(since)}` : ''}${t.notes ? ', has details' : ''}${tags.length ? `, tags: ${tags.join(', ')}` : ''}`}
             onPointerDown={phone ? byRow.press(t.id, t.title) : undefined}
             onClick={() => openTask(t.id)}
           >
@@ -475,7 +475,7 @@ export function BacklogBody(props: {
                     <button
                       className="rowbtn"
                       type="button"
-                      aria-label={`Edit task ${t.title}, ${until}${t.estimate_min ? `, ${spokenMinutes(t.estimate_min)}` : ''}${t.notes ? ', has details' : ''}`}
+                      aria-label={`${t.title}, ${until}${t.estimate_min ? `, ${spokenMinutes(t.estimate_min)}` : ''}${t.notes ? ', has details' : ''}`}
                       onClick={() => openTask(t.id)}
                     >
                       <span className="grow">

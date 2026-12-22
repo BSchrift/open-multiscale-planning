@@ -1,7 +1,7 @@
 // Mark done or Drop on a project with open tasks, at desktop and phone sizes: the same dialog, a sheet on phone, from
 // Pick's card, stretch planning's Overdue and the project's past-end panel, with a place for each task and one Undo.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openSeeded, planStretch, readRecord, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';

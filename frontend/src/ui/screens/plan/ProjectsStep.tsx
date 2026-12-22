@@ -53,6 +53,7 @@ import { Diamond } from './PlanPage';
 import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
@@ -991,7 +992,7 @@ export function ProjectsStep(props: {
         </div>
         {adding && <ProjectAdd objectiveId={null} end={st.end} write={add.project} onClose={() => setAdding(false)} />}
         {later.length > 0 && <Caret open={laterOpen} label={`Paused or starting later (${later.length})`} onToggle={() => setLaterOpen(!laterOpen)} phone={phone} />}
-        {laterOpen && later.map(row)}
+        <Fold open={laterOpen}>{later.map(row)}</Fold>
         <Legend phone={phone} />
       </section>
       {(oneOffs.length > 0 || loose.length > 0) && (
@@ -1007,7 +1008,9 @@ export function ProjectsStep(props: {
           {loose.length > 0 && (
             <Caret open={looseOpen} label={`No date yet (${loose.length})`} onToggle={() => setLooseOpen(!looseOpen)} phone={phone} btnRef={looseRef} />
           )}
-          {looseOpen && loose.map((t, i) => <Undated key={t.id} task={t} phone={phone} act={act} onSave={() => landFrom(i)} />)}
+          <Fold open={looseOpen}>
+            {loose.map((t, i) => <Undated key={t.id} task={t} phone={phone} act={act} onSave={() => landFrom(i)} />)}
+          </Fold>
         </section>
       )}
       {!phone && (

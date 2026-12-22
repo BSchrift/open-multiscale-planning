@@ -37,6 +37,7 @@ import { TagsPage, TagsRow, TagsSection } from './Tags';
 import { useCalendarCall } from './useCalendarCall';
 import './settings.css';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 
 function Section(props: { title: string; children: ReactNode }) {
   const id = useId();
@@ -257,15 +258,14 @@ function Calendar(props: { layout: Layout }) {
           </div>
         )}
       </div>
-      {sync && calendar?.connected && confirming && (
-        <div className="stack8">
+      <Fold open={!!sync && !!calendar?.connected && confirming} className="stack8">
           <p>Your blocks stay here, and the Time blocks calendar is removed from Google. You can connect again any time.</p>
           <div className="row">
             <Button
               {...btn} variant="destructive" filled
               type="button"
               disabled={busy}
-              onClick={() => void call(sync.disconnectCalendar).then(() => setConfirming(false))}
+              onClick={() => sync && void call(sync.disconnectCalendar).then(() => setConfirming(false))}
             >
               Disconnect Google Calendar
             </Button>
@@ -273,8 +273,7 @@ function Calendar(props: { layout: Layout }) {
               Cancel
             </Button>
           </div>
-        </div>
-      )}
+      </Fold>
       {error && (
         <div className="attn warn" role="status">
           {error}

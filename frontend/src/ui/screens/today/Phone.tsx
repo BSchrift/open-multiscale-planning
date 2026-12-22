@@ -27,6 +27,7 @@ import { SinceGroup } from '../../components/planning/SincePlanned';
 import { StretchRow } from '../../components/planning/StretchRow';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 import { DoneLine } from '../done/DoneLine';
 import { TodaysNotes } from '../notes/NoteList';
@@ -368,7 +369,9 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                 </Button>
               </div>
             )}
-            {panel?.kind === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
+            <Fold open={panel?.kind === 'shift' && !!shift}>
+              {shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
+            </Fold>
             {shownCard && <PlanCard card={shownCard} />}
             {stretchShown && <StretchRow stretch={stretchPlan.stretch} first={stretchPlan.first} onGone={onGone} />}
             <NotesRow />

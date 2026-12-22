@@ -32,6 +32,7 @@ import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 import { TagField } from '../../components/ds/TagField';
 import { useFieldError } from '../../components/ds/Controls';
@@ -279,11 +280,11 @@ export function Item(props: {
       {popovers}
     </div>
   );
-  const dateForm = editing === 'date' && (
-    <div className="pxdateform stack8">
+  const dateForm = (
+    <Fold open={editing === 'date'} className="pxdateform stack8">
       <OneOffDateForm task={task} commit={(from, to) => props.save(setOnceDates(from, to))} pending={props.pending} onClose={() => setEditing(null)} />
       {once && props.dated && <span className="pxdatenote">It came with this date.</span>}
-    </div>
+    </Fold>
   );
 
   const tagField = readable && (tags.length > 0 || editing === 'tags') && (

@@ -1,6 +1,8 @@
 // Show N done, or Hide done, under a task list whose done tasks wait out of view, and the tick that
 // sends a task there.
 
+import { useLayoutEffect, useRef } from 'react';
+import { foldList } from '../app/motion';
 import { useShowCompletedState } from '../app/showCompleted';
 import { useApp } from '../app/store';
 import { useToast } from './Toast';
@@ -11,10 +13,24 @@ import { useFocusLanding } from './useFocusLanding';
 export function ShowCompleted(props: { count: number; list: string }) {
   const { layout } = useApp();
   const [shown, setShown] = useShowCompletedState();
+  // The done tasks show or hide among the others, so the list eases to its new height. Its height is read as the
+  // change is drawn, before the rows come or go: the choice is one for every list, so it may come from another list.
+  const box = useRef<HTMLDivElement>(null);
+  const was = useRef(shown);
+  const from = useRef<number | null>(null);
+  if (was.current !== shown) {
+    was.current = shown;
+    from.current = box.current?.parentElement?.getBoundingClientRect().height ?? null;
+  }
+  useLayoutEffect(() => {
+    const list = box.current?.parentElement;
+    if (list && from.current !== null) foldList(list, from.current);
+    from.current = null;
+  }, [shown]);
   if (!props.count) return null;
   const text = shown ? 'Hide done' : `Show ${props.count} done`;
   return (
-    <div>
+    <div ref={box}>
       <button
         className={`${layout === 'phone' ? 'link' : 'link small'} showcompleted`}
         type="button"

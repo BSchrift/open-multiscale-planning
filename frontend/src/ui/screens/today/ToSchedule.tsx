@@ -16,6 +16,7 @@ import { useWeekActions } from '../week/useWeekActions';
 import { useLanding } from '../week/landing';
 import type { Slot } from '../../../core/slots';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 
 type Item = WeekModel['unscheduled'][number];
@@ -120,6 +121,8 @@ export function ToSchedule(props: {
   // A card let go on a block asks first: keep both, replace it, or leave it.
   const { landing, takeOff, asking } = useLanding(lane?.model.blocks ?? [], lane?.week ?? weekStart(props.date));
   const card = useRef<HTMLElement>(null);
+  // What the panel last showed, kept while it shuts.
+  const shut = useRef<Item | null>(null);
   const drawn = !!lane;
   useEffect(() => {
     if (props.landing && drawn) card.current?.focus();
@@ -132,6 +135,7 @@ export function ToSchedule(props: {
   };
   const phone = layout === 'phone';
   const item = items.find((x) => x.id === openId);
+  if (item) shut.current = item;
   const close = () => setOpenId(null);
   const actions = item && <ToScheduleActions item={item} week={week} onClose={close} />;
   const planOne = (
@@ -189,10 +193,14 @@ export function ToSchedule(props: {
           {phone && items.some((x) => !x.carried) && planOne}
         </>
       )}
-      {!phone && item && (
-        <div className="panel stack8" role="group" aria-label={item.title}>
-          {actions}
-        </div>
+      {!phone && (
+        <Fold open={!!item}>
+          {shut.current && (
+            <div className="panel stack8" role="group" aria-label={shut.current.title}>
+              {actions ?? <ToScheduleActions item={shut.current} week={week} onClose={close} />}
+            </div>
+          )}
+        </Fold>
       )}
       {phone && item && (
         <Sheet label={item.title} onClose={close}>

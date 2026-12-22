@@ -68,6 +68,7 @@ import './capture.css';
 import { Button } from '../../components/ds/Button';
 import { Switch } from '../../components/ds/Controls';
 import { Icon } from '../../components/ds/Icon';
+import { Fold } from '../../components/ds/Fold';
 import { useOwnFinder, useTaskSearch } from './TaskSearch';
 
 const ONE_OFFS = 'oneoffs';
@@ -892,8 +893,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             {detailsToggle('link')}
             {addDayButton('link')}
           </div>
-          {details && (
-            <>
+          <Fold open={details} className="stack">
               {detailsTime}
               <div className="stack8">
                 <label className="small quiet" htmlFor={ids.where}>
@@ -912,8 +912,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
               {weekPills}
               {description}
               {attachments}
-            </>
-          )}
+          </Fold>
           {/* Cancel closes it as a tap outside or a drag down does, and takes away a draft waiting on the calendar. It's
               the way to close that a screen reader or a switch can reach. */}
           <div className="capbtns">
@@ -968,8 +967,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
           {time && <div className="captime">{time}</div>}
           {row}
           {rowLines}
-          {details && !saved && (
-            <div className="capdetails">
+          <Fold open={details && !saved} className="capdetails">
               {detailsTime}
               <div className="capplace">
                 <div className="capfield">
@@ -986,8 +984,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
               {weekPills}
               {description}
               {attachments}
-            </div>
-          )}
+          </Fold>
           <div className="capfoot">
             {/* Mounted empty from the start: screen readers skip a live region that arrives already filled. */}
             <span className="capstatus" role="status">

@@ -59,7 +59,7 @@ import type { SuggestedTime } from '../pick/PickStep';
 import { scheduleModel } from './model';
 import type { SchedRow } from './model';
 import './schedule.css';
-import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
+import { Button, Fold, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
 import { Icon } from '../../../components/ds/Icon';
 
 interface ScheduleStepProps {
@@ -540,7 +540,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             <span className="setbody">
               <span className="subline">{g.title}</span>
               <span className="subline small">{g.line}</span>
-              {setOpen && (
+              <Fold open={setOpen}>
                 <ul className="setsessions">
                   {g.sessions.map((x) => (
                     <li key={x.id} className="between small">
@@ -560,7 +560,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                     </li>
                   ))}
                 </ul>
-              )}
+              </Fold>
             </span>
           </li>
         ))}
@@ -718,8 +718,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                 <button className="link small schlinkbtn" type="button" aria-expanded={practicesOpen} onClick={() => setPracticesOpen(!practicesOpen)}>
                   Skip a practice this week
                 </button>
-                {practicesOpen && (
-                  <div className="card stack8">
+                <Fold open={practicesOpen} className="card stack8">
                     {s.practices.map((p) => (
                       <div key={p.id} className="small">
                         <div className="between">
@@ -731,8 +730,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                         </button>
                       </div>
                     ))}
-                  </div>
-                )}
+                </Fold>
               </div>
             )}
           </div>

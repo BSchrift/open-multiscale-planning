@@ -28,6 +28,7 @@ import { ProjectBody } from './ProjectView';
 import { useStretchPlanning } from '../../components/planning/useStretchPlanning';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { Fold } from '../../components/ds/Fold';
 import { GoalNotes } from '../notes/NoteList';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
@@ -296,9 +297,8 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
             </span>
           </button>
         </div>
-        {open[key] && (
-          <div className="detail">
-            <ProjectBody
+        <Fold open={!!open[key]} className="detail">
+          <ProjectBody
               plan={plan}
               ctx={ctx}
               colourOf={(tag) => colourOf(tag, data.settings)}
@@ -309,8 +309,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                 land(() => heads.current.get(key));
               }}
             />
-          </div>
-        )}
+        </Fold>
       </div>
     );
   };
@@ -373,11 +372,9 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
             </span>
           </button>
         </div>
-        {open[key] && (
-          <div className="detail">
-            <BacklogBody goal={goal} plan={plan} touches={data.touches} colourOf={(tag) => colourOf(tag, data.settings)} />
-          </div>
-        )}
+        <Fold open={!!open[key]} className="detail">
+          <BacklogBody goal={goal} plan={plan} touches={data.touches} colourOf={(tag) => colourOf(tag, data.settings)} />
+        </Fold>
       </div>
     );
   };
@@ -451,8 +448,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
             </>
           )}
         </div>
-        {isOpen && (
-          <div className="nested stack8">
+        <Fold open={isOpen} className="nested stack8">
             {own.map(practiceRow)}
             {projects.map(projectRow)}
             {backlogRow(goal)}
@@ -480,8 +476,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
             )}
             {addForms(goal.id, goal.title)}
             {addButtons(goal.id, true, goal)}
-          </div>
-        )}
+        </Fold>
       </div>
     );
   };
@@ -508,14 +503,12 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
             </span>
           </button>
         </div>
-        {isOpen && (
-          <div className="nested stack8 card">
-            {loosePractices.map(practiceRow)}
-            {looseProjects.map(projectRow)}
-            {addForms(null)}
-            {addButtons(null, false)}
-          </div>
-        )}
+        <Fold open={isOpen} className="nested stack8 card">
+          {loosePractices.map(practiceRow)}
+          {looseProjects.map(projectRow)}
+          {addForms(null)}
+          {addButtons(null, false)}
+        </Fold>
       </div>
     );
   };
@@ -561,14 +554,14 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
               </Button>
             )}
           </div>
-          {newGoalOpen && (
+          <Fold open={newGoalOpen}>
             <form className="row nowrap" onSubmit={submitGoal}>
               <input maxLength={MAX_TITLE} className="field grow" aria-label="New goal" autoFocus value={newGoal} onChange={(event) => setNewGoal(event.target.value)} />
               <Button type="submit">
                 Add
               </Button>
             </form>
-          )}
+          </Fold>
           {!loosePractices.length && !looseProjects.length && addForms(null)}
         </>
       )}
@@ -582,8 +575,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
               Archived ({archivedCount})
             </button>
           </div>
-          {archivedOpen && (
-            <div className="card">
+          <Fold open={archivedOpen} className="card">
               {archivedGoals.map((g) => (
                 <div key={g.id} className="between archrow">
                   <span>{g.title}</span>
@@ -621,8 +613,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                   </Button>
                 </div>
               ))}
-            </div>
-          )}
+          </Fold>
         </div>
       )}
     </div>

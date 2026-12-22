@@ -8,6 +8,7 @@ import { getSettings } from '../../core/records';
 import { HowToUpdate } from '../components/HowToUpdate';
 import { ToastProvider, useToast } from '../components/Toast';
 import { useNativeAppearance } from './appearance';
+import { enterScreen } from './motion';
 import { FlowFrame, NavProvider, PaneShown, useNav, useOverlay } from './nav';
 import type { Route } from './nav';
 import { AREAS, FLOW_TABS, tabLabel } from './registry';
@@ -89,6 +90,8 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
   // goes with it, so it's read as the pane hides and put back as it shows, both before the frame is painted. That's why
   // display is set here rather than in style: by the time an effect runs, a style would already have lost the position.
   const scrolled = useRef(0);
+  // Shown, as a page opens or a tab's page shows again, it comes in the way the change said (motion.ts).
+  const shown = useRef(false);
   useLayoutEffect(() => {
     const el = ref.current;
     const hidden = el?.style.display === 'none';
@@ -99,6 +102,8 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
       scrolled.current = el.scrollTop;
       el.style.display = 'none';
     }
+    if (el && visible && !shown.current) enterScreen(el);
+    shown.current = visible;
   }, [visible]);
 
   return (

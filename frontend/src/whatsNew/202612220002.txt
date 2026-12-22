@@ -1,0 +1,1 @@
+Sections now ease open and shut, and each new screen fades in as you move around.

@@ -32,6 +32,7 @@ import { NextUp } from './Views';
 import { firstControl, PhoneToday } from './Phone';
 import './today.css';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 
 interface Alert {
   key: string;
@@ -72,7 +73,9 @@ function Alerts(props: { alerts: readonly Alert[] }) {
   return (
     <div className="stack8">
       {row(first)}
-      {more && rest.map(row)}
+      <Fold open={more} className="stack8">
+        {rest.map(row)}
+      </Fold>
       {rest.length > 0 && (
         <div>
           <button className="link small" type="button" aria-expanded={more} onClick={() => setMore(!more)}>
@@ -172,7 +175,9 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       )}
       {shown && <PlanCard card={shown} />}
       <Alerts alerts={alerts} />
-      {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
+      <Fold open={panel === 'shift' && !!shift}>
+        {shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
+      </Fold>
       {unplanned && !work ? (
         <NextUp data={data} />
       ) : (

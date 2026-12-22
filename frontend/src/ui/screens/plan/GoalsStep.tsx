@@ -39,6 +39,7 @@ import type { Head } from './StepHead';
 import { useLater } from '../../app/laterSetting';
 import { OneOffsLater } from './LaterReview';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
 import { MAX_TITLE } from '../../../core/captureTitle';
@@ -643,8 +644,8 @@ export function GoalsStep(props: {
               Not now ({notNow.length})
             </button>
           </div>
-          {notNowOpen &&
-            notNow.map((g) => (
+          <Fold open={notNowOpen} className="stack8">
+            {notNow.map((g) => (
               <div key={g.id} className="card between">
                 <span>
                   {g.title} <span className="small quiet">Asking again {formatDate(g.not_now_until!)}</span>
@@ -654,6 +655,7 @@ export function GoalsStep(props: {
                 </Button>
               </div>
             ))}
+          </Fold>
         </div>
       )}
       {!phone && (

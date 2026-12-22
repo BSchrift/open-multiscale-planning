@@ -17,6 +17,7 @@ import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../Toast';
 import { usePlanChange } from './usePlanChange';
 import { Button } from '../ds/Button';
+import { Fold } from '../ds/Fold';
 import { useFieldError } from '../ds/Controls';
 
 
@@ -200,7 +201,9 @@ export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClo
         </Button>
         {props.extra}
       </div>
-      {changing && <ChangeEndDate plan={plan} ctx={ctx} onDone={() => setChanging(false)} />}
+      <Fold open={changing}>
+        <ChangeEndDate plan={plan} ctx={ctx} onDone={() => setChanging(false)} />
+      </Fold>
     </div>
   );
 }

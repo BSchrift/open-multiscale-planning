@@ -129,6 +129,15 @@ controls' names says its words in full.
   its own so a move paints nothing. Let go past 80px, or flicked down from 16px, it carries on out of sight and closes;
   let go short of that, or while pushing it back up, it springs back. Both go on the day swipe's spring from the
   finger's speed. With `prefers-reduced-motion` it closes or settles as the finger lifts (`dragToClose.ts`).
+- **Sections and screens:** one way each, in `styles/motion.css`, for every screen. A section that opens in place
+  (`Fold`, below) eases its height open from nothing and back in `--dur-medium` on `--ease`, its content fading with it;
+  a list whose done tasks show among the others (Show N done) eases to its new height the same way. As the screen
+  changes, between tabs and into a page and back out of one, the new page fades in over `--dur-medium` and the old one
+  goes at once. The new page is the live page as it fades, so it takes a tap straight away, and the tab bar, the sidebar
+  and the header stay put. It fades rather than slides, so nothing moves from under a quick tap. Focus, the scroll and
+  what a screen reader hears change with the screen, never after the motion. A slide, should one come, multiplies its
+  distance by `--motion-distance`, 1, or 0 with `prefers-reduced-motion`. With `prefers-reduced-motion` a section opens
+  and closes at once, a list takes its new height at once, and the new page is simply there.
 
 ## Focus
 
@@ -276,6 +285,12 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   (`DurationPickerPlugin.swift`, in the raised colour and accent): hours to 99 and minutes in fives, each stop setting
   the time as the slider does; a tap outside, VoiceOver's escape or Esc closes it and focus comes back to the value. An
   app installed before the wheel keeps the field.
+- **`Fold`**: a section that opens and closes in place under the button that turns it, `<Fold open={open}
+  id={listId}>...</Fold>`, with the button's `aria-expanded={open}` and `aria-controls={listId}`. The button says the
+  change at once; the content stays drawn as it closes, but inert, so nothing in it can be reached, then it's hidden
+  and gone. Its content is there as it opens, so focus can go into it straight away. A second tap while it moves turns
+  it back from where it is. `className` goes on the box that holds the content, as on the element the content was in.
+  It draws nothing of its own, so the reference page doesn't hold it; its component test does.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
   opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
   (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
@@ -365,6 +380,9 @@ and screen-reader names. A state word is what a thing is called once the verb ha
     token colour;
   - a looping animation, such as the spinner, which has a period rather than a duration;
   - a size between two text styles that follows the window, such as the clock's `clamp()`.
+  It also keeps motion to one way: a section's height opening (`grid-template-rows`), a list's height and the new
+  page's fade are set only in `styles/motion.css`, where a slide's distance multiplies by `--motion-distance` and each
+  thing that moves is named again in the `prefers-reduced-motion` block, so nothing there moves with reduced motion.
 - `styles/verbs.test.ts`: the words above. No retired verb (such as Finish outside planning, Completed, Met,
   Cancelled, Discontinue, Archive, Take off or Move date) in any text, label, screen-reader name, title or toast in
   the web app, the Mac app's menus or the iPhone's widgets, and every control's screen-reader name starts with the words

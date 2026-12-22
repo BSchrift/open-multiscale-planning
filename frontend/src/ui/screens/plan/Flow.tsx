@@ -62,6 +62,7 @@ import { ProjectsStep } from './ProjectsStep';
 import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
@@ -389,7 +390,9 @@ function FinishStep(props: {
           </div>
         )}
       </div>
-      {aims && <Aims fit={fit} st={st} phone={phone} act={props.act} />}
+      <Fold open={aims}>
+        <Aims fit={fit} st={st} phone={phone} act={props.act} />
+      </Fold>
       {props.unseen.length > 0 && (
         <div className={warn}>
           <span className="grow">Not looked at: {andList(props.unseen.map((s) => NAMES[s]))}.</span>

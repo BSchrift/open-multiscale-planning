@@ -39,7 +39,7 @@ import { ShowCompleted, useTickAway } from '../../components/ShowCompleted';
 import { useOpenTask } from '../../components/task/TaskName';
 import { HOLD_MS, SLOP_PX, swallowClick } from '../../components/weekgrid';
 import { ProjectProgress } from './ProjectTimeline';
-import { Button, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
+import { Button, Fold, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
 import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
 import { HomeNotes } from '../notes/NoteList';
@@ -339,12 +339,10 @@ export function ProjectBody(props: {
                 )}
                 {editing?.kind === 'milestone' && editing.id === m.id && <MilestoneEditor plan={plan} ctx={ctx} milestoneId={m.id} onClose={close} />}
               </div>
-              {isOpen(m.id) && (
-                <div className="mstasks">
-                  {taskRows(own, !!m.dropped_at, m.title)}
-                  {!m.dropped_at && addTaskButton(m.id, m)}
-                </div>
-              )}
+              <Fold open={isOpen(m.id)} className="mstasks">
+                {taskRows(own, !!m.dropped_at, m.title)}
+                {!m.dropped_at && addTaskButton(m.id, m)}
+              </Fold>
             </div>
           );
         })}
@@ -362,7 +360,9 @@ export function ProjectBody(props: {
               </div>
             </h2>
           </div>
-          {isOpen(LOOSE) && <div className="mstasks">{taskRows(loose, false, 'Project end')}</div>}
+          <Fold open={isOpen(LOOSE)} className="mstasks">
+            {taskRows(loose, false, 'Project end')}
+          </Fold>
         </div>
         {drag && (
           <div className="taskghost" style={{ top: drag.y }} aria-hidden="true">

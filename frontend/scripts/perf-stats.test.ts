@@ -39,6 +39,13 @@ describe('a change', () => {
     expect(compare(base, base.map((x) => x * 1.05), 1).verdict).toBe('unchanged');
   });
 
+  it('is slower by its median alone when asked for the median too, as the nightly asks', () => {
+    // Half its samples 40% up, and the same p95.
+    const up = base.map((x) => (x < 100 ? x * 1.4 : x));
+    expect(compare(base, up, 5).verdict).toBe('unchanged');
+    expect(compare(base, up, 5, [0.5, 0.95]).verdict).toBe('slower');
+  });
+
   it('is faster by the same rule the other way', () => {
     const r = compare(base, base.map((x) => x * 0.6), 5);
     expect(r.verdict).toBe('faster');

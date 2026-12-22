@@ -1,6 +1,7 @@
 // The numbers behind the performance KPIs (docs/performance.md): each sample set's percentiles, and whether a change made
 // one slower: the samples differ (Mann-Whitney, p < 0.01), and its p95 is more than 10% over the other's and more than
-// the KPI's floor. The PR check asks it twice, of fresh samples, and calls a KPI slower only when both agree.
+// the KPI's floor. The PR check asks it twice, of fresh samples, and calls a KPI slower only when both agree. The nightly
+// asks the same of the median too, which moves less by chance.
 
 export interface Summary {
   n: number;
@@ -54,13 +55,15 @@ export function mannWhitney(a: readonly number[], b: readonly number[]): number 
 
 export type Verdict = 'slower' | 'faster' | 'unchanged';
 
-/** How after compares with before, by the rule above. change is p95's, as a fraction of before's. */
-export function compare(before: readonly number[], after: readonly number[], floorMs: number): { verdict: Verdict; p: number; change: number } {
+/** How after compares with before, by the rule above, at any of the percentiles given. change is p95's, as a fraction of before's. */
+export function compare(before: readonly number[], after: readonly number[], floorMs: number, at: readonly number[] = [0.95]): { verdict: Verdict; p: number; change: number } {
   const p = mannWhitney(before, after);
   const [b, a] = [percentile(before, 0.95), percentile(after, 0.95)];
   const change = b > 0 ? a / b - 1 : 0;
   const differs = p < 0.01;
-  if (differs && a > b * 1.1 && a - b > floorMs) return { verdict: 'slower', p, change };
-  if (differs && b > a * 1.1 && b - a > floorMs) return { verdict: 'faster', p, change };
+  const over = (x: readonly number[], y: readonly number[]) =>
+    at.some((q) => percentile(y, q) > percentile(x, q) * 1.1 && percentile(y, q) - percentile(x, q) > floorMs);
+  if (differs && over(before, after)) return { verdict: 'slower', p, change };
+  if (differs && over(after, before)) return { verdict: 'faster', p, change };
   return { verdict: 'unchanged', p, change };
 }

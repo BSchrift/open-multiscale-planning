@@ -6,13 +6,15 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { colourOf, TAG_COLOURS } from '../core/tags';
 import type { TagColour, TagFilter as Filter } from '../core/tags';
-import { AnswerBadge, blockClass, BlockMarks, Button, CalendarKey, Card, Chip, ChoiceField, ConfirmQuestion, DateField, DoneCheck, FoldHeader, Icon, ICON_NAMES, KindMark, ListRow, Meter, Pill, Segmented, Stepper, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
+import { AnswerBadge, blockClass, BlockMarks, Button, CalendarKey, Card, Chip, ChoiceField, ConfirmQuestion, DateField, DoneCheck, Empty, Failed, FoldHeader, Icon, ICON_NAMES, ItemRow, KindMark, ListRow, Meter, Pill, Segmented, STATES as PILLS, Stepper, StepTabs, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
 import type { BlockLook, BlockState } from '../ui/components/ds';
 import { OutcomeTag } from '../ui/components/blocks/Outcome';
 import { EstimateSlider } from '../ui/components/EstimateSlider';
 import { PlaceField } from '../ui/components/editors/PlaceField';
 import { WeekPills } from '../ui/components/ds/WeekPills';
 import { InboxClear } from '../ui/components/inbox/InboxClear';
+import { FitBar } from '../ui/components/week/FitBar';
+import type { WeekNumbers } from '../core/weekNumbers';
 
 const ROLES = ['ground', 'card', 'raised', 'ink', 'ink-2', 'ink-3', 'line', 'accent', 'on-accent', 'accent-text', 'accent-tint', 'focus',
   'project', 'project-tint', 'project-ink', 'practice', 'practice-tint', 'practice-ink', 'oneoff', 'oneoff-tint', 'oneoff-ink', 'on-kind', 'placing',
@@ -20,6 +22,8 @@ const ROLES = ['ground', 'card', 'raised', 'ink', 'ink-2', 'ink-3', 'line', 'acc
 const STYLES = ['display', 'title', 'heading', 'body', 'label', 'meta', 'caption'];
 const KINDS: BlockLook[] = ['project', 'practice', 'oneoff', 'planning', 'inbox', 'event', 'info'];
 const STATES: BlockState[] = ['planned', 'now', 'done', 'partly', 'notdone', 'goneby', 'placing', 'drop', 'suggested'];
+// 13h 45m planned of 67h.
+const WEEK = { planned: { project: 600, practice: 150, one_off: 75, total: 825 }, free: 3195 } as WeekNumbers;
 const RESULT = { done: 'done', partly: 'partly', notdone: 'not' } as const;
 
 function Part(props: { title: string; children: ReactNode }) {
@@ -256,14 +260,15 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         <div className="small quiet" id="ref-times">
           How many times
         </div>
-        <Stepper labelledBy="ref-times" value={3} steps={[1, 2, 3, 4, 5, 6, 7]} shown={(n) => `${n} a week`} said={(n) => `${n} times a week`} less="How many times" more="How many times" onChange={() => {}} />
+        <Stepper labelledBy="ref-times" value={3} steps={[1, 2, 3, 4, 5, 6, 7]} shown={(n) => `${n} a week`} said={(n) => `${n} times a week`} less="Fewer times" more="More times" onChange={() => {}} />
         <EstimateSlider label="Time estimate" value={320} onChange={() => {}} />
         <Editing />
         <div className="refgrid">
-          <Pill tone="red">Overdue</Pill>
-          <Pill tone="amber">Behind</Pill>
-          <Pill tone="green">On track</Pill>
-          <Pill tone="grey">Paused</Pill>
+          {Object.entries(PILLS).map(([word, { tone }]) => (
+            <Pill key={word} tone={tone}>
+              {word}
+            </Pill>
+          ))}
           <Pill tone="reason">Due Friday</Pill>
         </div>
       </Part>
@@ -274,6 +279,8 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         <Meter label="Planned this week" now={420} max={600} parts={{ project: 240, practice: 120, oneoff: 60 }} said="7 hours of 10 planned">
           7h of 10h planned
         </Meter>
+        <FitBar numbers={WEEK} state="calm" extra={240} />
+        <StepTabs label="Planning steps" phone={props.layout === 'phone'} value={1} onChange={() => {}} tabs={['Inbox', 'Pick tasks', 'Schedule'].map((step, key) => ({ key, children: <span>{step}</span> }))} />
         <div className="refgrid">
           <KindMark kind="project" />
           <KindMark kind="practice" />
@@ -293,6 +300,24 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         </Card>
       </Part>
 
+      <Part title="Item rows, an empty list and a failed screen">
+        <Card title="This week">
+          <ItemRow
+            title="Collect the sources"
+            states={['has details']}
+            marks={<Icon name="notes" size={16} />}
+            lead={<KindMark kind="project" />}
+            meta="1h · Due Wed"
+            metaSaid="1 hour, due Wednesday"
+            onOpen={() => {}}
+            trailing={<Button size="compact">Schedule…</Button>}
+          />
+          <ItemRow title="Return the drill" states={['done']} done lead={<KindMark kind="oneoff" />} meta="15m" metaSaid="15 minutes" onOpen={() => {}} />
+        </Card>
+        <Empty action={<Button variant="quiet">Add a task</Button>}>No tasks yet.</Empty>
+        <Failed title="Couldn't show this screen" action={<Button variant="primary">Restart</Button>} />
+      </Part>
+
       <Part title="Calendar blocks">
         {KINDS.map((kind) => (
           <div key={kind} className="refblocks">
@@ -308,12 +333,20 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         </div>
       </Part>
 
-      <Part title="Toast and sheet">
+      <Part title="Toast, popup and sheet">
         <div className="toast" style={{ position: 'static' }}>
-          <span>Marked done after 19m.</span>
+          <span className="toastwords">Marked Revise chapter three done after 19m.</span>
           <button className="toastact" type="button">
             Undo
           </button>
+          <Button variant="icon" icon="close" label="Close message" />
+        </div>
+        <div className={props.layout === 'phone' ? 'imenu' : 'cmenu'} role="menu" aria-label="Revise chapter three" style={{ position: 'static', transform: 'none', animation: 'none' }}>
+          {(['Open', 'Start now', 'Move to…'] as const).map((word) => (
+            <button key={word} className="mi" type="button" role="menuitem">
+              <span>{word}</span>
+            </button>
+          ))}
         </div>
         <div className="sheet headed stack8" role="dialog" aria-labelledby="ref-sheet" style={{ position: 'static', transform: 'none', animation: 'none' }}>
           <div className="sheethead">

@@ -46,10 +46,10 @@ describe('the card to plan', () => {
     const t = await open({ layout });
     const c = await card();
     expect(within(c).getByRole('heading', { name: 'Plan Nov 9 to 15' })).toBeVisible();
-    expect(within(c).getByText('1 in your Inbox')).toBeVisible();
+    expect(within(c).getByText('1 to sort in Inbox')).toBeVisible();
     expect(within(c).getAllByRole('button').map((b) => b.textContent)).toEqual(['Start planning', 'Choose a time', 'Skip for now']);
     // No gate and no second way in: the day is there under the card, and the strip's footer has no Plan button.
-    expect(screen.queryByRole('heading', { name: 'Plan your week' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Plan the week' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Plan (this|next) week$/ })).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
     expect(await getRecord(t.db, 'task', NEXT_ID)).toMatchObject({ kind: 'planning', title: 'Plan the week of Nov 9' });
@@ -190,15 +190,15 @@ describe('the card, once the week has started unplanned', () => {
     });
     const c = await card('Plan Nov 4 to 8');
     expect(within(c).getByText('5 days left')).toBeVisible();
-    expect(within(c).getByText('1 in your Inbox')).toBeVisible();
-    expect(within(c).getByText('1 missed')).toBeVisible();
+    expect(within(c).getByText('1 to sort in Inbox')).toBeVisible();
+    expect(within(c).getByText('1 to answer')).toBeVisible();
     expect(within(c).getAllByRole('button').map((b) => b.textContent)).toEqual(['Start planning', 'Skip for now']);
   });
 
   it('on Monday names the whole week, and Start planning places a block from now with Undo', async () => {
     const t = await unplanned();
     const c = await card('Plan Nov 2 to 8');
-    expect(within(c).getByText('1 in your Inbox')).toBeVisible();
+    expect(within(c).getByText('1 to sort in Inbox')).toBeVisible();
     await userEvent.click(within(c).getByRole('button', { name: 'Start planning' }));
     expect(await screen.findByText('Started planning until 9:30am.')).toBeVisible();
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: THIS } });
@@ -240,7 +240,7 @@ describe('a planning block on the Now card', () => {
     });
     const card = await screen.findByRole('region', { name: 'Current block' });
     expect(within(card).getByText('Plan the week of Nov 2')).toBeVisible();
-    expect(within(card).getByText('6pm to 6:30pm · 1 in your Inbox')).toBeVisible();
+    expect(within(card).getByText('6pm to 6:30pm · 1 to sort in Inbox')).toBeVisible();
     expect(within(card).queryByRole('button', { name: 'Mark done now' })).toBeNull();
     await userEvent.click(within(card).getByRole('button', { name: 'Start planning' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'p1'))?.started_at).toBe(at(THIS, '18:05')));
@@ -295,7 +295,7 @@ describe('a planning block for a week planned on an older app', () => {
     expect(within(card).queryByRole('button', { name: 'Start planning' })).toBeNull();
     await userEvent.click(within(card).getByRole('button', { name: 'Free this time' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'p1'))?.cancelled).toBe(true));
-    expect(await screen.findByText('Freed 6pm to 6:30pm.')).toBeVisible();
+    expect(await screen.findByText('Removed the 6pm to 6:30pm block.')).toBeVisible();
   });
 });
 

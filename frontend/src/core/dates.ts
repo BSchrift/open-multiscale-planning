@@ -251,6 +251,14 @@ export function formatTime(at: number | Instant, zone: string): string {
   return formatTimeOfDay(localMinutes(at, zone));
 }
 
+/** '30 minutes', '1 hour 15 minutes': a length in full words, for names and status lines, since '45m' is read as metres. */
+export function spokenMinutes(minutes: Minutes): string {
+  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h ? unit(h, 'hour') : '', m || !h ? unit(m, 'minute') : ''].filter(Boolean).join(' ');
+}
+
 /** '45m', '2h', '1h 30m'. */
 export function formatMinutes(minutes: Minutes): string {
   const h = Math.floor(minutes / 60);

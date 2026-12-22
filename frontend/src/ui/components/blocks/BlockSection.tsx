@@ -13,7 +13,7 @@ import { createContext, useContext, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { halfOfPractice, isPaused, nextBlock, partlyLeft, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
-import { dayRange, formatDayLong, formatMinutes, formatTimeOfDay, instantMs, localDate, weekday } from '../../../core/dates';
+import { dayRange, formatDayLong, formatTimeOfDay, instantMs, localDate, spokenMinutes, weekday } from '../../../core/dates';
 import { planningWeekOf } from '../../../core/planning';
 import { blocksInRange } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
@@ -179,8 +179,8 @@ export function BlockSection(props: {
           ) : (
             <div className="row blocksecacts">
               <Stepper block={block} value={left} onChange={setLeft} />
-              <Button variant={loud} size="compact" type="button" pending={actions.pending} onClick={() => answer('partly', left)}>
-                {practice ? `Log ${formatMinutes(left)}` : 'Save Partly'}
+              <Button variant={loud} size="compact" type="button" pending={actions.pending} aria-label={`Save ${spokenMinutes(left)} ${practice ? 'worked' : 'left'}`} onClick={() => answer('partly', left)}>
+                Save
               </Button>
               <Button size="compact" type="button" onClick={() => setLeft(null)}>
                 Back
@@ -215,7 +215,7 @@ export function BlockSection(props: {
           )}
           {moves.length > 0 && (
             <Button ref={moveButton} size="compact" type="button" aria-haspopup="menu" aria-expanded={!!moveAt} pending={actions.pending} onClick={openMoves}>
-              Move…
+              Move to…
             </Button>
           )}
           {props.onRemove && (

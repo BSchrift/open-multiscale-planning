@@ -90,7 +90,7 @@ export function DraftBlock(props: { hold: { draft: HeldDraft | null; draftRef: R
       <span className="cevt">
         <span className="blktitle">
           {lines ? '' : `${formatTimeOfDay(start)} `}
-          {draft.name.trim() || 'New task'}
+          {draft.name.trim() || 'Untitled'}
         </span>
       </span>
       {lines && <span className="time">{time}</span>}

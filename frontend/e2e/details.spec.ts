@@ -213,7 +213,7 @@ test("the Now card, or on phone a selected block's Details, a To schedule card a
   if (phone) {
     // Selected, it's raised as a card with Details.
     await block.tap();
-    await nowCard(page, true).getByRole('button', { name: 'Details' }).click();
+    await nowCard(page, true).getByRole('button', { name: 'Open' }).click();
   } else await page.getByRole('region', { name: 'Current block' }).getByRole('button', { name: 'Draft the summary' }).click();
   await expect(popup).toBeVisible();
   await page.keyboard.press('Escape');

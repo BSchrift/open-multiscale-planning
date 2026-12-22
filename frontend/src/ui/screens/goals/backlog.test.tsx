@@ -175,7 +175,7 @@ describe('A goal backlog on Goals, desktop', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Watch a shaping video' }));
     expect(screen.getByText('2 selected')).toBeVisible();
     await userEvent.click(make);
-    const form = screen.getByRole('form', { name: 'New project from 2 tasks' });
+    const form = screen.getByRole('form', { name: 'Add project from 2 tasks' });
     const name = within(form).getByRole('textbox', { name: 'Name' });
     expect(name).toHaveFocus();
     expect(name).toHaveAccessibleDescription('Learn to bake bread');
@@ -203,7 +203,7 @@ describe('A goal backlog on Goals, desktop', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Select all' }));
     expect(screen.getByText('2 selected')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Make a project' }));
-    const form = screen.getByRole('form', { name: 'New project from 2 tasks' });
+    const form = screen.getByRole('form', { name: 'Add project from 2 tasks' });
     await userEvent.type(within(form).getByRole('textbox', { name: 'Name' }), 'Focaccia');
     await userEvent.keyboard('{Escape}');
     expect(await within(form).findByText("This project isn't made yet. Make it, or Cancel to drop it.")).toBeVisible();
@@ -315,7 +315,7 @@ describe('A goal backlog on Goals, phone', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Select tasks in Learn to bake bread, No project' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Watch a shaping video' }));
     await userEvent.click(screen.getByRole('button', { name: 'Make a project' }));
-    const sheet = await screen.findByRole('dialog', { name: 'New project from 1 task' });
+    const sheet = await screen.findByRole('dialog', { name: 'Add project from 1 task' });
     await userEvent.type(within(sheet).getByRole('textbox', { name: 'Name' }), 'Shaping');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Make project' }));
     expect(await screen.findByText('Made Shaping with 1 task.')).toBeVisible();

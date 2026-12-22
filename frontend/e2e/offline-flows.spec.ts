@@ -71,7 +71,7 @@ test('every main screen opens offline for the first time, once the app has loade
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 1 item' }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   await expect(card.getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
-  await card.getByRole('button', { name: 'Exit' }).click();
+  await card.getByRole('button', { name: 'Close' }).click();
   await expect(card).toHaveCount(0);
   await tab(page, phone, 'Today');
   await startPlanningOnToday(page);
@@ -443,9 +443,9 @@ test('adds a goal, a project and a task offline, and finishes a task', async ({ 
   };
   await goals(page, phone);
 
-  if (phone) await page.getByRole('button', { name: 'New goal', exact: true }).click();
-  await page.getByRole('textbox', { name: 'New goal' }).fill('Write a book');
-  await page.getByRole('textbox', { name: 'New goal' }).press('Enter');
+  if (phone) await page.getByRole('button', { name: 'Add goal', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Goal name' }).fill('Write a book');
+  await page.getByRole('textbox', { name: 'Goal name' }).press('Enter');
   await page.getByRole('button', { name: /^Write a book/ }).click();
   await page.getByRole('button', { name: 'Add project' }).click();
   const form = page.getByRole('form', { name: 'Add project' });

@@ -47,7 +47,7 @@ test('processes an item to next week, then plans next week and finds it already 
   // The next card starts with neither on.
   await expect(card(page).getByRole('heading', { name: 'Fix the gate', level: 1 })).toBeVisible();
   await expect(next).toHaveAttribute('aria-pressed', 'false');
-  if (phone) await card(page).getByRole('button', { name: 'Exit' }).click();
+  if (phone) await card(page).getByRole('button', { name: 'Close' }).click();
   else {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');

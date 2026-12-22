@@ -130,7 +130,7 @@ test('Stop for now asks how much is left, ends the block with that, and Undo bri
   await stop.focus();
   await page.keyboard.press('Enter');
 
-  // 3h estimated, 22m spent.
+  // 3h estimated, 22m worked.
   const prompt = page.getByRole('dialog', { name: 'How much is left?' });
   await expect(prompt.getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h 38m');
   const save = prompt.getByRole('button', { name: 'Save' });
@@ -179,9 +179,9 @@ test('Start now on another block stops the one counting, Undo puts both back, an
   // and on phone on the block itself.
   const prompt = phone ? await askOnBlock(page, /^Write the report, 1:38pm/) : page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Write the report')).toBeVisible();
-  if (!phone) await expect(prompt.getByText('22m spent.')).toBeVisible();
+  if (!phone) await expect(prompt.getByText('22m worked.')).toBeVisible();
   await prompt.getByRole('button', { name: 'Partly' }).click();
-  // 3h estimated, 22m spent.
+  // 3h estimated, 22m worked.
   await expect(page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h 38m');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Added to To schedule.')).toBeVisible();
@@ -315,8 +315,8 @@ test('a finished block put off with Answer later waits under Review, and Not don
 
   // Put off, it keeps a way back, in To schedule.
   const toSchedule = page.getByRole('region', { name: 'To schedule' });
-  await expect(toSchedule.getByText('Check in on 1 missed block')).toBeVisible();
-  await toSchedule.getByRole('button', { name: 'Review' }).click();
+  await expect(toSchedule.getByText('1 block to answer')).toBeVisible();
+  await toSchedule.getByRole('button', { name: 'Answer' }).click();
   await prompt.getByRole('button', { name: 'Not done', exact: true }).click();
   await expect(prompt).toHaveCount(0);
   await expect(page.getByText('Added to To schedule.')).toBeVisible();
@@ -378,7 +378,7 @@ test('a practice session that ended offers All, Partly or Skipped, logs less whe
     await expect(amount).toHaveAttribute('aria-valuetext', text);
   }
   await page.screenshot({ path: info.outputPath('practice-partly.png') });
-  await prompt.getByRole('button', { name: 'Log 25m' }).click();
+  await prompt.getByRole('button', { name: 'Save' }).click();
   await expect(prompt).toHaveCount(0);
   await expect(page.getByText('Logged 25m')).toBeVisible();
   await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Piano practice, 1pm to 1:30pm, Practice\. Done\./ })).toBeVisible();

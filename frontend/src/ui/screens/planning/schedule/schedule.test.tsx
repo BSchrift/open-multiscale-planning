@@ -1202,12 +1202,12 @@ describe('a new task in Schedule while a task waits, on desktop', () => {
     return (await listRecords(t.db, 'task')).find((x) => x.kind === 'inbox')!;
   };
 
-  it('a right-click on empty time offers New task here, which opens Capture on an hour there and leaves the waiting task as it was', async () => {
+  it('a right-click on empty time offers Add task here, which opens Capture on an hour there and leaves the waiting task as it was', async () => {
     const t = await open();
     await ready();
     fireEvent.contextMenu(thursday(), { clientX: 20, clientY: y(16 * 60) });
     const menu = await screen.findByRole('menu', { name: 'Thu Nov 5, 4pm' });
-    await userEvent.click(within(menu).getByRole('menuitem', { name: 'New task here' }));
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Add task here' }));
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.querySelector('.holddraft')).toHaveAttribute('data-tip', '4pm to 5pm');
     const item = await save(t, 'Thu Nov 5, 4pm to 5pm');
@@ -1216,20 +1216,20 @@ describe('a new task in Schedule while a task waits, on desktop', () => {
     expect(within(now()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
   });
 
-  it('Shift-F10 or the menu key on a day offers New task here at its first free hour, and Esc puts focus back on the day', async () => {
+  it('Shift-F10 or the menu key on a day offers Add task here at its first free hour, and Esc puts focus back on the day', async () => {
     const t = await open();
     await ready();
     const day = screen.getByRole('group', { name: /^Thu Nov 5\./ });
     day.focus();
     await userEvent.keyboard('{Shift>}{F10}{/Shift}');
     const menu = await screen.findByRole('menu', { name: 'Thu Nov 5' });
-    await waitFor(() => expect(within(menu).getByRole('menuitem', { name: 'New task here' })).toHaveFocus());
+    await waitFor(() => expect(within(menu).getByRole('menuitem', { name: 'Add task here' })).toHaveFocus());
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
     expect(day).toHaveFocus();
 
     fireEvent.keyDown(day, { key: 'ContextMenu' });
-    await userEvent.click(within(await screen.findByRole('menu', { name: 'Thu Nov 5' })).getByRole('menuitem', { name: 'New task here' }));
+    await userEvent.click(within(await screen.findByRole('menu', { name: 'Thu Nov 5' })).getByRole('menuitem', { name: 'Add task here' }));
     // The default hours open at 7am, and nothing is on Thursday yet.
     const item = await save(t, 'Thu Nov 5, 7am to 8am');
     expect(await blocks(t, item.id as string)).toEqual([[at('2026-11-05', 7), at('2026-11-05', 8)]]);

@@ -97,11 +97,11 @@ describe('the timeline', () => {
       expect(await screen.findByText('Started Write the report, now 2pm to 3pm, and stopped Paint the fence.')).toBeVisible();
       const prompt = await dialog('Block ended');
       expect(within(prompt).getByText('Paint the fence')).toBeVisible();
-      expect(within(prompt).getByText('1h spent.')).toBeVisible();
+      expect(within(prompt).getByText('1h worked.')).toBeVisible();
       // It was stopped, so it isn't still going.
       expect(within(prompt).queryByRole('button', { name: /Still going/ })).toBeNull();
       await userEvent.click(within(prompt).getByRole('button', { name: 'Partly' }));
-      // 3h estimated, 1h spent.
+      // 3h estimated, 1h worked.
       expect(within(await dialog('How much is left?')).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h');
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(await screen.findByText('Answered Paint the fence with Partly, 2h left.')).toBeVisible();
@@ -127,7 +127,7 @@ describe('the timeline', () => {
     // 3 hours estimated, an hour of it done.
     expect(within(asks).getByText('2h left')).toBeVisible();
     await userEvent.click(within(asks).getByRole('button', { name: 'More time left: Write the report' }));
-    await userEvent.click(within(asks).getByRole('button', { name: 'Save Partly' }));
+    await userEvent.click(within(asks).getByRole('button', { name: /^Save .+ left$/ }));
     expect(await screen.findByText('Answered Write the report with Partly, 2h 30m left.')).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b0')))?.result).toBe('partly'));
     expect((await getRecord(t.db, 'task', 't1'))?.remaining_min).toBe(150);
@@ -158,11 +158,11 @@ describe('the timeline', () => {
     await openFromDay(await screen.findByRole(layout === 'phone' ? 'slider' : 'button', { name: /^Write the report, 4pm to 5pm/ }), layout);
     const popup = await taskPopup('Write the report');
     const section = within(popup).getByRole('region', { name: 'Time block' });
-    const moveButton = within(section).getByRole('button', { name: 'Move…' });
+    const moveButton = within(section).getByRole('button', { name: 'Move to…' });
     expect(moveButton).toHaveAttribute('aria-haspopup', 'menu');
     // Moved to tomorrow, or off the calendar, the block's section goes until Undo brings it back.
     const pick = async (name: string) => {
-      await userEvent.click(await within(popup).findByRole('button', { name: 'Move…' }));
+      await userEvent.click(await within(popup).findByRole('button', { name: 'Move to…' }));
       await userEvent.click(within(await screen.findByRole('menu', { name: 'Move to' })).getByRole('menuitem', { name }));
       await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     };
@@ -224,7 +224,7 @@ describe('the timeline', () => {
     await openFromDay(await screen.findByRole(layout === 'phone' ? 'slider' : 'button', { name: /^Write the report, 4pm to 5pm/ }), layout);
     const popup = await taskPopup('Write the report');
     const tomorrow = async () => {
-      await userEvent.click(within(popup).getByRole('button', { name: 'Move…' }));
+      await userEvent.click(within(popup).getByRole('button', { name: 'Move to…' }));
       await userEvent.click(within(await screen.findByRole('menu', { name: 'Move to' })).getByRole('menuitem', { name: 'Tomorrow, 4pm' }));
       const ask = await screen.findByRole('dialog', { name: 'Schedule both at the same time?' });
       expect(ask).toHaveTextContent('Write the report overlaps Paint the fence.');
@@ -266,16 +266,16 @@ describe('the timeline', () => {
     };
     // Under way and not started: its time can still change, but Week keeps a block whose time has come where it is.
     const notStarted = await sectionOf(/^Read the brief, 1:30pm to 2:30pm/, 'Read the brief');
-    await userEvent.click(within(notStarted).getByRole('button', { name: 'Move…' }));
+    await userEvent.click(within(notStarted).getByRole('button', { name: 'Move to…' }));
     const menu = await screen.findByRole('menu', { name: 'Move to' });
     // Plan the talk runs to 3pm.
     expect([...menu.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent)).toEqual(['Next free time, 3pm', 'Tomorrow, 1:30pm']);
     await userEvent.keyboard('{Escape}');
     await close('Read the brief');
     // Started, or gone by, it stays where it is.
-    expect(within(await sectionOf(/^Now, Plan the talk, 1pm to 3pm/, 'Plan the talk')).queryByRole('button', { name: 'Move…' })).toBeNull();
+    expect(within(await sectionOf(/^Now, Plan the talk, 1pm to 3pm/, 'Plan the talk')).queryByRole('button', { name: 'Move to…' })).toBeNull();
     await close('Plan the talk');
-    expect(within(await sectionOf(/^Plan the talk, 11am to 12pm/, 'Plan the talk')).queryByRole('button', { name: 'Move…' })).toBeNull();
+    expect(within(await sectionOf(/^Plan the talk, 11am to 12pm/, 'Plan the talk')).queryByRole('button', { name: 'Move to…' })).toBeNull();
   });
 
   it("Mark done in a later block's popup finishes the task, and its blocks from then on come off the calendar, with Undo", async () => {
@@ -286,7 +286,7 @@ describe('the timeline', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Write the report, 4pm to 5pm/ }));
     const section = within(await taskPopup('Write the report')).getByRole('region', { name: 'Time block' });
     // Beside Start now, Move… and Remove from calendar, in the order they're read.
-    expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['Start now', 'Mark done', 'Move…', 'Remove from calendar']);
+    expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['Start now', 'Mark done', 'Move to…', 'Remove from calendar']);
     await userEvent.click(within(section).getByRole('button', { name: 'Mark done' }));
     expect(await screen.findByText('Marked Write the report done and removed its 2 blocks.')).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(NOW));
@@ -366,7 +366,7 @@ describe('the timeline', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: /^Now, Read the brief, 1:30pm to 3pm/ }));
     const section = within(await taskPopup('Read the brief')).getByRole('region', { name: 'Time block' });
-    expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['Start', 'Mark done', 'Move…', 'Remove from calendar']);
+    expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['Start', 'Mark done', 'Move to…', 'Remove from calendar']);
   });
 
   it("a practice's session and a planning block open their popups, as a task's block does", async () => {
@@ -492,8 +492,8 @@ describe('the timeline', () => {
     expect(within(card).getByRole('button', { name: 'Start early' })).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     // Its buttons follow the block, for screen readers.
-    expect(el.compareDocumentPosition(within(card).getByRole('button', { name: 'Details' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await userEvent.click(within(card).getByRole('button', { name: 'Details' }));
+    expect(el.compareDocumentPosition(within(card).getByRole('button', { name: 'Open' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(within(card).getByRole('button', { name: 'Open' }));
     await userEvent.click(within(await taskPopup('Write the report')).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await userEvent.click(el);

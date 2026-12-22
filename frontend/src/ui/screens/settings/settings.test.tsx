@@ -178,7 +178,7 @@ describe('Settings', () => {
       await syncState(t, null, 'account_deleted');
       const account = section('Account');
       expect(await within(account).findByText('Account deleted')).toBeVisible();
-      expect(within(account).getByText('Your account and its data were deleted, and erased from this device.')).toBeVisible();
+      expect(within(account).getByText('Your account and its data were deleted, here too.')).toBeVisible();
       expect(within(account).getByRole('button', { name: 'Sign in' })).toBeVisible();
     });
 
@@ -316,7 +316,7 @@ describe('Settings', () => {
     it.each([
       ['offline', 'Offline', /kept/],
       ['clock_ahead', 'Not synced', /clock is ahead/],
-      ['other_account', 'Not synced', /another account\. Erase it to sign in, or sign out to keep it\./],
+      ['other_account', 'Not synced', /data from another account\./],
       ['too_large', 'Partly synced', /too long to sync/],
       ['error', 'Not synced', /try again/i],
       ['sign_in_failed', 'Signed out', /didn't finish/],

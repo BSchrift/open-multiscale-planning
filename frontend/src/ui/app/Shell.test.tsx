@@ -86,7 +86,7 @@ describe('shell on desktop', () => {
     expect(screen.queryByRole('region', { name: 'Today' })).toBeNull();
     await userEvent.click(tab('Today'));
     await userEvent.click(await screen.findByRole('button', { name: 'Start planning' }));
-    expect(await screen.findByRole('region', { name: 'Plan your week' })).toBe(document.querySelector('.flowpane'));
+    expect(await screen.findByRole('region', { name: 'Plan the week' })).toBe(document.querySelector('.flowpane'));
   });
 
   it('counts the inbox live', async () => {

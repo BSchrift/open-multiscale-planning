@@ -111,9 +111,9 @@ test('answers the overdue question and adds and edits tasks on a project', async
 test('adds a goal and a project, finishes it after asking, and restores it from Archived', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openGoals(page);
-  if (phone) await page.getByRole('button', { name: 'New goal', exact: true }).click();
-  await page.getByRole('textbox', { name: 'New goal' }).fill('Write a book');
-  await page.getByRole('textbox', { name: 'New goal' }).press('Enter');
+  if (phone) await page.getByRole('button', { name: 'Add goal', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Goal name' }).fill('Write a book');
+  await page.getByRole('textbox', { name: 'Goal name' }).press('Enter');
   await page.getByRole('button', { name: /^Write a book/ }).click();
 
   await page.getByRole('button', { name: 'Add project' }).click();
@@ -197,7 +197,7 @@ test('renames a goal from the pen in its title, and deletes it after a warning, 
   const pen = page.getByRole('button', { name: 'Rename Learn to bake bread' });
   if (phone) await expectTapTarget(pen);
   await pen.click();
-  const name = page.getByRole('textbox', { name: 'Goal name' });
+  const name = page.getByRole('textbox', { name: /^Goal name, / });
   await expect(name).toBeFocused();
   await name.fill('Bake good bread');
   await name.press('Enter');

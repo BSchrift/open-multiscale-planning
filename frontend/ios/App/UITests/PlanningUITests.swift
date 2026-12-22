@@ -162,7 +162,7 @@ final class PlanningUITests: ShellTestCase {
         // Add makes a goal from another step, and its pinned Undo takes it back.
         app.tap(step("Practices", in: app), until: app.labeled("Add a goal, practice, project or Inbox task"))
         app.tapLabeled("Add a goal, practice, project or Inbox task", until: app.labeled("Goal"))
-        let name = app.page.textFields["New goal"]
+        let name = app.page.textFields["Add goal"]
         app.tapLabeled("Goal", until: name)
         app.type("Keep fit\n", into: name)
         let undo = app.labeled("Undo: Added goal Keep fit.")

@@ -3,13 +3,12 @@
 // it is. And what a screen reader hears for it, its kind in every name, since VoiceOver in Safari often skips groups.
 
 import { backlogGoal, backlogTitle, isBacklog } from '../../../core/backlog';
-import { formatDate, formatMinutes, localDate } from '../../../core/dates';
+import { formatDate, formatMinutes, localDate, spokenMinutes } from '../../../core/dates';
 import { minutesLeft } from '../../../core/plan';
 import { marks } from '../../../core/search';
 import type { Hit, Query } from '../../../core/search';
 import { tagsOf } from '../../../core/tags';
 import type { Instant, LocalDate, Memo, Task } from '../../../core/types';
-import { sayMinutes } from '../../components/editors/PracticeSchedule';
 
 export type RowMark = 'inbox' | 'oneoff' | 'project' | 'note' | 'done' | 'cancelled' | 'objective' | 'practice';
 
@@ -108,7 +107,7 @@ export function resultRows(hits: readonly Hit[], records: RowRecords, query: Que
     }
     const left = task.estimate_min != null || task.remaining_min != null ? minutesLeft(task) : 0;
     const meta = [...(home ? [home] : []), ...(left > 0 ? [formatMinutes(left)] : [])];
-    const said = [task.title, task.kind === 'inbox' ? 'Inbox task' : 'task', ...(home && task.kind !== 'inbox' ? [home] : []), ...(left > 0 ? [sayMinutes(left)] : []), ...tagsSaid, ...contextSaid].join(', ');
+    const said = [task.title, task.kind === 'inbox' ? 'Inbox task' : 'task', ...(home && task.kind !== 'inbox' ? [home] : []), ...(left > 0 ? [spokenMinutes(left)] : []), ...tagsSaid, ...contextSaid].join(', ');
     return [{ key, hit, mark: task.kind === 'inbox' ? 'inbox' : task.kind === 'one_off' ? 'oneoff' : 'project', title: task.title, meta, tags, context, said }];
   });
 }

@@ -582,7 +582,7 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   await hold();
   await expect(field).toBeFocused();
   await expect(field).toHaveAttribute('aria-expanded', 'true');
-  await expect(list.getByRole('option').first()).toHaveAccessibleName('New Inbox task');
+  await expect(list.getByRole('option').first()).toHaveAccessibleName('Add task to Inbox');
   await expect(list.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
   await expect(list.getByRole('option', { name: 'Write the report, Project · 1h, Fits' })).toBeVisible();
   // The drafted time already gives the length, so Time waits in Add details.
@@ -595,7 +595,7 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   await expect(field).toBeFocused();
   // Typing names the new task, which stays first and lit, and finds other open tasks under where they live.
   await page.keyboard.type('paint');
-  await expect(list.getByRole('option').first()).toHaveAccessibleName('New Inbox task: paint');
+  await expect(list.getByRole('option').first()).toHaveAccessibleName('Add task to Inbox: paint');
   await expect(list.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
   await expect(list.getByRole('group', { name: 'One offs' }).getByRole('option', { name: 'Paint the fence, One off, 1h 30m, Fits' })).toBeVisible();
   await expect(list.getByRole('option', { name: /^Write the report/ })).toHaveCount(0);

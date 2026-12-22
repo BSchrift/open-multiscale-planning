@@ -8,7 +8,7 @@
 
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { currentBlock, nextBlock, timeLeftMs } from '../../../core/blocks';
-import { addDays, addWeeks, formatDate, formatMinutes, formatTime, instantMs, localDate, localMinutes, thisWeek, today, weekStart } from '../../../core/dates';
+import { addDays, addWeeks, formatDate, formatMinutes, formatTime, instantMs, localDate, localMinutes, spokenMinutes, thisWeek, today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import type { ScreenProps } from '../../app/registry';
 import { blockAhead, coveredWeek, stretchRow, weekGate, weekRow } from '../../../core/planning';
@@ -33,7 +33,6 @@ import { DoneLine } from '../done/DoneLine';
 import { TodaysNotes } from '../notes/NoteList';
 import { useCalendarCall } from '../settings/useCalendarCall';
 import { LaneCard } from '../week/lane';
-import { sayMinutes } from '../../components/editors/PracticeSchedule';
 import type { WeekData } from '../week/data';
 import { useWeekScreen } from '../week/index';
 import { dayHeading, PhoneWeek } from '../week/Phone';
@@ -44,7 +43,6 @@ import { dayOfWeek, todayCard } from './data';
 import type { TodayData } from './data';
 import { DayTimeline, PHONE_ZOOM, ZOOM } from './DayTimeline';
 import type { PhoneDay } from './DayTimeline';
-import { spoken } from './NowCard';
 import { minutesWords } from './Raised';
 import { defaultSelection, openMinute, raiseOf } from './selection';
 import { ShiftPanel, useConflict } from './ShiftPanel';
@@ -519,7 +517,7 @@ function TodayFoot(props: {
   // The week's, as Plan's This week counts it, Needs a new time included.
   const waiting = lane?.model.toSchedule.count ?? data.queue.length;
   const count = waiting ? `${waiting} to schedule` : '';
-  const rest = missed ? `${missed.count} missed ${missed.count === 1 ? 'block' : 'blocks'} to check in on` : '';
+  const rest = missed ? `${missed.count} to answer` : '';
   const label = [count, rest].filter(Boolean).join(', ') || (props.connect ? 'Connect Google Calendar' : '');
   const week = weekSaid(weekStart(props.day), thisWeek(clock));
   return (
@@ -561,7 +559,7 @@ function SelectedHeading(props: { block: TodayData['blocks'][number] | undefined
   const text =
     raise === 'now'
       ? block.started_at
-        ? `Now: ${title}, ${spoken(Math.max(0, Math.ceil(timeLeftMs(block, clock.now()) / 60_000)))} left`
+        ? `Now: ${title}, ${spokenMinutes(Math.max(0, Math.ceil(timeLeftMs(block, clock.now()) / 60_000)))} left`
         : `Now: ${title}, not started`
       : raise === 'answer'
         ? `${title} ended at ${formatTime(block.ended_at ?? block.end, clock.zone())}. How did it go?`
@@ -622,7 +620,7 @@ function WaitingSheet(props: {
                 {total.count} · {formatMinutes(total.minutes)}
               </span>
               <span className="sr">
-                {total.count} to schedule, {sayMinutes(total.minutes)}
+                {total.count} to schedule, {spokenMinutes(total.minutes)}
               </span>
             </div>
           )}
@@ -683,7 +681,7 @@ function WaitingSheet(props: {
         {/* Schedule places the week's picks and practices, not work that didn't get done. */}
         {all.some((x) => !x.carried) && lane && (
           <Button type="button" onClick={() => nav.openFlow('planning', { week: lane.week, step: 'schedule' })}>
-            Schedule one at a time
+            Schedule…
           </Button>
         )}
         {lane && !other && (

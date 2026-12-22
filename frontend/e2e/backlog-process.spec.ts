@@ -95,8 +95,8 @@ async function shots(page: Page, name: string, phone: boolean, inView?: Locator)
 test("a new goal made from Process takes the item into its backlog, with one Undo", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openProcess(page, phone);
-  await fromPlaceList(page, phone, 'New goal');
-  const form = page.getByRole('form', { name: 'New goal' });
+  await fromPlaceList(page, phone, 'Add goal');
+  const form = page.getByRole('form', { name: 'Add goal' });
   await form.getByRole('textbox', { name: 'Name' }).fill('Bake for friends');
   const filing = form.getByRole('checkbox', { name: 'Put "Buy a banneton" in this goal' });
   await expect(filing).toBeChecked();

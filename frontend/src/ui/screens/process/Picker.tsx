@@ -52,7 +52,7 @@ type Row = { key: string; kind: 'one' } | { key: string; kind: 'project'; dest: 
 /** What the foot rows that aren't a new home say. */
 const SOMEWHERE = { backlog: 'A goal, no project…', note: 'Save as a note…' } as const;
 /** The words each kind of save is found by besides its name, and One offs' (the full-text search spec). */
-const SAVE_WORDS: Record<Foot, string> = { backlog: SOMEWHERE.backlog, note: `${SOMEWHERE.note} notes`, project: 'New project', practice: 'New practice', goal: 'New goal' };
+const SAVE_WORDS: Record<Foot, string> = { backlog: SOMEWHERE.backlog, note: `${SOMEWHERE.note} notes`, project: 'Add new project', practice: 'Add new practice', goal: 'Add new goal' };
 const ONE_OFFS_WORDS = 'One offs one off oneoff';
 /** The keys that open a foot row from anywhere on the card. A new project has none: the list is its way in. */
 const FOOT_KEYS: Partial<Record<Foot, string>> = { backlog: 'B', note: 'K', practice: 'P', goal: 'G' };
@@ -214,7 +214,7 @@ export function Picker(props: {
   const footWords = (f: Foot) => {
     if (f === 'backlog' || f === 'note') return SOMEWHERE[f];
     const made = homeName(f, typed, props.item);
-    return typed ? `New ${f} “${made.name}”` : `New ${f}`;
+    return typed ? `Add ${f} “${made.name}”` : `Add ${f}`;
   };
   const labelOf = (row: Row) =>
     !first || row.kind === 'project' ? null : row.kind === 'foot' && row.foot === 'backlog' && props.later ? 'A goal, no project' : LABELS[row.kind === 'one' ? 'one' : row.foot];

@@ -697,7 +697,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     const sorted = flow.inbox !== null && data.inbox.every((i) => flow.inbox!.includes(i.id));
     resetFlow();
     const zone = clock.zone();
-    const freed = done.closed.freed && `Freed ${formatWeekday(localDate(done.closed.freed, zone))} ${formatTime(done.closed.freed, zone)}.`;
+    const freed = done.closed.freed && `Removed its ${formatWeekday(localDate(done.closed.freed, zone))} ${formatTime(done.closed.freed, zone)} block.`;
     const words = `Planned ${range(st)}.`;
     toast.show(oneSentence(words, freed), {
       step: { name: 'Finish', subject: { type: 'task', id: stretchPlanningId(planning.stretch.start) }, ...(freed ? { words } : {}), ...done.rec, apply: (w) => unfinish(w, done) },
@@ -720,7 +720,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     nav.openOverlay('process', item ? { ...stretch, item } : stretch);
   };
   const sortedCount = ran && ran.filter((id) => !inbox.some((i) => i.id === id)).length;
-  const summary = ran && !overlay ? `${sortedCount} sorted. ${inbox.length ? `${inbox.length} still in your Inbox.` : 'Your Inbox is clear.'}` : null;
+  const summary = ran && !overlay ? `${sortedCount} sorted. ${inbox.length ? `${inbox.length} to sort in Inbox.` : 'Inbox clear.'}` : null;
   const inboxNext = (sorted: boolean) => {
     writeFlow({ inbox: sorted ? inbox.map((i) => i.id) : null });
     next();
@@ -909,7 +909,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     adding === 'goal' ? (
       <SheetOnPhone label="Add goal" onClose={doneAdding}>
         <NewGoalForm
-          label="New goal"
+          label="Goal name"
           submit="Add goal"
           onCancel={doneAdding}
           onAdd={async (name) => {

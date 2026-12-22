@@ -372,7 +372,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
     if (rows.some((r) => r.hint)) return tag('Suggested', 'blue');
     if (s.pill === 'Past end date') return tag('Past end date', 'red');
     if (s.pill === 'No tasks') return tag('No tasks');
-    if (s.pill === 'Behind') return tag('Behind pace');
+    if (s.pill === 'Behind') return tag('Behind');
     if (groups.some((g) => fresh(g.milestone))) return tag('New milestone', 'new');
     return { long: 'Outside this stretch', short: 'Outside this stretch', sr: 'outside this stretch', tone: '' };
   }
@@ -529,8 +529,8 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
 function missedWords(q: QueueItem, clock: Clock): string {
   const on = localDate(q.block_start, clock.zone());
   const day = on === today(clock) ? 'today' : `${formatWeekday(on)} ${formatDate(on)}`;
-  if (q.stale) return `Ignored at last planning · ${formatMinutes(q.minutes)}`;
-  return q.result === 'partly' ? `Partly ${day} · ${formatMinutes(q.minutes)} left` : `Missed ${day} · ${formatMinutes(q.minutes)}`;
+  if (q.stale) return `Not picked at last planning · ${formatMinutes(q.minutes)}`;
+  return q.result === 'partly' ? `Partly ${day} · ${formatMinutes(q.minutes)} left` : `Not done ${day} · ${formatMinutes(q.minutes)}`;
 }
 
 /** Things in the order they had, by key, with anything new after what comes before it now. */

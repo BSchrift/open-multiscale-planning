@@ -367,7 +367,7 @@ export function PickStep(
       const words = `Marked ${rows.length === 1 ? rows[0]!.title : tasks(rows.length)} done.`;
       undoable(
         done,
-        oneSentence(words, freed > 0 && `Freed ${formatMinutes(freed)}.`),
+        words,
         {
           name: 'Mark done',
           subject: ofTask(rows[0]!),
@@ -504,7 +504,7 @@ export function PickStep(
       const words = `Marked ${row.title} done.`;
       undoable(
         done,
-        freed ? oneSentence(words, `Freed ${formatMinutes(freed)}.`) : words,
+        words,
         { name: 'Mark done', subject: ofTask(row), ...(freed ? { words } : {}), after: () => setDoneHere(({ [t.id]: _, ...rest }) => rest) },
         { spoken: `${freeWords(use.free + freed)}.`, focusUndo },
       );

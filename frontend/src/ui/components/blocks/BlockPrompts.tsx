@@ -197,7 +197,7 @@ function PracticeLog(props: { block: BlockRow; asked?: boolean; onClose(): void 
           </>
         ) : (
           <Button variant="primary" type="button" pending={actions.pending} onClick={() => answer(minutes)}>
-            Log {formatMinutes(minutes)}
+            Save
           </Button>
         )}
         <Button type="button" pending={actions.pending} onClick={() => answer(0)}>

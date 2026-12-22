@@ -7,6 +7,7 @@ import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 import { forgetScreenState } from './screenState';
 import { useApp, useQuery } from './store';
+import { ActionBar } from '../components/ds/ActionBar';
 import { Button } from '../components/ds/Button';
 
 export function SwitchAccount() {
@@ -47,20 +48,20 @@ export function SwitchAccount() {
   const btn = { className: layout === 'phone' ? 'grow' : undefined };
   return (
     // The dialog itself takes focus, so the warning is its description, read out with its name.
-    <Sheet label="Switch accounts" describedBy={unsynced > 0 ? `${id}q ${id}n` : `${id}q`} onClose={cancel}>
-      <p id={`${id}q`}>
-        This device has data from another account. {email ? `Signing in as ${email}` : 'Signing in'} erases it from this device; it stays in the
-        other account.
-      </p>
+    <Sheet title="Delete this device's data?" describedBy={unsynced > 0 ? `${id}q ${id}n` : `${id}q`} onClose={cancel}>
+      <p id={`${id}q`}>It's from another account{email ? `, and you're signing in as ${email}` : ''}.</p>
       {unsynced > 0 && <p id={`${id}n`}>{unsynced === 1 ? "1 change hasn't" : `${unsynced} changes haven't`} synced and will be lost.</p>}
-      <div className="row">
-        <Button {...btn} variant="primary" type="button" pending={busy} onClick={() => void run(erase)}>
-          Erase and sign in
-        </Button>
+      <ActionBar
+        primary={
+          <Button {...btn} variant="destructive" filled type="button" pending={busy} onClick={() => void run(erase)}>
+            Yes, delete and sign in
+          </Button>
+        }
+      >
         <Button {...btn} type="button" pending={busy} onClick={cancel}>
           Cancel
         </Button>
-      </div>
+      </ActionBar>
     </Sheet>
   );
 }

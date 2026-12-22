@@ -94,7 +94,7 @@ export default function Screen({ params, layout }: ScreenProps) {
       <section className="card stack8">
         <h2>Time by goal, and One offs</h2>
         <p className="small quiet">
-          {hm(figures.time.delivered_min)} delivered of {hm(figures.time.planned_min)} planned
+          {hm(figures.time.delivered_min)} worked of {hm(figures.time.planned_min)} planned
           {isWeek && figures.current ? ', with the week still in progress.' : '.'}
         </p>
         {figures.time.rows.map((r) => (
@@ -105,7 +105,7 @@ export default function Screen({ params, layout }: ScreenProps) {
             name={r.name}
             value={`${hm(r.delivered_min)} of ${hm(r.planned_min)}`}
             pct={r.pct}
-            alt={`${r.name}: ${hm(r.delivered_min)} delivered of ${hm(r.planned_min)} planned`}
+            alt={`${r.name}: ${hm(r.delivered_min)} worked of ${hm(r.planned_min)} planned`}
           />
         ))}
       </section>
@@ -123,7 +123,7 @@ export default function Screen({ params, layout }: ScreenProps) {
               alt={`${r.name}: ${hm(r.spent_min)} of ${hm(r.target_min)} target`}
             />
           ))}
-          <p className="small quiet">Time spent against your target.</p>
+          <p className="small quiet">Time worked against your target.</p>
         </section>
       )}
       <section className="card stack">
@@ -323,7 +323,7 @@ function Trend(props: { layout: Layout; figures: WeekAnalytics; now: LocalDate; 
   const oneOff = (r: TrendRow) => r.id === ONE_OFFS_BUCKET;
   const head = (
     <>
-      <h2>Time spent, week over week</h2>
+      <h2>Time worked, week over week</h2>
       <p className="small quiet">Each bar is one week, on the same scale. {props.note}</p>
     </>
   );

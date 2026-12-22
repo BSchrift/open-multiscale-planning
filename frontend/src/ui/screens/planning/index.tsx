@@ -166,7 +166,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
     const zone = clock.zone();
     const freed = done.freed && `${formatWeekday(localDate(done.freed, zone))} ${formatTime(done.freed, zone)}`;
     const planned = done.minutes && !next && !freed ? `Planned the week in ${formatMinutes(done.minutes)}.` : 'Planned the week.';
-    const message = oneSentence(planned, freed && `Freed ${freed}.`, next && `Scheduled the next planning for ${planningWhen(next)}.`);
+    const message = oneSentence(planned, freed && `Removed its ${freed} block.`, next && `Scheduled the next planning for ${planningWhen(next)}.`);
     toast.show(message, {
       step: { name: 'Finish plan', subject: { type: 'task', id: weekPlanningId(week) }, ...(freed ? { words: 'Planned the week.' } : {}), reverse: done.reverse, wrote: done.wrote },
     });

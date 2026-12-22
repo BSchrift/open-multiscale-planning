@@ -55,7 +55,7 @@ const openFromDay = async (el: HTMLElement) => {
 /** Move…'s Choose a time in a block's popup: the block waits on the day, to drag or move with the keys, until Move here. */
 const moveByHand = async (block: RegExp, title: string) => {
   await openFromDay(await screen.findByRole('slider', { name: block }, FIRST));
-  await userEvent.click(within(await screen.findByRole('dialog', { name: title })).getByRole('button', { name: 'Move…' }));
+  await userEvent.click(within(await screen.findByRole('dialog', { name: title })).getByRole('button', { name: 'Move to…' }));
   await userEvent.click(within(await screen.findByRole('menu', { name: 'Move to' })).getByRole('menuitem', { name: 'Choose a time…' }));
   expect(await screen.findByText(new RegExp(`^Moving ${title}`))).toBeVisible();
   return screen.getByRole('slider', { name: new RegExp(`^Time for ${title}`) });
@@ -553,7 +553,7 @@ describe("the week's blocks on Today's day", () => {
     await openFromDay(await screen.findByRole('slider', { name: /^Piano practice, 7am to 7:30am/ }));
     const popup = await screen.findByRole('dialog', { name: 'Piano practice' });
     expect(within(popup).queryByRole('button', { name: 'Delete task' })).toBeNull();
-    expect(within(within(popup).getByRole('region', { name: 'Time block' })).getByRole('button', { name: 'Move…' })).toBeVisible();
+    expect(within(within(popup).getByRole('region', { name: 'Time block' })).getByRole('button', { name: 'Move to…' })).toBeVisible();
   });
 
   it('marks the current time on today, and not on another day', async () => {
@@ -607,7 +607,7 @@ describe("the week's blocks on Today's day", () => {
     expect(within(section).getByText('Tue Nov 3, 6pm to 7pm')).toBeVisible();
 
     // The next day at the same time, as Today's Move to has it, with Undo.
-    await userEvent.click(within(section).getByRole('button', { name: 'Move…' }));
+    await userEvent.click(within(section).getByRole('button', { name: 'Move to…' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Move to' })).getByRole('menuitem', { name: 'Wed Nov 4, 6pm' }));
     expect(await screen.findByText('Moved Draft the summary to Wed Nov 4, 6pm.')).toBeVisible();
     await waitFor(async () => expect(await block('b1')(t)).toMatchObject({ start: at('18:00', WED), end: at('19:00', WED) }));
@@ -616,7 +616,7 @@ describe("the week's blocks on Today's day", () => {
 
     // Choose a time places it by hand, here on Today, and the strip carries it to another day. The popup is Tuesday's,
     // so its block's section went with the block to Wednesday and came back with Undo.
-    await userEvent.click(within(await within(popup).findByRole('region', { name: 'Time block' })).getByRole('button', { name: 'Move…' }));
+    await userEvent.click(within(await within(popup).findByRole('region', { name: 'Time block' })).getByRole('button', { name: 'Move to…' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Move to' })).getByRole('menuitem', { name: 'Choose a time…' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await screen.findByText('Moving Draft the summary, 1h, from Tue 6pm')).toBeVisible();
@@ -892,7 +892,7 @@ describe('placing planning from Choose another time, on Today', () => {
     await handle('Plan Oct 26 to Nov 7 and the week of Nov 9');
     expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
     await userEvent.click((await strip())[6]!);
-    expect(await screen.findByText('Too late: plan it by Sat Nov 7.')).toBeVisible();
+    expect(await screen.findByText('Plan it by Sat Nov 7.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Place here' })).toBeDisabled();
     await userEvent.click((await strip())[5]!);
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));

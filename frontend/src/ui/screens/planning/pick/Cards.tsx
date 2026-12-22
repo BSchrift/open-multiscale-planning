@@ -207,7 +207,7 @@ export function OneOffsSection(props: ListProps) {
       {!view.oneOffs.groups.some((g) => !g.later) && !props.tags.filter && <p className="small quiet emptyline">Nothing due this week.</p>}
       {n > 0 && (
         <p className="pinbox small">
-          {n} still in your Inbox. Sort them to pick them here.{' '}
+          {n} to sort in Inbox.{' '}
           <Button variant="link" className="small" type="button" onClick={props.onInbox}>
             Go to Inbox
           </Button>

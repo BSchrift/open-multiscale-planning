@@ -146,7 +146,7 @@ export function CardBody(props: CardProps) {
   );
   const details = (
     <Button type="button" className="grow" onClick={props.onDetails}>
-      Details
+      Open
     </Button>
   );
   if (raise === 'now') return block.task_kind === 'planning' ? <PlanningBody {...props} range={range} title={title} details={details} /> : <NowBody {...props} range={range} title={title} details={details} />;
@@ -360,7 +360,7 @@ function PlanningBody(props: Parts) {
       <div className="rcmeta" aria-hidden="true">
         <BlockMarks state="now" look={props.look} />
         {props.range}
-        {now.inbox ? `, ${now.inbox} in your Inbox` : ''}
+        {now.inbox ? `, ${now.inbox} to sort in Inbox` : ''}
       </div>
       {props.title}
       {now.planned && <div className="rcmeta">This week is already planned.</div>}

@@ -802,7 +802,7 @@ describe('Popover', () => {
 
 describe('SearchList', () => {
   const rows = (run: () => void): ChoiceGroup[] => [
-    { key: 'new', choices: [{ key: 'new', said: 'New task: chapter', body: 'New task: chapter' }] },
+    { key: 'new', choices: [{ key: 'new', said: 'Add task: chapter', body: 'Add task: chapter' }] },
     {
       key: 'p',
       label: 'Finish the first draft',

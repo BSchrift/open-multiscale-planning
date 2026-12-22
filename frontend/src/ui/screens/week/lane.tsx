@@ -1,14 +1,14 @@
 // To schedule, on both layouts: work in the week waiting for a time, as cards that drag onto a day or open their
 // suggested times.
 
-import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, today, weekday, weekStart } from '../../../core/dates';
+import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, spokenMinutes, today, weekday, weekStart } from '../../../core/dates';
 import { whySaid } from '../../../core/setTimes';
 import { practiceTime } from '../../../core/slots';
 import type { Slot, SlotContext } from '../../../core/slots';
 import { useApp } from '../../app/store';
 import { dragCard } from '../../components/weekgrid';
 import { KIND_WORD } from '../../components/blocks/describe';
-import { DAY_NAMES, sayMinutes, sayTime } from '../../components/editors/PracticeSchedule';
+import { DAY_NAMES, sayTime } from '../../components/editors/PracticeSchedule';
 import { TaskName } from '../../components/task/TaskName';
 import { useOpenPractice } from '../../components/blocks/BlockName';
 import { dayName } from '../../components/weekgrid';
@@ -38,8 +38,8 @@ const sessionDay = (item: LaneItem) => {
  *  line and dates. */
 export function laneWords(item: LaneItem): string {
   const s = sessionDay(item);
-  if (s && item.why) return `${sayMinutes(item.length)} on ${DAY_NAMES[s.day]}, ${sayTime(item.why.time)} ${item.why.why}`;
-  if (s) return `${sayMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? '' : ` around ${sayTime(s.time)}`}`;
+  if (s && item.why) return `${spokenMinutes(item.length)} on ${DAY_NAMES[s.day]}, ${sayTime(item.why.time)} ${item.why.why}`;
+  if (s) return `${spokenMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? '' : ` around ${sayTime(s.time)}`}`;
   if (item.practice || item.carried) return item.line.replace(' · ', ', ');
   const when = datesText(item.dates);
   const why = item.why ? `, ${sayTime(item.why.time)} ${item.why.why}` : '';

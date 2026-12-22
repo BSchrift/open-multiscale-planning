@@ -539,7 +539,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const done = step.sorted + step.closed;
     const left = queue.length - done;
     const items = `${done} ${done === 1 ? 'item' : 'items'} processed`;
-    if (left > 0) toast.check(items, `${left} still in your Inbox`, false);
+    if (left > 0) toast.check(items, `${left} to sort`, false);
     else toast.check('Inbox clear', items, true, INBOX_CHECK);
     close();
   };
@@ -915,7 +915,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   );
   const exit = (
     <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" onClick={close}>
-      {stretch ? 'Back to planning' : 'Exit'}
+      {stretch ? 'Back to planning' : 'Close'}
     </Button>
   );
   // A goal's backlog takes no date, which its chooser says before a goal is picked.

@@ -115,7 +115,7 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
   const state = fitState(numbers, true);
   const { preview } = props;
   // The ring sweeps to each change; a preview shows pale after the fill until it's made.
-  const note = preview?.text ?? (delta ? (delta > 0 ? `+${formatMinutes(delta)}` : `${formatMinutes(-delta)} freed`) : null);
+  const note = preview?.text ?? (delta ? (delta > 0 ? `+${formatMinutes(delta)}` : `-${formatMinutes(-delta)}`) : null);
   const words = numbersWords(numbers);
   const said = [state === 'nearly' ? 'Nearly full' : '', words.planned, words.rest].filter(Boolean).join(', ');
   const body = (

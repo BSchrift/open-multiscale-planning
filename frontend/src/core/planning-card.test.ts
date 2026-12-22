@@ -65,13 +65,13 @@ describe('planCard', () => {
     const queue = queueItems([row('a'), row('b'), row('c'), row('d')], [], [], SUNDAY_BEFORE);
     const dueThatWeek = (id: string): Task => task(id, { kind: 'one_off', project_id: null, schedule: { type: 'once', from: '2026-11-18' } });
     const card = planCard(input({ inbox: 3, queue, tasks: [dueThatWeek('o1'), dueThatWeek('o2'), task('o3', { kind: 'one_off', project_id: null })] }), SUNDAY_BEFORE);
-    expect(card).toMatchObject({ state: 'card', title: 'Plan Nov 16 to 22', before: true, counts: ['3 in your Inbox', '4 need a new time', '2 one offs due'] });
+    expect(card).toMatchObject({ state: 'card', title: 'Plan Nov 16 to 22', before: true, counts: ['3 to sort in Inbox', '4 need a new time', '2 one offs due'] });
   });
 
   it('once the week is under way, names the days left and leads with them, the Inbox joining when there is one', () => {
     const blocks = ['2026-11-16', '2026-11-17'].flatMap((d, i) => [missedBlock(`m${i}a`, d), missedBlock(`m${i}b`, d), missedBlock(`m${i}c`, d)]);
-    expect(planCard(input({ blocks }), WEDNESDAY)).toMatchObject({ title: 'Plan Nov 18 to 22', before: false, counts: ['5 days left', '6 missed'] });
-    expect(planCard(input({ blocks, inbox: 2 }), WEDNESDAY)?.counts).toEqual(['5 days left', '2 in your Inbox', '6 missed']);
+    expect(planCard(input({ blocks }), WEDNESDAY)).toMatchObject({ title: 'Plan Nov 18 to 22', before: false, counts: ['5 days left', '6 to answer'] });
+    expect(planCard(input({ blocks, inbox: 2 }), WEDNESDAY)?.counts).toEqual(['5 days left', '2 to sort in Inbox', '6 to answer']);
   });
 
   it('on Monday names the whole week, with what waits for it', () => {
@@ -82,7 +82,7 @@ describe('planCard', () => {
   it('after a gap, counts the missed work Start planning marks, a task once, and holds its blocks', () => {
     const gap = ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'].map((d, i) => ({ ...missedBlock(`g${i}`, d), task_id: `t-${i % 3}` }));
     const card = planCard(input({ blocks: gap }), WEDNESDAY);
-    expect(card?.counts).toEqual(['5 days left', '3 missed']);
+    expect(card?.counts).toEqual(['5 days left', '3 to answer']);
     expect(card?.gap.map((b) => b.id)).toEqual(['g0', 'g1', 'g2', 'g3']);
     expect(planCard(input({ blocks: [missedBlock('m', '2026-11-17')] }), WEDNESDAY)?.gap).toEqual([]);
   });
@@ -106,7 +106,7 @@ describe('planCard', () => {
 
   it('waits until there is something to plan, with no title-only card on an empty account', () => {
     expect(planCard(input({ tasks: [] }), SUNDAY_BEFORE)).toBeNull();
-    expect(planCard(input({ tasks: [], inbox: 1 }), SUNDAY_BEFORE)?.counts).toEqual(['1 in your Inbox']);
+    expect(planCard(input({ tasks: [], inbox: 1 }), SUNDAY_BEFORE)?.counts).toEqual(['1 to sort in Inbox']);
     expect(planCard(input({ tasks: [], practices: [{ state: 'active' }] }), SUNDAY_BEFORE)).toMatchObject({ state: 'card', counts: [] });
     expect(planCard(input({ tasks: [task('done', { done_at: '2026-11-01T10:00:00Z' })] }), SUNDAY_BEFORE)).toBeNull();
   });

@@ -1,4 +1,4 @@
-// What changed since the week was planned (core/queue.ts sincePlanned): the missed blocks to check in on and what's new
+// What changed since the week was planned (core/queue.ts sincePlanned): the blocks to answer and what's new
 // in the Inbox. On phone it's the first group of To schedule's sheet, holding the check-in row as it was; on desktop,
 // the last line of Week's summary card. No new row anywhere, and nothing opens by itself.
 
@@ -43,7 +43,7 @@ export function SinceGroup(props: { since: SincePlanned | null; missed: { title:
           missed.review();
         }}
       >
-        Review
+        Answer
       </Button>
     </div>
   );
@@ -87,14 +87,14 @@ export function SinceLine(props: { since: SincePlanned; onCheckIn(): void }) {
   const title = useSinceTitle(since);
   const process = useProcess(since);
   const inbox = since.inbox.length;
-  const counts = [since.missed ? plural(since.missed, 'missed block') : '', inbox ? newWords(inbox) : ''].filter(Boolean);
+  const counts = [since.missed ? `${plural(since.missed, 'block')} to answer` : '', inbox ? newWords(inbox) : ''].filter(Boolean);
   if (!counts.length) return null;
   return (
     <div className="row">
       <span className="small">{`${title}: ${counts.join(', ')}`}</span>
       {since.missed > 0 && (
-        <Button size="compact" type="button" aria-label={`Check in on ${plural(since.missed, 'missed block')}`} onClick={props.onCheckIn}>
-          Check in
+        <Button size="compact" type="button" aria-label={`Answer ${plural(since.missed, 'block')}`} onClick={props.onCheckIn}>
+          Answer
         </Button>
       )}
       {inbox > 0 && (

@@ -62,7 +62,7 @@ describe('Capture on a calendar’s draft, with the tasks you have', () => {
     expect(groups()).toEqual(['To schedule · 1h 15m free here', 'Practices']);
     // A practice's row doesn't repeat its heading, which a screen reader hears in its name.
     expect(names()).toEqual([
-      'New Inbox task',
+      'Add task to Inbox',
       'Renew the passport, One off · 30m, Fits',
       'Write the report, Project · 1h, Fits',
       'Plan the offsite, Project · 2h, Longer by 45m',
@@ -91,18 +91,18 @@ describe('Capture on a calendar’s draft, with the tasks you have', () => {
     await open();
     await userEvent.type(field(), 'stretch');
     expect(groups()).toEqual(['Inbox · 1h 15m free here', 'Practices']);
-    expect(names()).toEqual(['New Inbox task: stretch', 'Stretching, Inbox, No estimate, so 30m, Fits', "Stretching, Practice, Thursday's session · 20m · usually 7am, Fits"]);
+    expect(names()).toEqual(['Add task to Inbox: stretch', 'Stretching, Inbox, No estimate, so 30m, Fits', "Stretching, Practice, Thursday's session · 20m · usually 7am, Fits"]);
   });
 
   it('typing finds other open tasks too, under where they live, by name or project, and leaves out finished ones', async () => {
     await open();
     await userEvent.type(field(), 'renew');
     expect(groups()).toEqual(['To schedule · 1h 15m free here', 'Inbox']);
-    expect(names()).toEqual(['New Inbox task: renew', 'Renew the passport, One off · 30m, Fits', 'Renew the car tax, Inbox, No estimate, so 30m, Fits']);
+    expect(names()).toEqual(['Add task to Inbox: renew', 'Renew the passport, One off · 30m, Fits', 'Renew the car tax, Inbox, No estimate, so 30m, Fits']);
     await userEvent.clear(field());
     await userEvent.type(field(), 'report');
     expect(groups()).toEqual(['To schedule · 1h 15m free here', 'Report']);
-    expect(names()).toEqual(['New Inbox task: report', 'Write the report, Project · 1h, Fits', 'Team sync prep, Report, Project · 1h, all placed, Moves from 7pm']);
+    expect(names()).toEqual(['Add task to Inbox: report', 'Write the report, Project · 1h, Fits', 'Team sync prep, Report, Project · 1h, all placed, Moves from 7pm']);
     // Not by the Inbox's name: "box" would otherwise list every Inbox item.
     await userEvent.clear(field());
     await userEvent.type(field(), 'box');

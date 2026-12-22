@@ -210,7 +210,7 @@ public struct NowNextView: View {
                 switch side {
                 case .button: if let button = state.button { ActionButton(button: button, name: buttonName(button)) }
                 case .tomorrow: LinkButton(title: "Open Today", url: WidgetLink.today, filled: false)
-                case .wide: LinkButton(title: "Plan your week", url: WidgetLink.plan, filled: true)
+                case .wide: LinkButton(title: "Start planning", url: WidgetLink.plan, filled: true)
                 case .signIn: LinkButton(title: "Sign in", url: WidgetLink.today, filled: true)
                 }
             }
@@ -253,7 +253,7 @@ public struct NowNextView: View {
             case .wide:
                 if withNext { Text("Plan the week, and today fills in.").font(Type.caption).foregroundStyle(palette.ink2).fixedSize(horizontal: false, vertical: true) }
                 Spacer(minLength: 0)
-                LinkButton(title: "Plan your week", url: WidgetLink.plan, filled: true)
+                LinkButton(title: "Start planning", url: WidgetLink.plan, filled: true)
             case .signIn:
                 Spacer(minLength: 0)
                 LinkButton(title: "Sign in", url: WidgetLink.today, filled: true)

@@ -38,7 +38,7 @@ async function open(page: Page, phone: boolean) {
 
 /** Leaves Process: Exit on phone; on desktop Esc leaves Add to, where focus starts, then closes the card. */
 async function exit(page: Page, phone: boolean) {
-  if (phone) await card(page).getByRole('button', { name: 'Exit' }).click();
+  if (phone) await card(page).getByRole('button', { name: 'Close' }).click();
   else {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
@@ -203,7 +203,7 @@ test('in a short window with many projects, the whole place list fits on screen 
   const picker = page.getByRole('combobox', { name: 'Where it goes' });
   await picker.click();
   const list = page.getByRole('listbox', { name: 'Places' });
-  const last = list.getByRole('option', { name: 'New goal' });
+  const last = list.getByRole('option', { name: 'Add goal' });
   if (!phone) {
     // Open, every part of the list is inside the window, though not every row shows at once.
     const box = (await list.boundingBox())!;
@@ -219,7 +219,7 @@ test('in a short window with many projects, the whole place list fits on screen 
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.screenshot({ path: info.outputPath('process-place-list-short-window-dark.png') });
   await last.click();
-  await expect(phone ? page.getByRole('dialog', { name: 'New goal' }) : card(page).getByRole('form', { name: 'New goal' })).toBeVisible();
+  await expect(phone ? page.getByRole('dialog', { name: 'Add goal' }) : card(page).getByRole('form', { name: 'Add goal' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -340,7 +340,7 @@ test('desktop: W, E and G do what their buttons do, D asks and Enter or a second
   await expect(title(page, 'Call the bank').getByRole('button')).toBeFocused();
 
   await page.keyboard.press('Alt+KeyG');
-  const goal = card(page).getByRole('form', { name: 'New goal' });
+  const goal = card(page).getByRole('form', { name: 'Add goal' });
   await expect(goal.getByRole('textbox', { name: 'Name' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(goal).toHaveCount(0);
@@ -478,9 +478,9 @@ test('a new project from Process needs a goal: Add project says so with focus on
   if (phone) await card(page).getByRole('button', { name: /^Where it goes/ }).click();
   const picker = page.getByRole('combobox', { name: 'Where it goes' });
   await picker.fill('Fix up the shed');
-  if (phone) await page.getByRole('option', { name: 'New project “Fix up the shed”' }).click();
+  if (phone) await page.getByRole('option', { name: 'Add project “Fix up the shed”' }).click();
   else await picker.press('Enter');
-  const form = phone ? page.getByRole('dialog', { name: 'New project' }) : card(page).getByRole('form', { name: 'New project' });
+  const form = phone ? page.getByRole('dialog', { name: 'Add project' }) : card(page).getByRole('form', { name: 'Add project' });
   const goal = form.getByRole('combobox', { name: 'Goal' });
   await expect(goal).toHaveValue('');
   await expect(form.getByText('Every project sits under a goal.')).toBeVisible();
@@ -519,15 +519,15 @@ test('the project Add to holds shows its milestone on one line, Change opens the
   if (phone) await expectTapTarget(change);
   await page.screenshot({ path: info.outputPath('process-milestones.png') });
 
-  // Change opens the list (a popover on desktop, a sheet on phone), the chosen one lit; New milestone… there opens a
+  // Change opens the list (a popover on desktop, a sheet on phone), the chosen one lit; Add milestone… there opens a
   // name field in place of the line, as Option M does on desktop. It's chosen once named, and made as the item is added.
   await change.click();
   const list = page.getByRole('listbox', { name: 'Milestones' });
   await expect(list.getByRole('option', { selected: true })).toHaveAccessibleName('First coat, due Nov 20');
   if (phone) for (const name of ['First coat, due Nov 20', 'Second coat, due Dec 10', 'No milestone']) await expectTapTarget(list.getByRole('option', { name }));
   await page.screenshot({ path: info.outputPath('process-milestone-list.png') });
-  await list.getByRole('option', { name: 'New milestone…' }).click();
-  const name = card(page).getByRole('textbox', { name: 'New milestone name' });
+  await list.getByRole('option', { name: 'Add milestone…' }).click();
+  const name = card(page).getByRole('textbox', { name: 'Milestone name' });
   await expect(name).toBeFocused();
   await name.fill('Sand it down');
   await name.press('Enter');
@@ -717,7 +717,7 @@ test('phone: the decision is pinned in a thumb bar, whole on a tall phone and on
   await expect(thumb).toBeHidden();
   await card(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(thumb).toBeVisible();
-  await card(page).getByRole('button', { name: 'Exit' }).click();
+  await card(page).getByRole('button', { name: 'Close' }).click();
 
   // The iPhone SE and the larger of the usual text sizes pin only the filled button and the bottom row; the field follows
   // the card. At the accessibility sizes the bar follows it too. Landscape is the unit tests': this wide, the browser
@@ -732,7 +732,7 @@ test('phone: the decision is pinned in a thumb bar, whole on a tall phone and on
     if (body !== 17) await followsCard();
     else await pinnedInView();
     await page.screenshot({ path: info.outputPath(`process-phone-compact-${size.width}x${size.height}-${body}.png`) });
-    await card(page).getByRole('button', { name: 'Exit' }).click();
+    await card(page).getByRole('button', { name: 'Close' }).click();
   }
   expect(errors).toEqual([]);
 });

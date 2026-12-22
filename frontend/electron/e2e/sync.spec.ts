@@ -280,7 +280,7 @@ test('dragging and resizing a block moved by hand on the Week grid moves it on t
   await go(a.page, 'Week', 'This week');
   // Move…'s Choose a time in its popup: it waits on the grid, on its own, until Move here.
   await a.page.getByRole('button', { name: new RegExp(`^${title}, `) }).click();
-  await a.page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await a.page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Move to…', exact: true }).click();
   await a.page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   const block = a.page.getByRole('group', { name: new RegExp(`^${title}, `) });
   await block.scrollIntoViewIfNeeded();

@@ -72,7 +72,7 @@ test('the time-spent ring pauses and resumes the block under way, each with a to
   const now = await showNow(page, phone);
   const times = (range: string) => now.getByText(phone ? range : `Now, ${range}`);
 
-  const ring = now.getByRole('button', { name: 'Pause, 22 minutes spent, 37% of the block' });
+  const ring = now.getByRole('button', { name: 'Pause, 22 minutes worked, 37% of the block' });
   await expect(ring).toBeVisible();
   // The middle shows the percent; the name says the time spent as well.
   await expect(ring).toHaveText('37%');
@@ -91,7 +91,7 @@ test('the time-spent ring pauses and resumes the block under way, each with a to
   }
 
   await ring.click();
-  const resume = now.getByRole('button', { name: 'Resume, 22 minutes spent, 37% of the block' });
+  const resume = now.getByRole('button', { name: 'Resume, 22 minutes worked, 37% of the block' });
   // Focus stays on the ring. WebKit doesn't focus a button on a tap, so there's none to keep on phone.
   await (phone ? expect(resume).toBeVisible() : expect(resume).toBeFocused());
   await expect(now.getByText(phone ? 'Paused, 38 min left' : 'Ends at 2:38pm unless you resume.')).toBeVisible();
@@ -110,7 +110,7 @@ test('the time-spent ring pauses and resumes the block under way, each with a to
   // takes it back, and Pause's toast takes the place of Resume's.
   await now.getByRole('button', { name: /^Resume, / }).click();
   await expect(times('1:38pm to 2:44pm')).toBeVisible();
-  await expect(now.getByRole('button', { name: /^Pause, 22 minutes spent/ })).toBeVisible();
+  await expect(now.getByRole('button', { name: /^Pause, 22 minutes worked/ })).toBeVisible();
   await expect(toast).toHaveCount(1);
   await expect(toast).toHaveText(/^Resumed\. It now ends at 2:44pm\.\s*Undo$/);
   await shot('ring-resumed');
@@ -180,7 +180,7 @@ test('a pause running to the end asks the end question, whose Resume runs into t
   await page.clock.setFixedTime(NOW);
   // On phone the block asks on itself, raised on the day.
   const prompt = phone ? await askOnBlock(page, /^Write the report, 1pm to 1:50pm/) : page.getByRole('dialog', { name: 'Block ended' });
-  if (!phone) await expect(prompt.getByText('22m spent. Paused at 1:22pm.')).toBeVisible();
+  if (!phone) await expect(prompt.getByText('22m worked. Paused at 1:22pm.')).toBeVisible();
   await expect(prompt.getByRole('button', { name: /Still going/ })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`end-paused-${info.project.name}.png`) });
   await prompt.getByRole('button', { name: 'Resume, 28m left' }).click();
@@ -188,7 +188,7 @@ test('a pause running to the end asks the end question, whose Resume runs into t
   await expect(page.locator('.toast')).toContainText('Resumed. It now ends at 2:28pm.');
   const now = await showNow(page, phone);
   await expect(now.getByText(phone ? '1pm to 2:28pm' : 'Now, 1pm to 2:28pm')).toBeVisible();
-  await expect(now.getByRole('button', { name: 'Pause, 22 minutes spent, 44% of the block' })).toBeVisible();
+  await expect(now.getByRole('button', { name: 'Pause, 22 minutes worked, 44% of the block' })).toBeVisible();
 
   await expect(page.getByText('Paint the fence conflicts with Write the report.')).toBeVisible();
   await page.getByRole('button', { name: 'Shift rest of today' }).click();

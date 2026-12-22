@@ -206,7 +206,7 @@ describe('work that needs a new time waits in To schedule', () => {
     const panel = await opened();
     expect(within(panel).getByText('Still want this?')).toBeVisible();
     // Asked once: the line above it says why.
-    expect(within(panel).getByText('Project, 1h, Ignored at last planning')).toBeVisible();
+    expect(within(panel).getByText('Project, 1h, Not picked at last planning')).toBeVisible();
     expect(within(panel).queryByRole('group', { name: 'Suggested times for Rake the leaves' })).toBeNull();
     await userEvent.click(within(panel).getByRole('button', { name: 'Keep' }));
     expect(await within(panel).findByRole('group', { name: 'Suggested times for Rake the leaves' })).toBeVisible();
@@ -275,7 +275,7 @@ describe('when the week is not planned', () => {
   it('shows the card to plan over the day, which opens the planning flow', async () => {
     const t = await unplanned(work);
     const card = await screen.findByRole('region', { name: 'Plan Nov 2 to 8' });
-    expect(within(card).getByText('1 in your Inbox')).toBeVisible();
+    expect(within(card).getByText('1 to sort in Inbox')).toBeVisible();
     expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
     await userEvent.click(within(card).getByRole('button', { name: 'Start planning' }));
     expect(t.nav().flow?.area).toBe('planning');
@@ -348,10 +348,10 @@ describe('when the week is not planned', () => {
       { layout },
     );
     const card = await screen.findByRole('region', { name: 'Plan Nov 2 to 8' });
-    expect(within(card).getByText('2 missed')).toBeVisible();
+    expect(within(card).getByText('2 to answer')).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Welcome back' })).toBeNull();
     await userEvent.click(within(card).getByRole('button', { name: 'Start planning' }));
-    expect(await screen.findByText('Marked 2 blocks missed.')).toBeVisible();
+    expect(await screen.findByText('Marked 2 tasks not done.')).toBeVisible();
     expect(t.nav().flow).toMatchObject({ area: 'planning' });
     for (const id of ['gone1', 'gone2', 'gone3']) expect(await getRecord(t.db, 'block_outcome', outcomeId(id))).toMatchObject({ result: 'not', answered_at: NOW });
     expect((await getRecord(t.db, 'time_block', 'gone1'))?.cancelled).toBeFalsy();

@@ -18,16 +18,16 @@ final class InboxUITests: ShellTestCase {
         app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
         app.type("Fix up the shed", into: field("Where it goes", in: app))
         let name = app.page.textFields["Name"]
-        app.tapLabeled("New project “Fix up the shed”", until: name)
+        app.tapLabeled("Add project “Fix up the shed”", until: name)
         reads(name, "Fix up the shed")
-        let goalName = app.page.textFields["New goal name"]
-        app.tapLabeled("New goal", until: goalName)
+        let goalName = app.page.textFields["Goal name"]
+        app.tapLabeled("Add goal", until: goalName)
         app.type("Fix up the house", into: goalName)
         tapAboveAnyKeyboard(app.webButton("Add project"), in: app)
         exists(app.webText("Created Fix up the shed, under Fix up the house."))
-        let milestone = app.page.textFields["New milestone name"]
-        app.tapLabeled("Change milestone, no milestone", until: app.labeled("New milestone…"))
-        app.tapLabeled("New milestone…", until: milestone)
+        let milestone = app.page.textFields["Milestone name"]
+        app.tapLabeled("Change milestone, no milestone", until: app.labeled("Add milestone…"))
+        app.tapLabeled("Add milestone…", until: milestone)
         app.type("Roof watertight\n", into: milestone)
         exists(app.labeled("Change milestone, Roof watertight"))
         app.tapWhenInReach(app.labeled("Add to Fix up the shed"))
@@ -35,7 +35,7 @@ final class InboxUITests: ShellTestCase {
 
         // Fix the gate: a practice, which starts under the goal last made or picked. The toast's Undo takes it back along
         // with the item's leaving the Inbox.
-        fromPlaceList("New practice", in: app)
+        fromPlaceList("Add practice", in: app)
         reads(name, "Fix the gate")
         reads(last("Goal", in: app), "Fix up the house")
         tapAboveAnyKeyboard(app.webButton("Make it a practice"), in: app)
@@ -44,7 +44,7 @@ final class InboxUITests: ShellTestCase {
 
         // Then a goal of its own, kept on the card to file next rather than taking the item in, and the item skipped
         // instead.
-        fromPlaceList("New goal", in: app)
+        fromPlaceList("Add goal", in: app)
         app.tapLabeled("Clear name")
         app.type("Keep the house", into: name)
         app.putTheKeyboardAway()
@@ -56,7 +56,7 @@ final class InboxUITests: ShellTestCase {
         exists(app.webText("Skipped Fix the gate. It stays in your Inbox."))
 
         // Water the plants: a practice under the same goal.
-        fromPlaceList("New practice", in: app)
+        fromPlaceList("Add practice", in: app)
         reads(name, "Water the plants")
         tapAboveAnyKeyboard(app.webButton("Make it a practice"), in: app)
         exists(app.webText("Water the plants is now a practice."))
@@ -160,7 +160,7 @@ final class InboxUITests: ShellTestCase {
         app.tapWeb(anyStartingWith: "One offs", until: app.labeled("Add to One offs and this week"))
         app.tapLabeled("Add to One offs and this week")
         exists(app.webText("Added Fix the gate to One offs and to this week."))
-        app.tapLabeled("Exit", until: app.webButton("Inbox, 3 to sort"))
+        app.tapLabeled("Close", until: app.webButton("Inbox, 3 to sort"))
 
         // It left the Inbox for One offs, and waits this week for a time to be chosen: the count at the foot of Today's
         // strip, which nothing else in the seed adds to, and which names the week first.

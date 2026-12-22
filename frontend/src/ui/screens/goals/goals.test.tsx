@@ -127,31 +127,31 @@ describe('Goals', () => {
       const pen = screen.getByRole('button', { name: 'Rename Learn to bake bread' });
 
       await userEvent.click(pen);
-      const name = screen.getByRole('textbox', { name: 'Goal name' });
+      const name = screen.getByRole('textbox', { name: /^Goal name, / });
       expect(name).toHaveValue('Learn to bake bread');
       expect(name).toHaveFocus();
       expect(screen.getByRole('button', { name: 'Delete goal' })).toBeVisible();
       await userEvent.type(name, ' twice');
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-      expect(screen.queryByRole('textbox', { name: 'Goal name' })).toBeNull();
+      expect(screen.queryByRole('textbox', { name: /^Goal name, / })).toBeNull();
       expect(await title()).toBe('Learn to bake bread');
       await waitFor(() => expect(screen.getByRole('button', { name: 'Rename Learn to bake bread' })).toHaveFocus());
 
       await userEvent.keyboard('{Enter}');
-      await userEvent.type(screen.getByRole('textbox', { name: 'Goal name' }), ' twice{Escape}');
-      expect(screen.queryByRole('textbox', { name: 'Goal name' })).toBeNull();
+      await userEvent.type(screen.getByRole('textbox', { name: /^Goal name, / }), ' twice{Escape}');
+      expect(screen.queryByRole('textbox', { name: /^Goal name, / })).toBeNull();
       expect(await title()).toBe('Learn to bake bread');
       await waitFor(() => expect(screen.getByRole('button', { name: 'Rename Learn to bake bread' })).toHaveFocus());
 
       await userEvent.click(screen.getByRole('button', { name: 'Rename Learn to bake bread' }));
-      await userEvent.clear(screen.getByRole('textbox', { name: 'Goal name' }));
+      await userEvent.clear(screen.getByRole('textbox', { name: /^Goal name, / }));
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(screen.getByRole('alert')).toHaveTextContent('Give it a name.');
       // Tied to the field, so it's read with it, coming back to it too.
-      expect(screen.getByRole('textbox', { name: 'Goal name' })).toHaveAttribute('aria-invalid', 'true');
-      expect(screen.getByRole('textbox', { name: 'Goal name' })).toHaveAccessibleDescription('Give it a name.');
+      expect(screen.getByRole('textbox', { name: /^Goal name, / })).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByRole('textbox', { name: /^Goal name, / })).toHaveAccessibleDescription('Give it a name.');
       expect(await title()).toBe('Learn to bake bread');
-      await userEvent.type(screen.getByRole('textbox', { name: 'Goal name' }), 'Bake good bread{Enter}');
+      await userEvent.type(screen.getByRole('textbox', { name: /^Goal name, / }), 'Bake good bread{Enter}');
       await waitFor(async () => expect(await title()).toBe('Bake good bread'));
       expect(await screen.findByRole('button', { name: /^Bake good bread/ })).toBeVisible();
       await waitFor(() => expect(screen.getByRole('button', { name: 'Rename Bake good bread' })).toHaveFocus());
@@ -431,19 +431,19 @@ describe('Goals', () => {
     it('adds a goal, then a project that needs a name and an end date', async () => {
       const t = await renderScreen('goals', { layout, seed: bread });
       await screen.findByRole('heading', { level: 1, name: 'Goals' });
-      if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: 'New goal' }));
-      await userEvent.type(screen.getByRole('textbox', { name: 'New goal' }), '   {Enter}');
+      if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: 'Add goal' }));
+      await userEvent.type(screen.getByRole('textbox', { name: 'Goal name' }), '   {Enter}');
       expect((await t.db.all('SELECT id FROM objective')).length).toBe(2);
-      await userEvent.clear(screen.getByRole('textbox', { name: 'New goal' }));
-      await userEvent.type(screen.getByRole('textbox', { name: 'New goal' }), 'Read more{Enter}');
+      await userEvent.clear(screen.getByRole('textbox', { name: 'Goal name' }));
+      await userEvent.type(screen.getByRole('textbox', { name: 'Goal name' }), 'Read more{Enter}');
       expect(await screen.findByText('Added Read more.')).toBeVisible();
       expect(screen.getByRole('button', { name: /^Read more/ })).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
       await waitFor(() => expect(screen.queryByRole('button', { name: /^Read more/ })).toBeNull());
       expect((await t.db.all('SELECT id FROM objective WHERE deleted_at IS NULL')).length).toBe(2);
 
-      if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: 'New goal' }));
-      await userEvent.type(screen.getByRole('textbox', { name: 'New goal' }), 'Write a book{Enter}');
+      if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: 'Add goal' }));
+      await userEvent.type(screen.getByRole('textbox', { name: 'Goal name' }), 'Write a book{Enter}');
       await userEvent.click(await screen.findByRole('button', { name: /Write a book/ }));
 
       await userEvent.click(screen.getByRole('button', { name: 'Add project' }));
@@ -1277,8 +1277,8 @@ describe("Goals' changes in the undo history", () => {
 
     await userEvent.click(screen.getByRole('button', { name: /^Learn to bake bread/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Rename Learn to bake bread' }));
-    await userEvent.clear(screen.getByRole('textbox', { name: 'Goal name' }));
-    await userEvent.type(screen.getByRole('textbox', { name: 'Goal name' }), 'Bake good bread{Enter}');
+    await userEvent.clear(screen.getByRole('textbox', { name: /^Goal name, / }));
+    await userEvent.type(screen.getByRole('textbox', { name: /^Goal name, / }), 'Bake good bread{Enter}');
     await waitFor(async () => expect((await record(t, 'objective', 'g1'))?.title).toBe('Bake good bread'));
     expect(t.history.next().undo).toBe('Rename');
     expect((await t.history.undo()).kind).toBe('done');
@@ -1293,7 +1293,7 @@ describe("Goals' changes in the undo history", () => {
     expect((await record(t, 'objective', 'g1'))?.deleted_at).toBeNull();
     expect((await record(t, 'project', 'p1'))?.deleted_at).toBeNull();
 
-    await userEvent.type(screen.getByRole('textbox', { name: 'New goal' }), 'Read more{Enter}');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Goal name' }), 'Read more{Enter}');
     expect(await screen.findByText('Added Read more.')).toBeVisible();
     expect(t.history.next().undo).toBe('Add');
     expect((await t.history.undo()).kind).toBe('done');

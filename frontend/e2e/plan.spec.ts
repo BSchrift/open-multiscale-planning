@@ -78,21 +78,21 @@ test("This week's missed blocks open Today's To schedule, where they wait to be 
     block('b2', '2026-11-02T16:00:00.000Z', '2026-11-02T17:00:00.000Z'),
   ]);
   // On desktop the missed blocks sheet opens by itself on Today; Later puts it away.
-  if (!phone) await page.getByRole('dialog', { name: '2 missed blocks' }).getByRole('button', { name: 'Later' }).click();
+  if (!phone) await page.getByRole('dialog', { name: '2 blocks to answer' }).getByRole('button', { name: 'Later' }).click();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   if (phone) {
-    await page.getByRole('button', { name: /^This week, .* 2 missed blocks\. Today, with To schedule$/ }).click();
-    await expect(page.getByRole('dialog', { name: 'To schedule' }).getByText('Check in on 2 missed blocks')).toBeVisible();
+    await page.getByRole('button', { name: /^This week, .* 2 blocks to answer\. Today, with To schedule$/ }).click();
+    await expect(page.getByRole('dialog', { name: 'To schedule' }).getByText('2 blocks to answer')).toBeVisible();
     return;
   }
-  await page.getByRole('region', { name: 'This week' }).getByRole('button', { name: '2 missed blocks' }).click();
+  await page.getByRole('region', { name: 'This week' }).getByRole('button', { name: '2 blocks to answer' }).click();
   // Today lands on its To schedule card, where the missed blocks wait, rather than asking again by themselves.
   const card = page.getByRole('region', { name: 'To schedule' });
   await expect(card).toBeFocused();
-  await expect(card.getByText('Check in on 2 missed blocks')).toBeVisible();
+  await expect(card.getByText('2 blocks to answer')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await card.getByRole('button', { name: 'Review' }).click();
-  await expect(page.getByRole('dialog', { name: '2 missed blocks' })).toBeVisible();
+  await card.getByRole('button', { name: 'Answer' }).click();
+  await expect(page.getByRole('dialog', { name: '2 blocks to answer' })).toBeVisible();
 });
 
 test('plans the next stretch: a milestone in by name and by dragging, then Finish', async ({ page }, info) => {
@@ -292,7 +292,7 @@ test('Goals asks for some when there are none, and the Inbox lists a big one who
   await openPlan(page, [planned, ...inbox]);
   await planEarly(page);
   await expect(page.getByRole('heading', { name: 'Step 1 of 5, Goals. What are your goals?' })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'New goal' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Goal name' })).toBeVisible();
   const steps = page.getByRole('tablist', { name: 'Planning steps' });
   await expect(steps.getByRole('tab', { name: /Inbox, 214 items$/ })).toBeVisible();
   await main(page, phone, 'Continue without goals').click();
@@ -311,7 +311,7 @@ test('Goals asks for some when there are none, and the Inbox lists a big one who
   await expect(page.locator('.toast')).toContainText(/Added Inbox item \d+ to One offs\./);
   // Esc leaves Add to, then closes Process.
   await (phone ? cards.getByRole('button', { name: 'Back to planning' }).click() : page.keyboard.press('Escape').then(() => page.keyboard.press('Escape')));
-  await expect(page.getByText('1 sorted. 213 still in your Inbox.')).toBeFocused();
+  await expect(page.getByText('1 sorted. 213 to sort in Inbox.')).toBeFocused();
   await expect(steps.getByRole('tab', { name: /Inbox, 213 items$/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -344,7 +344,7 @@ test('Add makes a goal from any step, Esc gives focus back to it, and Undo takes
   await expect(add).toBeFocused();
   await add.click();
   await menu.getByRole('button', { name: 'Goal' }).click();
-  await page.getByRole('textbox', { name: 'New goal' }).fill('Keep fit');
+  await page.getByRole('textbox', { name: 'Goal name' }).fill('Keep fit');
   await page.getByRole('form', { name: 'Add goal' }).getByRole('button', { name: 'Add goal' }).click();
   await expect(add).toBeFocused();
   await page.getByRole('button', { name: 'Undo: Added goal Keep fit.' }).click();

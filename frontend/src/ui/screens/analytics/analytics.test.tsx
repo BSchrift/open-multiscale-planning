@@ -58,9 +58,9 @@ describe('analytics on desktop, week view', () => {
     expect(screen.getByRole('button', { name: 'Week' })).toHaveAttribute('aria-pressed', 'true');
     expect(await screen.findByText('Nov 2 to Nov 8')).toBeVisible();
     expect(screen.getByText('This week, so far')).toBeVisible();
-    expect(screen.getByText('2h delivered of 4h planned, with the week still in progress.')).toBeVisible();
-    expect(tipped('Learn to bake bread: 1h delivered of 3h planned')).toHaveTextContent('1h of 3h');
-    expect(tipped('One offs: 1h delivered of 1h planned')).toHaveClass('mnt');
+    expect(screen.getByText('2h worked of 4h planned, with the week still in progress.')).toBeVisible();
+    expect(tipped('Learn to bake bread: 1h worked of 3h planned')).toHaveTextContent('1h of 3h');
+    expect(tipped('One offs: 1h worked of 1h planned')).toHaveClass('mnt');
     expect(screen.getByRole('img', { name: 'Project tasks: 1 done, 0 partly, 1 not done' })).toBeVisible();
     expect(screen.getByRole('img', { name: 'One offs: 1 done, 0 partly, 0 not done' })).toBeVisible();
     expect(screen.getByText('50%')).toBeVisible();
@@ -77,7 +77,7 @@ describe('analytics on desktop, week view', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText('Oct 26 to Nov 1')).toBeVisible();
     expect(screen.getByText('Past week')).toBeVisible();
-    expect(screen.getByText('0m delivered of 0m planned.')).toBeVisible();
+    expect(screen.getByText('0m worked of 0m planned.')).toBeVisible();
     for (let i = 0; i < 6; i++) await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText('Sep 14 to Sep 20')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled();
@@ -224,7 +224,7 @@ describe('analytics on phone', () => {
     expect(within(row).getByText('2 done')).toBeVisible();
     expect(within(row).getByText('0 partly')).toBeVisible();
     expect(within(row).getByText('0 not done')).toBeVisible();
-    expect(screen.getByRole('img', { name: 'One offs: 2h delivered of 2h planned' })).toHaveClass('amaint');
+    expect(screen.getByRole('img', { name: 'One offs: 2h worked of 2h planned' })).toHaveClass('amaint');
     expect(container.querySelector('.hbar, .trow, table')).toBeNull();
     expect(screen.getByRole('button', { name: 'Previous week' }).querySelector('svg.ico')).not.toBeNull();
     expect(screen.getByText('Each bar is one week, on the same scale. The selected week is darker, with its date in bold.')).toBeVisible();

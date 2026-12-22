@@ -170,7 +170,7 @@ test('at the accessibility text sizes the day is a list by itself, each time abo
     if (!(await passport.getAttribute('aria-label'))?.endsWith('Selected.')) await passport.click();
     await expect(passport).toHaveAccessibleName(/Selected\.$/);
     const card = list(page).locator('.cev.raised');
-    for (const name of ['Move', 'Details']) {
+    for (const name of ['Move', 'Open']) {
       await expectTapTarget(card.getByRole('button', { name }));
       expect(await wordsFit(card.getByRole('button', { name })), `${name} at ${body}pt`).toBe(true);
     }

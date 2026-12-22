@@ -53,7 +53,7 @@ const dayShown = (page: Page) => page.getByRole('heading', { level: 1 });
  */
 async function moveByHand(page: Page, block: Locator, title: string) {
   await block.click();
-  await page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   const moving = page.getByRole('group', { name: new RegExp(`^${title}, .* Being placed\\.`) });
   await expect(moving).toBeFocused();
@@ -172,7 +172,7 @@ test('a block moved by hand shows its grip and its bottom edge, with nothing to 
   await expect(page.getByText('Hold and drag', { exact: true })).toHaveCount(0);
   if (phone) {
     await openBlock(page, page.getByLabel(/^Paint the fence, 5pm to 6pm/), true);
-    await page.getByRole('dialog', { name: 'Paint the fence' }).getByRole('button', { name: 'Move…', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Paint the fence' }).getByRole('button', { name: 'Move to…', exact: true }).click();
     await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
     const fence = page.getByRole('slider', { name: /^Time for Paint the fence/ });
     await fence.evaluate((e) => e.scrollIntoView({ block: 'center' }));
@@ -215,7 +215,7 @@ test('phone: at the largest text, a grip grows with its title and leaves room fo
     });
 
   await openBlock(page, page.getByLabel(/^Paint the fence, 5pm to 6pm/), true);
-  await page.getByRole('dialog', { name: 'Paint the fence' }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Paint the fence' }).getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   const fence = page.getByRole('slider', { name: /^Time for Paint the fence/ });
   await fence.evaluate((e) => e.scrollIntoView({ block: 'center' }));
@@ -230,7 +230,7 @@ test('phone: at the largest text, a grip grows with its title and leaves room fo
   // title keeps the room.
   await (await openStrip(page)).getByRole('button').nth(1).tap();
   await openBlock(page, page.getByLabel(/^Draft the summary, 6pm to 7pm/), true);
-  await page.getByRole('dialog', { name: 'Draft the summary' }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Draft the summary' }).getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   const handle = page.getByRole('slider', { name: /^Time for Draft the summary/ });
   await expect(handle).toHaveClass(/\bbeside\b/);
@@ -296,7 +296,7 @@ test("a task's block opens the task's popup, with the block's own section at its
   // focus goes back to.
   const block = page.getByRole(phone ? 'slider' : 'button', { name: /^Draft the summary, (Tue Nov 3, )?6pm to 7pm/ });
   await expect(block).toHaveAttribute('aria-haspopup', 'dialog');
-  const details = nowCard(page, true).getByRole('button', { name: 'Details' });
+  const details = nowCard(page, true).getByRole('button', { name: 'Open' });
   if (phone) await block.tap();
   const open = () => (phone ? details.tap() : block.click());
   await open();
@@ -314,7 +314,7 @@ test("a task's block opens the task's popup, with the block's own section at its
   else expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(2);
   // Today's popup on phone changes the block's time from Move…; its length is the day's to change, from the block's
   // edge, and while editing the week, from the popup's Length (week-blocks.spec.ts).
-  if (phone) for (const name of ['Move…', 'Remove from calendar']) await expectTapTarget(section.getByRole('button', { name, exact: true }));
+  if (phone) for (const name of ['Move to…', 'Remove from calendar']) await expectTapTarget(section.getByRole('button', { name, exact: true }));
   await page.screenshot({ path: info.outputPath(`week-popup-${info.project.name}.png`) });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.screenshot({ path: info.outputPath(`week-popup-${info.project.name}-dark.png`) });
@@ -381,8 +381,8 @@ test("phone: Today's strip of days, a block's sheet, and Move to another day", a
   await openBlock(page, row, true);
   const sheet = page.getByRole('dialog', { name: 'Draft the summary' });
   await expect(sheet.getByText('Tue Nov 3, 6pm to 7pm')).toBeVisible();
-  await expectTapTarget(sheet.getByRole('button', { name: 'Move…', exact: true }));
-  await sheet.getByRole('button', { name: 'Move…', exact: true }).click();
+  await expectTapTarget(sheet.getByRole('button', { name: 'Move to…', exact: true }));
+  await sheet.getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   await expect(page.getByText('Moving Draft the summary, 1h, from Tue 6pm')).toBeVisible();
   const handle = page.getByRole('slider', { name: /^Time for Draft the summary/ });

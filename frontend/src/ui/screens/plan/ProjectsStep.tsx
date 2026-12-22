@@ -519,7 +519,7 @@ function ProjectRow(props: RowProps) {
   const addForm = adding !== null && (
     <form
       className={phone ? 'stack8' : 'row small planform'}
-      aria-label={`New milestone for ${project.title}`}
+      aria-label={`Milestone name for ${project.title}`}
       onKeyDown={(event) => event.key === 'Escape' && setAdding(null)}
       onSubmit={(event) => {
         event.preventDefault();

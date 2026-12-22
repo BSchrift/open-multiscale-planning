@@ -52,7 +52,7 @@ async function openWeek(page: Page, list = records) {
  */
 async function moveByHand(page: Page, block: ReturnType<Page['getByRole']>, title: string) {
   await block.click();
-  await page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   const moving = page.getByRole('group', { name: new RegExp(`^${title}, .* Being placed\\.`) });
   await expect(moving).toBeFocused();
@@ -164,7 +164,7 @@ test("phone: a task's block on another day of Today's week changes its length on
   const section = popup.getByRole('region', { name: 'Time block' });
   const length = section.getByRole('slider', { name: 'Length' });
   await expect(length).toHaveAttribute('aria-valuetext', '1h');
-  for (const name of ['Move…', 'Remove from calendar']) await expectTapTarget(section.getByRole('button', { name, exact: true }));
+  for (const name of ['Move to…', 'Remove from calendar']) await expectTapTarget(section.getByRole('button', { name, exact: true }));
   await expectTapTarget(length);
   await length.focus();
   await page.keyboard.press('ArrowRight');
@@ -268,7 +268,7 @@ test("Capture on Week's draft is a search too: it starts on a new Inbox task, ty
   // Esc takes the draft away, with nothing made or placed.
   await hold();
   await expect(field).toBeFocused();
-  await expect(list.getByRole('option').first()).toHaveAccessibleName('New Inbox task');
+  await expect(list.getByRole('option').first()).toHaveAccessibleName('Add task to Inbox');
   await expect(list.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
   await expect(option).toBeVisible();
   await page.keyboard.press('Escape');
@@ -279,7 +279,7 @@ test("Capture on Week's draft is a search too: it starts on a new Inbox task, ty
   await expect(field).toBeFocused();
   // Typing narrows To schedule to what matches, under the new task, which stays first and lit.
   await page.keyboard.type('draft');
-  await expect(list.getByRole('option').first()).toHaveAccessibleName('New Inbox task: draft');
+  await expect(list.getByRole('option').first()).toHaveAccessibleName('Add task to Inbox: draft');
   await expect(list.getByRole('option')).toHaveCount(2);
   await expect(option).toBeVisible();
   for (const scheme of ['light', 'dark'] as const) {
@@ -323,7 +323,7 @@ test("Capture on Week's draft lists practices after everything else, so a task n
   await expect.poll(() => labels('group')).toEqual([expect.stringMatching(/^Inbox · .* free here$/), 'Practices']);
   // The new task, the Inbox item, then the practice, once, though it has sessions still to place on other days.
   const options = await labels('option');
-  expect(options.slice(0, 2)).toEqual(['New Inbox task: piano', 'Piano practice, Inbox, No estimate, so 30m, Fits']);
+  expect(options.slice(0, 2)).toEqual(['Add task to Inbox: piano', 'Piano practice, Inbox, No estimate, so 30m, Fits']);
   expect(options).toHaveLength(3);
   expect(options[2]).toMatch(/^Piano practice, Practice, /);
   for (const scheme of ['light', 'dark'] as const) {

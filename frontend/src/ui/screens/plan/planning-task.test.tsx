@@ -86,7 +86,7 @@ describe('the stretch flow and its planning task', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Finish' }));
     await waitFor(() => expect(close).toHaveBeenCalled());
-    expect(await screen.findByText('Planned Jan 1 to Mar 31 and freed Sat 9am.')).toBeVisible();
+    expect(await screen.findByText('Planned Jan 1 to Mar 31 and removed its Sat 9am block.')).toBeVisible();
     expect((await getRecord(t.db, 'task', ID))?.done_at).toBe(THURSDAY);
     expect((await getRecord(t.db, 'time_block', 'sb'))?.cancelled).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -103,7 +103,7 @@ describe('the stretch flow and its planning task', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Finish' }));
     await waitFor(() => expect(close).toHaveBeenCalled());
-    await screen.findByText('Planned Jan 1 to Mar 31 and freed Sat 9am.');
+    await screen.findByText('Planned Jan 1 to Mar 31 and removed its Sat 9am block.');
     t.clock.set(at('2026-12-24', '10:01'));
     expect(t.history.next().undo).toBe('Finish');
     expect((await t.history.undo()).kind).toBe('done');
@@ -112,7 +112,7 @@ describe('the stretch flow and its planning task', () => {
     expect((await getSettings(t.db)).plan_stretch.last_planned).toBe('2026-10-01');
   });
 
-  it('counts the minutes spent planning, and Save and exit adds them', async () => {
+  it('counts the minutes worked planning, and Save and exit adds them', async () => {
     const { t } = await open(planned);
     await screen.findByRole('button', { name: 'Finish' });
     t.clock.set(at('2026-12-24', '10:04'));

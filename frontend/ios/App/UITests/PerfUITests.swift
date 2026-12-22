@@ -126,15 +126,15 @@ final class PerfUITests: XCTestCase {
             app.tapWeb("Mark done")
             exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Marked \(title) done.")).firstMatch)
         }
-        app.tapWeb("Exit")
+        app.tapWeb("Close")
         // A tap grows the block into a card with Start early and Details, which opens its popup, where Move… is. The tap
         // is on the block's left, clear of the Start early it shows on itself.
         let block = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Shape the loaf, '")).firstMatch
         onTab("Today", block, in: app)
         block.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
         // Move… opens a menu, so iOS may call it a pop-up button rather than a button.
-        app.tapWeb("Details", until: app.webElement("Move…"))
-        app.tapWeb(anyStartingWith: "Move…", until: app.webElement(startingWith: "Next free time"))
+        app.tapWeb("Details", until: app.webElement("Move to…"))
+        app.tapWeb(anyStartingWith: "Move to…", until: app.webElement(startingWith: "Next free time"))
         app.tapWeb(anyStartingWith: "Next free time")
         exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Moved Shape the loaf to '")).firstMatch)
         // The move saved as it was chosen, so the popup closes with nothing left to save.

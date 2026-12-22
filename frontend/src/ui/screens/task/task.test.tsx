@@ -416,7 +416,7 @@ describe('the same popup wherever a task opens', () => {
     popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
     // The block's own section takes the actions' place, with the block's Start now, Mark done and Move….
     expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
-    expect(buttonsIn(within(popup).getByRole('region', { name: 'Time block' }))).toEqual(['Start now', 'Mark done', 'Move…', 'Remove from calendar']);
+    expect(buttonsIn(within(popup).getByRole('region', { name: 'Time block' }))).toEqual(['Start now', 'Mark done', 'Move to…', 'Remove from calendar']);
     expect(filled(popup)).toEqual(['Save']);
   });
 });

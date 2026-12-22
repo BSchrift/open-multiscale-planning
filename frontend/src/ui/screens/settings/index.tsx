@@ -63,9 +63,9 @@ const SYNC_STATE: Record<SyncErrorCode, { pill: string; tone: PillTone; line: st
   sign_in_expired: { pill: 'Signed out', tone: 'amber', line: 'Sign in to sync your devices. Your work here is kept.' },
   sign_in_failed: { pill: 'Signed out', tone: 'amber', line: "Sign-in didn't finish. Try again." },
   clock_ahead: { pill: 'Not synced', tone: 'red', line: "This device's clock is ahead. Set the right time to sync." },
-  other_account: { pill: 'Not synced', tone: 'red', line: 'This device has data from another account. Erase it to sign in, or sign out to keep it.' },
+  other_account: { pill: 'Not synced', tone: 'red', line: 'This device has data from another account.' },
   too_large: { pill: 'Partly synced', tone: 'amber', line: 'One item is too long to sync. Everything else syncs, and it will too once shortened.' },
-  account_deleted: { pill: 'Account deleted', tone: 'grey', line: 'Your account and its data were deleted, and erased from this device.' },
+  account_deleted: { pill: 'Account deleted', tone: 'grey', line: 'Your account and its data were deleted, here too.' },
   update_required: { pill: 'Not synced', tone: 'red', line: 'Update Multiscale to sync.' },
   error: { pill: 'Not synced', tone: 'red', line: "Sync didn't work. It will try again." },
 };
@@ -81,7 +81,10 @@ function Account(props: { layout: Layout }) {
   if (!status) return null;
   // A code this build doesn't know, written by a newer one before a switch back to this, reads as any other failure.
   const state = status.lastError
-    ? (SYNC_STATE[status.lastError] ?? SYNC_STATE.error)
+    ? // Never signed in on this device, a sign-in that failed left it not signed in rather than signed out.
+      status.lastError === 'sign_in_failed' && !status.lastSyncAt
+      ? { ...SYNC_STATE.sign_in_failed, pill: 'Not signed in' }
+      : (SYNC_STATE[status.lastError] ?? SYNC_STATE.error)
     : status.lastSyncAt
       ? { pill: 'Synced', tone: 'green' as const, line: null }
       : { pill: 'Not synced yet', tone: 'grey' as const, line: null };

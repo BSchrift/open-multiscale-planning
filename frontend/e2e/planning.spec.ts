@@ -79,7 +79,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   const done = page.getByRole('checkbox', { name: 'Mark done: Write the first chapter' });
   if (phone) await expectTapTarget(done.locator('xpath=..'));
   await done.click();
-  await expect(page.getByText('Marked Write the first chapter done and freed 4h.')).toBeVisible();
+  await expect(page.getByText('Marked Write the first chapter done.')).toBeVisible();
   await expect(done).toBeChecked();
   await expect(fit.locator('.fdelta')).toHaveText('4h freed');
   await page.screenshot({ path: info.outputPath(`pick-done-${info.project.name}.png`) });
@@ -127,7 +127,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
     await expect(suggested).toHaveCount(0);
     await expect(page.getByRole('button', { name: /this week: Bake a test loaf$/ })).toBeVisible();
 
-    await steps(page).getByRole('tab', { name: 'Review' }).click();
+    await steps(page).getByRole('tab', { name: 'Answer' }).click();
   } else {
     const week = page.getByRole('region', { name: 'Planned', exact: true });
     await expect(week.getByRole('img', { name: 'Weekly aim 4h, 6h planned, reached' })).toBeVisible();
@@ -344,7 +344,7 @@ test('adds a task while picking, from the card or from Add, in this week, with U
     await expect(page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Project' })).toBeVisible();
     await page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Task in Write the report' }).click();
   }
-  const form = page.getByRole('form', { name: 'New task in Write the report' });
+  const form = page.getByRole('form', { name: 'Add task to Write the report' });
   await form.getByRole('combobox', { name: 'Milestone' }).selectOption({ label: 'Draft chapters' });
   await form.getByRole('combobox', { name: 'Title' }).fill('Outline chapter three');
   await page.keyboard.press('Enter');

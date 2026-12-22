@@ -96,7 +96,7 @@ test('from Today’s line to Done, where a block not marked yet is marked finish
     await expectTapTarget(done(page).getByRole('button', { name: 'Next day' }));
   }
   await mark.click();
-  const sheet = page.getByRole('dialog', { name: '1 missed block' });
+  const sheet = page.getByRole('dialog', { name: '1 block to answer' });
   await sheet.getByRole('button', { name: 'Done: Fix the login redirect', exact: true }).click();
   await expect(page.getByText('Answered Fix the login redirect with Done.')).toBeVisible();
   await expect(sheet).toHaveCount(0);

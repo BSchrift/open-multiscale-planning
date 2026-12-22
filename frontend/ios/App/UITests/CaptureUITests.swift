@@ -284,10 +284,10 @@ final class CaptureUITests: ShellTestCase {
         app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
         app.putTheKeyboardAway()
         let places = app.webElement("Places")
-        let practice = app.webElement(startingWith: "New practice")
+        let practice = app.webElement(startingWith: "Add practice")
         let whole = NSPredicate { _, _ in practice.exists && places.frame.contains(practice.frame) }
         let shown = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: whole, object: nil)], timeout: patience) == .completed
-        XCTAssertTrue(shown, "New practice at \(practice.frame) is not whole in the place list at \(places.frame)")
+        XCTAssertTrue(shown, "Add practice at \(practice.frame) is not whole in the place list at \(places.frame)")
         app.tapWhenInReach(practice)
         let name = app.page.textFields["Name"]
         exists(name)

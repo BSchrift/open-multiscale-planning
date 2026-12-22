@@ -319,7 +319,7 @@ describe('moving a block on the timeline', () => {
     await pass(100);
     fireEvent.pointerUp(window, { clientY: 300 });
     fireEvent.click(el);
-    expect(await screen.findByRole('button', { name: 'Details' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Open' })).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(el);
     await taskPopup('Write the report');

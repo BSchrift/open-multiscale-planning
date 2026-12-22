@@ -134,7 +134,7 @@ test('turning the schedule off says there will be no stretches after this one; C
   const change = () => fromMenu(page, 'Change planning cadence');
   await change();
   const editor = page.getByRole('group', { name: 'Change planning cadence' });
-  const scheduled = editor.getByRole('checkbox', { name: 'Remind me to plan on a schedule' });
+  const scheduled = editor.getByRole('switch', { name: 'Plan on a cadence' });
   if (phone) await expectTapTarget(scheduled.locator('xpath=ancestor::label'));
   await scheduled.uncheck();
   await expect(editor.getByText('No stretches or reminders after Dec 31.', { exact: true })).toBeVisible();

@@ -112,7 +112,7 @@ describe('the Now card', () => {
       const t = await open(running);
       const now = await screen.findByRole('region', { name: 'Current block' });
       // The middle shows the percent; the name says both it and the time spent.
-      const pause = within(now).getByRole('button', { name: 'Pause, 1 hour spent, 50% of the block' });
+      const pause = within(now).getByRole('button', { name: 'Pause, 1 hour worked, 50% of the block' });
       expect(pause).toHaveTextContent(/^50%$/);
       // Twelve segments, like a clock's hours, so it never looks like the week-fit ring: half the block fills six.
       const dashes = (cls: string) => pause.querySelector(`.${cls}`)!.getAttribute('stroke-dasharray')!.split(' ').map(Number);
@@ -120,7 +120,7 @@ describe('the Now card', () => {
       expect(dashes('rtrack')[0]! / dashes('rtrack')[1]!).toBeCloseTo(3);
       expect(dashes('rfill')).toHaveLength(12);
       await userEvent.click(pause);
-      const ring = await within(now).findByRole('button', { name: 'Resume, 1 hour spent, 50% of the block' });
+      const ring = await within(now).findByRole('button', { name: 'Resume, 1 hour worked, 50% of the block' });
       // Focus stays on the ring, which now resumes, and a toast says what happened.
       expect(ring).toHaveFocus();
       expect(await screen.findByText('Paused Write the report.')).toBeVisible();
@@ -140,7 +140,7 @@ describe('the Now card', () => {
       await userEvent.click(within(now).getByRole('button', { name: /^Resume, / }));
       expect(await within(now).findByText('Now, 1pm to 3:09pm')).toBeVisible();
       expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: null, paused_min: 9, end: at('15:09') });
-      expect(await within(now).findByRole('button', { name: 'Pause, 1 hour spent, 50% of the block' }, { timeout: 2000 })).toBeVisible();
+      expect(await within(now).findByRole('button', { name: 'Pause, 1 hour worked, 50% of the block' }, { timeout: 2000 })).toBeVisible();
       // The toast says the new end, and leaves focus on the ring.
       expect(await screen.findByText('Resumed Write the report, now ending at 3:09pm.')).toBeVisible();
       expect(within(now).getByRole('button', { name: /^Pause, / })).toHaveFocus();
@@ -348,7 +348,7 @@ describe('the Now card', () => {
       await userEvent.click(info);
       expect(info).toHaveAttribute('aria-expanded', 'true');
       const key = within(now).getByRole('group', { name: 'Key' });
-      expect(within(key).getByText('Time spent, filling toward the end')).toBeVisible();
+      expect(within(key).getByText('Time worked, filling toward the end')).toBeVisible();
       // On desktop it names the key that does the same.
       expect(within(key).getByText('Tap the ring or press Alt+P to pause the countdown')).toBeVisible();
       expect(within(key).getByText('Resume, and the end moves later')).toBeVisible();
@@ -424,7 +424,7 @@ describe('the Now card', () => {
       const now = await screen.findByRole('region', { name: 'Current block' });
       await userEvent.click(within(now).getByRole('button', { name: 'Stop for now' }));
       const prompt = await dialog('How much is left?');
-      // 3h estimated, 1h spent.
+      // 3h estimated, 1h worked.
       const slider = within(prompt).getByRole('slider', { name: 'Time left' });
       expect(slider).toHaveAttribute('aria-valuetext', '2h');
       expect(within(prompt).getByRole('button', { name: 'Not done' })).toBeVisible();

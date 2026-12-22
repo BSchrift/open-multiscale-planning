@@ -541,7 +541,7 @@ export function WeekGrid(props: WeekGridProps) {
                     data-tip={slotRange(held)}
                     aria-hidden="true"
                   >
-                    <span className="blktitle">{`${holdNew!.draft!.name.trim() || 'New task'}, ${formatTimeOfDay(held.start)}`}</span>
+                    <span className="blktitle">{`${holdNew!.draft!.name.trim() || 'Untitled'}, ${formatTimeOfDay(held.start)}`}</span>
                   </div>
                 )}
                 {ghosts

@@ -78,7 +78,7 @@ describe('the task popup opens from', () => {
   it("a selected block's Details, on the card it's raised as on Today's day (phone)", async () => {
     await open('today', 'phone');
     await userEvent.click(await screen.findByRole('slider', { name: /^Draft the summary, 4pm to 5pm/ }));
-    const details = await waitFor(() => within(document.querySelector<HTMLElement>('.cev.raised:not(.settling)')!).getByRole('button', { name: 'Details' }));
+    const details = await waitFor(() => within(document.querySelector<HTMLElement>('.cev.raised:not(.settling)')!).getByRole('button', { name: 'Open' }));
     await userEvent.click(details);
     const element = await popup('Draft the summary');
     expect(within(element).getByText('it').tagName).toBe('STRONG');
@@ -124,7 +124,7 @@ describe('the task popup opens from', () => {
       const block = await screen.findByRole('button', { name: /^Draft the summary/ });
       expect(block).toHaveAttribute('aria-haspopup', 'dialog');
       await userEvent.click(block);
-      expect(within(blockSection(await popup('Draft the summary'))).getByRole('button', { name: 'Move…' })).toBeVisible();
+      expect(within(blockSection(await popup('Draft the summary'))).getByRole('button', { name: 'Move to…' })).toBeVisible();
       await closeBackTo(block);
     });
   }

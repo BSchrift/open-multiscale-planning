@@ -49,8 +49,8 @@ describe('the weekly reminder', () => {
   });
 
   it('carries the counts line of the card to plan, counts only, never names', async () => {
-    const counts = ['3 in your Inbox', '4 need a new time', '2 one offs due'];
-    expect((await remind(undefined, { counts }))!.body).toBe('About 30m. 3 in your Inbox · 4 need a new time · 2 one offs due. Fri 5pm is free.');
+    const counts = ['3 to sort in Inbox', '4 need a new time', '2 one offs due'];
+    expect((await remind(undefined, { counts }))!.body).toBe('About 30m. 3 to sort in Inbox · 4 need a new time · 2 one offs due. Fri 5pm is free.');
   });
 
   it('goes once planning is scheduled, finished or deleted, with the switch off, or on away dates', async () => {

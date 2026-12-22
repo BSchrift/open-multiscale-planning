@@ -77,7 +77,7 @@ export function Stepper(props: { block: BlockRow; value: Minutes; onChange(minut
 export function MissedSheet(props: { blocks: readonly BlockRow[]; onClose(): void }) {
   const count = props.blocks.length;
   return (
-    <PromptFrame label={`${count} missed ${count === 1 ? 'block' : 'blocks'}`} onClose={props.onClose} sheet="missed">
+    <PromptFrame label={`${count} ${count === 1 ? 'block' : 'blocks'} to answer`} onClose={props.onClose} sheet="missed">
       <MissedRows {...props} />
     </PromptFrame>
   );
@@ -282,7 +282,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
     ? stepRows.every((b) => b.practice_id)
       ? 'How much did you do?'
       : 'How much is left?'
-    : `${rows.length} missed ${rows.length === 1 ? 'block' : 'blocks'}`;
+    : `${rows.length} ${rows.length === 1 ? 'block' : 'blocks'} to answer`;
 
   return (
     <>

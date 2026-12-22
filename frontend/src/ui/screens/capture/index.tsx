@@ -608,7 +608,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // field is cleared. Matches are only found while the list can show.
   const typed = text.trim();
   const [listed, setListed] = useState(false);
-  const newWords = where ? `New task in ${place}` : 'New Inbox task';
+  const newWords = `Add task to ${where ? place : 'Inbox'}`;
   const pick = async (key: string) => {
     if (!finder || picking) return;
     setPicking(true);
@@ -870,7 +870,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             autoFocus
             maxLength={MAX_TITLE}
             value={text}
-            placeholder="What's on your mind?"
+            placeholder="Type a thought"
             {...combo}
             ref={nameRef}
             onFocus={opened}

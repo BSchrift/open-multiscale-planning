@@ -7,7 +7,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { backlogTitle } from '../../../core/backlog';
-import { addDays, addMonths, formatDate, formatMinutes, isDay, today } from '../../../core/dates';
+import { addDays, addMonths, formatDate, formatMinutes, isDay, spokenMinutes, today } from '../../../core/dates';
 import { doneDateError, minutesLeft, moveDone } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import { status } from '../../../core/status';
@@ -23,7 +23,6 @@ import { useToast } from '../Toast';
 import { usePlanChange } from './usePlanChange';
 import { PlacePicker } from './PlacePicker';
 import type { PlaceGroup, PlaceOption } from './PlacePicker';
-import { sayMinutes } from './PracticeSchedule';
 import { Button } from '../ds/Button';
 import { useFieldError } from '../ds/Controls';
 import { Icon } from '../ds/Icon';
@@ -312,7 +311,7 @@ export function CloseDialog(props: {
               {min > 0 && (
                 <span className="clmeta">
                   <span aria-hidden="true">{formatMinutes(min)}</span>
-                  <span className="sr">{sayMinutes(min)}</span>
+                  <span className="sr">{spokenMinutes(min)}</span>
                 </span>
               )}
             </span>
@@ -331,7 +330,7 @@ export function CloseDialog(props: {
           type="button"
           aria-haspopup="dialog"
           aria-expanded={open === t.id}
-          aria-label={[t.title, min > 0 ? sayMinutes(min) : '', shown].filter(Boolean).join(', ')}
+          aria-label={[t.title, min > 0 ? spokenMinutes(min) : '', shown].filter(Boolean).join(', ')}
           onClick={() => setOpen(open === t.id ? null : t.id)}
         >
           <span className="clmain">

@@ -40,9 +40,9 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
     await line.click();
   }
 
-  // 4. Behind pace outside this stretch: shown with the reason, its tasks folded and counted, no estimate too (10).
+  // 4. Behind outside this stretch: shown with the reason, its tasks folded and counted, no estimate too (10).
   const guitar = project(page, 'Learn the guitar');
-  await expect(guitar.getByRole('heading', { level: 3 })).toContainText('Behind pace');
+  await expect(guitar.getByRole('heading', { level: 3 })).toContainText('Behind');
   await expect(guitar.getByRole('button', { name: 'Show 3 tasks in Learn the guitar, outside this stretch: Learn three songs, by Jan 31, 1h 30m, 1 with no estimate' })).toBeVisible();
 
   // 9. New since the stretch was planned: shown whole, tagged.
@@ -64,7 +64,7 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   // 5. A task that needs a new time is in one group above the projects, once, answered on its row.
   const group = page.getByRole('region', { name: 'Needs a new time' });
   const measure = group.locator('li[data-task="k3"]');
-  await expect(measure).toContainText('Kitchen renovation · Missed Thu Nov 12 · 1h');
+  await expect(measure).toContainText('Kitchen renovation · Not done Thu Nov 12 · 1h');
   const thisWeek = measure.getByRole('button', { name: 'Add to Nov 16 to 22' });
   await expect(thisWeek).toBeVisible();
   await expect(measure.getByRole('button', { name: 'Drop Measure the walls' })).toBeVisible();
@@ -96,7 +96,7 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   // 11. One offs always show, and what's still in the Inbox is counted, with a way back.
   const oneOffs = project(page, 'One offs');
   await expect(oneOffs.getByRole('heading', { level: 4 })).toHaveText(['This week', 'Not picked']);
-  await expect(oneOffs).toContainText('2 still in your Inbox. Sort them to pick them here.');
+  await expect(oneOffs).toContainText('2 to sort in Inbox.');
 
   // 12. One number before Continue, and Show lists them by reason.
   // An overdue milestone counts once: its tasks aren't counted again as overdue.
@@ -170,10 +170,10 @@ test('walk case 3: a milestone added here is tagged to this stretch, reads "by D
     await page.getByRole('button', { name: 'Add a task, one off, milestone or project' }).click();
     await page.getByRole('button', { name: 'Milestone in Sort the photo albums' }).click();
   } else await report.getByRole('button', { name: 'Add milestone to Write the quarterly report' }).click();
-  const form = page.getByRole('form', { name: /^New milestone in / });
+  const form = page.getByRole('form', { name: /^Add milestone to / });
   await form.getByRole('textbox', { name: 'Milestone name' }).fill('Print and bind');
   await form.getByRole('button', { name: 'Add' }).click();
-  const tasks = page.getByRole('form', { name: /^New task in / });
+  const tasks = page.getByRole('form', { name: /^Add task to / });
   await tasks.getByRole('combobox', { name: 'Title' }).fill('Get a print quote');
   // The week planned, named by its dates, is on to start: off, the task isn't added to it.
   const planned = tasks.getByRole('group', { name: 'Add to a week' }).getByRole('button').first();

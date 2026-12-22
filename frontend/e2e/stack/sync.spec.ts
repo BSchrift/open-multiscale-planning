@@ -281,7 +281,7 @@ test("signing in as another account asks first: Cancel keeps this device's data,
 
   d.user = second;
   await startSignIn(d.page);
-  const ask = d.page.getByRole('dialog', { name: 'Switch accounts' });
+  const ask = d.page.getByRole('dialog', { name: "Delete this device's data?" });
   await expect(
     ask.getByText(`This device has data from another account. Signing in as ${second} erases it from this device; it stays in the other account.`),
   ).toBeVisible(NETWORK);
@@ -295,7 +295,7 @@ test("signing in as another account asks first: Cancel keeps this device's data,
   await expect(pane(d.page, 'Inbox').getByText(fence)).toHaveCount(0);
 
   await startSignIn(d.page);
-  await ask.getByRole('button', { name: 'Erase and sign in' }).click();
+  await ask.getByRole('button', { name: 'Yes, delete and sign in' }).click();
   await expect(ask).toHaveCount(0);
   await go(d.page, 'Inbox');
   await expect(pane(d.page, 'Inbox').getByText(fence)).toBeVisible(NETWORK);

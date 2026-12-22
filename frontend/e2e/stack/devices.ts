@@ -132,7 +132,7 @@ export async function deleteFromInbox(page: Page, title: string) {
   await card.getByRole('button', { name: 'Yes, delete' }).click();
   await expect(card.getByRole('heading', { name: title })).toHaveCount(0);
   // Process closes by itself after the last item; otherwise Exit.
-  if (await card.count()) await card.getByRole('button', { name: 'Exit' }).click();
+  if (await card.count()) await card.getByRole('button', { name: 'Close' }).click();
   await expect(card).toHaveCount(0);
 }
 

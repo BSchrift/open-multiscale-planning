@@ -74,8 +74,8 @@ test('capture, process each item to its place, then one offs across the week', a
 
   // A practice of its own, made from its card: the item becomes it, and leaves the Inbox.
   await expect(card.getByRole('heading', { name: 'Stretch every morning' })).toBeVisible();
-  await fromPlaceList(page, phone, 'New practice');
-  const practice = phone ? page.getByRole('dialog', { name: 'New practice' }) : card.getByRole('form', { name: 'New practice' });
+  await fromPlaceList(page, phone, 'Add practice');
+  const practice = phone ? page.getByRole('dialog', { name: 'Add practice' }) : card.getByRole('form', { name: 'Add practice' });
   await expect(practice.getByRole('textbox', { name: 'Name' })).toHaveValue('Stretch every morning');
   await practice.getByRole('button', { name: 'Change time' }).click();
   await practice.getByRole('slider', { name: 'Target' }).fill('15');

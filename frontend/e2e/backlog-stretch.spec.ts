@@ -98,7 +98,7 @@ test('make a project from these: tick tasks in the backlog preview, name the pro
   }
   await shots(page, 'stretch-select', phone);
   await make.click();
-  const form = page.getByRole('form', { name: 'New project from 1 task' });
+  const form = page.getByRole('form', { name: 'Add project from 1 task' });
   await form.getByRole('textbox', { name: 'Name' }).fill('Shaping');
   await shots(page, 'stretch-make-project', phone);
   await form.getByRole('button', { name: 'Make project' }).click();

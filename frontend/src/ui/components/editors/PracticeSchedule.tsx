@@ -5,7 +5,7 @@
 
 import { useId, useRef, useState } from 'react';
 import type { Ref } from 'react';
-import { formatMinutes, formatTimeOfDay } from '../../../core/dates';
+import { formatMinutes, formatTimeOfDay, spokenMinutes } from '../../../core/dates';
 import type { PracticeKeep } from '../../../core/blocks';
 import { practiceDays, practiceTime, sessionLength, storedDayTimes, usualTime, weeklySessions } from '../../../core/slots';
 import type { Fields, LocalDate, Minutes, Practice, TimeOfDay, Weekday } from '../../../core/types';
@@ -21,12 +21,6 @@ const isWeekends = (days: readonly Weekday[]) => same(days, [5, 6]);
 const list = (xs: readonly string[]) => new Intl.ListFormat('en-GB').format(xs);
 const sorted = (days: readonly Weekday[]) => [...new Set(days)].sort((a, b) => a - b);
 
-/** '30 minutes', '1 hour 30 minutes': what a screen reader says for formatMinutes. */
-export function sayMinutes(m: Minutes): string {
-  const h = Math.floor(m / 60);
-  const r = m % 60;
-  return [h ? `${h} ${h === 1 ? 'hour' : 'hours'}` : '', r ? `${r} ${r === 1 ? 'minute' : 'minutes'}` : ''].filter(Boolean).join(' ') || '0 minutes';
-}
 
 /** '7 AM', '9:30 PM': what a screen reader says for formatTimeOfDay. */
 export function sayTime(t: TimeOfDay): string {
@@ -48,7 +42,7 @@ type Rule = Pick<Practice, 'per' | 'target_min' | 'days' | 'preferred_times' | '
  * around 6pm'. spoken: the form a screen reader gets, with words for days, lengths and times.
  */
 export function practiceRule(p: Rule, spoken = false): string {
-  const M = spoken ? sayMinutes : formatMinutes;
+  const M = spoken ? spokenMinutes : formatMinutes;
   const T = spoken ? sayTime : formatTimeOfDay;
   const days = sorted(practiceDays(p as Practice));
   const length = sessionLength(p as Practice);
@@ -245,7 +239,7 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
           max={240}
           step={5}
           value={s.length}
-          aria-valuetext={sayMinutes(s.length)}
+          aria-valuetext={spokenMinutes(s.length)}
           onChange={(event) => set({ length: Number(event.target.value) })}
         />
         <div className="small quiet">

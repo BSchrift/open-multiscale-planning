@@ -60,8 +60,8 @@ async function openOnPhone(page: Page) {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.install({ time: new Date(at(TUE, '14:00')) });
   await openSeeded(page, records);
-  await page.getByRole('button', { name: '5 missed blocks to check in on' }).click();
-  await page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('button', { name: '5 blocks to answer' }).click();
+  await page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: 'Answer' }).click();
   return errors;
 }
 
@@ -137,7 +137,7 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   // Esc is Later; the Review row brings it back, and Select all then Not done answers the lot.
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('button', { name: 'Answer' }).click();
   await five.getByRole('button', { name: 'Select', exact: true }).click();
   await five.getByRole('button', { name: 'Select all' }).click();
   await expect(five.getByText('For a practice, Done counts as Did it.')).toBeVisible();
@@ -191,8 +191,8 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   const top = await box(two);
   await touchDrag(page, two.locator('.missgrab'), { x: top.x + top.width / 2, y: top.y + 200 }, 0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: /2 missed blocks to check in on$/ }).click();
-  await page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('button', { name: /2 blocks to answer$/ }).click();
+  await page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: 'Answer' }).click();
   await expect(two).toBeVisible();
   expect(errors).toEqual([]);
 });

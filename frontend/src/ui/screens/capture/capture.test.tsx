@@ -488,7 +488,7 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
     await waitFor(() => expect(groups()).toEqual(['Inbox', 'One offs', 'Paint the fence', 'Get fit, No project', 'Practices']));
     // A screen reader hears where each lives, which the headings show.
     expect(names()).toEqual([
-      'New Inbox task: stretch',
+      'Add task to Inbox: stretch',
       'Stretch, Inbox',
       'Stretch before the run, One off',
       'Stretch the canvas, Paint the fence, Project · 1h',
@@ -497,7 +497,7 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
     ]);
     // A row doesn't repeat its heading, and says a time only when there's time left.
     expect(options().map((o) => o.textContent)).toEqual([
-      'New Inbox task: stretch',
+      'Add task to Inbox: stretch',
       'Stretch',
       'Stretch before the run',
       'Stretch the canvasProject · 1h',
@@ -506,7 +506,7 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
     ]);
     expect(search()).toHaveAttribute('aria-expanded', 'true');
     expect(search()).toHaveAttribute('aria-activedescendant', lit()!.id);
-    expect(lit()).toHaveAccessibleName('New Inbox task: stretch');
+    expect(lit()).toHaveAccessibleName('Add task to Inbox: stretch');
     expect(await within(heard() as HTMLElement).findByText('5 matches')).toBeInTheDocument();
   });
 
@@ -516,17 +516,17 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
       await w.create('task', { kind: 'one_off', title: 'Call Émile', notes: 'About the cedar posts', tags: ['errands'] }, 'o2');
     });
     await userEvent.type(search(), 'cedar');
-    await waitFor(() => expect(names()).toEqual(['New Inbox task: cedar', 'Call Émile, One off']));
+    await waitFor(() => expect(names()).toEqual(['Add task to Inbox: cedar', 'Call Émile, One off']));
     await userEvent.clear(search());
     await userEvent.type(search(), 'emile err');
-    await waitFor(() => expect(names()).toEqual(['New Inbox task: emile err', 'Call Émile, One off']));
+    await waitFor(() => expect(names()).toEqual(['Add task to Inbox: emile err', 'Call Émile, One off']));
     await userEvent.clear(search());
     await userEvent.type(search(), 'fit stretch');
-    await waitFor(() => expect(names()).toEqual(['New Inbox task: fit stretch', 'Stretch every morning, Get fit, No project, 15m']));
+    await waitFor(() => expect(names()).toEqual(['Add task to Inbox: fit stretch', 'Stretch every morning, Get fit, No project, 15m']));
     // Not from the middle of a word: "t" opened the list, which keeps only the new task.
     await userEvent.clear(search());
     await userEvent.type(search(), 'tretch');
-    await waitFor(() => expect(names()).toEqual(['New Inbox task: tretch']));
+    await waitFor(() => expect(names()).toEqual(['Add task to Inbox: tretch']));
   });
 
   it('shows no list while nothing typed has matched, says nothing of it, and saves the new task as ever', async () => {
@@ -547,11 +547,11 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
     await userEvent.type(search(), 'stretch');
     await screen.findByRole('listbox');
     await userEvent.type(search(), ' my calves after the run');
-    expect(names()).toEqual(['New Inbox task: stretch my calves after the run']);
+    expect(names()).toEqual(['Add task to Inbox: stretch my calves after the run']);
     expect(search()).toHaveAttribute('aria-expanded', 'true');
     expect(await within(heard() as HTMLElement).findByText('No matches')).toBeInTheDocument();
     // Nothing on screen says how to use it.
-    expect(screen.getByRole('listbox').textContent).toBe('New Inbox task: stretch my calves after the run');
+    expect(screen.getByRole('listbox').textContent).toBe('Add task to Inbox: stretch my calves after the run');
     await userEvent.clear(search());
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(search()).toHaveAttribute('aria-expanded', 'false');
@@ -561,11 +561,11 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
     await find();
     await userEvent.type(search(), 'fen');
     expect(await screen.findByRole('group', { name: 'Paint the fence' })).toBeVisible();
-    expect(names()).toEqual(['New Inbox task: fen', 'Stretch the canvas, Paint the fence, Project · 1h']);
+    expect(names()).toEqual(['Add task to Inbox: fen', 'Stretch the canvas, Paint the fence, Project · 1h']);
     await userEvent.clear(search());
     await userEvent.type(search(), 'fit');
     expect(await screen.findByRole('group', { name: 'Get fit, No project' })).toBeVisible();
-    expect(names()).toEqual(['New Inbox task: fit', 'Stretch every morning, Get fit, No project, 15m']);
+    expect(names()).toEqual(['Add task to Inbox: fit', 'Stretch every morning, Get fit, No project, 15m']);
     // "box" ends "Inbox", "on" starts "One offs", and "ain" is in "Paint the fence" but starts none of its words. A
     // first letter can match, which opens the list, so what's asked is that nothing but the new task is left in it.
     for (const typed of ['box', 'on', 'ain']) {
@@ -795,30 +795,30 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
       expect(search()).toHaveAttribute('aria-expanded', 'true');
       expect(search()).toHaveAttribute('aria-autocomplete', 'list');
       expect(options().map((o) => o.getAttribute('aria-label'))).toEqual([
-        'New Inbox task',
+        'Add task to Inbox',
         'Write the report, Project · 1h, Fits',
         'Morning run, Practice · 30m, Already on Monday, 7am',
         'Plan the offsite, Project · 2h, Longer by 45m',
       ]);
-      expect(lit()).toHaveAccessibleName('New Inbox task');
+      expect(lit()).toHaveAccessibleName('Add task to Inbox');
       expect(search()).toHaveAttribute('aria-activedescendant', lit()!.id);
       expect(screen.getByRole('group', { name: 'To schedule · 1h 15m free here' })).toBeVisible();
       expect(options()[2]).toHaveAttribute('aria-disabled', 'true');
       // Nothing on screen says how to use it: the list and the field show it.
       expect(screen.getByRole('listbox').querySelector('.pkempty')).toBeNull();
-      expect(search()).toHaveAttribute('placeholder', layout === 'phone' ? "What's on your mind?" : 'Type a thought');
+      expect(search()).toHaveAttribute('placeholder', layout === 'phone' ? "Type a thought" : 'Type a thought');
     });
 
     it('names the new task as it’s typed, finds other open tasks too, and Enter on the new one saves it as before', async () => {
       const t = await find();
       await userEvent.type(search(), 'B');
-      expect(lit()).toHaveAccessibleName('New Inbox task: B');
+      expect(lit()).toHaveAccessibleName('Add task to Inbox: B');
       expect(within(screen.getByRole('group', { name: 'One offs' })).getByRole('option', { name: 'Book flights, One off · 30m, Fits' })).toBeVisible();
       expect(screen.queryByRole('group', { name: /^To schedule/ })).toBeNull();
       expect(await screen.findByText('1 match')).toBeInTheDocument();
       await userEvent.type(search(), 'ook dentist');
       // With nothing that matches, the list holds the new task alone.
-      expect(options().map((o) => o.textContent)).toEqual(['New Inbox task: Book dentist']);
+      expect(options().map((o) => o.textContent)).toEqual(['Add task to Inbox: Book dentist']);
       expect(await screen.findByText('No matches')).toBeInTheDocument();
       await userEvent.keyboard('{Enter}');
       expect(await screen.findByText(/^Saved .+ to Inbox, 5:45pm to 6:45pm\.$/)).toBeVisible();

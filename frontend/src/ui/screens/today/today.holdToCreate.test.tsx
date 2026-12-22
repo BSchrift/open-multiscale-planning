@@ -43,7 +43,7 @@ describe('hold to create on the timeline', () => {
         const t = await open(day, { layout });
         await hold('17:46', layout);
         await waitFor(() => expect(draft()).toHaveClass('blk', 's-placing', 'pop'));
-        expect(draft()).toHaveTextContent('New task');
+        expect(draft()).toHaveTextContent('Untitled');
         expect(draft()).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
         expect(document.querySelector('.holdring')).not.toBeNull();
         expect(t.platform.haptics).toEqual(['light']);
@@ -202,7 +202,7 @@ describe('hold to create on the timeline', () => {
     await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '5:45pm to 6pm'));
     moveTo('18:20');
     await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '5:45pm to 6:30pm'));
-    expect(draft()).toHaveTextContent('New task');
+    expect(draft()).toHaveTextContent('Untitled');
     expect(draft()).toHaveClass('blk', 's-placing');
     expect(draft()).not.toHaveClass('pop');
     expect(document.querySelector('.holdring')).toBeNull();

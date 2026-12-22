@@ -274,7 +274,7 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
   const { wk, phone } = props;
   const nav = useNav();
   const meta = `${wk.range} · ${wk.planned ? 'Planned' : 'Not planned'}`;
-  const missed = wk.missed ? plural(wk.missed, 'missed block') : '';
+  const missed = wk.missed ? `${plural(wk.missed, 'block')} to answer` : '';
   const toToday = () => nav.go('today', wk.missed ? { open: 'to-schedule' } : {});
   // Each ends in a space, not drawn at the end of its line, so the row's words read apart (WCAG 2.5.3 Label in Name).
   const due = wk.due ? (
@@ -418,7 +418,7 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
                 {counts.total > 0 && !(lastWeek && !planned) && counts.late > 0 && (
                   <>
                     {' · '}
-                    <span className="latetext">{`${counts.late} late`}</span>
+                    <span className="latetext">{`${counts.late} overdue`}</span>
                   </>
                 )}
               </p>

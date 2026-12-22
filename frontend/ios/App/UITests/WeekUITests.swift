@@ -40,7 +40,7 @@ final class WeekUITests: ShellTestCase {
         // Move… opens a menu, so iOS can type it as a pop-up button.
         let remove = app.webButton("Remove from calendar")
         openPopup(of: block, until: remove, in: app)
-        exists(app.webElement("Move…"))
+        exists(app.webElement("Move to…"))
         // Move…'s menu opens outside the popup, at the page's root, and the popup's sheet hides what's outside it from the
         // tree, as it does a toast. So the move is made from the block's own card, which has the same choices, once the
         // popup is closed.

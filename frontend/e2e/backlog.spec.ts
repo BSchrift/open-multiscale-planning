@@ -142,7 +142,7 @@ test('make a project from backlog tasks: select them, name it, and Undo puts the
   }
   await shots(page, 'select', phone);
   await make.click();
-  const form = page.getByRole('form', { name: 'New project from 2 tasks' });
+  const form = page.getByRole('form', { name: 'Add project from 2 tasks' });
   await form.getByRole('textbox', { name: 'Name' }).fill('Focaccia');
   await shots(page, 'make-project', phone);
   await form.getByRole('button', { name: 'Make project' }).click();

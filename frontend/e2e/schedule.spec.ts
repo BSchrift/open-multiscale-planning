@@ -533,7 +533,7 @@ test("Mark done on a placed task's card finishes the task and takes its block of
   expect(errors).toEqual([]);
 });
 
-test('desktop: a right-click on empty time offers New task here while a task waits, and Capture saves it there', async ({ page }, info) => {
+test('desktop: a right-click on empty time offers Add task here while a task waits, and Capture saves it there', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout; phone has New task');
   const errors = await openSchedule(page, false);
   const now = page.getByRole('region', { name: 'Now' });
@@ -541,9 +541,9 @@ test('desktop: a right-click on empty time offers New task here while a task wai
   // Wednesday on the editing grid, 4pm: ten hours after 6am at 40px an hour.
   await page.locator('.colbody[data-drop-date="2026-11-04"]').click({ button: 'right', position: { x: 20, y: 401 } });
   const menu = page.getByRole('menu', { name: 'Wed Nov 4, 4pm' });
-  await expectOnTop(menu.getByRole('menuitem', { name: 'New task here' }));
+  await expectOnTop(menu.getByRole('menuitem', { name: 'Add task here' }));
   await page.screenshot({ path: info.outputPath('schedule-new-task-menu.png') });
-  await menu.getByRole('menuitem', { name: 'New task here' }).click();
+  await menu.getByRole('menuitem', { name: 'Add task here' }).click();
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await expect(capture.getByText('Wed Nov 4, 4pm to 5pm')).toBeVisible();
   await page.keyboard.type('Book dentist');
@@ -558,7 +558,7 @@ test('desktop: a right-click on empty time offers New task here while a task wai
   const thursday = page.getByRole('group', { name: /^Thu Nov 5\./ });
   await thursday.focus();
   await page.keyboard.press('Shift+F10');
-  await expect(page.getByRole('menu', { name: 'Thu Nov 5' }).getByRole('menuitem', { name: 'New task here' })).toBeFocused();
+  await expect(page.getByRole('menu', { name: 'Thu Nov 5' }).getByRole('menuitem', { name: 'Add task here' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(thursday).toBeFocused();

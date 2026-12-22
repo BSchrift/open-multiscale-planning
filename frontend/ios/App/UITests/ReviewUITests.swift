@@ -83,7 +83,7 @@ final class AnalyticsUITests: ShellTestCase {
         exists(app.labeled("Analytics"))
         exists(app.labeled(weekLabel(monday)))
         exists(app.labeled("This week, so far"))
-        exists(app.labeled("Learn to bake bread: 1h delivered of 2h planned"))
+        exists(app.labeled("Learn to bake bread: 1h worked of 2h planned"))
         exists(app.labeled("Project tasks: 1 done, 0 partly, 1 not done"))
         XCTAssertFalse(app.labeled("Next week").isEnabled, "Next week goes past this week")
 

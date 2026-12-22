@@ -11,6 +11,7 @@ import type { Writer } from '../../../core/records';
 import { useMutation } from '../../app/store';
 import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
+import { Switch } from '../../components/ds/Controls';
 
 const maxEvery = (unit: CadenceUnit) => (unit === 'weeks' ? 26 : 12);
 
@@ -136,10 +137,7 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
 
   return (
     <div className="stack8" role="group" aria-label="Change planning cadence">
-      <label className="taskrow small">
-        <input type="checkbox" checked={scheduled} onChange={() => setScheduled(!scheduled)} />
-        <span>Remind me to plan on a schedule</span>
-      </label>
+      <Switch checked={scheduled} onChange={setScheduled} label="Plan on a cadence" />
       {!scheduled && <p className="small quiet">{cur ? `No stretches or reminders after ${formatDate(cur.end)}.` : 'No stretches or reminders.'}</p>}
       {scheduled && (
         <>

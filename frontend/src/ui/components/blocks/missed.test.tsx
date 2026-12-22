@@ -31,7 +31,7 @@ const morning = async (w: Writer) => {
 };
 
 const open = (layout: Layout = 'desktop') => renderScreen('today', { now: at(14), zone: ZONE, layout, seed: morning });
-const sheet = (count = 5) => screen.findByRole('dialog', { name: `${count} missed blocks` });
+const sheet = (count = 5) => screen.findByRole('dialog', { name: `${count} blocks to answer` });
 const rows = (dialog: HTMLElement) => within(dialog).getAllByRole('group').map((g) => g.getAttribute('aria-label'));
 const outcome = (t: Awaited<ReturnType<typeof open>>, id: string) => getRecord(t.db, 'block_outcome', outcomeId(id));
 
@@ -74,7 +74,7 @@ describe('the missed blocks sheet', () => {
       },
     });
     const row = within(await sheet()).getAllByRole('group')[3]!;
-    expect(within(row).getByText('1h spent, 9 min paused.')).toBeVisible();
+    expect(within(row).getByText('1h worked, 9 min paused.')).toBeVisible();
   });
 
   it('a practice paused and resumed logs its time less the pause', async () => {
@@ -329,7 +329,7 @@ describe('the missed blocks sheet', () => {
     cleanup();
     // The next day, they're from an earlier day; the practice, a day's own, has passed.
     await renderScreen('today', { now: localToInstant('2026-11-03', 14 * 60, ZONE), zone: ZONE, layout: 'phone', seed: morning });
-    await userEvent.click(await screen.findByRole('button', { name: '4 missed blocks to check in on' }));
+    await userEvent.click(await screen.findByRole('button', { name: '4 to answer' }));
     // On today the count opens Plan today, which starts with them.
     await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Plan today' })).findByRole('button', { name: 'Review' }));
     const dialog = await sheet(4);
@@ -343,6 +343,6 @@ describe('the missed blocks sheet', () => {
     const dialog = await sheet();
     for (const box of within(dialog).getAllByRole('checkbox').slice(0, 4)) await userEvent.click(box);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Not done' }));
-    expect(rows(await screen.findByRole('dialog', { name: '1 missed block' }))).toEqual(['Pay the water bill']);
+    expect(rows(await screen.findByRole('dialog', { name: '1 block to answer' }))).toEqual(['Pay the water bill']);
   });
 });

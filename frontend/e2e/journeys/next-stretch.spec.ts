@@ -81,8 +81,8 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(bread).toContainText('30m this stretch');
   await expect(bread.getByRole('button', { name: 'Open project Bake a sourdough loaf' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Does it fit?' })).toContainText(/Planned\s+\d+h\s+Your pace\s+\d+h/);
-  await page.getByRole('button', { name: 'New goal', exact: true }).click();
-  await page.getByRole('textbox', { name: 'New goal' }).fill('Keep fit');
+  await page.getByRole('button', { name: 'Add goal', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Goal name' }).fill('Keep fit');
   await page.getByRole('button', { name: 'Add goal' }).click();
   await expect(page.getByRole('region', { name: 'Keep fit' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo: Added goal Keep fit.' })).toBeVisible();
@@ -137,8 +137,8 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await rye.getByRole('button', { name: 'Add project' }).click();
   await page.getByRole('button', { name: 'Goal for Bake rye: No goal. Change' }).click();
   const picker = page.getByRole('dialog', { name: 'Goal for Bake rye' });
-  await picker.getByRole('button', { name: 'New goal', exact: true }).click();
-  await picker.getByRole('textbox', { name: 'New goal name' }).fill('Bake for friends');
+  await picker.getByRole('button', { name: 'Add goal', exact: true }).click();
+  await picker.getByRole('textbox', { name: 'Goal name' }).fill('Bake for friends');
   await picker.getByRole('button', { name: 'Add and link' }).click();
   await expect(page.getByRole('button', { name: 'Goal for Bake rye: Bake for friends. Change' })).toBeVisible();
 
@@ -164,7 +164,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(cards).toHaveCount(0);
   // Under the project's next milestone, which Process chooses unless another is picked.
   await expect(page.locator('.toast')).toContainText(/to Bake a sourdough loaf, under [^.]+\./);
-  await expect(page.getByText('1 sorted. Your Inbox is clear.')).toBeFocused();
+  await expect(page.getByText('1 sorted. Inbox clear.')).toBeFocused();
   await next('Continue to Finish');
 
   // Finish: whether it fits, a weekly aim, what changed with an Undo on each line, then on to the week.

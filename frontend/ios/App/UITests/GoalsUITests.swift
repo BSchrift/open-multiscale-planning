@@ -7,9 +7,9 @@ final class GoalsUITests: ShellTestCase {
     func testANewGoalsProjectIsSetUpMarkedDoneAfterAskingAndRestoredThenTheGoalIsRenamedAndDeletedWithUndo() {
         // Its toasts stay for Undo, which on CI's Simulator has taken longer to reach than a toast stays by itself.
         let app = launchApp(seed: "Seed plan", toastsStay: true)
-        let newGoal = app.page.textFields["New goal"]
+        let newGoal = app.page.textFields["Add goal"]
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
-        app.tapWeb("New goal", until: newGoal)
+        app.tapWeb("Add goal", until: newGoal)
         app.type("Write a book\n", into: newGoal)
 
         let name = app.page.textFields["Name"]

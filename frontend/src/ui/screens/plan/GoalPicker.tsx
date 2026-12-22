@@ -164,7 +164,7 @@ export function GoalPicker(props: { item: Linked; goals: readonly Objective[]; a
       </div>
       {adding ? (
         <NewGoalForm
-          label="New goal name"
+          label="Goal name"
           submit="Add and link"
           onCancel={() => setAdding(false)}
           onAdd={async (title) => {
@@ -177,7 +177,7 @@ export function GoalPicker(props: { item: Linked; goals: readonly Objective[]; a
         <div>
           <button className={newGoalClass(layout)} type="button" onClick={() => setAdding(true)}>
             <Icon name="plus" size={16} />
-            New goal
+            Add goal
           </button>
         </div>
       )}
@@ -220,7 +220,7 @@ export function GoalField(props: { item: Linked; goals: readonly Objective[]; ac
       </label>
       {adding ? (
         <NewGoalForm
-          label="New goal name"
+          label="Goal name"
           submit="Add and link"
           onCancel={back}
           onAdd={async (title) => {
@@ -231,9 +231,9 @@ export function GoalField(props: { item: Linked; goals: readonly Objective[]; ac
         />
       ) : (
         <div>
-          <button className={newGoalClass(layout)} type="button" aria-label={`New goal for ${item.title}`} onClick={() => setAdding(true)}>
+          <button className={newGoalClass(layout)} type="button" aria-label={`Add goal for ${item.title}`} onClick={() => setAdding(true)}>
             <Icon name="plus" size={16} />
-            New goal
+            Add goal
           </button>
         </div>
       )}

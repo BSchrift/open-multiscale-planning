@@ -400,7 +400,7 @@ export function OneOffForm(props: {
           onChange={(title) => put({ title })}
           group="One offs"
           place="oneoffs"
-          newWords="New one off"
+          newWords="Add one off"
           chip={props.chip}
           tie={tie.field(!draft.title.trim())}
         />

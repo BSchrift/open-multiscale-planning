@@ -139,11 +139,11 @@ final class TodayBlocksUITests: ShellTestCase {
         let end = words(of: resumed, after: "ends at ")
         let proof = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Now, Proof the loaf, ' AND label CONTAINS %@", " to \(end), ")).firstMatch
         exists(proof)
-        // Under way again, it's back within its own times; tapped, its card's ring says the minutes spent: the 22 before
+        // Under way again, it's back within its own times; tapped, its card's ring says the minutes worked: the 22 before
         // the pause, give or take one. Resume counts the pause in whole minutes, to the nearest, so the seconds between
         // the seed and the Resume decide which: a Resume 38 seconds after it counted 38 minutes 38 seconds as 39, and the
-        // ring said 21 minutes spent.
-        let spent = app.page.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", "Pause, 2[123] minutes spent, .*")).firstMatch
+        // ring said 21 minutes worked.
+        let spent = app.page.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", "Pause, 2[123] minutes worked, .*")).firstMatch
         app.tap(proof, until: spent)
 
         // That runs into the next block, which the row over the day says, and the shift moves that block to start where
@@ -165,14 +165,14 @@ final class TodayBlocksUITests: ShellTestCase {
         // Five blocks yesterday went unanswered. On the phone a day's own blocks ask on themselves, so the sheet is for
         // earlier days', behind the strip footer's row of what's waiting, at the top of the page, and its Review.
         let app = launchApp(seed: "Seed missed yesterday", toastsStay: true)
-        let waiting = app.labeled("5 missed blocks to check in on")
+        let waiting = app.labeled("5 blocks to answer")
         exists(waiting)
         scrollTodayToTop(app)
         let review = app.webButton("Review")
         app.tap(waiting, until: review)
-        app.tap(review, until: app.labeled("5 missed blocks"))
+        app.tap(review, until: app.labeled("5 blocks to answer"))
 
-        app.tapLabeled("Not done: Mix the dough", until: app.labeled("4 missed blocks"))
+        app.tapLabeled("Not done: Mix the dough", until: app.labeled("4 blocks to answer"))
         gone(app.labeled("Not done: Mix the dough"))
 
         // Select ticks rows, as switches here, and Partly asks how much is left of each before it saves them together.
@@ -183,25 +183,25 @@ final class TodayBlocksUITests: ShellTestCase {
             reads(tick, "1")
         }
         app.tapLabeled("Partly", until: app.labeled("How much is left?"))
-        app.tapLabeled("Save 2 answers", until: app.labeled("2 missed blocks"))
+        app.tapLabeled("Save 2 answers", until: app.labeled("2 blocks to answer"))
 
         // A swipe down from the sheet's top strip, above its heading, puts it away, as Later does, and the footer's row,
         // which now counts what's to schedule first, brings it back.
-        let sheet = app.labeled(startingWith: "2 missed blocks,")
+        let sheet = app.labeled(startingWith: "2 blocks to answer,")
         exists(sheet)
         let strip = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 8))
         strip.press(forDuration: 0.1, thenDragTo: strip.withOffset(CGVector(dx: 0, dy: 200)))
         gone(sheet)
         // Focus going back as a sheet closes can scroll the page, so the footer is brought back to the top first.
         scrollTodayToTop(app)
-        app.tap(element(app, endingWith: "2 missed blocks to check in on"), until: review)
+        app.tap(element(app, endingWith: "2 blocks to answer"), until: review)
         app.tap(review, until: sheet)
 
         // Answering the last row closes the sheet, so its toast shows. Undo brings that block back, on its own now, so
         // Review asks it in the end prompt, whose Done answers it.
-        app.tapLabeled("Done: Shape the dough", until: app.labeled("1 missed block"))
+        app.tapLabeled("Done: Shape the dough", until: app.labeled("1 block to answer"))
         app.tapLabeled("Done: Proof the loaf", until: app.webText("Proof the loaf: done."))
-        let one = element(app, endingWith: "1 missed block to check in on")
+        let one = element(app, endingWith: "1 block to answer")
         app.tapLabeled("Undo", until: one)
         let prompt = app.webButton("Answer later")
         scrollTodayToTop(app)

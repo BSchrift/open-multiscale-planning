@@ -338,7 +338,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
     !placing || !at
       ? ''
       : late && plan
-        ? `Too late: plan it by ${dayName(plan.last)}.`
+        ? `Plan it by ${dayName(plan.last)}.`
         : gone
           ? 'That time has passed.'
           : slotNotes({ ...at, id: placing.mode === 'move' ? placing.block.id : 'draft' }, workOf(placing), ctx).join(' ');

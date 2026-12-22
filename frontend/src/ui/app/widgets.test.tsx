@@ -169,7 +169,7 @@ describe('what the widget’s buttons queued', () => {
 });
 
 describe('the widgets’ links', () => {
-  it("open the Inbox, Week (Today's week on phone), Plan your week and Today", async () => {
+  it("open the Inbox, Week (Today's week on phone), Plan the week and Today", async () => {
     const t = await renderApp({ seed, kind: 'ios', layout: 'phone' });
     const shows = (area: string) => waitFor(() => expect(document.documentElement.dataset.screen).toBe(area), { timeout: 5000 });
     await shows('today');

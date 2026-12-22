@@ -122,7 +122,7 @@ export function GoalSelect(props: {
     <div className="row nowrap fieldandbtn">
       {select}
       <Button size="compact" icon="plus" type="button" onClick={props.onNew}>
-        New goal
+        Add goal
       </Button>
     </div>
   );

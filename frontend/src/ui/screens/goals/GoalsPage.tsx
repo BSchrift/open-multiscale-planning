@@ -57,7 +57,7 @@ function RenameGoal(props: { goal: Objective; save(title: string): Promise<unkno
           maxLength={MAX_TITLE}
           {...tie.field()}
           className="field grow"
-          aria-label="Goal name"
+          aria-label={`Goal name, ${props.goal.title}`}
           autoFocus
           value={name}
           onChange={(event) => {
@@ -535,7 +535,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
       {!phone && (
         <form className="row newgoal" onSubmit={submitGoal}>
           <label className="small quiet" htmlFor="newgoal">
-            New goal
+            Goal name
           </label>
           <input maxLength={MAX_TITLE} id="newgoal" className="field grow" value={newGoal} onChange={(event) => setNewGoal(event.target.value)} />
           <Button type="submit">
@@ -551,7 +551,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
         <>
           <div className="row">
             <Button variant="quiet" icon="plus" type="button" aria-expanded={newGoalOpen} onClick={() => setNewGoalOpen(!newGoalOpen)}>
-              New goal
+              Add goal
             </Button>
             {!loosePractices.length && !looseProjects.length && (
               <Button variant="quiet" icon="plus" type="button" onClick={() => setAdding({ kind: 'practice', goal: null })}>
@@ -561,7 +561,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
           </div>
           {newGoalOpen && (
             <form className="row nowrap" onSubmit={submitGoal}>
-              <input maxLength={MAX_TITLE} className="field grow" aria-label="New goal" autoFocus value={newGoal} onChange={(event) => setNewGoal(event.target.value)} />
+              <input maxLength={MAX_TITLE} className="field grow" aria-label="Goal name" autoFocus value={newGoal} onChange={(event) => setNewGoal(event.target.value)} />
               <Button type="submit">
                 Add
               </Button>

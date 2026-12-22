@@ -127,7 +127,7 @@ export async function settled(page: Page): Promise<void> {
  * browser's hit is it or inside it. Scrolled into view first, as in a popover taller than its room.
  */
 export async function expectOnTop(target: Locator): Promise<void> {
-  await expect(target).toBeVisible();
+  await arrived(target);
   await target.scrollIntoViewIfNeeded();
   const covered = await target.evaluate((e) => {
     const r = e.getBoundingClientRect();

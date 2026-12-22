@@ -147,7 +147,7 @@ test("on a planned week, what changed since it was planned leads the phone's To 
     await tab(page, 'Week');
     const used = page.getByRole('region', { name: "How this week's time is used" });
     await expect(used.getByText('Since you planned, Mon Nov 2: 1 block to answer, 1 new in the Inbox')).toBeVisible();
-    await used.getByRole('button', { name: '1 block to answer' }).click();
+    await used.getByRole('button', { name: 'Answer 1 block' }).click();
     await expect(page.getByRole('dialog', { name: '1 block to answer' })).toBeVisible();
   }
   expect(errors).toEqual([]);

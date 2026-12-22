@@ -116,7 +116,7 @@ test("a note attached to a project shows on its goal's card and its page, and on
   await page.getByRole('combobox', { name: 'Attach note to' }).fill('kitchen');
   await page.keyboard.press('Enter');
   await card(page).getByRole('button', { name: 'Save as a note on Kitchen redo' }).click();
-  await expect(page.locator('.toast')).toContainText("Saved Tiles to 10x10 white, matt to Kitchen redo's notes.");
+  await expect(page.locator('.toast')).toContainText("Saved Tiles: 10x10 white, matt to Kitchen redo's notes.");
 
   // Shown on Today on a day chosen in its popup.
   const notes = await openNotes(page, phone);

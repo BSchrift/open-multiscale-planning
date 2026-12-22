@@ -338,7 +338,7 @@ test('answers time blocks on Today offline: how the last one went, then Start an
   await now.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(phone ? now.getByRole('button', { name: 'Mark done now' }) : now.getByText('In progress, time left')).toBeVisible();
   await now.getByRole('button', { name: 'Mark done now' }).click();
-  await expect(page.getByText('Marked Write the report done, free until 4pm.')).toBeVisible();
+  await expect(page.getByText('Marked Paint the fence done, free until 4pm.')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(times).toBeVisible();
   expect(await readRecord(page, 'time_block', 'b2')).toMatchObject({ started_at: expect.any(String) });

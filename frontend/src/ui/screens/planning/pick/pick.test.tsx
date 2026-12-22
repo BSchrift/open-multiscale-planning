@@ -264,7 +264,7 @@ describe('Pick tasks: overdue where it is', () => {
     expect(tick).toBeChecked();
     expect(within(screen.getByRole('region', { name: 'Does it fit?' })).getByText('+2h on Set date')).toBeInTheDocument();
     await userEvent.click(within(form).getByRole('button', { name: 'Set date' }));
-    expect(await screen.findByText('Kept Gather notes, due Nov 8. Added 2h.')).toBeInTheDocument();
+    expect(await screen.findByText('Kept Gather notes, due Nov 8 and added 2h.')).toBeInTheDocument();
     expect((await getRecord(t.db, 'milestone', 'm1'))?.due).toBe('2026-11-08');
     expect(await minutesOf(t, 't1')).toBe(120);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));

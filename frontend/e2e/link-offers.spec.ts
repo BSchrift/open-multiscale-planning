@@ -13,7 +13,7 @@ const NOW = new Date('2026-11-02T20:00:00Z'); // Monday 2pm.
 const SLEEP = 'https://www.sleepfoundation.org/sleep-hygiene';
 const NAME = `Read ${SLEEP} before bed`;
 // The item's row in the Inbox, named by its title and that it has details.
-const row = (page: Page) => pane(page, 'Inbox').getByRole('button', { name: `${NAME} Has details`, exact: true });
+const row = (page: Page) => pane(page, 'Inbox').getByRole('button', { name: `${NAME}, has details`, exact: true });
 
 const records: Seed[] = [
   { type: 'task', id: 'i1', fields: { kind: 'inbox', title: NAME, notes: 'Also https://www.cdc.gov/sleep/about/index.html' } },
@@ -46,7 +46,7 @@ test('Process takes an address: the link and the site’s name, and its Undo tak
   }
   await add.click();
   await expect(card(page).getByRole('heading', { name: 'Read sleepfoundation.org before bed', level: 1 })).toBeVisible();
-  await expect(toast(page)).toContainText('Link added.');
+  await expect(toast(page)).toContainText('Added a link to Read sleepfoundation.org before bed.');
   await expect(card(page).getByRole('button', { name: 'Links and photos, 1 link' })).toBeFocused();
   // The description's address is next.
   await expect(card(page).getByRole('button', { name: 'Add this link: cdc.gov' })).toBeVisible();

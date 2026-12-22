@@ -576,6 +576,34 @@ describe('Toast', () => {
   });
 });
 
+describe('A toast over a phone sheet', () => {
+  it("sits above the sheet's last buttons, pinned or not, so it never covers its way out", async () => {
+    function Page() {
+      const toast = useToast();
+      return (
+        <Sheet label="Read the notes" onClose={vi.fn()}>
+          <button type="button" onClick={() => toast.show('Kept Read the notes.', { undo: vi.fn() })}>Keep</button>
+          <div className="row" data-testid="foot">
+            <Button>Close</Button>
+          </div>
+        </Sheet>
+      );
+    }
+    await inApp(<Page />, 'phone');
+    const foot = screen.getByTestId('foot');
+    vi.spyOn(foot, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 0, y: window.innerHeight - 76, width: 390, height: 44 }));
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => foot });
+    try {
+      fireEvent.click(screen.getByText('Keep'));
+      const toast = screen.getByText('Kept Read the notes.').closest<HTMLElement>('.toast')!;
+      expect(toast).toHaveAttribute('data-docked');
+      expect(toast.style.getPropertyValue('--dock')).toBe('76px');
+    } finally {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+});
+
 describe('The green check', () => {
   const check = () => document.querySelector<HTMLElement>('.clearveil');
   function Host() {

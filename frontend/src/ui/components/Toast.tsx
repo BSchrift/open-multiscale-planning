@@ -20,6 +20,15 @@ import { DoneCheck } from './ds/DoneCheck';
 import { topLayer } from './layers';
 
 const PLAIN_MS = 3500;
+/** The last buttons of the phone sheet on top, which end it whether or not they're pinned, for the toast to sit above. */
+function sheetFoot(): HTMLElement[] {
+  const sheet = topLayer();
+  if (!sheet?.matches("[data-layout='phone'] .sheet")) return [];
+  const last = [...sheet.querySelectorAll<HTMLElement>('.btn')].at(-1);
+  const row = last?.closest<HTMLElement>('.row, .btnrow') ?? last;
+  return row && !row.closest('[data-dock]') ? [row] : [];
+}
+
 /** What keeps Esc for itself while it's open. Not desktop's corner prompt, which has Esc only with focus inside it. */
 const OPEN = '[role=dialog]:not(.prompt), [role=menu], [role=listbox]';
 /** Inputs that take no typing. */
@@ -395,7 +404,7 @@ export function ToastProvider(props: { children: ReactNode }) {
     };
     const read = () => {
       sized?.disconnect();
-      docks = [...document.querySelectorAll<HTMLElement>('[data-dock]')];
+      docks = [...document.querySelectorAll<HTMLElement>('[data-dock]'), ...sheetFoot()];
       for (const dock of [el, ...docks]) sized?.observe(dock);
       place();
     };
@@ -403,7 +412,10 @@ export function ToastProvider(props: { children: ReactNode }) {
     const changed = typeof MutationObserver === 'undefined' ? null : new MutationObserver(read);
     changed?.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-dock'] });
     window.addEventListener('resize', place);
+    // A sheet sliding in is measured again where it comes to rest.
+    document.addEventListener('animationend', place);
     return () => {
+      document.removeEventListener('animationend', place);
       sized?.disconnect();
       changed?.disconnect();
       window.removeEventListener('resize', place);

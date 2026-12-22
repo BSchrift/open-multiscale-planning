@@ -197,11 +197,11 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   expect(errors).toEqual([]);
 });
 
-test('turns off the slide with reduced motion', async ({ page }, info) => {
+test('fades rather than slides with reduced motion', async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const phone = info.project.name === 'phone';
   await (phone ? openOnPhone(page) : open(page));
-  await expect(sheet(page, phone ? 5 : 6)).toHaveCSS('animation-name', 'none');
+  await expect(sheet(page, phone ? 5 : 6)).toHaveCSS('animation-name', 'layer-fade');
 });
 
 test('screenshots of each state, for comparing with the design', async ({ page }, info) => {

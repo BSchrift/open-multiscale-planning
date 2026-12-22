@@ -81,7 +81,7 @@ function Group(props: { since: SincePlanned; children: ReactNode }) {
   );
 }
 
-/** The foot of desktop Week's summary card: "Since you planned, Mon Nov 2: 2 missed blocks, 3 new in the Inbox". */
+/** The foot of desktop Week's summary card: "Since you planned, Mon Nov 2: 2 blocks to answer, 3 new in the Inbox". */
 export function SinceLine(props: { since: SincePlanned; onCheckIn(): void }) {
   const { since } = props;
   const title = useSinceTitle(since);

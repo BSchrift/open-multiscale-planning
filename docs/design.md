@@ -242,7 +242,7 @@ aren't layers.
 with `CLOSE_AS = 'word'`), a hairline under it once its body scrolls. On phone a grabber sits above it, dragged down to
 close. `footer` docks its actions at the bottom, sticky, over a raised background; `tall` opens it at 86% of the screen. Its
 scrim is hidden from screen readers: Close is the head's button. A sheet opened from a sheet sits over the first's scrim.
-Toasts over a sheet dock above its footer.
+On phone a toast over a sheet sits above the sheet's last buttons, pinned or not.
 
 **Every layer closes the same ways:** Esc, its ×, a press outside it and a drag down. With changes unsaved (`dirty`) all of
 them keep it open, say "Your changes aren't saved." over its buttons and put focus on Save; Cancel leaves without saving.

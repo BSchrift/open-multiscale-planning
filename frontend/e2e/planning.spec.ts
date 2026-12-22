@@ -105,7 +105,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
 
   if (phone) {
     // Does it fit opens what it's worked out from, the same words as its line.
-    await page.getByRole('button', { name: /^Does it fit\? .* planned, .*free of / }).click();
+    await page.getByRole('button', { name: /^Does it fit\? .* planned, .* free$/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Does it fit?' });
     await expect(sheet.getByRole('term')).toHaveText(['Available', 'Events', 'Free', 'Projects', 'Practices', 'One offs']);
     await page.screenshot({ path: info.outputPath(`fit-sheet-${info.project.name}.png`) });
@@ -318,7 +318,7 @@ test('a project past its end reads as a project, and Update date keeps an overdu
   if (phone) await expectTapTarget(editor.getByRole('button', { name: 'Set date' }));
   await page.screenshot({ path: info.outputPath(`pick-update-date-${info.project.name}.png`) });
   await editor.getByRole('button', { name: 'Set date' }).click();
-  await expect(page.getByText('Kept Gather notes, due Nov 12. Added 2h.')).toBeVisible();
+  await expect(page.getByText('Kept Gather notes, due Nov 12 and added 2h.')).toBeVisible();
   await expect(ask).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^2h this week: Collect the sources/ })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();

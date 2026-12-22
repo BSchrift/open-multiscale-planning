@@ -471,7 +471,7 @@ test('a press held on empty time drafts an hour there with a ring, and Capture o
   const at = await pressOnDay(page, '17:50', phone);
   const draft = page.locator('.cev.holddraft');
   await expect(draft).toBeVisible();
-  await expect(draft).toContainText('New task');
+  await expect(draft).toContainText('Untitled');
   await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
   await expect(draft).toHaveClass(/\bs-placing\b/);
   await expect.poll(() => rings(page)).toBe(1);

@@ -301,7 +301,7 @@ test('builds Mon, Tue and Fri with Friday at 9:30, which reopens as kept, with c
   await expect(editor.getByRole('switch', { name: 'Different time on some days' })).toBeChecked();
   await expect(editor.getByRole('group', { name: 'Time on each day' }).getByLabel('Friday', { exact: true })).toHaveValue('09:30');
   await editor.getByRole('radio', { name: 'Times a week' }).click();
-  await expect(editor.getByText('3 times a week', { exact: true })).toBeVisible();
+  await expect(editor.getByRole('status').filter({ hasText: '3 times a week' })).toBeVisible();
   await editor.screenshot({ path: info.outputPath(`practice-times-${info.project.name}.png`) });
   await editor.getByRole('button', { name: 'Cancel' }).click();
   expect(errors).toEqual([]);

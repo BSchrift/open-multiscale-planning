@@ -161,7 +161,7 @@ test('Google Calendar, signed out: Connect asks for a sign-in, and Disconnect as
   const connect = cal.getByRole('button', { name: 'Connect' });
   if (phone) await expectTapTarget(connect);
   await connect.click();
-  await expect(page.locator('.toast')).toContainText('Sign in first.');
+  await expect(page.locator('.toast')).toContainText("Couldn't reach Google Calendar: you're signed out.");
   await expect(cal.getByText('Not connected.')).toBeVisible();
 
   // Connected on another device: the record arrives by sync.
@@ -180,7 +180,7 @@ test('Google Calendar, signed out: Connect asks for a sign-in, and Disconnect as
   // Signed out, Disconnect can't reach Google, so it says so and stays connected.
   await disconnect.click();
   await cal.getByRole('button', { name: 'Disconnect Google Calendar' }).click();
-  await expect(page.locator('.toast')).toContainText('Sign in first.');
+  await expect(page.locator('.toast')).toContainText("Couldn't reach Google Calendar: you're signed out.");
   await expect(cal.getByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible();
   expect(errors).toEqual([]);
 });

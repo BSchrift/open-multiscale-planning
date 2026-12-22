@@ -386,7 +386,7 @@ export function PickStep(
         return { writes: [...picks, ...moved.writes] };
       });
       const words = `Kept ${ms.title}, due ${formatDate(date)}.`;
-      undoable(done, `${words}${sum ? ` Added ${formatMinutes(sum)}.` : ''}`, { name: 'Update date', subject: ofMilestone(ms), ...(sum ? { words } : {}) }, {
+      undoable(done, oneSentence(words, sum > 0 && `Added ${formatMinutes(sum)}.`), { name: 'Update date', subject: ofMilestone(ms), ...(sum ? { words } : {}) }, {
         spoken: `${fitWords(use.used + sum)}.`,
         focusUndo: true,
       });

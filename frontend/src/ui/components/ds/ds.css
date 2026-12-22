@@ -65,57 +65,81 @@
   color: var(--card);
 }
 
-/* Quiet: a text button, for the least of the actions in a place. */
+/* Quiet: a faint capsule, for the least of the actions in a place, and --pressed under the pointer or a finger. A
+   capsule or a circle at a button's size is always a control: a state is a squared tag, and where you are is a rule. */
 .btn.plain {
   border-color: transparent;
-  background: transparent;
+  border-radius: var(--radius-pill);
+  background: var(--wash);
   color: var(--accent-text);
-  /* Flush with the text above it. */
-  padding-inline: 0 var(--space-3);
 }
 
-/* On phone a quiet button is a wash capsule at control height on the control's radius, never the pill's, so it can't
-   read as a neutral state pill: those stay small, on --wash, on the pill radius and out of the Tab order. */
-[data-layout='phone'] .btn.plain:not(.pills) {
-  background: var(--wash);
-  padding-inline: var(--space-4);
+[data-layout='desktop'] .btn.plain:hover:not(:disabled, [aria-disabled='true']),
+.btn.plain:active:not(:disabled, [aria-disabled='true']) {
+  background: var(--pressed);
+  box-shadow: none;
 }
 
 /* Quiet, holding tag pills, as the tag filter's is when a tag is chosen: outlined at 3:1 in ink-2, to show they're
    chosen. The look only: it says nothing to a screen reader. */
 .btn.plain.pills {
   border-color: var(--line);
+  border-radius: var(--radius-control);
   background: var(--card);
   color: var(--ink-2);
   font-weight: var(--fw-regular);
   padding-inline: var(--space-2);
 }
 
-/* Only an icon: square, named in full by its label. */
+/* Only an icon: a tonal circle, named in full by its label, the icon in ink-2. */
 .btn.btn-icon {
   min-width: var(--tap);
   padding: 0;
-  color: var(--ink-2);
-}
-
-/* Chrome: page chrome's icon buttons (the arrows, zoom, More, a sheet's close), a tonal wash circle, the icon in ink-2. */
-.btn.btn-icon.chrome {
   border-color: transparent;
   border-radius: var(--radius-circle);
   background: var(--wash);
+  color: var(--ink-2);
 }
 
-/* Can't be used yet, but still in the Tab order: no fill, the disabled words and icon, its own shape. */
-.btn[aria-disabled='true'] {
+/* One that adds or changes something (the flows' Add, a stepper's minus and plus, Process's Undo) keeps its outline,
+   since the wash alone is about 1.2:1. */
+.btn.btn-icon.outlined {
+  border-color: var(--line);
+  border-radius: var(--radius-control);
+  background: var(--card);
+}
+
+/* Can't be used yet, but still in the Tab order: no fill, the disabled words and icon, its own shape. A busy button
+   keeps its look, with a spinner in its icon's place. */
+.btn[aria-disabled='true']:not([aria-busy='true']) {
   border-color: var(--disabled-edge);
   background: transparent;
   color: var(--disabled-ink);
   cursor: default;
 }
 
-.btn.btn-icon.chrome[aria-disabled='true'] {
+.btn:is(.plain, .btn-icon:not(.outlined))[aria-disabled='true']:not([aria-busy='true']) {
   border-color: transparent;
-  background: transparent;
+}
+
+.btn[aria-busy='true'] {
+  cursor: default;
+}
+
+.btn .spinner {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  border-color: currentColor;
+  border-top-color: transparent;
+}
+
+/* The key that presses it, at its end. The phone has no keys to show. */
+[data-layout='phone'] .btn > .keycap {
+  display: none;
+}
+
+.btn > .keycap {
+  margin-inline-start: var(--space-1);
 }
 
 [data-layout='desktop'] .btn.sm {
@@ -137,7 +161,7 @@
   box-shadow: inset 0 0 0 100px var(--pressed);
 }
 
-[data-layout='desktop'] .btn.pri:not(.danger):hover:not(:disabled) {
+[data-layout='desktop'] .btn.pri:not(.danger):hover:not(:disabled, [aria-disabled='true']) {
   border-color: var(--accent-hover);
   background: var(--accent-hover);
   box-shadow: none;
@@ -148,15 +172,17 @@
   cursor: default;
 }
 
-/* A toggle chip: a day or a filter. On, it takes the accent's tint and a 3:1 boundary. */
+/* A toggle chip that grows with its words, such as a filter: a capsule. On, it takes the chosen look: a 2px ink edge,
+   strong words and a leading done icon on the card. */
 .chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: var(--space-1);
   min-height: var(--tap-compact);
   padding: var(--space-1) var(--space-3);
   border: var(--border-hairline) solid var(--line);
-  border-radius: var(--radius-block);
+  border-radius: var(--radius-pill);
   background: var(--card);
   color: var(--ink);
   font-size: var(--fs-label);
@@ -168,10 +194,12 @@
 }
 
 .chip[aria-pressed='true'] {
-  border-color: var(--accent-text);
-  background: var(--accent-tint);
-  color: var(--accent-text);
+  border-color: var(--chosen-edge);
+  background: var(--chosen-fill);
+  color: var(--chosen-ink);
   font-weight: var(--fw-strong);
+  /* With the border, the 2px edge, and nothing moves as it's chosen. */
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--chosen-edge);
 }
 
 /* Off, as a day gone by: sunk into the page, its words muted. */
@@ -234,7 +262,7 @@
   }
 }
 
-/* A segmented control: Calendar | List. The chosen view is filled with the accent's tint. */
+/* A segmented control: Calendar | List. The one chosen takes the chosen look on the track. */
 .seg {
   display: inline-flex;
   gap: var(--space-1);
@@ -258,10 +286,18 @@
   min-height: var(--tap);
 }
 
-.seg > button[aria-pressed='true'] {
-  background: var(--card);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 var(--border-hairline) var(--line);
+.seg > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+.seg > button:is([aria-pressed='true'], [aria-checked='true']) {
+  background: var(--chosen-fill);
+  color: var(--chosen-ink);
+  font-weight: var(--fw-strong);
+  box-shadow: inset 0 0 0 var(--border-emphasis) var(--chosen-edge);
 }
 
 /* A text field with its label above. */

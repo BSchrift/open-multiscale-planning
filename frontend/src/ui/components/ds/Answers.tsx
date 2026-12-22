@@ -4,18 +4,12 @@
 
 import { useId } from 'react';
 import type { ReactNode } from 'react';
+import { answerWord } from '../../../core/answered';
 import type { BlockAnswer } from '../../../core/answered';
 import { Button } from './Button';
 import type { IconName } from './Icon';
 
-const WORDS: Record<'task' | 'practice', Record<BlockAnswer, string>> = {
-  task: { done: 'Done', partly: 'Partly', notdone: 'Not done' },
-  practice: { done: 'Did it', partly: 'Some', notdone: 'Skipped' },
-};
 const ICONS: Record<BlockAnswer, IconName> = { done: 'done', partly: 'partly', notdone: 'not-done' };
-
-/** The answer words for a block: Done, Partly, Not done; for a practice, Did it, Some, Skipped. */
-export const answerWord = (answer: BlockAnswer, practice = false) => WORDS[practice ? 'practice' : 'task'][answer];
 
 /**
  * Icon-and-word buttons, each named word first with the block, "Done: Write the report". `filled` is the one that
@@ -75,14 +69,14 @@ export function Stepper(props: {
   const atMax = value + step > max;
   return (
     <div className="numstepper" role="group" aria-label={props.label} aria-labelledby={props.labelledBy}>
-      <Button variant="icon" icon="minus" label={`${props.less}${of}`} aria-disabled={atMin || undefined} autoFocus={props.autoFocus} onClick={() => !atMin && props.onChange(value - step)} />
+      <Button variant="icon" outlined icon="minus" label={`${props.less}${of}`} aria-disabled={atMin || undefined} autoFocus={props.autoFocus} onClick={() => !atMin && props.onChange(value - step)} />
       <span className="stepvalue">
         <span aria-hidden="true">{props.shown(value)}</span>
         <span className="sr" role="status">
           {props.said(value)}
         </span>
       </span>
-      <Button variant="icon" icon="plus" label={`${props.more}${of}`} aria-disabled={atMax || undefined} onClick={() => !atMax && props.onChange(value + step)} />
+      <Button variant="icon" outlined icon="plus" label={`${props.more}${of}`} aria-disabled={atMax || undefined} onClick={() => !atMax && props.onChange(value + step)} />
     </div>
   );
 }

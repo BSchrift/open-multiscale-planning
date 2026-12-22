@@ -21,6 +21,7 @@ import { NowLine } from '../NowLine';
 import type { BlockKind } from '../blocks/describe';
 import { OutcomeTag } from '../blocks/Outcome';
 import { blockClass, blockLead, BlockMarks, blockState, LOOK } from '../ds/Block';
+import { DayLabel } from '../ds/Calendar';
 import { columnStyle, laneRows, overlapGroups, overlapNote } from './columns';
 import { bandAt, clearLane, holdToDrag, overLane } from './drop';
 import type { useHoldToCreate } from './holdCreate';
@@ -338,14 +339,18 @@ export function WeekGrid(props: WeekGridProps) {
                   aria-label={`Done on ${dayName(date)}: ${finishedCount(count).toLowerCase()}`}
                   onClick={() => props.done!.open(date)}
                 >
-                  <span className="strong">{dayName(date)}</span>{' '}
+                  <span className="strong" aria-current={props.now?.date === date ? 'date' : undefined}>
+                    <DayLabel name={dayName(date)} today={props.now?.date === date} />
+                  </span>{' '}
                   <span className="free dnlink">
                     {finishedCount(count)} <Icon name="chevron-right" size={16} />
                   </span>
                 </button>
               ) : (
                 <div className={`colhead${free < base * TIGHT_SHARE ? ' tight' : ''}`}>
-                  <span className="strong">{dayName(date)}</span>
+                  <span className="strong" aria-current={props.now?.date === date ? 'date' : undefined}>
+                    <DayLabel name={dayName(date)} today={props.now?.date === date} />
+                  </span>
                   <span className="free">{note ?? (editing || past ? '' : `${formatMinutes(free)} free`)}</span>
                 </div>
               )}

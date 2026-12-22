@@ -1,6 +1,7 @@
 /* The shared parts that replace hand-built versions on every screen (docs/design.md). Every value comes from tokens.css. */
 
-/* ActionBar: quiet, secondary, then the one primary at the end; stacked full width, primary first, at large text. */
+/* ActionBar: quiet, secondary, then the one primary at the end; stacked full width, primary first, where they don't fit
+   or at large text. Its parts render in the order drawn, so nothing here reorders them. */
 .actionbar {
   display: flex;
   flex-direction: column;
@@ -30,17 +31,22 @@
   display: contents;
 }
 
-.actionbar[data-text='large'] .actionbtns {
+.actionbtns[data-stacked] {
   flex-direction: column;
   align-items: stretch;
 }
 
-.actionbar[data-text='large'] .btn {
+.actionbtns[data-stacked] .btn {
   width: 100%;
 }
 
+/* Every button in the bar at the primary's height, a compact one too. */
+[data-layout] .actionbar .btn {
+  min-height: var(--tap);
+}
+
 /* A flow's one commit button, at Heading size and at least 56px, and every button beside it at its height. */
-.actionbar.commit .btn {
+[data-layout] .actionbar.commit .btn {
   min-height: var(--commit-h);
 }
 
@@ -49,7 +55,8 @@
   line-height: var(--lh-heading);
 }
 
-/* PinnedBar: opaque, stuck to its scroller's edge while it fits the budget. */
+/* PinnedBar: opaque, stuck to its scroller's edge while it fits the budget. Heads all stick at the top, so each covers the
+   last one as it gets there, and one shows at a time. */
 .pinnedbar {
   background: var(--raised);
 }
@@ -75,6 +82,35 @@
   gap: var(--space-1);
 }
 
+.pageheadsum {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
+/* The title folded to one line, at the top once the head has scrolled away. No height of its own, so nothing moves. */
+.pageheadfold {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  height: 0;
+}
+
+.pageheadfold > span {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  padding: var(--space-2) var(--space-1);
+  overflow: hidden;
+  border-bottom: var(--border-hairline) solid var(--hairline);
+  background: var(--ground);
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .pageheadrow {
   display: flex;
   flex-wrap: wrap;
@@ -86,6 +122,7 @@
   margin: 0;
   min-width: 0;
   overflow-wrap: break-word;
+  text-wrap: balance;
   font-size: var(--fs-title);
   line-height: var(--lh-title);
   font-weight: var(--fw-strong);
@@ -127,6 +164,7 @@
 
 .timenavlabel {
   min-width: 0;
+  color: var(--ink);
   font-weight: var(--fw-strong);
   font-variant-numeric: tabular-nums;
 }
@@ -200,7 +238,55 @@
   color: var(--ink-3);
 }
 
-/* ListRow: a leading column, then the title and meta, then the trailing column. Timed rows lead with their time. */
+/* ListRow: a leading column, then the title and meta, then the trailing column. Timed rows lead with their time. A row
+   that opens is pressed anywhere: its title is the button, stretched over it, with its own controls above that. */
+.lrow.opens {
+  position: relative;
+}
+
+button.lrowtitle {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+}
+
+button.lrowtitle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+button.lrowtitle:focus-visible {
+  outline: none;
+}
+
+button.lrowtitle:focus-visible::after {
+  outline: var(--border-emphasis) solid var(--focus);
+  outline-offset: calc(-1 * var(--border-emphasis));
+}
+
+[data-layout='desktop'] .lrow.opens:hover {
+  background: var(--wash);
+}
+
+.lrow.opens:active:not(:has(.lrowtrail :active, .lrowlead :active)) {
+  background: var(--pressed);
+}
+
+/* On --pressed over a raised sheet the meta's own grey is too faint in dark. */
+.lrow.opens:active .lrowmeta,
+.lrow.opens:active .lrowtime {
+  color: var(--ink-2);
+}
+
+.lrow.opens :is(.lrowlead, .lrowtrail) > :is(button, a, label, input, .answerbtns) {
+  position: relative;
+  z-index: var(--z-raised);
+}
+
 .lrow.lead {
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
@@ -222,6 +308,12 @@
 
 .lrowtitle {
   overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+
+.lrowtrail {
+  justify-content: flex-end;
+  min-width: var(--trail);
 }
 
 /* At large text on phone a row stacks: its time goes above, its trailing column under the title, and a leading mark stays
@@ -248,7 +340,8 @@
   flex-wrap: wrap;
 }
 
-/* An empty list keeps one row's height, with no outline; the line is the list's only content. */
+/* An empty list keeps one row's height; the line is the list's only content. On the ground it's a card's, with a hairline
+   edge, never a dashed one. */
 .empty {
   display: flex;
   flex-wrap: wrap;
@@ -261,6 +354,10 @@
 
 .empty p {
   margin: 0;
+}
+
+.empty.card {
+  border: var(--border-hairline) solid var(--hairline);
 }
 
 .errorstate {
@@ -405,6 +502,17 @@
   height: var(--space-2);
 }
 
+/* The one on view in a set: strong words over a 2px rule. */
+.meter.current .meterline {
+  color: var(--current-ink);
+  font-weight: var(--fw-strong);
+}
+
+.meter.current {
+  padding-block-end: var(--space-1);
+  box-shadow: inset 0 calc(-1 * var(--border-emphasis)) 0 var(--current-rule);
+}
+
 .meter.bare .metertrack {
   box-shadow: inset 0 0 0 var(--border-hairline) var(--line);
 }
@@ -447,6 +555,7 @@
 }
 
 .barcols li {
+  padding-block-end: var(--space-1);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -494,12 +603,16 @@
   color: var(--ink-3);
 }
 
-.barcols li.chosen .barcollabel {
-  font-weight: var(--fw-strong);
-  box-shadow: 0 var(--border-emphasis) 0 var(--ink);
+.barcols li[aria-current] {
+  box-shadow: inset 0 calc(-1 * var(--border-emphasis)) 0 var(--current-rule);
 }
 
-/* Timeline: an axis of weeks, a track per row, diamonds, the today line and this week's column. */
+.barcols li[aria-current] :is(.barcollabel, .barcolsecond) {
+  color: var(--current-ink);
+  font-weight: var(--fw-strong);
+}
+
+/* Timeline: an axis of weeks, a track per row, diamonds, the today line, the stretch's band and this week's column. */
 .timeline {
   position: relative;
 }
@@ -557,11 +670,29 @@
   box-shadow: inset 0 0 0 var(--border-hairline) var(--oneoff);
 }
 
+/* Two things in two looks: the stretch's band is the card on the track, this week's column a wash over it. */
+.tlband,
 .tlweek {
   position: absolute;
   top: calc(-1 * var(--space-2));
   bottom: 0;
+  border-inline: var(--border-hairline) solid var(--line);
+}
+
+.tlband {
+  background: var(--card);
+}
+
+.tlweek {
   background: var(--wash);
+}
+
+.tlbandlabel {
+  margin: 0 0 var(--space-1);
+  color: var(--ink);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  font-weight: var(--fw-strong);
 }
 
 .tltoday {
@@ -616,7 +747,6 @@
   color: var(--ink-2);
 }
 
-.confirmbtns,
 .promptanswers,
 .answerbtns,
 .timeoffers {
@@ -637,31 +767,36 @@
   font-weight: var(--fw-strong);
 }
 
-/* Tooltip: the toast's inverse look, ink with card words at Caption. */
-.tipwrap {
-  position: relative;
-  display: inline-flex;
-}
-
+/* Tooltip: the toast's inverse look, ink with card words at Caption, placed over its trigger by Tooltip.tsx. */
 .tooltip {
-  position: absolute;
-  bottom: calc(100% + var(--space-1));
-  left: 50%;
+  position: fixed;
   z-index: var(--z-toast);
   width: max-content;
-  max-width: calc(var(--space-16) * 4);
+  max-width: min(calc(var(--space-16) * 4), calc(100vw - var(--space-4)));
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-block);
   background: var(--ink);
   color: var(--card);
   font-size: var(--fs-caption);
   line-height: var(--lh-caption);
-  transform: translateX(-50%);
-  pointer-events: auto;
+  overflow-wrap: break-word;
 }
 
-.tooltip[hidden] {
-  display: none;
+/* Keycap: a key read out in words where the keys are the content. */
+.keysaid {
+  display: inline-flex;
+}
+
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+.btn.pri > .keycap {
+  border-color: currentColor;
+  color: inherit;
 }
 
 /* Stepper: minus and plus at least the tap size, growing with the text, with the value in place between them. */
@@ -718,15 +853,8 @@
   font-size: var(--fs-label);
 }
 
-.seg > button[role='radio'] {
+.seg > button[role='radio']:not([aria-checked='true']) {
   font-weight: var(--fw-regular);
-}
-
-.seg > button[aria-checked='true'] {
-  background: var(--chosen-fill);
-  color: var(--chosen-ink);
-  font-weight: var(--fw-strong);
-  box-shadow: inset 0 0 0 var(--border-hairline) var(--chosen-edge);
 }
 
 .seg.stacked {
@@ -737,6 +865,7 @@
 }
 
 .seg.stacked > button {
+  justify-content: flex-start;
   min-height: var(--tap);
   border: var(--border-hairline) solid var(--line);
   border-radius: var(--radius-control);
@@ -747,15 +876,12 @@
 
 .seg.stacked > button[aria-checked='true'] {
   border-color: var(--chosen-edge);
-  background: var(--chosen-fill);
-  color: var(--chosen-ink);
-  box-shadow: none;
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--chosen-edge);
 }
 
 .fieldbtn {
   display: inline-flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
   min-height: var(--tap);
   padding: var(--space-2) var(--space-3);
@@ -771,12 +897,27 @@
   min-height: var(--tap-compact);
 }
 
+/* The value shows whole, and wraps. */
+.fieldvalue {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.fieldbtn.empty .fieldvalue,
+.fieldbtn > .ico {
+  color: var(--ink-3);
+}
+
 .choicelist {
   display: flex;
   flex-direction: column;
 }
 
 .choicelist > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   min-height: var(--tap);
   padding: var(--space-2) var(--space-3);
   border: 0;
@@ -791,9 +932,24 @@
   background: var(--chosen-fill);
   color: var(--chosen-ink);
   font-weight: var(--fw-strong);
+  box-shadow: inset 0 0 0 var(--border-emphasis) var(--chosen-edge);
 }
 
-/* Toggle: control height on the control radius; on, the chosen look with a leading tick; off, the 3:1 line. */
+/* An option's words, with a line of detail under them. */
+.choicewords {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.choicedetail {
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  font-weight: var(--fw-regular);
+}
+
+/* Toggle: a capsule at control height; on, the chosen look with a leading done icon; off, the 3:1 line. */
 .toggle {
   display: inline-flex;
   align-items: center;
@@ -802,7 +958,7 @@
   min-width: var(--tap);
   padding: var(--space-2) var(--space-3);
   border: var(--border-hairline) solid var(--line);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
   background: var(--card);
   color: var(--ink);
   font-size: var(--fs-label);
@@ -817,6 +973,7 @@
   background: var(--chosen-fill);
   color: var(--chosen-ink);
   font-weight: var(--fw-strong);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--chosen-edge);
 }
 
 /* FormRow: the label above, then the field, help and error. */
@@ -942,6 +1099,94 @@
   font-size: var(--fs-meta);
 }
 
+/* A sheet with its own head and foot scrolls between them: they reach its edges, and it pads its content. */
+[data-layout] .sheet.framed {
+  padding: 0;
+  overflow-y: auto;
+}
+
+[data-layout='desktop'] .sheet.framed {
+  max-height: calc(100vh - 2 * var(--space-16));
+}
+
+.sheet.framed > .pinnedbar {
+  padding: var(--space-3) var(--space-4);
+}
+
+.sheet.framed > .pinnedbar[data-pinned='top'] {
+  border-radius: inherit;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+/* The hairline is there only while something has scrolled under the head. */
+.sheet.framed > .pinnedbar[data-scrolled]:not([data-unpinned]) {
+  box-shadow: 0 var(--border-hairline) 0 var(--hairline);
+}
+
+[data-layout='phone'] .sheet.framed > .pinnedbar[data-pinned='bottom'] {
+  padding-bottom: max(var(--space-4), env(safe-area-inset-bottom));
+}
+
+.sheetbody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-stack);
+  padding: var(--space-1) var(--space-4) var(--space-4);
+}
+
+/* Not for a picker: it's as tall as its rows. */
+[data-layout='phone'] .sheet.framed.tall {
+  height: var(--sheet-room);
+  max-height: var(--sheet-room);
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet.framed.tall > .sheetbody {
+  flex: 1 0 auto;
+}
+
+/* A sheet over a sheet: its scrim covers the lower one too. */
+[data-layout='phone'] .sheet ~ .scrim {
+  z-index: calc(var(--z-overlay) + 1);
+}
+
+/* A sheet rises on phone; a dialog fades in and lifts a little on desktop. With reduced motion it's just there. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout='phone'] .sheet {
+    animation: sheet-rise var(--dur-slow) var(--ease);
+  }
+
+  [data-layout='desktop'] .sheet {
+    animation: sheet-lift var(--dur-medium) var(--ease);
+  }
+
+  .scrim,
+  .overlay {
+    animation: sheet-dim var(--dur-medium) var(--ease);
+  }
+}
+
+@keyframes sheet-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-lift {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
+
+@keyframes sheet-dim {
+  from {
+    background-color: transparent;
+  }
+}
+
 /* SheetHead: on phone the grabber, the title centred and Close at the trailing edge. */
 .sheethead {
   display: grid;
@@ -957,7 +1202,9 @@
   line-height: var(--lh-heading);
 }
 
+/* The whole head drags the sheet, so the phone doesn't scroll it instead. */
 .sheethead.phone {
+  touch-action: none;
   grid-template-columns: minmax(var(--tap), 1fr) auto minmax(var(--tap), 1fr);
 }
 
@@ -1023,6 +1270,7 @@
   overflow-x: auto;
 }
 
+/* The current step is strong over a 2px rule; the others are regular. */
 .flowtabs > button {
   display: inline-flex;
   align-items: center;
@@ -1041,20 +1289,21 @@
   min-height: var(--tap-compact);
 }
 
+[data-layout='desktop'] .flowtabs > button:hover {
+  background: var(--wash);
+}
+
 .flowtabs > button[aria-selected='true'] {
-  background: var(--chosen-fill);
-  color: var(--chosen-ink);
+  border-radius: 0;
+  color: var(--current-ink);
   font-weight: var(--fw-strong);
+  box-shadow: inset 0 calc(-1 * var(--border-emphasis)) 0 var(--current-rule);
 }
 
 .flowcount {
   color: var(--ink-3);
   font-size: var(--fs-meta);
   font-weight: var(--fw-regular);
-}
-
-.flowadd {
-  border-color: var(--line);
 }
 
 .flowpanel {
@@ -1065,63 +1314,45 @@
   padding-inline: var(--space-4);
 }
 
-/* PlacePicker: Inbox and One offs first, then each goal over its places, with a search. */
+/* PlacePicker: Inbox and One offs first, then each goal over its places, with a search; SearchList draws the rows. */
 .placepicker {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
-.placelist ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.placefield {
+  position: relative;
 }
 
-.placegroup {
-  padding: var(--space-2) var(--space-3) var(--space-1);
-  color: var(--ink-3);
-  font-size: var(--fs-meta);
-  font-weight: var(--fw-strong);
-}
-
-.placeopt {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+.placefield > .fieldbtn {
   width: 100%;
-  min-height: var(--tap);
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: var(--radius-block);
-  background: transparent;
-  color: var(--ink);
-  font-size: var(--fs-label);
-  text-align: start;
 }
 
-[data-layout='desktop'] .placeopt {
-  min-height: var(--tap-compact);
+.placename {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
-.placeopt.depth1 {
+[data-layout] .pkopt.placeopt.depth1 {
   padding-inline-start: var(--space-8);
 }
 
-.placeopt.depth2 {
+[data-layout] .pkopt.placeopt.depth2 {
   padding-inline-start: var(--space-12);
-}
-
-.placeopt[aria-current='true'] {
-  background: var(--chosen-fill);
-  color: var(--chosen-ink);
-  font-weight: var(--fw-strong);
 }
 
 .placenone {
   margin: 0;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
   color: var(--ink-3);
+}
+
+.placefoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 /* ToScheduleList: rows, or one-row cards. */
@@ -1145,7 +1376,20 @@
   background: var(--card);
 }
 
-/* The state pill with its icon: small and unfocusable, on the pill radius. */
+/* Today's figure in a strip or a day heading: the card's colour on an ink disc, whichever day is on view. */
+.todayfigure {
+  display: inline-block;
+  min-width: 1.7em;
+  padding-inline: 0.3em;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--card);
+  font-weight: var(--fw-strong);
+  line-height: 1.7;
+  text-align: center;
+}
+
+/* A state's tag with its icon, squared. */
 .pill.withicon {
   display: inline-flex;
   align-items: center;

@@ -5,11 +5,11 @@
 /* Skip to content: .sr until the first Tab reaches it, then a card over the nav's corner. */
 :where([data-layout='desktop']) .skiplink:focus{position:fixed;left:var(--space-2);top:var(--space-2);width:auto;height:auto;overflow:visible;clip-path:none;z-index:var(--z-toast);padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);background:var(--card);color:var(--ink);font-weight:var(--fw-strong);box-shadow:var(--shadow-2);outline:2px solid var(--focus);outline-offset:2px}
 /* Trimmed to the digits' cap height, so they sit in the middle of the circle whatever the font's line spacing. */
-:where([data-layout='desktop']) .navcount{align-self:center;min-width:20px;height:20px;padding:calc((calc(var(--space-4) + var(--space-1)) - 1cap) / 2) var(--space-1);border-radius:var(--radius-pill);background:var(--project);color:var(--on-accent);font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:1;text-align:center;text-box:trim-both cap alphabetic}
+:where([data-layout='desktop']) .navcount{align-self:center;min-width:20px;height:20px;padding:calc((calc(var(--space-4) + var(--space-1)) - 1cap) / 2) var(--space-1);border-radius:var(--radius-pill);background:var(--accent);color:var(--on-accent);font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:1;text-align:center;text-box:trim-both cap alphabetic}
 :where([data-layout='desktop']) .nav{display:flex;flex-direction:column;gap:var(--space-1)}
 :where([data-layout='desktop']) .nav button{display:flex;justify-content:space-between;width:100%;min-height:40px;padding:var(--space-2);border:0;border-radius:var(--radius-block);background:transparent;text-align:left;color:var(--ink-2)}
 :where([data-layout='desktop']) .nav button:hover{background:var(--wash)}
-:where([data-layout='desktop']) .nav button.on{background:var(--wash);color:var(--ink);font-weight:var(--fw-strong)}
+:where([data-layout='desktop']) .nav button.on{border-radius:0;color:var(--current-ink);font-weight:var(--fw-strong);box-shadow:inset 0 -2px 0 var(--current-rule)}
 :where([data-layout='desktop']) .capture{width:100%;justify-content:flex-start;padding-inline:var(--space-3);text-align:left}
 :where([data-layout='desktop']) .capture svg{flex:none;width:var(--icon-sm);height:var(--icon-sm)}
 :where([data-layout='desktop']) .capture span.key{margin-left:auto;color:var(--ink-3);font-size:var(--fs-caption);font-weight:var(--fw-regular);white-space:nowrap}
@@ -31,7 +31,7 @@
 :where([data-layout='desktop']) .qname.canopen,:where([data-layout='desktop']) .ptrack.canopen{cursor:pointer}
 :where([data-layout='desktop']) .cttip:hover::after,:where([data-layout='desktop']) .cttip:focus::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding:var(--space-1) var(--space-2);border-radius:var(--radius-block);background:var(--ink);color:var(--on-accent);font-size:var(--fs-caption);font-weight:var(--fw-regular);white-space:nowrap;z-index:calc(var(--z-raised) + 4)}
 :where([data-layout='desktop']) .cthandle{position:absolute;top:24px;width:16px;height:28px;margin-left:calc(-1 * var(--space-2));cursor:ew-resize;touch-action:none;z-index:calc(var(--z-raised) + 1)}
-:where([data-layout='desktop']) .cthandle::after{content:'';position:absolute;left:6px;top:4px;bottom:4px;width:4px;border-radius:var(--radius-block);background:var(--accent);box-shadow:0 0 0 1px var(--card)}
+:where([data-layout='desktop']) .cthandle::after{content:'';position:absolute;left:6px;top:4px;bottom:4px;width:4px;border-radius:var(--radius-block);background:var(--project);box-shadow:0 0 0 1px var(--card)}
 :where([data-layout='desktop']) .ctkey{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-4)}
 :where([data-layout='desktop']) .ctkey span{display:inline-flex;align-items:center;gap:var(--space-2)}
 :where([data-layout='desktop']) .ctkey .pdot{position:static;margin:0 var(--space-1)}
@@ -122,7 +122,7 @@
 :where([data-layout='desktop']) .backbtn{display:flex;align-items:center;gap:var(--space-1);margin-bottom:var(--space-4);padding:var(--space-1) 0;border:0;background:transparent;color:var(--accent-text)}
 :where([data-layout='desktop']) .backbtn:hover{text-decoration:underline;text-underline-offset:2px}
 :where([data-layout='desktop']) .card{border-radius:var(--radius-card)}
-:where([data-layout='desktop']) .now{border:1px solid var(--hairline);border-radius:var(--radius-card);padding:calc(var(--space-4) + var(--space-1));background:var(--accent-tint)}
+:where([data-layout='desktop']) .now{border:1px solid var(--hairline);border-radius:var(--radius-card);padding:calc(var(--space-4) + var(--space-1));background:var(--card)}
 :where([data-layout='desktop']) .attn{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;justify-content:space-between;padding:var(--space-2) var(--space-3);border:1px solid var(--hairline);border-radius:var(--radius-control);background:var(--card)}
 :where([data-layout='desktop']) .attn.warn{background:var(--warn-tint);border-color:var(--hairline);color:var(--warn)}
 :where([data-layout='desktop']) .tl{display:flex;flex-direction:column}
@@ -130,7 +130,6 @@
 :where([data-layout='desktop']) .tlbtn{display:grid;grid-template-columns:128px minmax(0,1fr) auto;align-items:center;gap:var(--space-2);width:100%;min-height:48px;padding:var(--space-2) var(--space-1);border:0;background:transparent;text-align:left}
 :where([data-layout='desktop']) .tlbtn:hover{background:var(--wash)}
 :where([data-layout='desktop']) .tlbusy{display:grid;grid-template-columns:128px minmax(0,1fr);align-items:center;gap:var(--space-2);min-height:40px;padding:var(--space-2) var(--space-1);color:var(--ink-3)}
-:where([data-layout='desktop']) .tlcur{background:var(--accent-tint)}
 :where([data-layout='desktop']) .prompt{position:fixed;right:24px;bottom:24px;width:380px;max-width:calc(100vw - 32px);border:1px solid var(--line);border-radius:var(--radius-card);background:var(--card);padding:var(--space-4);box-shadow:var(--shadow-2);z-index:var(--z-nav)}
 :where([data-layout='desktop']) .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;max-width:calc(100vw - 32px);padding:var(--space-3) var(--space-4);border-radius:var(--radius-control);background:var(--ink);color:var(--card);font-size:var(--fs-label);z-index:var(--z-toast)}
 :where([data-layout='desktop']) .overlay{position:fixed;inset:0;overflow-y:auto;background:var(--scrim);display:flex;justify-content:center;align-items:flex-start;padding:calc(var(--space-16) + var(--space-8)) var(--space-4);z-index:var(--z-overlay)}
@@ -163,7 +162,7 @@
 :where([data-layout='desktop']) .pcard{display:flex;flex-direction:column;gap:var(--space-2);margin:0 0 var(--space-3) calc(var(--space-8) + var(--space-2));padding:var(--space-3);border-radius:var(--radius-control);background:var(--wash)}
 :where([data-layout='desktop']) .ptrack{position:relative;height:36px;border-radius:var(--radius-block);background:var(--wash)}
 :where([data-layout='desktop']) .pspan{position:absolute;top:5px;height:6px;border-radius:var(--radius-block);background:var(--line)}
-:where([data-layout='desktop']) .pdot{position:absolute;top:3px;width:10px;height:10px;margin-left:calc(-1 * var(--space-1));transform:rotate(45deg);border:2px solid var(--accent);background:var(--card)}
+:where([data-layout='desktop']) .pdot{position:absolute;top:3px;width:10px;height:10px;margin-left:calc(-1 * var(--space-1));transform:rotate(45deg);border:2px solid var(--project);background:var(--card)}
 :where([data-layout='desktop']) .pkey{position:relative;display:inline-block;width:10px;height:10px;margin-right:var(--space-2)}
 :where([data-layout='desktop']) .pkey .pdot{top:0;margin-left:0}
 :where([data-layout='desktop']) .pmshead{padding:var(--space-2) 0 0}
@@ -192,7 +191,7 @@
 :where([data-layout='desktop']) .ev-ghost{z-index:calc(var(--z-raised) + 1);font-weight:var(--fw-strong);cursor:pointer}
 :where([data-layout='desktop']) .schedlist{display:flex;flex-direction:column;gap:var(--space-1);margin:0;padding:0;list-style:none}
 :where([data-layout='desktop']) .schedrow{display:flex;align-items:flex-start;border-radius:var(--radius-control);color:var(--ink-3)}
-:where([data-layout='desktop']) .schedrow.cur{background:var(--accent-tint);color:var(--ink)}
+:where([data-layout='desktop']) .schedrow.cur{border-radius:0;color:var(--current-ink);box-shadow:inset 0 -2px 0 var(--current-rule)}
 :where([data-layout='desktop']) .schedbtn{display:flex;flex:1;min-width:0;gap:var(--space-2);min-height:36px;padding:var(--space-2) var(--space-2);border:0;border-radius:var(--radius-control);background:transparent;color:inherit;text-align:left}
 :where([data-layout='desktop']) .schedbtn:hover{background:var(--wash)}
 :where([data-layout='desktop']) .schedrow.cur .schedbtn:hover{background:transparent}
@@ -214,14 +213,14 @@
 :where([data-layout='desktop']) .stepsnav{display:flex;align-items:center;gap:var(--space-2)}
 :where([data-layout='desktop']) .steptab{min-height:36px;padding:var(--space-1) var(--space-3);border:0;border-radius:var(--radius-block);background:transparent;color:var(--ink-3);font-size:var(--fs-label)}
 :where([data-layout='desktop']) .steptab:hover{background:var(--wash)}
-:where([data-layout='desktop']) .steptab.on{background:var(--accent-tint);color:var(--project-ink);font-weight:var(--fw-strong)}
+:where([data-layout='desktop']) .steptab.on{border-radius:0;color:var(--current-ink);font-weight:var(--fw-strong);box-shadow:inset 0 -2px 0 var(--current-rule)}
 :where([data-layout='desktop']) .steparrow{width:36px;height:36px;padding:0}
 :where([data-layout='desktop']) .mrow{display:flex;align-items:center;gap:var(--space-2);flex:1 1 100%;padding-left:calc(var(--space-8) + var(--space-2));font-size:var(--fs-caption);color:var(--ink-2);font-variant-numeric:tabular-nums}
 :where([data-layout='desktop']) .maintrow{display:flex;align-items:flex-start;gap:var(--space-3);padding:var(--space-3) 0;border-top:1px solid var(--hairline)}
 :where([data-layout='desktop']) .checkcircle{flex:none;appearance:none;-webkit-appearance:none;width:28px;height:28px;margin:var(--space-2);padding:0;border:1.5px solid var(--line);border-radius:var(--radius-circle);background:var(--card) center/16px no-repeat;cursor:pointer}
 :where([data-layout='desktop']) .checkcircle:hover{border-color:var(--accent)}
 :where([data-layout='desktop']) .capnum{font-size:var(--fs-title);font-weight:var(--fw-strong)}
-:where([data-layout='desktop']) .pill{display:inline-block;justify-self:start;flex:none;padding:var(--space-1) var(--space-2);border-radius:var(--radius-pill);font-size:var(--fs-caption);line-height:var(--lh-caption);font-weight:var(--fw-strong);white-space:nowrap}
+:where([data-layout='desktop']) .pill{display:inline-block;justify-self:start;flex:none;padding:var(--space-1) var(--space-2);border-radius:var(--radius-block);font-size:var(--fs-caption);line-height:var(--lh-caption);font-weight:var(--fw-strong);white-space:nowrap}
 :where([data-layout='desktop']) .short{font-weight:var(--fw-strong)}
 :where([data-layout='desktop']) .warn{display:flex;gap:var(--space-2);align-items:center;padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);background:var(--warn-tint);color:var(--warn);font-size:var(--fs-label)}
 :where([data-layout='desktop']) .goalhead{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-4)}

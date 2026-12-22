@@ -18,7 +18,7 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
     // one in the dialog it's in, such as Process's card, is.
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element;
-      const above = target.closest?.('[role="dialog"][aria-modal="true"]');
+      const above = target.closest?.('[data-layer]');
       if (!ref.current?.contains(target) && !(above && !above.contains(ref.current)) && !target.closest?.('.toast')) onClose();
     };
     document.addEventListener('pointerdown', onPointerDown);

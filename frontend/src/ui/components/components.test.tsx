@@ -82,6 +82,46 @@ describe('Toast', () => {
     expect(screen.queryByText('Moved')).toBeNull();
   });
 
+  it("builds its sentence, keeps one that says Couldn't until the next action, and gives a screen reader its minutes in full", async () => {
+    function Lines() {
+      const toast = useToast();
+      return (
+        <>
+          <button onClick={() => toast.show({ couldnt: 'save your change' })}>fail</button>
+          <button onClick={() => toast.show({ answered: 'partly', name: 'Write the report', minutes: 30 })}>answer</button>
+        </>
+      );
+    }
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await inApp(<Lines />);
+      await userEvent.click(screen.getByText('fail'));
+      act(() => vi.advanceTimersByTime(20_000));
+      expect(screen.getByText("Couldn't save your change.")).toBeVisible();
+      await userEvent.click(screen.getByText('answer'));
+      expect(screen.queryByText("Couldn't save your change.")).toBeNull();
+      expect(screen.getByText('Answered Write the report with Partly, 30m left.')).toHaveAttribute('aria-hidden', 'true');
+      expect(screen.getByText('Answered Write the report with Partly, 30 minutes left.')).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(20_000));
+      expect(screen.queryByText('Answered Write the report with Partly, 30m left.')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('offers an action other than Undo on a toast that stays', async () => {
+    const connect = vi.fn();
+    function Asks() {
+      const toast = useToast();
+      return <button onClick={() => toast.show('Disconnected Google Calendar.', { action: { label: 'Connect', run: connect }, stay: true })}>go</button>;
+    }
+    await inApp(<Asks />);
+    await userEvent.click(screen.getByText('go'));
+    await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(connect).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Disconnected Google Calendar.')).toBeNull();
+  });
+
   it('with focus moved to Undo, ignores an Enter still held from the key that saved, and takes a new press', async () => {
     const undo = vi.fn();
     function Saver() {
@@ -626,7 +666,7 @@ describe('Sheet', () => {
     const opener = screen.getByText('open');
     opener.focus();
     await userEvent.click(opener);
-    expect(screen.getByRole('dialog', { name: 'Edit' })).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('dialog', { name: 'Edit' })).toHaveAttribute('data-layer');
     expect(screen.getByRole('dialog')).toHaveFocus();
     await userEvent.tab();
     expect(screen.getByText('first')).toHaveFocus();
@@ -762,7 +802,7 @@ describe('Popover', () => {
         <Popover label="Add task" onClose={onClose}>
           <button>inside</button>
         </Popover>
-        <div role="dialog" aria-modal="true" aria-label="Revise chapter three">
+        <div role="dialog" data-layer="1" aria-label="Revise chapter three">
           <button>in the popup</button>
         </div>
         <div className="toast">
@@ -778,7 +818,7 @@ describe('Popover', () => {
   it('closes on a press elsewhere in the dialog it is in', async () => {
     const onClose = vi.fn();
     await inApp(
-      <div role="dialog" aria-modal="true" aria-label="Process Inbox">
+      <div role="dialog" data-layer="1" aria-label="Process Inbox">
         <button>on the card</button>
         <Popover label="Links and photos" onClose={onClose}>
           <button>inside</button>

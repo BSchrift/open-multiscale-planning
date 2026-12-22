@@ -152,7 +152,7 @@ test("desktop: Yes on Schedule's practice question keeps the new time on that da
   const ask = page.getByRole('group', { name: 'Use 7:15am in future weeks too?' });
   await expect(ask.getByRole('button')).toHaveText(['No, just this week', 'Yes, on Tuesdays', 'Yes, on Tuesdays and Wednesdays']);
   await ask.getByRole('button', { name: 'Yes, on Tuesdays', exact: true }).click();
-  await expect(page.getByText('Morning stretch is now 7:15am on Tuesdays.')).toBeVisible();
+  await expect(page.getByText('Changed Morning stretch to 7:15am on Tuesdays.')).toBeVisible();
   await expect(ask).toHaveCount(0);
   // Tuesday's own time, by weekday from Monday; Wednesday keeps the practice's 7am.
   const times = (await readRecord(page, 'practice', 'pr'))?.day_times as (number | null)[];

@@ -162,7 +162,7 @@ test("a Google account someone else has connected is refused, and the app says w
     const b = await device(browser, `e2e-${run}-b`, { timezoneId: ZONE });
     await signIn(b.page);
     await connect(b.page);
-    const taken = 'Calendar not connected. This Google account is connected to another Multiscale account. Disconnect it there, or connect a different Google account.';
+    const taken = "Couldn't connect Google Calendar: this Google account is connected to another Multiscale account.";
     await expect(b.page.getByText(taken)).toBeVisible(NETWORK);
     await expect(pane(b.page, 'Settings').getByRole('region', { name: 'Google Calendar' }).getByText('Not connected.')).toBeVisible();
     expect(b.errors).toEqual([]);

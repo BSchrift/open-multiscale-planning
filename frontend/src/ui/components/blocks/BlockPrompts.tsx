@@ -92,7 +92,7 @@ export function PromptFrame(props: { label: string; said?: string; asked?: boole
   if (!ready) return null;
   if (layout === 'phone' || props.sheet) {
     return (
-      <Sheet label={props.label} onClose={props.onClose} {...(props.tall ? { tall: true } : {})} {...(props.sheet ? { className: props.sheet } : {})}>
+      <Sheet label={props.label} onClose={props.onClose} {...(props.tall ? { tall: true } : {})} {...(props.sheet ? { className: props.sheet, ownTop: true } : {})}>
         {props.children}
       </Sheet>
     );

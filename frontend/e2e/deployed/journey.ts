@@ -45,7 +45,7 @@ export function timezoneWithRoom(now = new Date()): string | undefined {
  */
 export async function putPromptsAway(page: Page): Promise<void> {
   // Block finished is the last release's name for Block ended, which compat's old bundle still shows.
-  await page.addLocatorHandler(page.getByRole('dialog', { name: /^(Block ended|Block finished|\d+ missed blocks?|Have you started\?)$/ }), (prompt) =>
+  await page.addLocatorHandler(page.getByRole('dialog', { name: /^(Block ended|Block finished|\d+ missed blocks?|\d+ blocks? to answer|Have you started\?)$/ }), (prompt) =>
     prompt.dispatchEvent('keydown', { key: 'Escape' }),
   );
 }
@@ -76,12 +76,13 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   if (await onCard.isVisible()) await onCard.click();
   else {
     await page.getByRole('combobox', { name: /^(Where it goes|Add to a project or One offs)$/ }).click();
-    await page.getByRole('option', { name: /^New practice/ }).click();
+    await page.getByRole('option', { name: /^(New|Add) practice/ }).click();
   }
   await page.getByRole('button', { name: 'Make it a practice' }).click();
-  await expect(page.getByText(`Made ${title} a practice.`)).toBeVisible();
+  // In this release's words or the one before's, which the prod Test step meets, here and below.
+  await expect(page.getByText(`Made ${title} a practice.`).or(page.getByText(`${title} is now a practice.`))).toBeVisible();
   await page.getByRole('button', { name: 'Undo and go back' }).click();
-  await expect(page.getByText(`Undid: ${title} removed. ${title} is back.`)).toBeVisible();
+  await expect(page.getByText(/^Undid: /)).toBeVisible();
 
   // Add to this week picks it for the week, and puts nothing on the calendar. A pill since the release that added Next
   // week; the switch on the release before, which the prod Test step meets.

@@ -622,7 +622,7 @@ test('Google Calendar: connecting offline says so and changes nothing; online it
   const a = await device(browser, `e2e-${run}`);
   await signIn(a.page);
   const calendar = pane(a.page, 'Settings').getByRole('region', { name: 'Google Calendar' });
-  const unreachable = a.page.getByText("Couldn't reach the server. Try again when you're online.");
+  const unreachable = a.page.getByText(/^Couldn't reach Google Calendar/);
 
   await a.context.setOffline(true);
   await calendar.getByRole('button', { name: 'Connect' }).click();

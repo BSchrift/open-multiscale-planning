@@ -121,7 +121,7 @@ test('adds a goal and a project, finishes it after asking, and restores it from 
   await form.getByLabel('Name').fill('Draft chapters');
   await form.getByLabel('Ends').fill('2027-02-01');
   await form.getByRole('button', { name: 'Add project' }).click();
-  await expect(page.getByText('Project added, Nov 2 to Feb 1.')).toBeVisible();
+  await expect(page.getByText('Added Draft chapters, Nov 2 to Feb 1.')).toBeVisible();
   // WebKit doesn't focus a tapped button, so only desktop has focus to give back.
   if (!phone) await expect(page.getByRole('button', { name: 'Add project' })).toBeFocused();
 

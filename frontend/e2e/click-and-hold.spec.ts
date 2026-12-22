@@ -111,7 +111,7 @@ test('Today: a click that wobbles opens any block, one that moves included; a mo
   // On phone a tap selects a block, and a second, on the card it's raised as, opens it.
   for (const [title, block] of blocks) await opens(page, title, () => (phone ? openBlock(page, block, true) : wobblyClick(page, block)));
   // None of those clicks moved anything.
-  await expect(page.getByText(/ is now /)).toHaveCount(0);
+  await expect(page.getByText(/^Moved /)).toHaveCount(0);
 
   // Dragged half an hour: 15px at desktop's first zoom, 36pt on the phone's day. A finger holds first; a mouse doesn't,
   // with the page's clock standing still to show nothing waits for a hold.
@@ -125,7 +125,7 @@ test('Today: a click that wobbles opens any block, one that moves included; a mo
     await page.mouse.move(from.x, from.y + 15, { steps: 2 });
     await page.mouse.up();
   }
-  await expect(page.getByText('Write the report is now 4:30pm to 5:30pm.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to 4:30pm to 5:30pm.')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   if (!phone) {
     // Its bottom edge changes its length, also with no hold: 15px is half an hour longer.
@@ -134,7 +134,7 @@ test('Today: a click that wobbles opens any block, one that moves included; a mo
     await withClockStill(page, () => grabMouse(page, at));
     await page.mouse.move(at.x, at.y + 15, { steps: 4 });
     await page.mouse.up();
-    await expect(page.getByText(/^Write the report is now 4:30pm to 6pm\./)).toBeVisible();
+    await expect(page.getByText(/^Moved Write the report to 4:30pm to 6pm/)).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
   expect(errors).toEqual([]);
@@ -213,7 +213,7 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
     await holdInPlace(page, report);
     await expect(menu('Write the report').getByRole('menuitem')).toHaveText(['Done', 'Start now', 'Move to', 'Open', 'Remove from calendar', 'Delete task…']);
     // Nothing moved, and the popup stayed shut.
-    await expect(page.getByText(/ is now /)).toHaveCount(0);
+    await expect(page.getByText(/^Moved /)).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     for (const item of await menu('Write the report').getByRole('menuitem').all()) await expectTapTarget(item);
     // The item focused as it opens is lit by an accent edge at 3:1 against the menu: its wash alone is about 1.2:1 in dark.

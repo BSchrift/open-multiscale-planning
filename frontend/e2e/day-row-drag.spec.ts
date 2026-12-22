@@ -59,7 +59,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.screenshot({ path: shots(`drag-desktop-${theme}`) });
       await page.mouse.up();
     }
-    await expect(page.getByText(/^Placed Return the library books, /)).toBeVisible();
+    await expect(page.getByText(/^Placed Return the library books on /)).toBeVisible();
     await expect(row(page, 'Return the library books')).toHaveCount(0);
     await expect(page.getByRole(phone ? 'slider' : 'button', { name: /^Return the library books, 3pm to 3:20pm/ })).toBeVisible();
     if (phone) await page.screenshot({ path: shots(`drag-phone-${theme}`) });

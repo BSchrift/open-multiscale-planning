@@ -108,7 +108,7 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   await shoot(page, menu, shot('schedule'));
   const when = (await first.textContent())!;
   await first.click();
-  await expect(toast(page).getByText(/^Placed Return the drill, /)).toBeVisible();
+  await expect(toast(page).getByText(/^Placed Return the drill on /)).toBeVisible();
   await shoot(page, toast(page), shot('placed'));
   expect(when).toMatch(/^Wed Nov 4|^Thu Nov 5|^Fri Nov 6/);
   await toast(page).getByRole('button', { name: 'Undo' }).click();

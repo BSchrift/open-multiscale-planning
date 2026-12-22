@@ -206,7 +206,7 @@ test('a block still to come changes its length from its bottom edge, held first 
     await page.mouse.move(x, edge.y + edge.height / 2 + 15, { steps: 3 });
     await page.mouse.up();
   }
-  await expect(page.getByText('Write the report is now 4pm to 5:30pm.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to 4pm to 5:30pm.')).toBeVisible();
   await expect(page.getByRole(phone ? 'slider' : 'button', { name: /^Write the report, 4pm to 5:30pm/ })).toBeVisible();
   // Changing its length is not a click: nothing opens.
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -222,9 +222,9 @@ test('on desktop, Shift and the arrow keys change a block’s length a quarter h
   const b = page.getByRole('button', { name: /^Write the report, 4pm to 4:45pm/ });
   await b.focus();
   await page.keyboard.press('Shift+ArrowDown');
-  await expect(page.getByText('Write the report is now 4pm to 5pm.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to 4pm to 5pm.')).toBeVisible();
   for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowUp');
-  await expect(page.getByText('Write the report is now 4pm to 4:15pm.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to 4pm to 4:15pm.')).toBeVisible();
   const short = page.getByRole('button', { name: /^Write the report, 4pm to 4:15pm/ });
   await expect(short).toBeFocused();
   // Steps in a row are one change, so Undo goes back to before the first.
@@ -253,7 +253,7 @@ test('the block under way keeps its start and changes only its end, from its edg
     await page.mouse.down();
     await page.mouse.move(mid.x + mid.width / 3, mid.y + mid.height / 2 + 30, { steps: 4 });
     await page.mouse.up();
-    await expect(page.getByText(/^Paint the fence is now/)).toHaveCount(0);
+    await expect(page.getByText(/^Moved Paint the fence/)).toHaveCount(0);
     const edge = (await b.locator('.evh').boundingBox())!;
     const x = edge.x + edge.width / 2;
     await grabMouse(page, { x, y: edge.y + edge.height / 2 });
@@ -261,7 +261,7 @@ test('the block under way keeps its start and changes only its end, from its edg
     await page.mouse.move(x, edge.y + edge.height / 2 + 15, { steps: 3 });
     await page.mouse.up();
   }
-  await expect(page.getByText('Paint the fence is now 1:30pm to 3:30pm.')).toBeVisible();
+  await expect(page.getByText('Moved Paint the fence to 1:30pm to 3:30pm.')).toBeVisible();
   await expect((await showNow(page, phone)).getByText(phone ? '1:30pm to 3:30pm' : 'Now, 1:30pm to 3:30pm')).toBeVisible();
   if (!phone) {
     const longer = page.getByRole('button', { name: /^Now, Paint the fence, 1:30pm to 3:30pm/ });
@@ -269,7 +269,7 @@ test('the block under way keeps its start and changes only its end, from its edg
     // Plain arrows would move a block still to come; this one stays where it started.
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Shift+ArrowUp');
-    await expect(page.getByText('Paint the fence is now 1:30pm to 3:15pm.')).toBeVisible();
+    await expect(page.getByText('Moved Paint the fence to 1:30pm to 3:15pm.')).toBeVisible();
   }
   expect(errors).toEqual([]);
 });
@@ -325,7 +325,7 @@ test('a block held on phone lifts with one light tap from the device; a mouse dr
     await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2 + 15, { steps: 4 });
     await page.mouse.up();
   }
-  await expect(page.getByText('Write the report is now 4:30pm to 5:30pm.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to 4:30pm to 5:30pm.')).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { taps: unknown[] }).taps)).toEqual(phone ? [10] : []);
   // A hold on a block moves it: hold to create, which starts only on empty time, drafted nothing.
   expect(await rings(page)).toBe(0);

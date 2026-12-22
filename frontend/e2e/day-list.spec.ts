@@ -116,7 +116,7 @@ test.describe('phone', () => {
     // the page under it scrolls, as it should for a person's scroll.
     await expect(page.getByRole('menu', { name: 'Schedule' }).getByRole('menuitem').first()).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.getByText(/^Placed Buy stamps, /)).toBeVisible();
+    await expect(page.getByText(/^Placed Buy stamps on /)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(list(page).getByRole('checkbox', { name: 'Buy stamps done' })).toHaveCount(0);
   });
@@ -225,7 +225,7 @@ test.describe('desktop', () => {
     // the page under it scrolls, as it should for a person's scroll.
     await expect(page.getByRole('menu', { name: 'Schedule' }).getByRole('menuitem').first()).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.getByText(/^Placed Buy stamps, /)).toBeVisible();
+    await expect(page.getByText(/^Placed Buy stamps on /)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(list(page).getByRole('checkbox', { name: 'Buy stamps done' })).toHaveCount(0);
   });

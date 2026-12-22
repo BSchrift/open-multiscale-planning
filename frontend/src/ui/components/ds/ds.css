@@ -625,11 +625,24 @@
   color: var(--ink-3);
 }
 
+/* A card's title and actions, inside it. Its rows run edge to edge, so the head is what's padded, unless the card is. */
 .cardhead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-1);
+}
+
+.cardhead > h2 {
+  min-width: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}
+
+.card:is(.stack, .stack8) > .cardhead {
+  padding: 0;
 }
 
 /* DoneCheck: the clear check, a ring and a tick drawn in --ok, or with the ring quiet. */

@@ -154,7 +154,7 @@ final class InboxUITests: ShellTestCase {
         app.tapLabeled("Add to this week", until: app.labeled("Add to Bake a sourdough loaf and this week"))
         app.tapLabeled("Add to Bake a sourdough loaf and this week")
         exists(app.webText("Added Fix the gate to Bake a sourdough loaf, under A starter that rises and to this week."))
-        app.tapLabeled("Undo", until: app.webText("Fix the gate is back."))
+        app.tapLabeled("Undo", until: app.labeled(startingWith: "Undid: Added Fix the gate to Bake a sourdough loaf"))
         exists(app.labeled("Add to Bake a sourdough loaf and this week"))
         app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
         app.tapWeb(anyStartingWith: "One offs", until: app.labeled("Add to One offs and this week"))

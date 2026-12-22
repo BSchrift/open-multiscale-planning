@@ -172,6 +172,11 @@
   padding-top: 0;
 }
 
+/* The strip the grabber sits in, across the sheet's top, drags it closed. */
+[data-layout='phone'] .taskpopdrag {
+  touch-action: none;
+}
+
 [data-layout='phone'] .taskpopgrab {
   width: 36px;
   height: 5px;

@@ -58,7 +58,7 @@ test('Do next block instead trades the work of the block now and the next, which
   if (phone) await expectTapTarget(instead);
   await instead.click();
 
-  await expect(page.getByText('Swapped with your next block')).toBeVisible();
+  await expect(page.getByText(/^Swapped .+ with .+\.$/)).toBeVisible();
   await expect(times(now, phone, '1:58pm to 3pm')).toBeVisible();
   await named(now, phone, 'Paint the fence');
   // The button goes with the swap on desktop, so focus lands on the card's heading rather than the page. The phone's
@@ -206,7 +206,7 @@ test('a block not started a few minutes in asks whether it has; Do next block in
 
   await check.getByRole('button', { name: 'Do next block instead' }).click();
   await expect(check).toHaveCount(0);
-  await expect(page.getByText('Swapped with your next block')).toBeVisible();
+  await expect(page.getByText(/^Swapped .+ with .+\.$/)).toBeVisible();
   const now = await showNow(page, phone);
   await expect(times(now, phone, '1:50pm to 3pm')).toBeVisible();
   await named(now, phone, 'Paint the fence');
@@ -272,7 +272,7 @@ test('Skip, choose a new time later takes the block off the calendar into To sch
   const check = page.getByRole('dialog', { name: 'Have you started?' });
   await check.getByRole('button', { name: 'Skip, choose a new time later' }).click();
   await expect(check).toHaveCount(0);
-  await expect(page.getByText(`Removed Write the report from the calendar. It's in ${phone ? 'To schedule' : 'To schedule on Week'}.`)).toBeVisible();
+  await expect(page.getByText('Removed Write the report from the calendar and moved it to To schedule.')).toBeVisible();
 
   const now = nowCard(page, phone);
   await expect((phone ? page : now).getByText('Free until 4pm', { exact: true })).toBeVisible();
@@ -380,7 +380,7 @@ test('a practice session that ended offers All, Partly or Skipped, logs less whe
   await page.screenshot({ path: info.outputPath('practice-partly.png') });
   await prompt.getByRole('button', { name: 'Save' }).click();
   await expect(prompt).toHaveCount(0);
-  await expect(page.getByText('Logged 25m')).toBeVisible();
+  await expect(page.getByText('Answered Piano practice with Some, 25m worked.')).toBeVisible();
   await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Piano practice, 1pm to 1:30pm, Practice\. Done\./ })).toBeVisible();
   expect(errors).toEqual([]);
 });

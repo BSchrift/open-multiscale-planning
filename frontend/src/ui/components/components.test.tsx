@@ -1049,6 +1049,35 @@ describe('leaving a sheet', () => {
     expect(said.compareDocumentPosition(within(sheet).getByRole('button', { name: 'Cancel' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('leaves Enter to a field with its own use for it, such as a link added in place', async () => {
+    const [onSave, add] = [vi.fn(), vi.fn()];
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+    await inApp(
+      <Sheet label="Links" onClose={vi.fn()} footer={<ActionBar primary={<Button variant="primary" onClick={onSave}>Add link</Button>} />}>
+        <input
+          aria-label="Address"
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            add();
+          }}
+        />
+      </Sheet>,
+    );
+    await userEvent.type(screen.getByLabelText('Address'), 'example.com{Enter}');
+    expect(add).toHaveBeenCalledOnce();
+    expect(onSave).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it('on phone draws one grabber, its own or the one its contents bring', async () => {
+    await inApp(<Sheet label="Tags" onClose={vi.fn()}>Tags</Sheet>, 'phone');
+    expect(document.querySelectorAll('.sheetgrab')).toHaveLength(1);
+    cleanup();
+    await inApp(<Sheet label="Capture" ownTop onClose={vi.fn()}>Capture</Sheet>, 'phone');
+    expect(document.querySelector('.sheetgrab')).toBeNull();
+  });
+
   it('presses its one filled button on Enter in a text field', async () => {
     const onSave = vi.fn();
     // jsdom lays nothing out, and a button with no box is one that isn't shown.

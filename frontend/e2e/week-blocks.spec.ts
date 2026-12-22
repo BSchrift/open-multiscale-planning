@@ -147,7 +147,7 @@ test("a task's block made shorter asks what about the rest, and Change the estim
   await expect(ask.getByRole('button', { name: 'Split it' })).toBeVisible();
   await page.screenshot({ path: info.outputPath(`week-split-ask-${info.project.name}.png`) });
   await ask.getByRole('button', { name: 'Change the estimate' }).click();
-  await expect(page.getByText('Draft the summary is now 1h 45m. Its estimate was 2h.')).toBeVisible();
+  await expect(page.getByText('Changed Draft the summary from 2h to 1h 45m.')).toBeVisible();
   await expect(ask).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -85,7 +85,7 @@ final class PlanningUITests: ShellTestCase {
         // week only.
         let tuesday = dayName(days(nextMonday(), 1))
         app.tap(compareDay(tuesday, in: app), until: app.labeled("Move to \(tuesday)"))
-        app.tapLabeled("Move to \(tuesday)", until: app.labeled("Moved Monday's Morning stretch to Tue 7am, this week only."))
+        app.tapLabeled("Move to \(tuesday)", until: app.labeled("Moved Monday's Morning stretch to Tue, 7am, this week only."))
         exists(app.labeled("\(tuesday), 7am to 7:30am (30m)"))
 
         // Review offers a time to plan the week after, and its Change places that planning by hand: Choose another time

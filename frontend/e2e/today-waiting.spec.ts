@@ -46,7 +46,7 @@ test("a one off dated today is on the day's list, and its popup's Schedule… pl
   await page.getByRole('menu', { name: 'Schedule' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   await expect(pane(page, 'Week')).toBeVisible();
   await page.getByRole('button', { name: 'Place here' }).click();
-  await expect(page.getByText(/^Placed Paint the fence, /)).toBeVisible();
+  await expect(page.getByText(/^Placed Paint the fence on /)).toBeVisible();
   // Placed, it's on the calendar, so no longer on the day's list.
   await tab(page, 'Today');
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
@@ -94,7 +94,7 @@ test("work that didn't get done is a To schedule card: a suggested time places i
   const offer = actions('Write the report').getByRole('group', { name: 'Suggested times for Write the report' }).getByRole('button').first();
   if (phone) await expectTapTarget(offer);
   await offer.click();
-  await expect(page.getByText(/^Placed Write the report, /)).toBeVisible();
+  await expect(page.getByText(/^Placed Write the report on /)).toBeVisible();
   await expect(reportCard).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(reportCard).toBeVisible();

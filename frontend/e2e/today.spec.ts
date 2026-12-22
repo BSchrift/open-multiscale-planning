@@ -112,7 +112,7 @@ test('the time-spent ring pauses and resumes the block under way, each with a to
   await expect(times('1:38pm to 2:44pm')).toBeVisible();
   await expect(now.getByRole('button', { name: /^Pause, 22 minutes worked/ })).toBeVisible();
   await expect(toast).toHaveCount(1);
-  await expect(toast).toHaveText(/^Resumed\. It now ends at 2:44pm\.\s*Undo$/);
+  await expect(toast).toHaveText(/^Resumed Write the report, now ending at 2:44pm\.\s*Undo$/);
   await shot('ring-resumed');
   await now.getByRole('button', { name: /^Pause, / }).click();
   await expect(times('1:38pm to 2:38pm')).toBeVisible();
@@ -419,7 +419,7 @@ test('a block still to come drags to a new time, held first on phone; arrow keys
   await page.mouse.move(x, box.y + 4 + half, { steps: 3 });
   await page.screenshot({ path: info.outputPath(phone ? 'today-drag-phone.png' : 'today-drag-desktop.png') });
   await page.mouse.up();
-  await expect(page.getByText('Write the report is now 4:30pm to 5:30pm.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to 4:30pm to 5:30pm.')).toBeVisible();
   const moved = page.getByRole(role, { name: /^Write the report, 4:30pm to 5:30pm/ });
   await expect(moved).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -432,7 +432,7 @@ test('a block still to come drags to a new time, held first on phone; arrow keys
   await page.keyboard.press('Enter');
   await expect(page.getByRole(role, { name: /^Write the report, 4:45pm to 5:45pm/ })).toBeFocused();
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
-  await expect(page.getByText('Write the report is now 5:45pm to 6:45pm. That overlaps Paint the fence.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to 5:45pm to 6:45pm, over Paint the fence.')).toBeVisible();
   await expect(page.getByRole(role, { name: /^Write the report, 5:45pm to 6:45pm/ })).toBeFocused();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole(role, { name: /^Write the report, 4:30pm to 5:30pm/ })).toBeVisible();
@@ -482,7 +482,7 @@ test("a click on a block opens its task, on phone a tap selects it and a second 
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(b).toBeVisible();
-  await expect(page.getByText(/^Write the report is now/)).toHaveCount(0);
+  await expect(page.getByText(/^Moved Write the report/)).toHaveCount(0);
 
   if (phone) {
     // A finger that moves before the hold is scrolling: the block stays put and nothing opens.
@@ -493,7 +493,7 @@ test("a click on a block opens its task, on phone a tap selects it and a second 
     await expect(b).toBeVisible();
     // Held, then dragged: it moves, and opens nothing. 36pt is half an hour on the phone's day.
     await touchDrag(page, b, { x: mid.x, y: mid.y + 36 }, 500);
-    await expect(page.getByText('Write the report is now 4:30pm to 5:30pm.')).toBeVisible();
+    await expect(page.getByText('Moved Write the report to 4:30pm to 5:30pm.')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
   expect(errors).toEqual([]);
@@ -554,7 +554,7 @@ test('on desktop, a 15-minute block moves from wherever it is pressed, even righ
   await page.mouse.move(x, y + 8, { steps: 3 });
   await page.mouse.move(x, y + 15, { steps: 3 });
   await page.mouse.up();
-  await expect(page.getByText('Write the report is now 4:30pm to 4:45pm.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to 4:30pm to 4:45pm.')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

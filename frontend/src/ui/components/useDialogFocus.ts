@@ -51,12 +51,6 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
       if (event.key === 'Escape') {
         event.stopPropagation();
         close.current();
-      } else if (event.key === 'Enter' && plainField(event)) {
-        // In a text field outside a form Enter presses the view's one filled button, as a form's own submit does.
-        const fill = [...element.querySelectorAll<HTMLElement>('.btn.pri:not([aria-disabled="true"])')].find((b) => ownsKey(element, { target: b } as unknown as Event) && b.getClientRects().length > 0);
-        if (!fill) return;
-        event.preventDefault();
-        fill.click();
       } else if (event.key === 'Tab' && modal) {
         const items = focusables();
         const first = items[0];
@@ -74,9 +68,20 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
         }
       }
     };
+    // In a text field outside a form Enter presses the view's one filled button, as a form's own submit does. Heard at the
+    // window, after the screen's own handlers, so a field with a use for Enter, such as a link's address, has it first.
+    const onEnter = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || !element.contains(event.target as Node) || !ownsKey(element, event) || !plainField(event)) return;
+      const fill = [...element.querySelectorAll<HTMLElement>('.btn.pri:not([aria-disabled="true"])')].find((b) => ownsKey(element, { target: b } as unknown as Event) && b.getClientRects().length > 0);
+      if (!fill) return;
+      event.preventDefault();
+      fill.click();
+    };
     element.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onEnter);
     return () => {
       element.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onEnter);
       // Only once the dialog has gone: StrictMode also runs this cleanup on mount, with the dialog still there. And
       // only if focus went with it, so a dialog closing on its own (a sync answered it) leaves your typing alone.
       const lost = !document.activeElement || document.activeElement === document.body;

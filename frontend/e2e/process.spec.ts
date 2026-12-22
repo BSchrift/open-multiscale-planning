@@ -137,11 +137,11 @@ test('Undo steps back over each card in turn, a skip as well as an add, until th
   await expect(card(page).getByText('3 of 3')).toBeVisible();
 
   await undo.click();
-  await expect(toast(page)).toContainText('Fix the gate is back.');
+  await expect(toast(page)).toContainText('Undid: ');
   await expect(title(page, 'Fix the gate')).toBeVisible();
   await expect(card(page).getByText('2 of 3')).toBeVisible();
   await undo.click();
-  await expect(toast(page)).toContainText('Call the bank is back.');
+  await expect(toast(page)).toContainText('Undid: ');
   await expect(title(page, 'Call the bank')).toBeVisible();
   await expect(card(page).getByText('1 of 3')).toBeVisible();
   await expect(undo).toBeDisabled();
@@ -326,7 +326,7 @@ test('desktop: W, E and G do what their buttons do, D asks and Enter or a second
   // Focus is back in Add to with nothing typed, so the shortcut steps back rather than undoing typing.
   await expect(picker).toBeFocused();
   await page.keyboard.press('ControlOrMeta+KeyZ');
-  await expect(toast(page)).toContainText('Call the bank is back.');
+  await expect(toast(page)).toContainText('Undid: ');
   await expect(title(page, 'Call the bank')).toBeVisible();
 
   await page.keyboard.press('Alt+KeyW');

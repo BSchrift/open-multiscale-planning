@@ -452,7 +452,7 @@ test('adds a goal, a project and a task offline, and finishes a task', async ({ 
   await form.getByLabel('Name').fill('Draft chapters');
   await form.getByLabel('Ends').fill('2027-02-01');
   await form.getByRole('button', { name: 'Add project' }).click();
-  await expect(page.getByText('Project added, Nov 2 to Feb 1.')).toBeVisible();
+  await expect(page.getByText('Added Draft chapters, Nov 2 to Feb 1.')).toBeVisible();
 
   await openProject();
   await page.getByRole('button', { name: 'Add task to Make a starter' }).click();

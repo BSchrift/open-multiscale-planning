@@ -44,7 +44,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await add.getByLabel('Usual time').fill('07:30');
   await add.getByRole('button', { name: 'Add practice' }).click();
   // Set to 7:30am every day, it lands at that time from tomorrow, today's having passed.
-  await expect(page.getByText('Practice added. Placed 6 sessions at their set times.')).toBeVisible();
+  await expect(page.getByText(/^Added Read about baking and placed 6 practice sessions at their set times/)).toBeVisible();
 
   // Do the starter's one task now, from Today's Next up, and answer the block. Started on the hour: the clock has run on
   // since 9am while the steps above took real time, and a block starts on the minute but counts from the second it was
@@ -178,7 +178,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   const changed = page.getByRole('region', { name: 'What changed' });
   await expect(changed).toContainText('Added goal Keep fit.');
   await expect(changed).toContainText('Added Share a loaf to this plan');
-  await expect(changed).toContainText('Weekly aim changed: Bake a sourdough loaf');
+  await expect(changed).toContainText("Changed Bake a sourdough loaf's weekly aim.");
   await changed.getByRole('button', { name: 'Undo: Added project Bake rye, Dec 26 to Mar 31.' }).click();
   await expect(changed).not.toContainText('Added project Bake rye');
   await next('Finish and plan the week');

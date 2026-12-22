@@ -38,7 +38,7 @@ test('captures to the Inbox from the button and the keyboard', async ({ page }, 
   await field.fill('Return the books');
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
   else await field.press('Enter');
-  if (!phone) await expect(capture.getByRole('status')).toHaveText(/^\s*Saved to Inbox, 4 waiting$/);
+  if (!phone) await expect(capture.getByRole('status')).toHaveText(/^\s*Saved Return the books to Inbox\.$/);
   await expect(capture).toHaveCount(0);
   await expect(inboxPane(page).locator('.inboxrow, .morerow').last()).toContainText('Return the books');
 
@@ -246,7 +246,7 @@ test('an empty Inbox shows its quiet check and Inbox clear, centred in what is v
   await expect(clear.locator('.doneck path')).toHaveCSS('stroke', await role('--ok'));
   // Between what's above it, the title on phone and the intro line on desktop, and the foot of what's visible: on phone
   // the top of the Capture button, on desktop the window's foot. In the page column on desktop.
-  const words = (await clear.locator('p').boundingBox())!;
+  const words = (await clear.locator('h2').boundingBox())!;
   const above = (await inboxPane(page).locator(phone ? 'h1' : '.inboxintro').boundingBox())!;
   const foot = phone ? (await page.getByRole('button', { name: 'Capture a task' }).boundingBox())!.y : page.viewportSize()!.height;
   expect(Math.abs((mark.y + words.y + words.height) / 2 - (above.y + above.height + foot) / 2)).toBeLessThanOrEqual(12);
@@ -264,7 +264,7 @@ test('phone at the largest text: the check grows to 96 points and Inbox clear st
   const clear = inboxPane(page).locator('.inboxclear');
   await expect(clear).toHaveText('Inbox clear');
   expect((await clear.locator('.doneck').boundingBox())!.width).toBe(96);
-  const words = (await clear.locator('p').boundingBox())!;
+  const words = (await clear.locator('h2').boundingBox())!;
   expect(words.y + words.height).toBeLessThanOrEqual((await page.getByRole('button', { name: 'Capture a task' }).boundingBox())!.y);
 });
 
@@ -778,7 +778,8 @@ for (const [width, height, keyboard] of [
     await sheet.getByRole('button', { name: 'Add details' }).click();
     await sheet.evaluate((e) => e.scrollTo(0, e.scrollHeight));
     await expect.poll(() => sheet.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
-    expect(Math.round((await sheet.locator('.capgrab').boundingBox())!.y)).toBe(Math.round((await sheet.boundingBox())!.y));
+    // Just inside the sheet's edge.
+    expect((await sheet.locator('.capgrab').boundingBox())!.y - (await sheet.boundingBox())!.y).toBeLessThanOrEqual(1.5);
   });
 }
 

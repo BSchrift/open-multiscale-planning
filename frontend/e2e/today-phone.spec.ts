@@ -297,9 +297,9 @@ test('a block held and dragged to the bottom of the screen scrolls the day on, a
   // Held there, the day scrolls on by itself, at least an hour.
   await expect.poll(() => pane.evaluate((el) => el.scrollTop)).toBeGreaterThan(top + 72);
   await fire('pointerup', to);
-  const said = page.getByText(/^Fix onboarding bugs is now /);
+  const said = page.getByText(/^Moved Fix onboarding bugs to /);
   await expect(said).toBeVisible();
-  const [, h, m, half] = /is now (\d+):?(\d\d)?(am|pm)/.exec((await said.textContent())!)!;
+  const [, h, m, half] = /bugs to (\d+):?(\d\d)?(am|pm)/.exec((await said.textContent())!)!;
   const start = ((Number(h) % 12) + (half === 'pm' ? 12 : 0)) * 60 + Number(m ?? 0);
   // Later than the finger's drop alone would put it, by the hour and more the day scrolled under it.
   expect(start).toBeGreaterThan(16 * 60 + 30 + (to.y - from.y) / 1.2 + 45);

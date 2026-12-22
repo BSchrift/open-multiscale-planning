@@ -124,7 +124,7 @@ export async function busyMinute(page: Page, api: StandIn, phone: boolean): Prom
   await drawn.scrollIntoViewIfNeeded();
   await drawn.focus();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByText(new RegExp(`^${BLOCK_TASK} is now `))).toBeVisible();
+  await expect(page.getByText(new RegExp(`^Moved ${BLOCK_TASK} to `))).toBeVisible();
   await synced(api, start + 5);
 
   await syncNow(page, phone);

@@ -65,7 +65,7 @@ async function openOnPhone(page: Page) {
   return errors;
 }
 
-const sheet = (page: Page, count: number) => page.getByRole('dialog', { name: `${count} missed ${count === 1 ? 'block' : 'blocks'}` });
+const sheet = (page: Page, count: number) => page.getByRole('dialog', { name: `${count} ${count === 1 ? 'block' : 'blocks'} to answer` });
 const focusedRow = (page: Page) => page.evaluate(() => document.activeElement?.closest('[role="group"]')?.getAttribute('aria-label'));
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 

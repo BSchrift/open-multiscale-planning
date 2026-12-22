@@ -476,7 +476,7 @@ test("phone: a block held on Today's day, then dragged later in the evening, mov
   // Let go two hours and a half lower, over the free evening after it, on the day drawn 72pt an hour.
   const box = (await block.boundingBox())!;
   await touchDrag(page, block, { x: box.x + box.width / 2, y: box.y + box.height / 2 + 72 * 2.5 });
-  await expect(page.getByText(/^Paint the fence is now (6|7|8)/)).toBeVisible();
+  await expect(page.getByText(/^Moved Paint the fence to .*(6|7|8)/)).toBeVisible();
   await expect(page.getByRole('slider', { name: /^Paint the fence, 4pm to 5pm/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('slider', { name: /^Paint the fence, 4pm to 5pm/ })).toBeVisible();
@@ -618,7 +618,7 @@ test("phone: add a task from the drawer, from the sheet of what's waiting", asyn
   await expectTapTarget(offer);
   await page.screenshot({ path: info.outputPath('week-phone-drawer.png') });
   await offer.click();
-  await expect(page.getByText(/^Placed Paint the fence, /)).toBeVisible();
+  await expect(page.getByText(/^Placed Paint the fence on /)).toBeVisible();
   await expect(drawer).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -780,6 +780,6 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   await expect(ask).toHaveAccessibleDescription('Morning run moved to Tue, 8:30am.');
   await expect(ask.getByText("The last one replaces Friday's 9:30am.")).toBeVisible();
   await ask.getByRole('button', { name: 'Yes, on Tuesdays' }).click();
-  await expect(page.getByText('Morning run is now 8:30am on Tuesdays.')).toBeVisible();
+  await expect(page.getByText('Changed Morning run to 8:30am on Tuesdays.')).toBeVisible();
   expect(errors).toEqual([]);
 });

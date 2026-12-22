@@ -32,6 +32,8 @@ export function Sheet(props: {
   footer?: ReactNode;
   /** Closing would lose unsaved changes: the ways out leave it open and say so. */
   dirty?: boolean;
+  /** On phone it draws its own top, grabber and all, that drags it closed, such as Capture's with its field's label. */
+  ownTop?: boolean;
   /** Another class for the sheet, for one that sizes itself. */
   className?: string;
   /** Out of sight while a dialog it opened takes its place, such as Project settings' close dialog. */
@@ -86,7 +88,7 @@ export function Sheet(props: {
       style={hide}
       onClick={(event) => event.stopPropagation()}
     >
-      {phone && (
+      {phone && !props.ownTop && (
         <div className="sheetgrab" onPointerDown={(event) => dragToClose(event, leave)}>
           <div className="grabber" aria-hidden="true" />
         </div>

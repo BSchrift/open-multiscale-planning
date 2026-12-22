@@ -17,7 +17,7 @@ final class GoalsUITests: ShellTestCase {
         app.tapWeb("Add project", until: name)
         app.type("Draft chapters\n", into: name)
         // It ends where the stretch it was added in ends.
-        exists(app.labeled(startingWith: "Project added, "))
+        exists(app.labeled(startingWith: "Added Draft chapters, "))
         // Project settings, at the foot of the project's page, opens a dialog, so iOS calls it a pop-up button: matched
         // by its label alone.
         let settings = app.labeled("Project settings")

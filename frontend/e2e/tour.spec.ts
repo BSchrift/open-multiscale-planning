@@ -177,7 +177,7 @@ test('every screen of a lived-in week renders cleanly', async ({ page }, info) =
   // The Now card's, or on phone the card a tap on the block in progress shows.
   await (await showNow(page, phone)).getByRole('button', { name: 'Mark done now' }).click();
   const toast = page.locator('.toast');
-  await expect(toast).toContainText('Marked done after 19m.');
+  await expect(toast).toContainText('done after 19m');
   expect(await toast.evaluate((el) => getComputedStyle(el).position)).toBe('fixed');
   expect(await toast.evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Instrument Sans');
   await page.screenshot({ path: info.outputPath('toast.png'), scale: 'css' });

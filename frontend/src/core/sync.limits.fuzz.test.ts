@@ -12,7 +12,7 @@ import type { SyncRequest, SyncSend } from './sync';
 import { fakeSyncServer } from './sync-testing';
 import type { Fields, RecordChange } from './types';
 import { openTestDb } from '../platform/node-sqlite';
-import { anyText, fc, fuzzAsync, fuzzRuns } from '../test/fuzz';
+import { anyText, fc, fuzzAsync } from '../test/fuzz';
 
 vi.mock('@multiscale/config', async (importOriginal) => {
   const m = await importOriginal<typeof import('@multiscale/config')>();
@@ -165,7 +165,7 @@ describe('runSync batching at the limits', () => {
           for (const [field, { v, c }] of Object.entries(record.fields)) expect(held?.[field], `${id}.${field}`).toEqual({ v, c });
         }
       },
-      { runs: fuzzRuns(30) },
+      { runs: 30 },
     );
   });
 });

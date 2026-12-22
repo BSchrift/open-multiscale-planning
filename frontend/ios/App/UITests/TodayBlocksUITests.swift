@@ -78,7 +78,8 @@ final class TodayBlocksUITests: ShellTestCase {
         let answered = app.webElement(startingWith: "Not done, Feed the starter, ")
         exists(answered)
 
-        // To schedule waits in the sheet behind the strip footer's count, at the top of the page. The task is a card there
+        // To schedule waits in the sheet behind the strip footer's count, at the top of the page, through the link at the
+        // end of the Plan today the count opens on today. The task is a card there
         // whose name says why, and it opens to its best times, as "Tue 5pm to 6pm", one of which places it at once. The
         // sheets hide the toast that says so from the tree, so the card going shows it's placed, and the count with it
         // once the sheet is closed. The count says first which week it counts.
@@ -87,7 +88,7 @@ final class TodayBlocksUITests: ShellTestCase {
         let card = app.webButton(startingWith: "Feed the starter, 1h, Not done today, ")
         let best = app.labeled(startingWith: "Suggested times for Feed the starter").descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS ' to '")).firstMatch
-        app.tap(waiting, until: card)
+        app.openToSchedule(waiting, until: card)
         app.tap(card, until: best)
         app.tap(best)
         gone(card)

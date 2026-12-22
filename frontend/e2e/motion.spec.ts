@@ -3,7 +3,7 @@
 // page and back out of one (app/motion.ts). Each ends with nothing left running and focus where it was or on the new
 // page, the page takes taps while it fades in, and with reduced motion nothing runs at all. No fixed waits: each waits
 // on the motion's own end.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { openSeeded, pane } from './seed';
 import type { Seed } from './seed';

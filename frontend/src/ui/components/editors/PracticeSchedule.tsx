@@ -3,7 +3,7 @@
 // writes it as the practice's fields; practiceRule reads those fields back in plain words, and keepQuestion asks
 // whether a session's new time or length is for future weeks too.
 
-import { useId, useRef, useState } from 'react';
+import { useId, useRef } from 'react';
 import type { Ref } from 'react';
 import { formatMinutes, formatTimeOfDay, spokenMinutes } from '../../../core/dates';
 import type { PracticeKeep } from '../../../core/blocks';
@@ -11,6 +11,10 @@ import { practiceDays, practiceTime, sessionLength, storedDayTimes, usualTime, w
 import type { Fields, LocalDate, Minutes, Practice, TimeOfDay, Weekday } from '../../../core/types';
 import { DayChips } from '../DayChips';
 import { Button } from '../ds/Button';
+import { Stepper } from '../ds/Parts';
+
+const TIMES = [1, 2, 3, 4, 5, 6, 7];
+const timesWeek = (n: number) => `${n} ${n === 1 ? 'time' : 'times'} a week`;
 
 export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const ALL: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
@@ -171,18 +175,10 @@ const toMinutes = (text: string) => Number(text.slice(0, 2)) * 60 + Number(text.
 export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: ScheduleDraft): void; daysError?: string; mondayRef?: Ref<HTMLInputElement> }) {
   const s = props.value;
   const id = useId();
-  const [said, setSaid] = useState('');
   const dayInputs = useRef<(HTMLInputElement | null)[]>([]);
   const set = (patch: Partial<ScheduleDraft>) => props.onChange({ ...s, ...patch });
   const setDay = (d: Weekday, t: TimeOfDay | null) => set({ dayTimes: s.dayTimes.map((x, i) => (i === d ? t : x)) });
   const sessions = s.mode === 'times' ? s.count : s.days.length;
-  const step = (by: number) => {
-    const count = s.count + by;
-    if (count < 1) return setSaid('1 time a week is the least.');
-    if (count > 7) return setSaid('7 times a week is the most.');
-    set({ count });
-    setSaid(`${count} ${count === 1 ? 'time' : 'times'} a week`);
-  };
   const radio = (name: string, checked: boolean, label: string, pick: () => void) => (
     <label className={checked ? 'seg on' : 'seg'}>
       <input type="radio" name={`${id}-${name}`} checked={checked} onChange={pick} />
@@ -208,13 +204,17 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
           <div className="small quiet" id={`${id}-count`}>
             How many times
           </div>
-          <div className="stepper" role="group" aria-labelledby={`${id}-count`}>
-            <Button type="button" className="step" aria-label="One fewer time a week" aria-disabled={s.count <= 1} onClick={() => step(-1)} icon="minus" />
-            <span className="stepval">
-              <b>{s.count}</b> {s.count === 1 ? 'time' : 'times'} a week
-            </span>
-            <Button type="button" className="step" aria-label="One more time a week" aria-disabled={s.count >= 7} onClick={() => step(1)} icon="plus" />
-          </div>
+          <Stepper
+            labelledBy={`${id}-count`}
+            value={s.count}
+            steps={TIMES}
+            onChange={(count) => set({ count })}
+            shown={timesWeek}
+            said={timesWeek}
+            less="One fewer time a week"
+            more="One more time a week"
+            limits={['1 time a week is the least.', '7 times a week is the most.']}
+          />
           {chips('Preferred days')}
           <div className="small quiet">
             {isAll(s.days) || !s.days.length ? 'On any days.' : `${list(s.days.map((d) => dayWord(d, false)))} first.`} Planning spreads them out, one a day at
@@ -317,9 +317,6 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
         </span>
         <span className="sr">{`Summary: ${scheduleRule(s, true)}`}</span>
       </p>
-      <div className="sr" aria-live="polite">
-        {said}
-      </div>
     </div>
   );
 }

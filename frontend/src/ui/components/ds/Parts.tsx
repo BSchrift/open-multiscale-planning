@@ -1,7 +1,7 @@
 // The design system's composed parts (docs/design.md): the question an ellipsis control asks before it acts, the
 // stepper, the fold header, the meter, the kind mark and the calendar key.
 
-import { forwardRef, useEffect, useId, useRef } from 'react';
+import { forwardRef, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ActionBar } from './ActionBar';
 import { Button } from './Button';
@@ -85,6 +85,8 @@ export const Stepper = forwardRef<
     more: string;
     /** The row's name, for a list of several steppers. */
     row?: string;
+    /** Said when a button is pressed at its end, the least then the most: '1 time a week is the least.' */
+    limits?: readonly [least: string, most: string];
   }
 >(function Stepper(props, ref) {
   const { value, steps } = props;
@@ -92,16 +94,22 @@ export const Stepper = forwardRef<
   // From between steps, as a value read back can be, each goes to the next one its way.
   const less = steps.filter((s) => s < value).at(-1);
   const more = steps.find((s) => s > value);
+  // At its end a button keeps focus, and says why where there are words for it.
+  const [limit, setLimit] = useState('');
+  const go = (to: number | undefined, end: 0 | 1) => {
+    setLimit(to === undefined ? (props.limits?.[end] ?? '') : '');
+    if (to !== undefined) props.onChange(to);
+  };
   return (
     <div ref={ref} className="stepper" role="group" aria-labelledby={props.labelledBy} aria-label={props.label} tabIndex={-1}>
-      <Button type="button" icon="minus" label={named(props.less)} disabled={less === undefined} onClick={() => less !== undefined && props.onChange(less)} />
+      <Button type="button" icon="minus" label={named(props.less)} aria-disabled={less === undefined || undefined} onClick={() => go(less, 0)} />
       <span className="stepval">
         <span aria-hidden="true">{props.shown(value)}</span>
         <span className="sr" role="status">
-          {props.said(value)}
+          {limit || props.said(value)}
         </span>
       </span>
-      <Button type="button" icon="plus" label={named(props.more)} disabled={more === undefined} onClick={() => more !== undefined && props.onChange(more)} />
+      <Button type="button" icon="plus" label={named(props.more)} aria-disabled={more === undefined || undefined} onClick={() => go(more, 1)} />
     </div>
   );
 });

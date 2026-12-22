@@ -148,27 +148,6 @@
   gap: var(--space-3);
 }
 
-[data-layout] .btn.step {
-  width: var(--tap);
-  min-height: var(--tap);
-  padding: 0;
-  font-size: var(--fs-heading);
-  line-height: 1;
-}
-
-[data-layout] .btn.step[aria-disabled='true'] {
-  opacity: 0.45;
-}
-
-[data-layout] .stepval {
-  min-width: 8.5em;
-  text-align: center;
-}
-
-[data-layout] .stepval b {
-  font-size: var(--fs-heading);
-}
-
 [data-layout] .schedfields .tfield {
   width: 10em;
   max-width: 100%;

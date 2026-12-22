@@ -136,8 +136,8 @@ describe('the practice editor', () => {
     expect(fewer).toHaveFocus();
     expect(within(e.editor).getByText('1 time a week is the least.')).toBeInTheDocument();
     await userEvent.click(within(e.editor).getByRole('button', { name: 'One more time a week' }));
-    expect(within(e.editor).getByText('2 times a week', { selector: '[aria-live]' })).toBeInTheDocument();
-    expect(fewer).toHaveAttribute('aria-disabled', 'false');
+    expect(within(e.editor).getByText('2 times a week', { selector: '[role="status"]' })).toBeInTheDocument();
+    expect(fewer).not.toHaveAttribute('aria-disabled');
   });
 
   it('Save with no days keeps it open, says so under the chips, and puts focus on Monday', async () => {

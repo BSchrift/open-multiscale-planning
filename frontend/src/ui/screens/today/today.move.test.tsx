@@ -111,6 +111,22 @@ describe('moving a block on the timeline', () => {
         expect(screen.queryByText('Suggested 5pm')).toBeNull();
       });
 
+      it('a block grabbed again before its last drop is saved stays lifted when that save lands', async () => {
+        const t = await open(day, { layout });
+        const now = (name: RegExp) => screen.getByRole(layout === 'phone' ? 'slider' : 'button', { name });
+        await drag(await movable(), 30, layout);
+        // Its bottom edge, grabbed where it landed before that drop's save is back.
+        press(edge(now(/^Write the report, 4:30pm to 5:30pm/), layout), layout);
+        fireEvent.pointerMove(window, { clientY: 300 + dayPx(30, layout) });
+        expect(now(/^Write the report, 4:30pm to 6pm/)).toHaveClass('lifted');
+        // The drop's save lands, and the day draws it, while the edge is still held.
+        await waitFor(async () => expect(await saved(t)).toMatchObject({ start: at('16:30'), end: at('17:30') }));
+        await act(() => wait(50));
+        expect(now(/^Write the report, 4:30pm to 6pm/)).toHaveClass('lifted');
+        fireEvent.pointerUp(window, { clientY: 300 + dayPx(30, layout) });
+        await waitFor(async () => expect(await saved(t)).toMatchObject({ start: at('16:30'), end: at('18:00') }));
+      });
+
       it('the bottom edge changes its length, and a time outside available hours says so', async () => {
         const t = await open(day, { layout });
         await drag(edge(await movable(), layout), 30, layout);

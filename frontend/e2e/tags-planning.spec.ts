@@ -109,7 +109,7 @@ test('planning ahead: the Inbox step shows only #errands, and Process walks thos
   // A tab on both layouts: on phone, Plan took Week's place in the tab bar.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   await planStretch(page);
-  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Inbox/ }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: /Inbox/ }).click();
   await expect(page.locator('.inboxrow')).toHaveCount(3);
   await expect(page.locator('.inboxrow').filter({ hasText: 'Book the car service' }).locator('.tagpill')).toHaveText(['#errands', '#calls']);
   await showOnly(page, phone, '#errands, 2 here');

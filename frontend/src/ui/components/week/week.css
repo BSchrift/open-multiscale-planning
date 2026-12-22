@@ -37,12 +37,9 @@
 
 [data-layout] .wwait {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-circle);
-  background: var(--practice);
+  top: 2px;
+  right: 2px;
+  color: var(--ink-2);
 }
 
 /* How many tasks are on a day's list with no time, under its date. */

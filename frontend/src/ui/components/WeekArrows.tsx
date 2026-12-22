@@ -1,11 +1,28 @@
-// Arrows to any week, with no limit either way unless given one, and This week whenever another week is showing. Done's
-// arrows step a day in the same way, with Today. Given a label, such as the week's dates, it sits between the arrows.
+// The way through time on a page that steps by the week or the day: arrows either side of what's shown, and the way back
+// once somewhere else is showing. No limit either way unless given one; at a limit its arrow stays in the Tab order and
+// says it can't go further, so focus is never dropped as the last step is taken.
 
 import type { ReactNode } from 'react';
 import { addDays, addWeeks } from '../../core/dates';
 import type { LocalDate } from '../../core/types';
 import { Button } from './ds/Button';
-import { Icon } from './ds/Icon';
+
+/** The arrows, with the week or day shown between them, and the way back: This week, or Today. */
+export function TimeNav(props: { unit: 'week' | 'day'; onPrevious: (() => void) | null; onNext: (() => void) | null; onBack?: (() => void) | null; children?: ReactNode }) {
+  const { unit, onPrevious, onNext, onBack } = props;
+  return (
+    <span className="row wkarrows" role="group" aria-label={`Change ${unit}`}>
+      <Button variant="icon" icon="chevron-left" label={`Previous ${unit}`} type="button" disabled={!onPrevious} onClick={() => onPrevious?.()} />
+      {props.children}
+      <Button variant="icon" icon="chevron-right" label={`Next ${unit}`} type="button" disabled={!onNext} onClick={() => onNext?.()} />
+      {onBack && (
+        <Button size="compact" type="button" onClick={onBack}>
+          {unit === 'week' ? 'This week' : 'Today'}
+        </Button>
+      )}
+    </span>
+  );
+}
 
 interface Steps {
   unit: 'week' | 'day';
@@ -19,22 +36,11 @@ interface Steps {
 
 function Arrows(props: Steps) {
   const { unit, at, current, go, first, last } = props;
-  const step = (n: number) => (unit === 'week' ? addWeeks(at, n) : addDays(at, n));
+  const step = (n: number) => () => go(unit === 'week' ? addWeeks(at, n) : addDays(at, n));
   return (
-    <span className="row wkarrows" role="group" aria-label={`Change ${unit}`}>
-      <button className="icon" type="button" aria-label={`Previous ${unit}`} title={`Previous ${unit}`} disabled={!!first && at <= first} onClick={() => go(step(-1))}>
-        <Icon name="chevron-left" />
-      </button>
+    <TimeNav unit={unit} onPrevious={first && at <= first ? null : step(-1)} onNext={last && at >= last ? null : step(1)} onBack={at === current ? null : () => go(current)}>
       {props.label}
-      <button className="icon" type="button" aria-label={`Next ${unit}`} title={`Next ${unit}`} disabled={!!last && at >= last} onClick={() => go(step(1))}>
-        <Icon name="chevron-right" />
-      </button>
-      {at !== current && (
-        <Button size="compact" type="button" onClick={() => go(current)}>
-          {unit === 'week' ? 'This week' : 'Today'}
-        </Button>
-      )}
-    </span>
+    </TimeNav>
   );
 }
 

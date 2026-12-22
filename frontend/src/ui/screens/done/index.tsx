@@ -30,7 +30,6 @@ import { loadDoneScreen } from './data';
 import '../week/week.css';
 import './done.css';
 import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
-import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
 
 /** Week's colours for each kind. */
@@ -192,18 +191,14 @@ export default function DoneScreen(props: ScreenProps) {
   const head = phone ? (
     <div className="stack8 donehead">
       <div className="between">
-        <button className="icbtn" type="button" aria-label="Previous day" onClick={() => setDay(addDays(day, -1))}>
-          <Icon name="chevron-left" />
-        </button>
+        <Button variant="icon" icon="chevron-left" label="Previous day" type="button" onClick={() => setDay(addDays(day, -1))} />
         <div className="wktitle">
           <div className="small quiet">Done</div>
           <h2 tabIndex={-1} aria-describedby={describedBy}>
             {title}
           </h2>
         </div>
-        <button className="icbtn" type="button" aria-label="Next day" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>
-          <Icon name="chevron-right" />
-        </button>
+        <Button variant="icon" icon="chevron-right" label="Next day" type="button" disabled={day >= today} onClick={() => setDay(addDays(day, 1))} />
       </div>
       {day !== today && (
         <div className="wkcenter">

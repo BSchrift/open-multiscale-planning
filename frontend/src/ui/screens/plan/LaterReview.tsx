@@ -144,7 +144,6 @@ function LaterSheet(props: Props & { later: Task[]; onClose(): void }) {
         </Button>
         <Button
           {...btn}
-          variant="icon"
           icon="bin"
           type="button"
           data-answer={`delete-${group}`}

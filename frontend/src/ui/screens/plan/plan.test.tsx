@@ -77,7 +77,7 @@ const next = (layout: 'desktop' | 'phone', name = 'Continue') =>
 const nextAsync = (layout: 'desktop' | 'phone', name: string) => waitFor(() => next(layout, name));
 /** A step's tab, whatever done mark or count it carries. */
 const tab = (name: string) =>
-  within(screen.getByRole('navigation', { name: 'Planning steps' })).getByRole('button', { name: new RegExp(`^(\\d\\. )?${name}(,|$)`) });
+  within(screen.getByRole('tablist', { name: 'Planning steps' })).getByRole('tab', { name: new RegExp(`^(\\d\\. )?${name}(,|$)`) });
 const fitBar = () => screen.getByRole('region', { name: 'Does it fit?' });
 /** Each project milestone's name in the Projects step's plan lines, in the order they're listed. */
 const planLine = () =>
@@ -559,7 +559,7 @@ describe('Planning ahead', () => {
   describe.each(['desktop', 'phone'] as const)('on %s', (layout) => {
     it('has five steps, Goals to Finish, each heading saying where it is and each Continue what it means', async () => {
       await flow(layout);
-      const steps = await screen.findByRole('navigation', { name: 'Planning steps' });
+      const steps = await screen.findByRole('tablist', { name: 'Planning steps' });
       const names = within(steps)
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label'));
@@ -568,7 +568,7 @@ describe('Planning ahead', () => {
           ? ['Goals', 'Practices', 'Projects, 2 overdue', 'Inbox', 'Finish']
           : ['1. Goals', '2. Practices', '3. Projects, 2 overdue', '4. Inbox', '5. Finish'],
       );
-      expect(within(steps).getByRole('button', { name: /Goals/ })).toHaveAttribute('aria-current', 'step');
+      expect(within(steps).getByRole('tab', { name: /Goals/ })).toHaveAttribute('aria-selected', 'true');
       const walk = [
         ['Step 1 of 5, Goals. Are these still your goals?', 'Goals look right'],
         ['Step 2 of 5, Practices. Your practices', 'Practices look right'],
@@ -581,7 +581,7 @@ describe('Planning ahead', () => {
       }
       await waitFor(() => expect(screen.getByRole('heading', { name: 'Step 5 of 5, Finish. Ready for Jan 1 to Mar 31' })).toHaveFocus());
       expect(next(layout, 'Finish and plan the week')).toBeVisible();
-      expect(within(steps).getByRole('button', { name: layout === 'phone' ? 'Projects, done, 2 overdue' : '3. Projects, done, 2 overdue' })).toBeVisible();
+      expect(within(steps).getByRole('tab', { name: layout === 'phone' ? 'Projects, done, 2 overdue' : '3. Projects, done, 2 overdue' })).toBeVisible();
       expect(screen.queryByRole('button', { name: 'Edit goals' })).toBeNull();
     });
 
@@ -609,13 +609,13 @@ describe('Planning ahead', () => {
 
     it('marks a step done only once you continue from it, not when you open it', async () => {
       await flow(layout);
-      const steps = await screen.findByRole('navigation', { name: 'Planning steps' });
+      const steps = await screen.findByRole('tablist', { name: 'Planning steps' });
       await userEvent.click(tab('Practices'));
       await userEvent.click(tab('Goals'));
-      expect(within(steps).getByRole('button', { name: /Practices/ })).not.toHaveAccessibleName(/done/);
+      expect(within(steps).getByRole('tab', { name: /Practices/ })).not.toHaveAccessibleName(/done/);
       await userEvent.click(next(layout, 'Goals look right'));
-      expect(within(steps).getByRole('button', { name: /Goals/ })).toHaveAccessibleName(/^(1\. )?Goals, done$/);
-      expect(within(steps).getByRole('button', { name: /Practices/ })).not.toHaveAccessibleName(/done/);
+      expect(within(steps).getByRole('tab', { name: /Goals/ })).toHaveAccessibleName(/^(1\. )?Goals, done$/);
+      expect(within(steps).getByRole('tab', { name: /Practices/ })).not.toHaveAccessibleName(/done/);
       expect(readFlow()).toMatchObject({ stepKey: 'practices', step: 1, done: ['goals'] });
     });
 
@@ -685,7 +685,7 @@ describe('Planning ahead', () => {
       expect(open).toHaveAccessibleDescription('Opening the project saves planning first, as Save and exit does.');
       await userEvent.click(open);
       expect(await screen.findByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
-      expect(screen.queryByRole('navigation', { name: 'Planning steps' })).toBeNull();
+      expect(screen.queryByRole('tablist', { name: 'Planning steps' })).toBeNull();
       expect(await screen.findByText('Planning saved.')).toBeVisible();
       await waitFor(async () => expect((await getSettings(t.db)).stretch_planning).toMatchObject({ start: '2027-01-01', min: 4 }));
 
@@ -1218,8 +1218,8 @@ describe('Planning ahead', () => {
       expect(finish).toHaveTextContent(/^Mark project done$/);
       expect(finish).not.toHaveClass('danger');
       expect(within(overdue).getByRole('button', { name: 'Drop project: Train for the race' })).toHaveClass('danger');
-      expect(within(overdue).getByText('Train for the race').parentElement!.querySelector('.projmark')).toHaveAttribute('aria-hidden', 'true');
-      expect(within(overdue).getByText('Make a starter').parentElement!.querySelector('.projmark')).toBeNull();
+      expect(within(overdue).getByText('Train for the race').parentElement!.querySelector('.kindmark')).toHaveAttribute('aria-hidden', 'true');
+      expect(within(overdue).getByText('Make a starter').parentElement!.querySelector('.kindmark')).toBeNull();
       expect(within(overdue).getByRole('button', { name: 'Drop Make a starter' })).not.toHaveClass('danger');
       await userEvent.click(finish);
       expect((await record(t, 'project', 'p2'))?.state).toBe('active');
@@ -1317,7 +1317,7 @@ describe('Planning ahead', () => {
 
     it('keeps Does it fit in view on every step but Finish, as the plan changes', async () => {
       const { t } = await flow(layout, 'goals', { seed: withInbox });
-      await screen.findByRole('navigation', { name: 'Planning steps' });
+      await screen.findByRole('tablist', { name: 'Planning steps' });
       for (const step of ['Goals', 'Practices', 'Projects', 'Inbox']) {
         await userEvent.click(tab(step));
         // How long the stretch is, and how it stands, come before the bars, as they're drawn.
@@ -1432,7 +1432,7 @@ describe('Planning ahead', () => {
 
     it('names the steps never looked at, and Look now goes to the first', async () => {
       await flow(layout, 'goals');
-      await userEvent.click(await screen.findByRole('button', { name: /Projects/ }));
+      await userEvent.click(await screen.findByRole('tab', { name: /Projects/ }));
       await userEvent.click(tab('Finish'));
       expect(await screen.findByText('Not looked at: Practices and Inbox.')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Look now' }));
@@ -1610,8 +1610,8 @@ describe('Planning ahead', () => {
     });
     expect(await screen.findByRole('heading', { level: 1, name: 'Plan your first stretch' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Step 1 of 6, Start. How often do you want to plan?' })).toBeVisible();
-    const steps = screen.getByRole('navigation', { name: 'Planning steps' });
-    expect(within(steps).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+    const steps = screen.getByRole('tablist', { name: 'Planning steps' });
+    expect(within(steps).getAllByRole('tab').map((b) => b.getAttribute('aria-label'))).toEqual([
       '1. Start',
       '2. Goals',
       '3. Practices',

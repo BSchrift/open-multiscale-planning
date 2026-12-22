@@ -73,7 +73,7 @@ export function PlanCard(props: { card: Card }) {
             Choose a time
           </Button>
         )}
-        <Button variant="quiet" type="button" disabled={act.pending} onClick={() => void act.skip(week)}>
+        <Button variant="quiet" type="button" pending={act.pending} onClick={() => void act.skip(week)}>
           Skip for now
         </Button>
       </div>
@@ -98,7 +98,7 @@ export function PlanningSet(props: { week: LocalDate; block: TimeBlock }) {
       <Button
         size="compact"
         type="button"
-        disabled={!planning || act.pending}
+        disabled={!planning} pending={act.pending}
         onClick={() => planning && void act.start(week, planning.estimate.minutes)}
       >
         Start now

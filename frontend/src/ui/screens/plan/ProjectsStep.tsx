@@ -42,6 +42,7 @@ import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
 import { TaskName } from '../../components/task/TaskName';
+import { TimelineKey } from '../../components/MilestoneDiamond';
 import { axisMonths } from '../../components/TimelineBar';
 import { useToast } from '../../components/Toast';
 import { useFocusLanding } from '../../components/useFocusLanding';
@@ -57,6 +58,7 @@ import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
+import { KindMark } from '../../components/ds/Parts';
 
 /** Within this many days of the band's end, a dropped diamond means "by the end" rather than a date. */
 const EDGE_DAYS = 3;
@@ -385,7 +387,7 @@ function ProjectRow(props: RowProps) {
         <span
           className="cthandle"
           style={{ left: pct(pos(axis, start)) }}
-          title="Drag to change the start date"
+          data-tip="Drag to change the start date"
           aria-hidden="true"
           onPointerDown={grab('start', (d) => (d >= project.end ? addDays(project.end, -1) : d), startTo)}
         />
@@ -721,7 +723,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
               Milestone:{' '}
             </>
           ) : (
-            <span className="projmark" aria-hidden="true" />
+            <KindMark kind="project" />
           )}
           <span className="strong">{call.title}</span>
         </div>
@@ -960,7 +962,8 @@ export function ProjectsStep(props: {
       return adds?.[i] ?? adds?.[i - 1] ?? looseRef.current ?? oneOffsHeadRef.current;
     });
   const oneOffsHead = (
-    <h3 ref={oneOffsHeadRef} className="mhead" tabIndex={-1}>
+    <h3 ref={oneOffsHeadRef} tabIndex={-1}>
+      <KindMark kind="oneoff" />
       One offs
     </h3>
   );
@@ -1017,7 +1020,7 @@ export function ProjectsStep(props: {
         {adding && <ProjectAdd objectiveId={null} end={st.end} write={add.project} onClose={() => setAdding(false)} />}
         {later.length > 0 && <Caret open={laterOpen} label={`Paused or starting later (${later.length})`} onToggle={() => setLaterOpen(!laterOpen)} phone={phone} />}
         {laterOpen && later.map(row)}
-        <Legend phone={phone} />
+        <TimelineKey marks={['on', 'off', 'end', 'done', 'late']} today className="plankey" />
       </section>
       {(oneOffs.length > 0 || loose.length > 0) && (
         <section ref={oneOffsRef} className="card" aria-label="One offs in this plan">
@@ -1042,28 +1045,6 @@ export function ProjectsStep(props: {
           </Button>
         </div>
       )}
-    </div>
-  );
-}
-
-function Legend(props: { phone: boolean }) {
-  const key = (cls: string, label: string) => (
-    <span>
-      <Diamond cls={cls} phone={props.phone} />
-      {label}
-    </span>
-  );
-  return (
-    <div className={props.phone ? 'legend plankey' : 'ctkey small quiet plankey'}>
-      {key('on', 'In this plan')}
-      {key('', 'Not in this plan')}
-      {key('on done', 'Project end')}
-      {key('met', 'Done')}
-      {key('late', 'Overdue')}
-      <span>
-        <i aria-hidden="true" />
-        Today
-      </span>
     </div>
   );
 }

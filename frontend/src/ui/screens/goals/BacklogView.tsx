@@ -416,7 +416,7 @@ export function BacklogBody(props: {
           {asking ? (
             <div ref={actsRef} className="inboxacts" role="alert">
               <span className="strong small">Delete {plural(selected.length, 'task')}?</span>
-              <Button variant="destructive" filled size="compact" type="button" disabled={!selected.length || change.pending} onClick={deleteSelected}>
+              <Button variant="destructive" filled size="compact" type="button" disabled={!selected.length} pending={change.pending} onClick={deleteSelected}>
                 Yes, delete
               </Button>
               <Button size="compact" type="button" data-keep onClick={() => ask(false)}>
@@ -429,7 +429,7 @@ export function BacklogBody(props: {
                 Make a project
               </Button>
               {moves.length > 0 && (
-                <Button ref={moveRef} size="compact" type="button" aria-haspopup="menu" aria-expanded={!!moveAt} disabled={!selected.length || change.pending} onClick={openMoves}>
+                <Button ref={moveRef} size="compact" type="button" aria-haspopup="menu" aria-expanded={!!moveAt} disabled={!selected.length} pending={change.pending} onClick={openMoves}>
                   Move to…
                 </Button>
               )}

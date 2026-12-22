@@ -171,7 +171,7 @@ function AvailableHours(props: { layout: Layout }) {
       {summary && <p className={props.layout === 'phone' ? 'small quiet' : 'quiet'}>{summary}</p>}
       <UnavailableList layout={props.layout} />
       {settings && (
-        <div className={`${props.layout === 'phone' ? 'rowline' : 'setrow'} mhead`}>
+        <div className={props.layout === 'phone' ? 'rowline' : 'setrow'}>
           <EstimateSlider kind="aim" label="Weekly one offs aim" noneLabel="No aim" value={settings.one_offs_weekly_aim} onChange={(m) => void setAim.run(m)} />
         </div>
       )}
@@ -245,15 +245,15 @@ function Calendar(props: { layout: Layout }) {
           <div className="row">
             {calendar?.connected ? (
               <>
-                <Button {...btn} type="button" disabled={busy} onClick={() => void call(sync.refreshCalendar)}>
+                <Button {...btn} type="button" pending={busy} onClick={() => void call(sync.refreshCalendar)}>
                   Refresh
                 </Button>
-                <Button {...btn} variant="destructive" type="button" disabled={busy} aria-expanded={confirming} onClick={() => setConfirming(!confirming)}>
+                <Button {...btn} variant="destructive" type="button" pending={busy} aria-expanded={confirming} onClick={() => setConfirming(!confirming)}>
                   Disconnect
                 </Button>
               </>
             ) : (
-              <Button {...btn} variant="primary" type="button" disabled={busy} onClick={() => void call(sync.connectCalendar)}>
+              <Button {...btn} variant="primary" type="button" pending={busy} onClick={() => void call(sync.connectCalendar)}>
                 Connect
               </Button>
             )}
@@ -267,7 +267,7 @@ function Calendar(props: { layout: Layout }) {
             <Button
               {...btn} variant="destructive" filled
               type="button"
-              disabled={busy}
+              pending={busy}
               onClick={() => void call(sync.disconnectCalendar).then(() => setConfirming(false))}
             >
               Disconnect Google Calendar
@@ -601,7 +601,7 @@ function Diagnostics(props: { layout: Layout }) {
     <Section title="Diagnostics">
       <div className={phone ? 'stack8' : 'setrow'}>
         <span className={phone ? 'small' : undefined}>This device's errors and syncs from the last {MAX_LOG_AGE_DAYS} days.</span>
-        <Button size="compact" type="button" disabled={busy} onClick={() => void save()}>
+        <Button size="compact" type="button" pending={busy} onClick={() => void save()}>
           Export diagnostic log
         </Button>
       </div>

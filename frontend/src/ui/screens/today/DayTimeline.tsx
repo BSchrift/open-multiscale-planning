@@ -693,7 +693,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const time = (pd ? height >= SECOND_LINE[layout] : !phone && height >= 24) && <span className="time">{i.time}</span>;
           if (!i.block) {
             return (
-              <div key={i.id} className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}${railed(i) ? ' railclear' : ''}`} title={i.time} style={style}>
+              <div key={i.id} className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}${railed(i) ? ' railclear' : ''}`} data-tip={i.time} style={style}>
                 <span>{i.title}</span>
                 {time}
               </div>
@@ -947,7 +947,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
             return (
               <div key={i.id} className="tlrow" {...mark(k)}>
                 {timeCol(formatTime(i.start, zone), true)}
-                <div className={`tlcard ${blockClass('event', 'planned')}${past ? ' past' : ''}`} title={i.time} aria-hidden="true">
+                <div className={`tlcard ${blockClass('event', 'planned')}${past ? ' past' : ''}`} data-tip={i.time} aria-hidden="true">
                   <span className="blktitle">{i.title}</span>
                   <span className="time">Busy, {minutesWords(i.to - i.from)}</span>
                 </div>

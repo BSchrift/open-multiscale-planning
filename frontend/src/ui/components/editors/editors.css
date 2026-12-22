@@ -132,7 +132,7 @@
 
 /* A border as well as a tint, since the tint alone doesn't stand out enough. */
 [data-layout] .segrow > .seg.on {
-  border: 1.5px solid var(--accent);
+  border: var(--border-emphasis) solid var(--accent-text);
   background: var(--accent-tint);
   font-weight: var(--fw-strong);
 }
@@ -276,8 +276,9 @@
   margin: 0;
   padding: var(--space-3) var(--space-3);
   border-radius: var(--radius-control);
-  background: var(--practice-tint);
-  color: var(--practice-ink);
+  background: var(--card);
+  color: var(--ink-2);
+  border: 1px solid var(--hairline);
 }
 
 [data-layout] .rulelabel {

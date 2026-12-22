@@ -44,7 +44,7 @@ describe('hold to create on the timeline', () => {
         await hold('17:46', layout);
         await waitFor(() => expect(draft()).toHaveClass('blk', 's-placing', 'pop'));
         expect(draft()).toHaveTextContent('New task');
-        expect(draft()).toHaveAttribute('title', '5:45pm to 6:45pm');
+        expect(draft()).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
         expect(document.querySelector('.holdring')).not.toBeNull();
         expect(t.platform.haptics).toEqual(['light']);
         letGo('17:46', layout);
@@ -73,7 +73,7 @@ describe('hold to create on the timeline', () => {
       it('a draft that overlaps a block keeps its hour, sits beside it, and Capture says by how much; Cancel takes it away, saving nothing', async () => {
         const t = await open(day, { layout });
         await hold('15:30', layout);
-        await waitFor(() => expect(draft()).toHaveAttribute('title', '3:30pm to 4:30pm'));
+        await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '3:30pm to 4:30pm'));
         expect(draft()!.style.left).toBe('50%');
         letGo('15:30', layout);
         const capture = await screen.findByRole('dialog', { name: 'Capture' });
@@ -169,9 +169,9 @@ describe('hold to create on the timeline', () => {
     await hold('17:46', 'phone');
     await waitFor(() => expect(draft()).not.toBeNull());
     fireEvent.pointerMove(window, { clientX: 100, clientY: y('17:46', 'phone') + 3, pointerType: 'touch', pointerId: 1 });
-    expect(draft()).toHaveAttribute('title', '5:45pm to 6:45pm');
+    expect(draft()).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
     fireEvent.pointerMove(window, { clientX: 100, clientY: y('17:46', 'phone') + dayPx(30, 'phone'), pointerType: 'touch', pointerId: 1 });
-    await waitFor(() => expect(draft()).toHaveAttribute('title', '6:15pm to 7:15pm'));
+    await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '6:15pm to 7:15pm'));
     letGo('18:16', 'phone');
     expect(within(await screen.findByRole('dialog', { name: 'Capture' })).getByText('Today, 6:15pm to 7:15pm')).toBeVisible();
   });
@@ -199,15 +199,15 @@ describe('hold to create on the timeline', () => {
     await ready('desktop');
     press('17:46', 'desktop');
     moveTo('17:58');
-    await waitFor(() => expect(draft()).toHaveAttribute('title', '5:45pm to 6pm'));
+    await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '5:45pm to 6pm'));
     moveTo('18:20');
-    await waitFor(() => expect(draft()).toHaveAttribute('title', '5:45pm to 6:30pm'));
+    await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '5:45pm to 6:30pm'));
     expect(draft()).toHaveTextContent('New task');
     expect(draft()).toHaveClass('blk', 's-placing');
     expect(draft()).not.toHaveClass('pop');
     expect(document.querySelector('.holdring')).toBeNull();
     await pass(450);
-    expect(draft()).toHaveAttribute('title', '5:45pm to 6:30pm');
+    expect(draft()).toHaveAttribute('data-tip', '5:45pm to 6:30pm');
     letGo('18:20', 'desktop');
     const capture = await screen.findByRole('dialog', { name: 'Capture' });
     expect(within(capture).getByText('Today, 5:45pm to 6:30pm')).toBeVisible();
@@ -223,10 +223,10 @@ describe('hold to create on the timeline', () => {
     await ready('desktop');
     press('18:20', 'desktop');
     moveTo('17:50');
-    await waitFor(() => expect(draft()).toHaveAttribute('title', '5:45pm to 6:30pm'));
+    await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '5:45pm to 6:30pm'));
     // It's 2pm.
     moveTo('12:00');
-    await waitFor(() => expect(draft()).toHaveAttribute('title', '2pm to 6:30pm'));
+    await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '2pm to 6:30pm'));
     letGo('12:00', 'desktop');
     expect(within(await screen.findByRole('dialog', { name: 'Capture' })).getByText('Today, 2pm to 6:30pm')).toBeVisible();
   });
@@ -236,7 +236,7 @@ describe('hold to create on the timeline', () => {
     await ready('desktop');
     press('18:00', 'desktop');
     moveTo('18:00', 106);
-    await waitFor(() => expect(draft()).toHaveAttribute('title', '6pm to 6:15pm'));
+    await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '6pm to 6:15pm'));
     letGo('18:00', 'desktop');
     expect(within(await screen.findByRole('dialog', { name: 'Capture' })).getByText('Today, 6pm to 6:15pm')).toBeVisible();
   });
@@ -261,7 +261,7 @@ describe('hold to create on the timeline', () => {
     await ready('desktop');
     press('15:30', 'desktop');
     moveTo('16:20');
-    await waitFor(() => expect(draft()).toHaveAttribute('title', '3:30pm to 4:30pm'));
+    await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '3:30pm to 4:30pm'));
     expect(draft()!.style.left).toBe('50%');
     letGo('16:20', 'desktop');
     const capture = await screen.findByRole('dialog', { name: 'Capture' });

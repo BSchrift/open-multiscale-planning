@@ -166,13 +166,13 @@
   min-width: 0;
 }
 
-/* A word too long for the row breaks where hyphenation can't: anywhere, rather than break-word, also lets the name's
-   own width shrink to the row's in the phone's column. */
+/* A word too long for the row breaks, and the name's own width never passes the row's in the phone's column. */
 [data-layout] .clname {
   min-width: 0;
   font-size: var(--fs-body);
+  max-width: 100%;
   line-height: var(--lh-body);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 [data-layout] .clmeta {
@@ -293,12 +293,6 @@
 
 [data-layout='phone'] .cldlg.clbig > .clfoot {
   border-top: 0;
-}
-
-/* Long words hyphenate rather than break mid-word. */
-[data-layout='phone'] .sheet.cldlg.clbig {
-  hyphens: auto;
-  -webkit-hyphens: auto;
 }
 
 [data-layout] .clbig .clall {

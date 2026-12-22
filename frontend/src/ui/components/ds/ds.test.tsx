@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from './Button';
 import { DoneCheck } from './DoneCheck';
 import { Icon, ICON_NAMES } from './Icon';
-import { Tooltip } from './Tooltip';
+import { STATES } from '../Pill';
+import { Tooltips } from './Tooltip';
 
 afterEach(cleanup);
 
@@ -31,6 +32,19 @@ describe('Icon', () => {
       expect(container.querySelector('svg')!.children.length, name).toBeGreaterThan(0);
       cleanup();
     }
+  });
+
+  // Two states or answers that look alike say nothing apart: a cross for Not done is never the slash of Dropped, and a
+  // dashed circle only ever means no answer yet.
+  it('gives each state and answer a drawing of its own', () => {
+    const marks = [...new Set([...Object.values(STATES).flatMap((s) => (s.icon ? [s.icon] : [])), 'done', 'partly', 'not-done', 'no-answer', 'play'] as const)];
+    const drawn = marks.map((name) => {
+      const { container } = render(<Icon name={name} />);
+      const svg = container.querySelector('svg')!.innerHTML;
+      cleanup();
+      return svg;
+    });
+    expect(new Set(drawn).size).toBe(marks.length);
   });
 
   it('strokes at the one stroke width, from the tokens', () => {
@@ -80,24 +94,28 @@ describe('Button', () => {
         <Button icon="plus">Capture</Button>
         <Button iconEnd="chevron-right">Done today</Button>
         <Button variant="icon" icon="close" label="Close" />
+        <Button icon="plus" label="Add a task" />
       </>,
     );
     const capture = screen.getByRole('button', { name: 'Capture' });
     expect(capture.firstElementChild?.tagName.toLowerCase()).toBe('svg');
     expect(screen.getByRole('button', { name: 'Done today' }).lastElementChild?.tagName.toLowerCase()).toBe('svg');
     const close = screen.getByRole('button', { name: 'Close' });
-    expect(close.className).toBe('btn btn-icon');
+    expect(close.className).toBe('btn btn-icon bare');
     expect(close.getAttribute('aria-label')).toBe('Close');
+    // An icon alone shows its name in the tooltip; one that adds or changes something keeps the outline.
+    expect(close.getAttribute('data-tip')).toBe('Close');
+    expect(screen.getByRole('button', { name: 'Add a task' }).className).toBe('btn btn-icon');
+    expect(capture.hasAttribute('data-tip')).toBe(false);
     // Beside words, an icon grows with them; alone, it keeps its slot.
     expect(capture.querySelector('svg')!.classList.contains('stext')).toBe(true);
     expect(close.querySelector('svg')!.classList.contains('s20')).toBe(true);
   });
 
-  it('draws page chrome as the chrome icon button: one part, no outline', () => {
-    render(<Button variant="chrome" icon="more" label="More" />);
-    expect(screen.getByRole('button', { name: 'More' }).className).toBe('btn btn-icon chrome');
+  it('draws an icon button with no outline, and one height to a bar that holds a primary', () => {
     const css = readFileSync(join(import.meta.dirname, 'ds.css'), 'utf8');
-    expect(css).toMatch(/\.btn\.chrome \{[^}]*border-color: transparent;[^}]*background: transparent;[^}]*color: var\(--ink-2\)/);
+    expect(css).toMatch(/\[data-layout\] \.btnrow:has\(> \.btn\.pri\) > \.btn\.sm \{\s*min-height: var\(--tap\);/);
+    expect(css).toMatch(/\.btn\.bare \{[^}]*border-color: transparent;[^}]*background: transparent;[^}]*color: var\(--ink-2\)/);
   });
 
   it('ignores a press while disabled or busy, staying focusable, and keeps a busy label and look', async () => {
@@ -123,6 +141,30 @@ describe('Button', () => {
     expect(sign.getAttribute('aria-disabled')).toBe('true');
     expect(sign.querySelector('.spinner')!.getAttribute('aria-hidden')).toBe('true');
     expect(sign).toHaveTextContent('Sign in');
+  });
+
+  it('ignores presses while its change is being saved, and shows it is busy once that takes a moment, on the one pressed', () => {
+    vi.useFakeTimers();
+    const onDone = vi.fn();
+    const pair = (pending: boolean) => (
+      <>
+        <Button pending={pending} onClick={onDone}>Done</Button>
+        <Button pending={pending}>Not done</Button>
+      </>
+    );
+    const { rerender } = render(pair(false));
+    const [done, not] = [screen.getByRole('button', { name: 'Done' }), screen.getByRole('button', { name: 'Not done' })];
+    fireEvent.click(done);
+    rerender(pair(true));
+    fireEvent.click(done);
+    expect(onDone).toHaveBeenCalledOnce();
+    expect(done).not.toHaveAttribute('aria-busy');
+    act(() => void vi.advanceTimersByTime(300));
+    expect(done).toHaveAttribute('aria-busy', 'true');
+    expect(not).not.toHaveAttribute('aria-busy');
+    rerender(pair(false));
+    expect(done).not.toHaveAttribute('aria-busy');
+    vi.useRealTimers();
   });
 
   it('draws its key inside its end, Return as an icon and esc as text, named by aria-keyshortcuts', () => {
@@ -184,37 +226,64 @@ describe('DoneCheck', () => {
 });
 
 describe('Tooltip', () => {
-  it('shows on hover and keyboard focus, stays while hovered, and Esc hides it without moving focus', async () => {
+  const setup = () => {
+    vi.useFakeTimers();
     const onKey = vi.fn();
     render(
       <div onKeyDown={onKey}>
-        <Tooltip text="Write the quarterly report for the board">
-          <button type="button">Write the quarterly…</button>
-        </Tooltip>
+        <Button variant="icon" icon="close" label="Close" />
+        <span data-tip="Paint the fence">Paint the fence</span>
+        <Tooltips />
       </div>,
     );
-    const button = screen.getByRole('button', { name: 'Write the quarterly…' });
-    const tip = screen.getByRole('tooltip', { hidden: true });
-    expect(tip).not.toBeVisible();
-    expect(button).toHaveAccessibleDescription('Write the quarterly report for the board');
-    await userEvent.hover(button);
-    expect(tip).toBeVisible();
-    // Moving onto the tooltip itself keeps it.
-    await userEvent.hover(tip);
-    expect(tip).toBeVisible();
-    await userEvent.unhover(tip);
-    await userEvent.unhover(button);
-    expect(tip).not.toBeVisible();
-    await userEvent.tab();
+    return { onKey, button: screen.getByRole('button', { name: 'Close' }), tip: () => document.querySelector('.tooltip') };
+  };
+  const hover = (el: Element) => fireEvent.pointerOver(el, { pointerType: 'mouse' });
+  afterEach(() => vi.useRealTimers());
+
+  it('opens after half a second of hover, stays while the pointer is on it, and goes as it leaves', () => {
+    const { button, tip } = setup();
+    hover(button);
+    act(() => void vi.advanceTimersByTime(400));
+    expect(tip()).toBeNull();
+    act(() => void vi.advanceTimersByTime(200));
+    expect(tip()).toHaveTextContent('Close');
+    // Its control's name already says it.
+    expect(tip()).toHaveAttribute('aria-hidden', 'true');
+    hover(tip()!);
+    expect(tip()).not.toBeNull();
+    hover(document.body);
+    expect(tip()).toBeNull();
+  });
+
+  it('opens at once on focus the keyboard moves, never on focus the app places or a tap', () => {
+    const { button, tip } = setup();
+    act(() => button.focus());
+    expect(tip()).toBeNull();
+    act(() => button.blur());
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    act(() => button.focus());
+    expect(tip()).toHaveTextContent('Close');
+    act(() => button.blur());
+    fireEvent.pointerOver(button, { pointerType: 'touch' });
+    act(() => void vi.advanceTimersByTime(600));
+    expect(tip()).toBeNull();
+  });
+
+  it('takes Esc for itself while it shows, leaving focus where it is', () => {
+    const { button, tip, onKey } = setup();
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    act(() => button.focus());
+    fireEvent.keyDown(button, { key: 'Escape' });
+    expect(tip()).toBeNull();
     expect(button).toHaveFocus();
-    expect(tip).toBeVisible();
-    await userEvent.keyboard('{Escape}');
-    expect(tip).not.toBeVisible();
-    expect(button).toHaveFocus();
-    // Esc was the tooltip's: nothing under it heard it.
     expect(onKey).not.toHaveBeenCalledWith(expect.objectContaining({ key: 'Escape' }));
-    // On the toast's inverse recipe.
-    const css = readFileSync(join(import.meta.dirname, 'ds.css'), 'utf8');
-    expect(css).toMatch(/\.tooltip \{[^}]*background: var\(--ink\);[^}]*color: var\(--card\);[^}]*font-size: var\(--fs-caption\)/);
+  });
+
+  it('says nothing over a name shown in full', () => {
+    const { tip } = setup();
+    hover(screen.getByText('Paint the fence'));
+    act(() => void vi.advanceTimersByTime(600));
+    expect(tip()).toBeNull();
   });
 });

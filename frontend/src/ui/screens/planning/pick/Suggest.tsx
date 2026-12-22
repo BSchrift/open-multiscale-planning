@@ -21,6 +21,7 @@ import { Chip } from '../../../components/ds/Controls';
 import { Icon } from '../../../components/ds/Icon';
 import { goToNeed, needOf, NeedDialog } from './NeedYou';
 import type { PickProps } from './PickStep';
+import { KindMark } from '../../../components/ds/Parts';
 
 /** 'Tue 9am' */
 const timeWords = (s: Slot) => `${formatWeekday(s.date)} ${formatTimeOfDay(s.start)}`;
@@ -58,7 +59,7 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
         <div key={g.where} className="sggroup" role="group" aria-label={g.where}>
           <div className="sghead" aria-hidden="true">
             <span>
-              <span className={`projmark${g.where === 'One offs' ? ' oo' : ''}`} />
+              <KindMark kind={g.where === 'One offs' ? 'oneoff' : 'project'} />
               {g.where}
             </span>
           </div>

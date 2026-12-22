@@ -744,7 +744,7 @@ describe("Week's band", () => {
     });
     const wed = row.closest<HTMLElement>('[data-drop-date]')!;
     expect(within(row).getByRole('checkbox', { name: 'Pick up the parcel done' })).toBeVisible();
-    expect(within(row).getByRole('button', { name: 'Pick up the parcel, Inbox, between 3pm and 5pm' })).toHaveAttribute('title', 'Pick up the parcel');
+    expect(within(row).getByRole('button', { name: 'Pick up the parcel, Inbox, between 3pm and 5pm' })).toHaveAttribute('data-tip', 'Pick up the parcel');
     // 26px an hour from 6am: 3pm is 234px down, two hours 52px.
     const rail = wed.querySelector<HTMLElement>('.rngrail.k-inbox')!;
     expect([rail.style.top, rail.style.height]).toEqual(['234px', '52px']);
@@ -1180,7 +1180,7 @@ describe('hold to create on Week', () => {
       const thu = column('2026-11-05');
       press(thu, gridY(16 * 60) + 1, 'desktop');
       await pass(450);
-      expect(draft()).toHaveAttribute('title', '4pm to 5pm');
+      expect(draft()).toHaveAttribute('data-tip', '4pm to 5pm');
       expect(draft()).toHaveClass('ev', 'blk', 's-placing', 'pop');
       expect(draft()).toHaveTextContent('New task, 4pm');
       expect(thu.contains(draft())).toBe(true);
@@ -1222,12 +1222,12 @@ describe('hold to create on Week', () => {
       await screen.findByRole('group', { name: 'Week calendar' });
       press(column(TUE), gridY(17 * 60 + 45) + 1, 'desktop');
       await pass(450);
-      expect(draft()).toHaveAttribute('title', '5:45pm to 6:45pm');
+      expect(draft()).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
       expect(draft()).toHaveClass('beside');
       // A column is 100px wide where jsdom measures none, so 102px over, with the gap, is the next day.
       fireEvent.pointerMove(window, { clientX: 122, clientY: gridY(18 * 60 + 45) + 1, pointerType: 'mouse', pointerId: 1 });
       await waitFor(() => expect(column(WED).contains(draft())).toBe(true));
-      expect(draft()).toHaveAttribute('title', '6:45pm to 7:45pm');
+      expect(draft()).toHaveAttribute('data-tip', '6:45pm to 7:45pm');
       letGo(gridY(18 * 60 + 45) + 1, 'desktop', 122);
       const capture = await screen.findByRole('dialog', { name: 'Capture' });
       expect(within(capture).getByText('Wed Nov 4, 6:45pm to 7:45pm')).toBeVisible();
@@ -1243,13 +1243,13 @@ describe('hold to create on Week', () => {
       const moveTo = (minutes: number, x = 20) => fireEvent.pointerMove(window, { clientX: x, clientY: gridY(minutes) + 1, pointerType: 'mouse', pointerId: 1 });
       press(thu, gridY(16 * 60) + 1, 'desktop');
       moveTo(17 * 60 + 20);
-      await waitFor(() => expect(draft()).toHaveAttribute('title', '4pm to 5:30pm'));
+      await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '4pm to 5:30pm'));
       expect(thu.contains(draft())).toBe(true);
       expect(draft()).not.toHaveClass('pop');
       expect(document.querySelector('.holdring')).toBeNull();
       // Up past the press, and over Friday's column: it stays on Thursday.
       moveTo(14 * 60 + 50, 122);
-      await waitFor(() => expect(draft()).toHaveAttribute('title', '2:45pm to 4:15pm'));
+      await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '2:45pm to 4:15pm'));
       expect(thu.contains(draft())).toBe(true);
       letGo(gridY(14 * 60 + 50) + 1, 'desktop', 122);
       const capture = await screen.findByRole('dialog', { name: 'Capture' });
@@ -1306,9 +1306,9 @@ describe('hold to create on Week', () => {
       // 2.4 times the usual hour: 62px.
       press(column('2026-11-05'), gridY(16 * 60, 62) + 1, 'desktop');
       await pass(450);
-      expect(draft()).toHaveAttribute('title', '4pm to 5pm');
+      expect(draft()).toHaveAttribute('data-tip', '4pm to 5pm');
       fireEvent.pointerMove(window, { clientX: 20, clientY: gridY(17 * 60, 62) + 1, pointerType: 'mouse', pointerId: 1 });
-      await waitFor(() => expect(draft()).toHaveAttribute('title', '5pm to 6pm'));
+      await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '5pm to 6pm'));
       letGo(gridY(17 * 60, 62) + 1, 'desktop');
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(draft()).toBeNull());

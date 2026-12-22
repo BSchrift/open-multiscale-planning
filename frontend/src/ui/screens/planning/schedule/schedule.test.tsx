@@ -856,7 +856,7 @@ describe('Schedule on phone', () => {
     expect(within(practices).getByRole('button', { name: /^Morning stretch/ })).toHaveAttribute('aria-current', 'step');
     expect(within(practices).getByRole('listitem')).toHaveClass('is-practice');
     expect(within(tasks).getAllByRole('button', { name: /^(?!Remove)/ }).map((b) => b.textContent)).toEqual(['1Collect the sources', '2Write chapter one', '3Paint the fence']);
-    expect(within(sheet).getByText('Paint the fence').closest('.mhead')).not.toBeNull();
+    expect(within(sheet).getByText('Paint the fence').closest('.schoneoff')).not.toBeNull();
     expect(within(sheet).getByRole('heading', { name: 'Skip a practice this week' })).toBeInTheDocument();
     expect(await within(sheet).findByText('0 sessions, 0m')).toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole('button', { name: /^Write chapter one/ }));
@@ -1106,7 +1106,7 @@ describe.each(['desktop', 'phone'] as const)('hold to create in Schedule, on %s'
     await waitFor(() => expect(target()).not.toBeNull());
     const minutes = layout === 'phone' ? 18 * 60 : 16 * 60;
     await hold(minutes);
-    expect(draft()).toHaveAttribute('title', layout === 'phone' ? '6pm to 7pm' : '4pm to 5pm');
+    expect(draft()).toHaveAttribute('data-tip', layout === 'phone' ? '6pm to 7pm' : '4pm to 5pm');
     expect(t.platform.haptics).toEqual(['light']);
     letGo(minutes);
     const capture = await screen.findByRole('dialog', { name: 'Capture' });
@@ -1142,7 +1142,7 @@ describe.each(['desktop', 'phone'] as const)('hold to create in Schedule, on %s'
     await waitFor(() => expect(target()).not.toBeNull());
     fireEvent.pointerDown(target(), { clientX: 20, clientY: y(16 * 60 + 40), button: 0, pointerType, pointerId: 1 });
     fireEvent.pointerMove(window, { clientX: 20, clientY: y(15 * 60 + 10), pointerType, pointerId: 1 });
-    await waitFor(() => expect(draft()).toHaveAttribute('title', '3pm to 4:45pm'));
+    await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '3pm to 4:45pm'));
     letGo(15 * 60 + 10);
     const capture = await screen.findByRole('dialog', { name: 'Capture' });
     expect(within(capture).getByText('Thu Nov 5, 3pm to 4:45pm')).toBeVisible();
@@ -1209,7 +1209,7 @@ describe('a new task in Schedule while a task waits, on desktop', () => {
     const menu = await screen.findByRole('menu', { name: 'Thu Nov 5, 4pm' });
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'New task here' }));
     expect(screen.queryByRole('menu')).toBeNull();
-    expect(document.querySelector('.holddraft')).toHaveAttribute('title', '4pm to 5pm');
+    expect(document.querySelector('.holddraft')).toHaveAttribute('data-tip', '4pm to 5pm');
     const item = await save(t, 'Thu Nov 5, 4pm to 5pm');
     expect(await blocks(t, item.id as string)).toEqual([[at('2026-11-05', 16), at('2026-11-05', 17)]]);
     expect(within(now()).getByRole('heading', { name: 'Collect the sources' })).toBeInTheDocument();
@@ -1244,10 +1244,10 @@ describe('a new task in Schedule while a task waits, on desktop', () => {
 });
 
 describe('a new task in Schedule while a task waits, on phone', () => {
-  it("+ in the step's bar is New task, which opens Capture at the first free hour of the day shown, and saves it there", async () => {
+  it("+ in the step's bar is Add task, which opens Capture at the first free hour of the day shown, and saves it there", async () => {
     const t = await open({ layout: 'phone' });
     await waitFor(() => expect(document.querySelector('.dragblock.draft')).toHaveTextContent(/^Collect the sources/));
-    await userEvent.click(screen.getByRole('button', { name: 'New task' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
     const capture = await screen.findByRole('dialog', { name: 'Capture' });
     // The harness clock reads 2pm, and nothing is placed today.
     expect(within(capture).getByText('Today, 2pm to 3pm')).toBeVisible();

@@ -188,7 +188,7 @@ test('a block moved by hand shows its grip and its bottom edge, with nothing to 
     await expect(fence.locator('.evgrip')).toBeVisible();
     await expect(fence.getByRole('img')).toHaveCount(0);
     await expect(fence.getByRole('button')).toHaveCount(0);
-    const past = page.locator('.colbody .ev[title^="Draft the summary, Mon Nov 2, 8am"]');
+    const past = page.locator('.colbody .ev[data-tip^="Draft the summary, Mon Nov 2, 8am"]');
     await expect(past).toBeVisible();
     await expect(past.locator('[data-icon="drag"], [data-icon="close"], .evh')).toHaveCount(0);
     await expect(page.getByRole('group', { name: /Arrow keys move it/ })).toHaveCount(1);

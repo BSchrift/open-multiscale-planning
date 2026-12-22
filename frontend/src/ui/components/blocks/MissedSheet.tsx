@@ -393,7 +393,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
                       className={i === 0 && c === 'done' ? 'missans pri' : 'missans'}
                       data-answer={c}
                       aria-label={`${WORDS[b.practice_id ? 'practice' : 'task'][c]}: ${nameOf(b)}`}
-                      title={WORDS[b.practice_id ? 'practice' : 'task'][c]}
+                      data-tip={WORDS[b.practice_id ? 'practice' : 'task'][c]}
                       disabled={actions.pending}
                       onClick={() => answerRow(b, c, `[data-answer="${c}"]`)}
                     >
@@ -413,7 +413,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
             <Button key="back" type="button" onClick={back}>
               Back
             </Button>
-            <Button key="save" type="button" variant="primary" className="grow" disabled={actions.pending} onClick={save}>
+            <Button key="save" type="button" variant="primary" className="grow" pending={actions.pending} onClick={save}>
               {stepRows.length > 1 ? `Save ${stepRows.length} answers` : 'Save'}
             </Button>
           </>
@@ -426,7 +426,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
                 type="button"
                 className="grow"
                 data-answer={c}
-                disabled={selected.length === 0 || actions.pending}
+                disabled={selected.length === 0} pending={actions.pending}
                 onClick={() => answerSelected(c)}
               >
                 <Icon name={c === 'not' ? 'not-done' : c} size={16} />

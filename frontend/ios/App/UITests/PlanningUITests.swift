@@ -271,13 +271,16 @@ private extension PlanningUITests {
     }
 
     /// A step of stretch planning, which goes on with ", done" once finished, or with what it holds.
+    /// A step, which the page gives as a tab, whatever type XCUITest makes of one.
     func step(_ name: String, in app: XCUIApplication) -> XCUIElement {
-        app.page.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, "\(name), ")).firstMatch
+        app.page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, "\(name), ")).firstMatch
     }
 
-    /// Finish in the dock on stretch planning's last step. The step's own tab, also Finish, comes first.
+    /// Finish in the dock on stretch planning's last step. The step's own tab, also Finish, comes first when XCUITest counts
+    /// it among the buttons.
     func finish(_ app: XCUIApplication, until effect: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let dock = app.page.buttons.matching(NSPredicate(format: "label == 'Finish'")).element(boundBy: 1)
+        let named = app.page.buttons.matching(NSPredicate(format: "label == 'Finish'"))
+        let dock = named.element(boundBy: max(0, named.count - 1))
         app.tap(dock, until: effect, file: file, line: line)
     }
 

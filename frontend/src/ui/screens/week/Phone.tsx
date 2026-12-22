@@ -46,6 +46,7 @@ import { useWeekActions } from './useWeekActions';
 import { BlockPopup } from '../practice';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { KindMark } from '../../components/ds/Parts';
 
 const { from: DAY_FROM, to: DAY_TO } = DRAWN_DAY;
 
@@ -651,7 +652,10 @@ function AddDrawer(props: { model: WeekModel; onClose(): void; onPlace(row: AddR
       {model.addList().length === 0 && <p className="quiet">Nothing is waiting to be added.</p>}
       {model.addList().map((g) => (
         <div key={g.name}>
-          <h3 className={g.oneOffs ? 'mhead wkgroup' : 'wkgroup'}>{g.name}</h3>
+          <h3 className="wkgroup">
+            {g.oneOffs && <KindMark kind="oneoff" />}
+            {g.name}
+          </h3>
           {g.rows.map((r) => {
             const on = selected === r.task.id;
             const len = lengths[r.task.id] ?? Math.min(r.left, FIRST_BLOCK_MIN);

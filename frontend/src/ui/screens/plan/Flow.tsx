@@ -65,6 +65,7 @@ import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
+import { StepTabs } from '../../components/ds/StepTabs';
 
 const STEPS: StepKey[] = ['goals', 'practices', 'projects', 'inbox', 'finish'];
 const NAMES: Record<StepKey, string> = { start: 'Start', goals: 'Goals', practices: 'Practices', projects: 'Projects', inbox: 'Inbox', finish: 'Finish' };
@@ -415,7 +416,7 @@ function FinishStep(props: {
           {lines.length === 0 && <p className="quiet">No milestones in this plan yet.</p>}
           {lines.map((line) => (
             <div key={line.key} className="small">
-              <span className={`strong${line.key === 'oneoffs' ? ' mhead' : ''}`}>{line.title}:</span> {line.items}
+              <span className="strong">{line.title}:</span> {line.items}
             </div>
           ))}
         </div>
@@ -630,7 +631,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     root.current?.querySelector('.scroll')?.scrollTo?.({ top: 0 });
     head.current?.focus({ preventScroll: true });
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    root.current?.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+    root.current?.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
   }, [step]);
 
   // Once Process closes, focus goes to the line saying what it sorted, since the button that opened it may have gone.
@@ -836,37 +837,34 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const main = step === 'finish' ? () => finish(true) : mainProcesses ? () => process() : step === 'inbox' ? () => inboxNext(true) : next;
 
   const tabs = (
-    <nav className={phone ? 'flowsteps' : 'steps'} aria-label="Planning steps">
-      {steps.map((key, i) => {
+    <StepTabs
+      label="Planning steps"
+      phone={phone}
+      value={step}
+      onChange={go}
+      tabs={steps.map((key, i) => {
         const done = flow.done.includes(key);
         const n = counts[key];
-        return (
-          <button
-            key={key}
-            type="button"
-            className={`${phone ? 'flowstep' : 'steptab'}${key === step ? ' on' : ''}`}
-            aria-current={key === step ? 'step' : undefined}
-            aria-label={`${phone ? '' : `${i + 1}. `}${NAMES[key]}${done ? ', done' : ''}${n ? `, ${n.long}` : ''}`}
-            onClick={() => go(key)}
-          >
-            {phone ? (
-              <>
-                <span className="stepname">{NAMES[key]}</span>
-                <span className="stepmark" aria-hidden="true">
-                  {done ? <Icon name="done" size={16} /> : (n?.short.split(' ')[0] ?? '')}
-                </span>
-              </>
-            ) : (
-              <>
-                {i + 1}. {NAMES[key]}
-                {done && <span className="stepmark"><Icon name="done" size={16} /></span>}
-                {n && <span className="stepmark">· {n.short}</span>}
-              </>
-            )}
-          </button>
-        );
+        return {
+          key,
+          name: `${phone ? '' : `${i + 1}. `}${NAMES[key]}${done ? ', done' : ''}${n ? `, ${n.long}` : ''}`,
+          children: phone ? (
+            <>
+              <span className="stepname">{NAMES[key]}</span>
+              <span className="stepmark" aria-hidden="true">
+                {done ? <Icon name="done" size={16} /> : (n?.short.split(' ')[0] ?? '')}
+              </span>
+            </>
+          ) : (
+            <>
+              {i + 1}. {NAMES[key]}
+              {done && <span className="stepmark"><Icon name="done" size={16} /></span>}
+              {n && <span className="stepmark">· {n.short}</span>}
+            </>
+          ),
+        };
       })}
-    </nav>
+    />
   );
 
   const datesLabel = first ? 'Your first stretch' : data.settings.plan_cadence ? 'Next stretch' : 'Planning for';
@@ -963,15 +961,11 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
           </div>
         )}
         <div className="flowbot" data-dock>
-          <button className="icbtn" type="button" aria-label="Previous step" disabled={at === 0} onClick={() => go(steps[at - 1]!)}>
-            <Icon name="chevron-left" />
-          </button>
+          <Button variant="icon" icon="chevron-left" label="Previous step" type="button" disabled={at === 0} onClick={() => go(steps[at - 1]!)} />
           <Button variant="primary" className="grow" type="button" label={mainProcesses ? startWords.name : undefined} onClick={main}>
             {mainLabel}
           </Button>
-          <button ref={addRef} className="flowcap" type="button" aria-haspopup="dialog" aria-label="Add a goal, practice, project or Inbox task" onClick={() => setMenu(true)}>
-            <Icon name="plus" />
-          </button>
+          <Button ref={addRef} icon="plus" label="Add a goal, practice, project or Inbox task" type="button" aria-haspopup="dialog" onClick={() => setMenu(true)} />
         </div>
         {menuEl}
         {addForm}

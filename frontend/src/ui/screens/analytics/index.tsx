@@ -17,7 +17,6 @@ import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { useToast } from '../../components/Toast';
 import './analytics.css';
 import { Button } from '../../components/ds/Button';
-import { Icon } from '../../components/ds/Icon';
 import type { IconName } from '../../components/ds/Icon';
 
 type View = 'week' | 'stretch';
@@ -168,9 +167,7 @@ function WeekNav(props: { layout: Layout; label: string; sub: string; prev: (() 
   );
   const button = (label: string, icon: IconName, onClick: (() => void) | null) =>
     phone ? (
-      <button type="button" className="icbtn" aria-label={label} disabled={!onClick} onClick={onClick ?? undefined}>
-        <Icon name={icon} />
-      </button>
+      <Button variant="icon" icon={icon} label={label} type="button" disabled={!onClick} onClick={onClick ?? undefined} />
     ) : (
       <Button type="button" size="compact" disabled={!onClick} onClick={onClick ?? undefined}>
         {label}
@@ -260,7 +257,7 @@ function Bar(props: { layout: Layout; kind: 'goal' | 'oneoff' | 'practice'; name
   const { kind, name, value, pct, alt } = props;
   if (props.layout === 'desktop') {
     return (
-      <div className={`hbar${kind === 'oneoff' ? ' mnt' : kind === 'practice' ? ' prac' : ''}`} title={alt}>
+      <div className={`hbar${kind === 'oneoff' ? ' mnt' : kind === 'practice' ? ' prac' : ''}`} data-tip={alt}>
         <span>{name}</span>
         <span className="track">
           <span className="fill" style={{ width: `${pct}%` }} />
@@ -272,7 +269,7 @@ function Bar(props: { layout: Layout; kind: 'goal' | 'oneoff' | 'practice'; name
   return (
     <div className={kind === 'oneoff' ? 'amaint atop' : kind === 'practice' ? 'apractice' : undefined} role="img" aria-label={alt}>
       <div className="between small">
-        <span className={kind === 'oneoff' ? 'mhead' : undefined}>{name}</span>
+        <span>{name}</span>
         <span className="strong">{value}</span>
       </div>
       <span className="abar">
@@ -296,13 +293,13 @@ function Reliability(props: { layout: Layout; name: string; count: ReliabilityCo
   return (
     <div className={`stack8${oneOff ? (phone ? ' amaint' : ' mnt') : ''}`}>
       <div className="between">
-        <span className={`strong${oneOff && phone ? ' mhead' : ''}`}>{name}</span>
+        <span className="strong">{name}</span>
         <span>
           <span className="strong">{count.pct}%</span>
           <span className="small quiet"> of {count.total} {count.total === 1 ? 'block' : 'blocks'}</span>
         </span>
       </div>
-      <div className={phone ? 'asplit' : 'split'} role="img" aria-label={alt} title={phone ? undefined : alt}>
+      <div className={phone ? 'asplit' : 'split'} role="img" aria-label={alt} data-tip={phone ? undefined : alt}>
         {PARTS.filter((p) => count[p[0]] > 0).map((p) => (
           <span key={p[0]} className={cls(p)} style={{ flex: count[p[0]] }} />
         ))}
@@ -348,7 +345,7 @@ function Trend(props: { layout: Layout; figures: WeekAnalytics; now: LocalDate; 
               <div key={r.id} className={`trow${oneOff(r) ? ' mnt' : ''}`} role="img" aria-label={alt(r)}>
                 <span>{r.name}</span>
                 {r.bars.map((b) => (
-                  <span key={b.week} className="tcell" title={`${formatDate(b.week)}: ${hm(b.min)}${b.week === props.now ? ' so far' : ''}`}>
+                  <span key={b.week} className="tcell" data-tip={`${formatDate(b.week)}: ${hm(b.min)}${b.week === props.now ? ' so far' : ''}`}>
                     <span className={`tb${b.on ? ' on' : ''}`} style={{ height: b.h }} />
                   </span>
                 ))}
@@ -385,7 +382,7 @@ function Trend(props: { layout: Layout; figures: WeekAnalytics; now: LocalDate; 
         return (
           <div key={r.id} className={`stack8 trendrow${oneOff(r) ? ' amaint' : ''}`}>
             <div className="between small">
-              <span className={`strong${oneOff(r) ? ' mhead' : ''}`}>{r.name}</span>
+              <span className="strong">{r.name}</span>
               <span style={{ textAlign: 'right' }}>
                 <span className="strong">{hm(r.shown_min)}</span>
                 {d && <span className="quiet"> {d}</span>}

@@ -54,10 +54,10 @@ export function SwitchAccount() {
       </p>
       {unsynced > 0 && <p id={`${id}n`}>{unsynced === 1 ? "1 change hasn't" : `${unsynced} changes haven't`} synced and will be lost.</p>}
       <div className="row">
-        <Button {...btn} variant="primary" type="button" disabled={busy} onClick={() => void run(erase)}>
+        <Button {...btn} variant="primary" type="button" pending={busy} onClick={() => void run(erase)}>
           Erase and sign in
         </Button>
-        <Button {...btn} type="button" disabled={busy} onClick={cancel}>
+        <Button {...btn} type="button" pending={busy} onClick={cancel}>
           Cancel
         </Button>
       </div>

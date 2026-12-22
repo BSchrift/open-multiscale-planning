@@ -4,7 +4,9 @@ import type { Sql } from '../../../core/db';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
 import { useQuery } from '../../app/store';
-import { Pill } from '../Pill';
+import { AnswerBadge } from '../ds/AnswerBadge';
+import type { Answer } from '../ds/AnswerBadge';
+import { blockState } from '../ds/Block';
 import { describeBlock, OUTCOME_WORD } from './describe';
 import type { BlockRecords } from './describe';
 
@@ -25,8 +27,9 @@ export function BlockDetailBody(props: { block: BlockRow }) {
   return (
     <>
       {block.result && (
-        <div>
-          <Pill tone="grey">{OUTCOME_WORD[block.result]}</Pill>
+        <div className="row">
+          <AnswerBadge answer={blockState({ result: block.result, ended: true }) as Answer} />
+          {OUTCOME_WORD[block.result]}
         </div>
       )}
       {info?.path && (

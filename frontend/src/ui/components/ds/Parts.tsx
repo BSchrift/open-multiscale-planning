@@ -3,6 +3,7 @@
 
 import { forwardRef, useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { ActionBar } from './ActionBar';
 import { Button } from './Button';
 import { Segmented } from './Controls';
 import { Icon } from './Icon';
@@ -11,7 +12,7 @@ import { Icon } from './Icon';
  * The question an ellipsis control asks before it acts (Delete…, Drop…, Reset this week's plan…), in place: the question
  * as its heading, one line of what goes, Yes by its verb and a secondary Cancel. Yes is destructive filled for Drop,
  * Delete and Switch accounts, primary for every other question. Focus starts on Cancel and Esc backs out, so Enter after
- * Delete… cancels. Its keys show only esc, for Cancel; Return never shows on a question's Yes.
+ * Delete… cancels. Its keys show only esc, on Cancel; nothing shows on Yes.
  */
 export function ConfirmQuestion<T extends string = never>(props: {
   question: string;
@@ -45,14 +46,17 @@ export function ConfirmQuestion<T extends string = never>(props: {
       </h2>
       <p id={`${id}-line`}>{props.line}</p>
       {props.choice && <Segmented<T> stacked label={props.choice.label} options={props.choice.options} value={props.choice.value} onChange={props.choice.onChange} />}
-      <div className="btnrow">
-        <Button variant={props.verb === 'destructive' ? 'destructive' : 'primary'} filled={props.verb === 'destructive'} type="button" busy={props.busy} onClick={props.onYes}>
-          {props.yes}
-        </Button>
+      <ActionBar
+        primary={
+          <Button variant={props.verb === 'destructive' ? 'destructive' : 'primary'} filled={props.verb === 'destructive'} type="button" busy={props.busy} onClick={props.onYes}>
+            {props.yes}
+          </Button>
+        }
+      >
         <Button ref={cancel} type="button" keys="esc" onClick={props.onCancel}>
           Cancel
         </Button>
-      </div>
+      </ActionBar>
     </div>
   );
 }
@@ -85,14 +89,14 @@ export const Stepper = forwardRef<
   const named = (words: string) => (props.row ? `${words}: ${props.row}` : words);
   return (
     <div ref={ref} className="stepper" role="group" aria-labelledby={props.labelledBy} tabIndex={-1}>
-      <Button variant="icon" type="button" icon="minus" label={named(props.less)} disabled={props.value <= props.min} onClick={() => props.onChange(Math.max(props.min, props.value - props.step))} />
+      <Button type="button" icon="minus" label={named(props.less)} disabled={props.value <= props.min} onClick={() => props.onChange(Math.max(props.min, props.value - props.step))} />
       <span className="stepval">
         <span aria-hidden="true">{props.shown(props.value)}</span>
         <span className="sr" role="status">
           {props.said(props.value)}
         </span>
       </span>
-      <Button variant="icon" type="button" icon="plus" label={named(props.more)} disabled={props.value >= props.max} onClick={() => props.onChange(Math.min(props.max, props.value + props.step))} />
+      <Button type="button" icon="plus" label={named(props.more)} disabled={props.value >= props.max} onClick={() => props.onChange(Math.min(props.max, props.value + props.step))} />
     </div>
   );
 });

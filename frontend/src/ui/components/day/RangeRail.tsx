@@ -43,7 +43,7 @@ export function RangeRail(props: {
       <div className={`rngrow ${cls}${range.done ? ' s-done' : ''}${props.beside ? ' beside' : ''}${props.narrow ? ' narrow' : ''}`} style={{ top }}>
         <CheckCircle checked={range.done} label={`${task.title} done`} onChange={(_, box) => props.onToggle(row, box)} />
         <span className="rngt">
-          <button className="dlname" type="button" title={task.title} aria-label={[task.title, name, words.said].join(', ')} onClick={() => open(task.id)}>
+          <button className="dlname" type="button" data-tip={task.title} aria-label={[task.title, name, words.said].join(', ')} onClick={() => open(task.id)}>
             {task.kind === 'inbox' && <Icon name="inbox" size={16} className="dlinbox" />}
             <span className="blktitle">{task.title}</span>
           </button>

@@ -13,6 +13,7 @@ import { WeekPills } from '../../../components/ds/WeekPills';
 import type { WeekChoice } from '../../../components/ds/WeekPills';
 import type { ListProps } from './Cards';
 import type { PickTask } from './model';
+import { KindMark } from '../../../components/ds/Parts';
 
 function NewTimeRow(props: ListProps & { row: PickTask }) {
   const { row: r } = props;
@@ -34,7 +35,7 @@ function NewTimeRow(props: ListProps & { row: PickTask }) {
           {r.title}
         </button>
         <span className="tm">
-          {r.where !== 'One offs' && <span className="projmark" aria-hidden="true" />}
+          <KindMark kind={r.where === 'One offs' ? 'oneoff' : 'project'} />
           {r.where} · {r.missed}
         </span>
       </span>

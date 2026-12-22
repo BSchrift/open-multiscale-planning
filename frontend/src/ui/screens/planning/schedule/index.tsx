@@ -465,7 +465,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   // A practice's other sessions this week, as Place the rest would put them.
   const also = cur?.practice && !editB && usual && usual.length > 1 ? usual.filter((x) => !same(x, usual[0]!)) : [];
   const alsoText = also.length ? `Also this week: ${new Intl.ListFormat('en-GB').format(also.map((x) => `${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}`))}.` : '';
-  const oneOffCls = (cur?.oneOff ?? editB?.kind === 'one_off') ? 'mhead' : '';
+  const oneOffCls = (cur?.oneOff ?? editB?.kind === 'one_off') ? 'schoneoff' : '';
   const curKind = cur?.practice ? 'practice' : cur?.oneOff ? 'one_off' : 'project';
 
   const rowParts = (r: SchedRow, i: number) => {
@@ -972,7 +972,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                           <span className="small schmark" aria-hidden="true">
                             {mark}
                           </span>
-                          <span className={`schname${r.oneOff ? ' mhead' : ''}`}>
+                          <span className={`schname${r.oneOff ? ' schoneoff' : ''}`}>
                             <span className={`block${on ? ' strong' : ''}`}>{r.title}</span>
                             {sub && <span className="small quiet block">{sub}</span>}
                           </span>

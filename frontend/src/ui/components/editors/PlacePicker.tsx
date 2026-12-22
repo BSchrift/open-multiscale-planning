@@ -11,6 +11,7 @@ import { matcher } from '../../../core/search';
 import { useApp } from '../../app/store';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
+import { KindMark } from '../ds/Parts';
 import { count, mark, optionId, SearchList, step } from '../SearchList';
 import type { Choice, ChoiceGroup } from '../SearchList';
 import { Sheet } from '../Sheet';
@@ -150,7 +151,7 @@ function choice(o: PlaceOption, typed: string): Choice {
     className: [!typed && o.kind === 'milestone' ? 'ind' : '', o.danger ? 'del' : ''].filter(Boolean).join(' '),
     body: (
       <>
-        {o.kind === 'project' && <span className="projmark" aria-hidden="true" />}
+        {o.kind === 'project' && <KindMark kind="project" />}
         <span className="grow">{mark(text, typed)}</span>
       </>
     ),

@@ -58,7 +58,7 @@ export function PlanningNow(props: { block: BlockRow; layout: Layout }) {
       </div>
       {now.planned && <p>This week is already planned.</p>}
       <div className="row">
-        <Button variant={now.action.primary ? 'primary' : 'secondary'} className={grow} type="button" disabled={now.action.pending} onClick={now.action.run}>
+        <Button variant={now.action.primary ? 'primary' : 'secondary'} className={grow} type="button" pending={now.action.pending} onClick={now.action.run}>
           {now.action.label}
         </Button>
       </div>

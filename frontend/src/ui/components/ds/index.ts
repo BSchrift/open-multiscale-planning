@@ -14,12 +14,14 @@ export { CalendarKey, ConfirmQuestion, FoldHeader, KindMark, Meter, Stepper } fr
 export type { Kind } from './Parts';
 export { Icon, ICON_NAMES } from './Icon';
 export type { IconName } from './Icon';
-export { Pill } from '../Pill';
+export { Pill, STATES } from '../Pill';
+export { StepTabs } from './StepTabs';
+export type { StepTab } from './StepTabs';
 export { TagField, useTagList } from './TagField';
 export { TagFills } from './TagFills';
 export { nothingTagged, TagFilter, tagsNamed, useFilterTags, useTagFilter } from './TagFilter';
 export { TagPill, TagPills } from './TagPill';
-export { Tooltip } from './Tooltip';
+export { Tooltips } from './Tooltip';
 export type { TagSize } from './TagPill';
 export type { PillTone } from '../Pill';
 export { Sheet } from '../Sheet';

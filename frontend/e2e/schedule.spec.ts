@@ -31,7 +31,7 @@ async function openSchedule(page: Page, phone: boolean, seeded: readonly Seed[] 
   await page.clock.install({ time: NOW });
   await openSeeded(page, seeded);
   await startPlanningThenUndo(page);
-  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: phone ? 'Schedule' : '3. Schedule' }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
   // Does it fit reads the week on its own, so it can draw after the step has, as a line above it that moves the step down.
   // Once it's in, a box measured on the step stays put. On phone it's the line that opens its sheet.
   await expect(page.getByRole(phone ? 'button' : 'region', { name: /^Does it fit\?/ })).toBeVisible();
@@ -220,7 +220,7 @@ test("a practice's row reads its schedule, and on desktop Place the rest puts ea
   await expect(page.getByText('Placed 2 practice sessions at their set times this week.')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await startPlanningThenUndo(page);
-  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: phone ? 'Schedule' : '3. Schedule' }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
   await expect(page.getByText('Practice, 30m on Tue around 7am, Wed around 9am').first()).toBeVisible();
   await expect(page.getByText('Also this week: Wed 9am.')).toBeVisible();
   await page.screenshot({ path: info.outputPath(`schedule-practice-${info.project.name}.png`) });
@@ -490,7 +490,7 @@ test('with nothing left to place in the Schedule step, a press held on empty tim
   const errors = await openSchedule(page, phone, records.filter((r) => r.type !== 'week_pick' && r.id !== 'o1'));
   const draft = page.locator('.holddraft');
   const at = await pressOn(holdTarget(page, phone), 17 * 60 + 50, phone, { from: 360, to: 1380 });
-  await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
   await release(page, at, phone);
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await expect(capture.getByText(phone ? 'Today, 5:45pm to 6:45pm' : 'Wed Nov 4, 5:45pm to 6:45pm')).toBeVisible();
@@ -568,7 +568,7 @@ test('desktop: a right-click on empty time offers New task here while a task wai
 test("phone: + in the step's bar is New task, opening Capture at the first free hour of the day shown while a task waits", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'Desktop has the right-click');
   const errors = await openSchedule(page, true);
-  const button = page.getByRole('button', { name: 'New task', exact: true });
+  const button = page.getByRole('button', { name: 'Add task', exact: true });
   await expectTapTarget(button);
   await page.screenshot({ path: info.outputPath('schedule-new-task-button.png') });
   await button.click();

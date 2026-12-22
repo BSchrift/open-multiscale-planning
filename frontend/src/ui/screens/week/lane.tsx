@@ -144,7 +144,7 @@ export function LaneActions(props: {
     <>
       <div>
         {/* A task's name opens its popup, and a practice's opens its own, with no block yet. */}
-        <div className="strong mhead">
+        <div className="strong">
           {item.task ? (
             <TaskName className="rowname" id={item.task.id} title={item.title} details={!!item.task.notes} />
           ) : item.practice ? (

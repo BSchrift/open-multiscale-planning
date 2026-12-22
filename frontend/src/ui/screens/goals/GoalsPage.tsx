@@ -132,7 +132,7 @@ function DeleteGoal(props: { goal: Objective; onClose(): void; onDeleted(): void
           ))}
       </div>
       <div className="row">
-        <Button {...btn} variant="destructive" filled type="button" disabled={!data || remove.pending} onClick={confirm}>
+        <Button {...btn} variant="destructive" filled type="button" disabled={!data} pending={remove.pending} onClick={confirm}>
           Yes, delete
         </Button>
         <Button {...btn} type="button" onClick={props.onClose}>
@@ -350,7 +350,6 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     if (phone) {
       return (
         <button ref={headRef(key)} className="projbtn backlogbtn" type="button" aria-label={`No project, ${summary}`} onClick={() => nav.go('goals', { backlog: goal.id })}>
-          <span className="kring" aria-hidden="true" />
           <span className="grow">
             <span className="lineblock">No project</span>
             <span className="small quiet lineblock">{summary}</span>
@@ -366,7 +365,6 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
             <span className="qcaret" aria-hidden="true">
               <Icon name={open[key] ? 'chevron-down' : 'chevron-right'} size={16} />
             </span>
-            <span className="kring" aria-hidden="true" />
             <span className="row grow">
               <span className="strong">No project</span>
               <span className="small quiet">{summary}</span>

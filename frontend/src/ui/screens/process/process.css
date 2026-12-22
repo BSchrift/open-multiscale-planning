@@ -499,23 +499,11 @@
 }
 
 [data-layout] .pkone {
-  color: var(--oneoff-ink);
+  color: var(--ink);
   font-weight: var(--fw-strong);
 }
 
-[data-layout] .pkdot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: var(--radius-block);
-  background: var(--oneoff);
-}
-
-[data-layout] .pkdot.pkproj {
-  background: var(--project);
-}
-
-/* Every row's leading mark in one slot, so the names line up: a kind's dot, or the foot's icons. */
+/* Every row's leading mark in one slot, so the names line up: a kind's mark, or the foot's icons. */
 [data-layout] .pkmark {
   flex: none;
   display: inline-flex;
@@ -646,7 +634,7 @@
   padding: var(--space-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-control);
-  background: var(--accent-tint);
+  background: var(--card);
 }
 
 [data-layout] .pxbacklogrows {
@@ -684,16 +672,8 @@
 
 [data-layout] .pxbacklogpick .pickrow[aria-pressed='true'] {
   background: var(--accent-tint);
-  box-shadow: inset 4px 0 0 var(--accent);
-}
-
-/* A hollow ring, as a backlog has on Goals, where a project has its filled square. */
-[data-layout] .pxbacklogpick .kring {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--project);
-  border-radius: var(--radius-circle);
+  box-shadow: inset 0 0 0 var(--border-emphasis) var(--accent-text);
+  font-weight: var(--fw-strong);
 }
 
 [data-layout] .pxbacklogs .lineblock,

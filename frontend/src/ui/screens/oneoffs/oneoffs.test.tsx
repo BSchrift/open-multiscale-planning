@@ -28,7 +28,7 @@ const repeating = () => screen.getByRole('region', { name: 'Repeating' });
 describe('One offs on desktop', () => {
   it('lists one-time ones soonest first with undated last, then the repeating ones apart', async () => {
     await renderScreen('oneoffs', { seed: seedList });
-    expect(await screen.findByRole('heading', { name: 'One offs', level: 1 })).toHaveClass('mhead');
+    expect(await screen.findByRole('heading', { name: 'One offs', level: 1 })).toBeInTheDocument();
     await screen.findByText('Mend the gate');
     expect(checkboxes()).toEqual(['Mend the gate done', 'Return the drill done', 'Tidy the shed done', 'Feed the fish done', 'Sharpen the knives done']);
     expect(checkboxes(repeating())).toEqual(['Feed the fish done', 'Sharpen the knives done']);

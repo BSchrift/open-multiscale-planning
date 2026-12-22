@@ -3,7 +3,7 @@
 // inside, and returns to where it was.
 //
 // Given a title, it draws its head: the title at Heading in ink at the start, the way out at the end (a × named Close,
-// the chrome icon button at a tap's size, or the word Close, per CLOSE_AS), a hairline under it only while the body
+// the icon button at a tap's size, or the word Close, per CLOSE_AS), a hairline under it only while the body
 // scrolls. Given a footer, it pins it to the foot on --raised, marked data-dock so a toast docks above it. A sheet whose
 // form has unsaved changes (dirty) stays open on the ×, Esc, the scrim and a drag, saying so in the footer.
 
@@ -90,7 +90,7 @@ export function Sheet(props: {
         <div ref={head} className="sheethead">
           <h2 id={headingId}>{props.title}</h2>
           {CLOSE_AS === 'icon' ? (
-            <Button variant="chrome" type="button" icon="close" label="Close" onClick={leave} />
+            <Button variant="icon" type="button" icon="close" label="Close" onClick={leave} />
           ) : (
             <Button variant="quiet" type="button" onClick={leave}>
               Close

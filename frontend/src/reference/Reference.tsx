@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { colourOf, TAG_COLOURS } from '../core/tags';
 import type { TagColour, TagFilter as Filter } from '../core/tags';
-import { AnswerBadge, blockClass, BlockMarks, Button, CalendarKey, Card, Chip, ConfirmQuestion, DoneCheck, FieldButton, FoldHeader, Icon, ICON_NAMES, KindMark, ListRow, Meter, Pill, Segmented, Stepper, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField, Tooltip } from '../ui/components/ds';
+import { AnswerBadge, blockClass, BlockMarks, Button, CalendarKey, Card, Chip, ConfirmQuestion, DoneCheck, FieldButton, FoldHeader, Icon, ICON_NAMES, KindMark, ListRow, Meter, Pill, Segmented, Stepper, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
 import type { BlockLook, BlockState } from '../ui/components/ds';
 import { OutcomeTag } from '../ui/components/blocks/Outcome';
 import { EstimateSlider } from '../ui/components/EstimateSlider';
@@ -171,11 +171,11 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
           <Button variant="destructive" filled>
             Yes, delete
           </Button>
-          <Button variant="icon" icon="close" label="Close" />
+          <Button icon="plus" label="Add" />
           <Button icon="plus">Capture</Button>
           <Button iconEnd="chevron-right">Done today</Button>
           <Button variant="link">See this week's analytics</Button>
-          <Button variant="chrome" icon="close" label="Close" />
+          <Button variant="icon" icon="close" label="Close" />
           <Button disabled>Disabled</Button>
           <Button variant="primary" disabled>
             Disabled primary
@@ -202,7 +202,7 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
             Compact primary
           </Button>
           <Button size="compact">Compact</Button>
-          <Button variant="icon" size="compact" icon="pen" label="Rename" />
+          <Button size="compact" icon="pen" label="Rename" />
         </div>
       </Part>
 
@@ -275,9 +275,7 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
           <KindMark kind="project" />
           <KindMark kind="practice" />
           <KindMark kind="oneoff" />
-          <Tooltip text="Planned by the hour">
-            <Button variant="icon" icon="info" label="About planned time" />
-          </Tooltip>
+          <Button variant="icon" icon="info" label="About planned time" />
         </div>
         <CalendarKey strip />
         <ConfirmQuestion question="Delete Kitchen renovation?" line="Its 4 tasks go too." yes="Yes, delete" verb="destructive" onYes={() => {}} onCancel={() => {}} />
@@ -317,7 +315,7 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         <div className="sheet headed stack8" role="dialog" aria-labelledby="ref-sheet" style={{ position: 'static', transform: 'none', animation: 'none' }}>
           <div className="sheethead">
             <h2 id="ref-sheet">Block ended</h2>
-            <Button variant="chrome" icon="close" label="Close" />
+            <Button variant="icon" icon="close" label="Close" />
           </div>
           <p>Revise chapter three</p>
           <div className="refgrid">

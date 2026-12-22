@@ -71,7 +71,7 @@
   color: var(--card);
 }
 
-/* Quiet: a text button, for the least of the actions in a place. */
+/* Quiet: a text button, for a press that opens something. Strong, so its words read as a button without an outline. */
 .btn.plain {
   border-color: transparent;
   background: transparent;
@@ -97,9 +97,9 @@
   color: var(--ink-2);
 }
 
-/* The chrome icon button: page chrome such as the menu, the week and day arrows, the zoom pair, More and a sheet's
-   close. No outline: the wash on hover and --pressed on press say it's a button. */
-.btn.chrome {
+/* The icon button: the menu, the week and day arrows, the zoom pair, More and a sheet's close. No outline: the wash on
+   hover and --pressed on press say it's a button, and its tooltip its name. */
+.btn.bare {
   border-color: transparent;
   background: transparent;
   color: var(--ink-2);
@@ -112,13 +112,13 @@
 }
 
 /* Increase Contrast and iOS Button Shapes outline the buttons that have no edge of their own. */
-:root[data-button-shapes] .btn:is(.plain, .chrome):not(.pills) {
+:root[data-button-shapes] .btn:is(.plain, .bare):not(.pills) {
   border-color: var(--line);
   padding-inline: var(--space-3);
 }
 
 @media (prefers-contrast: more) {
-  .btn:is(.plain, .chrome):not(.pills) {
+  .btn:is(.plain, .bare):not(.pills) {
     border-color: var(--line);
     padding-inline: var(--space-3);
   }
@@ -132,6 +132,15 @@
 [data-layout='desktop'] .btn.sm.btn-icon {
   min-width: var(--tap-compact);
   padding: 0;
+}
+
+/* One height to a bar: beside a primary, every button takes its height, on both layouts. */
+[data-layout] .btnrow:has(> .btn.pri) > .btn.sm {
+  min-height: var(--tap);
+}
+
+[data-layout] .btnrow:has(> .btn.pri) > .btn.sm.btn-icon {
+  min-width: var(--tap);
 }
 
 /* Hover and press lay the ink over whatever the button is, so every kind darkens (or, in dark, lightens) alike. */
@@ -159,7 +168,7 @@
   cursor: default;
 }
 
-.btn:is(.plain, .chrome)[aria-disabled='true']:not([aria-busy='true']) {
+.btn:is(.plain, .bare)[aria-disabled='true']:not([aria-busy='true']) {
   border-color: transparent;
 }
 
@@ -196,35 +205,38 @@
   display: none;
 }
 
-/* The one tooltip, on the toast's inverse recipe: --ink fill, --card text, Caption. */
-.tipwrap {
-  position: relative;
-  display: inline-flex;
-  min-width: 0;
-}
-
+/* The one tooltip (Tooltip.tsx): a raised surface with Caption words, over everything. Its edge reaches over the gap to
+   its control, so the pointer crosses to it without it going. */
 .tooltip {
-  position: absolute;
-  bottom: calc(100% + var(--space-1));
-  left: 50%;
-  z-index: calc(var(--z-raised) + 8);
+  position: fixed;
+  z-index: var(--z-toast);
   width: max-content;
-  max-width: min(320px, calc(100vw - 2 * var(--space-4)));
+  max-width: min(320px, calc(100vw - 2 * var(--space-2)));
   padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-block);
-  background: var(--ink);
-  color: var(--card);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+  color: var(--ink);
   font-size: var(--fs-caption);
   line-height: var(--lh-caption);
   font-weight: var(--fw-regular);
   text-align: left;
   white-space: normal;
   overflow-wrap: break-word;
-  transform: translateX(-50%);
+  animation: tooltip-in var(--dur-fast) var(--ease);
 }
 
-.tooltip[hidden] {
-  display: none;
+.tooltip::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--space-1) - 1px);
+}
+
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* A toggle chip: a day or a filter. On, it takes the accent's tint and a 3:1 boundary. */
@@ -253,6 +265,7 @@
   background: var(--accent-tint);
   color: var(--accent-text);
   font-weight: var(--fw-strong);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text);
 }
 
 /* Off, as a day gone by: sunk into the page, its words muted. */
@@ -349,6 +362,7 @@
   background: var(--accent-tint);
   color: var(--accent-text);
   font-weight: var(--fw-strong);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text);
 }
 
 /* The stacked form, for options longer than a few words and for every Segmented at the large text sizes: no track, each
@@ -510,6 +524,20 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+/* ActionBar stacked, for large text or a container too narrow for its words on one line: a line each, full width. */
+.actionbar {
+  justify-content: flex-end;
+}
+
+.btnrow.stacked {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.btnrow.stacked > * {
+  width: 100%;
 }
 
 /* ConfirmQuestion: the question an ellipsis control asks before it acts, in place. */
@@ -744,5 +772,5 @@
 
 .keyswatch.s-suggested {
   border: var(--border-emphasis) dashed var(--accent);
-  background: var(--accent-tint);
+  background: var(--project-tint);
 }

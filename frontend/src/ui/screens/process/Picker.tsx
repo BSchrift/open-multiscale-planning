@@ -19,6 +19,7 @@ import { Sheet } from '../../components/Sheet';
 import type { Destination, PickGroup } from './data';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { KindMark } from '../../components/ds/Parts';
 
 /** A place to add an item to: a project, or One offs as null. */
 export type Place = Destination | null;
@@ -231,7 +232,7 @@ export function Picker(props: {
       row.kind === 'foot' ? (
         <Icon name={row.foot === 'backlog' ? 'goals' : row.foot === 'note' ? 'note' : 'plus'} size={16} />
       ) : (
-        <span className={row.kind === 'one' ? 'pkdot' : 'pkdot pkproj'} />
+        <KindMark kind={row.kind === 'one' ? 'oneoff' : 'project'} />
       );
     return (
       <div

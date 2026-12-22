@@ -149,7 +149,7 @@ export function TaskActions(props: { task: Task }) {
           <Button
             size="compact"
             type="button"
-            disabled={blocks.pending}
+            pending={blocks.pending}
             onClick={() => {
               landHere();
               void blocks.startTask(task);

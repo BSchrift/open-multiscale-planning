@@ -257,7 +257,7 @@ test("Capture on Week's draft is a search too: it starts on a new Inbox task, ty
   const draft = page.locator('.holddraft');
   const hold = async () => {
     const at = await pressOn(target, 17 * 60 + 50, phone, phone ? undefined : { from: 360, to: 1380 });
-    await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+    await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
     await release(page, at, phone);
   };
   const capture = page.getByRole('dialog', { name: 'Capture' });
@@ -312,7 +312,7 @@ test("Capture on Week's draft lists practices after everything else, so a task n
   const errors = await openWeek(page, [...records, named]);
   const target = phone ? todayDay(page) : page.locator('.colbody[data-drop-date="2026-11-04"]');
   const at = await pressOn(target, 17 * 60 + 50, phone, phone ? undefined : { from: 360, to: 1380 });
-  await expect(page.locator('.holddraft')).toHaveAttribute('title', '5:45pm to 6:45pm');
+  await expect(page.locator('.holddraft')).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
   await release(page, at, phone);
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await expect(capture.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
@@ -340,7 +340,7 @@ test('a press held on empty time on Week drafts an hour there, and Capture saves
   const target = phone ? todayDay(page) : page.locator('.colbody[data-drop-date="2026-11-04"]');
   const at = await pressOn(target, 17 * 60 + 50, phone, phone ? undefined : { from: 360, to: 1380 });
   const draft = page.locator('.holddraft');
-  await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
   await expect(draft).toHaveClass(/\bs-placing\b/);
   await page.screenshot({ path: info.outputPath('week-hold-draft.png') });
   await release(page, at, phone);
@@ -401,7 +401,7 @@ test("desktop: a new task's draft on Week moves with the mouse to another day an
   const wednesday = page.locator('.colbody[data-drop-date="2026-11-04"]');
   const pressed = await pressOn(wednesday, 17 * 60 + 50, false, { from: 360, to: 1380 });
   const draft = page.locator('.holddraft');
-  await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
   await release(page, pressed, false);
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await expect(capture.getByText('Wed Nov 4, 5:45pm to 6:45pm')).toBeVisible();
@@ -443,11 +443,11 @@ test('desktop: a mouse pressed on empty time on Week and dragged draws the draft
   await page.mouse.down();
   const down = await point(18 * 60 + 50);
   await page.mouse.move(down.x, down.y, { steps: 4 });
-  await expect(draft).toHaveAttribute('title', '5:45pm to 7pm');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 7pm');
   // Over Thursday's column it stays on Wednesday.
   const over = await point(18 * 60 + 50, 150);
   await page.mouse.move(over.x, over.y, { steps: 2 });
-  await expect(draft).toHaveAttribute('title', '5:45pm to 7pm');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 7pm');
   await expect(wed.locator('.holddraft')).toHaveCount(1);
   await page.screenshot({ path: info.outputPath('week-drag-draft.png') });
   await page.mouse.up();
@@ -462,7 +462,7 @@ test('desktop: a mouse pressed on empty time on Week and dragged draws the draft
   await page.mouse.down();
   const up = await point(18 * 60 + 10);
   await page.mouse.move(up.x, up.y, { steps: 4 });
-  await expect(draft).toHaveAttribute('title', '6pm to 7:30pm');
+  await expect(draft).toHaveAttribute('data-tip', '6pm to 7:30pm');
   await page.mouse.up();
   await expect(capture.getByText('Wed Nov 4, 6pm to 7:30pm')).toBeVisible();
   await page.keyboard.type('Book dentist');

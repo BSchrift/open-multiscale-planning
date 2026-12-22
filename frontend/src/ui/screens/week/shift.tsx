@@ -181,7 +181,7 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
         </section>
       )}
       <div className={phone ? 'shiftfoot' : 'shiftfoot row'}>
-        <Button variant="primary" className={phone ? 'grow' : undefined} type="button" disabled={!days.length || saving} onClick={() => void apply()}>
+        <Button variant="primary" className={phone ? 'grow' : undefined} type="button" disabled={!days.length} pending={saving} onClick={() => void apply()}>
           {label}
         </Button>
       </div>

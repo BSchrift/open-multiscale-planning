@@ -432,7 +432,7 @@
 
 /* The row the arrow keys lit: shown only once an arrow is pressed. */
 .tagrow.lit {
-  background: var(--accent-tint);
+  background: var(--wash);
   box-shadow: inset 4px 0 0 var(--accent);
 }
 

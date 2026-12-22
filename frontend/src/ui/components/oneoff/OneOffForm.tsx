@@ -390,7 +390,7 @@ export function OneOffForm(props: {
 
   return (
     <form className={phone ? 'stack oneoffform' : 'panel mform oneoffform'} aria-label="Add a one off" onSubmit={submit} noValidate>
-      <h2 className={phone ? 'mhead' : undefined}>Add a one off</h2>
+      <h2>Add a one off</h2>
       {props.chip ? (
         <FindTitle
           className="stack8"

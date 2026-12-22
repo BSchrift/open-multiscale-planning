@@ -223,13 +223,13 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
     const started = !!cur.started_at;
     const paused = isPaused(cur);
     const markDone = (
-      <Button type="button" className={phone ? 'grow' : undefined} disabled={actions.pending} onClick={() => void actions.markDoneNow(cur, next)}>
+      <Button type="button" className={phone ? 'grow' : undefined} pending={actions.pending} onClick={() => void actions.markDoneNow(cur, next)}>
         Mark done now
       </Button>
     );
     const stop =
       started && cur.task_id ? (
-        <Button type="button" className={phone ? 'grow' : undefined} disabled={actions.pending} onClick={() => requestPrompt(cur.id, true)}>
+        <Button type="button" className={phone ? 'grow' : undefined} pending={actions.pending} onClick={() => requestPrompt(cur.id, true)}>
           Stop for now
         </Button>
       ) : null;
@@ -278,11 +278,11 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
           <div className="row">
             {!started && (
               <>
-                <Button variant="primary" className={phone ? ' grow' : ''} type="button" disabled={actions.pending} onClick={() => thenFocus(actions.start(cur))}>
+                <Button variant="primary" className={phone ? ' grow' : ''} type="button" pending={actions.pending} onClick={() => thenFocus(actions.start(cur))}>
                   Start
                 </Button>
                 {next && (
-                  <Button type="button" disabled={actions.pending} onClick={() => thenFocus(actions.swap(cur, next))}>
+                  <Button type="button" pending={actions.pending} onClick={() => thenFocus(actions.swap(cur, next))}>
                     Do next block instead
                   </Button>
                 )}
@@ -306,7 +306,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
           <BlockName block={next} />
         </h2>
         <div className="row">
-          <Button variant={phone ? 'primary' : 'secondary'} type="button" disabled={actions.pending} onClick={() => thenFocus(actions.startEarly(next))}>
+          <Button variant={phone ? 'primary' : 'secondary'} type="button" pending={actions.pending} onClick={() => thenFocus(actions.startEarly(next))}>
             Start early
           </Button>
         </div>

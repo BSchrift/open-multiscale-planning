@@ -352,7 +352,7 @@ test('a mouse pressed on empty time and dragged draws the draft at once, down or
     await expect(draft).toHaveCount(0);
     await expect(capture).toHaveCount(0);
     const still = await pressOnDay(page, '17:50', true);
-    await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+    await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
     await letGo(page, still, true);
     await expect(capture.getByText('Today, 5:45pm to 6:45pm')).toBeVisible();
     expect(errors).toEqual([]);
@@ -381,27 +381,27 @@ test('a mouse pressed on empty time and dragged draws the draft at once, down or
 
   // Down: the draft follows the mouse at once, from the press's quarter hour to the pointer's.
   await drag('17:50', '18:50');
-  await expect(draft).toHaveAttribute('title', '5:45pm to 7pm');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 7pm');
   await expect(draft).toHaveClass(/\bs-placing\b/);
   await expect(capture).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('today-drag-draft.png') });
   await page.mouse.up();
   await expect(capture.getByText('Today, 5:45pm to 7pm')).toBeVisible();
   await expect(capture.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
-  await expect(draft).toHaveAttribute('title', '5:45pm to 7pm');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 7pm');
   await page.screenshot({ path: info.outputPath('today-drag-capture.png') });
   await cancelCapture();
 
   // Up.
   await drag('19:20', '18:10');
-  await expect(draft).toHaveAttribute('title', '6pm to 7:30pm');
+  await expect(draft).toHaveAttribute('data-tip', '6pm to 7:30pm');
   await page.mouse.up();
   await expect(capture.getByText('Today, 6pm to 7:30pm')).toBeVisible();
   await cancelCapture();
 
   // A drag that only just passes a click's wobble: the shortest block, a quarter hour.
   await drag('18:05', '18:05', 7);
-  await expect(draft).toHaveAttribute('title', '6pm to 6:15pm');
+  await expect(draft).toHaveAttribute('data-tip', '6pm to 6:15pm');
   await page.mouse.up();
   await expect(capture.getByText('Today, 6pm to 6:15pm')).toBeVisible();
   await cancelCapture();
@@ -472,7 +472,7 @@ test('a press held on empty time drafts an hour there with a ring, and Capture o
   const draft = page.locator('.cev.holddraft');
   await expect(draft).toBeVisible();
   await expect(draft).toContainText('New task');
-  await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
   await expect(draft).toHaveClass(/\bs-placing\b/);
   await expect.poll(() => rings(page)).toBe(1);
   await page.screenshot({ path: info.outputPath('hold-draft.png') });
@@ -517,7 +517,7 @@ test('on desktop, a new task\'s draft moves with the mouse while Capture is open
   const draft = page.locator('.cev.holddraft');
   const capture = page.getByRole('dialog', { name: 'Capture' });
   const pressed = await pressOnDay(page, '17:50', false);
-  await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
   await letGo(page, pressed, false);
   await expect(capture.getByText('Today, 5:45pm to 6:45pm')).toBeVisible();
   await page.keyboard.type('Book dentist');
@@ -533,7 +533,7 @@ test('on desktop, a new task\'s draft moves with the mouse while Capture is open
     await page.mouse.move(from.x, from.y + 30, { steps: 2 });
     await page.mouse.up();
   });
-  await expect(draft).toHaveAttribute('title', '6:45pm to 7:45pm');
+  await expect(draft).toHaveAttribute('data-tip', '6:45pm to 7:45pm');
   await expect(capture.getByText('Today, 6:45pm to 7:45pm')).toBeVisible();
   await expect(capture.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
 
@@ -549,7 +549,7 @@ test('on desktop, a new task\'s draft moves with the mouse while Capture is open
   await page.mouse.down();
   await page.mouse.move(edge.x, edge.y + 15, { steps: 4 });
   await page.mouse.up();
-  await expect(draft).toHaveAttribute('title', '6:45pm to 8:15pm');
+  await expect(draft).toHaveAttribute('data-tip', '6:45pm to 8:15pm');
   await expect(capture.getByText('Today, 6:45pm to 8:15pm')).toBeVisible();
 
   await page.keyboard.press('Enter');
@@ -574,7 +574,7 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   const draft = page.locator('.cev.holddraft');
   const hold = async () => {
     const at = await pressOnDay(page, '17:50', phone);
-    await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+    await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
     await letGo(page, at, phone);
   };
 

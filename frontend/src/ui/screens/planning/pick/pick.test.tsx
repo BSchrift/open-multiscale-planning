@@ -166,8 +166,8 @@ describe('Pick tasks: one list', () => {
     expect(screen.queryByText(/cancels the 3h left/)).toBeNull();
     // The project's mark and colour, as on every project heading in the list, and buttons that name it.
     const heading = screen.getByRole('heading', { name: 'Sort the photos' });
-    expect(heading.querySelector('.projmark')).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getByRole('heading', { name: /^Write the report/ }).querySelector('.projmark')).not.toBeNull();
+    expect(heading.querySelector('.kindmark')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('heading', { name: /^Write the report/ }).querySelector('.kindmark')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Mark project done' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Drop project' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Finish' })).toBeNull();
@@ -816,12 +816,12 @@ describe('Pick tasks on phone', () => {
     await userEvent.click(open);
     expect(await screen.findByRole('heading', { name: day })).toBeInTheDocument();
     // The step's name says when it has nothing to decide, as here, where nothing is picked yet.
-    expect(screen.getByRole('button', { name: /^Schedule\b/ })).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByRole('tab', { name: /^Schedule\b/ })).toHaveAttribute('aria-selected', 'true');
     // Looking adds nothing.
     expect(await minutesOf(t, 't2')).toBeNull();
 
     // Back by the Pick tab, since the phone's steps are tabs.
-    await userEvent.click(screen.getByRole('button', { name: 'Pick' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Pick' }));
     const back = await screen.findByRole('dialog', { name: 'Add suggested' });
     expect(within(back).getByRole('checkbox', { name: 'Bake a test loaf' })).not.toBeChecked();
     expect(within(back).getByRole('checkbox', { name: 'Write chapter one' })).toBeChecked();
@@ -1436,9 +1436,9 @@ describe('Pick tasks: rows hold still while you stay on the step', () => {
       expect(await screen.findByText('Write chapter one done.')).toBeVisible();
       expect(screen.getByRole('checkbox', { name: 'Mark done: Write chapter one' })).toBeChecked();
       expect(rows()).toEqual(before);
-      const steps = screen.getByRole('navigation', { name: 'Planning steps' });
-      await userEvent.click(within(steps).getByRole('button', { name: /^(3\. )?Schedule/ }));
-      await userEvent.click(within(steps).getByRole('button', { name: /^(2\. )?Pick/ }));
+      const steps = screen.getByRole('tablist', { name: 'Planning steps' });
+      await userEvent.click(within(steps).getByRole('tab', { name: /^(3\. )?Schedule/ }));
+      await userEvent.click(within(steps).getByRole('tab', { name: /^(2\. )?Pick/ }));
       await waitFor(() => expect(rows()).toEqual(['b1', 't1', 't2', 'o1', 'o2']));
     });
   }

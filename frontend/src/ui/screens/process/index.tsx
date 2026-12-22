@@ -1201,7 +1201,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
                 // With Later, its four choices sit two by two.
                 <div className={laterButton ? 'pxacts pxacts4' : 'pxacts'}>
                   {/* Four with icons don't fit a phone's width, so Undo keeps only its icon. */}
-                  <Button variant="icon" label="Undo and go back" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" />
+                  <Button label="Undo and go back" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" />
                   {skipButton}
                   {markDoneButton}
                   {laterButton}

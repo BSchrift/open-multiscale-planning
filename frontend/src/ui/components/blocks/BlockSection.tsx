@@ -168,7 +168,7 @@ export function BlockSection(props: {
                   key={c}
                   variant={c === 'done' ? loud : 'secondary'} size="compact"
                   type="button"
-                  disabled={actions.pending}
+                  pending={actions.pending}
                   onClick={() => (c === 'partly' ? setLeft(practice ? halfOfPractice(block) : task ? partlyLeft(task, block) : workMinutes(block)) : answer(c))}
                 >
                   <Icon name={c === 'not' ? 'not-done' : c} size={16} />
@@ -179,7 +179,7 @@ export function BlockSection(props: {
           ) : (
             <div className="row blocksecacts">
               <Stepper block={block} value={left} onChange={setLeft} />
-              <Button variant={loud} size="compact" type="button" disabled={actions.pending} onClick={() => answer('partly', left)}>
+              <Button variant={loud} size="compact" type="button" pending={actions.pending} onClick={() => answer('partly', left)}>
                 {practice ? `Log ${formatMinutes(left)}` : 'Save Partly'}
               </Button>
               <Button size="compact" type="button" onClick={() => setLeft(null)}>
@@ -192,29 +192,29 @@ export function BlockSection(props: {
       {(doable || startable || (underWay && block.started_at) || moves.length > 0 || props.onRemove) && (
         <div className="row blocksecacts">
           {planning && (startable || (underWay && block.started_at)) ? (
-            <Button variant={loud} size="compact" type="button" disabled={actions.pending} onClick={() => void openPlanning()}>
+            <Button variant={loud} size="compact" type="button" pending={actions.pending} onClick={() => void openPlanning()}>
               {block.started_at ? 'Keep going' : 'Start planning'}
             </Button>
           ) : (
             startable && (
-              <Button variant={loud} size="compact" type="button" disabled={actions.pending} onClick={start}>
+              <Button variant={loud} size="compact" type="button" pending={actions.pending} onClick={start}>
                 {early ? 'Start now' : 'Start'}
               </Button>
             )
           )}
           {doable && (
-            <Button size="compact" type="button" disabled={actions.pending} onClick={done}>
+            <Button size="compact" type="button" pending={actions.pending} onClick={done}>
               <Icon name="done" size={16} />
               Mark done
             </Button>
           )}
           {underWay && block.started_at && !planning && (
-            <Button size="compact" type="button" disabled={actions.pending} onClick={() => void (paused ? actions.resume(block) : actions.pause(block))}>
+            <Button size="compact" type="button" pending={actions.pending} onClick={() => void (paused ? actions.resume(block) : actions.pause(block))}>
               {paused ? 'Resume' : 'Pause'}
             </Button>
           )}
           {moves.length > 0 && (
-            <Button ref={moveButton} size="compact" type="button" aria-haspopup="menu" aria-expanded={!!moveAt} disabled={actions.pending} onClick={openMoves}>
+            <Button ref={moveButton} size="compact" type="button" aria-haspopup="menu" aria-expanded={!!moveAt} pending={actions.pending} onClick={openMoves}>
               Move…
             </Button>
           )}

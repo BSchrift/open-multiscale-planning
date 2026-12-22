@@ -28,6 +28,7 @@ import type { Platform } from '../../platform/types';
 import { Icon } from '../components/ds/Icon';
 import type { IconName } from '../components/ds/Icon';
 import { Button } from '../components/ds/Button';
+import { Tooltips } from '../components/ds/Tooltip';
 
 // The iPhone's widgets and their links: loaded only where they exist, so the browser's first load doesn't carry them.
 const WidgetSync = lazy(() => import('./widgets'));
@@ -527,6 +528,7 @@ export function Shell(props: { initial?: Route }) {
         )}
         <SwitchAccount />
         <CalendarConnected />
+        <Tooltips />
       </ToastProvider>
     </div>
   );

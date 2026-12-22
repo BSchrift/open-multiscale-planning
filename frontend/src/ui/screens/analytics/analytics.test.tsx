@@ -8,6 +8,13 @@ import type { BlockResult } from '../../../core/types';
 import { renderScreen } from '../../app/testing';
 import { moreLine } from './moreLine';
 
+/** What has these words as its tooltip. */
+function tipped(tip: string): HTMLElement {
+  const el = document.querySelector<HTMLElement>(`[data-tip="${tip}"]`);
+  if (!el) throw new Error(`Nothing has the tooltip "${tip}"`);
+  return el;
+}
+
 afterEach(cleanup);
 
 const ZONE = 'America/Chicago';
@@ -52,8 +59,8 @@ describe('analytics on desktop, week view', () => {
     expect(await screen.findByText('Nov 2 to Nov 8')).toBeVisible();
     expect(screen.getByText('This week, so far')).toBeVisible();
     expect(screen.getByText('2h delivered of 4h planned, with the week still in progress.')).toBeVisible();
-    expect(screen.getByTitle('Learn to bake bread: 1h delivered of 3h planned')).toHaveTextContent('1h of 3h');
-    expect(screen.getByTitle('One offs: 1h delivered of 1h planned')).toHaveClass('mnt');
+    expect(tipped('Learn to bake bread: 1h delivered of 3h planned')).toHaveTextContent('1h of 3h');
+    expect(tipped('One offs: 1h delivered of 1h planned')).toHaveClass('mnt');
     expect(screen.getByRole('img', { name: 'Project tasks: 1 done, 0 partly, 1 not done' })).toBeVisible();
     expect(screen.getByRole('img', { name: 'One offs: 1 done, 0 partly, 0 not done' })).toBeVisible();
     expect(screen.getByText('50%')).toBeVisible();
@@ -98,7 +105,7 @@ describe('analytics on desktop, week view', () => {
       await w.create('practice', { objective_id: 'g1', title: 'Knead dough', target_min: 70, per: 'week', state: 'active' }, 'pr1');
       await block(w, { practice: 'pr1' }, '2026-11-03', 420, 60, 'done');
     });
-    const row = await screen.findByTitle('Knead dough: 1h of 1h 10m target');
+    const row = await waitFor(() => tipped('Knead dough: 1h of 1h 10m target'));
     expect(row).toHaveTextContent('1h of 1h 10m');
     expect(row).toHaveClass('prac');
   });

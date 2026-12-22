@@ -50,7 +50,7 @@ export function ExportButton(props: { layout: Layout; primary?: boolean }) {
         variant={props.primary ? 'primary' : 'secondary'}
         className={props.layout === 'phone' ? 'grow' : undefined}
         type="button"
-        disabled={busy}
+        pending={busy}
         onClick={() => void run()}
       >
         Export my data
@@ -183,7 +183,7 @@ export function DeleteAccountPage(props: { layout: Layout }) {
             disabled={!ready}
           />
           <div className="row">
-            <Button {...btn} variant="destructive" filled type="submit" disabled={!ready || typed.trim() !== CONFIRMATION || busy}>
+            <Button {...btn} variant="destructive" filled type="submit" disabled={!ready || typed.trim() !== CONFIRMATION} pending={busy}>
               Delete my account and data
             </Button>
           </div>

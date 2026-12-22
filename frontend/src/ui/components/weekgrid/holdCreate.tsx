@@ -84,7 +84,7 @@ export function DraftBlock(props: { hold: { draft: HeldDraft | null; draftRef: R
       ref={draftRef}
       className={`cev holddraft ${blockClass('project', 'placing', { short })}${short ? ' compact' : ''}${draft.fresh ? ' pop' : ''}`}
       style={{ top: props.top, height, left: props.beside ? '50%' : '4px', right: '4px' }}
-      title={time}
+      data-tip={time}
       aria-hidden="true"
     >
       <span className="cevt">

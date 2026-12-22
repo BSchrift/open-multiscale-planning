@@ -22,15 +22,15 @@ async function planWeek(page: Page, phone: boolean, picks: readonly string[]) {
   await page.getByRole('button', { name: /^Show Finish the first draft, \d+ tasks$/ }).click();
   const project = page.getByRole('region', { name: 'Finish the first draft' });
   for (const t of picks) await project.getByRole('button', { name: new RegExp(`^Add .*to this week: ${t}$`) }).click();
-  const steps = page.getByRole('navigation', { name: 'Planning steps' });
-  await steps.getByRole('button', { name: /Schedule/ }).click();
+  const steps = page.getByRole('tablist', { name: 'Planning steps' });
+  await steps.getByRole('tab', { name: /Schedule/ }).click();
   if (phone) {
     await page.getByRole('button', { name: /^All picked tasks/ }).click();
     await page.getByRole('dialog', { name: 'All picked tasks' }).getByRole('button', { name: 'Place the rest at suggested times' }).click();
   } else {
     await page.getByRole('button', { name: 'Place the rest at suggested times' }).click();
   }
-  await steps.getByRole('button', { name: /Review/ }).click();
+  await steps.getByRole('tab', { name: /Review/ }).click();
   await page.getByRole('button', { name: 'Finish plan' }).click();
   await expect(page.getByText('Week planned.')).toBeVisible();
 }

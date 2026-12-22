@@ -184,16 +184,6 @@
   top: 7px;
 }
 
-[data-layout='phone'] .ctkey {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-}
-
-[data-layout] .ctkey .msdia {
-  margin-left: 0;
-}
-
 /* Desktop: Project settings ends the row of add buttons. */
 [data-layout='desktop'] .projectbody {
   flex-flow: row wrap;
@@ -409,7 +399,7 @@
 }
 
 [data-layout] .msgroup.dropon {
-  background: var(--accent-tint);
+  background: var(--wash);
   outline: 2px solid var(--focus);
 }
 
@@ -427,21 +417,7 @@
   pointer-events: none;
 }
 
-/* A goal's backlog: a hollow ring where a project has its filled square, and rows that drag to a new place. */
-[data-layout] .kring {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  margin-top: var(--space-2);
-  border: 2px solid var(--project);
-  border-radius: var(--radius-circle);
-}
-
-[data-layout='phone'] .backlogbtn .kring {
-  align-self: center;
-  margin-top: 0;
-}
-
+/* A goal's own tasks: no mark leads them, as they belong to no project, and rows that drag to a new place. */
 /* Select's bar wraps at large text sizes rather than pushing Cancel off the screen, each control kept on one line. */
 [data-layout] .backlogbar {
   flex-wrap: wrap;
@@ -463,7 +439,7 @@
 }
 
 [data-layout] .backlogline.dropon {
-  background: var(--accent-tint);
+  background: var(--wash);
   box-shadow: inset 0 2px 0 var(--accent);
 }
 

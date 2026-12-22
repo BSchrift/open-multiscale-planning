@@ -11,7 +11,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
+import { arrived, expectTapTarget, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW, SAMPLE } from './pick-sample';
 import { openBlock, openStrip, todayRead } from './today';
@@ -534,6 +534,7 @@ test('at an accessibility text size the root takes the large-text layout, and a 
   const menu = page.getByRole('menu', { name: 'View and week' });
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
   // Its head, Close included, stays over the choices, which scroll under it.
+  await arrived(page.locator('.imenu'));
   const panel = (await page.locator('.imenu').boundingBox())!;
   expect(panel.y).toBeGreaterThanOrEqual(0);
   expect(panel.x).toBe(0);
@@ -570,7 +571,7 @@ test("at the largest text, Pick's time popover keeps its week pills inside it, e
   const pills = sheet.getByRole('group', { name: 'Add to a week' });
   await expect(pills.getByRole('button')).toHaveCount(2);
   // Read in one go, so a sheet still sliding up moves them all alike.
-  const [box, group, ...rest] = await sheet.evaluate((el) =>
+  const [box, , ...rest] = await sheet.evaluate((el) =>
     [el, el.querySelector('.weekpills')!, ...el.querySelectorAll('.weekpill'), ...[...el.querySelectorAll('button')].filter((b) => /^(Save|Cancel)$/.test(b.textContent!.trim()))].map(
       (e) => e.getBoundingClientRect().toJSON() as DOMRect,
     ),
@@ -581,7 +582,8 @@ test("at the largest text, Pick's time popover keeps its week pills inside it, e
     expect(pill.x, 'a pill starts inside the popover').toBeGreaterThanOrEqual(box!.x - 0.5);
     expect(pill.x + pill.width, 'a pill ends inside the popover').toBeLessThanOrEqual(box!.x + box!.width + 0.5);
   }
-  for (const button of buttons) expect(group!.y + group!.height, 'the pills end above Save and Cancel').toBeLessThanOrEqual(button.y + 0.5);
+  // Save and Cancel stay at the sheet's foot, in reach, while the pills scroll clear above them (below).
+  for (const button of buttons) expect(button.y + button.height, 'Save and Cancel in the window').toBeLessThanOrEqual(page.viewportSize()!.height);
   expect(await spills(pills.getByRole('button')), 'words outside a pill').toEqual([]);
   for (const pill of await pills.getByRole('button').all()) await inReach(pill);
   await page.screenshot({ path: info.outputPath('pick-time-pills-53.png') });

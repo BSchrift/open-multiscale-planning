@@ -3,7 +3,7 @@
 // ended asks on itself, what's waiting for a time is one row and one sheet, the prompt to plan is
 // a row, and the hours before the day opens fold into one row. Desktop's Today is unchanged, so these run on phone.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, planCard, touchDrag } from './seed';
 import type { Seed } from './seed';

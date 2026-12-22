@@ -1,7 +1,7 @@
 // Marking a project done from Project settings with tasks left, at desktop and phone sizes: the close dialog takes the
 // settings dialog's place, and All 2 tasks sends both to the goal's backlog, with one Undo.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import { expectTapTarget, openSeeded, readRecord } from './seed';
 import type { Seed } from './seed';
 

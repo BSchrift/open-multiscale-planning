@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compare, mannWhitney, percentile, summarize } from './perf-stats';
+import { compare, inTurn, mannWhitney, percentile, summarize } from './perf-stats';
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
@@ -25,6 +25,18 @@ describe('the Mann-Whitney test', () => {
 
   it('copes with ties', () => {
     expect(mannWhitney([5, 5, 5, 5], [5, 5, 5, 5])).toBe(1);
+  });
+});
+
+describe('the builds in turn', () => {
+  const turns = (builds: string[], rounds: number) => Array.from({ length: rounds }, (_, round) => inTurn(builds, round).join('')).join(' ');
+
+  it('alternates two, so neither always goes first', () => {
+    expect(turns(['a', 'b'], 4)).toBe('ab ba ab ba');
+  });
+
+  it('gives each of three every place, and never leaves one always between the others, whose first samples are slower', () => {
+    expect(turns(['a', 'b', 'c'], 4)).toBe('abc bca cab abc');
   });
 });
 

@@ -53,6 +53,13 @@ export function mannWhitney(a: readonly number[], b: readonly number[]): number 
   return Math.min(1, 2 * (1 - normal(Math.max(0, z))));
 }
 
+/**
+ * The builds in the order one round times them: each round starts one further on, so each build gets every place as often.
+ * Going back and forth instead would keep the middle one of three always just after another, whose first samples are the
+ * slowest: it typed in Capture on the phone a third slower at p95 than the same build timed last.
+ */
+export const inTurn = <T>(builds: readonly T[], round: number): T[] => builds.map((_, i) => builds[(i + round) % builds.length]!);
+
 export type Verdict = 'slower' | 'faster' | 'unchanged';
 
 /** How after compares with before, by the rule above, at any of the percentiles given. change is p95's, as a fraction of before's. */

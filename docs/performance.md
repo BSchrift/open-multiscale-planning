@@ -234,8 +234,8 @@ the newest commit waiting runs after it. Each run's comparison is in its summary
 
 **Each night main moved** (`.github/workflows/perf-nightly.yml`, at 04:30 UTC, away from midnight UTC when the iPhone
 tests' seed waits for its blocks to fit in a day): every scenario on Linux, each job a platform and a scenario, each
-timed in turn with the last night's commit on the same machine, and with itself a second time (an A/A run), with the OS
-file cache emptied before each cold start:
+timed in turn with the last night's commit on the same machine, and with itself a second time (an A/A run), each build
+going first, second and last as often, with the OS file cache emptied before each cold start:
 
 - the browser and the Mac app on a year (500 samples, 30 cold and warm starts, 10 on the phone), a new account and five
   years; the browser offline once loaded (`+offline`), which should stay within 10% of online; and the phone with its

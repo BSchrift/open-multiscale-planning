@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
 import type { Platform } from '../../../config/perf';
+import { inTurn } from '../../scripts/perf-stats';
 import { signIn } from '../api';
 import { BATTERY_ZONE, batteryData, busyMinute, DATA_SCENARIOS, kb, launchSynced, standInApi } from './battery';
 import { capture, CPU, heapMb, interleave, LAUNCHES, openLaunched, purgeFileCache, Results, scenarioData, SCENARIOS, screens, settled, slowCpu, targets } from './harness';
@@ -61,7 +62,7 @@ for (const scenario of DATA_SCENARIOS) {
       profiles.set(target.name, profile);
     }
     for (let i = 0; i < LAUNCHES; i++) {
-      for (const { target, results } of i % 2 === 0 ? builds : [...builds].reverse()) {
+      for (const { target, results } of inTurn(builds, i)) {
         const copy = mkdtempSync(join(tmpdir(), 'multiscale-perf-'));
         cpSync(profiles.get(target.name)!, copy, { recursive: true });
         for (const cache of ['Default/Cache', 'Default/Code Cache', 'Default/GPUCache']) rmSync(join(copy, cache), { recursive: true, force: true });

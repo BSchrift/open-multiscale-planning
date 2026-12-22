@@ -48,6 +48,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # At least 10 launches, or none: 5 of each are too few to call a start slower, however much slower they are.
         include:
           - { platform: web-desktop, scenario: one-year, samples: "500", launches: "30" }
           - { platform: web-desktop, scenario: empty, samples: "100", launches: "10" }
@@ -56,7 +57,7 @@ jobs:
           - { platform: web-phone, scenario: one-year, samples: "500", launches: "10" }
           - { platform: web-phone, scenario: one-year+cpu6x, samples: "100", launches: "0" }
           - { platform: web-phone, scenario: one-year+offline, samples: "100", launches: "0" }
-          - { platform: web-phone, scenario: five-year, samples: "100", launches: "5" }
+          - { platform: web-phone, scenario: five-year, samples: "100", launches: "10" }
           - { platform: mac, scenario: one-year, samples: "500", launches: "30" }
           - { platform: mac, scenario: empty, samples: "100", launches: "10" }
           - { platform: mac, scenario: five-year, samples: "100", launches: "10" }

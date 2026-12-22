@@ -53,7 +53,7 @@ function checkout(): string {
 
 /** Runs a step's script as GitHub does: without pipefail, unless the script asks for it. */
 const run = (cwd: string, shell: string, script: string, env: Record<string, string> = {}) =>
-  spawnSync(shell, ['-e', '-c', script], { cwd, encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: join(cwd, 'summary.md'), ...env } });
+  spawnSync(shell, ['-e', '-c', script], { cwd, encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: join(cwd, 'summary.md'), RUNNER_TEMP: dirname(cwd), ...env } });
 
 /** The record job's verdict on these results: what each time job found slower, and sync's rows. */
 function verdict(slower: string, sync: object[]) {

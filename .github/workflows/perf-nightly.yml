@@ -257,10 +257,10 @@ jobs:
         run: |
           git fetch --quiet origin perf-data
           git worktree add --quiet --detach perf-data FETCH_HEAD
-          find results -name slower.txt -exec cat {} + >slower.txt
+          find results -name slower.txt -exec cat {} + >"$RUNNER_TEMP/slower.txt"
           sync=results/perf-nightly-sync/summary/this.json
-          if [ -f "$sync" ]; then node frontend/scripts/perf-data.ts regressions perf-data "$sync" >>slower.txt; fi
-          if [ -s slower.txt ]; then echo "Slower than the last night:"; sed 's/^/- /' slower.txt; else echo "Nothing slower than the last night."; fi >>"$GITHUB_STEP_SUMMARY"
+          if [ -f "$sync" ]; then node frontend/scripts/perf-data.ts regressions perf-data "$sync" >>"$RUNNER_TEMP/slower.txt"; fi
+          if [ -s "$RUNNER_TEMP/slower.txt" ]; then echo "Slower than the last night:"; sed 's/^/- /' "$RUNNER_TEMP/slower.txt"; else echo "Nothing slower than the last night."; fi >>"$GITHUB_STEP_SUMMARY"
       - name: Add the run and its A/A flags to perf-data
         env:
           COMMIT: ${{ github.sha }}
@@ -274,8 +274,8 @@ jobs:
       # Last, so the night is on perf-data either way.
       - name: Fail if anything got slower
         run: |
-          if [ -s slower.txt ]; then
+          if [ -s "$RUNNER_TEMP/slower.txt" ]; then
             echo "Slower than the last night:" >&2
-            cat slower.txt >&2
+            cat "$RUNNER_TEMP/slower.txt" >&2
             exit 1
           fi

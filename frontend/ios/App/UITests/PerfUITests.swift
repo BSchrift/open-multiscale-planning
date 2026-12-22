@@ -139,8 +139,8 @@ final class PerfUITests: XCTestCase {
         exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Moved Shape the loaf to '")).firstMatch)
         // The move saved as it was chosen, so the popup closes with nothing left to save.
         app.tapWeb("Cancel")
+        // The More tab shows Settings, where the catch-up syncs left it, so there is no Settings row to tap.
         app.tapWeb("More")
-        app.tapWeb(startingWith: "Settings")
         app.tapWeb("Sync now")
         // It says Syncing… until the sync is answered.
         exists(app.webButton("Sync now"))

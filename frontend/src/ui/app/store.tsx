@@ -31,7 +31,7 @@ export interface App {
   db: Db;
   clock: Clock;
   layout: Layout;
-  /** Sign-in and sync; absent in tests that don't provide it. Read status with useQuery(syncStatus, []). */
+  /** Sign-in and sync; absent in tests that don't provide it. Read status with useQuery(syncStatus, [], { status: true }). */
   sync?: AppSync;
   /** Over-the-air updates; only in the apps, for an environment that publishes them. */
   updates?: Updater;
@@ -132,7 +132,7 @@ export function sameData(a: unknown, b: unknown): boolean {
   return true;
 }
 
-function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
+function queryStore<T>(run: (sql: Sql) => Promise<T>, db: Db, seed: T | undefined, status: boolean) {
   let snapshot: QueryResult<T> = { data: seed, error: undefined };
   let generation = 0;
   let subscribers = 0;
@@ -140,6 +140,8 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
   let reading = false;
   let again = false;
   let mixed = false;
+  // Stops the read under way.
+  let stop: AbortController | null = null;
   // Set by a sync's changes until a read shows them, which ends sync.pull (core/syncRunner.ts) if one is timing.
   let remote = false;
   // Out of sight in a pane, a change only marks the rows stale, and they're read once as the pane shows again.
@@ -156,8 +158,13 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
   // One read at a time, and changes made while it runs share the next one. A read is many statements, which on the web
   // app's database, in a worker (platform/web.ts), each wait their turn, so a read for every change in a burst would
   // queue behind the others and leave the screen seconds behind. A read a change landed in may mix before and after,
-  // so only the next one is shown. A sync's status changes no record, so the read it lands in is still shown.
+  // so only the next one is shown, and the rest of it stops: its statements still waiting would hold up every screen's
+  // read of the change, as an Undo's behind the card to plan's read of the move before it. A sync's status changes no
+  // record, so the read it lands in is still shown, and only a query that reads the status reads again for it. Every
+  // query reading again after each sync kept the shared queue busy for as long as one change does, and the next change,
+  // such as an Undo, was drawn only after that pointless read.
   const refresh = (change?: DbChange) => {
+    if (change?.source === 'status' && !status) return;
     if (hidden) {
       stale = true;
       return;
@@ -166,7 +173,10 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
     stale = false;
     if (reading) {
       again = true;
-      if (change?.source !== 'status') mixed = true;
+      if (change?.source !== 'status') {
+        mixed = true;
+        stop?.abort();
+      }
       return;
     }
     reading = true;
@@ -174,8 +184,10 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
     mixed = false;
     const mine = generation;
     const current = () => mine === generation && !mixed;
+    const stopping = new AbortController();
+    stop = stopping;
     // A query that throws before its first await still ends its read, as a rejection.
-    new Promise<T>((resolve) => resolve(run()))
+    new Promise<T>((resolve) => resolve(run(db.reading(stopping.signal))))
       .then(
         (data) => {
           if (!current()) return;
@@ -184,11 +196,14 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
           remote = false;
         },
         (error: unknown) => {
+          // A read stopped may fail on the empty answers its last statements got, and it's no longer wanted.
+          if (stopping.signal.aborted) return;
           console.error('Query failed', error);
           if (current()) publish({ data: snapshot.data, error });
         },
       )
       .finally(() => {
+        stop = null;
         reading = false;
         if (again) refresh();
       });
@@ -208,6 +223,7 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
           stale = true;
           again = false;
           generation++;
+          stop?.abort();
         }
       };
     },
@@ -220,16 +236,22 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
 
 /**
  * In a pane out of sight, the query waits to read until the pane shows again. `whileHidden` keeps it reading every
- * change there, for what shows on every tab, such as Today's prompts.
+ * change there, for what shows on every tab, such as Today's prompts. A sync's status, such as when it last synced, is
+ * read again only by a query that says it reads it with `status`, as one that reads syncStatus does.
  */
-export function useQuery<T>(query: (sql: Sql, clock: Clock) => Promise<T>, deps: DependencyList, opts: { whileHidden?: boolean } = {}): QueryResult<T> {
+export function useQuery<T>(
+  query: (sql: Sql, clock: Clock) => Promise<T>,
+  deps: DependencyList,
+  opts: { whileHidden?: boolean; status?: boolean } = {},
+): QueryResult<T> {
   const { db, clock } = useApp();
   const shown = (useContext(PaneShown) ?? true) || !!opts.whileHidden;
   const latest = useRef(query);
   latest.current = query;
   const previous = useRef<T | undefined>(undefined);
+  const status = !!opts.status;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const store = useMemo(() => queryStore(() => latest.current(db, clock), db, previous.current), [db, clock, ...deps]);
+  const store = useMemo(() => queryStore((sql) => latest.current(sql, clock), db, previous.current, status), [db, clock, status, ...deps]);
   // Before the frame that shows the pane, so its read starts as it draws.
   useLayoutEffect(() => store.show(shown), [store, shown]);
   const result = useSyncExternalStore(store.subscribe, store.getSnapshot);

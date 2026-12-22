@@ -175,17 +175,20 @@ test('Esc and a press outside close a task popup and a list alike, and focus goe
   const pane = visiblePane(page);
   const title = pane.getByRole('button', { name: 'Book the car service', exact: true }).first();
   const tags = pane.getByRole('button', { name: /^Tags/ }).first();
+  const esc = () => page.keyboard.press('Escape');
   for (const [opener, name] of [
     [title, 'Book the car service'],
     [tags, phone ? 'Tags' : 'Show only a tag'],
   ] as const) {
     const layer = page.getByRole('dialog', { name });
-    for (const leave of [() => page.keyboard.press('Escape'), () => page.mouse.click(4, 4)]) {
+    for (const leave of [esc, () => page.mouse.click(4, 4)]) {
       await opener.click();
       await expect(layer).toBeVisible();
+      // The tag picker on desktop is a popover, with the page live beside it, so a press outside is the page's own.
+      const modal = phone || opener === title;
       await leave();
       await expect(layer).toHaveCount(0);
-      await expect(opener).toBeFocused();
+      if (modal || leave === esc) await expect(opener).toBeFocused();
     }
   }
 });

@@ -13,11 +13,11 @@ test.use({ timezoneId: 'America/Chicago' });
 const visiblePane = (page: Page): Locator => page.locator('.pane:visible');
 const nav = (page: Page): Locator => page.getByRole('navigation', { name: 'Main' });
 
-async function start(page: Page, phone: boolean, more: readonly Seed[] = []) {
+async function start(page: Page, phone: boolean, more: readonly Seed[] = [], now = NOW) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.clock.install({ time: NOW });
+  await page.clock.install({ time: now });
   await openSeeded(page, [...WEEK, ...more]);
-  await page.clock.setFixedTime(NOW);
+  await page.clock.setFixedTime(now);
   await settled(page);
   if (phone) return;
   // Yesterday's missed blocks open their sheet by themselves on desktop.
@@ -215,11 +215,8 @@ test('a changed popup stays open on Esc and a press outside, says so, and Enter 
 
 test("on phone, the now line meets no words in Today's list at the largest text", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "Desktop's list marks now on its block's row, with no line");
-  await start(page, true);
-  // Before the day's first block, where the list has a row of its own for now.
-  await page.clock.setFixedTime(new Date(NOW.getTime() - 130 * 60_000));
-  await page.reload();
-  await settled(page);
+  // At noon, before the day's first block, where the list has a row of its own for now.
+  await start(page, true, [], new Date(NOW.getTime() - 130 * 60_000));
   await textSize(page, 53);
   const lines = page.locator('.tlrow .nowline:visible');
   await expect(lines.first()).toBeAttached();

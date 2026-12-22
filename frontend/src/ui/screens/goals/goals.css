@@ -161,7 +161,7 @@
 }
 
 /* Down each row to its name, so a long word breaks inside it. */
-[data-layout] :is(.taskline .rowbtn, .msname, .mshead .rowbtn, .rowbtn .grow, .glabel > :first-child, .glabel > :first-child > span) {
+[data-layout] :is(.taskline .rowbtn, .msname, .mshead .rowbtn, .rowbtn .grow, .rowbtn .grow > span, .goalbtn, .goalbtn > .grow, .glabel > :first-child, .glabel > :first-child > span) {
   min-width: 0;
   overflow-wrap: break-word;
 }

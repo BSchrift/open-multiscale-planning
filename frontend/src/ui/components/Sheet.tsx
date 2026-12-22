@@ -54,6 +54,7 @@ export function Sheet(props: {
   };
   // Out of sight with the pane it opened from, it holds its layer back, so the pane in view stays live.
   const ref = useDialogFocus<HTMLDivElement>(leave, { layer: shown !== false && !props.aside });
+  const pressed = useRef(false);
   const headingId = useId();
   const head = useRef<HTMLDivElement>(null);
   // Opened from a page, it's drawn at the layout's root, so no sticky header or other stacking context there can hold
@@ -122,7 +123,17 @@ export function Sheet(props: {
   );
   const drawn = phone ? (
     <>
-      <button className="scrim" type="button" aria-hidden="true" tabIndex={-1} style={hide} onClick={leave} />
+      <button
+        className="scrim"
+        type="button"
+        aria-hidden="true"
+        tabIndex={-1}
+        style={hide}
+        onPointerDown={() => (pressed.current = true)}
+        // Only a press that began on it: one that opened the sheet as the finger lifted, as a hold on the day does, is
+        // followed by a click where the finger was, over the scrim while the sheet is still on its way up.
+        onClick={() => pressed.current && leave()}
+      />
       {sheet}
     </>
   ) : (

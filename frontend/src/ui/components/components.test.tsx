@@ -1120,6 +1120,17 @@ describe('leaving a sheet', () => {
     expect(behind()).toBe(true);
   });
 
+  it('on phone closes on a press of its scrim, not on the click left over from the touch that opened it', async () => {
+    const onClose = vi.fn();
+    await inApp(<Sheet label="Capture" onClose={onClose}>Capture</Sheet>, 'phone');
+    const scrim = document.querySelector('.scrim')!;
+    fireEvent.mouseDown(scrim);
+    fireEvent.click(scrim);
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.click(scrim);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('on phone draws one grabber, its own or the one its contents bring', async () => {
     await inApp(<Sheet label="Tags" onClose={vi.fn()}>Tags</Sheet>, 'phone');
     expect(document.querySelectorAll('.sheetgrab')).toHaveLength(1);

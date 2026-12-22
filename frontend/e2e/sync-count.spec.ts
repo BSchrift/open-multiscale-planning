@@ -1,8 +1,7 @@
 import { expect, test } from './platform';
 import type { Page, Request } from '@playwright/test';
 import { signIn, standInApi } from './api';
-import { account, go, openSeeded, saved } from './seed';
-import { todayRead } from './today';
+import { account, drawn, go, openSeeded, saved } from './seed';
 
 // Battery monitoring's sync count checks (docs/performance.md, Battery): each sync wakes the radio, so a flow that syncs
 // more than it should is the battery bug most likely to slip in. These count, exactly, the syncs and the other requests
@@ -33,7 +32,8 @@ async function signedInAndStill(page: Page, baseURL: string) {
   await page.reload();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   // Today drawn: it saves any planning task due, which goes 2 seconds later. Past that, the clock stops.
-  await todayRead(page);
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await drawn(page);
   await page.clock.pauseAt(NOW.getTime() + 60_000);
   const syncsAsked = () => requests.filter((request) => request.url().endsWith('/sync')).length;
   const answered = () => expect.poll(() => syncsAsked() > 0 && api.syncs === syncsAsked()).toBe(true);

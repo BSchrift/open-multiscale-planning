@@ -361,3 +361,21 @@ test('at the largest text the days and times fit the popover', async ({ page }, 
   await pop.getByLabel('Start time').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${process.env.SHOTS_DIR ?? info.outputDir}/phone-pick-day-largest-text-light.png` });
 });
+
+test("on phone, Pick tasks' heading is drawn as a heading: in the ink colour, in line with the step under it", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the phone's step header");
+  await openPick(page);
+  const heading = page.getByRole('heading', { name: 'Pick tasks', exact: true });
+  // Its header shares a class name with a search list's group labels, which are small, grey and inset.
+  const [colour, ink] = await heading.evaluate((h) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--ink)';
+    h.after(probe);
+    const both = [getComputedStyle(h).color, getComputedStyle(probe).color];
+    probe.remove();
+    return both;
+  });
+  expect(colour, 'the heading is in the ink colour').toBe(ink);
+  const left = (await heading.boundingBox())!.x;
+  expect(left, 'the heading starts where the Show buttons do').toBe((await page.getByRole('group', { name: 'Show' }).boundingBox())!.x);
+});

@@ -334,12 +334,12 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
       </Part>
 
       <Part title="Toast, popup and sheet">
-        <div className="toast" style={{ position: 'static' }}>
+        <div className="toast" style={{ position: 'static', transform: 'none', animation: 'none' }}>
           <span className="toastwords">Marked Revise chapter three done after 19m.</span>
           <button className="toastact" type="button">
             Undo
           </button>
-          <Button variant="icon" icon="close" label="Close message" />
+          <Button variant="icon" icon="close" label="Close message" className="toastclose" />
         </div>
         <div className={props.layout === 'phone' ? 'imenu' : 'cmenu'} role="menu" aria-label="Revise chapter three" style={{ position: 'static', transform: 'none', animation: 'none' }}>
           {(['Open', 'Start now', 'Move to…'] as const).map((word) => (

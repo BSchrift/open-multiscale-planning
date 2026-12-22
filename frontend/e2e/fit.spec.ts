@@ -109,7 +109,11 @@ test('every screen fits at the largest text: Larger on desktop, the iPhone at it
     await page.getByRole('radiogroup', { name: 'Text size' }).getByRole('radio', { name: 'Larger' }).click();
   }
   await expect(page.locator('html')).toHaveAttribute('data-text', 'large');
-  await everyScreen(page, phone, async (screen) => expect.soft(await misfits(page), screen).toEqual([]));
+  await everyScreen(page, phone, async (screen) => {
+    expect.soft(await misfits(page), screen).toEqual([]);
+    // One heading of the first level, which names the screen.
+    await expect.soft(page.locator('.pane[aria-hidden="false"] h1'), `${screen}: h1`).toHaveCount(1);
+  });
 });
 
 test("on phone, what's pinned over and under each screen leaves at least half of it to the page", async ({ page }, info) => {

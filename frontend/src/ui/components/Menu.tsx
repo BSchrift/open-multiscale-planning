@@ -100,8 +100,10 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
     from.current = null;
   }, [open, phone]);
   // Anchored where it opened, it goes when the page under it moves. Only from the next frame: the browser reports a
-  // scroll in the frame after it, so one just before it opened, such as bringing its block into view, would close it.
+  // scroll in the frame after it, so one just before it opened, such as bringing its block into view, would close it. The
+  // phone's is a sheet of its own, which hangs from nothing and scrolls itself at the larger text sizes.
   useEffect(() => {
+    if (phone) return;
     const away = (e: Event) => {
       if (!(e.target instanceof Node && (main.current?.contains(e.target) || side.current?.contains(e.target)))) onClose();
     };
@@ -112,7 +114,7 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
       cancelAnimationFrame(frame);
       document.removeEventListener('scroll', away, true);
     };
-  }, [onClose]);
+  }, [onClose, phone]);
 
   const closeSub = () => {
     from.current = open?.id ?? null;

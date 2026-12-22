@@ -940,6 +940,14 @@ describe('SearchList', () => {
 describe('Menu', () => {
   const entries = [{ id: 'delete', label: 'Delete…', icon: 'bin' as const, tone: 'danger' as const, shortcut: 'Alt+D' }, 'separator' as const, { id: 'keys', label: 'All keys', shortcut: 'H' }];
 
+  it.each(['desktop', 'phone'] as const)('goes when the page under it scrolls on desktop, where it hangs from a point, but not the sheet it is on %s', async (layout) => {
+    const onClose = vi.fn();
+    await inApp(<Menu label="More" entries={[{ id: 'open', label: 'Open' }]} at={{ x: 0, y: 0 }} onChoose={() => undefined} onClose={onClose} />, layout);
+    await act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+    fireEvent.scroll(layout === 'phone' ? document.querySelector('.imenu')! : document.body);
+    expect(onClose).toHaveBeenCalledTimes(layout === 'phone' ? 0 : 1);
+  });
+
   it("shows each choice's key in a column of keycaps, hidden from screen readers, and names it on the item", async () => {
     await inApp(<Menu label="More" entries={entries} at={{ x: 0, y: 0 }} onChoose={() => undefined} onClose={() => undefined} />);
     const del = screen.getByRole('menuitem', { name: 'Delete…' });

@@ -71,14 +71,12 @@ function FinishedLine(props: { where: string; tags: readonly string[]; colourOf(
 /** Empty, only its foot shows, in the same place, so what the foot holds keeps its state and focus as the list fills. */
 function Group(props: { title: string; children: ReactNode; foot?: ReactNode; empty?: boolean }) {
   const id = useId();
-  // One level under the page's heading: desktop's h1, the phone's h2. Drawn the same either way.
-  const Heading = useApp().layout === 'phone' ? 'h3' : 'h2';
   return (
     <section className="stack8" aria-labelledby={props.empty ? undefined : id}>
       {!props.empty && (
-        <Heading id={id} className="subhead">
+        <h2 id={id} className="subhead">
           {props.title}
-        </Heading>
+        </h2>
       )}
       {!props.empty && <ul className="card donelist">{props.children}</ul>}
       {props.foot}
@@ -194,9 +192,9 @@ export default function DoneScreen(props: ScreenProps) {
         <Button variant="icon" icon="chevron-left" label="Previous day" type="button" onClick={() => setDay(addDays(day, -1))} />
         <div className="wktitle">
           <div className="small quiet">Done</div>
-          <h2 tabIndex={-1} aria-describedby={describedBy}>
+          <h1 tabIndex={-1} aria-describedby={describedBy}>
             {title}
-          </h2>
+          </h1>
         </div>
         <Button variant="icon" icon="chevron-right" label="Next day" type="button" disabled={day >= today} onClick={() => setDay(addDays(day, 1))} />
       </div>

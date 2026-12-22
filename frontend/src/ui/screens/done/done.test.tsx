@@ -89,8 +89,8 @@ describe('Done', () => {
 
   it('on phone, keeps its lines short, as the mockups draw them', async () => {
     await open('phone');
-    expect(await screen.findByRole('heading', { name: 'Thursday Nov 12', level: 2 })).toBeVisible();
-    for (const name of ['Done', 'Time worked', 'Not marked yet']) expect(screen.getByRole('heading', { name, level: 3 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Thursday Nov 12', level: 1 })).toBeVisible();
+    for (const name of ['Done', 'Time worked', 'Not marked yet']) expect(screen.getByRole('heading', { name, level: 2 })).toBeVisible();
     expect(rows('Time worked')[0]).toBe('8:30amPiano practicePractice30m');
     expect(rows('Not marked yet')).toEqual(['3:30pmFix the login redirectWebsite refresh, until 4:30pmMark how it went']);
   });

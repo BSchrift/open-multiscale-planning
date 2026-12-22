@@ -281,12 +281,16 @@ const inbox: Seed[] = Array.from({ length: 30 }, (_, i): Seed => ({ type: 'task'
 test('between tabs the new page slides in from the side its tab is on, pushing the page left out the other, taking taps and focus as it does', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openGoals(page, inbox);
+  // A page waits up to --dur-medium to draw from its data before it slides in, and after that is just there (the
+  // deadline has its own test in motion.test.ts). The Mac app on CI's virtual display can take longer than that going
+  // back to a tab, so here the wait is long enough for every page to slide: what's checked is which way.
+  await page.evaluate(() => document.documentElement.style.setProperty('--dur-medium', '2000ms'));
   const nav = page.getByRole('navigation', { name: 'Main' });
   const screens = () => page.evaluate(() => window.motion.screens);
   const leaving = page.locator('.pane[data-leave]');
 
   // Inbox is left of Goals in the tab bar, and above it in the sidebar. A first visit slides only if its screen draws
-  // within --dur-medium, as the Mac app's first reads may not; it's there either way.
+  // in time; it's there either way.
   await nav.getByRole('button', { name: /^Inbox/ }).click();
   await expect(pane(page, 'Inbox')).toBeVisible();
   expect(await stillRunning(page)).toBe(0);

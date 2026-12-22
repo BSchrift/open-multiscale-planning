@@ -462,9 +462,6 @@ const scrollingShareIn = (popup: Locator) =>
 test("at the largest text, the task popup and a block's popup scroll whole, the name with the rest, and keep Save in reach", async ({ page }, info) => {
   await open(page);
   await textSize(page, 53);
-  // Today answers the size a moment later by drawing the day as a list. The block is opened once it has: opened as the
-  // list comes in, the tap is aimed at the calendar's card and lands on the list's row over it.
-  await expect(page.locator('.tdlist.big')).toBeVisible();
   await openBlock(page, page.getByRole('button', { name: /^(Now, )?Write chapter two, 1:30pm to 4:45pm/ }), true);
   const popup = page.getByRole('dialog', { name: 'Write chapter two' });
   await expect(popup.locator('.blocksec')).toBeVisible();
@@ -654,7 +651,7 @@ test("at the largest text, the Inbox's last row scrolls clear of the Process but
   // Scrolled to the end on each look: the list's room grows a frame after the button does, once the page has measured
   // it, and a scroll made before that stops short of the end.
   const room = async () => {
-    await page.locator('.pane:visible').evaluate((pane) => pane.scrollTo(0, pane.scrollHeight));
+    await pane(page, 'Inbox').evaluate((inbox) => inbox.scrollTo(0, inbox.scrollHeight));
     const [row, button] = [(await last.boundingBox())!, (await tray.boundingBox())!];
     return Math.round(button.y - (row.y + row.height));
   };

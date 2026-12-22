@@ -8,12 +8,12 @@
 [data-layout] .tlwhat { display: block; min-width: 0; }
 [data-layout] .tlwhat > span { display: block; }
 /* Each section is a card on the ground. The layouts draw alerts and panels as grey boxes, so here they take the card's look; warnings keep their amber. */
-[data-layout] .today .attn, [data-layout] .today > .panel, [data-layout] .shiftwarn, [data-layout] .now { box-shadow: var(--shadow-1); }
-[data-layout] .today .attn:not(.warn), [data-layout] .today > .panel { border-color: var(--hairline); background: var(--card); }
+[data-layout] .today .attn, [data-layout] .today > .panel, [data-layout] .today > .foldbox > .foldin > .panel, [data-layout] .shiftwarn, [data-layout] .now { box-shadow: var(--shadow-1); }
+[data-layout] .today .attn:not(.warn), [data-layout] .today > .panel, [data-layout] .today > .foldbox > .foldin > .panel { border-color: var(--hairline); background: var(--card); }
 [data-layout] .today .attn { padding: var(--space-3) var(--space-4); }
-[data-layout='desktop'] .today .attn, [data-layout='desktop'] .today > .panel { border-radius: var(--radius-card); }
-[data-layout='phone'] .today .attn, [data-layout='phone'] .today > .panel, [data-layout='phone'] .shiftwarn { border-radius: var(--radius-card); }
-[data-layout='phone'] .today > .panel { padding: var(--space-4); }
+[data-layout='desktop'] .today .attn, [data-layout='desktop'] .today > .panel, [data-layout='desktop'] .today > .foldbox > .foldin > .panel { border-radius: var(--radius-card); }
+[data-layout='phone'] .today .attn, [data-layout='phone'] .today > .panel, [data-layout='phone'] .today > .foldbox > .foldin > .panel, [data-layout='phone'] .shiftwarn { border-radius: var(--radius-card); }
+[data-layout='phone'] .today > .panel, [data-layout='phone'] .today > .foldbox > .foldin > .panel { padding: var(--space-4); }
 /* A section's label sits on the ground above its card of rows. */
 [data-layout] .today > section > h3 { color: var(--ink-2); }
 [data-layout='phone'] .today > section > h3 { font-size: var(--fs-label); }

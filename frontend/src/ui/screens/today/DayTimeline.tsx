@@ -173,9 +173,10 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   // Arrow steps save one after another, each from where the last one put the block, since the day can redraw from a
   // step's save while the next is still saving and show the block a step behind.
   const stepping = useRef(Promise.resolve());
-  // A dropped block stays where it landed until the saved position comes back.
+  // A dropped block stays where it landed until the saved position comes back. One grabbed again before that save
+  // lands stays lifted, as on Week: its own drop, cancel or tap puts it down.
   const positions = data.blocks.map((b) => `${b.id} ${b.start} ${b.end}`).join();
-  useEffect(() => setDrag(null), [positions]);
+  useEffect(() => setDrag((d) => (d?.held ? d : null)), [positions]);
   // A widget's link to a block: once it's drawn, it comes into view with focus on it.
   const show = useShowBlockRequest();
   useEffect(() => {

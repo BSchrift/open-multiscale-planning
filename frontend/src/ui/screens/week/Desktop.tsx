@@ -49,6 +49,7 @@ import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
 import type { Shortened } from '../../components/editors/SplitAsk';
 import { BlockPopup } from '../practice';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { ZoomButtons } from '../../components/CalendarZoom';
 import { DayChip } from '../../components/day/DayRow';
 import { DaySheet } from '../../components/day/DaySheet';
@@ -479,34 +480,36 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
           )}
           {ask && <PracticeAsk ask={ask} model={model} onDone={() => setAsk(null)} />}
           {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
-          {item && (
-            <div className="panel stack8 wkpanel" role="group" aria-label={item.title}>
-              <LaneActions
-                item={item}
-                canPlace={isThis}
-                onPlace={(slot) => placeItem(item, slot)}
-                onChoose={() => choose(item.id)}
-                onSkipDay={() => {
-                  setOpenItem(null);
-                  void act.skipDay(item, data.week);
-                }}
-                onTakeOut={() => {
-                  setOpenItem(null);
-                  void act.takeOut(item, data.week);
-                }}
-                onKeep={() => void act.keep(item.carried!)}
-                onDrop={() => {
-                  setOpenItem(null);
-                  void act.drop(item.carried!, item.task);
-                }}
-                onDone={() => {
-                  setOpenItem(null);
-                  void act.markDone(item.task!);
-                }}
-                onClose={() => setOpenItem(null)}
-              />
-            </div>
-          )}
+          <Fold open={!!item}>
+            {item && (
+              <div className="panel stack8 wkpanel" role="group" aria-label={item.title}>
+                <LaneActions
+                  item={item}
+                  canPlace={isThis}
+                  onPlace={(slot) => placeItem(item, slot)}
+                  onChoose={() => choose(item.id)}
+                  onSkipDay={() => {
+                    setOpenItem(null);
+                    void act.skipDay(item, data.week);
+                  }}
+                  onTakeOut={() => {
+                    setOpenItem(null);
+                    void act.takeOut(item, data.week);
+                  }}
+                  onKeep={() => void act.keep(item.carried!)}
+                  onDrop={() => {
+                    setOpenItem(null);
+                    void act.drop(item.carried!, item.task);
+                  }}
+                  onDone={() => {
+                    setOpenItem(null);
+                    void act.markDone(item.task!);
+                  }}
+                  onClose={() => setOpenItem(null)}
+                />
+              </div>
+            )}
+          </Fold>
           <div className="card wkgrid">
             {offset >= 0 && !plan && (
               <section className="tosched stack8" aria-label="To schedule" data-unscheduled>

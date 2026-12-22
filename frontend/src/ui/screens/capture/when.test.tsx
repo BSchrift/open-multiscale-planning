@@ -505,11 +505,10 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
   });
 
   describe('a day and time found in the name', () => {
-    it('is offered under the name once typing pauses, and Save without taking it saves the words with no block', async () => {
+    it('is offered under the name as soon as it is typed, and Save without taking it saves the words with no block', async () => {
       const t = await open();
       await userEvent.type(field(), 'Dentist Thursday 3pm');
-      expect(screen.queryByText('Thu Dec 3, 3pm?')).toBeNull();
-      expect(await screen.findByText('Thu Dec 3, 3pm?')).toBeVisible();
+      expect(screen.getByText('Thu Dec 3, 3pm?')).toBeVisible();
       expect(screen.getByRole('button', { name: 'Add this day and time: Thu Dec 3, 3pm' })).toBeVisible();
       // Add day waits while the offer shows.
       expect(screen.queryByRole('button', { name: 'Add day' })).toBeNull();
@@ -533,14 +532,14 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(await blocks(t.db)).toEqual([]);
     });
 
-    it('doesn’t come and go with each key: the line changes once typing pauses', async () => {
+    it('follows each key, with nothing offered for a time half typed', async () => {
       await open();
       await userEvent.type(field(), 'Meet 9:30');
-      await screen.findByText('Tomorrow, 9:30am?');
-      await userEvent.type(field(), 'p');
       expect(screen.getByText('Tomorrow, 9:30am?')).toBeVisible();
+      await userEvent.type(field(), 'p');
+      expect(screen.queryByRole('button', { name: /^Add this day and time/ })).toBeNull();
       await userEvent.type(field(), 'm');
-      expect(await screen.findByText('Today, 9:30pm?')).toBeVisible();
+      expect(screen.getByText('Today, 9:30pm?')).toBeVisible();
     });
 
     it('taken, fills Day and Starts at with it and takes those words out of the name, saying so; Clear day puts them back', async () => {
@@ -582,11 +581,8 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     });
 
     it('offers nothing for words it doesn’t know, nor for a repeat', async () => {
-      holdTimers();
       await open();
       await userEvent.type(field(), 'Gym every Monday after 7am');
-      // Past the pause after which an offer would show.
-      await pass(1000);
       expect(screen.queryByRole('button', { name: /^Add this/ })).toBeNull();
     });
 

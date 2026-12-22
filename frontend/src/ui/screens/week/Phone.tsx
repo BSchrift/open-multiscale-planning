@@ -45,6 +45,7 @@ import type { Shortened } from '../../components/editors/SplitAsk';
 import { useWeekActions } from './useWeekActions';
 import { BlockPopup } from '../practice';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 
 const { from: DAY_FROM, to: DAY_TO } = DRAWN_DAY;
@@ -661,9 +662,9 @@ function AddDrawer(props: { model: WeekModel; onClose(): void; onPlace(row: AddR
                   <span>{r.task.title}</span>
                   <span className="small quiet">{formatMinutes(r.left)}</span>
                 </button>
-                {on && (
+                <Fold open={on}>
                   <AddChoice row={r} len={len} model={model} onLength={(v) => setLengths({ ...lengths, [r.task.id]: v })} onPlace={(slot) => props.onPlace(r, slot)} onChoose={() => props.onChoose(r, len)} />
-                )}
+                </Fold>
               </div>
             );
           })}

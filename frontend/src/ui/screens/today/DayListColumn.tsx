@@ -8,6 +8,7 @@ import { listCount } from '../../../core/dayWords';
 import type { LocalDate } from '../../../core/types';
 import { useDayRows } from '../../components/day/useDayRows';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { AddLine } from './AddLine';
 import { NewTimeRow } from './NewTimeRow';
 import { useRowActions } from './useRowActions';
@@ -41,7 +42,9 @@ export function DayListColumn(props: { rows: DayListRow[]; before: DayListRow[];
           </Button>
         )}
       </AddLine>
-      {showDone && done.length > 0 && <ul className="dllist">{done.map(draw)}</ul>}
+      <Fold open={showDone && done.length > 0}>
+        <ul className="dllist">{done.map(draw)}</ul>
+      </Fold>
       {actions.shown}
     </section>
   );

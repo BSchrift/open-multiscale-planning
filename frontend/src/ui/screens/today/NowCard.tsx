@@ -28,6 +28,7 @@ import { BlockName } from '../../components/blocks/BlockName';
 import { capText, keyshortcuts } from '../process/Keys';
 import { PlanningNow } from './PlanningNow';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -150,8 +151,8 @@ function ClockLabel(props: { block: BlockRow; now: number; phone: boolean }) {
           <Icon name="info" />
         </button>
       </div>
-      {open && (
-        <div id={keyId} className="nowkey" role="group" aria-label="Key">
+      <Fold open={open} id={keyId}>
+        <div className="nowkey" role="group" aria-label="Key">
           <div className="nowkeyrow">
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <circle className="rtrack" cx="8" cy="8" r="6" strokeDasharray={segments(2 * Math.PI * 6)} />
@@ -168,7 +169,7 @@ function ClockLabel(props: { block: BlockRow; now: number; phone: boolean }) {
             Resume, and the end moves later
           </div>
         </div>
-      )}
+      </Fold>
     </>
   );
 }

@@ -12,6 +12,7 @@ import type { LocalDate } from '../../../core/types';
 import { useStickyState } from '../../app/store';
 import { useDayRows } from '../../components/day/useDayRows';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 import { AddLine } from './AddLine';
 import { NewTimeRow } from './NewTimeRow';
@@ -44,6 +45,8 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
     const pane = el?.closest<HTMLElement>('.pane');
     if (!el || !pane) return;
     const measure = () => {
+      // Out of sight, as behind another tab, there's nothing to measure, and it stays as it was.
+      if (!el.offsetHeight) return;
       const fold = parseFloat(getComputedStyle(pane).getPropertyValue('--fold-band')) || 0;
       const fits = !big && fold + el.offsetHeight <= window.innerHeight / 3;
       setPinned(fits);
@@ -116,8 +119,7 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
             </Button>
           )}
         </div>
-        {!folded && (
-          <div id={listId}>
+        <Fold open={!folded} id={listId}>
             <NewTimeRow rows={before} today={today} />
             {shown.length > 0 && <ul className="dllist">{shown.map(draw)}</ul>}
             <AddLine day={day} today={today}>
@@ -127,9 +129,10 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
                 </Button>
               )}
             </AddLine>
-            {showDone && more === 0 && done.length > 0 && <ul className="dllist">{done.map(draw)}</ul>}
-          </div>
-        )}
+            <Fold open={showDone && more === 0 && done.length > 0}>
+              <ul className="dllist">{done.map(draw)}</ul>
+            </Fold>
+        </Fold>
       </div>
       {actions.shown}
     </section>

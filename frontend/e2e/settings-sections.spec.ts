@@ -173,7 +173,10 @@ test('Google Calendar, signed out: Connect asks for a sign-in, and Disconnect as
   await expect(disconnect).toHaveAttribute('aria-expanded', 'true');
   await expect(cal.getByText('Your blocks stay here, and the Time blocks calendar is removed from Google. You can connect again any time.')).toBeVisible();
   if (phone) for (const name of ['Disconnect Google Calendar', 'Cancel']) await expectTapTarget(cal.getByRole('button', { name }));
-  await cal.getByRole('button', { name: 'Cancel' }).click();
+  // By keyboard, since WebKit doesn't focus a button it clicks: focus goes back to Disconnect as the question goes.
+  await cal.getByRole('button', { name: 'Cancel' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(disconnect).toBeFocused();
   await expect(cal.getByText(/^Your blocks stay here/)).toHaveCount(0);
   await expect(cal.getByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible();
 

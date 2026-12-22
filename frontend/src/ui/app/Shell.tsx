@@ -8,6 +8,7 @@ import { getSettings } from '../../core/records';
 import { HowToUpdate } from '../components/HowToUpdate';
 import { ToastProvider, useToast } from '../components/Toast';
 import { useNativeAppearance } from './appearance';
+import { leaveCopy, leaveScreen, showScreen } from './motion';
 import { FlowFrame, NavProvider, PaneShown, useNav, useOverlay } from './nav';
 import type { Route } from './nav';
 import { AREAS, FLOW_TABS, tabLabel } from './registry';
@@ -89,17 +90,39 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
   // goes with it, so it's read as the pane hides and put back as it shows, both before the frame is painted. That's why
   // display is set here rather than in style: by the time an effect runs, a style would already have lost the position.
   const scrolled = useRef(0);
+  // Shown, as a page opens or a tab's page shows again, it comes in the way the change said, over the page left, which
+  // goes once it has (motion.ts). A page whose screen hasn't drawn yet, its code or its data still coming, comes in once
+  // it has.
+  const shown = useRef(false);
   useLayoutEffect(() => {
     const el = ref.current;
-    const hidden = el?.style.display === 'none';
-    if (el && visible && hidden) {
-      el.style.display = '';
-      el.scrollTop = scrolled.current;
-    } else if (el && !visible && !hidden) {
+    if (!el) return;
+    const hidden = el.style.display === 'none';
+    // Said before the change starts, which ends the one before: a page shown again while it was still leaving stays.
+    const was = shown.current;
+    shown.current = visible;
+    const hide = () => {
+      if (shown.current) return;
       scrolled.current = el.scrollTop;
       el.style.display = 'none';
+    };
+    if (visible && hidden) {
+      el.style.display = '';
+      el.scrollTop = scrolled.current;
+    } else if (!visible && !hidden) {
+      if (was) leaveScreen(el, hide);
+      else hide();
     }
+    if (visible && !was) showScreen(el);
   }, [visible]);
+  // Taken away while shown, as back takes its page away, a still copy of it stays under the page coming in until that
+  // has.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    return () => {
+      if (el && shown.current) leaveCopy(el);
+    };
+  }, []);
 
   return (
     <div
@@ -109,6 +132,7 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
       tabIndex={-1}
       aria-label={label}
       aria-hidden={!visible}
+      inert={!visible}
     >
       {nav.backLabel && visible && isTop && (
         <button className="backbtn" type="button" aria-label={`Back to ${nav.backLabel}`} onClick={nav.back}>

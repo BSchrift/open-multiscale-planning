@@ -327,17 +327,28 @@ func drawn(_ tab: String, file: StaticString = #filePath, line: UInt = #line, by
     XCTAssertEqual(XCTWaiter.wait(for: [mark], timeout: patience), .completed, "\(tab) never drew with its data", file: file, line: line)
 }
 
-/// Opens a tab by show(tab:), waits for it to draw, then waits for something on it. A tab whose name goes on with a count,
-/// such as "Inbox, 1 to sort", passes it as its label.
+/// Waits until a tab's page has slid all the way in (src/ui/app/motion.ts), its left edge at the screen's, so what a test
+/// measures or taps on it next is where it stays. Under a sheet the page is out of the tree, with nothing on it to measure.
+func atRest(_ tab: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    let page = app.labeled("\(tab), region")
+    let rests = NSPredicate { _, _ in !page.exists || abs(page.frame.minX - app.frame.minX) < 1 }
+    let waited = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: rests, object: nil)], timeout: patience)
+    XCTAssertEqual(waited, .completed, "\(tab) never came to rest. On screen:\n\(app.debugDescription)", file: file, line: line)
+}
+
+/// Opens a tab by show(tab:), waits for it to draw and slide in, then waits for something on it. A tab whose name goes on
+/// with a count, such as "Inbox, 1 to sort", passes it as its label.
 func onTab(_ tab: String, label: String? = nil, _ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
     drawn(tab, file: file, line: line) { app.show(tab: tab, label: label, file: file, line: line) }
+    atRest(tab, in: app, file: file, line: line)
     exists(element, file: file, line: line)
 }
 
 /// Does `change`, which brings Today back or changes what it shows, such as Back from Done or an answer to a
-/// notification, then waits for something on Today once it has drawn.
+/// notification, then waits for something on Today once it has drawn and is at rest.
 func onToday(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line, after change: () -> Void) {
     drawn("Today", file: file, line: line, by: change)
+    atRest("Today", in: app, file: file, line: line)
     exists(element, file: file, line: line)
 }
 

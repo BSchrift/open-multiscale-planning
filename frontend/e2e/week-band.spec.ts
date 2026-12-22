@@ -3,7 +3,7 @@
 
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { grabMouse, openSeeded, readRecord } from './seed';
+import { grabMouse, openSeeded, readRecord, screenStill } from './seed';
 import type { Seed } from './seed';
 import { openStrip } from './today';
 
@@ -39,6 +39,7 @@ async function openWeek(page: Page) {
   await openSeeded(page, SEEDS);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();
   await expect(page.getByRole('group', { name: 'Week calendar' })).toBeVisible();
+  await screenStill(page);
 }
 
 test.describe('desktop', () => {

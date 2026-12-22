@@ -18,6 +18,7 @@ import { WeekGrid } from '../../../components/weekgrid';
 import type { GridBlock } from '../../../components/weekgrid';
 import { Button } from '../../../components/ds/Button';
 import { Chip } from '../../../components/ds/Controls';
+import { Fold } from '../../../components/ds/Fold';
 import { Icon } from '../../../components/ds/Icon';
 import { goToNeed, needOf, NeedDialog } from './NeedYou';
 import type { PickProps } from './PickStep';
@@ -94,27 +95,29 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
                   ) : (
                     <span className="tq">No open time</span>
                   )}
-                  {others.length > 0 && (
-                    <div className="row sgalts" role="group" aria-label={`Other times for ${r.title}`}>
-                      {others.map((o) => (
-                        <Chip
-                          key={`${o.date}${o.start}`}
-                          pressed={false}
-                          onClick={() => {
-                            setSlots((now) => ({ ...now, [id]: [{ date: o.date, start: o.start, end: o.end }, ...at.slice(1)] }));
-                            setTimes(null);
-                          }}
-                        >
-                          {timeWords(o)}
-                        </Chip>
-                      ))}
-                    </div>
-                  )}
-                  {props.phone && first && times === id && props.onOpenDay && (
-                    <Button className="sgday" type="button" aria-label={`Open the day: ${dayName(first.date)}`} onClick={() => props.onOpenDay!({ title: r.title, kind: r.oneOff ? 'one_off' : 'project', slot: first }, off)}>
-                      Open the day
-                    </Button>
-                  )}
+                  <Fold open={others.length > 0 || (!!props.phone && !!first && times === id && !!props.onOpenDay)}>
+                    {others.length > 0 && (
+                      <div className="row sgalts" role="group" aria-label={`Other times for ${r.title}`}>
+                        {others.map((o) => (
+                          <Chip
+                            key={`${o.date}${o.start}`}
+                            pressed={false}
+                            onClick={() => {
+                              setSlots((now) => ({ ...now, [id]: [{ date: o.date, start: o.start, end: o.end }, ...at.slice(1)] }));
+                              setTimes(null);
+                            }}
+                          >
+                            {timeWords(o)}
+                          </Chip>
+                        ))}
+                      </div>
+                    )}
+                    {props.phone && first && times === id && props.onOpenDay && (
+                      <Button className="sgday" type="button" aria-label={`Open the day: ${dayName(first.date)}`} onClick={() => props.onOpenDay!({ title: r.title, kind: r.oneOff ? 'one_off' : 'project', slot: first }, off)}>
+                        Open the day
+                      </Button>
+                    )}
+                  </Fold>
                 </li>
               );
             })}

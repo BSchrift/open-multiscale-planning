@@ -1,7 +1,7 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { goals, openProject } from './journeys/journey';
-import { openSeeded, pane, startPlanningOnToday, textSize } from './seed';
+import { openSeeded, pane, screenStill, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 
 // The owner's report on a milestone's tasks: "These occasional line wraps are ugly". A long name, or a pasted link with
@@ -55,6 +55,7 @@ async function lines(name: Locator) {
  * last part at the same right edge as a short row's.
  */
 async function expectFirstLine(row: Locator, short: Locator, parts: (row: Locator) => Locator[], name: (row: Locator) => Locator) {
+  await screenStill(row.page());
   const line = await lines(name(row));
   expect(line.count, 'the long name wraps').toBeGreaterThan(1);
   for (const part of parts(row)) {
@@ -151,6 +152,8 @@ test('Done and One offs: a long name and a long link wrap inside the name, the t
   const open = async (name: string) => {
     if (phone) await nav.getByRole('button', { name: 'More' }).click();
     await (phone ? page.getByRole('button', { name: new RegExp(`^${name}`) }) : nav.getByRole('button', { name })).click();
+    await expect(pane(page, name)).toBeVisible();
+    await screenStill(page);
   };
 
   await open('Done');

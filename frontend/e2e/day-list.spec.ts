@@ -4,7 +4,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectOnTop, expectTapTarget, openSeeded, readRecord } from './seed';
+import { expectOnTop, expectTapTarget, openSeeded, pane, readRecord, screenStill } from './seed';
 import type { Seed } from './seed';
 import { openStrip } from './today';
 
@@ -129,15 +129,21 @@ test.describe('phone', () => {
     // The page stays where it is as the list folds, and focus on the list's own controls moves nothing.
     const pane = page.locator('.pane[aria-label="Today"]');
     const top = await pane.evaluate((p) => p.scrollTop);
+    const tall = (await list(page).boundingBox())!.height;
     await list(page).getByRole('button', { name: /^For today/ }).focus();
     expect(await pane.evaluate((p) => p.scrollTop)).toBe(top);
     await list(page).getByRole('button', { name: /^For today/ }).click();
     await expect(list(page).getByRole('button', { name: /^For today/ })).toHaveAttribute('aria-expanded', 'false');
     await expect(circles(list(page))).toHaveCount(0);
+    await expect(list(page).getByRole('button', { name: 'Add task for today' })).toHaveCount(0);
     await page.screenshot({ path: shots('phone-folded-light') });
     await page.reload();
     await expect(list(page).getByRole('button', { name: /^For today/ })).toHaveAttribute('aria-expanded', 'false');
     await list(page).getByRole('button', { name: /^For today/ }).click();
+    // Open again it's as tall as it was, still pinned, with Add task in it.
+    await expectTapTarget(list(page).getByRole('button', { name: 'Add task for today' }));
+    await expect.poll(async () => (await list(page).boundingBox())!.height).toBe(tall);
+    await expect(list(page)).toHaveClass(/\bpinned\b/);
 
     const days = await openStrip(page);
     await days.getByRole('button', { name: /^Thu/ }).click();
@@ -181,6 +187,65 @@ test.describe('phone', () => {
     await expect(add).toBeFocused();
     await expectOnTop(add);
     await expectOnTop(band.getByRole('button', { name: /^For today/ }));
+  });
+
+  test('opened past a third of the screen and scrolled away, it leaves the page where it was after a look at another tab', async ({ page }) => {
+    await open(page);
+    const band = list(page);
+    await band.getByRole('button', { name: '4 more' }).tap();
+    await expect(band).not.toHaveClass(/\bpinned\b/);
+    const today = page.locator('.pane[aria-label="Today"]');
+    const top = await today.evaluate((p) => {
+      p.scrollTo(0, p.scrollHeight);
+      return p.scrollTop;
+    });
+    await expect(band.getByRole('button', { name: /^For today/ })).not.toBeInViewport();
+    const nav = page.getByRole('navigation', { name: 'Main' });
+    await nav.getByRole('button', { name: 'Plan' }).tap();
+    await expect(pane(page, 'Plan')).toBeVisible();
+    await screenStill(page);
+    await nav.getByRole('button', { name: 'Today' }).tap();
+    await expect(pane(page, 'Today')).toBeVisible();
+    await screenStill(page);
+    await expect(band).not.toHaveClass(/\bpinned\b/);
+    expect(await today.evaluate((p) => p.scrollTop)).toBeCloseTo(top, 0);
+  });
+
+  test('as Today slides back in, the list is where it rests, pinned under the day row, and its Add task takes a tap', async ({ page }) => {
+    await open(page);
+    const band = list(page);
+    await expect(band).toHaveClass(/\bpinned\b/);
+    const rest = (await band.boundingBox())!;
+    const today = page.locator('.pane[aria-label="Today"]');
+    const top = await today.evaluate((p) => p.scrollTop);
+    const nav = page.getByRole('navigation', { name: 'Main' });
+    await nav.getByRole('button', { name: 'Plan' }).tap();
+    await expect(pane(page, 'Plan')).toBeVisible();
+    await screenStill(page);
+    // Stopped half way through its slide, then let on.
+    await nav.getByRole('button', { name: 'Today' }).tap();
+    await page.waitForFunction(() => document.querySelector('.pane[aria-label="Today"][data-enter]')?.getAnimations().some((a) => a.playState === 'running'));
+    const slides = (to: 'pause' | 'play') =>
+      page.evaluate((to) => {
+        for (const a of [...document.querySelectorAll('.pane')].flatMap((p) => p.getAnimations())) {
+          a[to]();
+          if (to === 'pause') a.currentTime = 200;
+        }
+      }, to);
+    await slides('pause');
+    const part = (await band.boundingBox())!;
+    expect(part.x).toBeLessThan(rest.x);
+    expect([part.y, part.height]).toEqual([rest.y, rest.height]);
+    await page.screenshot({ path: shots('phone-sliding-in-light') });
+    const add = (await band.getByRole('button', { name: 'Add task for today' }).boundingBox())!;
+    await page.touchscreen.tap(add.x + add.width - 20, add.y + add.height / 2);
+    await slides('play');
+    await expect(page.getByRole('dialog', { name: 'Capture' }).getByLabel('Day', { exact: true })).toHaveValue('2026-12-09');
+    await screenStill(page);
+    await page.getByRole('dialog', { name: 'Capture' }).getByRole('button', { name: 'Cancel' }).tap();
+    await expect(band.getByRole('button', { name: 'Add task for today' })).toBeFocused();
+    expect(await band.boundingBox()).toEqual(rest);
+    expect(await today.evaluate((p) => p.scrollTop)).toBeCloseTo(top, 0);
   });
 
   test('dark', async ({ page }) => {

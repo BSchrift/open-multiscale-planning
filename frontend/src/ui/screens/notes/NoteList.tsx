@@ -14,6 +14,7 @@ import type { TagColour, TagFilter } from '../../../core/tags';
 import type { LocalDate, MemoHome, Objective } from '../../../core/types';
 import { useApp, useQuery, useToday } from '../../app/store';
 import { Icon } from '../../components/ds/Icon';
+import { Fold } from '../../components/ds/Fold';
 import { TagPills } from '../../components/ds/TagPill';
 import { homeKey, useHomeNames } from './HomePicker';
 import { NotePopup } from './NotePopup';
@@ -203,16 +204,14 @@ export function GoalNotes(props: { goal: Objective; homes: readonly { home: Memo
           </span>
         </button>
       </div>
-      {open && (
-        <div id={listId} className="detail stack8">
-          {groups.map((g) => (
-            <div key={homeKey(g.home)} className="stack8">
-              <h4 className="small quiet">{g.title}</h4>
-              <NoteList notes={g.notes} colourOf={tagColour} />
-            </div>
-          ))}
-        </div>
-      )}
+      <Fold open={open} id={listId} className="detail stack8">
+        {groups.map((g) => (
+          <div key={homeKey(g.home)} className="stack8">
+            <h4 className="small quiet">{g.title}</h4>
+            <NoteList notes={g.notes} colourOf={tagColour} />
+          </div>
+        ))}
+      </Fold>
     </div>
   );
 }

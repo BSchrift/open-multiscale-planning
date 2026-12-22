@@ -215,6 +215,13 @@
   line-height: var(--lh-caption);
 }
 
+/* Today's disc is no wider than fits beside the day's letter on a 375pt phone, where a wider one wrapped under it. */
+[data-layout='phone'] .sfdays .todayfig {
+  min-width: 1.5em;
+  height: 1.5em;
+  margin-block: -0.08em;
+}
+
 /* At the larger text sizes a day's hours and its minutes take a line each, rather than run into the next day's. */
 [data-layout='phone'] .sfdays .wfree {
   white-space: normal;

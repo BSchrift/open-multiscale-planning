@@ -180,12 +180,17 @@ describe('Pick tasks: one list', () => {
     const u = await openPlanning({ step: 1, seed: seedPastEnd });
     expect(await screen.findByRole('button', { name: 'Mark project done' })).not.toHaveClass('danger');
     expect(screen.getByRole('button', { name: 'Drop project' })).toHaveClass('danger');
+    // Its open task needs a place first, in the close dialog that every place closing a project opens.
     await userEvent.click(screen.getByRole('button', { name: 'Mark project done' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Mark Sort the photos done and drop its 3h left?');
-    expect(screen.getByRole('button', { name: 'Yes, mark done' })).toHaveClass('pri');
-    await userEvent.click(screen.getByRole('button', { name: 'Yes, mark done' }));
+    const dialog = screen.getByRole('dialog', { name: 'Mark Sort the photos done?' });
+    expect(dialog).toHaveTextContent('1 open task, 3h');
+    expect(within(dialog).getByRole('button', { name: 'Yes, mark done' })).toHaveClass('pri');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Pick the best ones, 3 hours, Choose' }));
+    await userEvent.click(screen.getByRole('option', { name: 'One offs' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
+    expect(await screen.findByText('Marked Sort the photos done. Moved 1 task to One offs.')).toBeInTheDocument();
     await waitFor(async () => expect((await getRecord(u.db, 'project', 'photos'))?.state).toBe('finished'));
-    expect((await getRecord(u.db, 'task', 'p1'))?.cancelled_at).toBe('2026-11-02T20:00:00Z');
+    expect(await getRecord(u.db, 'task', 'p1')).toMatchObject({ kind: 'one_off', project_id: null });
     cleanup();
 
     const v = await openPlanning({ step: 1, seed: seedPastEnd });

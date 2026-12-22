@@ -285,7 +285,9 @@ describe('Week on desktop', () => {
       // The block keeps its time: 6pm is 12 hours below 6am.
       expect(report()).toHaveStyle({ top: `${12 * hr}px`, height: `${hr}px` });
     }
+    // At its end it's off and keeps focus.
     expect(zoomIn).toBeDisabled();
+    expect(zoomIn).toHaveFocus();
     await userEvent.click(zoomOut);
     expect(day()).toBe(`${17 * 62}px`);
 

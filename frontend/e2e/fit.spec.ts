@@ -208,3 +208,28 @@ test('a changed popup stays open on Esc and a press outside, says so, and Enter 
   await expect(page.locator('.toast')).toContainText('Changed Book the van service.');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test("the now line meets no words in Today's list, and only its dot shows on a block's own row", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await start(page, phone);
+  if (phone) await textSize(page, 53);
+  else await page.getByRole('radio', { name: 'List' }).click();
+  const lines = page.locator('.tlrow .nowline:visible');
+  await expect(lines.first()).toBeAttached();
+  const met = await lines.evaluateAll((els) =>
+    els.flatMap((line) => {
+      const drawn = getComputedStyle(line).backgroundColor;
+      const box = (/, 0\)$|transparent/.test(drawn) ? line.querySelector('i')! : line).getBoundingClientRect();
+      const out: string[] = [];
+      const texts = document.createTreeWalker(line.closest('.tlrow')!, NodeFilter.SHOW_TEXT);
+      for (let n = texts.nextNode(); n; n = texts.nextNode()) {
+        if (n.parentElement!.closest('.sr')) continue;
+        const words = document.createRange();
+        words.selectNodeContents(n);
+        if ([...words.getClientRects()].some((r) => r.width > 0 && r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top)) out.push(n.textContent!);
+      }
+      return out;
+    }),
+  );
+  expect(met).toEqual([]);
+});

@@ -27,6 +27,8 @@ export interface ChoiceGroup {
   key: string;
   /** Its heading, and the group's name for a screen reader. None for rows that head the list. */
   label?: string;
+  /** Mock (kind marks): what leads its heading, such as its kind's mark. */
+  lead?: ReactNode;
   choices: readonly Choice[];
 }
 
@@ -124,8 +126,9 @@ export function SearchList(props: {
       {props.groups.map((g) =>
         g.label ? (
           <div key={g.key} role={grid ? 'rowgroup' : 'group'} aria-label={g.label}>
-            <div className="pkhead" aria-hidden="true">
-              {g.label}
+            <div className={g.lead ? 'pkhead kindhead' : 'pkhead'} aria-hidden="true">
+              {g.lead}
+              {g.lead ? <span>{g.label}</span> : g.label}
             </div>
             {g.choices.map(row)}
           </div>

@@ -5,7 +5,7 @@
 // the same row lit when they close; a goal, project or practice on its page. On desktop it's a dialog near the top,
 // built like Capture's.
 
-import { KindIcon, KindMark, kindOption } from '../../components/ds/KindMock';
+import { grouped, KindIcon, KindMark, kindOption, rowMarks } from '../../components/ds/KindMock';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { backlogGoal, isBacklog } from '../../../core/backlog';
@@ -43,13 +43,14 @@ const CHIPS: readonly (readonly [SearchKind, string])[] = [
   ['note', 'Notes'],
   ['done', 'Done'],
 ];
-const HEADINGS: Record<Group['kind'], string> = { task: 'Tasks', note: 'Notes', done: 'Done', place: 'Goals and projects' };
+// Mock (kind marks, c): the places group holds practices too, and says so.
+const HEADINGS: Record<Group['kind'], string> = { task: 'Tasks', note: 'Notes', done: 'Done', place: grouped ? 'Goals, projects and practices' : 'Goals and projects' };
 /** A group's Show all, as "Show all 6 done". */
 const ALL_WORDS: Record<Group['kind'], (n: number) => string> = {
   task: (n) => `Show all ${n} tasks`,
   note: (n) => `Show all ${n} notes`,
   done: (n) => `Show all ${n} done`,
-  place: (n) => `Show all ${n} goals and projects`,
+  place: (n) => `Show all ${n} ${grouped ? 'goals, projects and practices' : 'goals and projects'}`,
 };
 const NONE: readonly string[] = [];
 
@@ -333,12 +334,17 @@ function Chips(props: { kind: SearchKind | null; onKind(kind: SearchKind | null)
 
 const DOTS = { project: LOOK.project, oneoff: LOOK.one_off } as const;
 
-/** Mock (kind marks): a place row's mark by option, or null for main's. */
+/** Mock (kind marks): a row's mark by option, or null for main's. a and c lead every project's, practice's, one off's and
+    Inbox item's row with its KindMark, task or place, in place of main's dot and the goal's icon; b marks places. */
 function placeMark(row: ResultRow) {
-  const kind = row.hit.kind === 'place' && (row.mark === 'project' || row.mark === 'practice') ? row.mark : null;
-  if (!kind) return null;
-  if (kindOption === 'a' || kindOption === 'c') return <KindMark kind={kind} />;
-  if (kindOption === 'b') return <KindIcon kind={kind} />;
+  const place = row.hit.kind === 'place' && (row.mark === 'project' || row.mark === 'practice') ? row.mark : null;
+  if (rowMarks || grouped) {
+    if (place) return <KindMark kind={place} />;
+    if (row.hit.kind === 'place') return null;
+    if (row.mark === 'project' || row.mark === 'oneoff' || row.mark === 'inbox') return <KindMark kind={row.mark} />;
+    return null;
+  }
+  if (place && kindOption === 'b') return <KindIcon kind={place} />;
   return null;
 }
 

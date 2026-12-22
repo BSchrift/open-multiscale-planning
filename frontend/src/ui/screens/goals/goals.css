@@ -497,55 +497,118 @@
   color: inherit;
 }
 
-/* Mock only (kind marks, round 1, ds/KindMock.tsx). Options a and b put their lead in the rows' indent, so titles stay
-   where they are; c's headings sit where the rows' titles start; d's meters take a column at each row's end. */
-[data-layout='phone'] .goalspage.kopt-a .projbtn:not(.backlogbtn),
-[data-layout='phone'] .goalspage.kopt-b .projbtn:not(.backlogbtn) {
+/* Mock only (kind marks, round 2, ds/KindMock.tsx). A row's lead (a's and c's mark, b's icon) sits in the rows' indent,
+   so titles stay where they are; c's group headings hang their mark in the same column, so the heading's word lines up
+   with the rows' titles; d's meters take a column at each row's end. */
+[data-layout='phone'] .goalspage:is(.kopt-a, .kopt-b, .kopt-c) .projbtn:not(.backlogbtn) {
   padding-left: calc(var(--space-8) + var(--space-1) - var(--kindslot) - var(--space-2));
 }
 
-[data-layout='desktop'] .goalspage.kopt-a .prow:not(.backlogrow) .prowhead,
-[data-layout='desktop'] .goalspage.kopt-b .prow:not(.backlogrow) .prowhead {
+[data-layout='desktop'] .goalspage:is(.kopt-a, .kopt-b, .kopt-c) .prow:not(.backlogrow) .prowhead {
   padding-left: calc(var(--space-8) + var(--space-3) - var(--kindslot) - var(--space-3));
 }
 
-[data-layout] .goalspage.kopt-c {
-  --kindslot: var(--space-3);
+/* The goal's name is its section's heading, around its toggle. */
+[data-layout] .goalspage .goalh2 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
 }
 
-[data-layout='phone'] .goalspage .kindgroup > .kindhead {
-  padding: var(--space-4) var(--space-4) var(--space-1);
+[data-layout] .goalspage .goalh2 > button {
+  width: 100%;
+}
+
+/* c: each group starts on a hairline with its heading, the Add at the heading's end. */
+[data-layout='phone'] .goalspage .kindheadrow {
+  padding: var(--space-2) var(--space-4) 0 calc(var(--space-8) + var(--space-1) - var(--kindslot) - var(--space-2));
   border-top: 1px solid var(--hairline);
 }
 
-[data-layout='phone'] .goalspage .kindgroup > .kindhead + .projbtn,
-[data-layout='phone'] .goalspage .kindgroup > .kindhead + div > .projbtn {
+[data-layout='phone'] .goalspage .kindheadrow > .kindhead {
+  padding: var(--space-3) 0;
+}
+
+[data-layout='phone'] .goalspage .kindheadrow + .projbtn,
+[data-layout='phone'] .goalspage .kindheadrow + div > .projbtn {
   border-top: 0;
 }
 
-[data-layout='phone'] .goalspage .kindgroup > .row {
-  padding: 0 var(--space-4) var(--space-1) calc(var(--space-8) + var(--space-1));
+[data-layout='phone'] .goalspage .kindgroup > .inlineform,
+[data-layout='phone'] .goalspage .kindgroup > form {
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+[data-layout='desktop'] .goalspage .kindheadrow {
+  padding: var(--space-3) 0 0 calc(var(--space-8) + var(--space-3) - var(--kindslot) - var(--space-3));
+}
+
+[data-layout='desktop'] .goalspage .kindhead {
+  gap: var(--space-3);
+}
+
+[data-layout='desktop'] .goalspage .nested > .kindgroup + *,
+[data-layout='desktop'] .goalspage .nested > * + .kindgroup {
   border-top: 1px solid var(--hairline);
 }
 
-[data-layout='desktop'] .goalspage .kindgroup > .kindhead {
-  padding: var(--space-4) 0 var(--space-1) calc(var(--space-8) + var(--space-3) - var(--kindslot) - var(--space-2));
+[data-layout='desktop'] .goalspage .goal .nested > .kindgroup:first-child {
+  margin-top: calc(-1 * var(--space-2));
 }
 
-[data-layout='desktop'] .goalspage .nested > .kindgroup + .kindgroup {
-  border-top: 1px solid var(--hairline);
-}
-
-[data-layout='desktop'] .goalspage .kindgroup > .kindhead + .prow {
+[data-layout='desktop'] .goalspage .kindheadrow + .prow,
+[data-layout='desktop'] .goalspage .kindheadrow + div > .prow {
   border-top: 0;
 }
 
-[data-layout='desktop'] .goalspage .kindgroup > .row {
-  padding: var(--space-1) 0 var(--space-4) calc(var(--space-8) + var(--space-3));
+[data-layout='desktop'] .goalspage .kindgroup > .inlineform,
+[data-layout='desktop'] .goalspage .kindgroup > form {
+  padding: 0 0 var(--space-3) calc(var(--space-8) + var(--space-3));
 }
 
-[data-layout='desktop'] .goalspage .kindgroup + .prow {
+/* c: the goal's own task list, No project, has no ring: it lines up with the rows' titles. */
+[data-layout='phone'] .goalspage.kopt-grouped .backlogbtn {
+  padding-left: calc(var(--space-8) + var(--space-1));
+}
+
+[data-layout='desktop'] .goalspage .nested > .kindloose {
+  padding: var(--space-3) 0 var(--space-3) calc(var(--space-8) + var(--space-3));
+}
+
+/* The No goal card's rows sit at its edge, so there the lead takes the card's padding and the title moves over. */
+[data-layout='phone'] .goalspage:is(.kopt-a, .kopt-b, .kopt-c) .nogoal .projbtn:not(.backlogbtn),
+[data-layout='phone'] .goalspage .nogoal .kindheadrow {
+  padding-left: var(--space-4);
+}
+
+[data-layout='phone'] .goalspage.kopt-cs .nogoal .projbtn {
+  padding-left: calc(var(--space-8) + var(--space-1));
+}
+
+[data-layout='phone'] .goalspage .nogoal .nested > .kindgroup:first-child > .kindheadrow {
+  border-top: 0;
+}
+
+[data-layout='desktop'] .goalspage:is(.kopt-a, .kopt-b, .kopt-c) .nogoal .prow:not(.backlogrow) .prowhead,
+[data-layout='desktop'] .goalspage .nogoal .kindheadrow {
+  padding-left: 0;
+}
+
+/* On desktop a project's row is one line beside its 44px caret: its mark centres on that line. */
+[data-layout='desktop'] .goalspage .pmain > .kindslot:has(+ .qcaret) {
+  align-self: center;
+}
+
+/* main hides the first row's hairline in the No goal card; c's first child there is a group, whose rows keep theirs. */
+[data-layout] .goalspage .nogoal .nested > .kindgroup > .projbtn:not(.kindheadrow + .projbtn) {
   border-top: 1px solid var(--hairline);
+}
+
+/* At large text the Add wraps under its heading: its words read from the left. */
+[data-layout] .goalspage .kindheadrow > button {
+  justify-content: flex-start;
+  text-align: left;
 }
 
 [data-layout='desktop'] .goalspage .pmain > .kindmeter {

@@ -321,8 +321,8 @@
   stroke: var(--ink-3);
 }
 
-/* Mock only (kind marks, round 1, KindMock.tsx). KindMark is PR #765's rule without its margin: here a slot or its line's
-   gap spaces it, and a heading that holds it inline gives it the margin. */
+/* Mock only (kind marks, round 2, KindMock.tsx). KindMark is PR #765's rule without its margin: a slot or its line's gap
+   spaces it. */
 .kindmark {
   display: inline-block;
   flex: none;
@@ -334,6 +334,14 @@
 
 .kindmark.k-practice {
   border-left: calc(var(--edge) + var(--border-emphasis)) double var(--practice);
+}
+
+.kindmark.k-oneoff {
+  border-left: var(--edge) dotted var(--oneoff);
+}
+
+.kindmark.k-inbox {
+  border-left: var(--edge) dashed var(--ink-2);
 }
 
 .kindicon {
@@ -351,7 +359,11 @@
   color: var(--practice);
 }
 
-/* The lead's slot: a fixed column, so titles line up whichever kind leads them, beside the title's first line. */
+/* The lead's slot: a fixed column, so titles line up whichever kind leads them, beside the first line of what follows. */
+:root {
+  --kindslot: var(--space-3);
+}
+
 .kindslot {
   display: inline-flex;
   flex: none;
@@ -362,17 +374,13 @@
   align-self: flex-start;
 }
 
-.kopt-a {
-  --kindslot: var(--space-3);
-}
-
 .kopt-b {
   --kindslot: var(--icon-md);
 }
 
 .kindline {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
 }
 
@@ -381,25 +389,49 @@
   height: var(--icon-sm);
 }
 
-.sttitle > .kindmark {
-  margin-right: var(--space-2);
-}
-
-/* Option c: a goal's group heading, the kind's mark and word in the eyebrow style, and how many. */
+/* A kind's group heading: a list's group label (as Search's and Plan's), the mark hung in the rows' mark column. */
 .kindhead {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   margin: 0;
   font-size: var(--fs-meta);
   line-height: var(--lh-meta);
   font-weight: var(--fw-strong);
-  color: var(--ink-2);
+  color: var(--ink-3);
 }
 
 .kindcount {
   font-weight: var(--fw-regular);
-  color: var(--ink-3);
+}
+
+.kindheadrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+}
+
+/* In a picker, the heading's word lines up with its rows' titles, which sit a --space-3 gap after the mark. */
+[data-layout] .pkhead.kindhead {
+  gap: var(--space-3);
+}
+
+/* cs: the heading stays in view while its own group's rows scroll under it. */
+.kindgroup.sticks > .kindheadrow {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  background: var(--card);
+  box-shadow: 0 1px 0 var(--hairline);
+}
+
+/* A list's selected row: its tint and a ring round the whole row, so a bar at a row's leading edge only ever says kind. */
+:root[data-kinds] [data-layout] .pkopt[aria-selected='true'],
+:root[data-kinds] [data-layout] .pxbacklogpick .pickrow[aria-pressed='true'] {
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 var(--border-emphasis) var(--focus);
 }
 
 /* Option d: the meter column at a row's end, a ring for a practice's week and a bar for a project's way to its end. */
@@ -461,4 +493,9 @@
   height: calc(var(--space-2) + var(--space-2));
   background: var(--ink);
   box-shadow: 0 0 0 1px var(--card);
+}
+
+/* Mock (kind marks): a closed place field is one line, so its mark centres on it. */
+[data-layout] .pkfield > .kindslot {
+  align-self: center;
 }

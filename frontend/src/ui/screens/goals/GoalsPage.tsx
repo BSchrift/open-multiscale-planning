@@ -4,7 +4,7 @@
 // A practice's row opens the practice's popup, the one its sessions open everywhere, with no block.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { formatDate, formatMinutes, localDate, nowInstant, today } from '../../../core/dates';
 import { backlogId } from '../../../core/backlog';
 import { cadenceBefore, nextStretch, restoreProject } from '../../../core/plan';
@@ -32,7 +32,7 @@ import { GoalNotes } from '../notes/NoteList';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
 import { useLargeText } from '../../app/largeText';
-import { EndBar, KindGroup, KindLead, kindOption, kindSaid, WeekRing } from '../../components/ds/KindMock';
+import { EndBar, grouped, KindGroup, KindLead, kindOption, kindSaid, WeekRing } from '../../components/ds/KindMock';
 
 const NO_GOAL = 'nogoal';
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -145,6 +145,11 @@ function DeleteGoal(props: { goal: Objective; onClose(): void; onDeleted(): void
   );
 }
 
+/** Mock (kind marks, c): a goal's name is its section's heading, around its toggle, so headings run Goals, the goal, its groups. */
+function GoalName(props: { children: ReactNode }) {
+  return grouped ? <h2 className="goalh2">{props.children}</h2> : <>{props.children}</>;
+}
+
 export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: string }) {
   const { data, ctx } = props;
   const { layout, clock } = useApp();
@@ -237,11 +242,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     const time = week ? `${formatMinutes(week.spent_min)} of ${formatMinutes(week.target_min)} this week` : '';
     const paused = p.state === 'paused' && <Pill tone="grey">Paused</Pill>;
     // Mock (kind marks): each option's lead, meter, meta words and the kind said where no word shows it.
-    const lead = (kindOption === 'a' || kindOption === 'b') && (
-      <span className="kindslot">
-        <KindLead kind="practice" />
-      </span>
-    );
+    const lead = <KindLead kind="practice" />;
     const meter = kindOption === 'd' && week && (
       <span className="kindmeter">
         <WeekRing spent={week.spent_min} target={week.target_min} />
@@ -287,11 +288,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
   const projectRow = (plan: ProjectPlan) => {
     const st = status(plan, ctx);
     const { project } = plan;
-    const lead = (kindOption === 'a' || kindOption === 'b') && (
-      <span className="kindslot">
-        <KindLead kind="project" />
-      </span>
-    );
+    const lead = <KindLead kind="project" />;
     const meter = kindOption === 'd' && st.pill !== 'Not started' && (
       <span className="kindmeter">
         <EndBar pct={st.pct} {...(project.state === 'paused' ? {} : { expected: st.expected })} />
@@ -355,16 +352,18 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     );
   };
 
-  // Mock (kind marks, option c): each group's own Add at its end.
-  const addOne = (kind: 'project' | 'practice', goal: string) => (
-    <div className="row">
-      <Button variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" onClick={() => setAdding({ kind, goal })}>
-        {kind === 'project' ? 'Add project' : 'Add practice'}
-      </Button>
-    </div>
+  // Mock (kind marks, option c): each group's own Add, beside its heading; its name says where it adds.
+  const where = (title?: string) => <span className="sr">{title ? ` to ${title}` : ' with no goal'}</span>;
+  const addOne = (kind: 'project' | 'practice', goal: string | null, title?: string) => (
+    <Button variant="quiet" size="compact" icon="plus" type="button" onClick={() => setAdding({ kind, goal })}>
+      {kind === 'project' ? 'Add project' : 'Add practice'}
+      {where(title)}
+    </Button>
   );
+  // c: a group's form opens inside its group, under its Add.
+  const formFor = (kind: 'project' | 'practice', goal: string | null, title?: string) => adding?.goal === goal && adding.kind === kind && addForms(goal, title);
 
-  const addButtons = (goal: string | null, withProject: boolean, backlogGoal?: Objective, withPractice = true) => (
+  const addButtons = (goal: string | null, withProject: boolean, backlogGoal?: Objective, withPractice = true, title?: string) => (
     <div className="row">
       {/* On desktop Add task lives inside the backlog; on phone the backlog is a page away, so the card keeps Add task. */}
       {phone && backlogGoal && (
@@ -375,11 +374,13 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
       {withProject && (
         <Button variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" onClick={() => setAdding({ kind: 'project', goal })}>
           Add project
+          {grouped && where(title)}
         </Button>
       )}
       {withPractice && (
         <Button variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" onClick={() => setAdding({ kind: 'practice', goal })}>
           Add practice
+          {grouped && where(title)}
         </Button>
       )}
     </div>
@@ -401,7 +402,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     if (phone) {
       return (
         <button ref={headRef(key)} className="projbtn backlogbtn" type="button" aria-label={`No project, ${summary}`} onClick={() => nav.go('goals', { backlog: goal.id })}>
-          <span className="kring" aria-hidden="true" />
+          {!grouped && <span className="kring" aria-hidden="true" />}
           <span className="grow">
             <span className="lineblock">No project</span>
             <span className="small quiet lineblock">{summary}</span>
@@ -417,7 +418,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
             <span className="qcaret" aria-hidden="true">
               <Icon name={open[key] ? 'chevron-down' : 'chevron-right'} size={16} />
             </span>
-            <span className="kring" aria-hidden="true" />
+            {!grouped && <span className="kring" aria-hidden="true" />}
             <span className="row grow">
               <span className="strong">No project</span>
               <span className="small quiet">{summary}</span>
@@ -452,7 +453,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     const isOpen = !!open[goal.id];
     const inBacklog = backlogTasks ? `${plural(backlogTasks, 'task')} with no project` : '';
     const counts = (
-      kindOption === 'c'
+      grouped
         ? [projects.length ? plural(projects.length, 'project') : '', own.length ? plural(own.length, 'practice') : '', inBacklog]
         : [own.length ? plural(own.length, 'practice') : '', projects.length ? plural(projects.length, 'project') : '', inBacklog]
     )
@@ -461,7 +462,8 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     const idle = inBacklog ? `Nothing active. ${inBacklog.charAt(0).toUpperCase()}${inBacklog.slice(1)}.` : 'Nothing active.';
     const line = notNow ? `Not now. Asking again ${formatDate(goal.not_now_until!)}.` : has ? counts : asks ? `${idle} Still a goal?` : idle;
     // Open, a goal with nothing active asks inside instead.
-    const showLine = isOpen ? notNow || (!phone && has) : !worst && (!phone || !has || notNow);
+    // c: open, the group headings carry the counts.
+    const showLine = isOpen ? notNow || (!phone && has && !grouped) : !worst && (!phone || !has || notNow);
     const pen = `rename:${goal.id}`;
     return (
       <div key={goal.id} className="card goal">
@@ -482,6 +484,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
             />
           ) : (
             <>
+              <GoalName>
               <button ref={headRef(goal.id)} className={phone ? 'goalbtn' : 'pmain'} type="button" aria-expanded={isOpen} onClick={() => toggle(goal.id)}>
                 <span className={phone ? 'quiet' : 'qcaret'} aria-hidden="true">
                   <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={16} />
@@ -500,6 +503,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                   {showLine && <span className="small quiet lineblock">{line}</span>}
                 </span>
               </button>
+              </GoalName>
               {isOpen && (
                 <button ref={headRef(pen)} className={phone ? 'icbtn penbtn' : 'icon penbtn'} type="button" aria-label={`Rename ${goal.title}`} onClick={() => setRenaming(goal.id)}>
                   <Icon name="pen" />
@@ -510,15 +514,19 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
         </div>
         {isOpen && (
           <div className="nested stack8">
-            {kindOption === 'c' ? (
+            {grouped ? (
               <>
                 {projects.length > 0 && (
-                  <KindGroup kind="project" count={projects.length} add={addOne('project', goal.id)}>
+                  <KindGroup kind="project" count={projects.length} add={addOne('project', goal.id, goal.title)} form={formFor('project', goal.id, goal.title)}>
                     {projects.map(projectRow)}
                   </KindGroup>
                 )}
+                {backlogRow(goal)}
+                {/* After the goal's own task list: Add task on phone, and the Add of a kind with no group yet. */}
+                {(phone || !projects.length || !own.length) && addButtons(goal.id, !projects.length, goal, !own.length, goal.title)}
+                {adding?.goal === goal.id && ((adding.kind === 'project' && !projects.length) || (adding.kind === 'practice' && !own.length)) && addForms(goal.id, goal.title)}
                 {own.length > 0 && (
-                  <KindGroup kind="practice" count={own.length} add={addOne('practice', goal.id)}>
+                  <KindGroup kind="practice" count={own.length} add={addOne('practice', goal.id, goal.title)} form={formFor('practice', goal.id)}>
                     {own.map(practiceRow)}
                   </KindGroup>
                 )}
@@ -527,9 +535,9 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
               <>
                 {own.map(practiceRow)}
                 {projects.map(projectRow)}
+                {backlogRow(goal)}
               </>
             )}
-            {backlogRow(goal)}
             <GoalNotes
               goal={goal}
               homes={[
@@ -552,8 +560,8 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                 </Button>
               </div>
             )}
-            {addForms(goal.id, goal.title)}
-            {kindOption === 'c' ? (phone || !projects.length || !own.length) && addButtons(goal.id, !projects.length, goal, !own.length) : addButtons(goal.id, true, goal)}
+            {!grouped && addForms(goal.id, goal.title)}
+            {!grouped && addButtons(goal.id, true, goal)}
           </div>
         )}
       </div>
@@ -566,7 +574,11 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     if (phone && empty) return null;
     const isOpen = !!open[NO_GOAL];
     const title = looseProjects.length ? 'No goal' : 'Practices with no goal';
-    const counts = [loosePractices.length ? plural(loosePractices.length, 'practice') : '', looseProjects.length ? plural(looseProjects.length, 'project') : '']
+    const counts = (
+      grouped
+        ? [looseProjects.length ? plural(looseProjects.length, 'project') : '', loosePractices.length ? plural(loosePractices.length, 'practice') : '']
+        : [loosePractices.length ? plural(loosePractices.length, 'practice') : '', looseProjects.length ? plural(looseProjects.length, 'project') : '']
+    )
       .filter(Boolean)
       .join(', ');
     return (
@@ -584,10 +596,33 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
         </div>
         {isOpen && (
           <div className="nested stack8 card">
-            {loosePractices.map(practiceRow)}
-            {looseProjects.map(projectRow)}
-            {addForms(null)}
-            {addButtons(null, false)}
+            {grouped ? (
+              <>
+                {/* As on main, projects with no goal have no Add here: a project is added under a goal. */}
+                {looseProjects.length > 0 && (
+                  <KindGroup kind="project" count={looseProjects.length}>
+                    {looseProjects.map(projectRow)}
+                  </KindGroup>
+                )}
+                {loosePractices.length > 0 ? (
+                  <KindGroup kind="practice" count={loosePractices.length} add={addOne('practice', null)} form={formFor('practice', null)}>
+                    {loosePractices.map(practiceRow)}
+                  </KindGroup>
+                ) : (
+                  <>
+                    {addForms(null)}
+                    {addButtons(null, false)}
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                {loosePractices.map(practiceRow)}
+                {looseProjects.map(projectRow)}
+                {addForms(null)}
+                {addButtons(null, false)}
+              </>
+            )}
           </div>
         )}
       </div>
@@ -600,7 +635,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
   const stretchPlanning = useStretchPlanning();
   const big = useLargeText();
   return (
-    <div className={`${phone ? 'stack goalspage' : 'wrap stack goalspage'}${kindOption ? ` kopt-${kindOption}` : ''}${kindOption && big ? ' kbig' : ''}`}>
+    <div className={`${phone ? 'stack goalspage' : 'wrap stack goalspage'}${kindOption ? ` kopt-${kindOption}` : ''}${grouped ? ' kopt-grouped' : ''}${kindOption && big ? ' kbig' : ''}`}>
       <h1>Goals</h1>
       {/* Today's row asks to plan the stretch; here, once its planning has a time, only when. */}
       {phone && stretchPlanning.at && (
@@ -633,6 +668,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
             {!loosePractices.length && !looseProjects.length && (
               <Button variant="quiet" icon="plus" type="button" onClick={() => setAdding({ kind: 'practice', goal: null })}>
                 Add practice
+                {grouped && where()}
               </Button>
             )}
           </div>

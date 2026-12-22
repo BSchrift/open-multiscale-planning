@@ -15,6 +15,8 @@ import { listRecords } from '../../../core/records';
 import { useNav, useOverlay } from '../../app/nav';
 import { useQuery } from '../../app/store';
 import { LOOK } from '../../components/ds/Block';
+import { grouped, KindSlot, rowMarks } from '../../components/ds/KindMock';
+import type { Kind } from '../../components/ds/KindMock';
 import { Icon } from '../../components/ds/Icon';
 import { cellId, count, isGrid, mark, optionId, SearchList, step } from '../../components/SearchList';
 import type { Choice, ChoiceGroup } from '../../components/SearchList';
@@ -116,7 +118,8 @@ export function useTaskSearch(o: {
       off: t.off,
       body: (
         <>
-          <span className={`pkkind k-${LOOK[t.kind]}`} aria-hidden="true" />
+          {/* Mock (kind marks): a and c lead each row with its kind's mark, in place of main's dot. */}
+          {rowMarks || grouped ? <KindSlot kind={KIND_OF[t.kind] ?? 'project'} /> : <span className={`pkkind k-${LOOK[t.kind]}`} aria-hidden="true" />}
           <span className="pkmain">
             <span className="pktitle">{mark(t.title, typed)}</span>
             <span className="pkmeta">{t.meta}</span>
@@ -142,7 +145,8 @@ export function useTaskSearch(o: {
   const groups: ChoiceGroup[] = shown
     ? [
         { key: NEW, choices: [{ key: NEW, said: newText, className: 'pknew', body: <span>{newText}</span> }] },
-        ...drawn.map((g) => ({ key: g.label, label: g.label, choices: g.tasks.map(taskChoice) })),
+        // Mock (kind marks, c): a heading that names a kind leads with its mark.
+        ...drawn.map((g) => ({ key: g.label, label: g.label, ...(grouped && HEAD_KIND[g.label] ? { lead: <KindSlot kind={HEAD_KIND[g.label]!} /> } : {}), choices: g.tasks.map(taskChoice) })),
       ]
     : [];
   const choices = groups.flatMap((g) => g.choices);
@@ -289,6 +293,10 @@ export function FindTitle(props: FindTitleProps) {
  * Title's search in a form that adds a task to one place. group is that place's heading in the list, listed first, and
  * place its value in the task popup's Belongs to, listed first there. onNew adds the new task, as the form's Add does.
  */
+
+// Mock (kind marks): a task's or practice's kind as its mark draws it, and the headings that name a kind.
+const KIND_OF: Record<string, Kind> = { project: 'project', one_off: 'oneoff', inbox: 'inbox', practice: 'practice' };
+const HEAD_KIND: Record<string, Kind | undefined> = { Practices: 'practice', 'One offs': 'oneoff', Inbox: 'inbox' };
 function useFormSearch(o: { text: string; group: string; place: string; newWords: string; onNew(): void; chip?: ((key: string) => FoundChip | undefined) | undefined }) {
   const finder = useOwnFinder({ first: o.group, here: o.place });
   const overlay = useOverlay();

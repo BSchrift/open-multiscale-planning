@@ -87,8 +87,8 @@ function PracticePopup(props: { practice: Practice; goals: readonly Objective[];
     <PopupShell
       label={p.title}
       name={draft.form.title}
-      // The Goal field below says where it lives, so the line says only its kind.
-      {...(kindOption ? { top: <KindLine kind="practice" /> } : {})}
+      // Mock (kind marks): its kind and goal, as the project page's line says them.
+      {...(kindOption ? { top: <KindLine kind="practice" goal={props.goals.find((g) => g.id === p.objective_id)?.title ?? 'No goal'} /> } : {})}
       rename={(title) => draft.edit({ title })}
       leave={draft.leave}
       close={close}

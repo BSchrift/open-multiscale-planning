@@ -39,6 +39,7 @@ import type { Head } from './StepHead';
 import { useLater } from '../../app/laterSetting';
 import { OneOffsLater } from './LaterReview';
 import { Button } from '../../components/ds/Button';
+import { grouped, KindHead, KindSlot, rowMarks } from '../../components/ds/KindMock';
 import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
 import { MAX_TITLE } from '../../../core/captureTitle';
@@ -361,12 +362,14 @@ export function GoalsStep(props: {
   const goalIds = new Set(kept(data.objectives).map((g) => g.id));
   const plans = data.plans.filter(live);
   const practices = data.practices.filter((p) => p.state !== 'ended');
-  const loose: (Linked & { kind: string })[] = [
+  const looseAll: (Linked & { kind: string })[] = [
     ...practices.filter((p) => !p.objective_id || !goalIds.has(p.objective_id)).map((p) => ({ type: 'practice' as const, kind: 'Practice', id: p.id, title: p.title, goal: null })),
     ...plans
       .filter((p) => !p.project.objective_id || !goalIds.has(p.project.objective_id))
       .map((p) => ({ type: 'project' as const, kind: 'Project', id: p.project.id, title: p.project.title, goal: null })),
   ];
+  // Mock (kind marks, c): projects first.
+  const loose = grouped ? [...looseAll.filter((x) => x.type === 'project'), ...looseAll.filter((x) => x.type === 'practice')] : looseAll;
   const askAgain = addDays(st.end, 1);
   const hours = (id: string) => look?.time.find((row) => row.id === id)?.delivered_min ?? 0;
 
@@ -498,7 +501,9 @@ export function GoalsStep(props: {
             </>
           )}
         </div>
-        {own.length > 0 && <div className="small">Practices: {own.map((p) => p.title).join(', ')}</div>}
+        {!grouped && own.length > 0 && <div className="small">Practices: {own.map((p) => p.title).join(', ')}</div>}
+        {/* Mock (kind marks, c): projects first under their marked heading, then the goal's own tasks, then its practices. */}
+        {grouped && projects.length > 0 && <KindHead kind="project" count={projects.length} level={4} />}
         {projects.length > 0 && (
           <ul className="projblocks" aria-label={`Projects for ${g.title}`}>
             {projects.map((p) => (
@@ -507,6 +512,12 @@ export function GoalsStep(props: {
           </ul>
         )}
         {backlogBlock(g, asks)}
+        {grouped && own.length > 0 && (
+          <div className="small kindline">
+            <KindSlot kind="practice" />
+            <span>Practices: {own.map((p) => p.title).join(', ')}</span>
+          </div>
+        )}
         {!has && <div className="small quiet">No practices or projects</div>}
         {late > 0 && <div className="small overtext">{plural(late, 'project')} late</div>}
         {asks && (
@@ -578,8 +589,11 @@ export function GoalsStep(props: {
           <h3>No goal</h3>
           {loose.map((x, at) => (
             <div key={x.id} className="between">
-              <span>
-                {x.title} <span className="small quiet">{x.kind}</span>
+              <span className="kindline">
+                {(grouped || rowMarks) && <KindSlot kind={x.type} />}
+                <span>
+                  {x.title} <span className="small quiet">{x.kind}</span>
+                </span>
               </span>
               <Button {...btn} type="button" data-give={x.id} aria-label={`Give it a goal: ${x.title}`} onClick={() => setPicking({ item: x, at })}>
                 Give it a goal

@@ -6,6 +6,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { grouped, KindSlot, rowMarks } from '../../components/ds/KindMock';
 import { formatDate } from '../../../core/dates';
 import { deleteNote, editNote, toTask } from '../../../core/memos';
 import type { NoteEdit } from '../../../core/memos';
@@ -191,6 +192,8 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
             onClick={() => setPicking(true)}
           >
             <Icon name="search" size={16} />
+            {/* Mock (kind marks): the chosen place leads with its kind's mark. */}
+            {(rowMarks || grouped) && (current.home?.type === 'project' || current.home?.type === 'practice') && <KindSlot kind={current.home.type} />}
             <span className="pkval" id={ids.value}>
               <span className="strong">{current.label}</span>
               {current.type && (

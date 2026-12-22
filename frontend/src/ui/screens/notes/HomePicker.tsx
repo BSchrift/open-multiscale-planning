@@ -13,6 +13,7 @@ import { matcher } from '../../../core/search';
 import type { MemoHome } from '../../../core/types';
 import { useQuery } from '../../app/store';
 import { Icon } from '../../components/ds/Icon';
+import { grouped, KindSlot, rowMarks } from '../../components/ds/KindMock';
 import '../process/process.css';
 
 export interface HomeOption {
@@ -80,7 +81,7 @@ export function HomeList(props: {
   const m = matcher(q);
   const hit = (o: HomeOption) => m.test([o.label, o.type]);
   const found = homes.filter(hit);
-  const groups = GROUPS.map(([type, label]) => ({ label, rows: found.filter((o) => o.home?.type === type) })).filter((g) => g.rows.length);
+  const groups = GROUPS.map(([type, label]) => ({ label, kind: type === 'project' || type === 'practice' ? type : null, rows: found.filter((o) => o.home?.type === type) })).filter((g) => g.rows.length);
   // The fixed rows stay, whatever's typed.
   const rows = [...first, ...groups.flatMap((g) => g.rows), ...last];
   // Typed, the best match among the homes; else what's chosen now, or the first row.
@@ -121,6 +122,8 @@ export function HomeList(props: {
         onClick={() => props.onChoose(o)}
       >
         {!o.home && <Icon name={o.inbox ? 'inbox' : 'note'} size={16} />}
+        {/* Mock (kind marks): a and c lead a project's and practice's row with its mark. */}
+        {(rowMarks || grouped) && (o.home?.type === 'project' || o.home?.type === 'practice') && <KindSlot kind={o.home.type} />}
         <span>{o.label}</span>
         <span className="pkgoal">{o.type}</span>
       </div>
@@ -160,8 +163,9 @@ export function HomeList(props: {
         {first.map(option)}
         {groups.map((g) => (
           <div key={g.label} role="group" aria-label={g.label}>
-            <div className="pkhead" aria-hidden="true">
-              {g.label}
+            <div className={grouped && g.kind ? 'pkhead kindhead' : 'pkhead'} aria-hidden="true">
+              {grouped && g.kind && <KindSlot kind={g.kind} />}
+              {grouped && g.kind ? <span>{g.label}</span> : g.label}
             </div>
             {g.rows.map(option)}
           </div>

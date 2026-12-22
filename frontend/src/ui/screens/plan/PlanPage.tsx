@@ -2,8 +2,9 @@
 // plan on one timeline, then its one offs and practices, and the next stretch's plan once it's planned. Nothing here
 // changes a plan: a project opens on its own page on phone and in place on desktop, where milestones and aims change.
 
-import { KindIcon, KindMark, kindOption, minutesOf, WeekRing } from '../../components/ds/KindMock';
-import { useMemo, useState } from 'react';
+import { grouped, KindHead, KindIcon, kindOption, KindSlot, minutesOf, rowMarks, WeekRing } from '../../components/ds/KindMock';
+import { KIND_WORD } from '../../components/blocks/describe';
+import { useId, useMemo, useState } from 'react';
 import { addDays, formatMonth, thisWeek } from '../../../core/dates';
 import { cadenceLabel, planningOpens } from '../../../core/plan';
 import type { PlanContext, Stretch } from '../../../core/plan';
@@ -185,7 +186,7 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
   return (
     <section className={`card stproj${aims ? ' staims' : ''}`} aria-label="Projects in this stretch">
       <div className="sthead">
-        <h2 className="sttitle">Projects</h2>
+        {grouped ? <KindHead kind="project" level={2} className="sttitle" /> : <h2 className="sttitle">Projects</h2>}
         <Axis st={st} week={week} />
         {aims && (
           <span className="sttitle stweekhead" aria-hidden="true">
@@ -260,10 +261,17 @@ function OneOffsAndPractices(props: { data: PlanData; st: Stretch; wk: WeekOnPla
   const openPractice = useOpenPractice();
   const oneOffs = oneOffsIn(props.data.oneOffs, props.st);
   const practices = props.data.practices.filter((p) => p.state === 'active');
-  // Mock (kind marks): a practice's mark by option; c's heading carries it instead, and d draws the week's ring.
+  // Mock (kind marks, c): each card is named by its heading, so it's announced once.
+  const ooHead = useId();
+  const prHead = useId();
+  const named = (id: string, label: string) => (grouped ? { 'aria-labelledby': id } : { 'aria-label': label });
+  // Mock (kind marks): a row's mark by option: a's and c's KindMark, none in cs (its heading carries it), b's icon and
+  // d's week ring on practices.
   const mark = (dot: string, meta: string) => {
-    if (dot !== 'pr' || !kindOption) return <i className={`stdot ${dot}`} aria-hidden="true" />;
-    if (kindOption === 'a') return <KindMark kind="practice" />;
+    if (!kindOption) return <i className={`stdot ${dot}`} aria-hidden="true" />;
+    if (rowMarks) return <KindSlot kind={dot === 'pr' ? 'practice' : 'oneoff'} />;
+    if (kindOption === 'cs') return null;
+    if (dot !== 'pr') return <i className={`stdot ${dot}`} aria-hidden="true" />;
     if (kindOption === 'b') return <KindIcon kind="practice" />;
     if (kindOption === 'd') {
       const week = /(\S+(?: \S+m)?) of (\S+(?: \S+m)?) this week/.exec(meta);
@@ -272,7 +280,7 @@ function OneOffsAndPractices(props: { data: PlanData; st: Stretch; wk: WeekOnPla
     return null;
   };
   const row = (key: string, dot: string, name: string, meta: string, onClick: () => void) => (
-    <button key={key} type="button" className="stitem" aria-label={`${name}, ${meta}`} onClick={onClick}>
+    <button key={key} type="button" className="stitem" aria-label={kindOption ? `${name}, ${dot === 'pr' ? KIND_WORD.practice : KIND_WORD.one_off}, ${meta}` : `${name}, ${meta}`} onClick={onClick}>
       {mark(dot, meta)}
       <span className="stitemtext">
         <span className="grow">{name}</span>{' '}
@@ -284,21 +292,14 @@ function OneOffsAndPractices(props: { data: PlanData; st: Stretch; wk: WeekOnPla
   return (
     <div className="stpair">
       {oneOffs.length > 0 && (
-        <section className="card stlist" aria-label="One offs">
-          <h2 className="sttitle">One offs</h2>
+        <section className="card stlist" {...named(ooHead, 'One offs')}>
+          {grouped ? <KindHead kind="oneoff" level={2} className="sttitle" id={ooHead} /> : <h2 className="sttitle">One offs</h2>}
           {oneOffs.map((t) => row(t.id, 'oo', t.title, oneOffWhen(t), () => openTask(t.id)))}
         </section>
       )}
       {practices.length > 0 && (
-        <section className="card stlist" aria-label="Practices">
-          <h2 className="sttitle">
-            {kindOption === 'c' && (
-              <>
-                <KindMark kind="practice" />{' '}
-              </>
-            )}
-            Practices
-          </h2>
+        <section className="card stlist" {...named(prHead, 'Practices')}>
+          {grouped ? <KindHead kind="practice" level={2} className="sttitle" id={prHead} /> : <h2 className="sttitle">Practices</h2>}
           {practices.map((p) => {
             const week = props.wk?.practices[p.id];
             return row(p.id, 'pr', p.title, `${practiceRule(p)}${week ? ` · ${week}` : ''}`, () => openPractice({ practice: p.id }));

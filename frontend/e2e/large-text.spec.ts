@@ -618,7 +618,7 @@ test("at the largest text, the Inbox's last row scrolls clear of the Process but
   // Scrolled to the end on each look: the list's room grows a frame after the button does, once the page has measured
   // it, and a scroll made before that stops short of the end.
   const room = async () => {
-    await page.locator('.pane:visible').evaluate((pane) => pane.scrollTo(0, pane.scrollHeight));
+    await pane(page, 'Inbox').evaluate((inbox) => inbox.scrollTo(0, inbox.scrollHeight));
     const [row, button] = [(await last.boundingBox())!, (await tray.boundingBox())!];
     return Math.round(button.y - (row.y + row.height));
   };

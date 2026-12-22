@@ -77,6 +77,80 @@ describe('shell on desktop', () => {
     expect(paneOf('Today')!.childElementCount).toBeGreaterThan(0);
   });
 
+  it('with reduced motion takes the page left out of the layout at once', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    try {
+      await renderApp();
+      await showsPane('Today');
+      await waitFor(() => expect(paneOf('Today')!.childElementCount).toBeGreaterThan(0));
+      await userEvent.click(tab('Goals'));
+      await showsPane('Goals');
+      expect(paneOf('Today')).toHaveStyle({ display: 'none' });
+      expect(paneOf('Today')).not.toHaveAttribute('data-leave');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("brings a page in only once its screen has drawn something, its code and its data both in", async () => {
+    // Whether each page had anything on it as it started to come in.
+    const drawn: [string | null, boolean][] = [];
+    Object.defineProperty(Element.prototype, 'getAnimations', {
+      configurable: true,
+      value(this: HTMLElement) {
+        if (this.dataset.enter) drawn.push([this.getAttribute('aria-label'), !!this.querySelector(':scope > :not(.backbtn)')]);
+        return [];
+      },
+    });
+    // jsdom has no stylesheet, so the time a page has to draw in is given here, long enough for any screen in a test.
+    document.documentElement.style.setProperty('--dur-medium', '5000ms');
+    try {
+      await renderApp();
+      await showsPane('Today');
+      for (const name of ['Goals', 'Week', /^Inbox/, 'Plan', 'Notes']) {
+        await userEvent.click(tab(name));
+        await waitFor(() => expect(document.querySelector('.pane:not([aria-hidden="true"]) > :not(.backbtn)')).not.toBeNull());
+      }
+      expect(drawn.length).toBeGreaterThan(0);
+      expect(drawn.filter(([, has]) => !has)).toEqual([]);
+    } finally {
+      document.documentElement.style.removeProperty('--dur-medium');
+      delete (Element.prototype as { getAnimations?: unknown }).getAnimations;
+    }
+  });
+
+  it("goes back to a tab whose page is still leaving, under the page coming in, and shows it", async () => {
+    // jsdom runs no CSS, so each page's motion coming in is stood in for by one that ends when the test says.
+    const ends: (() => void)[] = [];
+    Object.defineProperty(Element.prototype, 'getAnimations', {
+      configurable: true,
+      value: () => [{ finished: new Promise<void>((done) => ends.push(done)) }],
+    });
+    const finish = () => act(async () => ends.splice(0).forEach((done) => done()));
+    try {
+      await renderApp();
+      await showsPane('Today');
+      await waitFor(() => expect(paneOf('Today')!.childElementCount).toBeGreaterThan(0));
+      await userEvent.click(tab('Goals'));
+      await showsPane('Goals');
+      await waitFor(() => expect(paneOf('Goals')!.childElementCount).toBeGreaterThan(0));
+      await finish();
+      await userEvent.click(tab('Today'));
+      await finish();
+      // Goals comes in again over Today, which stays drawn under it; back to Today before it has.
+      await userEvent.click(tab('Goals'));
+      expect(paneOf('Today')).toHaveAttribute('data-leave');
+      await userEvent.click(tab('Today'));
+      expect(paneOf('Today')).not.toHaveStyle({ display: 'none' });
+      expect(paneOf('Today')).not.toHaveAttribute('data-leave');
+      await finish();
+      expect(paneOf('Today')).not.toHaveStyle({ display: 'none' });
+      expect(paneOf('Goals')).toHaveStyle({ display: 'none' });
+    } finally {
+      delete (Element.prototype as { getAnimations?: unknown }).getAnimations;
+    }
+  });
+
   it('names the page showing, and a flow over it, as regions, which the hidden pages are not', async () => {
     // Something to plan, so Today has its card to plan.
     await renderApp({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' }) });

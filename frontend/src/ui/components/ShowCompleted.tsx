@@ -2,7 +2,7 @@
 // sends a task there.
 
 import { useLayoutEffect, useRef } from 'react';
-import { foldList } from '../app/motion';
+import { arrivals } from '../app/motion';
 import { useShowCompletedState } from '../app/showCompleted';
 import { useApp } from '../app/store';
 import { useToast } from './Toast';
@@ -13,19 +13,12 @@ import { useFocusLanding } from './useFocusLanding';
 export function ShowCompleted(props: { count: number; list: string }) {
   const { layout } = useApp();
   const [shown, setShown] = useShowCompletedState();
-  // The done tasks show or hide among the others, so the list eases to its new height. Its height is read as the
-  // change is drawn, before the rows come or go: the choice is one for every list, so it may come from another list.
+  // The done tasks this shows fade in among the others, in this list only, though the choice is one for every list.
   const box = useRef<HTMLDivElement>(null);
-  const was = useRef(shown);
-  const from = useRef<number | null>(null);
-  if (was.current !== shown) {
-    was.current = shown;
-    from.current = box.current?.parentElement?.getBoundingClientRect().height ?? null;
-  }
+  const arrived = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
-    const list = box.current?.parentElement;
-    if (list && from.current !== null) foldList(list, from.current);
-    from.current = null;
+    arrived.current?.();
+    arrived.current = null;
   }, [shown]);
   if (!props.count) return null;
   const text = shown ? 'Hide done' : `Show ${props.count} done`;
@@ -36,7 +29,11 @@ export function ShowCompleted(props: { count: number; list: string }) {
         type="button"
         aria-expanded={shown}
         aria-label={`${text} in ${props.list}`}
-        onClick={() => setShown(!shown)}
+        onClick={() => {
+          const list = box.current?.parentElement;
+          if (!shown && list) arrived.current = arrivals(list);
+          setShown(!shown);
+        }}
       >
         {text}
       </button>

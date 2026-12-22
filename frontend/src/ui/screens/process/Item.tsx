@@ -107,7 +107,7 @@ export function Item(props: {
   const setOpen = (which: 'details' | 'links' | null, add?: 'link' | 'photo') => setPop(which ? { id: task.id, which, adding: add } : null);
   const detailsAt = useRef({ x: 0, y: 0 });
   const { detailsRef } = props;
-  const ids = { hint: useId(), came: useId(), desc: useId(), links: useId() };
+  const ids = { hint: useId(), came: useId(), desc: useId(), links: useId(), date: useId() };
   const plainCap = (k: string) =>
     !phone && (
       <kbd className="keycap" aria-hidden="true">
@@ -205,6 +205,7 @@ export function Item(props: {
       aria-label={`Update date, ${when}`}
       aria-describedby={props.dated ? ids.came : undefined}
       aria-expanded={editing === 'date'}
+      aria-controls={ids.date}
       onClick={() => setEditing(editing === 'date' ? null : 'date')}
     >
       {when}
@@ -281,7 +282,7 @@ export function Item(props: {
     </div>
   );
   const dateForm = (
-    <Fold open={editing === 'date'} className="pxdateform stack8">
+    <Fold open={editing === 'date'} id={ids.date} className="pxdateform stack8">
       <OneOffDateForm task={task} commit={(from, to) => props.save(setOnceDates(from, to))} pending={props.pending} onClose={() => setEditing(null)} />
       {once && props.dated && <span className="pxdatenote">It came with this date.</span>}
     </Fold>

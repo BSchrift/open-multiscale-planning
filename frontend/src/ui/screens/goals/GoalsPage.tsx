@@ -428,16 +428,21 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                 </span>
                 <span className="grow">
                   <span className="strong">{goal.title}</span>
-                  {worst && !isOpen && (
-                    <span className="pillrow">
-                      <Pill tone={worst.st.tone}>{worst.st.pill}</Pill>
-                      <span className="small">
-                        {worst.plan.project.title}
-                        {flagged.length > 1 ? `, +${flagged.length - 1} more` : ''}
+                  {/* What shows only while it's shut, or only while it's open, eases as its projects do. */}
+                  <Fold as="span" open={!!worst && !isOpen}>
+                    {worst && (
+                      <span className="pillrow">
+                        <Pill tone={worst.st.tone}>{worst.st.pill}</Pill>
+                        <span className="small">
+                          {worst.plan.project.title}
+                          {flagged.length > 1 ? `, +${flagged.length - 1} more` : ''}
+                        </span>
                       </span>
-                    </span>
-                  )}
-                  {showLine && <span className="small quiet lineblock">{line}</span>}
+                    )}
+                  </Fold>
+                  <Fold as="span" open={showLine}>
+                    <span className="small quiet lineblock">{line}</span>
+                  </Fold>
                 </span>
               </button>
               {isOpen && (

@@ -70,7 +70,7 @@ function blocksOf(text: string): { head: string; start: number; end: number }[] 
 
 const MOTION = /^(transition|animation)(-name|-property|-duration|-timing-function)?$/;
 const REDUCED = /prefers-reduced-motion:\s*reduce/;
-// A fold's height and a screen change move one way, from the shared motion stylesheet only.
+// A fold's height, rows arriving in a list and a screen change move one way, from the shared motion stylesheet only.
 const SHARED_MOTION = /(^|\/)styles\/motion\.css$/;
 const selectorsOf = (head: string) => head.split(',').map((s) => s.trim().replace(/\s+/g, ' '));
 
@@ -102,7 +102,7 @@ export function cssViolations(file: string, css: string): Violation[] {
     const heads = around(m.index).map((b) => b.head);
     const selector = heads.at(-1) ?? '';
     const moves = MOTION.test(prop) && value !== 'none';
-    if (!shared && moves && (/grid-template-rows/.test(value) || /\[data-(enter|fold-list)\b/.test(selector))) {
+    if (!shared && moves && (/grid-template-rows/.test(value) || /\[data-(enter|leave|arrive)\b/.test(selector))) {
       found.push({ file, line, rule: 'shared', text: `${m[1]}: ${value}` });
     }
     if (!shared) continue;

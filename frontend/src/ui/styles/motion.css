@@ -1,15 +1,18 @@
-/* The app's own motion between two states it draws: a section folding open and shut in place, and the screen changing.
-   One way for each, here and nowhere else (designRules.test.ts checks), from the motion tokens. Sheets, popovers,
-   menus and toasts move in their own stylesheets. docs/design.md (Motion) says how each moves. */
+/* The app's own motion between two states it draws: a section folding open and shut in place, rows fading in as a list
+   shows more of them, and the screen changing. One way for each, here and nowhere else (designRules.test.ts checks),
+   from the motion tokens. Sheets, popovers, menus and toasts move in their own stylesheets. docs/design.md (Motion)
+   says how each moves. */
 
 /* Fold (components/ds/Fold.tsx): its height eases between none and its content's, by its one grid row going from 0fr to
-   1fr, and the content fades with it. It clips only while it moves, so focus rings and shadows inside show at rest.
-   Shut, it takes back below itself the gap its parent puts beside it (--fold-gap, measured as it moves), so nothing
-   below jumps and what's in it stays where it ends while the height eases. */
+   1fr, on the slower duration that larger surfaces take, and the content fades with it. The content keeps its own
+   height throughout, at the top of the row, so the fold reveals it rather than squeezing it, and it's laid out once
+   rather than on each frame. It clips only while it moves, so focus rings and shadows inside show at rest. Shut, it
+   takes back below itself the gap its parent puts beside it (--fold-gap, measured as it moves), so nothing below jumps
+   and what's in it stays where it ends while the height eases. */
 .foldbox {
   display: grid;
   grid-template-rows: 1fr;
-  transition: grid-template-rows var(--dur-medium) var(--ease), margin-block-end var(--dur-medium) var(--ease);
+  transition: grid-template-rows var(--dur-slow) var(--ease), margin-block-end var(--dur-slow) var(--ease);
 }
 
 .foldbox[hidden] {
@@ -26,6 +29,7 @@
 }
 
 .foldin {
+  align-self: start;
   min-height: 0;
   transition: opacity var(--dur-medium) var(--ease);
 }
@@ -34,32 +38,41 @@
   opacity: 0;
 }
 
-/* A list whose rows show or hide among the others, as its done tasks do (ShowCompleted.tsx): its height eases from
-   what it was to what it is, clipped while it moves (app/motion.ts, foldList). */
-[data-fold-list] {
-  overflow: clip;
-  transition: height var(--dur-medium) var(--ease);
+/* Rows a list shows among the others, as its done tasks do on Show done (app/motion.ts, arrivals), fade in where they
+   go. Rows it hides go at once. */
+[data-arrive] {
+  animation: fade-in var(--dur-medium) var(--ease) both;
 }
 
-/* Screens (app/motion.ts): as the screen changes the new page fades in, the live page itself, so it takes taps from its
-   first frame, while the bars around it stay put; the page left goes at once. It fades whichever way the screen moved,
-   and doesn't slide: a page that moved would move what's on it from under a quick tap. */
+/* Screens (app/motion.ts): as the screen changes the new page, the live page itself, fades in over the page left, so it
+   takes taps from its first frame and no frame shows neither page, while the bars around it stay put. The page left
+   stays drawn under it, out of reach, until it has come in: the page itself, or for a page taken away, a still copy.
+   It fades whichever way the screen moved, and doesn't slide: a page that moved would move what's on it from under a
+   quick tap. */
 .pane[data-enter] {
-  animation: screen-in var(--dur-medium) var(--ease) both;
+  z-index: var(--z-raised);
+  background: var(--ground);
+  animation: fade-in var(--dur-medium) var(--ease) both;
 }
 
-@keyframes screen-in {
+/* Its own layer under the new page, so what it floats, such as Inbox's Process button, goes under the new page too. */
+.pane[data-leave] {
+  z-index: 0;
+  pointer-events: none;
+}
+
+@keyframes fade-in {
   from {
     opacity: 0;
   }
 }
 
-/* With reduced motion a fold opens and shuts at once, a list takes its new height at once, and the new page is simply
-   there (app/motion.ts doesn't ask for any of it either). */
+/* With reduced motion a fold opens and shuts at once, rows show at once, and the screen changes at once, the page left
+   going as the new one shows (app/motion.ts doesn't ask for any of it either). */
 @media (prefers-reduced-motion: reduce) {
   .foldbox,
   .foldin,
-  [data-fold-list],
+  [data-arrive],
   .pane[data-enter] {
     transition: none;
     animation: none;

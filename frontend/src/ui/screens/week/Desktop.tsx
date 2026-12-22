@@ -34,7 +34,7 @@ import { dayName, dragCard, slotRange } from '../../components/weekgrid';
 import { HoldWeekGrid } from '../../components/weekgrid/HoldWeekGrid';
 import type { GridBlock, GridGhost } from '../../components/weekgrid';
 import { landOn, rowItem } from './data';
-import type { LaneItem, Placeable, WeekModel } from './data';
+import type { LaneItem, Placeable } from './data';
 import { LaneActions, LaneCard, laneCount, laneWords } from './lane';
 import type { WeekProps } from './index';
 import { useWeekActions } from './useWeekActions';
@@ -90,7 +90,6 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     el.focus();
   });
   const [openItem, setOpenItem] = useState<string | null>(null);
-  const shut = useRef<WeekModel['unscheduled'][number] | null>(null);
   /** The day whose whole list "3 more" opened. */
   const [moreDay, setMoreDay] = useState<LocalDate | null>(null);
   const ticks = useDayTick();
@@ -270,9 +269,6 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   if (movingBlock && moving) gridBlocks.push({ ...moving.at, id: MOVE, title: movingBlock.title, kind: movingBlock.kind, draft: true });
   let ghosts: GridGhost[] = [];
   const item = model.unscheduled.find((x) => x.id === openItem);
-  // What the panel last showed, kept while it shuts.
-  if (item) shut.current = item;
-  const lane = item ?? shut.current;
   if (item && isThis) {
     ghosts = item.offers.map((o) => ({ ...o, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => placeItem(item, o) }));
   }
@@ -485,29 +481,29 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
           {ask && <PracticeAsk ask={ask} model={model} onDone={() => setAsk(null)} />}
           {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
           <Fold open={!!item}>
-            {lane && (
-              <div className="panel stack8 wkpanel" role="group" aria-label={lane.title}>
+            {item && (
+              <div className="panel stack8 wkpanel" role="group" aria-label={item.title}>
                 <LaneActions
-                  item={lane}
+                  item={item}
                   canPlace={isThis}
-                  onPlace={(slot) => placeItem(lane, slot)}
-                  onChoose={() => choose(lane.id)}
+                  onPlace={(slot) => placeItem(item, slot)}
+                  onChoose={() => choose(item.id)}
                   onSkipDay={() => {
                     setOpenItem(null);
-                    void act.skipDay(lane, data.week);
+                    void act.skipDay(item, data.week);
                   }}
                   onTakeOut={() => {
                     setOpenItem(null);
-                    void act.takeOut(lane, data.week);
+                    void act.takeOut(item, data.week);
                   }}
-                  onKeep={() => void act.keep(lane.carried!)}
+                  onKeep={() => void act.keep(item.carried!)}
                   onDrop={() => {
                     setOpenItem(null);
-                    void act.drop(lane.carried!, lane.task);
+                    void act.drop(item.carried!, item.task);
                   }}
                   onDone={() => {
                     setOpenItem(null);
-                    void act.markDone(lane.task!);
+                    void act.markDone(item.task!);
                   }}
                   onClose={() => setOpenItem(null)}
                 />

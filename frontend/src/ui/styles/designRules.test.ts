@@ -81,9 +81,11 @@ describe('the stylesheet rules', () => {
   it("report a fold's or a screen's motion outside the shared motion stylesheet", () => {
     const css = `.a { transition: grid-template-rows var(--dur-medium) var(--ease); }
       .pane[data-enter] { animation: fade var(--dur-medium) var(--ease) both; }
+      .row[data-arrive] { animation: fade var(--dur-medium) var(--ease) both; }
       .b { transition: opacity var(--dur-fast) var(--ease); }`;
     expect(rules(cssViolations('screens/a.css', css))).toEqual([
       'shared: transition: grid-template-rows var(--dur-medium) var(--ease)',
+      'shared: animation: fade var(--dur-medium) var(--ease) both',
       'shared: animation: fade var(--dur-medium) var(--ease) both',
     ]);
   });

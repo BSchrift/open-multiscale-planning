@@ -38,10 +38,13 @@ beforeEach(() => {
     configurable: true,
     value(this: Element) {
       if (!moving || !this.classList.contains('foldbox')) return [];
-      return [{ finished: new Promise<void>((resolve, reject) => {
+      let finish = () => {};
+      const finished = new Promise<void>((resolve, reject) => {
+        finish = resolve;
         pending.push(resolve);
         cut.push(() => reject(new DOMException('The transition was cancelled', 'AbortError')));
-      }) }];
+      });
+      return [{ finished, finish: () => finish() }];
     },
   });
 });
@@ -108,6 +111,98 @@ describe('Fold', () => {
     });
     expect(fold()).not.toHaveAttribute('data-moving');
     expect(fold()).not.toHaveAttribute('inert');
+  });
+
+  it('moves focus from inside it to its button as it closes, so focus is not lost with what goes', async () => {
+    render(<Toggle start />);
+    moving = true;
+    screen.getByRole('link', { name: 'Buy milk' }).focus();
+    // Closed from inside, as a Cancel in it does.
+    await act(async () => toggle().click());
+    expect(toggle()).toHaveFocus();
+    await land();
+    expect(toggle()).toHaveFocus();
+  });
+
+  it('with no id, moves focus to the nearest button before it that says it is shut', async () => {
+    function Unnamed() {
+      const [open, setOpen] = useState(true);
+      return (
+        <div>
+          <button type="button" aria-expanded={false}>Other</button>
+          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>Disconnect</button>
+          <Fold open={open}>
+            <button type="button" onClick={() => setOpen(false)}>Cancel</button>
+          </Fold>
+        </div>
+      );
+    }
+    render(<Unnamed />);
+    moving = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Disconnect' })).toHaveFocus();
+  });
+
+  it('keeps showing what it showed while it closes, though what it is given has gone', async () => {
+    function Panel() {
+      const [item, setItem] = useState<string | null>('Buy milk');
+      return (
+        <>
+          <button type="button" aria-expanded={!!item} onClick={() => setItem(null)}>Close</button>
+          <Fold open={!!item}>{item && <p>{item}</p>}</Fold>
+        </>
+      );
+    }
+    render(<Panel />);
+    moving = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByText('Buy milk')).toBeInTheDocument();
+    await land();
+    expect(screen.queryByText('Buy milk')).toBeNull();
+  });
+
+  it('draws as spans inside a line, for a part of a button', () => {
+    render(
+      <button type="button">
+        Learn to bake bread
+        <Fold as="span" open>
+          <span>Behind</span>
+        </Fold>
+      </button>,
+    );
+    const box = screen.getByText('Behind').closest('.foldbox')!;
+    expect(box.tagName).toBe('SPAN');
+    expect(box.firstElementChild!.tagName).toBe('SPAN');
+  });
+
+  it('opens and closes at once when what is in it is taller than the window, as most of it would move out of sight', async () => {
+    const tall = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('foldin') ? innerHeight + 1 : 0;
+    });
+    render(<Toggle start={false} />);
+    moving = true;
+    await act(async () => toggle().click());
+    expect(fold()).not.toHaveAttribute('data-moving');
+    expect(fold()).not.toHaveAttribute('hidden');
+    await act(async () => toggle().click());
+    expect(fold()).toHaveAttribute('hidden');
+    tall.mockRestore();
+  });
+
+  it('takes back the gap beside it before it first shows, so nothing below jumps by the gap as it starts to open', async () => {
+    render(<Toggle start={false} />);
+    moving = true;
+    const changes: string[] = [];
+    const log = (records: MutationRecord[]) => {
+      for (const r of records) changes.push(r.attributeName === 'hidden' ? (r.oldValue === null ? 'hidden' : 'shown') : r.attributeName!);
+    };
+    const watch = new MutationObserver(log);
+    watch.observe(fold(), { attributes: true, attributeOldValue: true, attributeFilter: ['style', 'hidden'] });
+    await act(async () => toggle().click());
+    log(watch.takeRecords());
+    watch.disconnect();
+    expect(changes.indexOf('style')).toBeGreaterThan(-1);
+    expect(changes.indexOf('style')).toBeLessThan(changes.indexOf('shown'));
   });
 
   it('closes at once with reduced motion', async () => {

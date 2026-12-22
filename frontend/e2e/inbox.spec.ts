@@ -775,9 +775,16 @@ for (const [width, height, keyboard] of [
     expect((await list.boundingBox())!.height).toBe(tall);
     expect((await field.boundingBox())!.y).toBe(at);
     // With the details open too the sheet scrolls, and its top, which drags it down to close, stays at the top in reach.
+    // Scrolled to the end on each look, as the details ease open and the sheet only then has room to scroll.
     await sheet.getByRole('button', { name: 'Add details' }).click();
-    await sheet.evaluate((e) => e.scrollTo(0, e.scrollHeight));
-    await expect.poll(() => sheet.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+    await expect
+      .poll(() =>
+        sheet.evaluate((e) => {
+          e.scrollTo(0, e.scrollHeight);
+          return e.scrollTop;
+        }),
+      )
+      .toBeGreaterThan(0);
     expect(Math.round((await sheet.locator('.capgrab').boundingBox())!.y)).toBe(Math.round((await sheet.boundingBox())!.y));
   });
 }
@@ -874,8 +881,10 @@ test.describe('at phone size, with a real finger', () => {
     // A browser can't open a keyboard in a test, so this sets what app/keyboard.ts would, as an iPhone 13's.
     await page.evaluate(() => document.documentElement.style.setProperty('--keyboard', '336px'));
     await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(844 - 336);
-    // Every screen's code and stylesheet loaded, so none restyles the page mid-drag.
+    // Every screen's code and stylesheet loaded, and Today gone from under the Inbox as it came in, so nothing restyles
+    // the page mid-drag.
     await settled(page);
+    await expect(page.locator('.pane[data-leave]')).toHaveCount(0);
     // How far down the sheet is drawn in this frame: Chromium hands a page a frame's touch moves before its animation
     // frame callbacks.
     const drawnAt = () =>

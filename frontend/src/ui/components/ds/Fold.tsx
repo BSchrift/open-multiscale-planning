@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { still } from '../../app/motion';
 
-/** Opening starts shut for one layout, unpainted, so the browser has a height to ease from. */
+/** Opening starts shut and hidden for one layout, unpainted, so the browser has a height to ease from. */
 type Phase = 'closed' | 'start' | 'opening' | 'open' | 'closing';
 
 /**
@@ -23,46 +23,75 @@ function gapBeside(fold: HTMLElement): number {
   return column ? parseFloat(style.rowGap) || 0 : 0;
 }
 
-/** `className` goes on the box that holds the content, as on the element the content would have been put in. */
-export function Fold(props: { open: boolean; children: ReactNode; id?: string; className?: string }) {
+/** The button that opens and shuts it: the one naming it in aria-controls, else the nearest before it that says it's shut. */
+function control(fold: HTMLElement): HTMLElement | null {
+  const named = fold.id && [...document.querySelectorAll<HTMLElement>('[aria-controls]')].find((b) => b.getAttribute('aria-controls')!.split(/\s+/).includes(fold.id));
+  if (named) return named;
+  for (let box = fold.parentElement; box; box = box.parentElement) {
+    const before = [...box.querySelectorAll<HTMLElement>('[aria-expanded="false"]')].filter((b) => b.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING);
+    if (before.length) return before.at(-1)!;
+  }
+  return null;
+}
+
+/**
+ * `className` goes on the box that holds the content, as on the element the content would have been put in. `as="span"`
+ * draws it in spans, for a part of a line inside a button.
+ */
+export function Fold(props: { open: boolean; children: ReactNode; id?: string; className?: string; as?: 'span' }) {
   const { open } = props;
   const ref = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>(open ? 'open' : 'closed');
+  // Focus inside as it starts to close, as on a Cancel in it, goes to its button rather than with what goes.
+  const refocus = useRef(false);
   // A tap while it moves turns it around from where it is.
   const now: Phase = open ? (phase === 'closed' ? 'start' : phase === 'closing' ? 'opening' : phase) : phase === 'closed' ? phase : 'closing';
-  if (now !== phase) setPhase(now);
+  if (now !== phase) {
+    if (now === 'closing') refocus.current = !!ref.current?.contains(document.activeElement);
+    setPhase(now);
+  }
+  // What it showed while open, kept while it closes, as what it's given may go with the choice that closes it.
+  const kept = useRef(props.children);
+  if (open) kept.current = props.children;
   const settled = useRef(0);
 
   useLayoutEffect(() => {
     const el = ref.current;
     const turn = ++settled.current;
     if (!el || phase === 'open' || phase === 'closed') return;
+    if (phase === 'closing' && refocus.current) control(el)?.focus();
+    refocus.current = false;
     const end = phase === 'closing' ? 'closed' : 'open';
     if (still()) return setPhase(end);
     if (phase === 'start' || phase === 'closing') el.style.setProperty('--fold-gap', `${gapBeside(el)}px`);
     if (phase === 'start') {
-      // Reading the style lays it out shut, so the change to open is one the browser eases.
-      void getComputedStyle(el).gridTemplateRows;
+      // Shown only now, shut with its gap taken back, and its style read, so that's where the browser eases it from.
+      el.hidden = false;
+      void getComputedStyle(el).transitionProperty;
       return setPhase('opening');
     }
     const moving = [el, el.firstElementChild].flatMap((box) => box?.getAnimations?.() ?? []);
+    // Taller than the window, most of what moved would be out of sight while each frame laid out the page again.
+    if ((el.firstElementChild as HTMLElement).offsetHeight > innerHeight) for (const a of moving) a.finish();
     if (!moving.length) return setPhase(end);
     // A motion cut short, as when its page is hidden while it moves, ends it too; one turned around has a later turn.
     void Promise.allSettled(moving.map((a) => a.finished)).then(() => turn === settled.current && setPhase(end));
   }, [phase]);
 
   const drawn = phase !== 'closed';
+  // Typed as a div, which a span takes the same props as here.
+  const Box = (props.as ?? 'div') as 'div';
   return (
-    <div
+    <Box
       ref={ref}
       className="foldbox"
       id={props.id}
       data-shut={phase === 'opening' || phase === 'open' ? undefined : ''}
       data-moving={phase === 'start' || phase === 'opening' || phase === 'closing' ? '' : undefined}
-      hidden={!drawn}
+      hidden={phase === 'closed' || phase === 'start'}
       inert={!drawn || phase === 'closing'}
     >
-      <div className={props.className ? `foldin ${props.className}` : 'foldin'}>{drawn && props.children}</div>
-    </div>
+      <Box className={props.className ? `foldin ${props.className}` : 'foldin'}>{drawn && (phase === 'closing' ? kept.current : props.children)}</Box>
+    </Box>
   );
 }

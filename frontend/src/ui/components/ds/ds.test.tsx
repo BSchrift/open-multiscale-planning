@@ -159,9 +159,15 @@ describe('Button', () => {
     fireEvent.click(done);
     expect(onDone).toHaveBeenCalledOnce();
     expect(done).not.toHaveAttribute('aria-busy');
+    // Off to a screen reader at once, and drawn as it was until the save is slow.
+    for (const b of [done, not]) {
+      expect(b).toHaveAttribute('aria-disabled', 'true');
+      expect(b).toHaveAttribute('data-saving');
+    }
     act(() => void vi.advanceTimersByTime(300));
     expect(done).toHaveAttribute('aria-busy', 'true');
     expect(not).not.toHaveAttribute('aria-busy');
+    expect(not).not.toHaveAttribute('data-saving');
     rerender(pair(false));
     expect(done).not.toHaveAttribute('aria-busy');
     vi.useRealTimers();
@@ -185,7 +191,7 @@ describe('Button', () => {
 
   it('draws the disabled look from its own tokens, and a spinner in the button’s own ink', () => {
     const css = readFileSync(join(import.meta.dirname, 'ds.css'), 'utf8');
-    expect(css).toMatch(/\.btn\[aria-disabled='true'\]:not\(\[aria-busy='true'\]\)[^{]*\{[^}]*color: var\(--disabled-ink\)/);
+    expect(css).toMatch(/\.btn\[aria-disabled='true'\]:not\(\[aria-busy='true'\], \[data-saving\]\)[^{]*\{[^}]*color: var\(--disabled-ink\)/);
     expect(css).toMatch(/\.btn \.spinner \{[^}]*width: max\(var\(--icon-sm\), 1em\)[^}]*border-top-color: currentColor/);
     expect(css).toMatch(/\.ico\.stext \{[^}]*width: max\(var\(--icon-sm\), 1em\)/);
   });

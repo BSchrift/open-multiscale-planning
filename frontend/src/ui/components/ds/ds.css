@@ -160,7 +160,7 @@
 
 /* Disabled (aria-disabled, so it stays in the Tab order): no fill, its words and icon in --disabled-ink, its own shape,
    and a --disabled-edge hairline only where it draws an edge at rest. Busy keeps its look. */
-.btn[aria-disabled='true']:not([aria-busy='true']),
+.btn[aria-disabled='true']:not([aria-busy='true'], [data-saving]),
 .btn:disabled {
   border-color: var(--disabled-edge);
   background: transparent;
@@ -168,12 +168,12 @@
   cursor: default;
 }
 
-.btn:is(.plain, .bare)[aria-disabled='true']:not([aria-busy='true']) {
+.btn:is(.plain, .bare)[aria-disabled='true']:not([aria-busy='true'], [data-saving]) {
   border-color: transparent;
 }
 
 /* A link that can't act yet keeps its underline, in the disabled ink. */
-:where([data-layout]) .link[aria-disabled='true'] {
+:where([data-layout]) .link[aria-disabled='true']:not([data-saving]) {
   color: var(--disabled-ink);
   cursor: default;
 }

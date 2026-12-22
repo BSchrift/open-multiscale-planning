@@ -207,9 +207,9 @@ export async function go(page: Page, label: string, heading: string | RegExp = l
   await drawn(page);
 }
 
-/** The screen showing is drawn, not only its name at the head of a page still loading. */
+/** The screen showing is drawn with what it holds, not only its name at the head of a page still loading. */
 export async function drawn(page: Page): Promise<void> {
-  await expect(page.locator('.loading:visible')).toHaveCount(0);
+  await expect(page.locator('.pane[aria-hidden="false"]:not(:has(.loading)) h1').first()).toBeVisible();
 }
 
 /**

@@ -270,7 +270,7 @@
 }
 
 /* Yes before every task has a place: drawn as planning draws a button that can't act yet. */
-[data-layout] .cldlg .btn[aria-disabled='true'] {
+[data-layout] .cldlg .btn[aria-disabled='true']:not([aria-busy='true'], [data-saving]) {
   border-color: var(--hairline);
   background: var(--wash);
   color: var(--ink-3);

@@ -169,7 +169,7 @@
 :where([data-layout]) .planning .selhead,:where([data-layout]) .planning .selacts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 :where([data-layout]) .planning .selhead{flex:1 1 auto}
 :where([data-layout]) .planning .selc{margin-right:auto;font-weight:var(--fw-strong)}
-:where([data-layout]) .planning .btn[aria-disabled='true']{border-color:var(--hairline);background:var(--wash);color:var(--ink-3);cursor:default}
+:where([data-layout]) .planning .btn[aria-disabled='true']:not([aria-busy='true'],[data-saving]){border-color:var(--hairline);background:var(--wash);color:var(--ink-3);cursor:default}
 :where([data-layout]) .planning .tk.chk{background:var(--accent-tint);box-shadow:inset 0 0 0 var(--border-emphasis) var(--accent-text)}
 /* Add suggested's preview: a ticked row per task. */
 :where([data-layout='desktop']) .planning .wkshape .qpop{left:-8px;right:-8px;width:auto}

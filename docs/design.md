@@ -312,7 +312,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   An icon alone that adds or changes something, such as a flow's Add, is `secondary` with an `icon`, a `label` and no words:
   square, and it keeps the outline. An icon alone shows its `label` as its tooltip. `busy` adds a spinner and `aria-busy` and
   ignores a second press, and never changes the words. `pending` is for a save that several buttons wait on: presses are
-  ignored at once, and the one pressed shows it's busy after 200ms, so a quick save never flickers. `disabled` sets
+  ignored at once, and after 200ms the one pressed shows it's busy and the rest that they're off, so a quick save never
+  flickers. `disabled` sets
   `aria-disabled`, so the button keeps its focus. `keys="return"` or `"esc"` draws the key inside its end on desktop and names
   it by `aria-keyshortcuts`. Buttons are `--tap` tall; `size="compact"` is 36px on desktop, for rows, toolbars and popovers
   with no primary, and changes nothing on phone. `icon` and `iconEnd` put an icon before or after the words. Without a `type`

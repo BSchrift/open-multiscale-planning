@@ -47,8 +47,8 @@ type Props = ComponentPropsWithRef<'button'> & {
   /** Working: a spinner beside the label, aria-busy, and a second press ignored. */
   busy?: boolean;
   /**
-   * The change it belongs to is being saved, by it or by another button beside it: presses are ignored, and the one that
-   * was pressed shows it's busy once the save has taken a moment, so a quick one never flickers.
+   * The change it belongs to is being saved, by it or by another button beside it: presses are ignored, and once the save
+   * has taken a moment the one that was pressed shows it's busy and the rest that they're off, so a quick one never flickers.
    */
   pending?: boolean;
   /** The key that presses it, drawn inside its end in its own ink (pc-20 A1) and named by aria-keyshortcuts. */
@@ -60,19 +60,20 @@ export function Button(props: Props) {
   const base = filled ? VARIANT[variant].replace('btn', 'btn pri') : VARIANT[variant];
   const only = variant === 'icon' || (!!icon && children == null);
   const cls = `${base}${only && variant !== 'icon' ? ' btn-icon' : ''}${size === 'compact' && variant !== 'link' ? ' sm' : ''}${pills ? ' pills' : ''}${className ? ` ${className}` : ''}`;
-  const [late, setLate] = useState(false);
+  const [late, setLate] = useState<'pressed' | 'beside' | null>(null);
   const [me] = useState(() => ({}));
   useEffect(() => {
-    if (!pending) return setLate(false);
-    if (lastPressed !== me) return;
-    const timer = setTimeout(() => setLate(true), SLOW_MS);
+    if (!pending) return setLate(null);
+    const timer = setTimeout(() => setLate(lastPressed === me ? 'pressed' : 'beside'), SLOW_MS);
     return () => clearTimeout(timer);
   }, [pending, me]);
-  const busy = !!working || (!!pending && late);
-  const off = !!disabled || busy;
+  const busy = !!working || (!!pending && late === 'pressed');
+  // Off from the first moment of a save, to a screen reader too, but drawn so only once it's slow, so a quick one never
+  // flickers.
+  const off = !!disabled || busy || !!pending;
   const press = (event: MouseEvent<HTMLButtonElement>) => {
     // Stopped here rather than by the disabled attribute, so it stays focusable; preventDefault also stops a submit.
-    if (off || pending) return event.preventDefault();
+    if (off) return event.preventDefault();
     lastPressed = me;
     onClick?.(event);
   };
@@ -86,6 +87,7 @@ export function Button(props: Props) {
       // A caller's own aria-disabled stands, for a control that says why when pressed at a limit.
       aria-disabled={off ? true : rest['aria-disabled']}
       aria-busy={busy || undefined}
+      data-saving={(pending && !late && !disabled) || undefined}
       onClick={press}
     >
       {busy && <Spinner />}

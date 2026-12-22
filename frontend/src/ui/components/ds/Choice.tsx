@@ -8,6 +8,7 @@ import { useLargeText } from '../../app/largeText';
 import { Popover } from '../Popover';
 import { FieldButton } from './Form';
 import { Icon } from './Icon';
+import './parts.css';
 
 /** A value, its words, and a line of detail under them where the choice needs one. */
 type Options<T extends string> = readonly (readonly [value: T, words: string, detail?: string])[];

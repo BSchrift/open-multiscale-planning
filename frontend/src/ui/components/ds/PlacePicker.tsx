@@ -12,6 +12,7 @@ import { Button } from './Button';
 import { FieldButton } from './Form';
 import { KindMark } from './Kinds';
 import type { Kind } from './Kinds';
+import './parts.css';
 
 export interface Place {
   id: string;

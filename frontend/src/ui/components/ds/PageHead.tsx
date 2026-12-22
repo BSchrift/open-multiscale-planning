@@ -13,6 +13,7 @@ import { Menu } from '../Menu';
 import type { MenuEntry } from '../Menu';
 import { Button } from './Button';
 import type { IconName } from './Icon';
+import './parts.css';
 
 export interface PageAction {
   id: string;

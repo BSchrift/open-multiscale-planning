@@ -350,6 +350,9 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 
 Each of these replaces the hand-built versions screens drew for themselves, so no screen can drift from the rest. A
 screen moves onto a part in its own change; until then the part's rules are what that change brings.
+Their styles are in `parts.css`, which each part's module imports, so it loads with the first screen that has one rather
+than with the page. What every screen needs from the start (buttons, tags, the sheet's frame, tooltips, keycaps) is in
+`ds.css`.
 
 - **`Pill`** and `STATES`: a state's tag, squared (`--radius-block`), small and unfocusable unless it opens a question:
   `<Pill>Overdue</Pill>`. STATES has each state's tone and icon by its word (Overdue: warning on red; Behind: clock on

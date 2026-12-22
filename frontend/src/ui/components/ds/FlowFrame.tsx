@@ -8,6 +8,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { useApp } from '../../app/store';
 import { ActionBar, PinnedBar } from './Bars';
 import { Button } from './Button';
+import './parts.css';
 
 export interface FlowStep {
   id: string;

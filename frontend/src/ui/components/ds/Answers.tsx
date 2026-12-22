@@ -8,6 +8,7 @@ import { answerWord } from '../../../core/answered';
 import type { BlockAnswer } from '../../../core/answered';
 import { Button } from './Button';
 import type { IconName } from './Icon';
+import './parts.css';
 
 const ICONS: Record<BlockAnswer, IconName> = { done: 'done', partly: 'partly', notdone: 'not-done' };
 

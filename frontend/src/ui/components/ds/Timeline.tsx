@@ -7,6 +7,7 @@ import { diffDays as daysBetween } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import { TimelineDiamond } from '../MilestoneDiamond';
 import type { DiamondState } from '../MilestoneDiamond';
+import './parts.css';
 
 export interface TimelineRow {
   id: string;

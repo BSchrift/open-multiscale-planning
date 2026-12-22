@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { ActionBar } from './Bars';
 import { Button } from './Button';
 import { ChoiceField } from './Choice';
+import './parts.css';
 
 /** Whether a Yes drops or deletes, from its own verb: 'Yes, drop', 'Drop milestone', 'Yes, delete and sign in'. */
 export const dropsOrDeletes = (yes: string) => /^(?:yes, )?(?:drop|delete)\b/i.test(yes);

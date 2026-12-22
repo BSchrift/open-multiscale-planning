@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { addDays, addWeeks } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import { Button } from './Button';
+import './parts.css';
 
 export function TimeNav(props: {
   unit: 'week' | 'day';

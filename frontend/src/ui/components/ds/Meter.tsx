@@ -4,6 +4,7 @@
 import type { ReactNode } from 'react';
 import { formatMinutes } from '../../../core/dates';
 import { minutesSaid } from '../../../core/dayWords';
+import './parts.css';
 
 /** A kind of work, or the accent for an amount that isn't one kind's. */
 type MeterKind = 'project' | 'practice' | 'oneoff' | 'accent';

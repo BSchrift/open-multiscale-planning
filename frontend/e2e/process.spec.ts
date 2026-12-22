@@ -73,7 +73,7 @@ test('an Inbox item with a block shows its time on its row and its card, and fil
   await expect(card(page).getByText('On the calendar today, 5:45pm to 6:45pm.', { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('process-card-with-block.png') });
   await processTo(page, phone, 'One offs');
-  await expect(toast(page)).toContainText('Added Book dentist to One offs. Its block at 5:45pm stays.');
+  await expect(toast(page)).toContainText('Added Book dentist to One offs and kept its block at 5:45pm.');
 
   await expect(title(page, 'Call the plumber')).toBeVisible();
   await deleteFromProcess(page);
@@ -98,7 +98,7 @@ test("Skip keeps an item for later, Delete's Cancel keeps it too, and leaving pa
   await expect(title(page, 'Call the bank')).toBeVisible();
   await expect(card(page).getByText('1 of 3')).toBeVisible();
   await card(page).getByRole('button', { name: 'Skip' }).click();
-  await expect(toast(page)).toContainText('Skipped Call the bank. It stays in your Inbox.');
+  await expect(toast(page)).toContainText('Skipped Call the bank.');
 
   await expect(title(page, 'Fix the gate')).toBeVisible();
   await expect(card(page).getByText('2 of 3')).toBeVisible();
@@ -490,7 +490,7 @@ test('a new project from Process needs a goal: Add project says so with focus on
   await page.screenshot({ path: info.outputPath('process-project-needs-goal.png') });
   await goal.selectOption({ label: 'Keep the house' });
   await form.getByRole('button', { name: 'Add project' }).click();
-  await expect(toast(page)).toContainText('Created Fix up the shed, under Keep the house.');
+  await expect(toast(page)).toContainText('Added Fix up the shed under Keep the house.');
   await card(page).getByRole('button', { name: 'Add to Fix up the shed', exact: true }).click();
   await expect(toast(page)).toContainText('Added Call the bank to Fix up the shed.');
   expect(errors).toEqual([]);

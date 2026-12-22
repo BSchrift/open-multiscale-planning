@@ -133,7 +133,7 @@ final class PerfUITests: XCTestCase {
         onTab("Today", block, in: app)
         block.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
         // Move… opens a menu, so iOS may call it a pop-up button rather than a button.
-        app.tapWeb("Details", until: app.webElement("Move to…"))
+        app.tapWeb("Open", until: app.webElement("Move to…"))
         app.tapWeb(anyStartingWith: "Move to…", until: app.webElement(startingWith: "Next free time"))
         app.tapWeb(anyStartingWith: "Next free time")
         exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Moved Shape the loaf to '")).firstMatch)

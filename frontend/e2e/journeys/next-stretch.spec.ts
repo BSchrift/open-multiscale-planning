@@ -24,7 +24,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(page.getByText('Your first stretch: Dec 7 to Dec 31')).toBeVisible();
   await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: /Finish$/ }).click();
   await (phone ? page.locator('.flowdock').getByRole('button', { name: 'Finish' }) : page.getByRole('button', { name: 'Finish', exact: true })).click();
-  await expect(page.getByText('Your plan for Dec 7 to Dec 31 is set.')).toBeVisible();
+  await expect(page.getByText('Planned Dec 7 to Dec 31.')).toBeVisible();
 
   await tab(page, phone, 'Goals');
   const project = await addProject(page, phone, goal, 'Bake a sourdough loaf', '2027-05-28');
@@ -182,7 +182,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await changed.getByRole('button', { name: 'Undo: Added project Bake rye, Dec 26 to Mar 31.' }).click();
   await expect(changed).not.toContainText('Added project Bake rye');
   await next('Finish and plan the week');
-  await expect(page.getByText('Your plan for Jan 1 to Mar 31 is set.')).toBeVisible();
+  await expect(page.getByText('Planned Jan 1 to Mar 31.')).toBeVisible();
   // Nothing new has reached the Inbox since its step, so weekly planning starts on Pick tasks.
   await expect(steps.getByRole('tab', { name: phone ? 'Pick' : '2. Pick tasks' })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: 'Save and exit' }).click();

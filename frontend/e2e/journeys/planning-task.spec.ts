@@ -62,7 +62,7 @@ test('the card to plan, next week’s planning task, and finishing it', async ({
   const nextTime = page.getByRole('region', { name: 'Next planning' });
   await expect(nextTime.getByText(/^Fri Nov 13, 10/)).toBeVisible();
   await page.getByRole('button', { name: 'Finish plan' }).click();
-  await expect(page.getByText(/^Week planned\. Next planning Fri Nov 13, 10/)).toBeVisible();
+  await expect(page.getByText(/^Planned the week and scheduled the next planning for Fri Nov 13, 10/)).toBeVisible();
   await expect(pane(page, 'Today').getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
   await expect(next).toHaveCount(0);
 

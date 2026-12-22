@@ -7,7 +7,7 @@ final class GoalsUITests: ShellTestCase {
     func testANewGoalsProjectIsSetUpMarkedDoneAfterAskingAndRestoredThenTheGoalIsRenamedAndDeletedWithUndo() {
         // Its toasts stay for Undo, which on CI's Simulator has taken longer to reach than a toast stays by itself.
         let app = launchApp(seed: "Seed plan", toastsStay: true)
-        let newGoal = app.page.textFields["Add goal"]
+        let newGoal = app.page.textFields["Goal name"]
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb("Add goal", until: newGoal)
         app.type("Write a book\n", into: newGoal)
@@ -31,7 +31,7 @@ final class GoalsUITests: ShellTestCase {
         gone(name)
         app.tap(settings, until: name)
         app.replaceText(in: name, with: "Draft ten chapters\n")
-        app.tapAway(app.webText("Saved Draft ten chapters."))
+        app.tapAway(app.webText("Changed Draft ten chapters."))
 
         // Drop and Mark done each ask first, in place of their buttons. The question's Cancel comes after the dialog's
         // own.
@@ -167,7 +167,7 @@ final class GoalsUITests: ShellTestCase {
         // place; linked again, the place goes.
         app.pickOption("Run a 10k", in: "Goal", showing: "No goal")
         app.tapWeb("Save")
-        exists(app.webText("Saved Stretch."))
+        exists(app.webText("Changed Stretch."))
         app.tapWeb("Undo")
         exists(noGoal)
         app.tapLabeled(startingWith: "Stretch", until: weekdays)

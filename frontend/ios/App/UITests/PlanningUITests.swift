@@ -68,7 +68,7 @@ final class PlanningUITests: ShellTestCase {
         let placed = app.labeled("All picked tasks, Nothing left to place · 1 at their set times")
         app.tap(step("Schedule", in: app), until: app.labeled("All picked tasks, 2 to place · 1 at their set times"))
         app.tapLabeled("All picked tasks, 2 to place · 1 at their set times", until: app.labeled("Place the rest at suggested times"))
-        app.tapLabeled("Place the rest at suggested times", until: app.labeled("Placed 2 blocks"))
+        app.tapLabeled("Place the rest at suggested times", until: app.labeled("Placed 2 blocks."))
         exists(placed)
 
         // A session at its set time isn't in the list, so it's chosen by its block, on Monday, which Compare days shows.
@@ -77,7 +77,7 @@ final class PlanningUITests: ShellTestCase {
         // step's word on them, over the day until a tap, has gone: the tap on Monday puts it away.
         let monday = dayName(nextMonday())
         app.tap(compareDay(monday, in: app), until: app.labeled(monday))
-        gone(app.labeled("Placed 2 blocks"))
+        gone(app.labeled("Placed 2 blocks."))
         let session = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Morning stretch.'")).firstMatch
         scrollIntoTheDay(session, above: placed, in: app)
         app.tap(session, until: app.labeled("\(monday), 7am to 7:30am (30m)"))
@@ -95,7 +95,7 @@ final class PlanningUITests: ShellTestCase {
         app.tapLabeled("Change when to plan the week after", until: app.labeled("When will you plan the week after?"))
         app.tapLabeled("Choose another time", until: app.labeled(startingWith: "Placing Plan the week of "))
         app.tapLabeled("Place here", until: app.labeled(startingWith: "Scheduled planning for "))
-        app.tapWeb("Finish plan", until: app.labeled(startingWith: "Week planned"))
+        app.tapWeb("Finish plan", until: app.labeled(startingWith: "Planned the week"))
     }
 
     func testPlanningTheNextStretchTakesAMilestoneInWithUndoTypesAnotherOnesDateFinishesThenChangesTheCadence() {
@@ -133,7 +133,7 @@ final class PlanningUITests: ShellTestCase {
         exists(dated)
         // The toast goes on with the time planning's block freed.
         let next = "\(md(days(on, 5))) to \(md(days(on, 46)))"
-        finish(app, until: app.labeled(startingWith: "Your plan for \(next) is set."))
+        finish(app, until: app.labeled(startingWith: "Planned \(next)"))
         exists(app.labeled("Next stretch, \(next)"))
         // Only the next plan holds Share a loaf: this stretch's has no milestones.
         exists(app.labeled("Share a loaf"))
@@ -143,7 +143,7 @@ final class PlanningUITests: ShellTestCase {
         app.tapLabeled("Change planning cadence", until: app.labeled("In"))
         app.chooseAndCheck("Months", in: "In")
         // Its toast is plain, which by itself goes after three and a half seconds: it's read first, then the cadence it set.
-        app.tapWeb("Save", until: app.labeled("Your new cadence starts \(md(days(on, 5)))."))
+        app.tapWeb("Save", until: app.labeled("Changed your cadence from \(md(days(on, 5)))."))
         exists(app.labeled("This stretch · Every 6 months"))
     }
 
@@ -162,7 +162,7 @@ final class PlanningUITests: ShellTestCase {
         // Add makes a goal from another step, and its pinned Undo takes it back.
         app.tap(step("Practices", in: app), until: app.labeled("Add a goal, practice, project or Inbox task"))
         app.tapLabeled("Add a goal, practice, project or Inbox task", until: app.labeled("Goal"))
-        let name = app.page.textFields["Add goal"]
+        let name = app.page.textFields["Goal name"]
         app.tapLabeled("Goal", until: name)
         app.type("Keep fit\n", into: name)
         let undo = app.labeled("Undo: Added goal Keep fit.")
@@ -176,7 +176,7 @@ final class PlanningUITests: ShellTestCase {
         // week, which depends on how near the quarter's end today is: then the stretch's card offers it; before then the
         // card says when its planning opens, and Plan's menu offers it early.
         app.tap(step("Finish", in: app), until: app.labeled(containing: "Ready for "))
-        finish(app, until: app.labeled(startingWith: "Your plan for \(first) is set."))
+        finish(app, until: app.labeled(startingWith: "Planned \(first)"))
         let offer = app.page.descendants(matching: .any).matching(NSPredicate(format: "label == 'Plan the next stretch' OR label BEGINSWITH 'Next planning '")).firstMatch
         exists(offer)
         if offer.label.hasPrefix("Next planning ") {

@@ -24,7 +24,7 @@ final class InboxUITests: ShellTestCase {
         app.tapLabeled("Add goal", until: goalName)
         app.type("Fix up the house", into: goalName)
         tapAboveAnyKeyboard(app.webButton("Add project"), in: app)
-        exists(app.webText("Created Fix up the shed, under Fix up the house."))
+        exists(app.webText("Added Fix up the shed under Fix up the house."))
         let milestone = app.page.textFields["Milestone name"]
         app.tapLabeled("Change milestone, no milestone", until: app.labeled("Add milestone…"))
         app.tapLabeled("Add milestone…", until: milestone)
@@ -39,8 +39,8 @@ final class InboxUITests: ShellTestCase {
         reads(name, "Fix the gate")
         reads(last("Goal", in: app), "Fix up the house")
         tapAboveAnyKeyboard(app.webButton("Make it a practice"), in: app)
-        exists(app.webText("Fix the gate is now a practice."))
-        app.tapLabeled("Undo", until: app.webText("Undid: Fix the gate removed. Fix the gate is back."))
+        exists(app.webText("Made Fix the gate a practice."))
+        app.tapLabeled("Undo", until: app.webText("Undid: Made Fix the gate a practice."))
 
         // Then a goal of its own, kept on the card to file next rather than taking the item in, and the item skipped
         // instead.
@@ -51,15 +51,15 @@ final class InboxUITests: ShellTestCase {
         app.tapLabeled("Put \"Fix the gate\" in this goal", until: app.labeled("Make it a goal"))
         app.tapLabeled("Keep it on this card to file next", until: app.labeled("Add goal"))
         app.tapLabeled("Add goal")
-        exists(app.webText("Created Keep the house."))
+        exists(app.webText("Added Keep the house."))
         app.tapLabeled("Skip")
-        exists(app.webText("Skipped Fix the gate. It stays in your Inbox."))
+        exists(app.webText("Skipped Fix the gate."))
 
         // Water the plants: a practice under the same goal.
         fromPlaceList("Add practice", in: app)
         reads(name, "Water the plants")
         tapAboveAnyKeyboard(app.webButton("Make it a practice"), in: app)
-        exists(app.webText("Water the plants is now a practice."))
+        exists(app.webText("Made Water the plants a practice."))
 
         // Buy stamps, the last: Delete, under More, asks first. Process closes itself after it, and the toast that waits
         // for its check still has Undo, which brings the item back. This test's toasts stay, so the check does too, until a
@@ -141,7 +141,7 @@ final class InboxUITests: ShellTestCase {
 
         // One Undo puts the item back as it arrived: its title, and no description, link or date. The card's own Undo,
         // not a toast's.
-        app.tapLabeled("Undo and go back", until: app.webPut Text("Fix the gate back as it arrived."))
+        app.tapLabeled("Undo and go back", until: app.webText("Put Fix the gate back as it arrived."))
         gone(app.labeled("Fix the gate latch"))
         gone(app.labeled("Edit description"))
         gone(app.labeled(startingWith: "Update date"))
@@ -185,7 +185,7 @@ final class InboxUITests: ShellTestCase {
         app.tapLabeled("Fix the gate", until: app.webButton("Rename Fix the gate"))
         app.tapWeb("Rename Fix the gate", until: name)
         typeAtEnd(" latch\n", of: name, in: app)
-        exists(app.webText("Saved Fix the gate latch."))
+        exists(app.webText("Changed Fix the gate latch."))
         app.tapLabeled("Undo", until: app.webButton("Fix the gate"))
 
         // Select mode: two items added to a project at once. Each row is its item's checkbox, which iOS lists before the
@@ -262,7 +262,7 @@ final class InboxUITests: ShellTestCase {
         let save = app.webButton("Save")
         app.clearOfTheKeyboard([save])
         save.tap()
-        exists(app.webText("Saved to Bake a sourdough loaf, A starter that rises"))
+        exists(app.webText("Saved Draft the summary to Bake a sourdough loaf, A starter that rises."))
         gone(sending)
 
         // It's under the milestone, its description formatted.

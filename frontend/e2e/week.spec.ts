@@ -759,7 +759,7 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   const panel = phone ? page.getByRole('dialog', { name: 'Morning run' }) : page.getByRole('group', { name: 'Morning run' });
   await expect(panel.getByText('Practice, 30m on Friday, usually 9:30am')).toBeVisible();
   await panel.getByRole('button', { name: 'Fri, 9:30am to 10am' }).click();
-  await expect(page.getByText('Placed Morning run, Fri Nov 6, 9:30am')).toBeVisible();
+  await expect(page.getByText('Placed Morning run on Fri Nov 6, 9:30am.')).toBeVisible();
   await expect(lane.getByRole('button', { name: friday })).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   // On phone the sheet of what's waiting is still open, drawn again once the card's own sheet closed.

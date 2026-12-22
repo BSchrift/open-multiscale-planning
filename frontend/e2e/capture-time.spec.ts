@@ -136,7 +136,7 @@ test('opens with no day and no time: Add day shows Day, Add time Starts at, a cl
   const toast = page.locator('.toast');
   await expect(toast).toContainText(/^Saved .+ to Inbox, 2pm to 2:30pm\.$/);
   await expect(toast.getByRole('button', { name: 'Undo' })).toBeFocused();
-  await expect(toast.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription(/^Saved to Inbox, 2pm to 2:30pm ?\. Call the bank, beside Team sync\.$/);
+  await expect(toast.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription(/^Saved .+ to Inbox, 2pm to 2:30pm\. ?Call the bank, beside Team sync\.$/);
   const placed = page.getByRole('region', { name: "Today's timeline" }).getByText('Call the bank').first();
   await expect(placed).toBeVisible();
   await placed.scrollIntoViewIfNeeded();
@@ -479,5 +479,5 @@ test('desktop: Day and Starts at take a date and time typed part by part, as Chr
   await expect(day(page)).toHaveValue('2027-01-05');
   await expect(starts(page)).toHaveValue('14:45');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.toast')).toContainText(/^Saved to Inbox, Tue Jan 5.*, 2:45pm to 3:15pm/);
+  await expect(page.locator('.toast')).toContainText(/^Saved .+ to Inbox, Tue Jan 5.*, 2:45pm to 3:15pm/);
 });

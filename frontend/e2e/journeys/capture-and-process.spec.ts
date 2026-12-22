@@ -80,7 +80,7 @@ test('capture, process each item to its place, then one offs across the week', a
   await practice.getByRole('button', { name: 'Change time' }).click();
   await practice.getByRole('slider', { name: 'Target' }).fill('15');
   await practice.getByRole('button', { name: 'Make it a practice' }).click();
-  await expect(page.locator('.toast')).toContainText('Stretch every morning is now a practice.');
+  await expect(page.locator('.toast')).toContainText('Made Stretch every morning a practice.');
 
   // And the bin, after asking.
   await expect(card.getByRole('heading', { name: 'An old idea to let go' })).toBeVisible();

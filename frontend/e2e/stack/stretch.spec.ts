@@ -45,7 +45,7 @@ test('planning begun on one device resumes on another at the same step, and a fi
   // B moves on to Finish and finishes; A then has nothing to continue.
   await steps(b.page).getByRole('tab', { name: /Finish/ }).click();
   await b.page.getByRole('button', { name: 'Finish', exact: true }).click();
-  await expect(b.page.getByText(/^Your plan for .* is set\.$/)).toBeVisible();
+  await expect(b.page.getByText(/^Planned [A-Z].* to .*\.$/)).toBeVisible();
   for (const d of [b, a]) await syncNow(d.page);
   await go(a.page, 'Plan');
   await expect(pane(a.page, 'Plan').getByRole('button', { name: 'Keep planning the stretch' })).toHaveCount(0);

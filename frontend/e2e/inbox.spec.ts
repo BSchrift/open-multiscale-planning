@@ -330,7 +330,7 @@ for (const [how, body, reduced] of [['', 0, false], [', with Reduce motion', 0, 
   });
 }
 
-test('a new project from the picker: the form, a Created toast, then a second Enter adds the item', async ({ page }, info) => {
+test('a new project from the picker: the form, an Added toast, then a second Enter adds the item', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page, phone);
   await inboxPane(page).getByRole('button', { name: 'Process 3 items' }).click();
@@ -351,7 +351,7 @@ test('a new project from the picker: the form, a Created toast, then a second En
   await goal.fill('Home');
   await page.screenshot({ path: info.outputPath('process-new-project.png') });
   await form.getByRole('button', { name: 'Add project' }).click();
-  await expect(page.locator('.toast')).toContainText('Created Fix up the shed, under Home.');
+  await expect(page.locator('.toast')).toContainText('Added Fix up the shed under Home.');
   await expect(card(page).getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
   const add = card(page).getByRole('button', { name: 'Add to Fix up the shed' });
   if (!phone) await expect(add).toBeFocused();
@@ -659,7 +659,7 @@ test('makes a project under a new goal, a practice and a goal from cards, each o
   await expect(project.getByText('Today to Dec 31')).toBeVisible();
   await page.screenshot({ path: info.outputPath('home-form.png') });
   await project.getByRole('button', { name: 'Add project' }).click();
-  await expect(toast).toContainText('Created Sort out the bank, under Money in order.');
+  await expect(toast).toContainText('Added Sort out the bank under Money in order.');
   await card(page).getByRole('button', { name: 'Add to Sort out the bank' }).click();
   await expect(toast).toContainText('Added Call the bank to Sort out the bank.');
 
@@ -668,9 +668,9 @@ test('makes a project under a new goal, a practice and a goal from cards, each o
   await fromPlaceList(page, phone, 'Add practice');
   await expect(form('Add practice').getByRole('combobox', { name: 'Goal' })).toHaveValue(/.+/);
   await form('Add practice').getByRole('button', { name: 'Make it a practice' }).click();
-  await expect(toast).toContainText('Fix the gate is now a practice.');
+  await expect(toast).toContainText('Made Fix the gate a practice.');
   await card(page).getByRole('button', { name: 'Undo and go back' }).click();
-  await expect(toast).toContainText('Undid: Fix the gate removed. Fix the gate is back.');
+  await expect(toast).toContainText('Undid: Made Fix the gate a practice.');
   await expect(card(page).getByRole('heading', { name: 'Fix the gate', level: 1 })).toBeVisible();
 
   // A goal, keeping the item on the card to file next.
@@ -679,7 +679,7 @@ test('makes a project under a new goal, a practice and a goal from cards, each o
   await form('Add goal').getByRole('checkbox', { name: 'Put "Fix the gate" in this goal' }).uncheck();
   await form('Add goal').getByRole('checkbox', { name: 'Keep it on this card to file next' }).check();
   await form('Add goal').getByRole('button', { name: 'Add goal' }).click();
-  await expect(toast).toContainText('Created Keep the house.');
+  await expect(toast).toContainText('Added Keep the house.');
   if (phone) {
     await card(page).getByRole('button', { name: /^Where it goes/ }).click();
     await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: 'Paint the fence' }).click();

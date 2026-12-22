@@ -143,7 +143,7 @@ test('plans the next stretch: a milestone in by name and by dragging, then Finis
   await expect(page.getByRole('heading', { name: /Ready for Jan 1 to Mar 31$/ })).toBeVisible();
   await expect(page.getByRole('region', { name: 'What changed' })).toContainText('Added Share a loaf to this plan');
   await finish(page, phone).click();
-  await expect(page.getByText('Your plan for Jan 1 to Mar 31 is set.')).toBeVisible();
+  await expect(page.getByText('Planned Jan 1 to Mar 31.')).toBeVisible();
   const nextPlan = page.getByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' });
   await expect(nextPlan).toContainText('Share a loaf');
   await expect(nextPlan).toContainText('First loaf');
@@ -174,7 +174,7 @@ test('never planned, plans this stretch from today, its end changed, then the ne
   await steps.getByRole('tab', { name: /Finish/ }).click();
   await expect(page.getByRole('heading', { name: /Ready for Nov 2 to Jan 31$/ })).toBeVisible();
   await finish(page, phone).click();
-  await expect(page.getByText('Your plan for Nov 2 to Jan 31 is set.')).toBeVisible();
+  await expect(page.getByText('Planned Nov 2 to Jan 31.')).toBeVisible();
   const stretch = page.getByRole('region', { name: 'This stretch', exact: true });
   await expect(stretch.getByRole('heading', { name: 'Nov 2 to Jan 31' })).toBeVisible();
   await expect(stretch).toContainText('Next planning Sun Jan 24');

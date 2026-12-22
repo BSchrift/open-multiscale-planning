@@ -23,7 +23,7 @@ final class TodayBlocksUITests: ShellTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [filling], timeout: patience), .completed, "the ring stayed at \(first)")
 
         // Mark done now frees the time until the next block, which the toast and the day's now line name alike.
-        let marked = app.labeled(startingWith: "Marked done")
+        let marked = app.labeled(startingWith: "Marked ")
         app.tapWeb("Mark done now", until: marked)
         let free = app.webText("Free until \(words(of: marked, after: "free until "))")
         exists(free)
@@ -47,9 +47,9 @@ final class TodayBlocksUITests: ShellTestCase {
         app.tapLabeled("Show as a list", until: row)
         gone(shape)
         // The first tap selects the row, with its buttons, as on the calendar.
-        app.tap(row, until: app.webButton("Details"))
+        app.tap(row, until: app.webButton("Open"))
         let popup = app.webButton("Rename Shape the dough")
-        app.tapWeb("Details", until: popup)
+        app.tapWeb("Open", until: popup)
         app.tapWeb("Cancel")
         gone(popup)
         // A list has no zoom, and the menu goes back to the calendar.
@@ -73,7 +73,7 @@ final class TodayBlocksUITests: ShellTestCase {
         // The block that ended half an hour ago asks on itself: a tap selects it with its answers, and Not done sends the
         // task to To schedule.
         app.tapWeb(anyStartingWith: "Feed the starter, ", until: app.webButton("Not done"))
-        app.tapWeb("Not done", until: app.webText("Added to To schedule."))
+        app.tapWeb("Not done", until: app.webText("Answered Feed the starter with Not done and moved it to To schedule."))
         // Its name starts with the Not done it shows.
         let answered = app.webElement(startingWith: "Not done, Feed the starter, ")
         exists(answered)
@@ -107,14 +107,14 @@ final class TodayBlocksUITests: ShellTestCase {
         // Its name starts with the Now it shows.
         app.tapWeb(anyStartingWith: "Now, Proof the loaf, ", until: pause)
 
-        app.tap(pause, until: app.webText("Paused Proof the loaf"))
+        app.tap(pause, until: app.webText("Paused Proof the loaf."))
         exists(resume)
         app.tapLabeled("Undo", until: pause)
 
         // Paused again, Resume says when the block now ends, and its Undo puts the pause back. The block resumed seconds
         // after its pause, so its end barely moves; the test of a pause that ran to its end checks that end.
         app.tap(pause, until: resume)
-        app.tap(resume, until: app.labeled(startingWith: "Resumed. It now ends at "))
+        app.tap(resume, until: app.labeled(startingWith: "Resumed Proof the loaf, now ending at "))
         exists(pause)
         app.tapLabeled("Undo", until: resume)
     }
@@ -134,9 +134,9 @@ final class TodayBlocksUITests: ShellTestCase {
         XCTAssertFalse(app.labeled(startingWith: "Still going").exists, "a paused block offers Still going")
 
         // Resume gives back what was left, from now, and its toast says when that ends, as the block now does.
-        let resumed = app.labeled(startingWith: "Resumed. It now ends at ")
+        let resumed = app.labeled(startingWith: "Resumed Proof the loaf, now ending at ")
         app.tap(resume, until: resumed)
-        let end = words(of: resumed, after: "ends at ")
+        let end = words(of: resumed, after: "ending at ")
         let proof = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Now, Proof the loaf, ' AND label CONTAINS %@", " to \(end), ")).firstMatch
         exists(proof)
         // Under way again, it's back within its own times; tapped, its card's ring says the minutes worked: the 22 before
@@ -163,14 +163,14 @@ final class TodayBlocksUITests: ShellTestCase {
 
     func testMissedBlocksFromAnEarlierDayShareASheetFromTodaysWaitingRowAnsweredByRowOrSelectionThatASwipeDownPutsAway() {
         // Five blocks yesterday went unanswered. On the phone a day's own blocks ask on themselves, so the sheet is for
-        // earlier days', behind the strip footer's row of what's waiting, at the top of the page, and its Review.
+        // earlier days', behind the strip footer's row of what's waiting, at the top of the page, and its Answer.
         let app = launchApp(seed: "Seed missed yesterday", toastsStay: true)
         let waiting = app.labeled("5 blocks to answer")
         exists(waiting)
         scrollTodayToTop(app)
-        let review = app.webButton("Review")
-        app.tap(waiting, until: review)
-        app.tap(review, until: app.labeled("5 blocks to answer"))
+        let answer = app.webButton("Answer")
+        app.tap(waiting, until: answer)
+        app.tap(answer, until: app.labeled("5 blocks to answer"))
 
         app.tapLabeled("Not done: Mix the dough", until: app.labeled("4 blocks to answer"))
         gone(app.labeled("Not done: Mix the dough"))
@@ -194,8 +194,8 @@ final class TodayBlocksUITests: ShellTestCase {
         gone(sheet)
         // Focus going back as a sheet closes can scroll the page, so the footer is brought back to the top first.
         scrollTodayToTop(app)
-        app.tap(element(app, endingWith: "2 blocks to answer"), until: review)
-        app.tap(review, until: sheet)
+        app.tap(element(app, endingWith: "2 blocks to answer"), until: answer)
+        app.tap(answer, until: sheet)
 
         // Answering the last row closes the sheet, so its toast shows. Undo brings that block back, on its own now, so
         // Review asks it in the end prompt, whose Done answers it.
@@ -205,8 +205,8 @@ final class TodayBlocksUITests: ShellTestCase {
         app.tapLabeled("Undo", until: one)
         let prompt = app.webButton("Answer later")
         scrollTodayToTop(app)
-        app.tap(one, until: review)
-        app.tap(review, until: prompt)
+        app.tap(one, until: answer)
+        app.tap(answer, until: prompt)
         app.tapWeb("Done")
         gone(prompt)
         // Nothing's left to check in on, and the one not done and the two partly done wait in To schedule. The count says

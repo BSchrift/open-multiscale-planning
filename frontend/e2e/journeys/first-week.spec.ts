@@ -96,7 +96,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   await steps.getByRole('tab', { name: /Review/ }).click();
   await page.getByRole('button', { name: 'Finish plan' }).click();
   await expect(steps).toHaveCount(0);
-  await expect(page.getByText('Week planned.')).toBeVisible();
+  await expect(page.getByText('Planned the week.')).toBeVisible();
 
   // The day: two blocks this evening, weekdays starting at 5pm.
   const timeline = page.getByRole('region', { name: "Today's timeline" });
@@ -147,7 +147,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' });
   await slide(left, 9, '45m');
   await page.getByRole('dialog', { name: 'How much is left?' }).getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Added to To schedule.')).toBeVisible();
+  await expect(page.getByText('Answered Write the opening scene with Partly, 45m left.')).toBeVisible();
 
   // It waits in To schedule: give it a new time. On phone, behind Today's row of what's waiting for a time.
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });

@@ -90,7 +90,7 @@ test("planned without a cadence, the stretch starts in three days, Finish says t
   await (phone ? page.locator('.flowdock').getByRole('button', { name: 'Finish' }) : page.getByRole('button', { name: 'Finish', exact: true })).click();
 
   const toast = page.locator('.toast');
-  await expect(toast).toContainText('Your plan for Nov 5 to Feb 5 is set.');
+  await expect(toast).toContainText('Planned Nov 5 to Feb 5.');
   const next = page.getByRole('region', { name: 'Next stretch, Nov 5 to Feb 5' });
   await expect(next).toContainText('First loaf');
   // The first plan this device has made: Undo puts back settings that had no stretch at all.
@@ -199,7 +199,7 @@ test("Finish and plan the week sets the plan and opens weekly planning at its In
   await main(page, phone, 'Finish and plan the week').click();
 
   const toast = page.locator('.toast');
-  await expect(toast).toContainText('Your plan for Jan 1 to Mar 31 is set.');
+  await expect(toast).toContainText('Planned Jan 1 to Mar 31.');
   // Its Inbox wasn't sorted in this planning, so the week starts there, its tab counting the item.
   await expect(steps(page).locator('[aria-selected="true"]')).toHaveText(phone ? 'Inbox1' : '1. Inbox1');
   await expect(page.getByRole('button', { name: 'Process 1 item' })).toBeVisible();

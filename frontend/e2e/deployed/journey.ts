@@ -79,7 +79,7 @@ export async function workJourney(page: Page, title: string): Promise<void> {
     await page.getByRole('option', { name: /^New practice/ }).click();
   }
   await page.getByRole('button', { name: 'Make it a practice' }).click();
-  await expect(page.getByText(`${title} is now a practice.`)).toBeVisible();
+  await expect(page.getByText(`Made ${title} a practice.`)).toBeVisible();
   await page.getByRole('button', { name: 'Undo and go back' }).click();
   await expect(page.getByText(`Undid: ${title} removed. ${title} is back.`)).toBeVisible();
 

@@ -51,7 +51,7 @@ final class WeekUITests: ShellTestCase {
         // Moved to Thursday at the same time, which is free there, by Choose a time and the strip.
         app.tapLabeled("Choose a time…", until: app.labeled("Moving Shape the dough, 1h, from Tue 9am"))
         app.tap(stripDay(thursday, in: app), until: app.labeled("\(written(thursday, "EEE MMM d")), 9am to 10am"))
-        app.tapLabeled("Move here", until: app.labeled("Moved Shape the dough to \(written(thursday, "EEE MMM d")), 9am"))
+        app.tapLabeled("Move here", until: app.labeled("Moved Shape the dough to \(written(thursday, "EEE MMM d")), 9am."))
         exists(block)
         app.tap(stripDay(tuesday, in: app), until: app.labeled(written(tuesday, "EEEE")))
         gone(block)
@@ -98,7 +98,7 @@ final class WeekUITests: ShellTestCase {
             .matching(NSPredicate(format: "label MATCHES %@", "(?s)\(offerPattern).*")).firstMatch
         app.tapLabeled(startingWith: "Clean the banneton", until: offer)
         let at = String(offer.label[offer.label.range(of: offerPattern, options: .regularExpression)!])
-        app.tap(offer, until: app.labeled("Placed Clean the banneton, \(at)"))
+        app.tap(offer, until: app.labeled("Placed Clean the banneton on \(at)."))
         gone(app.labeled("Add to this week"))
         let banneton = app.labeled(startingWith: "Clean the banneton, ")
         exists(banneton)
@@ -136,11 +136,11 @@ private func stripDay(_ date: Date, in app: XCUIApplication, file: StaticString 
 }
 
 /**
- * Opens a block's popup from the day: the first tap selects it, raised as a card over it with Move and Details, and
- * Details opens the popup.
+ * Opens a block's popup from the day: the first tap selects it, raised as a card over it with Move and Open, and
+ * Open opens the popup.
  */
 private func openPopup(of block: XCUIElement, until effect: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-    let details = app.webButton("Details")
+    let details = app.webButton("Open")
     app.tap(block, until: details, file: file, line: line)
     app.tap(details, until: effect, file: file, line: line)
 }

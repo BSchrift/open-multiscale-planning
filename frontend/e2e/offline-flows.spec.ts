@@ -206,7 +206,7 @@ test('plans the week offline, through each step: Inbox, Pick, Schedule and Revie
   await steps(page).getByRole('tab', { name: phone ? 'Review' : '4. Review' }).click();
   await page.getByRole('button', { name: 'Finish plan' }).click();
   await expect(steps(page)).toHaveCount(0);
-  await expect(page.getByText('Week planned.')).toBeVisible();
+  await expect(page.getByText('Planned the week.')).toBeVisible();
   expect(await readRecord(page, 'task', 'i1')).toMatchObject({ kind: 'project', project_id: 'report' });
   expect(await readRecord(page, 'week_plan', `week:${WEEK}`)).toMatchObject({ finished_at: expect.any(String) });
   await expectSaved(page, 'week_plan', `week:${WEEK}`, { finished_at: expect.any(String) });
@@ -327,7 +327,7 @@ test('answers time blocks on Today offline: how the last one went, then Start an
     await expect(left).toHaveAttribute('aria-valuetext', text);
   }
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Added to To schedule.')).toBeVisible();
+  await expect(page.getByText('Answered Write the report with Partly, 1h 30m left.')).toBeVisible();
   expect(await readRecord(page, 'block_outcome', 'outcome:b1')).toMatchObject({ result: 'partly', remaining_min: 90 });
 
   // The one under way: Start, then Mark done now, and Undo puts it back. On phone, the answer handed the selection back
@@ -338,7 +338,7 @@ test('answers time blocks on Today offline: how the last one went, then Start an
   await now.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(phone ? now.getByRole('button', { name: 'Mark done now' }) : now.getByText('In progress, time left')).toBeVisible();
   await now.getByRole('button', { name: 'Mark done now' }).click();
-  await expect(page.getByText("Marked done. You're free until 4pm.")).toBeVisible();
+  await expect(page.getByText('Marked Write the report done, free until 4pm.')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(times).toBeVisible();
   expect(await readRecord(page, 'time_block', 'b2')).toMatchObject({ started_at: expect.any(String) });
@@ -492,7 +492,7 @@ test('plans the next stretch offline: a milestone in, then Finish', async ({ pag
   await expect(page.getByRole('button', { name: 'Undo: Added Share a loaf to this plan, by Mar 31.' })).toBeVisible();
   await steps(page).getByRole('tab', { name: /Finish/ }).click();
   await (phone ? page.locator('.flowdock').getByRole('button', { name: 'Finish' }) : page.getByRole('button', { name: 'Finish', exact: true })).click();
-  await expect(page.getByText('Your plan for Jan 1 to Mar 31 is set.')).toBeVisible();
+  await expect(page.getByText('Planned Jan 1 to Mar 31.')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' })).toContainText('Share a loaf');
   expect(await readRecord(page, 'settings', 'settings')).toMatchObject({ plan_stretch: { last_planned: '2027-01-01' } });
   await expectSaved(page, 'settings', 'settings', { plan_stretch: { last_planned: '2027-01-01' } });

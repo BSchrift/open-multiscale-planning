@@ -52,7 +52,7 @@ test('the Now card: Start counts down, Mark done now frees the time, and Undo pu
   const done = now.getByRole('button', { name: 'Mark done now' });
   if (phone) await expectTapTarget(done);
   await done.click();
-  await expect(page.getByText("Marked done. You're free until 4pm.")).toBeVisible();
+  await expect(page.getByText('Marked Write the report done, free until 4pm.')).toBeVisible();
   // On phone the now line says it, with the next block marked Next on the day.
   await expect((phone ? page : now).getByText('Free until 4pm', { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('today-free.png') });
@@ -148,7 +148,7 @@ test("on desktop, P pauses and resumes the block under way, and each toast's Und
   // No tap put Pause's toast away, so Resume's takes its place, and its Undo puts the pause back with the old end.
   const toast = page.locator('.toast');
   await expect(toast).toHaveCount(1);
-  await expect(toast).toContainText('Resumed. It now ends at 2:44pm.');
+  await expect(toast).toContainText('Resumed Write the report, now ending at 2:44pm.');
   await page.screenshot({ path: info.outputPath('resume-key-desktop.png') });
   await toast.getByRole('button', { name: 'Undo' }).click();
   await expect(now.getByRole('button', { name: /^Resume, / })).toBeVisible();
@@ -185,7 +185,7 @@ test('a pause running to the end asks the end question, whose Resume runs into t
   await page.screenshot({ path: info.outputPath(`end-paused-${info.project.name}.png`) });
   await prompt.getByRole('button', { name: 'Resume, 28m left' }).click();
   // The toast first: on phone, the tap that shows the block's card puts it away.
-  await expect(page.locator('.toast')).toContainText('Resumed. It now ends at 2:28pm.');
+  await expect(page.locator('.toast')).toContainText('Resumed Write the report, now ending at 2:28pm.');
   const now = await showNow(page, phone);
   await expect(now.getByText(phone ? '1pm to 2:28pm' : 'Now, 1pm to 2:28pm')).toBeVisible();
   await expect(now.getByRole('button', { name: 'Pause, 22 minutes worked, 44% of the block' })).toBeVisible();
@@ -236,7 +236,7 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
     await expect(left).toHaveAttribute('aria-valuetext', text);
   }
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Added to To schedule.')).toBeVisible();
+  await expect(page.getByText('Answered Write the report with Partly, 1h 30m left.')).toBeVisible();
 
   // It waits in To schedule, saying why: on phone in the sheet behind the waiting row. Opened, it offers times.
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });
@@ -530,9 +530,9 @@ test("Mark done in a block's popup: one later today finishes its task and frees 
   await own.getByRole('button', { name: 'Pause' }).click();
   await expect(page.getByText('Paused Write the report')).toBeVisible();
   await own.getByRole('button', { name: 'Resume' }).click();
-  await expect(page.getByText('Resumed. It now ends at 3pm.')).toBeVisible();
+  await expect(page.getByText('Resumed Write the report, now ending at 3pm.')).toBeVisible();
   await own.getByRole('button', { name: 'Mark done' }).click();
-  await expect(page.getByText("Marked done after 30m. You're free until 4pm.")).toBeVisible();
+  await expect(page.getByText('Marked Write the report done after 30m, free until 4pm.')).toBeVisible();
   await expect(own.getByRole('button', { name: 'Mark done' })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`today-done-marked-${info.project.name}.png`) });
   expect(errors).toEqual([]);
@@ -822,6 +822,6 @@ test("a practice on set days, taken off its set time, waits in To schedule on it
   await expect(placeHere).toBeVisible();
   await page.screenshot({ path: info.outputPath(`today-practice-choose-${info.project.name}.png`) });
   await placeHere.click();
-  await expect(page.getByText('Placed Morning run, Fri Nov 6, 9:30am')).toBeVisible();
+  await expect(page.getByText('Placed Morning run on Fri Nov 6, 9:30am.')).toBeVisible();
   expect(errors).toEqual([]);
 });

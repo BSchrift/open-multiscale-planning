@@ -125,7 +125,7 @@ final class TodayUITests: ShellTestCase {
         // The toast first, since it goes after five seconds and the block moves for good. The toast comes as the move is
         // saved, and the block is drawn at its new time once Today has read it back, which on CI's Simulator has taken
         // longer than the toast stays.
-        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Shape the loaf is now '")).firstMatch)
+        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Moved Shape the loaf to '")).firstMatch)
         let moved = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Shape the loaf, ' AND label != %@", before)).firstMatch
         exists(moved)
     }

@@ -126,7 +126,7 @@ final class TaskPopupUITests: ShellTestCase {
         // Save's toast sits over Add task for the five seconds it stays, and a tap meanwhile lands on the toast. Add task
         // alone can read as in reach in the moment before the toast slides in, so the tap waits for the toast to come and
         // go, then for Add task to be in reach.
-        let saved = app.webText("Saved Mix the dough.")
+        let saved = app.webText("Changed Mix the dough.")
         exists(saved)
         XCTAssertTrue(saved.waitForNonExistence(timeout: patience), "Save's toast is still there. On screen:\n\(app.debugDescription)")
         let title = app.searchField("Title")

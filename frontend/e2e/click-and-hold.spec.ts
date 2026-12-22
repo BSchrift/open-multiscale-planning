@@ -360,7 +360,7 @@ test("Today: Move to, Tomorrow asks first when tomorrow has a block at that time
   await expect(page.getByText(/^Moved /)).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`today-tomorrow-ask-${info.project.name}.png`) });
   await press(ask.getByRole('button', { name: 'Replace' }));
-  await expect(page.getByText('Moved Write the report to tomorrow, 4pm. Removed Paint the fence from the calendar.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to tomorrow, 4pm and removed Paint the fence from the calendar.')).toBeVisible();
   await expect(report).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(report).toBeVisible();
@@ -383,7 +383,7 @@ test("Today: Move… in a block's popup, Tomorrow asks first when tomorrow has a
   await expect(page.getByText(/^Moved /)).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`popup-tomorrow-ask-${info.project.name}.png`) });
   await press(ask.getByRole('button', { name: 'Replace' }));
-  await expect(page.getByText('Moved Write the report to tomorrow, 4pm. Removed Paint the fence from the calendar.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to tomorrow, 4pm and removed Paint the fence from the calendar.')).toBeVisible();
   await expect(report).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(report).toBeVisible();

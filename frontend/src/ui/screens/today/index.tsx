@@ -168,11 +168,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   return (
     <div className={`wrap stack24 today${listRows.length || before.length || planning ? ' dlgrid' : ''}`}>
       <Head date={data.date} title="Today" action={planButton} />
-      {planning ? (
-        <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />
-      ) : (
-        <DayListColumn rows={listRows} before={before} today={data.date} />
-      )}
+      {planning && <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />}
       {shown && <PlanCard card={shown} />}
       <Alerts alerts={alerts} />
       {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
@@ -181,6 +177,8 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       ) : (
         <NowCard blocks={data.blocks} layout={layout} />
       )}
+      {/* The column beside the day in a wide window, and under the lead card in a narrower one (today.css). */}
+      {!planning && <DayListColumn rows={listRows} before={before} today={data.date} />}
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
       <ToSchedule date={data.date} onPlan={planToday} missed={missed} landing={props.toSchedule} />
       <NotesToday />

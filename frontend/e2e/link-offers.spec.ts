@@ -93,7 +93,7 @@ test('the popup takes an address: the link at once, and the site’s name with S
   await expect(section.getByRole('link', { name: 'sleepfoundation.org' })).toHaveAttribute('href', SLEEP);
   await expect(popup.getByRole('button', { name: 'Rename Read sleepfoundation.org before bed' })).toBeVisible();
   await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(toast(page)).toContainText('Saved Read sleepfoundation.org before bed.');
+  await expect(toast(page)).toContainText('Changed Read sleepfoundation.org before bed.');
   expect(await readRecord(page, 'task', 'i1')).toMatchObject({ title: 'Read sleepfoundation.org before bed', link_offers_answered: [expect.stringMatching(/^[0-9a-f]{12}$/)] });
 });
 

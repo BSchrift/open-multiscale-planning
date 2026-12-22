@@ -78,7 +78,7 @@ final class CaptureUITests: ShellTestCase {
         // filled button saves it.
         app.tapWeb(anyStartingWith: "On its own", until: app.webButton("Save as a note"))
         app.tapWeb("Save as a note")
-        exists(app.webText("Saved Gate code at the allotment in Notes."))
+        exists(app.webText("Saved Gate code at the allotment to Notes."))
 
         // Notes is a row under More, and the note opens in its popup.
         onTab("More", app.webButton(startingWith: "Notes"), in: app)
@@ -163,7 +163,7 @@ final class CaptureUITests: ShellTestCase {
         add(shot)
         save.tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
-        exists(app.webElement(startingWith: "Saved to Inbox, Tomorrow, 4pm"))
+        exists(app.webElement(startingWith: "Saved Call the bank to Inbox, tomorrow, 4pm"))
         exists(app.webButton("Undo"))
     }
 
@@ -190,7 +190,7 @@ final class CaptureUITests: ShellTestCase {
         add(shot)
         app.webButton("Save").tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
-        exists(app.webElement(startingWith: "Saved to Inbox, tomorrow, between 4pm and "))
+        exists(app.webElement(startingWith: "Saved Buy a birthday card to Inbox, tomorrow, between 4pm and "))
         exists(app.webButton("Undo"))
     }
 
@@ -218,7 +218,7 @@ final class CaptureUITests: ShellTestCase {
         add(shot)
         app.webButton("Save").tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
-        exists(app.webElement(startingWith: "Saved to Inbox, due "))
+        exists(app.webElement(startingWith: "Saved Renew the car insurance to Inbox, due "))
         exists(app.webButton("Undo"))
     }
 
@@ -294,7 +294,7 @@ final class CaptureUITests: ShellTestCase {
         let make = app.webButton("Make it a practice")
         app.clearOfTheKeyboard([name, make])
         make.tap()
-        exists(app.webText("Fix the gate is now a practice."))
+        exists(app.webText("Made Fix the gate a practice."))
     }
 
     /// A web address typed into Capture's name is offered as a link once a space ends it. Taking it keeps the name in

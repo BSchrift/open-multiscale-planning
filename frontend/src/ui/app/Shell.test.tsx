@@ -136,13 +136,19 @@ describe('shell on desktop', () => {
       await waitFor(() => expect(paneOf('Goals')!.childElementCount).toBeGreaterThan(0));
       await finish();
       await userEvent.click(tab('Today'));
+      // Today is above Goals in the sidebar, so it comes in from the left, and Goals goes off to the right.
+      expect(paneOf('Today')!.dataset.enter).toBe('previous');
+      expect(paneOf('Goals')!.dataset.leave).toBe('previous');
       await finish();
-      // Goals comes in again over Today, which stays drawn under it; back to Today before it has.
+      // Goals comes in again from the right, pushing Today out to the left; back to Today before it has.
       await userEvent.click(tab('Goals'));
-      expect(paneOf('Today')).toHaveAttribute('data-leave');
+      expect(paneOf('Goals')!.dataset.enter).toBe('next');
+      expect(paneOf('Today')!.dataset.leave).toBe('next');
       await userEvent.click(tab('Today'));
       expect(paneOf('Today')).not.toHaveStyle({ display: 'none' });
       expect(paneOf('Today')).not.toHaveAttribute('data-leave');
+      expect(paneOf('Today')!.dataset.enter).toBe('previous');
+      expect(paneOf('Goals')!.dataset.leave).toBe('previous');
       await finish();
       expect(paneOf('Today')).not.toHaveStyle({ display: 'none' });
       expect(paneOf('Goals')).toHaveStyle({ display: 'none' });

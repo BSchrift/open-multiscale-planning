@@ -24,13 +24,19 @@ function page(label = 'Goals'): HTMLElement {
   return el;
 }
 
+/** Puts a page `x` px from where it rests, 400px wide, as a motion part way through would: jsdom lays nothing out. */
+const placed = (el: HTMLElement, x: number) => {
+  el.getBoundingClientRect = () => ({ left: x, width: 400 }) as DOMRect;
+  return el;
+};
+
 beforeEach(() => {
   pending = [];
 });
 
 afterEach(async () => {
   // Each test's change ends, so the next starts afresh.
-  screenMoves('tab');
+  screenMoves('next');
   enterScreen(page());
   await land();
   screenMoves(null);
@@ -80,13 +86,16 @@ describe('moving between screens', () => {
     expect(shown.dataset.enter).toBeUndefined();
   });
 
-  it('holds the page left under the new one, out of reach, until that has come in', async () => {
+  it('holds the page left still under the new one, out of reach, moves it the same way as that comes in, and lets it go once it has', async () => {
     const [left, shown] = [page('Inbox'), page()];
     const gone = vi.fn();
-    screenMoves('tab');
+    screenMoves('next');
     leaveScreen(left, gone);
+    // Still, under, until the page coming in starts to.
+    expect(left.dataset.leave).toBe('');
     enterScreen(shown);
-    expect(left).toHaveAttribute('data-leave');
+    expect(shown.dataset.enter).toBe('next');
+    expect(left.dataset.leave).toBe('next');
     expect(gone).not.toHaveBeenCalled();
     await land();
     expect(gone).toHaveBeenCalledOnce();
@@ -100,39 +109,69 @@ describe('moving between screens', () => {
     expect(gone).toHaveBeenCalledOnce();
   });
 
-  it('a second change while a page comes in lets the first one\'s page left go at once, and holds the page coming in instead', async () => {
-    const [inbox, goals, today] = [page('Inbox'), page(), page('Today')];
+  it('a second change while pages move carries each on from where it had got to', async () => {
+    const [inbox, goals] = [page('Inbox'), page()];
     const [inboxGone, goalsGone] = [vi.fn(), vi.fn()];
-    screenMoves('tab');
+    screenMoves('next');
     leaveScreen(inbox, inboxGone);
     enterScreen(goals);
-    screenMoves('tab');
+    // Part way: Goals has a quarter of its width to come, and Inbox three quarters of its own gone, to the left.
+    placed(goals, 100);
+    placed(inbox, -300);
+    // Back to Inbox before Goals has come in: each turns around from where it is.
+    screenMoves('previous');
     leaveScreen(goals, goalsGone);
-    enterScreen(today);
-    expect(inboxGone).toHaveBeenCalledOnce();
-    // Coming in no more, it stays whole under the next.
-    expect(goals.dataset.enter).toBeUndefined();
-    expect(goalsGone).not.toHaveBeenCalled();
+    enterScreen(inbox);
+    expect(inbox.dataset.enter).toBe('previous');
+    expect(inbox.style.getPropertyValue('--from')).toBe('-75%');
+    expect(goals.dataset.leave).toBe('previous');
+    expect(goals.style.getPropertyValue('--from')).toBe('25%');
+    expect(inboxGone).not.toHaveBeenCalled();
     await land();
     expect(goalsGone).toHaveBeenCalledOnce();
-    expect(today.dataset.enter).toBeUndefined();
+    expect(inbox.dataset.enter).toBeUndefined();
+    expect(inbox.style.getPropertyValue('--from')).toBe('');
+    expect(goals.style.getPropertyValue('--from')).toBe('');
   });
 
-  it("brings a page in once it has drawn something, as its screen's code and data come, not while it's empty", async () => {
+  it("a second change to a third page takes the first one's page left along, still leaving, from where it is", async () => {
+    const [inbox, goals, notes] = [page('Inbox'), page(), page('Notes')];
+    const [inboxGone, goalsGone] = [vi.fn(), vi.fn()];
+    screenMoves('next');
+    leaveScreen(inbox, inboxGone);
+    enterScreen(goals);
+    placed(inbox, -300);
+    placed(goals, 100);
+    screenMoves('next');
+    leaveScreen(goals, goalsGone);
+    enterScreen(notes);
+    expect(notes.dataset.enter).toBe('next');
+    expect(notes.style.getPropertyValue('--from')).toBe('');
+    expect([inbox.dataset.leave, inbox.style.getPropertyValue('--from')]).toEqual(['next', '-75%']);
+    expect([goals.dataset.leave, goals.style.getPropertyValue('--from')]).toEqual(['next', '25%']);
+    expect(inboxGone).not.toHaveBeenCalled();
+    await land();
+    expect(inboxGone).toHaveBeenCalledOnce();
+    expect(goalsGone).toHaveBeenCalledOnce();
+  });
+
+  it("brings a page in once it has drawn something, as its screen's code and data come, not while it's empty, holding the page left still meanwhile", async () => {
     const [left, shown] = [page('Inbox'), page()];
     const back = document.createElement('button');
     back.className = 'backbtn';
     shown.append(back);
     const gone = vi.fn();
-    screenMoves('tab');
+    screenMoves('next');
     leaveScreen(left, gone);
     showScreen(shown);
     screenMoves(null);
     await Promise.resolve();
     expect(shown.dataset.enter).toBeUndefined();
+    expect(left.dataset.leave).toBe('');
     shown.append(document.createElement('section'));
     await Promise.resolve();
-    expect(shown.dataset.enter).toBe('tab');
+    expect(shown.dataset.enter).toBe('next');
+    expect(left.dataset.leave).toBe('next');
     expect(gone).not.toHaveBeenCalled();
     await land();
     expect(gone).toHaveBeenCalledOnce();
@@ -141,16 +180,16 @@ describe('moving between screens', () => {
   it('brings a page in at once when it has drawn already', () => {
     const shown = page();
     shown.append(document.createElement('section'));
-    screenMoves('tab');
+    screenMoves('previous');
     showScreen(shown);
-    expect(shown.dataset.enter).toBe('tab');
+    expect(shown.dataset.enter).toBe('previous');
   });
 
   it("just shows a page that hasn't drawn by --dur-medium, and lets the page left go then", async () => {
     vi.useFakeTimers();
     const [left, shown] = [page('Inbox'), page()];
     const gone = vi.fn();
-    screenMoves('tab');
+    screenMoves('next');
     leaveScreen(left, gone);
     showScreen(shown);
     screenMoves(null);
@@ -161,7 +200,7 @@ describe('moving between screens', () => {
     expect(shown.dataset.enter).toBeUndefined();
   });
 
-  it('leaves a still copy of a page taken away, out of reach and read by nothing, until the new page has come in', async () => {
+  it('leaves a still copy of a page taken away, out of reach and read by nothing, moving back off over the page shown until that has come in', async () => {
     const left = page('Project');
     left.innerHTML = '<h1 id="title">Bake a loaf</h1><input type="radio" name="when" checked>';
     const shown = page();
@@ -171,6 +210,8 @@ describe('moving between screens', () => {
     left.remove();
     await Promise.resolve();
     const copy = document.querySelector<HTMLElement>('.pane[data-leave]')!;
+    expect(copy.dataset.leave).toBe('back');
+    expect(shown.dataset.enter).toBe('back');
     expect(copy.textContent).toBe('Bake a loaf');
     expect(copy).toHaveAttribute('aria-hidden', 'true');
     expect(copy).toHaveAttribute('inert');
@@ -179,6 +220,22 @@ describe('moving between screens', () => {
     expect(copy.querySelector('[id], [name]')).toBeNull();
     await land();
     expect(document.querySelector('.pane[data-leave]')).toBeNull();
+  });
+
+  it('a page taken away while it was still coming in leaves from where it had got to', async () => {
+    const [goals, project] = [page(), page('Project')];
+    screenMoves('forward');
+    leaveScreen(goals, () => {});
+    enterScreen(project);
+    placed(project, 100);
+    screenMoves('back');
+    leaveCopy(project);
+    enterScreen(goals);
+    project.remove();
+    await Promise.resolve();
+    const copy = document.querySelector<HTMLElement>('.pane[data-leave]:not([aria-label])')!;
+    expect([copy.dataset.leave, copy.style.getPropertyValue('--from')]).toEqual(['back', '25%']);
+    await land();
   });
 
   it('copies nothing for a page that stays, as one React puts back at once in development does', async () => {

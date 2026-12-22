@@ -44,21 +44,123 @@
   animation: fade-in var(--dur-medium) var(--ease) both;
 }
 
-/* Screens (app/motion.ts): as the screen changes the new page, the live page itself, fades in over the page left, so it
-   takes taps from its first frame and no frame shows neither page, while the bars around it stay put. The page left
-   stays drawn under it, out of reach, until it has come in: the page itself, or for a page taken away, a still copy.
-   It fades whichever way the screen moved, and doesn't slide: a page that moved would move what's on it from under a
-   quick tap. */
-.pane[data-enter] {
-  z-index: var(--z-raised);
-  background: var(--ground);
-  animation: fade-in var(--dur-medium) var(--ease) both;
+/* Screens (app/motion.ts): the screen slides as it changes, while the bars around it stay put. The new page is the live
+   page from its first frame, so it takes taps as it comes in, and the page left stays drawn under it or beside it, out
+   of reach, until it has come in. Each slides on the slower duration larger surfaces take, by its share of the width,
+   multiplied by --motion-distance. A change that takes over part way starts each page from where it had got to
+   (--from, set by motion.ts). */
+
+/* Where a page starts and ends, set on the page alone: a page's own, so setting it restyles nothing inside the page. */
+@property --from {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0%;
 }
 
-/* Its own layer under the new page, so what it floats, such as Inbox's Process button, goes under the new page too. */
+@property --to {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+/* The pages slide within the area beside the sidebar and above the tab bar, and nothing shows outside it or scrolls
+   sideways. */
+.mainarea {
+  overflow: clip;
+}
+
+/* The page coming in, over the page left, with the ground under it. */
+.pane[data-enter] {
+  --from: 100%;
+  z-index: var(--z-raised);
+  background: var(--ground);
+  animation: screen-in var(--dur-slow) var(--ease) both;
+}
+
+/* Between tabs, from the side its tab is on: a tab further right, or further down the sidebar, from the right. */
+.pane[data-enter='previous'] {
+  --from: -100%;
+}
+
+/* Into a page: over the page left, with an edge that lifts it off it. */
+.pane[data-enter='forward'] {
+  box-shadow: var(--shadow-2);
+}
+
+/* Back: the page shown again comes back from a third of the way left, brightening, under the page leaving. */
+.pane[data-enter='back'] {
+  --from: -30%;
+  z-index: 0;
+  animation-name: screen-in, undim;
+}
+
+/* The page left: still and under until the new page starts to come in, then moving with it, out of reach on its own
+   layer, so what it floats, such as Inbox's Process button, goes with it. */
 .pane[data-leave] {
   z-index: 0;
   pointer-events: none;
+  transform: translateX(calc(var(--from) * var(--motion-distance)));
+}
+
+/* Between tabs, edge to edge with the page coming in, out the other side. */
+.pane[data-leave='next'] {
+  --to: -100%;
+  animation: screen-out var(--dur-slow) var(--ease) both;
+}
+
+.pane[data-leave='previous'] {
+  --to: 100%;
+  animation: screen-out var(--dur-slow) var(--ease) both;
+}
+
+/* Into a page: a third of the way left, dimming, under the page coming in. */
+.pane[data-leave='forward'] {
+  --to: -30%;
+  animation: screen-out var(--dur-slow) var(--ease) both, dim var(--dur-slow) var(--ease) both;
+}
+
+/* Back: off to the right, over the page shown again, with the ground under it. */
+.pane[data-leave='back'] {
+  --to: 100%;
+  z-index: var(--z-raised);
+  background: var(--ground);
+  box-shadow: var(--shadow-2);
+  animation: screen-out var(--dur-slow) var(--ease) both;
+}
+
+/* What a page floats on the window, such as Inbox's Process button, keeps its place on the page while the page moves.
+   Moving, the page holds it from the top of what it scrolls rather than from the window, so it's put back by the
+   page's scroll, which motion.ts sets on it (--scrolled). */
+.pane[data-enter] .tray,
+.pane[data-leave] .tray {
+  translate: 0 var(--scrolled);
+}
+
+@keyframes screen-in {
+  from {
+    transform: translateX(calc(var(--from) * var(--motion-distance)));
+  }
+}
+
+@keyframes screen-out {
+  from {
+    transform: translateX(calc(var(--from) * var(--motion-distance)));
+  }
+  to {
+    transform: translateX(calc(var(--to) * var(--motion-distance)));
+  }
+}
+
+@keyframes dim {
+  to {
+    filter: brightness(0.9);
+  }
+}
+
+@keyframes undim {
+  from {
+    filter: brightness(0.9);
+  }
 }
 
 @keyframes fade-in {
@@ -68,12 +170,17 @@
 }
 
 /* With reduced motion a fold opens and shuts at once, rows show at once, and the screen changes at once, the page left
-   going as the new one shows (app/motion.ts doesn't ask for any of it either). */
+   going as the new one shows (app/motion.ts doesn't ask for any of it either, and --motion-distance is 0). */
 @media (prefers-reduced-motion: reduce) {
   .foldbox,
   .foldin,
   [data-arrive],
-  .pane[data-enter] {
+  .pane[data-enter],
+  .pane[data-enter='back'],
+  .pane[data-leave='next'],
+  .pane[data-leave='previous'],
+  .pane[data-leave='forward'],
+  .pane[data-leave='back'] {
     transition: none;
     animation: none;
   }

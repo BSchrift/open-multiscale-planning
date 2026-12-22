@@ -3,7 +3,7 @@
 // prompt's Not done, Answer later and Still going. today.spec.ts has Start, the ring, Mark done now with a block after,
 // and Partly. On phone the Now card is the block raised on the day, and a block that ended asks on itself there.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded } from './seed';
 import type { Seed } from './seed';

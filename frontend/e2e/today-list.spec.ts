@@ -2,7 +2,7 @@
 // accessibility text sizes, where a row grows with its words and a calendar's fixed hours can't. Desktop's list is
 // unchanged, so these run on phone.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, textSize } from './seed';
 import type { Seed } from './seed';

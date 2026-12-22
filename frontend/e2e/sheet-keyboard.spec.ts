@@ -4,7 +4,7 @@
 // much it covers from the visual viewport. So this has the visual viewport end where an iPhone's keyboard and the bar of
 // arrows and Done above it begin, 380pt up, as keyboard.ts would see it, and draws a stand-in keyboard there for the
 // screenshots. The iPhone's own versions of these, with the real keyboard, are in TaskPopupUITests and CaptureUITests.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openSeeded } from './seed';
 import type { Seed } from './seed';

@@ -1,6 +1,6 @@
 // Process into a goal's backlog: B then a goal's number on desktop, Goal backlog then Add on phone.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { fromPlaceList } from './journeys/journey';
 import { expectOnTop, expectTapTarget, openSeeded, readRecord, textSize } from './seed';

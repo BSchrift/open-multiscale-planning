@@ -4,7 +4,7 @@
 // the row at that time. On phone at the largest text it scrolls as one list, with no sideways scroll, its words inside
 // its controls and its targets whole.
 
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
@@ -231,7 +231,8 @@ test('a choice keeps focus while its tap saves, nothing dims, and its row says w
 
 test("in a narrow desktop window, Plan today takes the day list's place without narrowing the day", async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'a desktop window');
-  await page.setViewportSize({ width: 800, height: 900 });
+  // The Mac app's window is never narrower than 900, its narrowest.
+  await page.setViewportSize({ width: onMac ? 900 : 800, height: 900 });
   const errors = await open(page);
   const day = page.getByRole('region', { name: "Today's timeline" });
   const before = (await day.boundingBox())!.width;

@@ -24,7 +24,7 @@ final class DoneUITests: ShellTestCase {
         // Mark how it went asks the missed blocks question, and the answer's toast has Undo.
         let mark = app.labeled("Mark how it went: Shape the dough")
         let done = app.labeled("Done: Shape the dough")
-        let said = app.webText("Shape the dough: done.")
+        let said = app.webText("Answered Shape the dough with Done.")
         app.tap(mark, until: done)
         app.tap(done, until: said)
         app.tapLabeled("Undo", until: mark)

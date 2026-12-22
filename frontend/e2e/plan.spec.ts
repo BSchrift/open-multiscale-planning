@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, textSize } from './seed';
+import { expectTapTarget, openSeeded, screenStill, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -26,6 +26,7 @@ async function openPlan(page: Page, seeds: readonly Seed[] = [...records, planne
   // A tab on both layouts: on phone, Plan took Week's place in the tab bar.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
+  await screenStill(page);
 }
 
 /** Mid-stretch the card has no button: planning early is in More for Plan, as is changing the cadence. */

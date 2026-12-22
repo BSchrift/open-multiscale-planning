@@ -56,19 +56,6 @@ describe('the stylesheets', () => {
   // drawn in front. Each calendar draws the line before its blocks, so the line takes no z-index of its own (which would
   // lift it, dot and all, over them); the dot takes one. Phone Week's rows hold a block in the flow, under anything
   // positioned, so there the line is left out of a row that holds one, and only the dot shows. Neither takes a pointer.
-  // A sheet's own scrim is never over it: every rule that lifts a scrim lifts the sheet after it by one more, and the
-  // general rules weigh less than a sheet's own, which has two classes.
-  it('lift a sheet over its own scrim', () => {
-    const css = readFileSync(join(ui, 'styles/shell.css'), 'utf8');
-    const lifts = [...css.matchAll(/\[data-layout='phone'\] :where\(([^)]*)\) ([~+]) \.(scrim|sheet) \{\s*z-index: calc\(var\(--z-overlay\) \+ (\d)\)/g)].map(([, , , what, by]) => [what, Number(by)]);
-    expect(lifts).toEqual([
-      ['scrim', 2],
-      ['sheet', 3],
-      ['scrim', 4],
-      ['sheet', 5],
-    ]);
-  });
-
   it('leave the current step its one look in weekly planning too', () => {
     const css = readFileSync(join(ui, 'screens/planning/planning.css'), 'utf8');
     expect([...css.matchAll(/([^{}]*\.(?:steptab|flowstep)[^{}]*)\{([^}]*)\}/g)].filter(([, , rule]) => /background|box-shadow|font-weight/.test(rule!)).map(([, selector]) => selector!.trim()).filter((x) => !x.includes('.stepcount'))).toEqual([]);

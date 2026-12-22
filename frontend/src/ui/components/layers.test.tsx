@@ -37,6 +37,30 @@ describe('the layer stack', () => {
     expect(screen.getByText('Page')).toBeInTheDocument();
   });
 
+  it('draws a layer and its scrim over the ones open before it, wherever they sit in the page', () => {
+    render(
+      <div data-layout="phone">
+        <button className="scrim" type="button" style={{ zIndex: 42 }} data-testid="popup scrim" />
+        <div role="dialog" aria-label="Popup" style={{ zIndex: 43 }} />
+        <button className="scrim" type="button" style={{ zIndex: 40 }} data-testid="card scrim" />
+        <div role="dialog" aria-label="Card" style={{ zIndex: 41 }} />
+      </div>,
+    );
+    const at = (el: HTMLElement) => Number(getComputedStyle(el).zIndex);
+    const [popup, card] = [screen.getByRole('dialog', { name: 'Popup', hidden: true }), screen.getByRole('dialog', { name: 'Card', hidden: true })];
+    // The card's sheet, then the popup it opens, which is drawn over it already.
+    openLayer(card);
+    const closePopup = openLayer(popup);
+    expect([at(card), at(popup)]).toEqual([41, 43]);
+    closePopup();
+    // The other way round, the later one is lifted, its scrim between the two.
+    openLayer(popup);
+    delete card.dataset.layer;
+    openLayer(card);
+    expect(at(screen.getByTestId('card scrim'))).toBeGreaterThan(at(popup));
+    expect(at(card)).toBeGreaterThan(at(screen.getByTestId('card scrim')));
+  });
+
   it('gives a key to the innermost layer only', () => {
     render(
       <div data-layout="desktop">

@@ -2,7 +2,7 @@
 // ending now, and a new account. The runner times screens on these, so here they only have to arrive whole, and, once
 // the runner has launched the app on them, hold what that first launch leaves.
 
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import { emptyAccount, historyChanges, historyFacts } from '../src/core/history-testing';
 import { openLaunched } from './perf/harness';
 import { openWithHistory, pane, readRecord } from './seed';
@@ -25,7 +25,7 @@ test('a new account opens on Today with nothing in it', async ({ page }) => {
 });
 
 test('a history the runner has launched on holds what that first launch leaves, so no timed launch is it', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'The runner times Chromium only, whose database is on OPFS, where a reload keeps every commit.');
+  test.skip(browserName !== 'chromium' || onMac, 'The runner times Chromium only, whose database is on OPFS, where a reload keeps every commit.');
   const weeks = historyChanges({ weeks: 8, now: Date.now() });
   await openLaunched(page, weeks);
   // The records carry no expiry, as those from before retention don't. The first launch gives each its own

@@ -1,7 +1,7 @@
 // Week's band: the tasks given a day with no time, as chips above each day on desktop, each with its circle, and a card
 // or a chip dragged between the band and the day's hours. On phone, a count of each day's list under it in the strip.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { grabMouse, openSeeded, readRecord } from './seed';
 import type { Seed } from './seed';

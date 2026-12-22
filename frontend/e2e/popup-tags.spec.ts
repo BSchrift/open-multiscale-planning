@@ -1,7 +1,7 @@
 // The task popup's Tags: the task's tags as pills after its dates, one added from the list under the field on desktop or
 // from the Tags sheet on phone, one removed with its button, all saved by Save, with Undo.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectOnTop, expectTapTarget, go, openSeeded, pane, readRecord } from './seed';
 import type { Seed } from './seed';

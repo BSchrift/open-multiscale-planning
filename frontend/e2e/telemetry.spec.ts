@@ -2,7 +2,7 @@ import { expect, test } from './platform';
 import type { Page, Request } from '@playwright/test';
 import { signIn, standInApi } from './api';
 import type { SentEvent } from './api';
-import { openSeeded, saved } from './seed';
+import { drawn, openSeeded, saved } from './seed';
 
 const NOW = new Date('2026-11-04T15:00:00Z');
 
@@ -39,6 +39,7 @@ test('signed in, it reports each minute the syncs it made and their bytes', asyn
   await openSeeded(page);
   // Its screen loaded, as a module of its own, so the reload cancels none.
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await drawn(page);
   // Saved before the reload, which otherwise can come before phone WebKit's save and open a first-run app. Before the
   // sign-in, too, since that can take a few seconds on OPFS, and a page signed in that long syncs before the reload.
   await saved(page, 'setup_done_at');

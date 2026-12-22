@@ -204,6 +204,12 @@ export async function go(page: Page, label: string, heading: string | RegExp = l
   // Inbox carries its count.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: new RegExp(`^${label}( \\d+)?$`) }).click();
   await expect(pane(page, label).getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+  await drawn(page);
+}
+
+/** The screen showing is drawn, not only its name at the head of a page still loading. */
+export async function drawn(page: Page): Promise<void> {
+  await expect(page.locator('.loading:visible')).toHaveCount(0);
 }
 
 /**

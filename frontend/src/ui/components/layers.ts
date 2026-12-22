@@ -16,6 +16,8 @@ export function openLayer(el: HTMLElement): () => void {
   const root = el.closest('[data-layout]') ?? document.querySelector('[data-layout]') ?? document.body;
   const set: Element[] = [];
   let node: Element = el;
+  // Live itself, even where a layer that reopened first, as two sheets come back with their pane, took it for the page.
+  for (const mine of [el, el.previousElementSibling]) if (mine && (mine === el || mine.matches('.scrim'))) mine.removeAttribute('inert');
   while (node !== root && node.parentElement && node !== document.body) {
     for (const sibling of node.parentElement.children) {
       if (sibling === node || sibling.hasAttribute('inert') || spared(sibling, el)) continue;
@@ -23,6 +25,7 @@ export function openLayer(el: HTMLElement): () => void {
       set.push(sibling);
     }
     node = node.parentElement;
+    if (node !== root) node.removeAttribute('inert');
   }
   return () => {
     for (const element of set) element.removeAttribute('inert');

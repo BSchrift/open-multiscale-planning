@@ -50,6 +50,12 @@
   min-width: 0;
 }
 
+/* A long word in the name breaks inside the card. */
+[data-layout] :is(.pxhead > h1, .pxedit, .pxedit > span:first-child) {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
 [data-layout] .pxedit {
   display: inline-flex;
   align-items: center;

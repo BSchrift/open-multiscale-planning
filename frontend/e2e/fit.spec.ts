@@ -216,8 +216,8 @@ test('a changed popup stays open on Esc and a press outside, says so, and Enter 
 test("on phone, the now line meets no words in Today's list at the largest text", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "Desktop's list marks now on its block's row, with no line");
   await start(page, true);
-  // Over an hour on, between blocks, where the list has a row of its own for now.
-  await page.clock.setFixedTime(new Date(NOW.getTime() + 75 * 60_000));
+  // Before the day's first block, where the list has a row of its own for now.
+  await page.clock.setFixedTime(new Date(NOW.getTime() - 130 * 60_000));
   await page.reload();
   await settled(page);
   await textSize(page, 53);

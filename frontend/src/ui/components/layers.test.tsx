@@ -61,6 +61,27 @@ describe('the layer stack', () => {
     expect(at(card)).toBeGreaterThan(at(screen.getByTestId('card scrim')));
   });
 
+  it('is live when it reopens after the layer under it, as two sheets come back with their pane', () => {
+    render(
+      <div data-layout="phone">
+        <main>Page</main>
+        <div role="dialog" aria-label="Lower" />
+        <button className="scrim" type="button" aria-hidden="true" />
+        <div role="dialog" aria-label="Upper" />
+      </div>,
+    );
+    const [main, lower, scrim, upper] = ['main', '[aria-label="Lower"]', '.scrim', '[aria-label="Upper"]'].map((s) => document.querySelector<HTMLElement>(s)!);
+    const closeLower = openLayer(lower!);
+    const closeUpper = openLayer(upper!);
+    expect([upper, scrim].some((el) => el!.hasAttribute('inert'))).toBe(false);
+    expect([main, lower].every((el) => el!.hasAttribute('inert'))).toBe(true);
+    closeUpper();
+    expect(lower).not.toHaveAttribute('inert');
+    expect(main).toHaveAttribute('inert');
+    closeLower();
+    expect(document.querySelector('[inert]')).toBeNull();
+  });
+
   it('gives a key to the innermost layer only', () => {
     render(
       <div data-layout="desktop">

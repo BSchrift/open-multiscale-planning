@@ -51,7 +51,11 @@ async function expectContained(page: Page, screen: string, root?: Locator) {
     const name = (el: Element) => `${el.tagName.toLowerCase()}${[...el.classList].map((c) => `.${c}`).join('')}`;
     const page = document.documentElement;
     if (page.scrollWidth > page.clientWidth) out.add(`the page scrolls sideways: ${page.scrollWidth}px in ${page.clientWidth}px`);
-    if (root.scrollWidth > root.clientWidth + 1) out.add(`the screen scrolls sideways: ${root.scrollWidth}px in ${root.clientWidth}px`);
+    if (root.scrollWidth > root.clientWidth + 1) {
+      const right = root.getBoundingClientRect().right;
+      const past = [...root.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > right + 1).slice(0, 2);
+      out.add(`the screen scrolls sideways: ${root.scrollWidth}px in ${root.clientWidth}px, past it ${past.map(name).join(', ')}`);
+    }
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let text = walker.nextNode(); text; text = walker.nextNode()) {
       if (!text.textContent?.includes('Supercalifragilistic')) continue;

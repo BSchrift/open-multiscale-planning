@@ -611,7 +611,8 @@ test('at the largest text, the close dialog takes the screen and scrolls as one,
     { type: 'project', id: 'k', fields: { objective_id: 'home', title: 'Kitchen renovation', state: 'active', start: '2026-09-01', end: '2026-12-31' } },
     { type: 'task', id: 'k1', fields: { kind: 'project', project_id: 'k', title: 'Ask neighbours for fitter recommendations', estimate_min: 30 } },
     { type: 'task', id: 'k2', fields: { kind: 'project', project_id: 'k', title: 'Measure the walls', estimate_min: 60 } },
-    { type: 'task', id: 'k3', fields: { kind: 'project', project_id: 'k', title: 'Get three quotes', estimate_min: 90 } },
+    // A word no hyphenation can break, as a long word is wherever the system has no hyphenation for its language.
+    { type: 'task', id: 'k3', fields: { kind: 'project', project_id: 'k', title: 'Get quotes for the 3000x600x38mm worktop', estimate_min: 90 } },
   ]);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
   await page.getByRole('button', { name: /^Home/ }).first().click();

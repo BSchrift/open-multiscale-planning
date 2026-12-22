@@ -30,7 +30,10 @@ import { Icon } from '../components/ds/Icon';
 import type { IconName } from '../components/ds/Icon';
 import { Button } from '../components/ds/Button';
 import { Loading } from '../components/ds/Layout';
-import { Tooltips } from '../components/ds/Tooltip';
+
+// Nothing is hovered before the first draw, so tooltips load after it, out of the page's first scripts. Their code not
+// arriving, as offline, leaves the app without them rather than stopping it.
+const Tooltips = lazy(() => import('../components/ds/Tooltip').then((m) => ({ default: m.Tooltips }), () => ({ default: () => null })));
 
 // The iPhone's widgets and their links: loaded only where they exist, so the browser's first load doesn't carry them.
 const WidgetSync = lazy(() => import('./widgets'));
@@ -561,7 +564,9 @@ export function Shell(props: { initial?: Route }) {
         )}
         <SwitchAccount />
         <CalendarConnected />
-        <Tooltips />
+        <Suspense fallback={null}>
+          <Tooltips />
+        </Suspense>
       </ToastProvider>
     </div>
   );

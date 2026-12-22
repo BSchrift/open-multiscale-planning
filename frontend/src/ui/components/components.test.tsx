@@ -1070,6 +1070,28 @@ describe('leaving a sheet', () => {
     vi.restoreAllMocks();
   });
 
+  it('lets the page behind be dropped on while it is aside, as a card held in it is dragged out', async () => {
+    function Host() {
+      const [aside, setAside] = useState(false);
+      return (
+        <>
+          <main>Day</main>
+          <Sheet label="To schedule" aside={aside} onClose={vi.fn()}>
+            <button type="button" onClick={() => setAside(!aside)}>Hold</button>
+          </Sheet>
+        </>
+      );
+    }
+    await inApp(<Host />, 'phone');
+    const behind = () => !!screen.getByText('Day').closest('[inert]');
+    expect(behind()).toBe(true);
+    fireEvent.click(screen.getByText('Hold'));
+    expect(behind()).toBe(false);
+    expect(document.querySelector('.sheet')).toHaveClass('aside');
+    fireEvent.click(screen.getByText('Hold'));
+    expect(behind()).toBe(true);
+  });
+
   it('on phone draws one grabber, its own or the one its contents bring', async () => {
     await inApp(<Sheet label="Tags" onClose={vi.fn()}>Tags</Sheet>, 'phone');
     expect(document.querySelectorAll('.sheetgrab')).toHaveLength(1);

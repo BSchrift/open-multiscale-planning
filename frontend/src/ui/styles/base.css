@@ -84,7 +84,7 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
    strikes through the block under way; only its dot comes in front. */
 /* Today's date figure, on every strip, day picker and day heading: --card on an --ink disc, the one mark of today, never
    the chosen look or the current place's. */
-.todayfig{display:inline-grid;place-items:center;min-width:1.75em;height:1.75em;border-radius:var(--radius-circle);background:var(--ink);color:var(--card);font-weight:var(--fw-strong);line-height:1}
+.todayfig{display:inline-grid;place-items:center;min-width:1.75em;height:1.75em;margin-block:-.21em;border-radius:var(--radius-circle);background:var(--ink);color:var(--card);font-weight:var(--fw-strong);line-height:1}
 .nowline{position:absolute;left:-6px;right:0;height:2px;background:var(--ink);pointer-events:none}
 .nowline i{position:absolute;left:0;top:-3px;z-index:var(--z-raised);width:8px;height:8px;border-radius:var(--radius-circle);background:var(--ink)}
 .p-r{background:var(--danger-tint);color:var(--danger)}

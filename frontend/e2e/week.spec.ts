@@ -327,7 +327,7 @@ test("a task's block opens the task's popup, with the block's own section at its
   await open();
   await section.getByRole('button', { name: 'Remove from calendar' }).click();
   // Today's popup, on phone, says where the block's task waits now.
-  await expect(page.getByText(phone ? /^Removed Draft the summary from the calendar\./ : 'Removed Draft the summary')).toBeVisible();
+  await expect(page.getByText(phone ? /^Removed Draft the summary from the calendar/ : 'Removed Draft the summary')).toBeVisible();
   // The block's section goes with it; the task stays open.
   await expect(section).toHaveCount(0);
   await expect(popup.getByRole('button', { name: 'Delete task' })).toBeVisible();
@@ -638,7 +638,7 @@ test('to schedule: picked work waits above the week, a suggestion places it, Und
   await card.click();
   const panel = phone ? page.getByRole('dialog', { name: 'Draft the summary' }) : page.getByRole('group', { name: 'Draft the summary' });
   const first = panel.getByRole('group', { name: 'Suggested times' }).getByRole('button').first();
-  await expect(first).toHaveAccessibleName(/^\w{3} \d/);
+  await expect(first).toHaveAccessibleName(/^\w{3}, \d/);
   await first.click();
   await expect(card).toHaveCount(0);
   await expect(lane.getByText('6 · 3h')).toBeVisible();

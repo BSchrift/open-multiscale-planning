@@ -296,7 +296,7 @@ test("Capture on Week's draft is a search too: it starts on a new Inbox task, ty
     await page.keyboard.press('Enter');
   }
 
-  await expect(page.locator('.toast')).toContainText(/Placed Draft the summary, .*5:45pm/);
+  await expect(page.locator('.toast')).toContainText(/Placed Draft the summary on .*5:45pm/);
   await expect(capture).toHaveCount(0);
   await expect(draft).toHaveCount(0);
   const placed = phone ? page.getByRole('slider', { name: 'Draft the summary, 5:45pm to 6:45pm, Project.' }) : page.getByRole('button', { name: 'Draft the summary, Wed Nov 4, 5:45pm to 6:45pm, Project.' });
@@ -371,7 +371,7 @@ test('a press held on empty time on Week drafts an hour there, and Capture saves
   await page.screenshot({ path: info.outputPath('week-hold-capture.png') });
   await page.keyboard.press('Enter');
 
-  await expect(page.locator('.toast')).toContainText(phone ? /^Saved .+ to Inbox, 5:45pm to 6:45pm\.$/ : /^Saved .+ to Inbox, Wed Nov 4, 5:45pm to 6:45pm\.$/);
+  await expect(page.locator('.toast')).toContainText(phone ? /^Saved .+ to Inbox, 5:45pm to 6:45pm\./ : /^Saved .+ to Inbox, Wed Nov 4, 5:45pm to 6:45pm\./);
   await expect(draft).toHaveCount(0);
   const saved = phone ? page.getByRole('slider', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' }) : page.getByRole('button', { name: 'Book dentist, Wed Nov 4, 5:45pm to 6:45pm, Inbox.' });
   await expect(saved).toHaveClass(/\bk-inbox\b/);

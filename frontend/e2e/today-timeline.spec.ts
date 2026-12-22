@@ -618,7 +618,7 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   }
 
   // Placed in the drafted time for its own length, rather than made anew, and Undo takes it off again.
-  await expect(page.locator('.toast')).toContainText(/Placed Write the report, .*5:45pm/);
+  await expect(page.locator('.toast')).toContainText(/Placed Write the report on .*5:45pm/);
   await expect(capture).toHaveCount(0);
   await expect(draft).toHaveCount(0);
   const placed = page.locator('[aria-label^="Write the report, 5:45pm to 6:45pm"]');

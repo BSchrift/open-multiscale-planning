@@ -161,13 +161,13 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
     await expect(page.getByRole('heading', { name: 'Thursday', level: 1 })).toBeVisible();
     await page.getByRole('button', { name: 'Place here' }).click();
     const toast = page.getByText(/^Placed Write the opening scene on Thu Nov 5, /);
-    const time = (await toast.textContent())!.replace('Placed Write the opening scene, Thu Nov 5, ', '');
+    const time = (await toast.textContent())!.replace('Placed Write the opening scene on Thu Nov 5, ', '').replace(/\.$/, '');
     // Still to come, so a slider on Thursday's day.
     await expect(page.getByRole('slider', { name: new RegExp(`^Write the opening scene, ${time} to `) })).toBeVisible();
   } else {
     await actions.getByRole('group', { name: 'Suggested times for Write the opening scene' }).getByRole('button').first().click();
     const toast = page.getByText(/^Placed Write the opening scene on /);
-    const label = (await toast.textContent())!.replace('Placed Write the opening scene, ', '');
+    const label = (await toast.textContent())!.replace('Placed Write the opening scene on ', '').replace(/\.$/, '');
     await expect(lane.getByRole('button', { name: /^Write the opening scene, / })).toHaveCount(0);
     await tab(page, phone, 'Week');
     await expect(page.getByRole('button', { name: new RegExp(`^Write the opening scene, ${label} to `) })).toBeVisible();

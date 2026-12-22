@@ -34,6 +34,8 @@ export function Sheet(props: {
   dirty?: boolean;
   /** On phone it draws its own top, grabber and all, that drags it closed, such as Capture's with its field's label. */
   ownTop?: boolean;
+  /** Out of the way while something held in it is dragged onto the page behind, which is live meanwhile to be let go on. */
+  aside?: boolean;
   /** Another class for the sheet, for one that sizes itself. */
   className?: string;
   /** Out of sight while a dialog it opened takes its place, such as Project settings' close dialog. */
@@ -51,7 +53,7 @@ export function Sheet(props: {
     ref.current?.querySelector<HTMLElement>('.sheetfoot .btn.pri')?.focus();
   };
   // Out of sight with the pane it opened from, it holds its layer back, so the pane in view stays live.
-  const ref = useDialogFocus<HTMLDivElement>(leave, { layer: shown !== false });
+  const ref = useDialogFocus<HTMLDivElement>(leave, { layer: shown !== false && !props.aside });
   const headingId = useId();
   const head = useRef<HTMLDivElement>(null);
   // Opened from a page, it's drawn at the layout's root, so no sticky header or other stacking context there can hold
@@ -79,7 +81,7 @@ export function Sheet(props: {
   const sheet = (
     <div
       ref={ref}
-      className={`sheet stack8${props.tall ? ' tall' : ''}${props.title ? ' headed' : ''}${props.className ? ` ${props.className}` : ''}`}
+      className={`sheet stack8${props.tall ? ' tall' : ''}${props.title ? ' headed' : ''}${props.aside ? ' aside' : ''}${props.className ? ` ${props.className}` : ''}`}
       role="dialog"
       aria-label={props.title ? undefined : props.label}
       aria-labelledby={props.title ? headingId : undefined}

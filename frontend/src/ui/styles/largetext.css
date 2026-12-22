@@ -26,6 +26,16 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* A line of a name with its state or its button wraps rather than run off its card. */
+:root[data-text='large'] [data-layout] :is(.between, .pillrow) {
+  flex-wrap: wrap;
+}
+
+:root[data-text='large'] [data-layout] :is(.between, .pillrow) > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
 :root[data-text='large'] .itemrow {
   grid-template-columns: auto minmax(0, 1fr);
 }

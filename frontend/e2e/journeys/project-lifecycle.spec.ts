@@ -55,15 +55,19 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await goals(page, phone);
   await expect(page.getByRole('button', { name: new RegExp(`^${goal}`) }).first()).not.toContainText('Overdue');
 
-  // Finish asks first, and cancels the open work.
+  // Mark done asks where its open task goes, in a dialog that takes the settings' place; Drop task cancels it.
   project = await openProject(page, phone, goal, 'Paint the garden fence');
   await project.getByRole('button', { name: 'Project settings' }).click();
   // The sheet draws from the layout's root, outside the project that opened it.
   const settings = page.getByRole('dialog', { name: 'Project settings' });
   await settings.getByRole('button', { name: 'Mark done', exact: true }).click();
-  await expect(settings.getByText('Mark Paint the garden fence done?')).toBeVisible();
-  await settings.getByRole('button', { name: 'Yes, mark done' }).click();
-  await expect(page.getByText('Marked Paint the garden fence done. Open tasks dropped.')).toBeVisible();
+  // Named by its heading, which the follow-up changes.
+  const ask = page.getByRole('dialog', { name: /^(Mark Paint the garden fence done|Where does this task go)\?$/ });
+  await expect(ask.getByRole('button', { name: 'Buy the paint, 1 hour, Choose' })).toBeVisible();
+  await ask.getByRole('button', { name: 'Yes, mark done' }).click();
+  await expect(ask.getByRole('heading', { name: 'Where does this task go?' })).toBeVisible();
+  await ask.getByRole('button', { name: 'Drop task' }).click();
+  await expect(page.getByText('Marked Paint the garden fence done. Dropped 1 task.')).toBeVisible();
 
   // Drop asks too; Cancel keeps it.
   project = await openProject(page, phone, goal, 'Clear out the shed');
@@ -92,10 +96,11 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await project.getByRole('button', { name: 'Show 1 done' }).click();
   await expect(project.getByRole('checkbox', { name: 'Choose a colour done' })).toBeChecked();
 
-  // Weekly planning offers the restored project, and not the dropped one.
+  // Weekly planning offers the restored project, under Other projects with no aim, and not the dropped one.
   await tab(page, phone, 'Today');
   // Nothing in the Inbox, so planning opens on Pick tasks.
   await startPlanningOnToday(page);
+  await page.getByRole('button', { name: 'Show Paint the garden fence, 1 task', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Paint the garden fence' })).toBeVisible();
   await expect(page.getByText('Clear out the shed').filter({ visible: true })).toHaveCount(0);
   expect(errors).toEqual([]);

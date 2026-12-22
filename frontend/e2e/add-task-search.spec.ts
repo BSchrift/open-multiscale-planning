@@ -2,7 +2,7 @@
 // + One off, a project's Add task and a goal backlog's. Picking one opens its popup over the form, and closing that
 // comes back to Title, the text kept. In Pick a match that can go in the week has Pick's week chip. Desktop and phone.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openProject } from './journeys/journey';
 import { expectTapTarget, openSeeded, startPlanningOnToday, textSize } from './seed';
@@ -59,6 +59,8 @@ async function backInTitle(title: Locator, typed: string) {
 test("Pick's + Task finds the tasks you have, its project first; the week chip adds one, and a popup comes back to the form", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openPick(page);
+  // With no aim and nothing that needs you, the draft starts under Other projects, and opens in place.
+  await page.getByRole('button', { name: 'Show Finish the first draft, 4 tasks', exact: true }).click();
   if (phone) {
     await page.getByRole('button', { name: 'Add a task, one off, milestone or project' }).click();
     await page.getByRole('button', { name: 'Task in Finish the first draft' }).click();

@@ -3,10 +3,11 @@
 // ended asks on itself, what's waiting for a time is one row and one sheet, the prompt to plan is
 // a row, and the hours before the day opens fold into one row. Desktop's Today is unchanged, so these run on phone.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, planCard, touchDrag } from './seed';
 import type { Seed } from './seed';
+import { waitingSheet } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "Today's phone layout"));
@@ -232,8 +233,7 @@ test("what's waiting for a time is one row and one sheet; a card held there lift
     task('t4', 'Read the Q4 report', { estimate_min: 60 }),
     { type: 'week_pick', id: 'pick:2026-11-02:t4', fields: { week_start: '2026-11-02', task_id: 't4', minutes: 60 } },
   ]);
-  await page.getByRole('button', { name: '1 to schedule' }).click();
-  const sheet = page.getByRole('dialog', { name: 'To schedule' });
+  const sheet = await waitingSheet(page);
   const report = sheet.getByRole('button', { name: /^Read the Q4 report, .*, Project/ });
   await expect(report).toBeVisible();
   // Held and dragged over the day at 7pm, where nothing is.

@@ -17,6 +17,7 @@ import { notesForDay } from '../../../core/queries';
 import { useDrawnMark } from '../../app/drawn';
 import { PaneShown, useNav } from '../../app/nav';
 import { useApp, useQuery, useStickyState, useToday } from '../../app/store';
+import { isSignedIn, syncStatus } from '../../../core/sync';
 import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
 import { sincePlanned } from '../../../core/queue';
@@ -48,6 +49,7 @@ import { minutesWords } from './Raised';
 import { defaultSelection, openMinute, raiseOf } from './selection';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { ToScheduleActions, useToSchedule } from './ToSchedule';
+import { PlanTodaySheet } from './PlanToday';
 import { useLargeText } from '../../app/largeText';
 import { beforeThisWeek, dayList } from '../../../core/dayList';
 import { DayListBand } from './DayListBand';
@@ -94,11 +96,13 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const shown = useContext(PaneShown);
   const { prompt, missed } = usePrompts(data, props.putAway, { onItself: true });
   const { call } = useCalendarCall();
-  const [panel, setPanel] = useState<{ kind: 'shift' | 'start' | 'shiftDays' } | { kind: 'waiting'; day: LocalDate; add(): void } | null>(null);
+  const [panel, setPanel] = useState<{ kind: 'shift' | 'start' | 'shiftDays' } | { kind: 'waiting' | 'plan'; day: LocalDate; add(): void; place: HostWeek['place'] } | null>(null);
   // Opened from Plan for what this week missed, To schedule opens first, once.
   const [toSchedule, setToSchedule] = useState(props.screen.params.open === 'to-schedule');
   const [startUntil, setStartUntil] = useState<string | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
+  // Read on its own, for the sync's status changes no record and Today's own read isn't made again for one.
+  const signedIn = useQuery(async (sql) => isSignedIn(await syncStatus(sql)), [], { status: true }).data ?? false;
   // At the accessibility text sizes the day is a list, where a row grows with its words and a calendar's fixed hours
   // can't; the calendar is still a choice from the menu, kept for those sizes on its own.
   const big = useLargeText();
@@ -219,7 +223,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
 
   // Connecting needs a sign-in. Skipped, it asks again the next week.
   const week = thisWeek(clock);
-  const connect = !!sync && data.signedIn && !data.connected && skippedCalendar !== week;
+  const connect = !!sync && signedIn && !data.connected && skippedCalendar !== week;
 
   // The evening of a planned day: nothing left on it, so what got done leads. An unplanned day offers free time instead.
   const evening = !unplanned && !cur && !next && data.blocks.some((b) => b.task_kind !== 'planning');
@@ -373,17 +377,21 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
             <NotesRow />
           </>
         ),
+        // While the card to plan the week is full size, the footer's row waits on today, under it. Another day has no
+        // card, so its footer keeps the way to the week's To schedule.
         foot: (w) =>
-          w.offset >= 0 && (
+          w.offset >= 0 &&
+          !(w.day === data.date && shownCard?.state === 'card') && (
             <TodayFoot
               data={data}
               day={w.day}
               missed={missed}
               connect={connect}
               opening={toSchedule}
-              onWaiting={() => {
+              // On today, what's waiting opens Plan today; on another day, or only to connect, the week's To schedule.
+              onWaiting={(waiting) => {
                 setToSchedule(false);
-                setPanel({ kind: 'waiting', day: w.day, add: w.add });
+                setPanel({ kind: waiting && w.day === data.date ? 'plan' : 'waiting', day: w.day, add: w.add, place: w.place });
               }}
               // This week, once it's planned or put aside: as in Week's header on desktop.
               {...(w.offset === 0 && !planThis ? { onShift: () => setPanel({ kind: 'shiftDays' }) } : {})}
@@ -425,6 +433,9 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
           ),
         extra: (
           <>
+            {panel?.kind === 'plan' && (
+              <PlanTodaySheet data={data} missed={missed} place={panel.place} onClose={() => setPanel(null)} onWeek={() => setPanel({ ...panel, kind: 'waiting' })} />
+            )}
             {panel?.kind === 'waiting' && (
               <WaitingSheet
                 data={data}
@@ -492,9 +503,10 @@ function TodayFoot(props: {
   day: LocalDate;
   missed: { title: string; count: number } | null;
   connect: boolean;
-  /** Opens the sheet as soon as it's drawn. */
+  /** Opens the week's To schedule as soon as it's drawn. */
   opening: boolean;
-  onWaiting(): void;
+  /** Told whether anything waits for a time or a check-in, or it's only Connect Google Calendar. */
+  onWaiting(waiting: boolean): void;
   onShift?(): void;
 }) {
   const { data, missed } = props;
@@ -502,7 +514,7 @@ function TodayFoot(props: {
   const lane = useToSchedule(props.day);
   const { opening, onWaiting } = props;
   useEffect(() => {
-    if (opening) onWaiting();
+    if (opening) onWaiting(false);
   }, [opening, onWaiting]);
   // The week's, as Plan's This week counts it, Needs a new time included.
   const waiting = lane?.model.toSchedule.count ?? data.queue.length;
@@ -525,7 +537,7 @@ function TodayFoot(props: {
           // The strip shows which week the count is; heard after the day's heading, the count says so first, so the words
           // shown follow in order (WCAG 2.5.3 Label in Name).
           aria-label={count ? `${week[0]!.toUpperCase()}${week.slice(1)}: ${label}` : undefined}
-          onClick={props.onWaiting}
+          onClick={() => props.onWaiting(!!(count || rest))}
         >
           {label}
           <Icon name="chevron-right" size={16} />

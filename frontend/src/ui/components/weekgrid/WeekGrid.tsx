@@ -42,6 +42,8 @@ export interface GridBlock extends Slot {
   draft?: boolean;
   /** Where a change being previewed would put it, as Shift days does: drawn dashed, as a suggestion is. */
   moving?: boolean;
+  /** Where a suggestion would go, not yet placed: drawn dashed, as a suggested time is. */
+  suggested?: boolean;
   /** Answered or over: it reads as done with, drawn muted. */
   ended?: boolean;
   /** Under way: begun, not yet ended, not answered. */
@@ -447,7 +449,7 @@ export function WeekGrid(props: WeekGridProps) {
                   const beside = b.draft && [...blocks.filter((o) => !o.draft), ...ctx.busy].some((o) => o.date === at.date && o.start < at.end && at.start < o.end);
                   // Under two lines tall, the title stays on one line rather than being cut through.
                   // Being placed, or where a card would land (a draft that can't move); otherwise its answer and time.
-                  const state = b.draft ? (b.fixed ? 'drop' : 'placing') : b.moving ? 'suggested' : blockState({ result: b.result, ended: !!b.ended, now: b.now });
+                  const state = b.draft ? (b.fixed ? 'drop' : 'placing') : b.moving || b.suggested ? 'suggested' : blockState({ result: b.result, ended: !!b.ended, now: b.now });
                   // Starts with the word it shows before its title, Now, Partly or Not done (WCAG 2.5.3 Label in Name).
                   const lead = blockLead(state, b.result);
                   const result = b.result && OUTCOME_WORD[b.result] !== lead ? ` ${OUTCOME_WORD[b.result]}.` : '';

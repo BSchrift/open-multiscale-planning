@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { addDetail, deleteFromProcess, fromPlaceList, openProject } from './journeys/journey';
 import { expectTapTarget, openSeeded, settled, textSize } from './seed';
@@ -860,6 +860,7 @@ test('phone: the Capture sheet drags down from its top to close as a tap outside
 // must move, and the page behind fade, without painting anything.
 test.describe('at phone size, with a real finger', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.skip(onMac, "Phone size with a finger, which only Chromium's own pages take: the Mac app draws the desktop layout, in a window at least 900 wide.");
 
   test("the Capture sheet follows a finger on its top in each move's frame, painting nothing, and a quick short flick closes it", async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', "Only Chromium's CDP moves a real finger");

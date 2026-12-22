@@ -4,7 +4,7 @@
 // A reworded query can silently fall back to a scan. queries.test.ts runs EXPLAIN QUERY PLAN on each one in
 // QUERY_INDEX and fails if an index it lists is no longer used, or if it scans a whole table.
 
-import { tagsVersion } from './db';
+import { sharedSql, tagsVersion } from './db';
 import type { Sql } from './db';
 import { tagsOf } from './tags';
 import type { TagFilter } from './tags';
@@ -629,9 +629,11 @@ const tagLists = new WeakMap<Sql, { version: number; list: Promise<{ tag: string
 /**
  * tagList for the screens that list tags, which read again on every change: it's read again only after a change that
  * may have changed the tags (tagsVersion in core/db.ts), from this device or another, and shared by every screen until
- * then, since it reads every task and note. A Sql that isn't a database made by createDb reads it each time.
+ * then, since it reads every task and note. A Sql that isn't a database made by createDb reads it each time. A screen's
+ * read (Db.reading) shares the database's, which no screen's read stopping can stop.
  */
-export function cachedTagList(sql: Sql): Promise<{ tag: string; n: number }[]> {
+export function cachedTagList(read: Sql): Promise<{ tag: string; n: number }[]> {
+  const sql = sharedSql(read);
   const version = tagsVersion(sql);
   if (version === undefined) return tagList(sql);
   const held = tagLists.get(sql);
@@ -652,7 +654,8 @@ export function cachedTagList(sql: Sql): Promise<{ tag: string; n: number }[]> {
 }
 
 /** What cachedTagList last read, while still current, so a screen opened again has its tags from its first frame. */
-export function heldTagList(sql: Sql): { tag: string; n: number }[] | undefined {
+export function heldTagList(read: Sql): { tag: string; n: number }[] | undefined {
+  const sql = sharedSql(read);
   const held = tagLists.get(sql);
   return held && held.version === tagsVersion(sql) ? held.read : undefined;
 }

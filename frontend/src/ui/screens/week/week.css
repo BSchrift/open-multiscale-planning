@@ -33,6 +33,9 @@
 [data-layout='phone'] .tlmore { grid-column: 2; min-height: 44px; margin-top: var(--space-1); padding: var(--space-1) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-control); background: var(--card); color: var(--project-ink); font: inherit; font-size: var(--fs-caption); font-weight: var(--fw-strong); text-align: left; }
 /* While dragging, the day keeps room below it for the tray. */
 [data-layout='phone'] .wkdrag > .wkdaycard { margin-bottom: calc(var(--space-16) + var(--space-12) + var(--space-2)); }
+/* Place here keeps its words inside it: at the larger text sizes it takes a line of its own over Cancel rather than
+   being squeezed beside it. */
+[data-layout='phone'] .tray.dragbar .btn.grow { flex: 1 1 auto; }
 /* A block that can be dragged shows its grip before its name, in the block's own ink, as tall as a line of the name at
    any text size; the name is cut beside it. */
 [data-layout='phone'] .cevgrip { float: left; width: max(var(--icon-sm), 1em); height: max(var(--icon-sm), 1em); margin-left: calc(-1 * var(--space-1)); }

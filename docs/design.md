@@ -192,7 +192,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   button is 44pt. `icon` and
   `iconEnd` put an icon before or after the label. Without a `type` it behaves as a plain `<button>`, so one in a form
   submits it. `pills` is a quiet button that holds pills, outlined at 3:1 to show they're chosen, as the tag filter's
-  is when on: the look only, so it says nothing to a screen reader.
+  is when on: the look only, so it says nothing to a screen reader. A list row's equal choices on phone, as on Pick and
+  Plan today, take Meta text with sides at `--space-2`, so three fit to a line.
 - **The calendar block**: `blockClass(kind, state, { short })` gives a block its look and `<BlockMarks state short look />`
   draws its answer badge, or the live dot and Now, after the inbox icon on an Inbox item's block; `blockState()` reads the state from a block's answer and time. Each
   calendar keeps its own element and geometry. Wrap the title in `.blktitle`, which is what Done strikes through.
@@ -334,7 +335,10 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 
 - **Delete asks first; Drop doesn't.** Delete asks Delete {name}? with Yes, delete and Cancel. Drop runs at once, with
   Undo in its toast. A project is the exception, since closing it closes its open tasks too: Mark done and Drop both
-  ask, and say the cost, as in Drop Kitchen renovation and its 2h left? with Yes, drop and Cancel.
+  ask. With no open tasks they ask in place, as in Drop Kitchen renovation? with Yes, drop and Cancel. With open tasks
+  they open one dialog, Mark Kitchen renovation done? over 4 open tasks, 5h, where All 4 tasks or each task's row sets
+  where it goes, and Yes with a task still on Choose asks Where do these 2 tasks go? with Back and Drop 2 tasks. Its
+  toast says what each went to, verbs first: Marked Kitchen renovation done. Moved 2 tasks, marked 1 done, deleted 1.
 - **Done is the only word for finished.** Finished, Completed and Met never appear. A project's last checkpoint is
   Project end. Done is never a button that only closes. Mark done is a plain button; only Drop and Delete are drawn as
   destructive.

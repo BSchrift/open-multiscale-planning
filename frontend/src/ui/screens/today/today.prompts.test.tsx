@@ -275,8 +275,9 @@ describe('the end-of-block prompt', () => {
     await open(earlier, { layout: 'phone' });
     await userEvent.click(await screen.findByRole('button', { name: '2 missed blocks to check in on' }));
     expect(screen.queryByRole('dialog', { name: /missed/i })).toBeNull();
-    const sheet = await dialog('To schedule');
-    expect(within(sheet).getByText('Check in on 2 missed blocks')).toBeVisible();
+    // On today, the row opens Plan today, which starts with them.
+    const sheet = await dialog('Plan today');
+    expect(await within(sheet).findByText('Check in on 2 missed blocks')).toBeVisible();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Review' }));
     expect(await dialog('2 missed blocks')).toBeVisible();
   });

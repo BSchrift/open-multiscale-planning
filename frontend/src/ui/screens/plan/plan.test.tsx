@@ -1210,7 +1210,7 @@ describe('Planning ahead', () => {
       expect((await record(t, 'project', 'p2'))?.end).toBe('2026-10-20');
     });
 
-    it('answers a project past its end, marked as a project: Drop project, and Mark project done after asking', async () => {
+    it('answers a project past its end, marked as a project: Drop project, and Mark project done after asking where its task goes', async () => {
       const { t } = await flow(layout, 'projects');
       const overdue = await screen.findByRole('region', { name: 'Overdue (2)' });
       // Dropping a project is red; marking it done and dropping a milestone aren't.
@@ -1223,35 +1223,52 @@ describe('Planning ahead', () => {
       expect(within(overdue).getByRole('button', { name: 'Drop Make a starter' })).not.toHaveClass('danger');
       await userEvent.click(finish);
       expect((await record(t, 'project', 'p2'))?.state).toBe('active');
-      expect(within(overdue).getByRole('alert')).toHaveTextContent('Mark Train for the race done and drop its 3h left?');
-      expect(within(overdue).getByRole('button', { name: 'Yes, mark done' })).toHaveClass('pri');
-      await userEvent.click(within(overdue).getByRole('button', { name: 'Yes, mark done' }));
-      expect(await screen.findByText('Marked Train for the race done.', { selector: ':not(.sr)' })).toBeVisible();
+      // Its open task has no place yet, so Yes asks where it goes, and Drop task drops it as before.
+      const dialog = screen.getByRole('dialog', { name: 'Mark Train for the race done?' });
+      expect(within(dialog).getByRole('button', { name: 'Yes, mark done' })).toHaveClass('pri');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
+      expect(within(dialog).getByRole('heading', { name: 'Where does this task go?' })).toHaveFocus();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Drop task' }));
+      const said = 'Marked Train for the race done. Dropped 1 task.';
+      expect(await screen.findByText(said, { selector: ':not(.sr)' })).toBeVisible();
       expect(await record(t, 'project', 'p2')).toMatchObject({ state: 'finished' });
       expect((await record(t, 'task', 't4'))?.cancelled_at).toBeTruthy();
-      await userEvent.click(undoButton('Marked Train for the race done.'));
+      await userEvent.click(undoButton(said));
       await waitFor(async () => expect((await record(t, 'project', 'p2'))?.state).toBe('active'));
       expect((await record(t, 'task', 't4'))?.cancelled_at).toBeNull();
     });
 
-    it('Mark done and Drop ask in place, with focus in the question, and Cancel or Esc back on the button that asked', async () => {
+    it('Mark done and Drop on a project with open tasks open the close dialog, and Cancel or Esc go back to what asked', async () => {
       await flow(layout, 'projects');
-      await userEvent.click(await screen.findByRole('button', { name: 'Bake a sourdough loaf: Pause, Mark done, Drop' }));
-      const menu = screen.getByRole('dialog', { name: 'Bake a sourdough loaf' });
-      within(menu).getByRole('button', { name: 'Mark done' }).focus();
+      const opener = await screen.findByRole('button', { name: 'Bake a sourdough loaf: Pause, Mark done, Drop' });
+      await userEvent.click(opener);
+      within(screen.getByRole('dialog', { name: 'Bake a sourdough loaf' })).getByRole('button', { name: 'Mark done' }).focus();
       await userEvent.keyboard('{Enter}');
-      expect(within(within(menu).getByRole('alert')).getByRole('button', { name: 'Cancel' })).toHaveFocus();
-      await userEvent.keyboard('{Escape}');
-      expect(screen.getByRole('dialog', { name: 'Bake a sourdough loaf' })).toBeVisible();
-      expect(within(menu).getByRole('button', { name: 'Mark done' })).toHaveFocus();
-      await userEvent.click(within(menu).getByRole('button', { name: 'Drop' }));
-      await userEvent.click(within(within(menu).getByRole('alert')).getByRole('button', { name: 'Cancel' }));
-      expect(within(menu).getByRole('button', { name: 'Drop' })).toHaveFocus();
+      // The dialog takes the menu's place.
+      expect(screen.queryByRole('dialog', { name: 'Bake a sourdough loaf' })).toBeNull();
+      const dialog = screen.getByRole('dialog', { name: 'Mark Bake a sourdough loaf done?' });
+      expect(within(dialog).getByRole('heading', { name: 'Mark Bake a sourdough loaf done?' })).toHaveFocus();
+      expect(within(dialog).getByRole('button', { name: 'All 3 tasks, Choose' })).toBeVisible();
       await userEvent.keyboard('{Escape}');
       expect(screen.queryByRole('dialog')).toBeNull();
+      expect(opener).toHaveFocus();
+      await userEvent.click(opener);
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'Bake a sourdough loaf' })).getByRole('button', { name: 'Drop' }));
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'Drop Bake a sourdough loaf?' })).getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(opener).toHaveFocus();
 
       const overdue = screen.getByRole('region', { name: 'Overdue (2)' });
       await userEvent.click(within(overdue).getByRole('button', { name: 'Mark project done: Train for the race' }));
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'Mark Train for the race done?' })).getByRole('button', { name: 'Cancel' }));
+      expect(within(overdue).getByRole('button', { name: 'Mark project done: Train for the race' })).toHaveFocus();
+    });
+
+    it('Mark done on a project with no open tasks asks in place, with focus in the question, and Esc goes back to the button', async () => {
+      await flow(layout, 'projects', { seed: async (w) => (await seed(w), w.set('task', 't4', { done_at: '2026-10-30T15:00:00Z' })) });
+      const overdue = await screen.findByRole('region', { name: 'Overdue (2)' });
+      await userEvent.click(within(overdue).getByRole('button', { name: 'Mark project done: Train for the race' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
       expect(within(within(overdue).getByRole('alert')).getByRole('button', { name: 'Cancel' })).toHaveFocus();
       await userEvent.click(within(within(overdue).getByRole('alert')).getByRole('button', { name: 'Cancel' }));
       expect(within(overdue).getByRole('button', { name: 'Mark project done: Train for the race' })).toHaveFocus();

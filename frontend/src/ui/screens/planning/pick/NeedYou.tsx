@@ -21,6 +21,20 @@ export function needOf(view: PickView, next?: string) {
 /** Where an item is in the list: a task's row, or the question asked on a milestone's line or a project past its end. */
 const placeOf = (item: NeedItem) => document.querySelector<HTMLElement>(item.row ? `[data-task="${item.row.c.task.id}"]` : `[data-ask="${item.key.slice(2)}"]`);
 
+/** Goes to an item in the list once what was open over it has closed; Answer also opens the question there on phone. */
+export function goToNeed(item: NeedItem, answer: boolean) {
+  setTimeout(() => {
+    const place = placeOf(item);
+    if (!place) return;
+    place.scrollIntoView?.({ block: 'center' });
+    if (answer) {
+      const opener = place.querySelector<HTMLElement>('.answer[aria-expanded="false"]');
+      opener?.click();
+      place.focus({ preventScroll: true });
+    } else place.querySelector<HTMLElement>('.tt, button')?.focus({ preventScroll: true });
+  });
+}
+
 /** The line, or the strip, with Show and the dialog it opens. */
 export function NeedYou(props: PickProps & { phone: boolean }) {
   const { view, phone } = props;
@@ -38,16 +52,7 @@ export function NeedYou(props: PickProps & { phone: boolean }) {
   // A title goes to it in its project; Answer also opens the question there on phone, where it starts as one line.
   const go = (item: NeedItem, answer: boolean) => {
     close();
-    setTimeout(() => {
-      const place = placeOf(item);
-      if (!place) return;
-      place.scrollIntoView?.({ block: 'center' });
-      if (answer) {
-        const opener = place.querySelector<HTMLElement>('.answer[aria-expanded="false"]');
-        opener?.click();
-        place.focus({ preventScroll: true });
-      } else place.querySelector<HTMLElement>('.tt, button')?.focus({ preventScroll: true });
-    });
+    goToNeed(item, answer);
   };
   const show = n > 0 && (
     <button ref={showRef} className="link small" type="button" aria-haspopup="dialog" aria-label={phone ? words.link : `Show the ${n} that need you`} onClick={() => setOpen(true)}>
@@ -85,7 +90,8 @@ export function NeedYou(props: PickProps & { phone: boolean }) {
   );
 }
 
-function NeedDialog(props: PickProps & { phone: boolean; onClose(): void; onGo(item: NeedItem, answer: boolean): void }) {
+/** The list by reason, which Show opens here and over Add suggested. */
+export function NeedDialog(props: PickProps & { phone: boolean; onClose(): void; onGo(item: NeedItem, answer: boolean): void }) {
   const { view } = props;
   const { words } = needOf(view);
   const id = useId();

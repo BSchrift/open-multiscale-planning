@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, macApp, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { EST_STEPS } from '../src/ui/components/estimateSteps';
 import { processTo } from './journeys/journey';
@@ -120,7 +120,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
     await expectTapTarget(page.getByRole('button', { name: 'Remove Paint the fence from this week' }));
     await page.getByRole('button', { name: 'Tasks', exact: true }).click();
 
-    // Add suggested lists what it would add, each ticked, before it adds them.
+    // Add suggested lists what it would add, each ticked and at its time, before it adds and places them.
     await page.getByRole('button', { name: /^Add suggested/ }).click();
     const suggested = page.getByRole('dialog', { name: 'Add suggested' });
     await suggested.getByRole('button', { name: /^Add / }).click();
@@ -145,9 +145,10 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   // Does it fit stays on every step.
   await expect(fit).toBeVisible();
 
-  // Review: nothing is placed yet, so the aims aren't reached, and finishing is still allowed.
+  // Review: Add suggested placed the bread's loaf, which reaches its aim; nothing of the report is placed yet, so its aim
+  // isn't reached, and finishing is still allowed.
   await expect(page.getByRole('region', { name: 'Week by day' }).getByRole('button')).toHaveCount(7);
-  await expect(page.getByRole('region', { name: 'Aims' }).getByText('Not reached')).toHaveCount(2);
+  await expect(page.getByRole('region', { name: 'Aims' }).getByText('Not reached')).toHaveCount(1);
   await expect(page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: 'Place now' })).toBeVisible();
   if (phone) await expectTapTarget(page.getByRole('region', { name: 'Week by day' }).getByRole('button').first());
   await page.screenshot({ path: info.outputPath(`review-${info.project.name}.png`) });
@@ -259,6 +260,26 @@ test("a toast covers no row and sits clear of the bottom bar and the week's shap
     expect(box.x + box.width).toBeLessThanOrEqual(side.x);
   }
   await page.screenshot({ path: info.outputPath(`pick-toast-${info.project.name}.png`) });
+});
+
+// Phone's Add suggested has no week grid beside it, so Open the day shows a time's day in Schedule with the time drawn
+// on it, dashed as Add suggested's grid draws it on desktop, and brings it into view with its name, however little of the
+// day shows between the week strip and the dock.
+test('on phone, Open the day from a time in Add suggested draws that time dashed on its day in Schedule', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "desktop's Add suggested draws the week beside its list");
+  await startPlanning(page);
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  await page.getByRole('button', { name: /^Add suggested/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add suggested' });
+  const time = sheet.getByRole('button', { name: /^Time for Bake a test loaf: / });
+  // Its name ends with the time's words, such as 'Tue 5pm'.
+  const at = (await time.getAttribute('aria-label'))!.split(' ').at(-1)!;
+  await time.click();
+  await sheet.getByRole('button', { name: /^Open the day: / }).click();
+  const block = page.getByRole('img', { name: new RegExp(`^Bake a test loaf, suggested, ${at} to `) });
+  await expect(block).toHaveCSS('outline-style', 'dashed');
+  await expect(block.getByText('Bake a test loaf')).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('open-day-dashed-phone.png') });
 });
 
 // A project past its end date reads as a project: its mark in the project colour, and buttons that name it. An overdue
@@ -439,13 +460,44 @@ function countCommits(ids: readonly string[]) {
     }
   };
 }
-const commits = (page: Page) => page.evaluate(() => (window as unknown as { commits: number }).commits);
+
+/**
+ * The same count in the Mac app, whose main process runs the app's SQL through better-sqlite3 (electron/sqlite-driver.ts),
+ * so it counts there, from when it's called.
+ */
+async function countCommitsOnMac(page: Page, ids: readonly string[]) {
+  await macApp(page)!.evaluate(({ app }, counting) => {
+    const g = globalThis as unknown as { commits: number };
+    g.commits = 0;
+    let writes = false;
+    // The module the main process loaded, so its classes are the ones the app's database uses.
+    const Database = process.getBuiltinModule('node:module').createRequire(`${app.getAppPath()}/`)('better-sqlite3') as typeof import('better-sqlite3');
+    const scratch = new Database(':memory:');
+    const statement = Object.getPrototypeOf(scratch.prepare('SELECT 1')) as { run(...values: unknown[]): unknown };
+    scratch.close();
+    const run = statement.run;
+    statement.run = function (...values) {
+      const said = values.flatMap((v) => (v && typeof v === 'object' ? Object.values(v) : [v]));
+      if (said.some((v) => counting.includes(v as string))) writes = true;
+      return run.apply(this, values);
+    };
+    const exec = Database.prototype.exec;
+    Database.prototype.exec = function (sql: string) {
+      if (sql.startsWith('BEGIN')) writes = false;
+      if (sql === 'COMMIT' && writes) g.commits++;
+      return exec.call(this, sql);
+    };
+  }, ids);
+}
+const commits = (page: Page) =>
+  macApp(page)?.evaluate(() => (globalThis as unknown as { commits: number }).commits) ?? page.evaluate(() => (window as unknown as { commits: number }).commits);
 
 // The owner's report: dragging an estimate was laggy. Every step saved, and the thumb jumped back until it read back.
 test('dragging an estimate in Pick follows the mouse and saves once, where it was let go, with Undo', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', "Playwright's touchscreen only taps, and touch pointer events don't move a native range");
   // The task's estimate and its pick for this week.
-  await page.addInitScript(countCommits, ['t1', 'pick:2026-11-02:t1']);
+  const ids = ['t1', 'pick:2026-11-02:t1'];
+  await (onMac ? countCommitsOnMac(page, ids) : page.addInitScript(countCommits, ids));
   await startPlanning(page);
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   await page.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }).click();

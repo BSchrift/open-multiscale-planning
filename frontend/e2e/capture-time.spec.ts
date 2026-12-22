@@ -5,7 +5,7 @@
 // Clear buttons one above the other. Then the phone with its keyboard up, with the list of tasks you have, and at the
 // largest text; the desktop foot with a long Send to; and a date and time typed part by part, as Chromium sends each.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, textSize } from './seed';
 import type { Seed } from './seed';

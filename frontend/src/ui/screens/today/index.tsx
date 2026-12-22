@@ -3,12 +3,13 @@
 // (Phone.tsx), with the same card above the day.
 
 import { useEffect, useState } from 'react';
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { formatDayLong, instantMs, thisWeek } from '../../../core/dates';
 import { perf } from '../../../core/perf';
 import { useDrawn, useDrawnMark } from '../../app/drawn';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useNow, useQuery, useStickyState, useToday } from '../../app/store';
+import { isSignedIn, syncStatus } from '../../../core/sync';
 import { PlanCard } from '../../components/planning/PlanCard';
 import { StretchRow } from '../../components/planning/StretchRow';
 import { useFocusLanding } from '../../components/useFocusLanding';
@@ -23,6 +24,8 @@ import { NotesToday } from '../notes/NoteList';
 import { DayListColumn } from './DayListColumn';
 import { beforeThisWeek, dayList } from '../../../core/dayList';
 import { ToSchedule } from './ToSchedule';
+import { PlacingDay, PlanTodayPanel } from './PlanToday';
+import type { DayPlacing, Offered } from './PlanToday';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { usePrompts, usePutAway } from './usePrompts';
 import type { PutAway } from './usePrompts';
@@ -82,13 +85,21 @@ function Alerts(props: { alerts: readonly Alert[] }) {
   );
 }
 
-function Head(props: { date: string; title: string }) {
+function Head(props: { date: string; title: string; action?: ReactNode }) {
   const { layout } = useApp();
-  return (
+  const head = (
     <div>
       <div className={layout === 'phone' ? 'small quiet' : 'date'}>{formatDayLong(props.date)}</div>
       <h1>{props.title}</h1>
     </div>
+  );
+  return props.action ? (
+    <div className="between tdhead">
+      {head}
+      {props.action}
+    </div>
+  ) : (
+    head
   );
 }
 
@@ -100,8 +111,14 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   useDrawnMark('today', true, data);
   const { prompt, missed } = usePrompts(data, props.putAway, { quiet: props.toSchedule });
   const { call } = useCalendarCall();
-  const [panel, setPanel] = useState<'shift' | null>(null);
+  const [panel, setPanel] = useState<'shift' | 'plan' | null>(null);
+  // The times Plan today offers, which the day draws dashed beside it.
+  const [offered, setOffered] = useState<readonly Offered[]>([]);
+  // A row of Plan today's placed by hand, on the day the block drags on in place of the timeline.
+  const [placing, setPlacing] = useState<DayPlacing | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
+  // Read on its own, for the sync's status changes no record and Today's own read isn't made again for one.
+  const signedIn = useQuery(async (sql) => isSignedIn(await syncStatus(sql)), [], { status: true }).data ?? false;
 
   const [shift, dismissShift, dismissRef] = useConflict(data);
   const clash = shift && `${shift.conflict.block.title} conflicts with ${'event' in shift.conflict ? shift.conflict.event.title : shift.conflict.running.title}.`;
@@ -116,7 +133,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   }
   // Connecting needs a sign-in. Skipped, it asks again the next week.
   const week = thisWeek(clock);
-  if (sync && data.signedIn && !data.connected && skippedCalendar !== week) {
+  if (sync && signedIn && !data.connected && skippedCalendar !== week) {
     alerts.push({
       key: 'calendar',
       title: 'Connect Google Calendar',
@@ -137,13 +154,25 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   // An unplanned day with nothing on it but planning that's over offers Next up, as an empty day does.
   const work = data.blocks.some((b) => b.task_kind !== 'planning' || (!b.ended_at && instantMs(b.end) > clock.now()));
 
-  // The day's tasks with no time, in a column beside the day.
+  // The day's tasks with no time, in a column beside the day, where Plan today goes while it's open.
   const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock);
   const before = beforeThisWeek(data.tasks, [...data.recent, ...data.ahead], clock);
+  const planning = panel === 'plan';
+  // Like the phone's row, it waits while the card to plan the week is full size.
+  const planToday = !planning && shown?.state !== 'card' ? () => setPanel('plan') : undefined;
+  const planButton = planToday && (
+    <Button type="button" onClick={planToday}>
+      Plan today
+    </Button>
+  );
   return (
-    <div className={`wrap stack24 today${listRows.length || before.length ? ' dlgrid' : ''}`}>
-      <Head date={data.date} title="Today" />
-      <DayListColumn rows={listRows} before={before} today={data.date} />
+    <div className={`wrap stack24 today${listRows.length || before.length || planning ? ' dlgrid' : ''}`}>
+      <Head date={data.date} title="Today" action={planButton} />
+      {planning ? (
+        <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />
+      ) : (
+        <DayListColumn rows={listRows} before={before} today={data.date} />
+      )}
       {shown && <PlanCard card={shown} />}
       <Alerts alerts={alerts} />
       {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
@@ -153,9 +182,13 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
         <NowCard blocks={data.blocks} layout={layout} />
       )}
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
-      <ToSchedule date={data.date} missed={missed} landing={props.toSchedule} />
+      <ToSchedule date={data.date} onPlan={planToday} missed={missed} landing={props.toSchedule} />
       <NotesToday />
-      {(work || !unplanned) && <DayTimeline data={data} events={data.events} />}
+      {placing ? (
+        <PlacingDay date={data.date} placing={placing} onMoving={(at) => setPlacing({ ...placing, at })} />
+      ) : (
+        (work || !unplanned) && <DayTimeline data={data} events={data.events} offered={planning ? offered : undefined} />
+      )}
       <DoneLine />
       {data.connected && <p className="small quiet">Blocks mirror to the Time blocks calendar in Google, one-way. Edit them here.</p>}
       {prompt}

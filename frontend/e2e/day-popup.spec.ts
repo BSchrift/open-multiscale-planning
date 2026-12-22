@@ -2,7 +2,7 @@
 // day with a time range, which it keeps in the Inbox. Both the popup and One offs' add form start with no day and no
 // time, behind Add day and Add time, each with a Clear button once there.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectNoSideways, expectTapTarget, openSeeded, pane, readRecord, textSize } from './seed';
 import type { Seed } from './seed';

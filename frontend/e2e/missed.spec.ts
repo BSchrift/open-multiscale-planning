@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, touchDrag } from './seed';
 import type { Seed } from './seed';
@@ -61,7 +61,7 @@ async function openOnPhone(page: Page) {
   await page.clock.install({ time: new Date(at(TUE, '14:00')) });
   await openSeeded(page, records);
   await page.getByRole('button', { name: '5 missed blocks to check in on' }).click();
-  await page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: 'Review' }).click();
   return errors;
 }
 
@@ -192,7 +192,7 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   await touchDrag(page, two.locator('.missgrab'), { x: top.x + top.width / 2, y: top.y + 200 }, 0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: /2 missed blocks to check in on$/ }).click();
-  await page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: 'Review' }).click();
   await expect(two).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -233,6 +233,8 @@ test('screenshots of each state, for comparing with the design', async ({ page }
   // The list scrolls inside a dialog held to 70% of the window.
   expect((await box(dialog)).height).toBeLessThanOrEqual(640 * 0.7 + 1);
   expect(await dialog.locator('.misslist').evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+  // The Mac app's window is never narrower than 900.
+  if (onMac) return;
   await page.setViewportSize({ width: 700, height: 800 });
   await dialog.getByRole('button', { name: 'Partly', exact: true }).click();
   await expect(Math.round((await box(dialog)).width)).toBe(440);

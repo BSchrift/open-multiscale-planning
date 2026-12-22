@@ -35,6 +35,15 @@ export async function open(seed: (w: Writer) => Promise<unknown>, options: Param
 }
 
 export const dialog = (name: string | RegExp) => screen.findByRole('dialog', { name });
+/**
+ * On phone, the week's To schedule sheet from the strip footer's count. On today the count opens Plan today, whose link
+ * leads there.
+ */
+export async function weekSheet(count: string | RegExp = /^(This|Next) week: \d+ to schedule/) {
+  await userEvent.click(await screen.findByRole('button', { name: count }));
+  await userEvent.click(await within(await dialog('Plan today')).findByRole('button', { name: 'To schedule this week' }));
+  return dialog('To schedule');
+}
 // The task's own popup, to read and change it, rather than a block's details, which on phone is a sheet of the same name.
 export const taskPopup = async (name: string) => {
   const popup = await dialog(name);

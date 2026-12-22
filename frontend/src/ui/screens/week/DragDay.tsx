@@ -46,6 +46,8 @@ export function DragDay(props: {
   floor: number;
   blocks: PlacedBlock[];
   moving: { title: string; kind: PlacedBlock['kind']; slot: Slot } | null;
+  /** A time Add suggested would give a task, drawn dashed on its day, as Add suggested's grid draws it on desktop. */
+  suggested?: { title: string; kind: PlacedBlock['kind']; slot: Slot } | undefined;
   editing: boolean;
   ghosts?: readonly GridGhost[];
   /** Drawn in full rather than calm. */
@@ -87,6 +89,12 @@ export function DragDay(props: {
     else zones.push({ top: y(m), h: hour / 2 });
   }
   if (floor > DAY_FROM) zones.push({ top: 0, h: y(Math.min(floor, DAY_TO)), lock: true });
+  const sug = props.suggested?.slot.date === date ? props.suggested : null;
+  const sugH = sug ? y(sug.slot.end) - y(sug.slot.start) : 0;
+  // At a time Schedule also suggests, the two sit side by side, as blocks at the same time do, so neither's words cover
+  // the other's.
+  const together = (g: GridGhost) => !!sug && g.date === date && g.start < sug.slot.end && sug.slot.start < g.end;
+  const sugBeside = ghosts.some(together);
 
   // The block a hold has lifted, drawn raised until it's let go.
   const [lifted, setLifted] = useState<string | null>(null);
@@ -290,12 +298,22 @@ export function DragDay(props: {
               type="button"
               className={`cev ghost ${blockClass('project', 'suggested')}`}
               aria-label={`Suggested ${g.label}: use this time`}
-              style={{ top: y(g.start), height: Math.max(28, y(g.end) - y(g.start)) }}
+              style={{ top: y(g.start), height: Math.max(28, y(g.end) - y(g.start)), ...(together(g) ? columnStyle(0, 2, '4px') : {}) }}
               onClick={g.onAccept}
             >
               <span className="cevt">Suggested {formatTimeOfDay(g.start)}</span>
             </button>
           ))}
+        {sug && (
+          <div
+            className={`cev sugblock ${blockClass(LOOK[sug.kind], 'suggested', { short: sugH < 24 })}${sugH < 24 ? ' compact' : ''}`}
+            style={{ top: y(sug.slot.start), height: Math.max(13, sugH), ...(sugBeside ? columnStyle(1, 2, '4px') : {}) }}
+            role="img"
+            aria-label={`${sug.title}, suggested, ${slotRange(sug.slot)}`}
+          >
+            <span className="blktitle">{sug.title}</span>
+          </div>
+        )}
         {moving && handle('moving', moving.title, moving.kind, moving.slot, false, { change: props.onMoving, enter: props.onDone })}
         {held && <DraftBlock hold={holdNew} top={y(held.start)} height={y(held.end) - y(held.start)} beside={sharing.length > 0} />}
         <HoldRing ring={holdNew.ring} />

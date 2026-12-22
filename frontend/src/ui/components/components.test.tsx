@@ -278,6 +278,27 @@ describe('Toast', () => {
     }
   });
 
+  it('stays while a screen reader runs when it has Undo, so there is time to reach it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const platform = { ...(await createTestPlatform()), screenReader: () => true };
+      render(
+        <AppProvider platform={platform} clock={fixedClock(0)} layout="desktop">
+          <ToastProvider>
+            <div data-layout="desktop">
+              <Host undo={vi.fn()} />
+            </div>
+          </ToastProvider>
+        </AppProvider>,
+      );
+      fireEvent.click(screen.getByText('go'));
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("stays until a tap in the iPhone tests that ask, as the debug build's XCUITest can take longer to reach Undo", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     window.multiscaleToastsStay = true;

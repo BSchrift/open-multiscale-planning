@@ -325,7 +325,7 @@ function DesktopNav() {
               type="button"
               className={on ? 'on' : ''}
               aria-current={on ? 'page' : undefined}
-              aria-keyshortcuts={mac ? (tab === 'settings' ? 'Meta+Comma' : `Meta+${DESKTOP_TABS.indexOf(tab) + 1}`) : undefined}
+              aria-keyshortcuts={mac ? (tab === 'settings' ? 'Meta+,' : `Meta+${DESKTOP_TABS.indexOf(tab) + 1}`) : undefined}
               onClick={(e) => selectTab(nav, tab, e)}
             >
               <span>{tabLabel(tab)}</span>

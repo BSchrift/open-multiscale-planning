@@ -60,6 +60,20 @@ describe('shell on desktop', () => {
     expect(await screen.findByRole('heading', { name: 'Monday Nov 2', level: 1 })).toBeVisible();
   });
 
+  it('in the Mac app, ⌘1 to ⌘9 open the places in the sidebar’s order and ⌘, opens Settings, each naming the window', async () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    await renderApp({ kind: 'electron', layout: 'desktop' });
+    await showsPane('Today');
+    const places = [...document.querySelectorAll<HTMLElement>('.nav button')];
+    expect(places.map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual([...'123456789'].map((n) => `Meta+${n}`).concat('Meta+,'));
+    for (const [i, name] of ['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings'].entries()) {
+      fireEvent.keyDown(document.body, { key: i === 9 ? ',' : String(i + 1), metaKey: true });
+      await waitFor(() => expect(places[i]).toHaveAttribute('aria-current', 'page'));
+      await waitFor(() => expect(document.title).toBe(`${name} – Multiscale`));
+    }
+    vi.restoreAllMocks();
+  });
+
   it('switches tabs, and keeps the old one mounted but hidden', async () => {
     await renderApp();
     await showsPane('Today');

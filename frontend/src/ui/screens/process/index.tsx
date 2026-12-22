@@ -1176,7 +1176,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       </div>
     );
     return (
-      <div ref={ref} className={big ? 'pxflow big' : 'pxflow'} role="dialog" aria-modal="true" aria-label="Process Inbox" aria-describedby={slotted ? statusId : undefined} tabIndex={-1} onKeyDown={onKeyDown}>
+      <div ref={ref} className={big ? 'pxflow big' : 'pxflow'} role="dialog" aria-label="Process Inbox" aria-describedby={slotted ? statusId : undefined} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className="pxtop">
           {exit}
           {slot}
@@ -1200,7 +1200,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
                 // With Later, its four choices sit two by two.
                 <div className={laterButton ? 'pxacts pxacts4' : 'pxacts'}>
                   {/* Four with icons don't fit a phone's width, so Undo keeps only its icon. */}
-                  <Button variant="icon" label="Undo and go back" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" />
+                  <Button variant="icon" outlined label="Undo and go back" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" />
                   {skipButton}
                   {markDoneButton}
                   {laterButton}
@@ -1262,7 +1262,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         ref={ref}
         className="pxcard"
         role="dialog"
-        aria-modal="true"
+       
         aria-label="Process Inbox"
         aria-describedby={slotted ? statusId : undefined}
         tabIndex={-1}

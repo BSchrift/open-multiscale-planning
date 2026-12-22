@@ -2,7 +2,8 @@
 // as Process closes on a clear Inbox, which holds a moment then quickly fades; a toast shown with it waits for it.
 //
 //   const toast = useToast();
-//   toast.show('Task moved', { undo: () => restore() });
+//   toast.show({ did: 'Moved', name: title, rest: 'to Wed 10am' }, { undo: () => restore() });
+//   toast.show({ couldnt: 'save your change' });
 //   toast.show('Moved Renew passport to Wed 10am.', { step: { name: 'Move', subject: { type: 'task', id }, ...recorded } });
 //   toast.check('Inbox clear', '12 items processed', true, INBOX_CHECK);
 //   toast.undo(); // Cmd+Z
@@ -10,6 +11,8 @@
 
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { toastLine } from '../../core/toastWords';
+import type { ToastLine } from '../../core/toastWords';
 import { TOAST_UNDO_MS, undoMessage, useUndoHistory } from '../app/undoHistory';
 import type { UndoStep } from '../app/undoHistory';
 import { DoneCheck } from './ds/DoneCheck';
@@ -44,7 +47,7 @@ declare global {
   }
 }
 
-interface ToastOptions {
+interface ToastBase {
   /** Shows an Undo button that runs this and dismisses the toast. Only for an undo that changes the screen alone. */
   undo?: () => void | Promise<unknown>;
   /** Records the change in the undo history, and shows an Undo button that undoes it from there. */
@@ -60,8 +63,22 @@ interface ToastOptions {
   stay?: boolean;
 }
 
+/**
+ * An action other than Undo, such as Connect, only on a toast that stays, so nobody has to be quick to reach it. It needs
+ * a lasting way to the same thing as well, which designRules.ts lists.
+ */
+export interface ToastAction {
+  label: string;
+  run(): void;
+}
+type ToastOptions = ToastBase & ({ action?: never } | { action: ToastAction; stay: true; undo?: never; step?: never });
+
 interface ToastApi {
-  show(message: string, options?: ToastOptions): void;
+  /**
+   * One sentence: a ToastLine, which builds it, or the words themselves. One that says Couldn't stays until the next
+   * action, and takes no action of its own.
+   */
+  show(message: string | ToastLine, options?: ToastOptions): void;
   /**
    * The green check, with what it says: a title, and under it a count, green when all is done, or a quieter line. With
    * an anchor, a selector for the page's own check, it's placed so its check lands on that one, when the page has it.
@@ -103,17 +120,20 @@ export function useToast(): ToastApi {
   return toast;
 }
 
-/** What a toast's message goes to. */
-export type Say = ToastApi['show'];
+/** What a toast's message goes to, already in words. */
+export type Say = (message: string, options?: ToastOptions) => void;
 
 /** The app's toast, or one whose messages go to `say` instead, such as a phone flow's own, which the app's toast sits under. */
 export function useToastOr(say?: Say): ToastApi {
   const toast = useToast();
-  return useMemo(() => (say ? { ...toast, show: say } : toast), [toast, say]);
+  return useMemo(() => (say ? { ...toast, show: (words, options) => say(typeof words === 'string' ? words : toastLine(words).shown, options) } : toast), [toast, say]);
 }
 
-interface Current extends ToastOptions {
+interface Current extends ToastBase {
   message: string;
+  /** The message in full words, where the shown one is short: "30 minutes" for "30m". */
+  said?: string;
+  action?: ToastAction;
   key: number;
   /** Its step's name, when its Undo is the undo history's. */
   name?: string;
@@ -170,7 +190,10 @@ export function ToastProvider(props: { children: ReactNode }) {
   }, []);
 
   const api = useMemo<ToastApi>(() => {
-    const show: ToastApi['show'] = (message, { step, ...options } = {}) => {
+    const show: ToastApi['show'] = (words, { step, ...options }: ToastBase & { action?: ToastAction } = {}) => {
+      const line = typeof words === 'string' ? { shown: words, said: words } : toastLine(words);
+      const message = line.shown;
+      if (typeof words !== 'string' && 'couldnt' in words) options.stay = true;
       let name: string | undefined;
       if (step && history) {
         name = step.name;
@@ -182,7 +205,7 @@ export function ToastProvider(props: { children: ReactNode }) {
         };
       }
       if (options.undo && fromKeys.current) options.stay = true;
-      setCurrent({ ...options, ...(name ? { name } : {}), message, key: ++counter.current });
+      setCurrent({ ...options, ...(name ? { name } : {}), ...(line.said !== message ? { said: line.said } : {}), message, key: ++counter.current });
     };
     return {
       show,
@@ -391,8 +414,9 @@ export function ToastProvider(props: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {props.children}
-      {/* The live region stays mounted so screen readers announce what appears inside it. */}
-      <div role="status" aria-live="polite">
+      {/* The live region stays mounted so screen readers announce what appears inside it. data-live keeps it out of
+          what an open sheet makes inert, so its Undo stays in reach. */}
+      <div role="status" aria-live="polite" data-live="">
         {check && (
           // The tap that puts it away lands on it, so nothing under it is pressed, and keeps focus where it was.
           <div className={`clearveil${check.leaving ? ' leaving' : ''}`} onMouseDown={(event) => event.preventDefault()} onClick={leave}>
@@ -406,7 +430,7 @@ export function ToastProvider(props: { children: ReactNode }) {
         {current && !check && (
           <div
             ref={toastEl}
-            className={current.undo ? 'toast withaction' : 'toast'}
+            className={current.undo || current.action ? 'toast withaction' : 'toast'}
             onFocus={() => setHeld((h) => ({ ...h, focus: true }))}
             onBlur={(e) => {
               if (!e.currentTarget.contains(e.relatedTarget)) setHeld((h) => ({ ...h, focus: false }));
@@ -414,7 +438,14 @@ export function ToastProvider(props: { children: ReactNode }) {
           >
             {/* A new element for each message, so screen readers announce it even when it repeats the last. */}
             <span key={current.key} id={messageId}>
-              {current.message}
+              {current.said ? (
+                <>
+                  <span aria-hidden="true">{current.message}</span>
+                  <span className="sr">{current.said}</span>
+                </>
+              ) : (
+                current.message
+              )}
               {current.spoken && <span className="sr">{`${/[.!?]$/.test(current.message) ? '' : '.'} ${current.spoken}`}</span>}
             </span>
             {current.undo && (
@@ -443,6 +474,18 @@ export function ToastProvider(props: { children: ReactNode }) {
                 }}
               >
                 Undo
+              </button>
+            )}
+            {current.action && (
+              <button
+                className="toastact"
+                type="button"
+                onClick={() => {
+                  current.action!.run();
+                  setCurrent(null);
+                }}
+              >
+                {current.action.label}
               </button>
             )}
           </div>

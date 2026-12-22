@@ -20,7 +20,7 @@ import { recorded } from '../../../core/undo';
 import { AddMenu } from '../../components/AddMenu';
 import type { AddItem } from '../../components/AddMenu';
 import { useToast } from '../../components/Toast';
-import { WeekArrows } from '../../components/WeekArrows';
+import { TimeNav } from '../../components/ds/TimeNav';
 import { useLater } from '../../app/laterSetting';
 import { useNav } from '../../app/nav';
 import type { Layout, ScreenProps } from '../../app/registry';
@@ -268,7 +268,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
 
   // The header, the same on every step: Save and exit and the week, then Does it fit, then the steps, last, right above
   // the step they switch. Save and exit is quiet, so the step's own button is the one filled.
-  const weekArrows = <WeekArrows {...props} label={<span className="wkdates">{formatWeekRange(week)}</span>} />;
+  const weekArrows = <TimeNav unit="week" at={props.week} current={props.current} onGo={props.onWeek} label={<span className="wkdates">{formatWeekRange(week)}</span>} />;
   if (layout === 'phone') {
     return (
       <div ref={root} className="planning pflow">

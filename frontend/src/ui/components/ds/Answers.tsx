@@ -1,0 +1,100 @@
+// Answering blocks (docs/design.md): AnswerButtons, the one set of answers for a block; Stepper, the minus and plus
+// for a count or an answer's minutes; and AnswerStrip, the one place on desktop's Today, Week and Done for the blocks
+// still to answer.
+
+import { useId } from 'react';
+import type { ReactNode } from 'react';
+import { answerWord } from '../../../core/answered';
+import type { BlockAnswer } from '../../../core/answered';
+import { Button } from './Button';
+import type { IconName } from './Icon';
+import './parts.css';
+
+const ICONS: Record<BlockAnswer, IconName> = { done: 'done', partly: 'partly', notdone: 'not-done' };
+
+/**
+ * Icon-and-word buttons, each named word first with the block, "Done: Write the report". `filled` is the one that
+ * takes the view's fill, when this set holds it, such as the top row of the blocks-to-answer sheet.
+ */
+export function AnswerButtons(props: { name: string; practice?: boolean; onAnswer(answer: BlockAnswer): void; filled?: BlockAnswer; compact?: boolean }) {
+  return (
+    <div className="answerbtns" role="group" aria-label={`Answer ${props.name}`}>
+      {(['done', 'partly', 'notdone'] as const).map((a) => {
+        const word = answerWord(a, props.practice);
+        return (
+          <Button
+            key={a}
+            variant={props.filled === a ? 'primary' : 'secondary'}
+            size={props.compact ? 'compact' : 'default'}
+            icon={ICONS[a]}
+            aria-label={`${word}: ${props.name}`}
+            onClick={() => props.onAnswer(a)}
+          >
+            {word}
+          </Button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Minus and plus around the current value. The buttons are named in full, "5 minutes less", with the row's name after a
+ * colon in a list of several; they reach at least the tap size and grow with the text, and are aria-disabled at the
+ * ends. Between them, a polite status holds the value in full words, "45 minutes left", so reading in order finds it and
+ * a press is said; the short value shown is hidden from screen readers.
+ */
+export function Stepper(props: {
+  value: number;
+  onChange(value: number): void;
+  step: number;
+  min: number;
+  max: number;
+  /** The value as shown: '45m'. */
+  shown(value: number): string;
+  /** The value in full words: '45 minutes left'. */
+  said(value: number): string;
+  /** The buttons' names: '5 minutes less', '5 minutes more'. */
+  less: string;
+  more: string;
+  /** The row's name, after a colon, in a list of several. */
+  name?: string;
+  /** The group's name, such as the step's question "How much is left?". */
+  label?: string;
+  labelledBy?: string;
+  autoFocus?: boolean;
+}) {
+  const { value, step, min, max } = props;
+  const of = props.name ? `: ${props.name}` : '';
+  const atMin = value - step < min;
+  const atMax = value + step > max;
+  return (
+    <div className="numstepper" role="group" aria-label={props.label} aria-labelledby={props.labelledBy}>
+      <Button variant="icon" outlined icon="minus" label={`${props.less}${of}`} aria-disabled={atMin || undefined} autoFocus={props.autoFocus} onClick={() => !atMin && props.onChange(value - step)} />
+      <span className="stepvalue">
+        <span aria-hidden="true">{props.shown(value)}</span>
+        <span className="sr" role="status">
+          {props.said(value)}
+        </span>
+      </span>
+      <Button variant="icon" outlined icon="plus" label={`${props.more}${of}`} aria-disabled={atMax || undefined} onClick={() => !atMax && props.onChange(value + step)} />
+    </div>
+  );
+}
+
+/**
+ * The strip at the top of desktop's Today, Week and Done that holds every block question and block to answer there,
+ * titled Needs you unless told otherwise. It hides with nothing in it.
+ */
+export function AnswerStrip(props: { title?: string; count: number; children: ReactNode }) {
+  const id = useId();
+  if (!props.count) return null;
+  return (
+    <section className="answerstrip" aria-labelledby={id}>
+      <h2 id={id}>
+        {props.title ?? 'Needs you'} <span className="answerstripcount">{props.count}</span>
+      </h2>
+      <div className="answerstriprows">{props.children}</div>
+    </section>
+  );
+}

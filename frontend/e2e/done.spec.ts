@@ -117,7 +117,7 @@ test('from Today’s line to Done, where a block not marked yet is marked finish
   if (phone) await expectTapTarget(today);
   await today.click();
   await expect(done(page).getByRole('heading', { name: 'Thursday, Nov 12' })).toBeVisible();
-  await expect(done(page).getByRole('button', { name: 'Next day' })).toBeDisabled();
+  await expect(done(page).getByRole('button', { name: 'Next day' })).toHaveAttribute('aria-disabled', 'true');
   expect(errors).toEqual([]);
 });
 

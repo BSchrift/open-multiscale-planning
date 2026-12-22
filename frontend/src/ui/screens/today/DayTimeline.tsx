@@ -54,7 +54,7 @@ import { ZoomButtons } from '../../components/CalendarZoom';
 import { rangesOn } from '../../../core/dayList';
 import { RangeRail } from '../../components/day/RangeRail';
 import { useDayTick } from '../../components/day/useDayTick';
-import { hourHeight, hourLabelStep, ZOOM as LEVELS } from '../../components/zoom';
+import { HOUR_REST, hourHeight, hourLabelStep, ZOOM as LEVELS } from '../../components/zoom';
 import { Segmented } from '../../components/ds/Controls';
 import { CardBody, InLane, minutesWords, Raised, Settling } from './Raised';
 import { listRows } from './list';
@@ -63,10 +63,12 @@ import { EarlierToAnswer } from './EarlierToAnswer';
 
 /** Phone's zoom: big enough for a block's name and time on two lines, as the day opens at the right hour. */
 export const PHONE_ZOOM = 72;
-/** An hour's height at the first zoom. */
-const HOUR_PX = 30;
-/** An hour's height at each of the zoom buttons' steps: 30, 48, 72 and 96px. */
+/** An hour's height at the first zoom: the calendars' shared hour at rest. */
+const HOUR_PX = HOUR_REST;
+/** An hour's height at each of the zoom buttons' steps: 40, 64, 96 and 128px. */
 export const ZOOM = LEVELS.map((z) => hourHeight(HOUR_PX, z));
+/** The phone's day keeps its own steps, from 30pt, which it opens partway along: 30, 48, 72 and 96pt. */
+export const PHONE_STEPS = LEVELS.map((z) => hourHeight(30, z));
 /**
  * What the phone's Today hands its day: the header's view and zoom, the block raised out of its lane and how a tap
  * changes it, where today opens, and Start something.

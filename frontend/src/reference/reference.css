@@ -70,3 +70,55 @@ body {
   field-sizing: content;
   resize: none;
 }
+
+/* A sheet or question drawn in place, as it looks open. */
+.refsheet {
+  max-width: 480px;
+  padding: var(--space-4);
+  border-radius: var(--radius-sheet);
+  background: var(--raised);
+  box-shadow: var(--shadow-3);
+}
+
+.refsheet.sheet {
+  position: static;
+  transform: none;
+}
+
+/* The placing bar and the now line, drawn in place rather than pinned to the window. */
+.refstatic {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.refstatic .placingbar {
+  position: static;
+  margin: 0;
+}
+
+/* A flow in a box of its own height, so its pinned head sticks inside it. */
+.refflow {
+  max-width: 720px;
+  height: calc(var(--space-16) * 5);
+  overflow: auto;
+  border: var(--border-hairline) solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.refstatictip {
+  position: static;
+  transform: none;
+}
+
+/* The toast and a sheet, drawn in place rather than over the page. */
+.refpage .toast {
+  position: static;
+  transform: none;
+}
+
+/* Nothing opens on the page as it loads. */
+.refpage .sheet {
+  animation: none;
+}

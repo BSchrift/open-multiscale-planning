@@ -3,17 +3,18 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ZoomButtons } from './CalendarZoom';
-import { hourHeight, hourLabelStep, ZOOM } from './zoom';
+import { HOUR_EDIT, HOUR_REST, hourHeight, hourLabelStep, ZOOM } from './zoom';
 
 afterEach(cleanup);
 
 describe("a calendar's zoom", () => {
-  it("has Today's four steps, as multiples of a calendar's usual hour", () => {
-    // Today's hour is 30px: 30, 48, 72 and 96px an hour.
+  it("has four steps, as multiples of the calendars' shared hour", () => {
+    // Today, Week and the Schedule step rest at 40px an hour: 40, 64, 96 and 128px.
+    expect(ZOOM.map((z) => hourHeight(HOUR_REST, z))).toEqual([40, 64, 96, 128]);
+    // And while blocks are being moved, 48px: each to a whole pixel.
+    expect(ZOOM.map((z) => hourHeight(HOUR_EDIT, z))).toEqual([48, 77, 115, 154]);
+    // The phone's day keeps its own steps, from 30pt.
     expect(ZOOM.map((z) => hourHeight(30, z))).toEqual([30, 48, 72, 96]);
-    // Week's is 26px, or 40 while editing: each to a whole pixel.
-    expect(ZOOM.map((z) => hourHeight(26, z))).toEqual([26, 42, 62, 83]);
-    expect(ZOOM.map((z) => hourHeight(40, z))).toEqual([40, 64, 96, 128]);
   });
 
   it('labels every other hour until an hour is drawn 48px tall, then every hour', () => {

@@ -1,0 +1,1 @@
+Today, Week and Schedule now draw an hour at the same height, and dark mode is easier to read.

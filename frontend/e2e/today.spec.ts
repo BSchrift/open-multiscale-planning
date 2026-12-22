@@ -413,8 +413,8 @@ test('a block still to come drags to a new time, held first on phone; arrow keys
   const box = (await b.boundingBox())!;
   const x = box.x + box.width / 3;
   await grabMouse(page, { x, y: box.y + 4 });
-  // Half an hour later: desktop's first zoom draws 30px an hour, and the phone's day 72pt.
-  const half = phone ? 36 : 15;
+  // Half an hour later: desktop's first zoom draws 40px an hour, and the phone's day 72pt.
+  const half = phone ? 36 : 20;
   await page.mouse.move(x, box.y + 4 + half / 2, { steps: 3 });
   await page.mouse.move(x, box.y + 4 + half, { steps: 3 });
   await page.screenshot({ path: info.outputPath(phone ? 'today-drag-phone.png' : 'today-drag-desktop.png') });
@@ -550,9 +550,9 @@ test('on desktop, a 15-minute block moves from wherever it is pressed, even righ
   const x = box.x + box.width / 3;
   const y = box.y + box.height - 2;
   await grabMouse(page, { x, y });
-  // 15px is half an hour: start and end both move.
-  await page.mouse.move(x, y + 8, { steps: 3 });
-  await page.mouse.move(x, y + 15, { steps: 3 });
+  // 20px is half an hour: start and end both move.
+  await page.mouse.move(x, y + 10, { steps: 3 });
+  await page.mouse.move(x, y + 20, { steps: 3 });
   await page.mouse.up();
   await expect(page.getByText('Write the report is now 4:30pm to 4:45pm.')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -766,8 +766,8 @@ test("to schedule sits just above the day, or on phone in the waiting row's shee
   expect(d.y).toBeGreaterThanOrEqual(l.y + l.height);
   await page.screenshot({ path: info.outputPath(`today-to-schedule-${info.project.name}.png`) });
 
-  // The first zoom draws 30px an hour from 7am, so 3pm is 240px down.
-  const to = { x: d.x + d.width / 2, y: d.y + 240 + 2 };
+  // The first zoom draws 40px an hour from 7am, so 3pm is 320px down.
+  const to = { x: d.x + d.width / 2, y: d.y + 320 + 2 };
   const c = (await card.boundingBox())!;
   await grabMouse(page, { x: c.x + 20, y: c.y + 10 });
   await page.mouse.move(to.x, to.y, { steps: 8 });

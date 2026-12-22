@@ -21,12 +21,13 @@ import { NowLine } from '../NowLine';
 import type { BlockKind } from '../blocks/describe';
 import { OutcomeTag } from '../blocks/Outcome';
 import { blockClass, blockLead, BlockMarks, blockState, LOOK } from '../ds/Block';
+import { DayLabel } from '../ds/DayLabel';
 import { columnStyle, laneRows, overlapGroups, overlapNote } from './columns';
 import { bandAt, clearLane, holdToDrag, overLane } from './drop';
 import type { useHoldToCreate } from './holdCreate';
 import './weekgrid.css';
 import { Icon } from '../ds/Icon';
-import { hourHeight, hourLabelStep } from '../zoom';
+import { HOUR_EDIT, HOUR_REST, hourHeight, hourLabelStep } from '../zoom';
 
 export interface GridBlock extends Slot {
   id: string;
@@ -182,7 +183,7 @@ const LANE_MAX = 3;
 
 const same = (a: Slot, b: Slot) => a.date === b.date && a.start === b.start && a.end === b.end;
 /** An hour's height: taller while editing, and at the zoom chosen. */
-export const hourPx = (editing: boolean, zoom = 1) => hourHeight(editing ? 40 : 26, zoom);
+export const hourPx = (editing: boolean, zoom = 1) => hourHeight(editing ? HOUR_EDIT : HOUR_REST, zoom);
 
 export function WeekGrid(props: WeekGridProps) {
   const { ctx, blocks, info = [], ghosts = [], lane = [], editing = false, lockPast = false } = props;
@@ -338,14 +339,18 @@ export function WeekGrid(props: WeekGridProps) {
                   aria-label={`Done on ${dayName(date)}: ${finishedCount(count).toLowerCase()}`}
                   onClick={() => props.done!.open(date)}
                 >
-                  <span className="strong">{dayName(date)}</span>{' '}
+                  <span className="strong" aria-current={props.now?.date === date ? 'date' : undefined}>
+                    <DayLabel name={dayName(date)} today={props.now?.date === date} />
+                  </span>{' '}
                   <span className="free dnlink">
                     {finishedCount(count)} <Icon name="chevron-right" size={16} />
                   </span>
                 </button>
               ) : (
                 <div className={`colhead${free < base * TIGHT_SHARE ? ' tight' : ''}`}>
-                  <span className="strong">{dayName(date)}</span>
+                  <span className="strong" aria-current={props.now?.date === date ? 'date' : undefined}>
+                    <DayLabel name={dayName(date)} today={props.now?.date === date} />
+                  </span>
                   <span className="free">{note ?? (editing || past ? '' : `${formatMinutes(free)} free`)}</span>
                 </div>
               )}

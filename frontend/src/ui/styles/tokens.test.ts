@@ -20,12 +20,12 @@ const themes = {
   chosenDark: block(":root[data-theme='dark']"),
 };
 
-// The 27 colour roles, as docs/design.md lists them. A new one means a new role in the design, not a new shade.
+// The 26 colour roles, as docs/design.md lists them. A new one means a new role in the design, not a new shade.
 const ROLES = [
   'ground', 'card', 'raised',
   'ink', 'ink-2', 'ink-3',
   'line',
-  'accent', 'on-accent', 'accent-text', 'accent-tint', 'focus',
+  'accent', 'on-accent', 'accent-text', 'focus',
   'project', 'project-tint', 'project-ink', 'practice', 'practice-tint', 'practice-ink', 'oneoff', 'oneoff-tint', 'oneoff-ink', 'on-kind', 'placing',
   'danger', 'warn', 'ok', 'ink-action',
 ];
@@ -34,13 +34,24 @@ const DERIVED: [string, string, number, string?][] = [
   ['hairline', 'ink', 0.11],
   ['wash', 'ink', 0.07],
   ['pressed', 'ink', 0.13],
-  ['accent-hover', 'ink', 0.18, 'accent'],
+  ['accent-tint', 'accent', 0.08, 'card'],
+  ['accent-hover', 'card', 0.18, 'accent'],
   ['danger-tint', 'danger', 0.14],
   ['warn-tint', 'warn', 0.14],
   ['ok-tint', 'ok', 0.14],
   ['placing-tint', 'placing', 0.16],
 ];
 const EFFECTS = ['shadow-1', 'shadow-2', 'shadow-3', 'scrim', 'check'];
+// Roles under the name of their job: [name, the role it names]. Set once, in :root, they follow the theme.
+const ALIASES: [string, string][] = [
+  ['chosen-fill', 'card'],
+  ['chosen-edge', 'accent'],
+  ['chosen-ink', 'accent-text'],
+  ['current-ink', 'ink'],
+  ['current-rule', 'ink'],
+  ['disabled-ink', 'ink-3'],
+  ['disabled-edge', 'hairline'],
+];
 // The eight tag colours, each an ink and the fill under it: 16 roles, drawn only inside a tag's pill.
 const TAGS = TAG_COLOURS.flatMap((colour) => [`tag-${colour}`, `tag-${colour}-fill`]);
 const colourNames = [...ROLES, ...TAGS, ...DERIVED.map(([name]) => name), ...EFFECTS].map((name) => `--${name}`);
@@ -138,23 +149,32 @@ const PAIRS: [string, string, number][] = [
 
 // [text, a translucent surface, the opaque one under it, the least contrast it needs]: the pairs drawn on a raised
 // sheet, menu or popover, or straight on the ground, rather than on a card.
+const TRANSLUCENT = new Set(['wash', 'pressed', 'danger-tint', 'warn-tint', 'ok-tint', 'placing-tint']);
 const OVER: [string, string, string, number][] = [
-  // A row under the pointer or pressed, in a menu, a popover or a sheet, with its meta text.
-  ...['ink', 'ink-2', 'ink-3', 'accent-text'].map((fg): [string, string, string, number] => [fg, 'wash', 'raised', BODY]),
-  ...['ink', 'ink-2'].map((fg): [string, string, string, number] => [fg, 'pressed', 'raised', BODY]),
-  ['danger', 'danger-tint', 'raised', BODY],
-  ['ok', 'ok-tint', 'raised', BODY],
-  ['warn', 'warn-tint', 'raised', BODY],
+  // Every pair above that's on the card, or on a wash or a tint over it, again on a raised sheet. Not --ink-3 on
+  // --pressed, as on main: in dark it's 3.9:1 there, so a row pressed on a sheet says its meta in --ink-2.
+  ...PAIRS.filter(([fg, bg]) => TRANSLUCENT.has(bg) && !(fg === 'ink-3' && bg === 'pressed')).map(([fg, bg, least]): [string, string, string, number] => [fg, bg, 'raised', least]),
   ['warn', 'warn-tint', 'ground', BODY],
   ['ink-3', 'wash', 'ground', BODY],
+  // A quiet button is a wash capsule, and --pressed under the pointer, on a card, the ground or a raised sheet.
+  ...['card', 'ground', 'raised'].flatMap((under) => ['wash', 'pressed'].map((bg): [string, string, string, number] => ['accent-text', bg, under, BODY])),
 ];
+const ON_RAISED = PAIRS.filter(([, bg]) => bg === 'card').map(([fg, , least]): [string, string, number] => [fg, 'raised', least]);
 
 describe('the colour tokens', () => {
-  it('are the 27 roles, the 16 tag colours, the colours derived from the roles and the shadows, in dark under the same names', () => {
-    const colours = [...light.keys()].filter((name) => !/^--(font|fw-|fs-|lh-|space-|radius-|border-|edge|tap|icon-|mark|z-|dur-|ease|pt)/.test(name));
+  it('are the 26 roles, the 16 tag colours, the colours derived from the roles and the shadows, in dark under the same names', () => {
+    const aliases = ALIASES.map(([name]) => `--${name}`);
+    const colours = [...light.keys()].filter(
+      (name) => !/^--(font|fw-|fs-|lh-|space-|pad-|gap-|radius-|border-|edge|tap|commit-|icon-|mark|hour-|trail|z-|dur-|ease|pt)/.test(name) && !aliases.includes(name),
+    );
     expect(colours.sort()).toEqual([...colourNames].sort());
     expect([...themes.dark.keys()].sort()).toEqual(colours.sort());
     expect(themes.chosenDark).toEqual(themes.dark);
+  });
+
+  it.each(ALIASES)('name --%s as the role --%s, in every theme', (name, role) => {
+    expect(light.get(`--${name}`)).toBe(`var(--${role})`);
+    expect(themes.dark.has(`--${name}`)).toBe(false);
   });
 
   // An unknown name draws nothing, silently: a branch from before the roles, using an old name, has to fail here.
@@ -206,6 +226,15 @@ describe('the colour tokens', () => {
       }
     });
 
+    // An accent in a kind's colour makes a button read as project work.
+    it("keep the accent apart from every kind's colour", () => {
+      const kinds = ['project', 'practice', 'oneoff'].map(raw);
+      for (const accent of ['accent', 'accent-text', 'accent-tint']) expect(kinds, `--${accent}`).not.toContain(raw(accent));
+      // Ink, so the primary is the strongest thing in a view, and the focus ring, a colour of its own, shows on it.
+      expect([raw('accent'), raw('accent-text')]).toEqual([raw('ink'), raw('ink')]);
+      expect(raw('focus')).not.toBe(raw('accent'));
+    });
+
     // Two roles closer than that can't be told apart, so one of them is a shade nobody can choose between.
     it('keep roles apart by ΔE 5, unless one is the other', () => {
       const close = ROLES.flatMap((a, i) =>
@@ -227,7 +256,7 @@ describe('the colour tokens', () => {
       });
     }
 
-    it.each(PAIRS)('%s on %s meets %s:1', (fg, bg, least) => {
+    it.each([...PAIRS, ...ON_RAISED])('%s on %s meets %s:1', (fg, bg, least) => {
       const surface = colour(bg);
       expect(contrast(over(parse(raw(fg)), surface), surface)).toBeGreaterThanOrEqual(least);
     });
@@ -294,7 +323,10 @@ describe('the colour tokens', () => {
 // The design's budget (docs/design.md): a new size, space or layer means changing the design, not adding a token.
 describe('the scales', () => {
   const names = (prefix: string) => [...light.keys()].filter((name) => name.startsWith(prefix));
-  const px = (name: string) => Number(/^(\d+)px$/.exec(light.get(name) ?? '')?.[1]);
+  /** A size in px at a given point size, from a token's px, calc() and min() of var(--pt). */
+  const at = (value: string, pt = 1): number =>
+    Number(new Function(`return ${value.replace(/var\(--pt\)/g, String(pt)).replace(/px/g, '').replace(/\bmin\(/g, 'Math.min(').replace(/\bcalc\(/g, '(')}`)());
+  const px = (name: string) => at(light.get(name) ?? 'NaN');
 
   it('hold seven text styles, each a size and a line height, at two weights', () => {
     const styles = ['display', 'title', 'heading', 'body', 'label', 'meta', 'caption'];
@@ -303,6 +335,43 @@ describe('the scales', () => {
     expect(names('--fw-').map((name) => light.get(name))).toEqual(['400', '600']);
     // Nothing under 12px, on any layout.
     expect(Math.min(...names('--fs-').map(px))).toBe(12);
+    // In points, so one setting scales every surface: the desktop sizes at the default, larger as --pt grows.
+    expect(styles.map((s) => px(`--fs-${s}`))).toEqual([40, 24, 17, 15, 14, 13, 12]);
+    expect(styles.map((s) => px(`--lh-${s}`))).toEqual([44, 30, 24, 22, 20, 18, 16]);
+    for (const s of styles) expect(light.get(`--fs-${s}`)).toMatch(/var\(--pt\)/);
+  });
+
+  // Apple's Title 1 within a point at Body 17, 23 and 53pt (the default, xxxL and AX5): 28, 34 and 58.
+  it("grow phone titles on the iPhone's curve, and Display 12pt over Title", () => {
+    const phone = block("[data-layout='phone']");
+    expect([17, 23, 53].map((body) => Math.round(at(phone.get('--fs-title')!, body / 17)))).toEqual([28, 34, 58]);
+    for (const body of [17, 23, 53]) expect(at(phone.get('--fs-display')!, body / 17)).toBeCloseTo(at(phone.get('--fs-title')!, body / 17) + 12, 5);
+  });
+
+  // Larger is Body 23: the title and Display grow by Title 1's share there, so neither runs ahead of the words under it.
+  it("grow desktop titles on the same curve, Display with them", () => {
+    const curve = (name: string, body: number) => at(light.get(name)!, body / 15) / at(light.get(name)!, 1);
+    const phone = (body: number) => at(block("[data-layout='phone']").get('--fs-title')!, body / 15) / 28;
+    for (const body of [15, 19, 23]) {
+      expect(curve('--fs-title', body)).toBeCloseTo(phone(body), 1);
+      expect(curve('--fs-display', body)).toBeCloseTo(phone(body), 1);
+    }
+  });
+
+  it('space cards, sections and stacks by job, from the steps', () => {
+    expect([...light.keys()].filter((n) => /^--(pad|gap)-/.test(n))).toEqual(['--pad-card', '--gap-section', '--gap-stack']);
+    // The stack's gap is the gap between a form's fields: 12px.
+    expect(['--pad-card', '--gap-section', '--gap-stack'].map((name) => light.get(name))).toEqual(['var(--space-4)', 'var(--space-6)', 'var(--space-3)']);
+    expect(block("[data-layout='phone']").get('--gap-section')).toBe('var(--space-4)');
+  });
+
+  // The calendars' arithmetic is in TypeScript, so zoom.ts holds the same two hours; they have to stay the same.
+  it("give Today, Week and the Schedule step one hour: 40px at rest, 48px while moving blocks", () => {
+    const zoom = readFileSync(join(import.meta.dirname, '../components/zoom.ts'), 'utf8');
+    const rest = /export const HOUR_REST = (\d+);/.exec(zoom)?.[1];
+    const edit = /export const HOUR_EDIT = (\d+);/.exec(zoom)?.[1];
+    expect([`${rest}px`, `${edit}px`]).toEqual([light.get('--hour-rest'), light.get('--hour-edit')]);
+    expect([light.get('--hour-rest'), light.get('--hour-edit')]).toEqual(['40px', '48px']);
   });
 
   it('space in eight steps on the 4px grid, each named by its multiple of 4', () => {
@@ -315,8 +384,14 @@ describe('the scales', () => {
     expect(names('--radius-')).toEqual(['--radius-block', '--radius-control', '--radius-card', '--radius-sheet', '--radius-pill', '--radius-circle']);
   });
 
-  it('size taps, icons and the clear check: one mark, growing with phone text to 96px', () => {
-    expect([...names('--tap'), ...names('--icon-'), ...names('--mark')]).toEqual(['--tap', '--tap-compact', '--icon-sm', '--icon-md', '--icon-lg', '--icon-stroke', '--mark']);
+  it('size taps, the commit button, icons and the clear check: one mark, growing with phone text to 96px', () => {
+    expect([...names('--tap'), ...names('--commit-'), ...names('--icon-'), ...names('--mark')]).toEqual([
+      '--tap', '--tap-compact', '--commit-h', '--icon-sm', '--icon-md', '--icon-lg', '--icon-stroke', '--mark',
+    ]);
+    expect(light.get('--commit-h')).toBe('56px');
+    // On phone icons grow with the text to twice their size; the fixed bars keep theirs, as they cap Caption.
+    const phone = block("[data-layout='phone']");
+    expect(['--icon-sm', '--icon-md', '--icon-lg'].map((n) => [at(phone.get(n)!, 1), at(phone.get(n)!, 4)])).toEqual([[16, 32], [20, 40], [24, 48]]);
     expect(light.get('--mark')).toBe('min(calc(64 * var(--pt)), 96px)');
     // Set again where phone text sets --pt, as the text styles are, so the mark follows the text size there.
     expect(css.slice(css.indexOf("[data-layout='phone'] {"))).toMatch(/--mark: min\(calc\(64 \* var\(--pt\)\), 96px\)/);

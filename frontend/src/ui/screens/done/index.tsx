@@ -24,7 +24,7 @@ import { MissedSheet } from '../../components/blocks/MissedSheet';
 import { MilestoneDiamond } from '../../components/MilestoneDiamond';
 import { TaskName } from '../../components/task/TaskName';
 import { useFocusLanding } from '../../components/useFocusLanding';
-import { DayArrows } from '../../components/WeekArrows';
+import { TimeNav } from '../../components/ds/TimeNav';
 import { AddDone } from './AddDone';
 import { loadDoneScreen } from './data';
 import '../week/week.css';
@@ -201,7 +201,8 @@ export default function DoneScreen(props: ScreenProps) {
             {title}
           </h2>
         </div>
-        <button className="icbtn" type="button" aria-label="Next day" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>
+        {/* At today it stays in the tab order, announced as unavailable, as TimeNav's arrows do on desktop. */}
+        <button className="icbtn" type="button" aria-label="Next day" aria-disabled={day >= today || undefined} onClick={() => day < today && setDay(addDays(day, 1))}>
           <Icon name="chevron-right" />
         </button>
       </div>
@@ -215,7 +216,7 @@ export default function DoneScreen(props: ScreenProps) {
     </div>
   ) : (
     <div className="row wkhead donehead">
-      <DayArrows day={day} today={today} last={today} onDay={setDay} />
+      <TimeNav unit="day" at={day} current={today} last={today} onGo={setDay} />
       <div>
         <div className="date">Done</div>
         <h1 tabIndex={-1} aria-describedby={describedBy}>

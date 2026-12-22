@@ -113,7 +113,7 @@ test('Today: a click that wobbles opens any block, one that moves included; a mo
   // None of those clicks moved anything.
   await expect(page.getByText(/ is now /)).toHaveCount(0);
 
-  // Dragged half an hour: 15px at desktop's first zoom, 36pt on the phone's day. A finger holds first; a mouse doesn't,
+  // Dragged half an hour: 20px at desktop's first zoom, 36pt on the phone's day. A finger holds first; a mouse doesn't,
   // with the page's clock standing still to show nothing waits for a hold.
   await report.scrollIntoViewIfNeeded();
   const box = (await report.boundingBox())!;
@@ -121,18 +121,18 @@ test('Today: a click that wobbles opens any block, one that moves included; a mo
   if (phone) await touchDrag(page, report, { x: from.x, y: from.y + 36 });
   else {
     await withClockStill(page, () => grabMouse(page, from));
-    await page.mouse.move(from.x, from.y + 8, { steps: 2 });
-    await page.mouse.move(from.x, from.y + 15, { steps: 2 });
+    await page.mouse.move(from.x, from.y + 10, { steps: 2 });
+    await page.mouse.move(from.x, from.y + 20, { steps: 2 });
     await page.mouse.up();
   }
   await expect(page.getByText('Write the report is now 4:30pm to 5:30pm.')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   if (!phone) {
-    // Its bottom edge changes its length, also with no hold: 15px is half an hour longer.
+    // Its bottom edge changes its length, also with no hold: 20px is half an hour longer.
     const edge = (await day.getByRole('button', { name: /^Write the report, 4:30pm to 5:30pm/ }).locator('.evh').boundingBox())!;
     const at = { x: edge.x + edge.width / 3, y: edge.y + edge.height / 2 };
     await withClockStill(page, () => grabMouse(page, at));
-    await page.mouse.move(at.x, at.y + 15, { steps: 4 });
+    await page.mouse.move(at.x, at.y + 20, { steps: 4 });
     await page.mouse.up();
     await expect(page.getByText(/^Write the report is now 4:30pm to 6pm\./)).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -158,12 +158,12 @@ test('Week, desktop: a click that wobbles opens a block or a card, and a mouse d
   const report = page.getByRole('group', { name: /^Write the report, Mon Nov 2, 4pm to 5pm, .* Being placed\./ });
   await expect(report).toBeFocused();
 
-  // Dragged an hour down, with no hold: moving draws 40px an hour.
+  // Dragged an hour down, with no hold: moving draws 48px an hour.
   const box = (await report.boundingBox())!;
   const from = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
   await withClockStill(page, () => grabMouse(page, from));
-  await page.mouse.move(from.x, from.y + 20, { steps: 2 });
-  await page.mouse.move(from.x, from.y + 40, { steps: 2 });
+  await page.mouse.move(from.x, from.y + 24, { steps: 2 });
+  await page.mouse.move(from.x, from.y + 48, { steps: 2 });
   await page.mouse.up();
   await expect(page.getByRole('group', { name: /^Write the report, Mon Nov 2, 5pm to 6pm/ })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);

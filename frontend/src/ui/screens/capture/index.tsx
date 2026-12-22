@@ -1184,7 +1184,7 @@ function DesktopSheet(props: { fade: boolean; onClose(): void; anchor?(): DOMRec
     el.style.top = `${Math.max(BESIDE_PX, Math.min(y, innerHeight - h - BESIDE_PX))}px`;
   });
   return (
-    <div ref={ref} className={`capsheet${props.fade ? ' fade' : ''}`} role="dialog" aria-modal="true" aria-label="Capture" tabIndex={-1}>
+    <div ref={ref} className={`capsheet${props.fade ? ' fade' : ''}`} role="dialog" aria-label="Capture" tabIndex={-1}>
       {props.children}
     </div>
   );

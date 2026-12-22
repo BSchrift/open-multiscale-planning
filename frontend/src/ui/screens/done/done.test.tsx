@@ -83,7 +83,7 @@ describe('Done', () => {
     expect(rows('Not marked yet')).toEqual(['3:30pmFix the login redirectWebsite refresh, 3:30pm to 4:30pmMark how it went']);
     expect(screen.getByRole('button', { name: 'Mark how it went: Fix the login redirect' })).toBeVisible();
     // Today is as far as it goes.
-    expect(screen.getByRole('button', { name: 'Next day' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next day' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
   });
 
@@ -93,6 +93,11 @@ describe('Done', () => {
     for (const name of ['Done', 'Time worked', 'Not marked yet']) expect(screen.getByRole('heading', { name, level: 3 })).toBeVisible();
     expect(rows('Time worked')[0]).toBe('8:30amPiano practicePractice30m');
     expect(rows('Not marked yet')).toEqual(['3:30pmFix the login redirectWebsite refresh, until 4:30pmMark how it went']);
+    // Today is as far as it goes there too: the arrow stays in the tab order, unavailable, and does nothing.
+    const next = screen.getByRole('button', { name: 'Next day' });
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(next);
+    expect(screen.getByRole('heading', { name: 'Thursday, Nov 12', level: 2 })).toBeVisible();
   });
 
   it('steps a day at a time, with Today to come back, and opens a day with nothing done', async () => {
@@ -101,7 +106,7 @@ describe('Done', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Previous day' }));
     expect(await screen.findByRole('heading', { name: 'Wednesday, Nov 11' })).toBeVisible();
     expect(rows('Done')).toEqual(['6:10pmEmail the landlorddeletedOne off']);
-    expect(screen.getByRole('button', { name: 'Next day' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Next day' })).not.toHaveAttribute('aria-disabled');
     await userEvent.click(screen.getByRole('button', { name: 'Previous day' }));
     expect(await screen.findByRole('heading', { name: 'Tuesday, Nov 10' })).toBeVisible();
     expect(screen.getByText('Nothing done on Tuesday')).toBeVisible();

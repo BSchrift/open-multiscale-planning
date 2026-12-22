@@ -145,7 +145,8 @@ test('zoom draws the calendar taller a step at a time and back, each button stop
   const errors = await open(page, [planned, fence, block('b2', { task_id: 't2' }, '16:00', '17:00')]);
   await settled(page);
   const hour = page.getByRole(phone ? 'slider' : 'button', { name: /^Paint the fence, 4pm to 5pm/ });
-  // An hour's block is an hour of the calendar, less a pixel of gap: 30, 48, 72 and 96 pixels an hour.
+  // An hour's block is an hour of the calendar, less a pixel of gap: on desktop 40, 64, 96 and 128 pixels an hour, and on
+  // phone 30, 48, 72 and 96pt.
   const height = async () => Math.round((await hour.boundingBox())!.height);
   if (phone) {
     // In Today's menu, which offers only the steps there are. The phone's day opens at 72pt an hour.
@@ -171,14 +172,14 @@ test('zoom draws the calendar taller a step at a time and back, each button stop
   const zoom = page.getByRole('group', { name: 'Calendar zoom' });
   const [zoomIn, zoomOut] = [zoom.getByRole('button', { name: 'Zoom in' }), zoom.getByRole('button', { name: 'Zoom out' })];
   await expect(zoomOut).toBeDisabled();
-  expect(await height()).toBe(29);
-  for (const px of [48, 72, 96]) {
+  expect(await height()).toBe(39);
+  for (const px of [64, 96, 128]) {
     await zoomIn.click();
     await expect.poll(height).toBe(px - 1);
   }
   await expect(zoomIn).toBeDisabled();
   await page.screenshot({ path: info.outputPath(`today-zoomed-${info.project.name}.png`) });
-  for (const px of [72, 48, 30]) {
+  for (const px of [96, 64, 40]) {
     await zoomOut.click();
     await expect.poll(height).toBe(px - 1);
   }
@@ -193,7 +194,7 @@ test('a block still to come changes its length from its bottom edge, held first 
   await settled(page);
   const b = page.getByRole(phone ? 'slider' : 'button', { name: /^Write the report, 4pm to 5pm/ });
   await b.scrollIntoViewIfNeeded();
-  // Desktop's first zoom draws 30px an hour, so 15px down is half an hour longer; the phone's day 72pt, so 36.
+  // Desktop's first zoom draws 40px an hour, so 20px down is half an hour longer; the phone's day 72pt, so 36.
   if (phone) {
     const grip = b.locator('.rz');
     const box = (await grip.boundingBox())!;
@@ -202,8 +203,8 @@ test('a block still to come changes its length from its bottom edge, held first 
     const edge = (await b.locator('.evh').boundingBox())!;
     const x = edge.x + edge.width / 2;
     await grabMouse(page, { x, y: edge.y + edge.height / 2 });
-    await page.mouse.move(x, edge.y + edge.height / 2 + 8, { steps: 3 });
-    await page.mouse.move(x, edge.y + edge.height / 2 + 15, { steps: 3 });
+    await page.mouse.move(x, edge.y + edge.height / 2 + 10, { steps: 3 });
+    await page.mouse.move(x, edge.y + edge.height / 2 + 20, { steps: 3 });
     await page.mouse.up();
   }
   await expect(page.getByText('Write the report is now 4pm to 5:30pm.')).toBeVisible();
@@ -257,8 +258,8 @@ test('the block under way keeps its start and changes only its end, from its edg
     const edge = (await b.locator('.evh').boundingBox())!;
     const x = edge.x + edge.width / 2;
     await grabMouse(page, { x, y: edge.y + edge.height / 2 });
-    await page.mouse.move(x, edge.y + edge.height / 2 + 8, { steps: 3 });
-    await page.mouse.move(x, edge.y + edge.height / 2 + 15, { steps: 3 });
+    await page.mouse.move(x, edge.y + edge.height / 2 + 10, { steps: 3 });
+    await page.mouse.move(x, edge.y + edge.height / 2 + 20, { steps: 3 });
     await page.mouse.up();
   }
   await expect(page.getByText('Paint the fence is now 1:30pm to 3:30pm.')).toBeVisible();
@@ -318,11 +319,11 @@ test('a block held on phone lifts with one light tap from the device; a mouse dr
   const b = page.getByRole(phone ? 'slider' : 'button', { name: /^Write the report, 4pm to 5pm/ });
   await b.scrollIntoViewIfNeeded();
   const box = (await b.boundingBox())!;
-  // Desktop's first zoom draws 30px an hour, so 15px down is half an hour later; the phone's day 72pt, so 36.
+  // Desktop's first zoom draws 40px an hour, so 20px down is half an hour later; the phone's day 72pt, so 36.
   if (phone) await touchDrag(page, b, { x: box.x + box.width / 2, y: box.y + box.height / 2 + 36 });
   else {
     await grabMouse(page, { x: box.x + box.width / 3, y: box.y + box.height / 2 });
-    await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2 + 15, { steps: 4 });
+    await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2 + 20, { steps: 4 });
     await page.mouse.up();
   }
   await expect(page.getByText('Write the report is now 4:30pm to 5:30pm.')).toBeVisible();
@@ -359,12 +360,12 @@ test('a mouse pressed on empty time and dragged draws the draft at once, down or
     return;
   }
 
-  // The point on the day at a time, from 7am at 30px an hour, measured as it's used.
+  // The point on the day at a time, from 7am at 40px an hour, measured as it's used.
   await page.locator('.day').evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const point = async (time: string, dx = 0) => {
     const [h, m] = time.split(':').map(Number);
     const box = (await page.locator('.day').boundingBox())!;
-    return { x: box.x + box.width * 0.6 + dx, y: box.y + ((h! * 60 + m! - 420) / 60) * 30 };
+    return { x: box.x + box.width * 0.6 + dx, y: box.y + ((h! * 60 + m! - 420) / 60) * 40 };
   };
   const drag = async (from: string, to: string, dx = 0) => {
     const a = await point(from);
@@ -522,15 +523,15 @@ test('on desktop, a new task\'s draft moves with the mouse while Capture is open
   await expect(capture.getByText('Today, 5:45pm to 6:45pm')).toBeVisible();
   await page.keyboard.type('Book dentist');
 
-  // Pressed and dragged an hour down at once, 30px at desktop's first zoom: the draft and Capture's time follow, and
+  // Pressed and dragged an hour down at once, 40px at desktop's first zoom: the draft and Capture's time follow, and
   // Capture stays open with the name still being typed.
   const box = (await draft.boundingBox())!;
   const from = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
   await withClockStill(page, async () => {
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
-    await page.mouse.move(from.x, from.y + 15, { steps: 2 });
-    await page.mouse.move(from.x, from.y + 30, { steps: 2 });
+    await page.mouse.move(from.x, from.y + 20, { steps: 2 });
+    await page.mouse.move(from.x, from.y + 40, { steps: 2 });
     await page.mouse.up();
   });
   await expect(draft).toHaveAttribute('title', '6:45pm to 7:45pm');
@@ -547,7 +548,7 @@ test('on desktop, a new task\'s draft moves with the mouse while Capture is open
   const edge = { x: drawn.x + drawn.width / 3, y: drawn.y + drawn.height - 2 };
   await page.mouse.move(edge.x, edge.y);
   await page.mouse.down();
-  await page.mouse.move(edge.x, edge.y + 15, { steps: 4 });
+  await page.mouse.move(edge.x, edge.y + 20, { steps: 4 });
   await page.mouse.up();
   await expect(draft).toHaveAttribute('title', '6:45pm to 8:15pm');
   await expect(capture.getByText('Today, 6:45pm to 8:15pm')).toBeVisible();

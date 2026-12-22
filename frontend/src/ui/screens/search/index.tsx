@@ -294,7 +294,7 @@ export default function SearchScreen(props: ScreenProps) {
 function SearchDialog(props: { onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   return (
-    <div ref={ref} className="capsheet srsheet" role="dialog" aria-modal="true" aria-label="Search" tabIndex={-1}>
+    <div ref={ref} className="capsheet srsheet" role="dialog" aria-label="Search" tabIndex={-1}>
       {props.children}
     </div>
   );

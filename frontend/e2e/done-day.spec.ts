@@ -89,7 +89,7 @@ test('a day with nothing finished says so, and Done left on today moves on to th
   await page.clock.fastForward('06:21:00');
   await expect(done(page).getByRole('heading', { name: 'Friday, Nov 13' })).toBeVisible();
   await expect(done(page).getByText('Nothing done yet today')).toBeVisible();
-  await expect(done(page).getByRole('button', { name: 'Next day' })).toBeDisabled();
+  await expect(done(page).getByRole('button', { name: 'Next day' })).toHaveAttribute('aria-disabled', 'true');
   await done(page).getByRole('button', { name: 'Previous day' }).click();
   await expect(done(page).getByRole('region', { name: 'Totals' })).toContainText('3 done');
   expect(errors).toEqual([]);

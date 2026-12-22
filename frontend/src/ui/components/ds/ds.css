@@ -28,6 +28,20 @@
   stroke: none;
 }
 
+/* Headings wrap to lines of a length, and text leaves no word on a line of its own. */
+:where(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+:where(p, li) {
+  text-wrap: pretty;
+}
+
+/* Every checkbox and radio the browser draws, in the accent rather than its own blue. */
+[data-layout] {
+  accent-color: var(--accent);
+}
+
 /* A button. Secondary is the default: outlined at 3:1, so it reads as a button beside the one filled primary. */
 .btn {
   display: inline-flex;
@@ -65,30 +79,81 @@
   color: var(--card);
 }
 
-/* Quiet: a text button, for the least of the actions in a place. */
+/* Quiet: a faint capsule, for the least of the actions in a place, and --pressed under the pointer or a finger. A
+   capsule or a circle at a button's size is always a control: a state is a squared tag, and where you are is a rule. */
 .btn.plain {
   border-color: transparent;
-  background: transparent;
+  border-radius: var(--radius-pill);
+  background: var(--wash);
   color: var(--accent-text);
-  /* Flush with the text above it. */
-  padding-inline: 0 var(--space-3);
+}
+
+[data-layout='desktop'] .btn.plain:hover:not(:disabled, [aria-disabled='true']),
+.btn.plain:active:not(:disabled, [aria-disabled='true']) {
+  background: var(--pressed);
+  box-shadow: none;
 }
 
 /* Quiet, holding tag pills, as the tag filter's is when a tag is chosen: outlined at 3:1 in ink-2, to show they're
    chosen. The look only: it says nothing to a screen reader. */
 .btn.plain.pills {
   border-color: var(--line);
+  border-radius: var(--radius-control);
   background: var(--card);
   color: var(--ink-2);
   font-weight: var(--fw-regular);
   padding-inline: var(--space-2);
 }
 
-/* Only an icon: square, named in full by its label. */
+/* Only an icon: a tonal circle, named in full by its label, the icon in ink-2. */
 .btn.btn-icon {
   min-width: var(--tap);
   padding: 0;
+  border-color: transparent;
+  border-radius: var(--radius-circle);
+  background: var(--wash);
   color: var(--ink-2);
+}
+
+/* One that adds or changes something (the flows' Add, a stepper's minus and plus, Process's Undo) keeps its outline,
+   since the wash alone is about 1.2:1. */
+.btn.btn-icon.outlined {
+  border-color: var(--line);
+  border-radius: var(--radius-control);
+  background: var(--card);
+}
+
+/* Can't be used yet, but still in the Tab order: no fill, the disabled words and icon, its own shape. A busy button
+   keeps its look, with a spinner in its icon's place. */
+.btn[aria-disabled='true']:not([aria-busy='true']) {
+  border-color: var(--disabled-edge);
+  background: transparent;
+  color: var(--disabled-ink);
+  cursor: default;
+}
+
+.btn:is(.plain, .btn-icon:not(.outlined))[aria-disabled='true']:not([aria-busy='true']) {
+  border-color: transparent;
+}
+
+.btn[aria-busy='true'] {
+  cursor: default;
+}
+
+.btn .spinner {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  border-color: currentColor;
+  border-top-color: transparent;
+}
+
+/* The key that presses it, at its end. The phone has no keys to show. */
+[data-layout='phone'] .btn > .keycap {
+  display: none;
+}
+
+.btn > .keycap {
+  margin-inline-start: var(--space-1);
 }
 
 [data-layout='desktop'] .btn.sm {
@@ -102,15 +167,15 @@
 }
 
 /* Hover and press lay the ink over whatever the button is, so every kind darkens (or, in dark, lightens) alike. */
-[data-layout='desktop'] .btn:hover:not(:disabled) {
+[data-layout='desktop'] .btn:hover:not(:disabled, [aria-disabled='true']) {
   box-shadow: inset 0 0 0 100px var(--wash);
 }
 
-.btn:active:not(:disabled) {
+.btn:active:not(:disabled, [aria-disabled='true']) {
   box-shadow: inset 0 0 0 100px var(--pressed);
 }
 
-[data-layout='desktop'] .btn.pri:not(.danger):hover:not(:disabled) {
+[data-layout='desktop'] .btn.pri:not(.danger):hover:not(:disabled, [aria-disabled='true']) {
   border-color: var(--accent-hover);
   background: var(--accent-hover);
   box-shadow: none;
@@ -121,15 +186,17 @@
   cursor: default;
 }
 
-/* A toggle chip: a day or a filter. On, it takes the accent's tint and a 3:1 boundary. */
+/* A toggle chip that grows with its words, such as a filter: a capsule. On, it takes the chosen look: a 2px ink edge,
+   strong words and a leading done icon on the card. */
 .chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: var(--space-1);
   min-height: var(--tap-compact);
   padding: var(--space-1) var(--space-3);
   border: var(--border-hairline) solid var(--line);
-  border-radius: var(--radius-block);
+  border-radius: var(--radius-pill);
   background: var(--card);
   color: var(--ink);
   font-size: var(--fs-label);
@@ -141,10 +208,12 @@
 }
 
 .chip[aria-pressed='true'] {
-  border-color: var(--accent-text);
-  background: var(--accent-tint);
-  color: var(--accent-text);
+  border-color: var(--chosen-edge);
+  background: var(--chosen-fill);
+  color: var(--chosen-ink);
   font-weight: var(--fw-strong);
+  /* With the border, the 2px edge, and nothing moves as it's chosen. */
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--chosen-edge);
 }
 
 /* Off, as a day gone by: sunk into the page, its words muted. */
@@ -207,9 +276,10 @@
   }
 }
 
-/* A segmented control: Calendar | List. The chosen view is filled with the accent's tint. */
+/* A segmented control: Calendar | List. The one chosen takes the chosen look on the track. */
 .seg {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
   padding: var(--space-1);
   border-radius: var(--radius-control);
@@ -231,10 +301,18 @@
   min-height: var(--tap);
 }
 
-.seg > button[aria-pressed='true'] {
-  background: var(--card);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 var(--border-hairline) var(--line);
+.seg > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+.seg > button:is([aria-pressed='true'], [aria-checked='true']) {
+  background: var(--chosen-fill);
+  color: var(--chosen-ink);
+  font-weight: var(--fw-strong);
+  box-shadow: inset 0 0 0 var(--border-emphasis) var(--chosen-edge);
 }
 
 /* A text field with its label above. */
@@ -319,4 +397,280 @@
 
 .doneck.quiet circle {
   stroke: var(--ink-3);
+}
+
+/* ActionBar: quiet, secondary, then the one primary at the end; stacked full width, primary first, where they don't fit
+   or at large text. Its parts render in the order drawn, so nothing here reorders them. */
+.actionbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-stack);
+}
+
+.actionmsg {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+.actionmsg:empty {
+  display: none;
+}
+
+.actionbtns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.actionslot {
+  display: contents;
+}
+
+.actionbtns[data-stacked] {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.actionbtns[data-stacked] .btn {
+  width: 100%;
+}
+
+/* Every button in the bar at the primary's height, a compact one too. */
+[data-layout] .actionbar .btn {
+  min-height: var(--tap);
+}
+
+/* A flow's one commit button, at Heading size and at least 56px, and every button beside it at its height. */
+[data-layout] .actionbar.commit .btn {
+  min-height: var(--commit-h);
+}
+
+.actionbar.commit .btn.pri {
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}
+
+/* PinnedBar: opaque, stuck to its scroller's edge while it fits the budget. Heads all stick at the top, so each covers the
+   last one as it gets there, and one shows at a time. */
+.pinnedbar {
+  background: var(--raised);
+}
+
+.pinnedbar[data-pinned='top']:not([data-unpinned]) {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+}
+
+.pinnedbar[data-pinned='bottom']:not([data-unpinned]) {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-sticky);
+  padding-block: var(--space-3);
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+/* Tooltip: the toast's inverse look, ink with card words at Caption, placed over its trigger by Tooltip.tsx. */
+.tooltip {
+  position: fixed;
+  z-index: var(--z-toast);
+  width: max-content;
+  max-width: min(calc(var(--space-16) * 4), calc(100vw - var(--space-4)));
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-block);
+  background: var(--ink);
+  color: var(--card);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  overflow-wrap: break-word;
+}
+
+/* Keycap: a key in a hairline box with a heavier foot. */
+.keysaid {
+  display: inline-flex;
+}
+
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: var(--space-6);
+  padding: 0 var(--space-1);
+  border: var(--border-hairline) solid var(--line);
+  border-bottom-width: var(--border-emphasis);
+  border-radius: var(--radius-block);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-meta);
+}
+
+.btn.pri > .keycap {
+  border-color: currentColor;
+  color: inherit;
+}
+
+/* A sheet with its own head and foot scrolls between them: they reach its edges, and it pads its content. */
+[data-layout] .sheet.framed {
+  padding: 0;
+  overflow-y: auto;
+}
+
+[data-layout='desktop'] .sheet.framed {
+  max-height: calc(100vh - 2 * var(--space-16));
+}
+
+.sheet.framed > .pinnedbar {
+  padding: var(--space-3) var(--space-4);
+}
+
+.sheet.framed > .pinnedbar[data-pinned='top'] {
+  border-radius: inherit;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+/* The hairline is there only while something has scrolled under the head. */
+.sheet.framed > .pinnedbar[data-scrolled]:not([data-unpinned]) {
+  box-shadow: 0 var(--border-hairline) 0 var(--hairline);
+}
+
+[data-layout='phone'] .sheet.framed > .pinnedbar[data-pinned='bottom'] {
+  padding-bottom: max(var(--space-4), env(safe-area-inset-bottom));
+}
+
+.sheetbody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-stack);
+  padding: var(--space-1) var(--space-4) var(--space-4);
+}
+
+/* Not for a picker: it's as tall as its rows. */
+[data-layout='phone'] .sheet.framed.tall {
+  height: var(--sheet-room);
+  max-height: var(--sheet-room);
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet.framed.tall > .sheetbody {
+  flex: 1 0 auto;
+}
+
+/* A sheet over a sheet: its scrim covers the lower one too, which is inert under it. A sheet that has a higher place of
+   its own, such as a task's popup, sets its scrim's as well. */
+[data-layout='phone'] .sheet:where([inert]) ~ .scrim:where(:has(+ .sheet:not([inert]))) {
+  z-index: calc(var(--z-overlay) + 1);
+}
+
+/* A sheet rises on phone; a dialog fades in and lifts a little on desktop. With reduced motion it's just there. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout='phone'] .sheet {
+    animation: sheet-rise var(--dur-slow) var(--ease);
+  }
+
+  [data-layout='desktop'] .sheet {
+    animation: sheet-lift var(--dur-medium) var(--ease);
+  }
+
+  .scrim,
+  .overlay {
+    animation: sheet-dim var(--dur-medium) var(--ease);
+  }
+}
+
+@keyframes sheet-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-lift {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
+
+@keyframes sheet-dim {
+  from {
+    background-color: transparent;
+  }
+}
+
+/* SheetHead: on phone the grabber, the title centred and Close at the trailing edge. */
+.sheethead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sheethead h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}
+
+/* The whole head drags the sheet, so the phone doesn't scroll it instead. */
+.sheethead.phone {
+  touch-action: none;
+  grid-template-columns: minmax(var(--tap), 1fr) auto minmax(var(--tap), 1fr);
+}
+
+.sheethead.phone h2 {
+  grid-column: 2;
+  text-align: center;
+}
+
+.sheethead.phone .sheetclose {
+  grid-column: 3;
+  justify-self: end;
+}
+
+/* At large text the title takes a line of its own, with Close under it. */
+:root[data-text='large'] .sheethead.phone {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-text='large'] .sheethead.phone > * {
+  grid-column: 1;
+}
+
+.grabber {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: var(--space-8);
+  height: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--line);
+}
+
+/* Today's figure in a strip or a day heading: the card's colour on an ink disc, whichever day is on view. */
+.todayfigure {
+  display: inline-block;
+  min-width: 1.7em;
+  /* Taller than its line without making the line taller, so today's heading is level with the other days'. */
+  margin-block: -0.35em;
+  padding-inline: 0.3em;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--card);
+  font-weight: var(--fw-strong);
+  line-height: 1.7;
+  text-align: center;
+}
+
+/* A state's tag with its icon, squared. */
+.pill.withicon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }

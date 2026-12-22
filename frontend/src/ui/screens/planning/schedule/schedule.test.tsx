@@ -96,7 +96,7 @@ describe('Schedule on desktop', () => {
     expect(document.querySelectorAll('.nowline')).toHaveLength(1);
     expect(document.querySelectorAll('.colbody')[0]).toContainElement(line);
     // 2pm is 8 hours after 6am, at 40px an hour.
-    expect(line).toHaveStyle({ top: `${8 * 40}px` });
+    expect(line).toHaveStyle({ top: `${8 * 48}px` });
   });
 
   it('Place here puts the block on the week; a shorter block keeps the task current, and a placed task is ticked', async () => {
@@ -435,10 +435,10 @@ describe('Schedule on desktop', () => {
       },
     });
     const placed = await screen.findByRole('group', { name: /^Paint the fence, Tue Nov 3, 3pm to 4:30pm/ });
-    // 40px is an hour.
+    // 48px is an hour.
     holdDown(placed, { clientX: 100, clientY: 100 });
-    fireEvent.pointerMove(window, { clientX: 100, clientY: 140 });
-    fireEvent.pointerUp(window, { clientX: 100, clientY: 140 });
+    fireEvent.pointerMove(window, { clientX: 100, clientY: 148 });
+    fireEvent.pointerUp(window, { clientX: 100, clientY: 148 });
     await waitFor(async () => expect(await blocks(t, 'o1')).toEqual([[at('2026-11-03', 16), at('2026-11-03', 17, 30)]]));
     expect(rowButton(/^Collect the sources/)).toHaveAttribute('aria-current', 'step');
     expect(screen.getByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm, .*Enter places it\.$/ })).toHaveClass('evdraft');
@@ -1072,10 +1072,10 @@ describe.each(['desktop', 'phone'] as const)('hold to create in Schedule, on %s'
   afterEach(() => void vi.useRealTimers());
   const draft = () => document.querySelector<HTMLElement>('.holddraft');
   const pointerType = layout === 'phone' ? 'touch' : 'mouse';
-  // jsdom has no layout. Desktop: Thursday's column on the editing grid, from 6am at 40px an hour. Phone: the day shown,
-  // today, from 6am at 48px an hour.
+  // jsdom has no layout. Desktop: Thursday's column on the editing grid, from 6am at 48px an hour. Phone: the day shown,
+  // today, from 6am at 48px an hour too.
   const target = () => (layout === 'phone' ? document.querySelector<HTMLElement>('.day.dragday')! : document.querySelector<HTMLElement>('.colbody[data-drop-date="2026-11-05"]')!);
-  const y = (minutes: number) => ((minutes - 360) * (layout === 'phone' ? 48 : 40)) / 60 + 1;
+  const y = (minutes: number) => ((minutes - 360) * 48) / 60 + 1;
   const hold = async (minutes: number) => {
     fireEvent.pointerDown(target(), { clientX: 20, clientY: y(minutes), button: 0, pointerType, pointerId: 1 });
     await pass(450);
@@ -1188,9 +1188,9 @@ describe.each(['desktop', 'phone'] as const)("Mark done on a placed task's card 
 });
 
 describe('a new task in Schedule while a task waits, on desktop', () => {
-  // jsdom has no layout: Thursday's column on the editing grid, from 6am at 40px an hour.
+  // jsdom has no layout: Thursday's column on the editing grid, from 6am at 48px an hour.
   const thursday = () => document.querySelector<HTMLElement>('.colbody[data-drop-date="2026-11-05"]')!;
-  const y = (minutes: number) => ((minutes - 360) * 40) / 60 + 1;
+  const y = (minutes: number) => ((minutes - 360) * 48) / 60 + 1;
   const ready = () => waitFor(() => expect(document.querySelector('.evdraft')).toHaveTextContent(/^Collect the sources/));
   const save = async (t: Awaited<ReturnType<typeof open>>, when: string) => {
     const capture = await screen.findByRole('dialog', { name: 'Capture' });

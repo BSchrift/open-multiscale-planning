@@ -122,6 +122,11 @@ export async function settled(page: Page): Promise<void> {
   });
 }
 
+/** Waits until nothing on the page is moving, such as a sheet rising, for a check that measures where things are. */
+export async function still(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
+}
+
 /**
  * Checks nothing, such as a sticky bar, draws over an element: at points across it, near its edges and in its middle, the
  * browser's hit is it or inside it. Scrolled into view first, as in a popover taller than its room.

@@ -470,7 +470,7 @@
 [data-layout] .planflow .projblock.ev-backlog,
 [data-layout] .planflow .projblock.c-backlog {
   border: 1px solid var(--project);
-  background: var(--accent-tint);
+  background: var(--project-tint);
   color: var(--project-ink);
 }
 
@@ -857,7 +857,8 @@
   position: absolute;
   top: -2px;
   bottom: -2px;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-inline: var(--border-hairline) solid var(--line);
+  background: var(--wash);
 }
 
 /* Two caption lines: This week's name over the months. */

@@ -52,10 +52,10 @@ export const taskPopup = async (name: string) => {
 };
 export const slideTo = (slider: HTMLElement, minutes: number) => fireEvent.change(slider, { target: { value: String(EST_STEPS.indexOf(minutes)) } });
 /**
- * jsdom has no layout, so the day's top is at 0. The day starts at 7am: on desktop at its first zoom, 30px an hour, and
+ * jsdom has no layout, so the day's top is at 0. The day starts at 7am: on desktop at its first zoom, 40px an hour, and
  * on phone at 72px an hour, scrolled to an hour before now.
  */
-export const dayPx = (minutes: number, layout: Layout) => (layout === 'phone' ? (minutes * 72) / 60 : minutes / 2);
+export const dayPx = (minutes: number, layout: Layout) => (minutes * (layout === 'phone' ? 72 : 40)) / 60;
 /** Opens a block from the day: one tap on desktop; on phone the first tap selects it, and a second opens it. */
 export const openFromDay = async (el: HTMLElement, layout: Layout) => {
   await userEvent.click(el);

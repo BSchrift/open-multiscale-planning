@@ -101,12 +101,13 @@ export function SearchList(props: {
     const after = (
       <>
         {c.off && <span className="pktag mute">{c.off}</span>}
-        {cur && <Icon name="done" size={16} />}
       </>
     );
+    const tick = cur && <Icon name="done" size={16} />;
     if (!grid) {
       return (
         <div key={c.key} id={optionId(id, i)} role="option" aria-disabled={c.off ? true : undefined} aria-label={said} {...common}>
+          {tick}
           {c.body}
           {after}
         </div>
@@ -115,6 +116,7 @@ export function SearchList(props: {
     return (
       <div key={c.key} role="row" {...common}>
         <div id={optionId(id, i)} className="pkcell" role="gridcell" aria-disabled={c.off ? true : undefined} aria-label={said}>
+          {tick}
           {c.body}
           {after}
         </div>

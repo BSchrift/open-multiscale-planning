@@ -570,7 +570,7 @@ test("at the largest text, Pick's time popover keeps its week pills inside it, e
   const sheet = page.getByRole('dialog', { name: 'Write chapter two' });
   const pills = sheet.getByRole('group', { name: 'Add to a week' });
   await expect(pills.getByRole('button')).toHaveCount(2);
-  // Read in one go, so a sheet still sliding up moves them all alike.
+  await arrived(sheet);
   const [box, , ...rest] = await sheet.evaluate((el) =>
     [el, el.querySelector('.weekpills')!, ...el.querySelectorAll('.weekpill'), ...[...el.querySelectorAll('button')].filter((b) => /^(Save|Cancel)$/.test(b.textContent!.trim()))].map(
       (e) => e.getBoundingClientRect().toJSON() as DOMRect,

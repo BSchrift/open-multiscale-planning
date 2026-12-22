@@ -732,15 +732,21 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  max-width: 100%;
 }
 
 .stepper .btn-icon {
+  flex: none;
   min-width: max(var(--tap), 2em);
   min-height: max(var(--tap), 2em);
 }
 
+/* Its width steadies the buttons as the value changes, and gives way to them at the largest text. */
 .stepval {
-  min-width: 4em;
+  flex: 0 1 auto;
+  width: max-content;
+  min-width: 0;
+  padding-inline: var(--space-1);
   font-weight: var(--fw-strong);
   font-variant-numeric: tabular-nums;
   text-align: center;

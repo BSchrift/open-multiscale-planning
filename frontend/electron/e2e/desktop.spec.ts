@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { _electron as electron, expect, test } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 import electronPath from 'electron';
+import { captureLoaded } from '../../e2e/platform';
 import type { ElectronBridge } from '../bridge';
 
 declare global {
@@ -36,6 +37,7 @@ async function launch(env: Record<string, string> = {}, options: { bypassCSP?: b
   });
   const page = await app.firstWindow();
   await page.waitForFunction(() => document.getElementById('root')?.childElementCount);
+  await captureLoaded(app);
   return { app, page };
 }
 
@@ -806,6 +808,20 @@ test('started from a temporary copy, it offers to move to Applications, and Not 
 });
 
 const mainVisible = (electronApp: ElectronApplication) => electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible());
+
+test('a clock installed as soon as launch() returns reaches the hidden capture window too', async () => {
+  const { app: running, page } = await launch();
+  const time = new Date(2026, 5, 1, 9).getTime();
+  await page.clock.install({ time });
+  // Each clock call runs in every window, so once the capture window is up, the next one throws there if the install
+  // missed it.
+  await captureLoaded(running);
+  await page.clock.runFor(1000);
+  const capture = running.windows().find((w) => w.url().endsWith('capture.html'))!;
+  const ahead = await capture.evaluate((t) => Date.now() - t, time);
+  expect(ahead).toBeGreaterThanOrEqual(1000);
+  expect(ahead).toBeLessThan(60_000);
+});
 
 /** Each main area's tab on desktop, by the start of its name. */
 const TABS = ['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings'];

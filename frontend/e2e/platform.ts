@@ -83,6 +83,16 @@ export async function downloads(page: Page, click: () => Promise<void>, info: Te
   return { name: await saved, text: readFileSync(path, 'utf8') };
 }
 
+/**
+ * Waits for the Mac app's hidden capture window, which the app makes once its main page is up, to load. page.clock
+ * reaches every window, so a clock installed before then misses it, or throws if the window turns up part way through.
+ * Every launch that might install a clock waits on this first.
+ */
+export async function captureLoaded(app: ElectronApplication) {
+  await expect.poll(() => app.windows().some((w) => w.url().endsWith('capture.html'))).toBe(true);
+  await app.windows().find((w) => w.url().endsWith('capture.html'))!.waitForLoadState();
+}
+
 const mac = base.extend<{ electronApp: ElectronApplication }>({
   // The test's time zone, colour scheme and locale reach the app as they reach a browser context.
   electronApp: async ({ timezoneId, colorScheme, locale }, use, info) => {
@@ -165,10 +175,7 @@ const mac = base.extend<{ electronApp: ElectronApplication }>({
     const goto = page.goto.bind(page);
     page.goto = (url, options) => goto(baseURL ? new URL(url, baseURL).href : url, options);
     await page.waitForFunction(() => document.getElementById('root')?.childElementCount);
-    // page.clock reaches every window, so the hidden capture window has to have loaded first, or a clock installed while
-    // it loads misses it.
-    await expect.poll(() => app.windows().some((w) => w.url().endsWith('capture.html'))).toBe(true);
-    await app.windows().find((w) => w.url().endsWith('capture.html'))!.waitForLoadState();
+    await captureLoaded(app);
     await use(page);
   },
 });

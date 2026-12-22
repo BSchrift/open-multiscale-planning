@@ -1,7 +1,7 @@
 // Today's timeline beyond moving a block, which today.spec.ts has: Calendar or List, the calendar's zoom, and changing
 // a block's length, both one still to come and the one under way.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, settled as screensLoaded, touchDrag, withClockStill } from './seed';
 import { openBlock, phoneView, showNow, todayRead } from './today';

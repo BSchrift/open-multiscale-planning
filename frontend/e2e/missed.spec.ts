@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, touchDrag } from './seed';
 import type { Seed } from './seed';
@@ -233,6 +233,8 @@ test('screenshots of each state, for comparing with the design', async ({ page }
   // The list scrolls inside a dialog held to 70% of the window.
   expect((await box(dialog)).height).toBeLessThanOrEqual(640 * 0.7 + 1);
   expect(await dialog.locator('.misslist').evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+  // The Mac app's window is never narrower than 900.
+  if (onMac) return;
   await page.setViewportSize({ width: 700, height: 800 });
   await dialog.getByRole('button', { name: 'Partly', exact: true }).click();
   await expect(Math.round((await box(dialog)).width)).toBe(440);

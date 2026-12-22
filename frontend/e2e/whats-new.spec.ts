@@ -3,7 +3,7 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { entriesFromFiles, newestId, WHATS_NEW_IDS_KEY, WHATS_NEW_KEY } from '../src/core/whatsNew';
 import { expectTapTarget, saved, seed } from './seed';

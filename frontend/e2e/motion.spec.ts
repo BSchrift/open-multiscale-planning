@@ -338,10 +338,11 @@ test('between tabs the new page slides in from the side its tab is on, pushing t
   const settled = await placed(page, '.pane[aria-label="Goals"]');
   expect([Math.abs(settled.x) < 0.5, settled.from]).toEqual([true, '']);
 
-  // Back to Inbox, left of it: Inbox comes in from the left, pushing Goals out to the right.
+  // Back to Inbox, left of it: Inbox comes in from the left, pushing Goals out to the right. Inbox draws again from its
+  // data before it comes in, which in the Mac app can be after it's in the page, so the change is read once it's over.
   await nav.getByRole('button', { name: /^Inbox/ }).click();
   await expect(pane(page, 'Inbox')).toBeVisible();
-  expect(await stillRunning(page)).toBe(0);
+  await expect(page.locator('.pane[data-enter], .pane[data-leave]')).toHaveCount(0);
   expect((await screens()).at(-1)).toMatchObject({ page: 'Inbox', way: 'previous', coming: { way: 'previous' }, leaving: [{ way: 'previous', inert: true }], sideways: false });
   const back = (await screens()).at(-1)!;
   expect(back.coming.x).toBeLessThan(0);

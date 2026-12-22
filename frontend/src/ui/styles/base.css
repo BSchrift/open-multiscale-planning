@@ -28,6 +28,9 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 /* A row's trailing icons, the Inbox's pencil and every row's chevron: one size and weight, so they read as a set. */
 .ico.chev{display:block;width:var(--icon-md);height:var(--icon-md)}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+/* A name beside its state: a long word breaks inside the row rather than widening it. */
+.row.grow{min-width:0}
+.row.grow>*{min-width:0;max-width:100%;overflow-wrap:break-word}
 .quiet{color:var(--ink-3)}
 /* A hint to hold a block before dragging it is for a finger: a mouse drags at once (holdToDrag), so it goes there. */
 @media (pointer:fine){[data-layout] .holdhint{display:none}}

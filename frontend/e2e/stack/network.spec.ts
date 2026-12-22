@@ -299,7 +299,7 @@ test('a sign-in cut off midway says so and keeps local work, and signing in agai
   // The code the sign-in page sent back can't be exchanged for tokens.
   await a.page.route(isToken, (route) => route.abort('connectionreset'), { times: 1 });
   await startSignIn(a.page);
-  await expect(status(a.page, 'Signed out')).toBeVisible(NETWORK);
+  await expect(status(a.page, 'Not signed in')).toBeVisible(NETWORK);
   await expect(account(a.page).getByText("Sign-in didn't finish. Try again.")).toBeVisible();
   await go(a.page, 'Inbox');
   await expect(pane(a.page, 'Inbox').getByText(title)).toBeVisible();

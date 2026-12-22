@@ -92,9 +92,9 @@ async function expectTicked(page: Page, title: string) {
   await go(page, 'One offs');
   const box = pane(page, 'One offs').getByRole('checkbox', { name: `${title} done` });
   await expect(box).toHaveCount(0);
-  await pane(page, 'One offs').getByRole('button', { name: /^Show \d+ (completed|done) in One offs$/ }).click();
+  await pane(page, 'One offs').getByRole('button', { name: /^(Show \d+ (completed|done) in One offs|Done today, \d+)$/ }).click();
   await expect(box).toBeChecked();
-  await pane(page, 'One offs').getByRole('button', { name: /^Hide (completed|done) in One offs$/ }).click();
+  await pane(page, 'One offs').getByRole('button', { name: /^(Hide (completed|done) in One offs|Done today, \d+)$/ }).click();
 }
 
 /** A planning step: a button in the old bundle's nav, a tab in the new one's tablist. */
@@ -129,7 +129,7 @@ async function finishFence(page: Page, h: House) {
   await dialog.getByRole('button', { name: /^(Finish|Mark done)$/ }).click();
   await page.getByRole('button', { name: /^Yes, (finish|mark done)$/ }).click();
   const drop = page.getByRole('button', { name: 'Drop task' });
-  const said = page.getByText(either('Finished. Open tasks cancelled.', `Marked ${h.fence} done. Open tasks dropped.`, `Marked ${h.fence} done. Dropped 1 task.`));
+  const said = page.getByText(either('Finished. Open tasks cancelled.', `Marked ${h.fence} done. Open tasks dropped.`, `Marked ${h.fence} done. Dropped 1 task.`, `Marked ${h.fence} done and dropped 1 task.`));
   await expect(drop.or(said)).toBeVisible();
   if (await drop.isVisible()) await drop.click();
   await expect(said).toBeVisible();
@@ -402,7 +402,7 @@ test.describe('one device', () => {
     await context.addCookies([bundle('new')]);
     let page = await launch(context, 'new', errors);
     await openSeeded(page, week);
-    await go(page, 'Done', 'Wednesday, Nov 4');
+    await go(page, 'Done', /^Wednesday,? Nov 4$/);
     const done = pane(page, 'Done');
     await done.getByRole('button', { name: 'Add something you did' }).click();
     const field = done.getByRole('textbox', { name: 'What you did' });
@@ -509,7 +509,7 @@ test.describe('one device', () => {
     page = await relaunch(page, 'old', errors);
     await everyScreen(page);
     await openProject(page, false, 'Write a book', 'Finish the first draft');
-    await page.getByRole('button', { name: /^Order the cover proofs/ }).click();
+    await page.getByRole('button', { name: /^(Edit task )?Order the cover proofs/ }).click();
     const popup = page.locator('.sheet.taskpop');
     await popup.getByRole('button', { name: 'Rename Order the cover proofs' }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill('Order the cover proofs early');
@@ -797,7 +797,7 @@ test.describe('one device', () => {
     await everyScreen(page);
     await setDate(page, 'Renew the passport', '2026-11-20');
     await openProject(page, false, 'Write a book', 'Finish the first draft');
-    await page.getByRole('button', { name: /^Outline chapter six/ }).click();
+    await page.getByRole('button', { name: /^(Edit task )?Outline chapter six/ }).click();
     const popup = page.locator('.sheet.taskpop');
     await popup.getByRole('button', { name: 'Rename Outline chapter six' }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill('Outline chapters six and seven');

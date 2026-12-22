@@ -44,6 +44,8 @@ const CHECK_MS = 1200;
 const FADE_MS = 200;
 /** How long Undo, given focus by the change it undoes, ignores keys: a second press of the key that saved, from habit. */
 const KEY_GUARD_MS = 500;
+/** How long a screen has after an Undo to read back what changed, before focus is placed for it. */
+const UNDONE_MS = 300;
 
 /** A change for the undo history. Its words are the toast's message unless given. */
 export type ToastStep = Omit<UndoStep, 'words'> & { words?: string };
@@ -425,22 +427,27 @@ export function ToastProvider(props: { children: ReactNode }) {
 
   /**
    * Where focus goes once a toast that holds it has gone, asked as it goes: to what Undo brought back, else into the layer
-   * Tab came from, else to where it came from, else the page's heading, so it never falls to the body.
+   * Tab came from, else to where it came from, else the page's heading, so it never falls to the body. After an Undo it
+   * gives the screen `wait` ms to read back what changed and place focus itself, as the Inbox does on Process.
    */
-  const leaveFocus = () => {
+  const leaveFocus = (wait = 0) => {
     const inside = !!toastEl.current?.contains(document.activeElement);
     const from = cameFrom.current;
     const id = current?.subject;
-    return () =>
-      requestAnimationFrame(() => {
+    return () => {
+      const until = Date.now() + wait;
+      const place = () => {
         if (!inside || (document.activeElement && document.activeElement !== document.body)) return;
         const layer = topLayer();
         const back = id ? document.querySelector<HTMLElement>(`[data-task="${CSS.escape(id)}"]`) : null;
+        if (!back && Date.now() < until) return void requestAnimationFrame(place);
         const to = layer
           ? from && layer.contains(from) ? from : layer
           : back?.matches('button, a, [tabindex]') ? back : (back?.querySelector<HTMLElement>('button') ?? (from?.isConnected ? from : null));
         (to ?? document.querySelector<HTMLElement>('.flowpane, .pane[aria-hidden="false"]'))?.focus({ preventScroll: true });
-      });
+      };
+      requestAnimationFrame(place);
+    };
   };
 
   const paused = held.focus || held.hover;
@@ -507,7 +514,7 @@ export function ToastProvider(props: { children: ReactNode }) {
                   // A click from a key, Enter or Space, just after focus was moved here, is the key that saved pressed
                   // again; a pointer's click always counts.
                   if (current.focusUndo && e.detail === 0 && Date.now() - focusedAt.current < KEY_GUARD_MS) return;
-                  const left = leaveFocus();
+                  const left = leaveFocus(UNDONE_MS);
                   void Promise.resolve(current.undo?.()).then(left);
                   setCurrent(null);
                 }}

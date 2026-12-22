@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron as electron, expect, test } from '@playwright/test';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
+import { captureLoaded } from '../../e2e/platform';
 import { account, go, grabMouse, oneOffRow, pane, setDate, syncNow } from '../../e2e/seed';
 import { addDays, formatDate, formatTimeOfDay, formatWeekday, localDate, localToInstant, localToMs, toInstant, weekStart } from '../../src/core/dates';
 import { outcomeId, weekPlanId } from '../../src/core/records';
@@ -61,6 +62,7 @@ async function launch(dir = mkdtempSync(join(tmpdir(), 'multiscale-sync-'))): Pr
     globalThis.browserUrls = [];
     shell.openExternal = async (url: string) => void globalThis.browserUrls.push(url);
   });
+  await captureLoaded(app);
   const device = { app, page, dir, errors };
   running.push(device);
   return device;

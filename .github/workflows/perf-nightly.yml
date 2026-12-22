@@ -63,10 +63,12 @@ jobs:
     runs-on: ubuntu-latest
     # The browser's rows in Playwright's image, which holds Chromium and its system libraries
     # (scripts/playwright-image.sh), with the runner's shared memory, not Docker's 64 MB, which slowed Chromium. The Mac
-    # app's drive Electron, which brings its own Chromium, on the runner: an empty image runs a row there.
+    # app's drive Electron, which brings its own Chromium, on the runner: an empty image runs a row there. Privileged,
+    # since a cold start is timed with the file cache emptied (PERF_PURGE below), which an ordinary container may not
+    # do. As in ci.yml's e2e-browser, that grants nothing the runner's sudo doesn't.
     container:
       image: ${{ matrix.platform != 'mac' && 'mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f' || '' }}
-      options: --ipc=host
+      options: --ipc=host --privileged
     # The phone's year of data takes about 50 minutes, and twice that when a second round decides.
     timeout-minutes: 150
     steps:

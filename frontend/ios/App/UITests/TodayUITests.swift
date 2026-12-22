@@ -6,7 +6,8 @@ final class TodayUITests: ShellTestCase {
         // Work dropped on today lands no earlier than now and ends by 11pm, which the seeded app's morning clock leaves
         // room for at any hour.
         let app = launchApp(seed: "Seed to schedule")
-        // To schedule waits in the sheet behind the strip footer's count of what's waiting for a time.
+        // To schedule waits in the sheet behind the strip footer's count of what's waiting for a time, which on today
+        // opens Plan today first, with a link to it.
         // A button that opens a sheet, which iOS types as a pop-up button: matched by its label alone.
         let waiting = app.webElement(startingWith: "This week: 1 to schedule")
         exists(waiting)
@@ -19,7 +20,7 @@ final class TodayUITests: ShellTestCase {
         let dayFrame = day.frame
         // Its own label, since the block it becomes is a button too once it's under way.
         let card = app.page.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mix the dough, ' AND label ENDSWITH ', to schedule'")).firstMatch
-        app.tapWeb(anyStartingWith: "This week: 1 to schedule", until: card)
+        app.openToSchedule(waiting, until: card)
 
         // Held past the lift, the sheet steps aside, and it's let go on the day once the drag has caught up. Wherever
         // it's let go, it lands no earlier than now.
@@ -227,10 +228,9 @@ final class TodayUITests: ShellTestCase {
         app.tapWeb("Save")
 
         // The rest of it waits as a card in To schedule, in the sheet behind the strip footer's count, at the top of the
-        // page. The card's name says why: its line is part of the name, not text of its own.
+        // page, through Plan today's link. The card's name says why: its line is part of the name, not text of its own.
         scrollTodayToTop(app)
-        app.tapWeb(anyStartingWith: "This week: 1 to schedule")
-        exists(app.webButton(startingWith: "Feed the starter, Partly done today, \(set) left, "))
+        app.openToSchedule(app.webElement(startingWith: "This week: 1 to schedule"), until: app.webButton(startingWith: "Feed the starter, Partly done today, \(set) left, "))
     }
 
     func testATapOnTodaysDaySelectsABlockAndASecondOpensIt() throws {

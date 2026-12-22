@@ -976,6 +976,31 @@ describe('the layer stack', () => {
     expect(main).not.toHaveAttribute('inert');
   });
 
+  // A page's sheet drawn again under a task's popup, as Undo brings its card back, isn't the top: the popup stays live.
+  it("keeps an overlay's popup over a page's sheet that opens after it", () => {
+    const page = (sheet: boolean) => (
+      <On>
+        <PaneShown.Provider value={true}>
+          <main>Page</main>
+          {sheet && (
+            <Sheet label="To schedule" onClose={() => {}}>
+              <p>Sheet</p>
+            </Sheet>
+          )}
+        </PaneShown.Provider>
+        <Dialog onClose={() => {}} />
+      </On>
+    );
+    const { container, rerender } = render(page(false));
+    const popup = screen.getByRole('dialog', { name: 'Layer' });
+    rerender(page(true));
+    const sheet = screen.getByRole('dialog', { name: 'To schedule' });
+    expect(topLayer()).toBe(popup);
+    expect(popup.closest('[inert]')).toBeNull();
+    expect(sheet.closest('[inert]')).not.toBeNull();
+    expect(container.querySelector('main')).toHaveAttribute('inert');
+  });
+
   it('leaves the page live while a sheet steps aside for a drag, or is out of sight with its pane', () => {
     function Page(props: { aside: boolean }) {
       return (

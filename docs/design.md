@@ -96,6 +96,8 @@ sidebar, a flow's steps, Schedule's current row, the day on view in a strip, a c
 own on every strip and in the week grid's headings, its figure on an ink disc (`DayLabel`), whichever day is on view. A
 circle or a capsule at a button's size is always a control, and a state is a squared tag.
 
+The sidebar draws the phone's two tiers: its tabs, with Week among them, then what More lists, a little apart.
+
 **Kind colours** stay on work: blocks and their edges, `KindMark`, `Meter`, `Timeline`, the calendar's key, and the dots
 beside a kind's word in totals. Never a button, a heading, a setting or a frame.
 
@@ -572,7 +574,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   Cancelled, Discontinue, Archive, Take off or Move date) in any text, label, screen-reader name, title or toast in
   the web app, the Mac app's menus or the iPhone's widgets, and every control's screen-reader name starts with the words
   it shows. A failure names the file, the line and the words. Its known list holds what the app said when the glossary
-  was approved, and only ever shrinks.
+  was approved, and only ever shrinks. It also fails a second sentence that explains the first, one starting It, This,
+  You can, Tap or Drag; the ones from before are counted by file in `styles/verbs.left.json`.
 - `e2e/reference.spec.ts`: the reference page's screenshots, in both themes at both sizes.
 - `styles/widgetTokens.test.ts`: the iPhone widgets' copy of the roles they draw with
   (`frontend/ios/App/MultiscaleWidgets/Sources/WidgetUI/Tokens.swift`) and of the font, which a widget can't read from

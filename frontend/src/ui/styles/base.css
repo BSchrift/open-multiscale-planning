@@ -14,7 +14,7 @@
 .mfill.calm{background:var(--accent)}
 .paceline{padding:var(--space-1) 0;border-top:2px dashed var(--warn);color:var(--warn);font-size:var(--fs-meta)}
 .pxbar{flex:1 1 auto;height:4px;border-radius:var(--radius-block);background:var(--wash)}
-.pxbar span{display:block;height:100%;border-radius:var(--radius-block);background:var(--project)}
+.pxbar span{display:block;height:100%;border-radius:var(--radius-block);background:var(--accent)}
 .fielderr{color:var(--danger);font-size:var(--fs-meta)}
 /* .subhead draws a heading of another level as an h3. */
 h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(--ink-3)}

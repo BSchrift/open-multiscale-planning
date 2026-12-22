@@ -101,7 +101,7 @@ export function ChoiceField<T extends string>(props: {
         {label}
         <FieldButton label={props.label} value={chosen ?? 'Choose'} empty={!chosen} opens="dialog" open={open} onOpen={() => setOpen(true)} />
         {open && (
-          <Popover label={props.label} onClose={() => setOpen(false)}>
+          <Popover label={props.label} titled onClose={() => setOpen(false)}>
             <Radios
               className="choicelist"
               label={props.label}

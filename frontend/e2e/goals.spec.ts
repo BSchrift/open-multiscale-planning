@@ -160,7 +160,7 @@ test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, S
   await expect(ask.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(179, 38, 30)');
   // Dark mode takes the dark palette's red.
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect(ask.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(240, 138, 128)');
+  await expect(ask.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(243, 153, 144)');
   await page.emulateMedia({ colorScheme: 'light' });
   await ask.getByRole('button', { name: 'Cancel' }).click();
   // Back on Drop, though a tap on WebKit focuses the dialog rather than the button tapped.

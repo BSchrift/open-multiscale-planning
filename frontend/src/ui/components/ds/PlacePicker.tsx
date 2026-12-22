@@ -137,7 +137,7 @@ export function PlacePicker(props: ListProps) {
         onOpen={() => setOpen(true)}
       />
       {open && (
-        <Popover label={props.label} onClose={close}>
+        <Popover label={props.label} titled onClose={close}>
           <PlaceList
             {...props}
             onPick={(id) => {

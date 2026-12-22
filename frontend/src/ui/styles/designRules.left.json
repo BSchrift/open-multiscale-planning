@@ -104,14 +104,14 @@
     "screens/analytics/analytics.css": 7,
     "screens/goals/goals.css": 1,
     "screens/plan/plan.css": 15,
-    "screens/planning/pick/pick.css": 18,
+    "screens/planning/pick/pick.css": 15,
     "screens/planning/planning.css": 1,
     "screens/planning/schedule/schedule.css": 7,
     "screens/process/process.css": 16,
     "screens/today/today.css": 4,
-    "screens/week/week.css": 9,
-    "styles/base.css": 16,
-    "styles/desktop.css": 19,
+    "screens/week/week.css": 8,
+    "styles/base.css": 15,
+    "styles/desktop.css": 16,
     "styles/phone.css": 22
   },
   "label": {

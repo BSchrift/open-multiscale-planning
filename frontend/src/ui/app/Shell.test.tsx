@@ -5,7 +5,7 @@ import { answerBlock } from '../../core/blocks';
 import { listRecords, outcomeId, updateSettings, weekPlanId } from '../../core/records';
 import type { Writer } from '../../core/records';
 import { setAppearance } from './appearance';
-import { AREAS, DESKTOP_TABS, PHONE_TABS, tabForArea } from './registry';
+import { AREAS, DESKTOP_TABS, MORE_ROWS, PHONE_TABS, tabForArea } from './registry';
 import type { AreaId } from './registry';
 import { fakeUpdater, renderApp, renderScreen } from './testing';
 import type { AppSync } from '../../core/syncRunner';
@@ -359,6 +359,13 @@ describe('navigation', () => {
   it('has a tab for every page on desktop, and on phone only five', () => {
     expect(PHONE_TABS).toHaveLength(5);
     for (const tabId of DESKTOP_TABS) if (tabId !== 'more') expect(AREAS[tabId]).toBeDefined();
+  });
+
+  it("ends the sidebar with what the phone's More lists, in More's order, set a little apart", async () => {
+    expect(DESKTOP_TABS.slice(-MORE_ROWS.length)).toEqual(MORE_ROWS);
+    await renderApp();
+    await showsPane('Today');
+    expect([...main().querySelectorAll('.tier')].map((b) => b.textContent)).toEqual([AREAS[MORE_ROWS[0]!].label]);
   });
 });
 

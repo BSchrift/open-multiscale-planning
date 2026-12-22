@@ -1,67 +1,81 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import { PaneShown } from '../app/store';
+import { FlowFrame, PaneShown } from '../app/nav';
 
 // WebKit doesn't focus a button you tap, so the opener is the last button pressed, until a key is used instead.
 let pressed: HTMLElement | null = null;
 document.addEventListener('pointerdown', (event) => void (pressed = (event.target as Element).closest?.<HTMLElement>('button,a[href]') ?? null), true);
 document.addEventListener('keydown', () => void (pressed = null), true);
 
-// The one layer stack. Every layer over the page (a sheet, a dialog, a popover, a menu, Process, Capture, Search) takes
-// the next number as data-layer, in the order they opened, so the newest is the one with the highest; only it answers
-// Esc. While it's open the rest of the screen is inert, so nothing behind it can be reached by any means, but for live
-// regions, so a toast's Undo stays in reach.
+// The one layer stack. Every layer over the page (a sheet, a dialog, a popover, a menu, Process, Capture, Search) joins
+// it as it opens, numbered in data-layer. While one is open everything beside the top one is inert, the layers under it
+// too, so nothing behind can be reached by any means, but for live regions, so a toast's Undo stays in reach. The top is
+// the newest, but for a page's own sheet drawn again under a task's popup, as its card comes back with an Undo: a layer
+// in an overlay is over one in a flow, and that's over one on a page.
+interface Layer {
+  el: HTMLElement;
+  n: number;
+  level: number;
+}
 let opened = 0;
+const stack: Layer[] = [];
+/** What the top layer has made inert. */
+let around: HTMLElement[] = [];
 
-/** The newest open layer. */
-export const topLayer = () =>
-  [...document.querySelectorAll<HTMLElement>('[data-layer]')].reduce<HTMLElement | null>((top, el) => (!top || Number(el.dataset.layer) > Number(top.dataset.layer) ? el : top), null);
+const isOver = (a: Layer, b: Layer) => b.el.contains(a.el) || (!a.el.contains(b.el) && (a.level - b.level || a.n - b.n) > 0);
+
+/** The layer on top, of those in sight. */
+export const topLayer = () => stack.reduce<Layer | null>((top, layer) => (!top || isOver(layer, top) ? layer : top), null)?.el ?? null;
 
 /** What stays live beside an open layer: its own scrim, and live regions such as the toast's. */
 const SPARED = '.scrim, .menucatch, [data-live]';
 
 /**
- * Makes everything beside the layer inert, walking up from it to the layout's root: at each level its siblings go inert,
- * sparing its scrim and live regions. Returns what it set, so closing lifts only that: a sheet over a sheet leaves the
- * lower one's set in place. Anything opened later as a layer of its own, such as a menu, is a new sibling outside the
- * set, so it stays live.
+ * Makes everything beside the top layer inert, walking up from it to the layout's root: at each level its siblings go
+ * inert, sparing its scrim and live regions. Done afresh as each layer comes or goes, and lifts only what it set.
  */
-function inertAround(element: HTMLElement): HTMLElement[] {
-  const set: HTMLElement[] = [];
-  const root = element.closest<HTMLElement>('[data-layout]');
-  for (let node: HTMLElement | null = element; node && node !== root && node.parentElement; node = node.parentElement) {
+function settle() {
+  for (const el of around) el.removeAttribute('inert');
+  around = [];
+  const top = topLayer();
+  const root = top?.closest<HTMLElement>('[data-layout]');
+  for (let node = top; node && node !== root && node.parentElement; node = node.parentElement) {
     for (const sibling of node.parentElement.children) {
       if (sibling === node || !(sibling instanceof HTMLElement) || sibling.hasAttribute('inert') || sibling.matches(SPARED)) continue;
       sibling.setAttribute('inert', '');
-      set.push(sibling);
+      around.push(sibling);
     }
-    if (node.parentElement === root) break;
   }
-  return set;
 }
 
 /**
- * Joins the layer stack: data-layer on the element, and everything around it inert, unless `inert` is false. Returns
- * what lifts the inert at once, for a layer whose closing puts focus back before it has gone. A layer out of sight with
- * its pane leaves the page now shown alone.
+ * Joins the layer stack, unless `modal` is false, and out of it while `inert` is false or its pane is out of sight, which
+ * leaves the page live. Returns what takes it out at once, for a layer whose closing puts focus back before it has gone.
  */
-export function useLayer(ref: RefObject<HTMLElement | null>, { modal = true, inert: on = true } = {}): () => void {
-  const shown = useContext(PaneShown) !== false;
-  const lift = useRef(() => {});
-  const inert = modal && on && shown;
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || !inert) return;
-    const set = inertAround(element);
-    lift.current = () => {
-      for (const el of set.splice(0)) el.removeAttribute('inert');
-    };
-    return () => lift.current();
-  }, [ref, inert]);
+export function useLayer(ref: RefObject<HTMLElement | null>, { modal = true, inert = true } = {}): () => void {
+  const shown = useContext(PaneShown);
+  const flow = useContext(FlowFrame);
+  const level = shown !== null ? 0 : flow ? 1 : 2;
+  const leave = useRef(() => {});
+  const joins = modal && inert && shown !== false;
   useEffect(() => {
     if (modal && ref.current) ref.current.dataset.layer = String(++opened);
   }, [ref, modal]);
-  return useCallback(() => lift.current(), []);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !joins) return;
+    const layer = { el, n: Number(el.dataset.layer), level };
+    stack.push(layer);
+    settle();
+    leave.current = () => {
+      const at = stack.indexOf(layer);
+      if (at < 0) return;
+      stack.splice(at, 1);
+      settle();
+    };
+    return () => leave.current();
+  }, [ref, joins, level]);
+  return useCallback(() => leave.current(), []);
 }
 
 /**

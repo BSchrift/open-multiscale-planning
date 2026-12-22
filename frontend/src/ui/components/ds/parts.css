@@ -190,7 +190,12 @@
   min-width: 0;
 }
 
-/* Card: its head at Heading, the meta line under the title and the one trailing action. */
+/* Card: its head at Heading, the meta line under the title and the one trailing action. With rows that run edge to edge
+   only the head is padded. */
+.card:has(> :is(.lrow, .empty, .toschedule)) > .cardhead {
+  padding: var(--space-3) var(--pad-card) var(--space-1);
+}
+
 .cardheadtext {
   display: flex;
   flex-direction: column;
@@ -389,9 +394,10 @@ button.lrowtitle:focus-visible::after {
   border-inline-start-color: var(--oneoff);
 }
 
+/* Two dashes at any size: a dashed border this short draws as one solid bar. */
 .kindmark.inbox {
-  border-inline-start-style: dashed;
-  border-inline-start-color: var(--ink-3);
+  border: 0;
+  background: linear-gradient(var(--ink-3) 40%, transparent 40% 60%, var(--ink-3) 60%);
 }
 
 /* CalendarKey: 12x16 mini blocks in em, so they grow with the words beside them. */
@@ -423,7 +429,6 @@ button.lrowtitle:focus-visible::after {
   height: 1em;
   min-width: var(--space-3);
   min-height: var(--space-4);
-  border-radius: var(--radius-block);
 }
 
 .keyswatch.project {
@@ -782,7 +787,7 @@ button.lrowtitle:focus-visible::after {
   overflow-wrap: break-word;
 }
 
-/* Keycap: a key read out in words where the keys are the content. */
+/* Keycap: a key in a hairline box with a heavier foot. */
 .keysaid {
   display: inline-flex;
 }
@@ -792,6 +797,15 @@ button.lrowtitle:focus-visible::after {
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
+  min-width: var(--space-6);
+  padding: 0 var(--space-1);
+  border: var(--border-hairline) solid var(--line);
+  border-bottom-width: var(--border-emphasis);
+  border-radius: var(--radius-block);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-meta);
 }
 
 .btn.pri > .keycap {
@@ -807,8 +821,8 @@ button.lrowtitle:focus-visible::after {
 }
 
 .numstepper .btn.btn-icon {
-  min-width: max(var(--tap), 2.5em);
-  min-height: max(var(--tap), 2.5em);
+  min-width: clamp(var(--tap), 2.5em, calc(2 * var(--tap)));
+  min-height: clamp(var(--tap), 2.5em, calc(2 * var(--tap)));
 }
 
 .stepvalue {
@@ -851,6 +865,10 @@ button.lrowtitle:focus-visible::after {
 .choicelabel {
   color: var(--ink-2);
   font-size: var(--fs-label);
+}
+
+.choicefield > .seg:not(.stacked) {
+  align-self: flex-start;
 }
 
 .seg > button[role='radio']:not([aria-checked='true']) {
@@ -1002,7 +1020,7 @@ button.lrowtitle:focus-visible::after {
   font-size: var(--fs-meta);
 }
 
-.formrow .field::placeholder {
+:is(.formrow, .placepicker) .field::placeholder {
   color: var(--ink-3);
   opacity: 1;
 }
@@ -1147,8 +1165,9 @@ button.lrowtitle:focus-visible::after {
   flex: 1 0 auto;
 }
 
-/* A sheet over a sheet: its scrim covers the lower one too. */
-[data-layout='phone'] .sheet ~ .scrim {
+/* A sheet over a sheet: its scrim covers the lower one too, which is inert under it. A sheet that has a higher place of
+   its own, such as a task's popup, sets its scrim's as well. */
+[data-layout='phone'] .sheet:where([inert]) ~ .scrim:where(:has(+ .sheet:not([inert]))) {
   z-index: calc(var(--z-overlay) + 1);
 }
 
@@ -1218,6 +1237,15 @@ button.lrowtitle:focus-visible::after {
   justify-self: end;
 }
 
+/* At large text the title takes a line of its own, with Close under it. */
+:root[data-text='large'] .sheethead.phone {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-text='large'] .sheethead.phone > * {
+  grid-column: 1;
+}
+
 .grabber {
   grid-column: 1 / -1;
   justify-self: center;
@@ -1242,6 +1270,10 @@ button.lrowtitle:focus-visible::after {
   border-bottom: var(--border-hairline) solid var(--hairline);
 }
 
+.flowtoprow {
+  flex-wrap: wrap;
+}
+
 .flowtoprow,
 .flowtabrow {
   display: flex;
@@ -1250,7 +1282,7 @@ button.lrowtitle:focus-visible::after {
 }
 
 .flowtitle {
-  flex: 1;
+  flex: 1 1 8em;
   min-width: 0;
   margin: 0;
   font-size: var(--fs-heading);

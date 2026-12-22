@@ -28,6 +28,11 @@
   stroke: none;
 }
 
+/* Every checkbox and radio the browser draws, in the accent rather than its own blue. */
+[data-layout] {
+  accent-color: var(--accent);
+}
+
 /* A button. Secondary is the default: outlined at 3:1, so it reads as a button beside the one filled primary. */
 .btn {
   display: inline-flex;
@@ -265,6 +270,7 @@
 /* A segmented control: Calendar | List. The one chosen takes the chosen look on the track. */
 .seg {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
   padding: var(--space-1);
   border-radius: var(--radius-control);

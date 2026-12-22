@@ -332,7 +332,7 @@ describe('a practice made or edited', () => {
       const follow = await followSetTimes(w, before, { ...before, preferred_times: [7 * 60 + 30] }, t.clock);
       return { ...follow, writes: [...follow.writes, ...back.writes] };
     });
-    expect(followMessage(done)).toBe('Moved 4 sessions to 7:30am. 1 waits in To schedule.');
+    expect(followMessage(done)).toBe('Moved 4 sessions to 7:30am and left 1 in To schedule.');
     const starts = Object.fromEntries((await t.sessions()).map((s) => [s[0], s[1]]));
     expect(starts['session:run:2026-11-30']).toBe(at('2026-11-30', '07:30'));
     expect(starts['session:run:2026-12-01']).toBe(at('2026-12-01', '06:00'));
@@ -351,7 +351,7 @@ describe('a practice made or edited', () => {
       await w.set('practice', 'run', { days: after.days });
       return followSetTimes(w, before, after, t.clock);
     });
-    expect(followMessage(done)).toBe('Placed 2 sessions at their set times. Removed 2 sessions from the calendar.');
+    expect(followMessage(done)).toBe('Placed 2 sessions at their set times and removed 2 sessions from the calendar.');
     expect((await t.sessions()).map((s) => s[0])).toEqual([
       'session:run:2026-11-28',
       'session:run:2026-11-30',
@@ -398,13 +398,13 @@ describe('pausing and resuming', () => {
     // Taken off before the pause, it stays off.
     await t.run((w) => removeBlock(w, 'session:run:2026-11-30'));
     const paused = await t.run((w) => pausePractice(w, 'run', t.clock));
-    expect(pausedMessage('Morning run', paused.off)).toBe('Paused Morning run. Removed 5 sessions from the calendar.');
+    expect(pausedMessage('Morning run', paused.off)).toBe('Paused Morning run and removed 5 sessions from the calendar.');
     expect(await t.sessions()).toEqual([]);
     expect((await t.place()).placed).toEqual([]);
 
     await t.run(dentist(at('2026-12-02', '07:00'), at('2026-12-02', '07:30')));
     const resumed = await t.run((w) => resumePractice(w, 'run', t.clock));
-    expect(resumedMessage('Morning run', resumed.back)).toBe('Resumed Morning run. 4 sessions are back on the calendar.');
+    expect(resumedMessage('Morning run', resumed.back)).toBe('Resumed Morning run and put 4 sessions back on the calendar.');
     expect((await t.sessions()).map((s) => s[0])).toEqual(['session:run:2026-11-27', 'session:run:2026-12-01', 'session:run:2026-12-03', 'session:run:2026-12-04']);
     expect((await practice(t)).state).toBe('active');
 
@@ -538,7 +538,7 @@ describe('a one off whose time or date changes', () => {
     const t = await setup(FRI, passport);
     await t.place();
     const done = await change(t, { time: 10 * 60 });
-    expect(done.said).toBe('Moved Renew passport to Wed 10am.');
+    expect(done.said).toBe('Moved it to Wed 10am.');
     expect(await block(t)).toMatchObject({ start: at('2026-12-02', '10:00'), end: at('2026-12-02', '10:30') });
     await t.run((w) => applyPlanChange(w, done));
     expect(await block(t)).toMatchObject({ start: at('2026-12-02', '09:00') });
@@ -549,7 +549,7 @@ describe('a one off whose time or date changes', () => {
     const t = await setup(FRI, passport);
     await t.place();
     const done = await change(t, { schedule: { type: 'once', from: '2026-12-03' }, next_due: '2026-12-03' });
-    expect(done.said).toBe('Placed Renew passport at its set time, Thu 9am.');
+    expect(done.said).toBe('Placed it at its set time, Thu 9am.');
     expect((await block(t))?.cancelled).toBe(true);
     expect(await block(t, 'due:pass:2026-12-03')).toMatchObject({ start: at('2026-12-03', '09:00') });
   });
@@ -558,7 +558,7 @@ describe('a one off whose time or date changes', () => {
     const t = await setup(FRI, passport);
     await t.place();
     const taken = await change(t, { time: 7 * 60 });
-    expect(taken.said).toBe("Removed Renew passport from Wed 9am. It's in To schedule.");
+    expect(taken.said).toBe('Removed it from Wed 9am and moved it to To schedule.');
     await t.run((w) => applyPlanChange(w, taken));
     const cleared = await change(t, { time: null });
     expect(cleared.said).toBe('');

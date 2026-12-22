@@ -82,7 +82,7 @@ test('a task opens in its popup from its project, to read and change everything 
   await description.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(el.value.length, el.value.length));
   await description.pressSequentially('\n- Attach the charts');
   await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved Draft the executive summary.')).toBeVisible();
+  await expect(page.getByText('Changed Draft the executive summary.')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Edit task Draft the executive summary/ })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('button', { name: 'Edit task Draft the summary, 2h, has details' })).toBeVisible();
@@ -182,7 +182,7 @@ test('an Inbox item opens in its popup to be renamed and described, and still go
   await popup.getByRole('textbox', { name: 'Name' }).fill('Fix the side gate');
   await popup.getByRole('textbox', { name: 'Description' }).fill('Hinges are in the **shed**');
   await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved Fix the side gate.')).toBeVisible();
+  await expect(page.getByText('Changed Fix the side gate.')).toBeVisible();
   const renamed = inbox.getByRole('button', { name: /^Fix the side gate/ });
   await expect(renamed.getByRole('img', { name: 'Has details' })).toBeVisible();
   await page.screenshot({ path: info.outputPath(`inbox-${info.project.name}.png`) });
@@ -289,7 +289,7 @@ test("Capture shows Time under the name, and Add details opens under it with Sen
   await page.screenshot({ path: info.outputPath(`capture-${info.project.name}.png`) });
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
   else await description.press('ControlOrMeta+Enter');
-  await expect(page.getByText('Saved to Report, Drafts')).toBeVisible();
+  await expect(page.getByText(/^Saved .+ to Report, Drafts\.$/)).toBeVisible();
   await openProject(page, phone);
   await page.getByRole('button', { name: /^Edit task Draft the appendix, No estimate, has details/ }).click();
   await expect(popupOf(page, 'Draft the appendix').locator('.notes strong')).toHaveText('Q3 numbers');

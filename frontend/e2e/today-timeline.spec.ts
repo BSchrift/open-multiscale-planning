@@ -501,7 +501,7 @@ test('a press held on empty time drafts an hour there with a ring, and Capture o
   await page.screenshot({ path: info.outputPath('hold-capture.png') });
   await page.keyboard.press('Enter');
 
-  await expect(page.locator('.toast')).toContainText('Saved to Inbox, 5:45pm to 6:45pm');
+  await expect(page.locator('.toast')).toContainText(/^Saved .+ to Inbox, 5:45pm to 6:45pm\.$/);
   await expect(draft).toHaveCount(0);
   const saved = page.getByRole(phone ? 'slider' : 'button', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' });
   await expect(saved).toHaveClass(/\bk-inbox\b/);
@@ -553,7 +553,7 @@ test('on desktop, a new task\'s draft moves with the mouse while Capture is open
   await expect(capture.getByText('Today, 6:45pm to 8:15pm')).toBeVisible();
 
   await page.keyboard.press('Enter');
-  await expect(page.locator('.toast')).toContainText('Saved to Inbox, 6:45pm to 8:15pm');
+  await expect(page.locator('.toast')).toContainText(/^Saved .+ to Inbox, 6:45pm to 8:15pm\.$/);
   await expect(page.getByRole('button', { name: 'Book dentist, Inbox, 6:45pm to 8:15pm.' })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -637,7 +637,7 @@ test('a press held on time gone by drafts nothing, and a toast says why; a quick
   const past = await pressOnDay(page, '13:00', phone);
   await page.waitForTimeout(600);
   await letGo(page, past, phone);
-  await expect(page.locator('.toast')).toContainText('That time has gone by. Hold on a later time.');
+  await expect(page.locator('.toast')).toContainText("Couldn't add a block: that time has gone by.");
   await expect(page.locator('.cev.holddraft')).toHaveCount(0);
 
   const later = await pressOnDay(page, '18:00', phone);

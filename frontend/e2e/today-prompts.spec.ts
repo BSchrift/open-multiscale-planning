@@ -162,7 +162,7 @@ test('Start now on another block stops the one counting, Undo puts both back, an
   const start = popup.getByRole('region', { name: 'Time block' }).getByRole('button', { name: 'Start now' });
   if (phone) await expectTapTarget(start);
   await start.click();
-  const said = page.getByText('Started Paint the fence. It now runs 2pm to 3pm. Stopped Write the report at 2pm.');
+  const said = page.getByText('Started Paint the fence, now 2pm to 3pm, and stopped Write the report.');
   await expect(said).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   // The report counts again where it was, and the fence is back at 4pm, not started.

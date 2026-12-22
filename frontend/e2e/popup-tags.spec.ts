@@ -80,7 +80,7 @@ test("the task popup's tags: one added from the list or the Tags sheet, one remo
   await expect(pills(popup)).toHaveText(['#errands', '#home']);
 
   await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText(`Saved ${TITLE}.`)).toBeVisible();
+  await expect(page.getByText(`Changed ${TITLE}.`)).toBeVisible();
   const tags = async () => (await readRecord(page, 'task', 'i1'))?.tags;
   await expect.poll(tags).toEqual(['errands', 'home']);
 

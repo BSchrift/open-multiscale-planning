@@ -24,17 +24,22 @@ import type { ShiftChoices, ShiftCounts, ShiftPreview } from '../../../core/shif
 import { plural } from '../../../core/words';
 import { resetWeek } from '../../../core/weekReset';
 import type { Placeable } from './data';
+import { oneSentence } from '../../../core/sentence';
 
 /** "Moved 2 blocks. 1 to schedule.", or with nothing to move, "Kept 2 days free." */
 export function shiftMessage(c: ShiftCounts, days: number): string {
-  return [
-    c.moved ? `Moved ${plural(c.moved, 'block')}.` : `Kept ${plural(days, 'day')} free.`,
-    c.toSchedule ? `${c.toSchedule} to schedule.` : '',
-    c.nextWeek ? `${c.nextWeek} to next week.` : '',
-    c.dropped ? `Dropped ${c.dropped}.` : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const kinds: [number, string][] = [
+    [c.moved, 'to other days'],
+    [c.toSchedule, 'to To schedule'],
+    [c.nextWeek, 'to next week'],
+    [c.dropped, 'dropped'],
+  ];
+  const parts = kinds.filter(([n]) => n > 0);
+  const all = parts.reduce((sum, [n]) => sum + n, 0);
+  const each = (count: (n: number) => string) => parts.map(([n, where]) => `${count(n)} ${where}`).join(', ');
+  // Blocks that stayed in the week lead; a day kept free with none moved within it says what became of its blocks.
+  if (c.moved) return parts.length === 1 ? `Moved ${plural(all, 'block')} to other days.` : `Moved ${plural(all, 'block')}: ${each(String)}.`;
+  return `Kept ${plural(days, 'day')} free${all ? `: ${each((n) => plural(n, 'block'))}` : ''}.`;
 }
 
 /** A placed block as both layouts hold it. */
@@ -55,12 +60,12 @@ export function useWeekActions() {
   const itemOf = (item: Placeable) => (item.practice ? { type: 'practice' as const, id: item.practice.id } : { type: 'task' as const, id: item.id });
 
   const at = (slot: Slot) => `${dayName(slot.date)}, ${formatTimeOfDay(slot.start)}`;
-  const already = (title: string, date: LocalDate) => toast.show(`${title} is already on ${DAY_NAMES[weekday(date)]}.`);
+  const already = (title: string, date: LocalDate) => toast.show(`Couldn't place ${title}: it's already on ${DAY_NAMES[weekday(date)]}.`);
 
   return {
     /** Saves as you go, with no message: the block shows where it landed. */
     move: (id: string, slot: Slot) => run((w) => moveBlock(w, id, slotInstants(slot, zone))),
-    moveWithUndo: (id: string, title: string, slot: Slot, undone?: () => void) => withUndo((w) => moveBlock(w, id, slotInstants(slot, zone)), `Moved ${title} to ${at(slot)}`, { name: 'Move', subject: block(id), after: undone }),
+    moveWithUndo: (id: string, title: string, slot: Slot, undone?: () => void) => withUndo((w) => moveBlock(w, id, slotInstants(slot, zone)), `Moved ${title} to ${at(slot)}.`, { name: 'Move', subject: block(id), after: undone }),
     /**
      * A practice session moved to another day: this week only, and it stays the session of the day it's for. A day that
      * has another of its sessions refuses it. Resolves to whether it moved.
@@ -75,18 +80,18 @@ export function useWeekActions() {
       return !!(await withUndo((w) => moveBlock(w, b.id, slotInstants(slot, zone)), `Moved ${DAY_NAMES[weekday(day)]}'s ${b.title} to ${to}, this week only.`, { name: 'Move', subject: block(b.id) }));
     },
     /** The control that removed it goes with the block, so focus moves to Undo. */
-    remove: (id: string, title: string) => withUndo((w) => removeBlock(w, id), `Removed ${title}`, { name: 'Remove', subject: block(id) }, { focusUndo: true }),
+    remove: (id: string, title: string) => withUndo((w) => removeBlock(w, id), `Removed ${title} from the calendar.`, { name: 'Remove', subject: block(id) }, { focusUndo: true }),
     /** A set day's session is placed for its own day, wherever it lands; a day with one of its sessions refuses another. */
     place: async (item: Placeable, slot: Slot) => {
       const times = slotInstants(slot, zone);
       const done = await record((w) => (item.practice ? placeSession(w, item.practice.id, times, clock, item.dates?.from) : placeBlock(w, item.id, times, clock)));
       if (!done) return undefined;
       if (!done.reverse.writes.length) return void already(item.title, slot.date);
-      toast.show(`Placed ${item.title}, ${at(slot)}`, { step: { name: 'Place', subject: itemOf(item), ...done } });
+      toast.show(`Placed ${item.title} on ${at(slot)}.`, { step: { name: 'Place', subject: itemOf(item), ...done } });
       return done.reverse;
     },
     /** Off the calendar and back to schedule, still in the week. */
-    unschedule: (id: string, title: string, week: LocalDate) => withUndo((w) => unscheduleBlock(w, id, week, clock), `Removed ${title} from the calendar`, { name: 'Remove from calendar', subject: block(id) }, { focusUndo: true }),
+    unschedule: (id: string, title: string, week: LocalDate) => withUndo((w) => unscheduleBlock(w, id, week, clock), `Moved ${title} to To schedule.`, { name: 'Remove from calendar', subject: block(id) }, { focusUndo: true }),
     /**
      * A task given a day with no time, dropped on that day's band: a card from To schedule, or a block, which comes off
      * the calendar. A deadline or a time range keeps to the new day.
@@ -98,7 +103,7 @@ export function useWeekActions() {
           const fields = dayFields(date, null, { deadline: task.deadline === true, between: betweenOf(task) });
           return { writes: [...removed, { type: 'task', id: task.id, fields: await w.set('task', task.id, fields) }] };
         },
-        `Moved ${task.title} to ${formatWeekdayLong(date)}, no set time`,
+        `Moved ${task.title} to ${formatWeekdayLong(date)}, no set time.`,
         { name: 'Move', subject: { type: 'task', id: task.id } },
         { focusUndo: !!blockId },
       ),
@@ -108,7 +113,7 @@ export function useWeekActions() {
         if (item.practice) return skipPractice(w, week, item.practice.id, true, clock);
         const id = weekPickId(week, item.id);
         return { writes: [{ type: 'week_pick', id, fields: await w.set('week_pick', id, { deleted_at: nowInstant(clock) }) }] };
-      }, `Removed ${item.title} from this week`, { name: 'Remove from this week', subject: itemOf(item) }),
+      }, `Removed ${item.title} from this week.`, { name: 'Remove from this week', subject: itemOf(item) }),
     /** Skips one set day's session this week; the practice's other days stay. */
     skipDay: (item: Placeable, week: LocalDate) =>
       withUndo((w) => skipSession(w, week, item.practice!.id, item.dates!.from, true), `Skipped ${item.title} on ${DAY_NAMES[weekday(item.dates!.from)]} this week.`, {
@@ -126,14 +131,14 @@ export function useWeekActions() {
         { focusUndo: true },
       ),
     markDone: (task: Task) =>
-      withUndo((w) => (task.kind === 'one_off' ? tickOneOff(w, task.id, clock) : closeTask(w, task.id, 'done', clock)), `${task.title} done`, { name: 'Mark done', subject: { type: 'task', id: task.id } }),
+      withUndo((w) => (task.kind === 'one_off' ? tickOneOff(w, task.id, clock) : closeTask(w, task.id, 'done', clock)), `Marked ${task.title} done.`, { name: 'Mark done', subject: { type: 'task', id: task.id } }),
     /**
      * Its other sessions at the old set time follow, in the same Undo. Set times load as it saves: the task popup brings
      * this file into the first load, and they aren't part of it.
      */
     keepPractice: async (blockId: string, choice: KeepChoice) => {
       const { followMessage, keepSetTime } = await import('../../../core/setTimes');
-      return withUndo((w) => keepSetTime(w, blockId, choice.keep, clock), (done) => [choice.done, followMessage(done)].filter(Boolean).join(' '), {
+      return withUndo((w) => keepSetTime(w, blockId, choice.keep, clock), (done) => oneSentence(choice.done, followMessage(done)), {
         name: 'Keep',
         subject: block(blockId),
         ...(choice.done ? { words: choice.done } : {}),

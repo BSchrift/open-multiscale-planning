@@ -94,7 +94,7 @@ describe("a practice's popup", () => {
     await userEvent.click(within(section).getByRole('button', { name: 'Change its set times' }));
     expect(popup.querySelector('.schedfields')).toContainElement(document.activeElement as HTMLElement);
     await userEvent.click(within(section).getByRole('button', { name: 'Remove from calendar' }));
-    expect(await screen.findByText("Removed Piano practice from Mon 4pm. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText("Removed Piano practice from Mon 4pm and moved it to To schedule.")).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'bp'))?.cancelled).toBe(true));
   });
 
@@ -206,7 +206,7 @@ describe("a practice's popup", () => {
     await userEvent.click(within(popup).getByRole('button', { name: 'Log 15m' }));
     // A practice logs the time it got, as the prompt's Partly does.
     await waitFor(async () => expect(await getRecord(t.db, 'block_outcome', outcomeId('bg'))).toMatchObject({ result: 'done', logged_min: 15 }));
-    expect(await screen.findByText('Piano practice: logged 15m.')).toBeVisible();
+    expect(await screen.findByText('Answered Piano practice with Some, 15m worked.')).toBeVisible();
   });
 
   it('saves its name, goal and schedule together, with Undo, and Cancel drops them', async () => {
@@ -230,7 +230,7 @@ describe("a practice's popup", () => {
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await getRecord(t.db, 'practice', 'pr')).toMatchObject({ title: 'Scales', objective_id: 'g2', target_min: 45 });
-    expect(screen.getByText(/^Saved Scales: /)).toBeVisible();
+    expect(screen.getByText(/^Changed Scales to /)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await getRecord(t.db, 'practice', 'pr')).toMatchObject({ title: 'Piano practice', objective_id: 'g', target_min: 30 }));
   });

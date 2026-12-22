@@ -138,7 +138,7 @@ describe('switching accounts', () => {
       localStorage.setItem('multiscale.plan.flow', JSON.stringify({ begun: true }));
       await signedInAsAnother(t, 1);
       await userEvent.click(within(await ask()).getByRole('button', { name: 'Erase and sign in' }));
-      expect(await screen.findByText("That didn't work. Try again.")).toBeVisible();
+      expect(await screen.findByText("Couldn't switch accounts.")).toBeVisible();
       expect(await ask()).toBeVisible();
       expect(localStorage.getItem('multiscale.plan.flow')).not.toBeNull();
       log.mockRestore();

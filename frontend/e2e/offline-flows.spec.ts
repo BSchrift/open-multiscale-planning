@@ -370,7 +370,7 @@ test("saves a task's popup offline, and Undo takes it back", async ({ page, cont
     await popup.getByRole('button', { name: `Rename ${from}` }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill(to);
     await popup.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText(`Saved ${to}.`)).toBeVisible();
+    await expect(page.getByText(`Changed ${to}.`)).toBeVisible();
     await expect(page.getByRole('button', { name: new RegExp(`^Edit task ${to}`) })).toBeVisible();
   };
   await openProject();

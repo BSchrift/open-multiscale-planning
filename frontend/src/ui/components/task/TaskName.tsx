@@ -15,7 +15,7 @@ export function useOpenTask() {
 export function TaskName(props: { id: string; title: string; details?: boolean; className?: string; label?: string; note?: string }) {
   const open = useOpenTask();
   return (
-    <button className={`taskname${props.className ? ` ${props.className}` : ''}`} type="button" aria-label={props.label} onClick={() => open(props.id, props.note)}>
+    <button className={`taskname${props.className ? ` ${props.className}` : ''}`} type="button" data-task={props.id} aria-label={props.label} onClick={() => open(props.id, props.note)}>
       {props.title}
       {props.details && <NoteMark />}
     </button>

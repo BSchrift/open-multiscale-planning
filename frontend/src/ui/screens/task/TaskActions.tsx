@@ -92,7 +92,7 @@ export function TaskActions(props: { task: Task }) {
   useEffect(() => {
     if (!empty) return;
     setMenuAt(null);
-    toast.show(`No open time fits ${task.title} this week.`);
+    toast.show(`Couldn't find an open time for ${task.title} this week.`);
   }, [empty, task.title, toast]);
 
   if (!open) return null;

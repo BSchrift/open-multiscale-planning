@@ -188,7 +188,7 @@ describe('Pick tasks: one list', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Pick the best ones, 3 hours, Choose' }));
     await userEvent.click(screen.getByRole('option', { name: 'One offs' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
-    expect(await screen.findByText('Marked Sort the photos done. Moved 1 task to One offs.')).toBeInTheDocument();
+    expect(await screen.findByText('Marked Sort the photos done and moved 1 task to One offs.')).toBeInTheDocument();
     await waitFor(async () => expect((await getRecord(u.db, 'project', 'photos'))?.state).toBe('finished'));
     expect(await getRecord(u.db, 'task', 'p1')).toMatchObject({ kind: 'one_off', project_id: null });
     cleanup();
@@ -706,7 +706,7 @@ describe('Pick tasks: select mode', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Write chapter one' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Collect the sources' }));
     await userEvent.click(within(bar()).getByRole('button', { name: 'Mark done' }));
-    expect(await screen.findByText('2 tasks done.')).toBeInTheDocument();
+    expect(await screen.findByText('Marked 2 tasks done.')).toBeInTheDocument();
     expect((await getRecord(t.db, 'task', 't2'))?.done_at).toBeTruthy();
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -1106,7 +1106,7 @@ describe('Pick tasks: estimates and Mark done', () => {
     setEstimate(within(pop).getByRole('slider', { name: 'Estimate' }), 180);
     expect((await getRecord(t.db, 'task', 't1'))?.estimate_min).toBe(120);
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Collect the sources, 3h this week, 3h estimate.')).toBeVisible();
+    expect(await screen.findByText('Changed Collect the sources to 3h this week, 3h estimate.')).toBeVisible();
     expect((await getRecord(t.db, 'task', 't1'))?.estimate_min).toBe(180);
     expect(await minutesOf(t, 't1')).toBe(180);
     expect(screen.queryByRole('dialog', { name: 'Collect the sources' })).toBeNull();
@@ -1190,7 +1190,7 @@ describe('Pick tasks: a day for a task', () => {
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.schedule).toEqual({ type: 'once', from: '2026-11-04', to: null }));
     expect(await minutesOf(t, 't1')).toBe(60);
-    expect(await screen.findByText('Collect the sources, Wed.')).toBeInTheDocument();
+    expect(await screen.findByText('Changed Collect the sources to Wed.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.schedule ?? null).toBeNull());
   });
@@ -1250,7 +1250,7 @@ describe('Pick tasks: a day for a task', () => {
     expect(within(pop).getByRole('button', { name: 'Add day' })).toHaveFocus();
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ schedule: { type: 'once', from: null }, deadline: null }));
-    expect(await screen.findByText('Collect the sources, no day.')).toBeInTheDocument();
+    expect(await screen.findByText('Changed Collect the sources to no day.')).toBeInTheDocument();
   });
 
   it('Add time gives a task with a day a time range, and Clear time takes it away', async () => {
@@ -1272,7 +1272,7 @@ describe('Pick tasks: a day for a task', () => {
     fireEvent.change(within(pop).getByLabelText('End time'), { target: { value: '16:00' } });
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ schedule: { type: 'once', from: '2026-11-04' }, between_from: 840, between_to: 960 }));
-    expect(await screen.findByText('Collect the sources, 2pm to 4pm.')).toBeInTheDocument();
+    expect(await screen.findByText('Changed Collect the sources to 2pm to 4pm.')).toBeInTheDocument();
 
     await userEvent.click(await screen.findByRole('button', { name: /this week: Collect the sources$/ }));
     pop = screen.getByRole('dialog', { name: 'Collect the sources' });
@@ -1282,7 +1282,7 @@ describe('Pick tasks: a day for a task', () => {
     expect(within(pop).getByRole('button', { name: 'Add time' })).toHaveFocus();
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ schedule: { type: 'once', from: '2026-11-04' }, between_from: null, between_to: null }));
-    expect(await screen.findByText('Collect the sources, no time.')).toBeInTheDocument();
+    expect(await screen.findByText('Changed Collect the sources to no time.')).toBeInTheDocument();
   });
 
   it('keeps the popover open and says so when the end time is before the start', async () => {
@@ -1351,7 +1351,7 @@ describe('Pick tasks: dragging an estimate', () => {
     expect(slider).toHaveAttribute('aria-valuetext', '3h');
     expect(saves).toBe(0);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Collect the sources, 3h this week, 3h estimate.')).toBeVisible();
+    expect(await screen.findByText('Changed Collect the sources to 3h this week, 3h estimate.')).toBeVisible();
     expect((await getRecord(t.db, 'task', 't1'))?.estimate_min).toBe(180);
     expect(saves).toBe(1);
     stop();
@@ -1393,7 +1393,7 @@ describe('Pick tasks: quick fixes', () => {
     await waitFor(() => expect(said()).toBe('Collect the sources added. 3h 30m planned, 94h 30m free of 98h.'));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Mark done: Collect the sources' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeTruthy());
-    expect((await screen.findByText('Collect the sources done. 2h freed.')).closest('.toast')).toHaveTextContent('2h freed. 96h 30m free of 98h.');
+    expect((await screen.findByText('Marked Collect the sources done and freed 2h.')).closest('.toast')).toHaveTextContent('freed 2h. 96h 30m free of 98h.');
     const tasks = screen.getByRole('region', { name: 'Write the report' });
     expect(firstButtons(tasks, 'name')).toEqual(['Edit task Collect the sources, done', 'Edit task Read the old reports', 'Edit task Write chapter one']);
   });
@@ -1431,9 +1431,9 @@ describe('Pick tasks: rows hold still while you stay on the step', () => {
       const before = rows();
       expect(before).toEqual(['t1', 't2', 'b1', 'o1', 'o2']);
       await userEvent.click(screen.getByRole('checkbox', { name: 'Mark done: Collect the sources' }));
-      expect(await screen.findByText('Collect the sources done.')).toBeVisible();
+      expect(await screen.findByText('Marked Collect the sources done.')).toBeVisible();
       await userEvent.click(screen.getByRole('checkbox', { name: 'Mark done: Write chapter one' }));
-      expect(await screen.findByText('Write chapter one done.')).toBeVisible();
+      expect(await screen.findByText('Marked Write chapter one done.')).toBeVisible();
       expect(screen.getByRole('checkbox', { name: 'Mark done: Write chapter one' })).toBeChecked();
       expect(rows()).toEqual(before);
       const steps = screen.getByRole('tablist', { name: 'Planning steps' });
@@ -1489,7 +1489,7 @@ describe('Pick tasks: the row', () => {
     expect(week).toHaveAttribute('aria-valuetext', '1h of 3h');
     expect(await minutesOf(t, 't1')).toBe(120);
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Collect the sources, 1h this week, 3h estimate.')).toBeInTheDocument();
+    expect(await screen.findByText('Changed Collect the sources to 1h this week, 3h estimate.')).toBeInTheDocument();
     expect(await minutesOf(t, 't1')).toBe(60);
     expect((await getRecord(t.db, 'task', 't1'))?.estimate_min).toBe(180);
     await waitFor(() => expect(screen.getByRole('button', { name: '1h of 3h this week: Collect the sources' })).toHaveFocus());
@@ -1520,7 +1520,7 @@ describe('Pick tasks: the row', () => {
     await userEvent.click(await screen.findByRole('button', { name: '2h this week: Collect the sources' }));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Collect the sources' })).getByRole('button', { name: 'Mark done' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeTruthy());
-    expect(await screen.findByText('Collect the sources done. 2h freed.')).toBeInTheDocument();
+    expect(await screen.findByText('Marked Collect the sources done and freed 2h.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy());
     expect(await minutesOf(t, 't1')).toBe(120);
@@ -1579,9 +1579,9 @@ describe('Pick tasks: the row', () => {
     const circle = screen.getByRole('checkbox', { name: 'Mark done: Collect the sources' });
     await userEvent.click(circle);
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeTruthy());
-    const toast = await screen.findByText('Collect the sources done. 2h freed.');
+    const toast = await screen.findByText('Marked Collect the sources done and freed 2h.');
     // The toast is the announcement, and it ends with the fit.
-    expect(toast.closest('.toast')).toHaveTextContent('Collect the sources done. 2h freed. 96h 30m free of 98h.');
+    expect(toast.closest('.toast')).toHaveTextContent('Marked Collect the sources done and freed 2h.');
     expect(said()).not.toMatch(/done/);
     expect(await minutesOf(t, 't1')).toBeNull();
     const ticked = screen.getByRole('checkbox', { name: 'Mark done: Collect the sources' });
@@ -1600,7 +1600,7 @@ describe('Pick tasks: the row', () => {
     await userEvent.click(timeOf('Collect the sources'));
     await waitFor(async () => expect(await minutesOf(t, 't1')).toBe(120));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Mark done: Collect the sources' }));
-    await screen.findByText('Collect the sources done. 2h freed.');
+    await screen.findByText('Marked Collect the sources done and freed 2h.');
     expect(t.history.next().undo).toBe('Mark done');
     expect((await t.history.undo()).kind).toBe('done');
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy();
@@ -1611,7 +1611,7 @@ describe('Pick tasks: the row', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Write chapter one' }));
     await userEvent.click(screen.getByRole('checkbox', { name: /^Select Collect the sources/ }));
     await userEvent.click(within(screen.getByRole('region', { name: 'Selected tasks' })).getByRole('button', { name: 'Mark done' }));
-    await screen.findByText(/^2 tasks done\./);
+    await screen.findByText('Marked 2 tasks done and freed 2h.');
     expect((await t.history.undo()).kind).toBe('done');
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy();
     expect((await getRecord(t.db, 'task', 't2'))?.done_at).toBeFalsy();
@@ -1631,7 +1631,7 @@ describe('Pick tasks: the row', () => {
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect(await minutesOf(t, 't3')).toBe(90));
     expect((await getRecord(t.db, 'task', 't3'))?.estimate_min).toBe(90);
-    expect(await screen.findByText('Outline chapter two, 1h 30m this week, 1h 30m estimate.')).toBeInTheDocument();
+    expect(await screen.findByText('Changed Outline chapter two to 1h 30m this week, 1h 30m estimate.')).toBeInTheDocument();
   });
 
   it('on phone, the row is the same, with the time button inside a 44pt box and its popover as a sheet', async () => {

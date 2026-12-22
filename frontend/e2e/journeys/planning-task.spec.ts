@@ -49,7 +49,7 @@ test('the card to plan, next week’s planning task, and finishing it', async ({
     for (const name of ['Start planning now', 'Choose another time', 'Change length', 'Close']) await expectTapTarget(sheet.getByRole('button', { name }));
   }
   await sheet.getByRole('button', { name: 'Start planning now' }).click();
-  await expect(page.getByText(/^Planning until 10:\d\dam\.$/)).toBeVisible();
+  await expect(page.getByText(/^Started planning until 10:\d\dam\.$/)).toBeVisible();
   await expect(page.getByText('Nov 9 to 15', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Save and exit' }).click();
   await expect(next).toBeVisible();

@@ -213,7 +213,7 @@ describe('a one off at a time of day', () => {
     const popup = await screen.findByRole('dialog', { name: 'Renew passport' });
     fireEvent.change(within(popup).getByLabelText('Set time'), { target: { value: '10:30' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Saved Renew passport. Moved Renew passport to Wed 10:30am.')).toBeVisible();
+    expect(await screen.findByText('Changed Renew passport and moved it to Wed 10:30am.')).toBeVisible();
     expect((await block(t, '2026-11-04'))?.start).toBe('2026-11-04T16:30:00Z');
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await block(t, '2026-11-04'))?.start).toBe('2026-11-04T15:00:00Z'));
@@ -225,7 +225,7 @@ describe('a one off at a time of day', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Update date for Renew passport' }));
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-05' } });
     await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
-    expect(await screen.findByText('Renew passport, Nov 5. Placed Renew passport at its set time, Thu 9am.')).toBeVisible();
+    expect(await screen.findByText('Moved Renew passport to Nov 5 and placed it at its set time, Thu 9am.')).toBeVisible();
     expect((await block(t, '2026-11-04'))?.cancelled).toBe(true);
     expect((await block(t, '2026-11-05'))?.start).toBe('2026-11-05T15:00:00Z');
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));

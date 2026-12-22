@@ -5,7 +5,7 @@ import { answerBlock } from '../../core/blocks';
 import { listRecords, outcomeId, updateSettings, weekPlanId } from '../../core/records';
 import type { Writer } from '../../core/records';
 import { setAppearance } from './appearance';
-import { AREAS, DESKTOP_TABS, PHONE_TABS, tabForArea } from './registry';
+import { AREAS, DESKTOP_TABS, MORE_ROWS, PHONE_TABS, tabForArea } from './registry';
 import type { AreaId } from './registry';
 import { fakeUpdater, renderApp, renderScreen } from './testing';
 import type { AppSync } from '../../core/syncRunner';
@@ -264,7 +264,7 @@ describe('shell on phone', () => {
   it('has exactly five tabs and a Capture button, and no side navigation', async () => {
     await renderApp({ layout: 'phone' });
     await showsPane('Today');
-    expect(within(main()).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Today', 'Plan', 'Inbox', 'Goals', 'More']);
+    expect(within(main()).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Today', 'Inbox', 'Plan', 'Goals', 'More']);
     expect(screen.getByRole('button', { name: 'Capture a task' })).toBeInTheDocument();
   });
 
@@ -358,6 +358,9 @@ describe('navigation', () => {
 
   it('has a tab for every page on desktop, and on phone only five', () => {
     expect(PHONE_TABS).toHaveLength(5);
+    // One order of places: the phone's tabs, then More's rows, each follow the sidebar's.
+    const places = DESKTOP_TABS.filter((t) => t !== 'more');
+    for (const order of [PHONE_TABS.filter((t) => t !== 'more'), MORE_ROWS]) expect(order).toEqual(places.filter((t) => order.includes(t)));
     for (const tabId of DESKTOP_TABS) if (tabId !== 'more') expect(AREAS[tabId]).toBeDefined();
   });
 });
@@ -489,12 +492,12 @@ describe('a ready Mac app update', () => {
     await showsPane('Today');
     // Opened at login, the window starts hidden: nothing until it shows.
     await act(async () => await Promise.resolve());
-    expect(screen.queryByText('Multiscale updated.')).toBeNull();
+    expect(screen.queryByText('Updated Multiscale.')).toBeNull();
     hidden.mockReturnValue('visible');
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
-    expect(await screen.findByText('Multiscale updated.')).toBeVisible();
+    expect(await screen.findByText('Updated Multiscale.')).toBeVisible();
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
-    expect(screen.getAllByText('Multiscale updated.')).toHaveLength(1);
+    expect(screen.getAllByText('Updated Multiscale.')).toHaveLength(1);
   });
 
   it('reopens on Settings after Restart to update, and says a moved app can leave the disk image', async () => {
@@ -502,7 +505,7 @@ describe('a ready Mac app update', () => {
     await showsPane('Settings');
     cleanup();
     await renderApp({ updates: fakeUpdater({ state: 'current' }, { app: { moved: true } }) });
-    expect(await screen.findByText('Multiscale is in Applications now. You can eject the disk image.')).toBeVisible();
+    expect(await screen.findByText('Moved Multiscale to Applications.')).toBeVisible();
   });
 });
 
@@ -551,13 +554,13 @@ describe('a Google consent finished in the browser', () => {
     await renderApp({ sync });
     await showsPane('Today');
     finish('connected');
-    expect(await screen.findByText('Calendar connected.')).toBeVisible();
+    expect(await screen.findByText('Connected Google Calendar.')).toBeVisible();
     const said: [string, string][] = [
-      ['google_account_taken', 'Calendar not connected. This Google account is connected to another Multiscale account. Disconnect it there, or connect a different Google account.'],
-      ['google_scopes_missing', 'Calendar not connected. Leave every permission Google asks for ticked, then connect again.'],
-      ['invalid_state', 'Calendar not connected.'],
-      ['calendar_failed', 'Calendar not connected.'],
-      ['offline', "Couldn't reach the server. Try again when you're online."],
+      ['google_account_taken', "Couldn't connect Google Calendar: this Google account is connected to another Multiscale account."],
+      ['google_scopes_missing', "Couldn't connect Google Calendar: every permission Google asks for has to stay ticked."],
+      ['invalid_state', "Couldn't connect Google Calendar."],
+      ['calendar_failed', "Couldn't connect Google Calendar."],
+      ['offline', "Couldn't reach Google Calendar: you're offline."],
     ];
     for (const [outcome, words] of said) {
       finish(outcome);
@@ -570,6 +573,6 @@ describe('a Google consent finished in the browser', () => {
     await renderApp({ sync, firstRun: true });
     await screen.findByRole('heading', { level: 1 });
     finish('google_account_taken');
-    expect(await screen.findByText(/This Google account is connected to another Multiscale account/)).toBeVisible();
+    expect(await screen.findByText("Couldn't connect Google Calendar: this Google account is connected to another Multiscale account.")).toBeVisible();
   });
 });

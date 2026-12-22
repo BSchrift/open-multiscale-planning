@@ -103,6 +103,6 @@ test('Cancel drops the popup’s changes, and Esc, the close button or a tap out
   await expect(unsaved).toHaveText('Give it a title.');
   await popup.getByRole('textbox', { name: 'Name' }).fill('Draft the executive summary');
   await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved Draft the executive summary.')).toBeVisible();
+  await expect(page.getByText('Changed Draft the executive summary.')).toBeVisible();
   expect(errors).toEqual([]);
 });

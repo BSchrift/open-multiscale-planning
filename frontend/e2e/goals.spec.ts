@@ -183,7 +183,7 @@ test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, S
   await page.screenshot({ path: info.outputPath('project-settings.png') });
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByText('Saved Bake two loaves.')).toBeVisible();
+  await expect(page.getByText('Changed Bake two loaves.')).toBeVisible();
   await expect(page.getByText('Nov 2: Ends Jan 15.')).toBeVisible();
   if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Bake two loaves' })).toBeVisible();
   else await expect(page.getByRole('button', { name: /^Bake two loaves/ })).toBeVisible();
@@ -236,7 +236,7 @@ test('edits a practice with no goal and links it to one', async ({ page }, info)
     await expectTapTarget(scope.getByRole('button', { name: 'Cancel' }));
   }
   await scope.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved Stretch.')).toBeVisible();
+  await expect(page.getByText('Changed Stretch.')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Run a 10k/ })).not.toContainText('Still a goal');
   // The practice moves under its goal, which opens, and focus follows it there.
   await expect(page.getByRole('button', { name: /^Run a 10k/ })).toHaveAttribute('aria-expanded', 'true');
@@ -292,7 +292,7 @@ test('builds Mon, Tue and Fri with Friday at 9:30, which reopens as kept, with c
   await expect(rows.getByLabel('Friday', { exact: true })).toBeFocused();
   await rows.getByLabel('Friday', { exact: true }).fill('09:30');
   await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved Stretch: 15m on Mon and Tue around 7am, Fri around 9:30am.')).toBeVisible();
+  await expect(page.getByText('Changed Stretch to 15m on Mon and Tue around 7am, Fri around 9:30am.')).toBeVisible();
 
   // Reopened, it reads as it was saved.
   await page.getByRole('button', { name: /^Stretch/ }).click();

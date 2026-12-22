@@ -609,7 +609,7 @@ test('closing the window keeps the edits not yet saved in an open task, for when
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible())).toBe(true);
   await expect(popup.getByLabel('Description')).toHaveValue('Two are overdue');
   await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.toast')).toContainText('Saved Return the books.');
+  await expect(page.locator('.toast')).toContainText('Changed Return the books.');
   const notes = await page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.all("SELECT notes FROM task WHERE title = 'Return the books'", []));
   expect(notes).toEqual([{ notes: 'Two are overdue' }]);
 });
@@ -661,12 +661,12 @@ test('Edit › Undo undoes typing in a text field, and outside one the newest ch
   await expect.poll(items).toEqual([{ title: 'Return the books' }]);
   // Capture says it saved once the save is done, and only then does closing it hand the save to the app's toast. The
   // row is in the database a moment before that, so Escape as soon as it's there could close Capture with no toast.
-  await expect(page.getByRole('dialog', { name: 'Capture' }).getByRole('status')).toContainText('Saved to Inbox');
+  await expect(page.getByRole('dialog', { name: 'Capture' }).getByRole('status')).toContainText(/^Saved .+ to Inbox\.$/);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
   // Capture's toast, which puts the save in the undo history as Capture goes. Undo before it, on a slow runner, found
   // nothing to undo.
-  await expect(page.locator('.toast')).toContainText('Saved to Inbox');
+  await expect(page.locator('.toast')).toContainText(/^Saved .+ to Inbox\.$/);
   await undo();
   await expect.poll(items).toEqual([]);
 });
@@ -774,7 +774,7 @@ test('quitting with edits not yet saved in an open task asks first, and Cancel k
   await expect(capture.getByRole('textbox', { name: 'Capture' })).toBeFocused();
 
   await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.toast')).toContainText('Saved Return the books.');
+  await expect(page.locator('.toast')).toContainText('Changed Return the books.');
   // Saved, it quits without asking: asked, the test's Cancel would keep it open.
   const closed = running.waitForEvent('close');
   await running.evaluate(({ app: a }) => a.quit());

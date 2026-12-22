@@ -217,12 +217,12 @@ test('after a week away the card to plan counts what was missed, and Start plann
   await start.click();
 
   await expect(page.getByRole('tablist', { name: 'Planning steps' })).toBeVisible();
-  await expect(page.getByText('Marked 1 missed.')).toBeVisible();
+  await expect(page.getByText('Marked 1 blocks missed.')).toBeVisible();
   expect(await readRecord(page, 'block_outcome', 'outcome:b1')).toMatchObject({ result: 'not' });
   // The block stays on the calendar, as missed, and its work needs a new time.
   expect((await readRecord(page, 'time_block', 'b1'))?.cancelled ?? false).toBe(false);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByText('Marked 1 missed.')).toHaveCount(0);
+  await expect(page.getByText('Marked 1 blocks missed.')).toHaveCount(0);
   expect((await readRecord(page, 'block_outcome', 'outcome:b1'))?.deleted_at).toEqual(expect.any(String));
   expect(errors).toEqual([]);
 });

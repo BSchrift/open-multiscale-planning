@@ -12,7 +12,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-// The harness clock is Monday Nov 2, 2pm in Chicago; with the default cadence the next stretch starts Jan 1.
+// Moved the start of The harness clock is Monday Nov 2, 2pm in Chicago; with the default cadence the next stretch to Jan 1.
 async function seed(w: Writer) {
   await w.create('objective', { title: 'Learn to bake bread', state: 'active' }, 'g1');
   await w.create(

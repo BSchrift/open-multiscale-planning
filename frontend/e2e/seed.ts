@@ -243,7 +243,7 @@ export async function startPlanningThenUndo(page: Page) {
   await startPlanningOnToday(page);
   await expect(page.getByRole('tablist', { name: 'Planning steps' })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByText(/^Planning until /)).toHaveCount(0);
+  await expect(page.getByText(/^Started planning until /)).toHaveCount(0);
 }
 
 /** A one off's row. */

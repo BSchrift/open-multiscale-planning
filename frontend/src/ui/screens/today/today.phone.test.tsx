@@ -127,7 +127,7 @@ describe('Today on phone', () => {
     fireEvent.pointerUp(window, { clientY: 300 + dayPx(30, 'phone') });
     // The click that comes with letting go lands on the block, which has moved under the finger.
     fireEvent.click(screen.getByRole('slider', { name: /^Paint the fence/ }));
-    expect(await screen.findByText('Paint the fence is now 3:30pm to 4:30pm.')).toBeVisible();
+    expect(await screen.findByText('Moved Paint the fence to 3:30pm to 4:30pm.')).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'b2')).toMatchObject({ start: at('15:30') });
     expect(screen.queryByRole('dialog')).toBeNull();
   });

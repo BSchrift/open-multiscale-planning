@@ -160,7 +160,7 @@ describe('Settings', () => {
       await userEvent.click(await within(section('Account')).findByRole('button', { name: 'Export my data' }));
       expect(sync.exportData).toHaveBeenCalledOnce();
       await waitFor(() => expect(openDownload).toHaveBeenCalledWith('https://files.example.test/export.zip'));
-      expect(await screen.findByText('Your export is ready and downloading.')).toBeVisible();
+      expect(await screen.findByText('Started downloading your export.')).toBeVisible();
     });
 
     it('says why an export failed', async () => {
@@ -170,7 +170,7 @@ describe('Settings', () => {
       const t = await renderScreen('settings', { sync });
       await syncState(t, '2026-11-02T19:30:00Z', null);
       await userEvent.click(await within(section('Account')).findByRole('button', { name: 'Export my data' }));
-      expect(await screen.findByText("Export isn't available on this server.")).toBeVisible();
+      expect(await screen.findByText("Couldn't export your data: this server doesn't offer it.")).toBeVisible();
     });
 
     it('a deleted account says so, and offers Sign in', async () => {
@@ -247,9 +247,9 @@ describe('Settings', () => {
         sync.deleteAccount.mockResolvedValueOnce('sign_in_again').mockRejectedValueOnce(new SyncError('offline'));
         await userEvent.type(screen.getByRole('textbox', { name: 'Type DELETE to confirm' }), 'DELETE');
         await userEvent.click(remove());
-        expect(await screen.findByText('Sign in again first: your last sign-in was too long ago.')).toBeVisible();
+        expect(await screen.findByText("Couldn't delete your account: your last sign-in was too long ago.")).toBeVisible();
         await userEvent.click(remove());
-        expect(await screen.findByText("You're offline. Connect to delete your account.")).toBeVisible();
+        expect(await screen.findByText("Couldn't delete your account: you're offline.")).toBeVisible();
       });
 
       it('says when the account is one the server keeps, deleting nothing', async () => {
@@ -257,7 +257,7 @@ describe('Settings', () => {
         sync.deleteAccount.mockResolvedValueOnce('protected');
         await userEvent.type(screen.getByRole('textbox', { name: 'Type DELETE to confirm' }), 'DELETE');
         await userEvent.click(remove());
-        expect(await screen.findByText("Couldn't delete this account.")).toBeVisible();
+        expect(await screen.findByText("Couldn't delete this account: it's protected.")).toBeVisible();
       });
     });
   });
@@ -548,7 +548,7 @@ describe('Settings', () => {
       const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       await renderScreen('settings', { sync, seed: connected });
       await userEvent.click(await screen.findByRole('button', { name: 'Refresh' }));
-      expect(await screen.findByText(/Couldn't reach the server/)).toBeVisible();
+      expect(await screen.findByText("Couldn't reach Google Calendar: you're offline.")).toBeVisible();
       log.mockRestore();
     });
 
@@ -1101,7 +1101,7 @@ describe('Diagnostics', () => {
     });
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await userEvent.click(within(await screen.findByRole('region', { name: 'Diagnostics' })).getByRole('button', { name: 'Export diagnostic log' }));
-    expect(await screen.findByText("Couldn't export the diagnostic log. Try again.")).toBeVisible();
+    expect(await screen.findByText("Couldn't export the diagnostic log.")).toBeVisible();
     quiet.mockRestore();
   });
 });

@@ -156,7 +156,7 @@ describe('Plan page', () => {
       await userEvent.selectOptions(within(editor).getByRole('combobox', { name: 'In' }), 'weeks');
       expect(within(editor).getByText('Next stretch: Jan 1 to Feb 11')).toBeVisible();
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Your new cadence starts Jan 1.')).toBeVisible();
+      expect(await screen.findByText('Changed your cadence from Jan 1.')).toBeVisible();
       await waitFor(() => expect(stretchCard()).toHaveTextContent('This stretch · Every 6 weeks'));
       const settings = await getSettings(t.db);
       expect(settings.plan_cadence).toEqual({ every: 6, unit: 'weeks', anchor: '2027-01-01' });
@@ -189,7 +189,7 @@ describe('Plan page', () => {
       await userEvent.click(within(editor).getByRole('checkbox', { name: 'Remind me to plan on a schedule' }));
       expect(within(editor).getByText('No stretches or reminders after Dec 31.')).toBeVisible();
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Planning is no longer on a schedule.')).toBeVisible();
+      expect(await screen.findByText('Turned off planning on a cadence.')).toBeVisible();
       expect((await getSettings(t.db)).plan_cadence).toBeNull();
       // This stretch runs to its end date.
       await waitFor(() => expect(stretchCard()).not.toHaveTextContent('Calendar quarters'));
@@ -538,7 +538,7 @@ describe('A first plan', () => {
       await userEvent.click(finishButton(layout));
       await waitFor(() => expect(close).toHaveBeenCalled());
       expect((await getSettings(t.db)).plan_stretch).toMatchObject({ last_planned: '2026-11-02', one_offs: [{ start: '2026-11-02', end: '2026-12-31' }] });
-      expect(await screen.findByText('Your plan for Nov 2 to Dec 31 is set.')).toBeVisible();
+      expect(await screen.findByText('Planned Nov 2 to Dec 31.')).toBeVisible();
     });
 
     it("takes a first plan back with its toast's Undo, storing no stretch planned rather than none at all", async () => {
@@ -561,7 +561,7 @@ describe('Planning ahead', () => {
       await flow(layout);
       const steps = await screen.findByRole('tablist', { name: 'Planning steps' });
       const names = within(steps)
-        .getAllByRole('button')
+        .getAllByRole('tab')
         .map((b) => b.getAttribute('aria-label'));
       expect(names).toEqual(
         layout === 'phone'
@@ -686,7 +686,7 @@ describe('Planning ahead', () => {
       await userEvent.click(open);
       expect(await screen.findByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
       expect(screen.queryByRole('tablist', { name: 'Planning steps' })).toBeNull();
-      expect(await screen.findByText('Planning saved.')).toBeVisible();
+      expect(await screen.findByText('Saved your planning.')).toBeVisible();
       await waitFor(async () => expect((await getSettings(t.db)).stretch_planning).toMatchObject({ start: '2027-01-01', min: 4 }));
 
       // Plan is a tab on both, and it's kept as it was left.
@@ -812,7 +812,7 @@ describe('Planning ahead', () => {
       expect((await record(t, 'practice', 'pr1'))?.objective_id ?? null).toBeNull();
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
 
-      expect(await screen.findByText('Saved Stretch and breathe.', { selector: ':not(.sr)' })).toBeVisible();
+      expect(await screen.findByText('Changed Stretch and breathe.', { selector: ':not(.sr)' })).toBeVisible();
       expect(await record(t, 'practice', 'pr1')).toMatchObject({ title: 'Stretch and breathe', objective_id: 'g2' });
       expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
       expect(screen.getByText('Stretch and breathe')).toBeVisible();
@@ -835,7 +835,7 @@ describe('Planning ahead', () => {
       expect((await record(t, 'practice', 'pr1'))?.title).toBe('Stretch and breathe');
 
       // The save has its Undo with the rest of planning's changes.
-      await userEvent.click(undoButton('Saved Stretch and breathe.'));
+      await userEvent.click(undoButton('Changed Stretch and breathe.'));
       await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.title).toBe('Stretch'));
       expect((await record(t, 'practice', 'pr1'))?.objective_id ?? null).toBeNull();
     });
@@ -1010,9 +1010,9 @@ describe('Planning ahead', () => {
       expect(within(form).getByRole('alert')).toHaveTextContent('The end date is before the start date.');
       fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '2027-01-14' } });
       await userEvent.click(within(form).getByRole('button', { name: 'Set date' }));
-      expect(await screen.findByText('Clean the windows, Jan 12 to Jan 14.', { selector: ':not(.sr)' })).toBeVisible();
+      expect(await screen.findByText('Moved Clean the windows to Jan 12 to Jan 14.', { selector: ':not(.sr)' })).toBeVisible();
       expect((await record(t, 'task', 'o1'))?.schedule).toEqual({ type: 'once', from: '2027-01-12', to: '2027-01-14' });
-      await userEvent.click(undoButton('Clean the windows, Jan 12 to Jan 14.'));
+      await userEvent.click(undoButton('Moved Clean the windows to Jan 12 to Jan 14.'));
       await waitFor(async () => expect((await record(t, 'task', 'o1'))?.schedule).toMatchObject({ type: 'once', from: '2027-01-10' }));
     });
 
@@ -1206,7 +1206,7 @@ describe('Planning ahead', () => {
       const { t } = await flow(layout, 'projects', { seed: async (w) => (await seed(w), w.create('milestone', { project_id: 'p2', title: 'Race day', due: '2027-05-01' }, 'm9')) });
       const overdue = await screen.findByRole('region', { name: 'Overdue (2)' });
       await userEvent.click(within(overdue).getByRole('button', { name: 'Extend to Mar 31: Train for the race' }));
-      expect(await screen.findByText("Can't extend Train for the race to Mar 31: a milestone is dated May 1. Change that date first.")).toBeVisible();
+      expect(await screen.findByText("Couldn't extend Train for the race to Mar 31: a milestone is due May 1.")).toBeVisible();
       expect((await record(t, 'project', 'p2'))?.end).toBe('2026-10-20');
     });
 
@@ -1229,7 +1229,7 @@ describe('Planning ahead', () => {
       await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
       expect(within(dialog).getByRole('heading', { name: 'Where does this task go?' })).toHaveFocus();
       await userEvent.click(within(dialog).getByRole('button', { name: 'Drop task' }));
-      const said = 'Marked Train for the race done. Dropped 1 task.';
+      const said = 'Marked Train for the race done and dropped 1 task.';
       expect(await screen.findByText(said, { selector: ':not(.sr)' })).toBeVisible();
       expect(await record(t, 'project', 'p2')).toMatchObject({ state: 'finished' });
       expect((await record(t, 'task', 't4'))?.cancelled_at).toBeTruthy();
@@ -1293,10 +1293,10 @@ describe('Planning ahead', () => {
       expect(within(menu).getByLabelText('Start date')).toHaveValue('2026-10-01');
       fireEvent.change(within(menu).getByLabelText('Start date'), { target: { value: '2026-10-05' } });
       await userEvent.click(within(menu).getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Bake a sourdough loaf starts Oct 5.', { selector: ':not(.sr)' })).toBeVisible();
+      expect(await screen.findByText('Moved the start of Bake a sourdough loaf to Oct 5.', { selector: ':not(.sr)' })).toBeVisible();
       expect(screen.queryByRole('dialog')).toBeNull();
       expect((await record(t, 'project', 'p1'))?.start).toBe('2026-10-05');
-      await userEvent.click(undoButton('Bake a sourdough loaf starts Oct 5.'));
+      await userEvent.click(undoButton('Moved the start of Bake a sourdough loaf to Oct 5.'));
       await waitFor(async () => expect((await record(t, 'project', 'p1'))?.start).toBe('2026-10-01'));
     });
 
@@ -1418,7 +1418,7 @@ describe('Planning ahead', () => {
       await waitFor(() => expect(close).toHaveBeenCalled());
       const settings = await getSettings(t.db);
       expect(settings.plan_stretch).toMatchObject({ last_planned: '2027-01-01', last_note: 'Fewer projects' });
-      expect(await screen.findByText('Your plan for Jan 1 to Mar 31 is set.')).toBeVisible();
+      expect(await screen.findByText('Planned Jan 1 to Mar 31.')).toBeVisible();
     });
 
     it('saves no note on Finish when the note is only space', async () => {
@@ -1453,8 +1453,8 @@ describe('Planning ahead', () => {
       fireEvent.change(screen.getByRole('slider', { name: 'Weekly aim for Bake a sourdough loaf' }), { target: { value: String(EST_STEPS.indexOf(120)) } });
       await waitFor(async () => expect((await record(t, 'project', 'p1'))?.weekly_aim).toBe(120));
       const changed = screen.getByRole('region', { name: 'What changed' });
-      expect(await within(changed).findByText('Weekly aim changed: Bake a sourdough loaf')).toBeVisible();
-      await userEvent.click(within(changed).getByRole('button', { name: 'Undo: Weekly aim changed: Bake a sourdough loaf' }));
+      expect(await within(changed).findByText("Changed Bake a sourdough loaf's weekly aim.")).toBeVisible();
+      await userEvent.click(within(changed).getByRole('button', { name: "Undo: Changed Bake a sourdough loaf's weekly aim." }));
       await waitFor(async () => expect((await record(t, 'project', 'p1'))?.weekly_aim ?? null).toBeNull());
       await userEvent.click(screen.getByRole('button', { name: 'Back to Projects' }));
       expect(await screen.findByRole('heading', { name: 'Step 3 of 5, Projects. What will you reach by Mar 31?' })).toBeVisible();
@@ -1526,7 +1526,7 @@ describe('Planning ahead', () => {
       held.mockRestore();
       expect(aim).toHaveAttribute('aria-valuetext', '20m');
       const changed = screen.getByRole('region', { name: 'What changed' });
-      await userEvent.click(within(changed).getByRole('button', { name: 'Undo: Weekly aim changed: Bake a sourdough loaf' }));
+      await userEvent.click(within(changed).getByRole('button', { name: "Undo: Changed Bake a sourdough loaf's weekly aim." }));
       await waitFor(async () => expect((await record(t, 'project', 'p1'))?.weekly_aim ?? null).toBeNull());
       await waitFor(() => expect(aim).toHaveAttribute('aria-valuetext', 'None'));
     });

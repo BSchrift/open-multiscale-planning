@@ -28,7 +28,7 @@ describe('a conflict with the calendar', () => {
     expect(rows.map((r) => r.textContent)).toEqual(['Write the report4pm to 5pm now 4:30pm to 5:30pm', 'Paint the fence5pm to 5:30pm now 5:30pm to 6pm']);
     expect((await getRecord(t.db, 'time_block', 'b1'))?.start).toBe(at('16:00'));
     await userEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
-    expect(await screen.findByText('Rest of today shifted. Time blocks calendar will update.')).toBeVisible();
+    expect(await screen.findByText('Shifted the rest of today.')).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'b2')).toMatchObject({ start: at('17:30'), end: at('18:00') });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b2'))?.start).toBe(at('17:00')));
@@ -146,7 +146,7 @@ describe('work that needs a new time waits in To schedule', () => {
     const t = await open(missed(at('09:00')));
     const times = within(await opened()).getByRole('group', { name: 'Suggested times for Rake the leaves' });
     await userEvent.click(within(times).getAllByRole('button')[0]!);
-    expect(await screen.findByText(/^Placed Rake the leaves, /)).toBeVisible();
+    expect(await screen.findByText('Placed Rake the leaves on Mon Nov 2, 5pm.')).toBeVisible();
     const placed = async () => (await listRecords(t.db, 'time_block')).filter((b) => b.task_id === 't3' && b.id !== 'old');
     expect(await placed()).toHaveLength(1);
     await waitFor(async () => expect(within(await lane()).queryByRole('button', { name: /^Rake the leaves, / })).toBeNull());
@@ -351,7 +351,7 @@ describe('when the week is not planned', () => {
     expect(within(card).getByText('2 missed')).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Welcome back' })).toBeNull();
     await userEvent.click(within(card).getByRole('button', { name: 'Start planning' }));
-    expect(await screen.findByText('Marked 2 missed.')).toBeVisible();
+    expect(await screen.findByText('Marked 2 blocks missed.')).toBeVisible();
     expect(t.nav().flow).toMatchObject({ area: 'planning' });
     for (const id of ['gone1', 'gone2', 'gone3']) expect(await getRecord(t.db, 'block_outcome', outcomeId(id))).toMatchObject({ result: 'not', answered_at: NOW });
     expect((await getRecord(t.db, 'time_block', 'gone1'))?.cancelled).toBeFalsy();

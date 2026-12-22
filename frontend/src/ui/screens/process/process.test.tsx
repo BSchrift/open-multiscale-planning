@@ -118,7 +118,7 @@ describe('Process on desktop, an Inbox item with a time block', () => {
     await screen.findByRole('heading', { name: 'Book dentist' });
     await addTo('One offs');
     await screen.findByRole('heading', { name: 'Call the bank' });
-    expect(toast()).toHaveTextContent('Added Book dentist to One offs. Its block at 5:45pm stays.');
+    expect(toast()).toHaveTextContent('Added Book dentist to One offs and kept its block at 5:45pm.');
     expect(await task(t.db, 'i0')).toMatchObject({ kind: 'one_off' });
     expect((await heldBlock(t.db))?.cancelled ?? false).toBe(false);
     await addTo('Paint the fence');
@@ -143,7 +143,7 @@ describe('Process on desktop, an Inbox item with a time block', () => {
     await screen.findByRole('heading', { name: 'Book dentist' });
     await userEvent.click(btn('Mark done'));
     await screen.findByRole('heading', { name: 'Call the bank' });
-    expect(toast()).toHaveTextContent('Marked Book dentist done. Its block at 5:45pm came off the calendar.');
+    expect(toast()).toHaveTextContent('Marked Book dentist done and removed its block at 5:45pm.');
     expect(await heldBlock(t.db)).toMatchObject({ cancelled: true });
   });
 
@@ -155,7 +155,7 @@ describe('Process on desktop, an Inbox item with a time block', () => {
     await userEvent.selectOptions(within(form()).getByRole('combobox', { name: 'Goal' }), 'Keep the house');
     await userEvent.click(within(form()).getByRole('button', { name: 'Add project' }));
     await screen.findByRole('heading', { name: 'Call the bank' });
-    expect(toast()).toHaveTextContent('Book dentist is now a project. Its block at 5:45pm came off the calendar.');
+    expect(toast()).toHaveTextContent('Made Book dentist a project and removed its block at 5:45pm.');
     expect(await heldBlock(t.db)).toMatchObject({ cancelled: true });
     await userEvent.click(toastUndo());
     await screen.findByRole('heading', { name: 'Book dentist' });
@@ -183,20 +183,20 @@ describe('Process on desktop, the toast after filing an item with a block', () =
   };
 
   it('says each line once, to a project', async () => {
-    expect(await filed(withBlock, () => addTo('Paint the fence'))).toBe('Added Book dentist to Paint the fence, under First coat. Its block at 5:45pm stays.');
+    expect(await filed(withBlock, () => addTo('Paint the fence'))).toBe('Added Book dentist to Paint the fence, under First coat and kept its block at 5:45pm.');
   });
 
   it('says each line once, to One offs', async () => {
-    expect(await filed(withBlock, () => addTo('One offs'))).toBe('Added Book dentist to One offs. Its block at 5:45pm stays.');
+    expect(await filed(withBlock, () => addTo('One offs'))).toBe('Added Book dentist to One offs and kept its block at 5:45pm.');
   });
 
   it('says each line once, a repeating item to One offs', async () => {
-    expect(await filed(repeating, () => addTo('One offs'))).toBe('Added Book dentist to One offs. Its block at 5:45pm stays.');
+    expect(await filed(repeating, () => addTo('One offs'))).toBe('Added Book dentist to One offs and kept its block at 5:45pm.');
   });
 
   it('says each line once, a repeating item to a project', async () => {
     expect(await filed(repeating, () => addTo('Paint the fence'))).toBe(
-      "Added Book dentist to Paint the fence, under First coat. Repeats stay with One offs, so it won't repeat. Its block at 5:45pm stays.",
+      'Added Book dentist to Paint the fence, under First coat, stopped it repeating and kept its block at 5:45pm.',
     );
   });
 
@@ -206,7 +206,7 @@ describe('Process on desktop, the toast after filing an item with a block', () =
       await userEvent.click(screen.getByRole('option', { name: 'A goal, no project…' }));
       await userEvent.click(within(card()).getByRole('button', { name: /^Add to Keep the house/ }));
     });
-    expect(text).toBe('Added Book dentist to Keep the house, No project. Its block at 5:45pm stays.');
+    expect(text).toBe('Added Book dentist to Keep the house, No project and kept its block at 5:45pm.');
   });
 
   it('says each line once, saved as a note', async () => {
@@ -216,7 +216,7 @@ describe('Process on desktop, the toast after filing an item with a block', () =
       await userEvent.click(within(within(card()).getByRole('group', { name: 'Attach note to' })).getAllByRole('option')[0]!);
       await userEvent.click(within(card()).getByRole('button', { name: 'Save as a note' }));
     });
-    expect(text).toBe('Saved Book dentist in Notes. Its block at 5:45pm came off the calendar.');
+    expect(text).toBe('Saved Book dentist to Notes and removed its block at 5:45pm.');
   });
 });
 
@@ -464,6 +464,8 @@ describe('Process on desktop', () => {
     btn(/^More for /).focus();
     await userEvent.tab();
     expect(toastUndo()).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Close message' })).toHaveFocus();
     await userEvent.tab();
     expect(btn(/^More for /)).toHaveFocus();
   });
@@ -896,7 +898,7 @@ describe('Process on desktop', () => {
     await screen.findByRole('heading', { name: 'Buy stamps' });
     await userEvent.click(btn('Skip'));
     await screen.findByRole('heading', { name: 'Return the books' });
-    expect(toast()).toHaveTextContent('Skipped Buy stamps. It stays in your Inbox.');
+    expect(toast()).toHaveTextContent('Skipped Buy stamps.');
     expect(toastUndo()).toBeInTheDocument();
 
     await askDelete();
@@ -1304,7 +1306,7 @@ describe('Once Process closes', () => {
 
     await userEvent.click(btn('Exit'));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Process Inbox' })).toBeNull());
-    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Save', words: 'Saved Read the article.' } });
+    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Save', words: 'Changed Read the article.' } });
     expect((await task(t.db, 'i3'))?.estimate_min).toBeFalsy();
     expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Mark done', words: 'Marked Fix the gate done.' } });
     expect((await task(t.db, 'i2'))?.done_at).toBeNull();
@@ -1329,7 +1331,7 @@ describe('Once Process closes', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Process Inbox' })).toBeNull());
     expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Save' } });
     expect(await listRecords(t.db, 'attachment')).toEqual([]);
-    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { words: 'Saved Call the bank about the loan.' } });
+    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { words: 'Changed Call the bank about the loan.' } });
     expect((await task(t.db, 'i1'))?.title).toBe('Call the bank');
   });
 
@@ -1345,7 +1347,7 @@ describe('Once Process closes', () => {
     expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Add' } });
     expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
     expect(t.history.next().undo).toBe('Add project');
-    expect(undoMessage(await t.history.undo())).toBe("Can't undo: Japan trip changed since.");
+    expect(undoMessage(await t.history.undo())).toBe("Couldn't undo: Japan trip changed since.");
     expect((await getRecord(t.db, 'project', project!.id))?.deleted_at).toBeFalsy();
   });
 
@@ -1422,7 +1424,7 @@ describe('Adding a project from the picker', () => {
     await userEvent.selectOptions(goal, 'Keep the house');
     expect(within(form()).queryByRole('alert')).toBeNull();
     await userEvent.click(within(form()).getByRole('button', { name: 'Add project' }));
-    await waitFor(() => expect(toast()).toHaveTextContent('Created Fix up the shed, under Keep the house.'));
+    await waitFor(() => expect(toast()).toHaveTextContent('Added Fix up the shed under Keep the house.'));
     await waitFor(() => expect(btn('Add to Fix up the shed')).toHaveFocus());
     await userEvent.keyboard('{Enter}');
     await screen.findByRole('heading', { name: 'Fix the gate' });
@@ -1446,7 +1448,7 @@ describe('Adding a project from the picker', () => {
     await userEvent.type(within(form()).getByRole('textbox', { name: 'New goal name' }), 'Home');
     const transactions = vi.spyOn(t.db, 'transaction');
     await userEvent.click(within(form()).getByRole('button', { name: 'Add project' }));
-    await waitFor(() => expect(toast()).toHaveTextContent('Created Fix up the shed, under Home.'));
+    await waitFor(() => expect(toast()).toHaveTextContent('Added Fix up the shed under Home.'));
     expect(transactions).toHaveBeenCalledTimes(1);
     const [shed] = await t.db.all<{ objective_id: string }>("SELECT objective_id FROM project WHERE title = 'Fix up the shed'");
     expect((await getRecord(t.db, 'objective', shed!.objective_id))?.title).toBe('Home');
@@ -1459,7 +1461,7 @@ describe('Adding a project from the picker', () => {
     await userEvent.selectOptions(within(form()).getByRole('combobox', { name: 'Goal' }), 'Keep the house');
     const transactions = vi.spyOn(t.db, 'transaction');
     await userEvent.click(within(form()).getByRole('button', { name: 'Add project' }));
-    await waitFor(() => expect(toast()).toHaveTextContent('Created Fix up the shed, under Keep the house.'));
+    await waitFor(() => expect(toast()).toHaveTextContent('Added Fix up the shed under Keep the house.'));
     expect(transactions).toHaveBeenCalledTimes(1);
     // Nothing else yet: the item waits on the card, with focus on adding it there.
     expect(title()).toHaveTextContent('Call the bank');
@@ -1477,7 +1479,7 @@ describe('Adding a project from the picker', () => {
     // One step back takes the add and the project together.
     await userEvent.click(toastUndo());
     await screen.findByRole('heading', { name: 'Call the bank' });
-    await waitFor(() => expect(toast()).toHaveTextContent('Undone: Fix up the shed removed. Call the bank is back.'));
+    await waitFor(() => expect(toast()).toHaveTextContent('Added Fix up the shed under Keep the house.'));
     expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
     expect((await getRecord(t.db, 'project', shed!.id))?.deleted_at).toBeTruthy();
     expect(btn('Undo and go back')).toBeDisabled();
@@ -1503,7 +1505,7 @@ describe('Adding a project from the picker', () => {
     expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
     expect((await getRecord(t.db, 'project', trip!.id))?.deleted_at).toBeFalsy();
     await userEvent.click(btn('Undo and go back'));
-    await waitFor(() => expect(toast()).toHaveTextContent('Undone: Japan trip removed.'));
+    await waitFor(() => expect(toast()).toHaveTextContent('Undid: Added Japan trip under Keep the house.'));
     expect((await getRecord(t.db, 'project', trip!.id))?.deleted_at).toBeTruthy();
     expect(title()).toHaveTextContent('Call the bank');
   });
@@ -1526,7 +1528,7 @@ describe('Adding a project from the picker', () => {
     await userEvent.click(within(form()).getByRole('button', { name: 'Change dates' }));
     fireEvent.change(within(form()).getByLabelText('Ends'), { target: { value: '2026-11-30' } });
     await userEvent.click(within(form()).getByRole('button', { name: 'Add project' }));
-    await waitFor(() => expect(toast()).toHaveTextContent('Created Sort out the bank, under Money in order.'));
+    await waitFor(() => expect(toast()).toHaveTextContent('Added Sort out the bank under Money in order.'));
     const [project] = await t.db.all<{ id: string; objective_id: string }>("SELECT id, objective_id FROM project WHERE title = 'Sort out the bank'");
     expect(await getRecord(t.db, 'project', project!.id)).toMatchObject({ start: '2026-11-02', end: '2026-11-30', state: 'active' });
     expect((await getRecord(t.db, 'objective', project!.objective_id))?.title).toBe('Money in order');
@@ -1537,7 +1539,7 @@ describe('Adding a project from the picker', () => {
 
     await userEvent.click(btn('Undo and go back'));
     await screen.findByRole('heading', { name: 'Call the bank' });
-    await waitFor(() => expect(toast()).toHaveTextContent('Undone: Money in order and Sort out the bank removed. Call the bank is back.'));
+    await waitFor(() => expect(toast()).toHaveTextContent('Undid: Added Sort out the bank under Money in order.'));
     expect((await getRecord(t.db, 'project', project!.id))?.deleted_at).toBeTruthy();
     expect((await getRecord(t.db, 'objective', project!.objective_id))?.deleted_at).toBeTruthy();
   });
@@ -1560,7 +1562,7 @@ describe('Adding a project from the picker', () => {
     ]);
     await userEvent.click(btn('Undo and go back'));
     await screen.findByRole('heading', { name: 'Call the bank' });
-    await waitFor(() => expect(toast()).toHaveTextContent('Kept Japan trip, it has other tasks now. Call the bank is back.'));
+    await waitFor(() => expect(toast()).toHaveTextContent('Undid: Added Call the bank to Japan trip, kept as it has other tasks now.'));
     expect((await getRecord(t.db, 'project', project!.id))?.deleted_at).toBeFalsy();
     expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
   });
@@ -1572,7 +1574,7 @@ describe('Adding a project from the picker', () => {
     expect(within(form()).getByText('Today to Mar 31')).toBeInTheDocument();
     await userEvent.selectOptions(within(form()).getByRole('combobox', { name: 'Goal' }), 'Keep the house');
     await userEvent.click(within(form()).getByRole('button', { name: 'Add project' }));
-    await waitFor(() => expect(toast()).toHaveTextContent('Created Bank stuff, under Keep the house.'));
+    await waitFor(() => expect(toast()).toHaveTextContent('Added Bank stuff under Keep the house.'));
     const [made] = await t.db.all<{ end: string }>("SELECT end FROM project WHERE title = 'Bank stuff'");
     expect(made?.end).toBe('2027-03-31');
   });
@@ -1677,12 +1679,12 @@ describe('Making a home from the card', () => {
     await userEvent.selectOptions(within(form()).getByRole('combobox', { name: 'Goal' }), 'Keep the house');
     await userEvent.click(within(form()).getByRole('button', { name: 'Add project' }));
     await screen.findByRole('heading', { name: 'Fix the gate' });
-    expect(toast()).toHaveTextContent('Call the bank is now a project.');
+    expect(toast()).toHaveTextContent('Made Call the bank a project.');
     const [project] = await t.db.all<{ id: string }>("SELECT id FROM project WHERE title = 'Call the bank'");
     expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', done_at: expect.any(String), became: { type: 'project', id: project!.id } });
     await userEvent.click(toastUndo());
     await screen.findByRole('heading', { name: 'Call the bank' });
-    await waitFor(() => expect(toast()).toHaveTextContent('Undone: Call the bank removed. Call the bank is back.'));
+    await waitFor(() => expect(toast()).toHaveTextContent('Undid: Made Call the bank a project.'));
     expect(await task(t.db, 'i1')).toMatchObject({ done_at: null, became: null });
   });
 
@@ -1695,7 +1697,7 @@ describe('Making a home from the card', () => {
     await userEvent.click(within(form()).getByRole('button', { name: 'Project' }));
     await userEvent.selectOptions(within(form()).getByRole('combobox', { name: 'Goal' }), 'Keep the house');
     await userEvent.click(within(form()).getByRole('button', { name: 'Add project' }));
-    await waitFor(() => expect(toast()).toHaveTextContent('Created Call the bank, under Keep the house.'));
+    await waitFor(() => expect(toast()).toHaveTextContent('Added Call the bank under Keep the house.'));
     await userEvent.keyboard('{Enter}');
     await screen.findByRole('heading', { name: 'Fix the gate' });
 
@@ -1709,7 +1711,7 @@ describe('Making a home from the card', () => {
     await userEvent.selectOptions(within(form()).getByRole('combobox', { name: 'Per' }), 'Week');
     await userEvent.click(within(form()).getByRole('button', { name: 'Make it a practice' }));
     await screen.findByRole('heading', { name: 'Read the article' });
-    expect(toast()).toHaveTextContent('Fix the gate is now the practice Fix things weekly.');
+    expect(toast()).toHaveTextContent('Made Fix the gate the practice Fix things weekly.');
     const [practice] = await t.db.all<{ id: string }>("SELECT id FROM practice WHERE title = 'Fix things weekly'");
     expect(await getRecord(t.db, 'practice', practice!.id)).toMatchObject({ objective_id: 'g1', target_min: 60, per: 'week', preferred_times: [] });
     expect(await task(t.db, 'i2')).toMatchObject({ done_at: expect.any(String), became: { type: 'practice', id: practice!.id } });
@@ -1726,7 +1728,7 @@ describe('Making a home from the card', () => {
     expect(within(form()).getByRole('button', { name: 'Make it a goal' })).toBeInTheDocument();
     await userEvent.click(within(form()).getByRole('checkbox', { name: 'Keep it on this card to file next' }));
     await userEvent.click(within(form()).getByRole('button', { name: 'Add goal' }));
-    await waitFor(() => expect(toast()).toHaveTextContent('Created Money in order.'));
+    await waitFor(() => expect(toast()).toHaveTextContent('Added Money in order.'));
     expect(title()).toHaveTextContent('Call the bank');
     await waitFor(() => expect(picker()).toHaveFocus());
     expect(within(card()).getByText('1 of 5')).toBeInTheDocument();
@@ -1737,7 +1739,7 @@ describe('Making a home from the card', () => {
     await userEvent.click(btn('Undo and go back'));
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.click(btn('Undo and go back'));
-    await waitFor(() => expect(toast()).toHaveTextContent('Undone: Money in order removed.'));
+    await waitFor(() => expect(toast()).toHaveTextContent('Undid: Added Money in order.'));
     expect(title()).toHaveTextContent('Call the bank');
     expect(await t.db.all("SELECT id FROM objective WHERE title = 'Money in order' AND deleted_at IS NULL")).toEqual([]);
     expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
@@ -1760,7 +1762,7 @@ describe('Making a home from the card', () => {
 
     await userEvent.click(toastUndo());
     await screen.findByRole('heading', { name: 'Call the bank' });
-    await waitFor(() => expect(toast()).toHaveTextContent('Undone: Money in order removed. Call the bank is back.'));
+    await waitFor(() => expect(toast()).toHaveTextContent('Undid: Added Call the bank to Money in order, No project.'));
     expect(await t.db.all("SELECT id FROM objective WHERE title = 'Money in order' AND deleted_at IS NULL")).toEqual([]);
     expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', project_id: null });
   });
@@ -1937,7 +1939,7 @@ describe('Editing the item on the card', () => {
     saving.mockRestore();
     expect(time).toHaveAttribute('aria-valuetext', '20m');
     await userEvent.click(btn('Undo and go back'));
-    expect(await screen.findByText('Call the bank is back as it arrived.')).toBeVisible();
+    expect(await screen.findByText('Put Call the bank back as it arrived.')).toBeVisible();
     expect((await task(t.db, 'i1'))?.estimate_min).toBeNull();
     expect(time).toHaveAttribute('aria-valuetext', 'No estimate');
   });
@@ -2011,10 +2013,10 @@ describe('Editing the item on the card', () => {
     // The first Undo steps back to it, and the second puts it back as it arrived.
     await userEvent.click(btn('Undo and go back'));
     await screen.findByRole('heading', { name: 'Call the bank' });
-    expect(toast()).toHaveTextContent('Call the bank is back.');
+    expect(toast()).toHaveTextContent('Undid: Skipped Call the bank.');
     await userEvent.click(btn('Undo and go back'));
     await waitFor(async () => expect((await task(t.db, 'i1'))?.estimate_min).toBeNull());
-    expect(toast()).toHaveTextContent('Call the bank is back as it arrived.');
+    expect(toast()).toHaveTextContent('Put Call the bank back as it arrived.');
     expect((await task(t.db, 'i2'))?.estimate_min).toBe(120);
   });
 
@@ -2077,7 +2079,7 @@ describe('Editing the item on the card', () => {
     await waitFor(() => expect(title()).toHaveTextContent(/^Fix the gate$/));
     expect(await task(t.db, 'i2')).toMatchObject({ kind: 'inbox', title: 'Fix the gate', notes: null, estimate_min: 120 });
     expect((await listRecords(t.db, 'attachment')).filter((a) => a.task_id === 'i2')).toEqual([]);
-    expect(toast()).toHaveTextContent('Fix the gate is back as it arrived.');
+    expect(toast()).toHaveTextContent('Put Fix the gate back as it arrived.');
     // Then it steps back to the item before.
     await userEvent.click(btn('Undo and go back'));
     await screen.findByRole('heading', { name: 'Call the bank' });
@@ -2221,8 +2223,8 @@ describe('A web address on the card', () => {
 
       await userEvent.click(add);
       expect(await screen.findByRole('heading', { name: 'Read sleepfoundation.org before bed' })).toBeVisible();
-      expect(await screen.findByText('Link added.')).toBeVisible();
-      expect(toast()).toHaveTextContent('Name: Read sleepfoundation.org before bed.');
+      expect(await screen.findByText('Added a link to Read sleepfoundation.org before bed.')).toBeVisible();
+      expect(toast()).toHaveTextContent('Added a link to Read sleepfoundation.org before bed.');
       await waitFor(() => expect(btn('Links and photos, 1 link')).toHaveFocus());
       const [link] = await listRecords(t.db, 'attachment');
       expect(link).toMatchObject({ task_id: 'i1', kind: 'link', name: 'sleepfoundation.org', url: SLEEP });
@@ -2452,7 +2454,7 @@ describe('Dates on the card', () => {
     await addTo('Paint the fence');
     await screen.findByRole('heading', { name: 'Fix the gate' });
     expect(await task(t.db, 'i1')).toMatchObject({ kind: 'project', schedule: null, next_due: null });
-    expect(toast()).toHaveTextContent("Added Call the bank to Paint the fence, under First coat. Repeats stay with One offs, so it won't repeat.");
+    expect(toast()).toHaveTextContent('Added Call the bank to Paint the fence, under First coat and stopped it repeating.');
   });
 });
 
@@ -2815,7 +2817,7 @@ describe('Process on phone', () => {
     expect(within(sheet).getByRole('textbox', { name: 'Name' })).toHaveValue('Fix up the shed');
     await userEvent.selectOptions(within(sheet).getByRole('combobox', { name: 'Goal' }), 'Keep the house');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add project' }));
-    await waitFor(() => expect(toast()).toHaveTextContent('Created Fix up the shed, under Keep the house.'));
+    await waitFor(() => expect(toast()).toHaveTextContent('Added Fix up the shed under Keep the house.'));
     expect(screen.queryByRole('dialog', { name: 'New project' })).toBeNull();
     expect(title()).toHaveTextContent('Call the bank');
     await userEvent.click(btn('Add to Fix up the shed'));
@@ -2862,7 +2864,7 @@ describe('Process on phone', () => {
     expect(screen.queryByRole('dialog', { name: 'New practice' })).toBeNull();
     // One picker, whatever was open beside it.
     expect(within(card()).getAllByRole('button', { name: /^Where it goes/ })).toHaveLength(1);
-    expect(toast()).toHaveTextContent('Call the bank is now a practice.');
+    expect(toast()).toHaveTextContent('Made Call the bank a practice.');
     expect((await task(t.db, 'i1'))?.became).toMatchObject({ type: 'practice' });
     await userEvent.click(btn('Undo and go back'));
     await screen.findByRole('heading', { name: 'Call the bank' });

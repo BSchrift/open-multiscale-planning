@@ -2,7 +2,7 @@
 // Tab, a pointer nor a screen reader reaches it, with no aria-modal; closing lifts exactly what it set, and focus goes
 // back to what opened it. On desktop, Settings' Text size makes every style larger, kept on the device across a reload.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import { openSeeded, settled } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });

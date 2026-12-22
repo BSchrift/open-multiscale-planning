@@ -23,6 +23,7 @@ import { useBlockActions } from './useBlockActions';
 import './missed.css';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
+import { answeredCount, answeredWords } from './answerWords';
 
 type Choice = BlockAnswer['result'];
 export const CHOICES: readonly Choice[] = ['done', 'partly', 'not'];
@@ -37,8 +38,6 @@ export const WORDS: Record<'task' | 'practice', Record<Choice, string>> = {
 const SWIPE_AWAY_PX = 72;
 
 const nameOf = (b: BlockRow) => b.title ?? 'Time block';
-const blocks = (n: number) => `${n} ${n === 1 ? 'block' : 'blocks'}`;
-const andLater = (freed: number) => (freed ? `, and ${freed} later ${freed === 1 ? 'block' : 'blocks'}` : '');
 
 /** Time left moves through the estimate's steps; a practice's minutes done move in 5s up to its length. */
 function stepsFor(b: BlockRow): readonly Minutes[] {
@@ -52,14 +51,6 @@ export function answerFor(b: BlockRow, choice: Choice, minutes: Minutes): BlockA
     return { result: 'done', logged_min: choice === 'done' ? workMinutes(b) : minutes };
   }
   return choice === 'partly' ? { result: 'partly', remaining_min: minutes } : { result: choice };
-}
-
-/** The toast for one row: 'Draft chapter five: done.' */
-export function saidOf(b: BlockRow, choice: Choice, minutes: Minutes, freed: number): string {
-  const name = nameOf(b);
-  if (b.practice_id) return { done: `${name}: did it.`, partly: `${name}: logged ${formatMinutes(minutes)}.`, not: `${name}: skipped.` }[choice];
-  if (choice === 'done') return `${name}: done${andLater(freed)}.`;
-  return choice === 'partly' ? `${name}: partly, ${formatMinutes(minutes)} left.` : `${name}: not done. It's in To schedule.`;
 }
 
 export function Stepper(props: { block: BlockRow; value: Minutes; onChange(minutes: Minutes): void }) {
@@ -176,7 +167,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
     if (actions.pending) return;
     if (choice === 'partly') return openStep([b.id], 'row');
     landAfter([b.id], part);
-    void actions.answerAll([{ blockId: b.id, answer: answerFor(b, choice, 0) }], (freed) => saidOf(b, choice, 0, freed));
+    void actions.answerAll([{ blockId: b.id, answer: answerFor(b, choice, 0) }], (later) => answeredWords(b, answerFor(b, choice, 0), later));
   };
   const answerSelected = (choice: Choice) => {
     if (actions.pending || selected.length === 0) return;
@@ -186,7 +177,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
     void actions
       .answerAll(
         answering.map((b) => ({ blockId: b.id, answer: answerFor(b, choice, 0) })),
-        (freed) => `Answered ${blocks(answering.length)}${andLater(freed)}.`,
+        (later) => answeredCount(answering.length, later),
       )
       .then((saved) => saved && leaveSelect());
   };
@@ -198,7 +189,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
     void actions
       .answerAll(
         answering.map((b) => ({ blockId: b.id, answer: answerFor(b, 'partly', valueOf(b)) })),
-        (freed) => (only ? saidOf(only, 'partly', valueOf(only), freed) : `Answered ${blocks(answering.length)}${andLater(freed)}.`),
+        (later) => (only ? answeredWords(only, answerFor(only, 'partly', valueOf(only)), later) : answeredCount(answering.length, later)),
       )
       .then((saved) => {
         if (!saved) return;

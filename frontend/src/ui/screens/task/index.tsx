@@ -45,6 +45,7 @@ import { TaskActions } from './TaskActions';
 import { PopupShell } from './PopupShell';
 import './task.css';
 import { Button, TagField, useTagList } from '../../components/ds';
+import { oneSentence } from '../../../core/sentence';
 
 const INBOX = 'inbox';
 const ONE_OFFS = 'oneoffs';
@@ -296,10 +297,10 @@ function TaskPopup(props: {
     // A failed save keeps the popup open as it was, and has said so.
     const saved = await write.run(fields, tagChange);
     if (!saved) return;
-    const first = moved ? `Moved ${name} to ${moved.label}.` : `Saved ${name}.`;
-    const message = `${first}${moved?.projectId && repeats ? " Repeats stay with One offs, so it won't repeat." : ''}`;
+    const first = moved ? `Moved ${name} to ${moved.label}.` : `Changed ${name}.`;
+    const message = moved?.projectId && repeats ? oneSentence(first, 'Stopped it repeating.') : first;
     const { said, ...done } = saved;
-    toast.show([message, said].filter(Boolean).join(' '), { step: { name: moved ? 'Move' : 'Save', words: first, subject: { type: 'task', id: task.id }, ...done } });
+    toast.show(oneSentence(message, said), { step: { name: moved ? 'Move' : 'Save', words: first, subject: { type: 'task', id: task.id }, ...done } });
     close();
   };
 

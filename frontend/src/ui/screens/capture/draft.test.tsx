@@ -77,7 +77,7 @@ describe('Capture on a calendar’s draft, with the tasks you have', () => {
     const t = await open();
     expect(names().filter((n) => n?.startsWith('Piano,'))).toHaveLength(1);
     await userEvent.click(screen.getByRole('option', { name: /^Piano,/ }));
-    expect(await screen.findByText(/^Placed Piano, .*5:45pm$/)).toBeVisible();
+    expect(await screen.findByText('Placed Piano on Mon Nov 2, 5:45pm.')).toBeVisible();
     expect(await getRecord(t.db, 'time_block', `session:piano:${DAY}`)).toMatchObject({ start: at('17:45'), end: at('18:15') });
   });
 
@@ -112,7 +112,7 @@ describe('Capture on a calendar’s draft, with the tasks you have', () => {
   it('picking a task to schedule places a block of its length at the draft’s start, with Undo', async () => {
     const t = await open();
     await userEvent.keyboard('{ArrowDown}{Enter}');
-    expect(await screen.findByText(/^Placed Renew the passport, .*5:45pm$/)).toBeVisible();
+    expect(await screen.findByText('Placed Renew the passport on Mon Nov 2, 5:45pm.')).toBeVisible();
     expect(t.close).toHaveBeenCalledOnce();
     expect((await live(t)).filter((b) => b.task_id === 'o1')).toMatchObject([{ start: at('17:45'), end: at('18:15') }]);
     expect((await listRecords(t.db, 'task')).filter((x) => x.kind === 'inbox')).toHaveLength(2);
@@ -124,7 +124,7 @@ describe('Capture on a calendar’s draft, with the tasks you have', () => {
     const t = await open();
     await userEvent.type(field(), 'team');
     await userEvent.keyboard('{ArrowDown}{Enter}');
-    expect(await screen.findByText(/^Moved Team sync prep to .*5:45pm$/)).toBeVisible();
+    expect(await screen.findByText('Moved Team sync prep to Mon Nov 2, 5:45pm.')).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'b3')).toMatchObject({ start: at('17:45'), end: at('18:45') });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b3')).toMatchObject({ start: at('19:00') }));
@@ -150,7 +150,7 @@ describe('Capture on a calendar’s draft, with the tasks you have', () => {
   it('a set day’s session waiting for another day is placed here as that day’s, for this week only', async () => {
     const t = await open();
     await userEvent.click(screen.getByRole('option', { name: /^Stretching/ }));
-    expect(await screen.findByText(/^Placed Stretching, .*5:45pm$/)).toBeVisible();
+    expect(await screen.findByText('Placed Stretching on Mon Nov 2, 5:45pm.')).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'session:stretch:2026-11-05')).toMatchObject({ start: at('17:45'), end: at('18:05') });
   });
 

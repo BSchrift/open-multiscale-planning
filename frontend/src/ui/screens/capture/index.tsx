@@ -524,28 +524,28 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     const dated = dayAlone ? { ...fields, ...dayFields(dayAlone, null, { between, deadline }) } : fields;
     const done = await save.run(answered.length ? { ...dated, link_offers_answered: answered.slice(-MAX_ANSWERED) } : dated, [...drafts, ...taken], at, chosenWeek);
     if (done === undefined) return perf.cancel('capture.save');
-    const { waiting, kept, task, undo } = done;
+    const { kept, task, undo } = done;
     for (const [id, file] of kept) await platform.files.put(id, file);
     if (at || dayAlone) {
       const word = dayAlone && dayWord(dayAlone, today);
       const message = at
-        ? `Saved to ${place}, ${at.date === today ? '' : `${dayWord(at.date, today)}, `}${slotRange(at)}`
+        ? `Saved ${title} to ${place}, ${at.date === today ? '' : `${dayWord(at.date, today)}, `}${slotRange(at)}.`
         : deadline
-          ? `Saved to ${place}, due ${dueDay(dayAlone!, today)}`
-          : `Saved to ${place}, ${word === 'Today' || word === 'Tomorrow' ? word.toLowerCase() : word}${between ? `, ${betweenWords(between)}` : ''}`;
+          ? `Saved ${title} to ${place}, due ${dueDay(dayAlone!, today)}.`
+          : `Saved ${title} to ${place}, ${word === 'Today' || word === 'Tomorrow' ? word.toLowerCase() : word}${between ? `, ${betweenWords(between)}` : ''}.`;
       const step = { name: 'Save', subject: { type: 'task' as const, id: task }, ...undo };
       if (slot) toast.show(message, { step });
       else {
         // The control that saved goes with Capture, so focus moves to Undo, which holds the toast until the next tap,
         // and a screen reader hears what was placed, and beside what.
         const beside = at && weekCtx && firstOverlap(at, weekCtx)?.title;
-        toast.show(message, { step, focusUndo: true, spoken: beside ? `${title}, beside ${beside}.` : `${title}.` });
+        toast.show(message, { step, focusUndo: true, ...(beside ? { spoken: `It's beside ${beside}.` } : {}) });
       }
       perf.stopAfterPaint('capture.save');
       close();
       return;
     }
-    const message = where ? `Saved to ${savesTo}` : phone ? 'Saved to Inbox' : `Saved to Inbox, ${waiting} waiting`;
+    const message = `Saved ${title} to ${where ? savesTo : 'Inbox'}.`;
     const step = { name: 'Save', subject: { type: 'task' as const, id: task }, ...undo };
     if (phone) {
       toast.show(message, { step });

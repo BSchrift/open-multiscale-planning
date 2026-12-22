@@ -28,7 +28,7 @@ export function SwitchAccount() {
       await action();
     } catch (error) {
       console.error('Switching accounts failed', error);
-      toast.show("That didn't work. Try again.");
+      toast.show("Couldn't switch accounts.");
     }
     setBusy(false);
   };

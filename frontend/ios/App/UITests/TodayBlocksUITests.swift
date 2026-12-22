@@ -64,7 +64,7 @@ final class TodayBlocksUITests: ShellTestCase {
         // The block that began six minutes ago without a Start asks Have you started in a sheet of its own, whose Skip
         // takes it off the calendar into To schedule. Its Yes, started is TodayUITests'
         // testTodayAsksWhetherTheCurrentBlockHasStartedAndAFinishedOneAsksOnItself.
-        app.tapWeb("Skip, choose a new time later", until: app.webText("Removed Shape the dough from the calendar. It's in To schedule."))
+        app.tapWeb("Skip, choose a new time later", until: app.webText("Removed Shape the dough from the calendar and moved it to To schedule."))
         // Under way, though not started, its name starts with the Now it shows.
         let block = app.labeled(startingWith: "Now, Shape the dough, ")
         gone(block)
@@ -155,7 +155,7 @@ final class TodayBlocksUITests: ShellTestCase {
         exists(bake)
         let before = bake.label
         app.tapLabeled("Shift rest of today", until: app.labeled("Apply"))
-        app.tapLabeled("Apply", until: app.webText("Rest of today shifted."))
+        app.tapLabeled("Apply", until: app.webText("Shifted the rest of today."))
         exists(app.labeled(startingWith: "Bake the loaf, \(end) to "))
         app.tapLabeled("Undo", until: app.labeled(before))
         exists(clash)

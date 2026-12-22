@@ -119,7 +119,7 @@ describe('Inbox on phone', () => {
       await userEvent.type(within(popup).getByRole('textbox', { name: 'Name' }), 'Fix the side gate');
       await userEvent.type(within(popup).getByRole('textbox', { name: 'Description' }), 'Hinges from the **shed**');
       await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Saved Fix the side gate.')).toBeVisible();
+      expect(await screen.findByText('Changed Fix the side gate.')).toBeVisible();
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(await getRecord(t.db, 'task', 'i2')).toMatchObject({ kind: 'inbox', title: 'Fix the side gate', notes: 'Hinges from the **shed**' });
       // Still in the Inbox, now with the mark for a task with details.

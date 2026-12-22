@@ -103,7 +103,7 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   // 1 finishes the focused row; the chapter's later block goes with it, and Undo brings both back.
   await dialog.getByRole('group').first().focus();
   await page.keyboard.press('1');
-  await expect(page.getByText('Draft chapter five: done, and 1 later block.')).toBeVisible();
+  await expect(page.getByText('Answered Draft chapter five with Done and removed 1 later block.')).toBeVisible();
   await expect(sheet(page, 4)).toBeVisible();
   await expect.poll(() => focusedRow(page)).toBe('Email the editor');
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -116,7 +116,7 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   await expect(dialog.getByText('2h left')).toBeVisible();
   await dialog.getByRole('button', { name: 'More time left: Draft chapter five' }).click();
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Draft chapter five: partly, 2h 30m left.')).toBeVisible();
+  await expect(page.getByText('Answered Draft chapter five with Partly, 2h 30m left.')).toBeVisible();
   await expect(sheet(page, 5)).toBeVisible();
 
   // S, Space, arrows and A in Select mode, then 3 answers every ticked row, with one Undo.
@@ -164,7 +164,7 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   }
 
   await dialog.getByRole('button', { name: 'Not done: Email the editor' }).click();
-  await expect(page.getByText("Email the editor: not done. It's in To schedule.")).toBeVisible();
+  await expect(page.getByText("Answered Email the editor with Not done and moved it to To schedule.")).toBeVisible();
   const four = sheet(page, 4);
   await expect(four.getByRole('group')).toHaveCount(4);
 

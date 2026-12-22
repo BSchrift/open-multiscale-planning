@@ -136,7 +136,7 @@ describe('Done', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Mark how it went: Fix the login redirect' }));
     const dialog = await screen.findByRole('dialog', { name: '1 missed block' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Done: Fix the login redirect' }));
-    expect(await screen.findByText('Fix the login redirect: done.')).toBeVisible();
+    expect(await screen.findByText('Answered Fix the login redirect with Done.')).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(rows('Done')).toContain('4:30pmFix the login redirectWebsite refresh3:30pm to 4:30pm · 1h');
     expect(screen.queryByRole('region', { name: 'Not marked yet' })).toBeNull();
@@ -160,7 +160,7 @@ describe('Done', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Mark how it went: Fix the login redirect' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: '1 missed block' })).getByRole('button', { name: 'Not done: Fix the login redirect' }));
-    expect(await screen.findByText("Fix the login redirect: not done. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText("Answered Fix the login redirect with Not done and moved it to To schedule.")).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Not marked yet' })).toBeNull());
     expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
   });

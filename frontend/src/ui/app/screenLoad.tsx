@@ -142,9 +142,8 @@ export class ScreenBoundary extends Component<{ children: ReactNode }, { failed:
       return (
         <div role="alert" className="stack8">
           <h1>Couldn't open this screen</h1>
-          <p className="quiet">It will try again when you're back online.</p>
           <div>
-            <Button type="button" onClick={this.onTryAgain}>
+            <Button variant="primary" type="button" onClick={this.onTryAgain}>
               Try again
             </Button>
           </div>
@@ -153,8 +152,12 @@ export class ScreenBoundary extends Component<{ children: ReactNode }, { failed:
     }
     return (
       <div role="alert" className="stack8">
-        <h1>Something went wrong</h1>
-        <p className="quiet">Your data is safe. Restart the app to try again.</p>
+        <h1>Couldn't show this screen</h1>
+        <div>
+          <Button variant="primary" type="button" onClick={() => location.reload()}>
+            Restart
+          </Button>
+        </div>
       </div>
     );
   }

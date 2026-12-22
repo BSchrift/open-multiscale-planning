@@ -398,7 +398,7 @@ test('edits the item on the card: its title, a description and a link, and Undo 
   await expect(card(page).getByRole('button', { name: 'Links and photos, 1 link' })).toBeVisible();
 
   await card(page).getByRole('button', { name: 'Undo and go back' }).click();
-  await expect(page.locator('.toast')).toContainText('Call the bank is back as it arrived.');
+  await expect(page.locator('.toast')).toContainText('Put Call the bank back as it arrived.');
   await expect(card(page).getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
   await expect(card(page).getByRole('button', { name: /^Links and photos/ })).toHaveCount(0);
   await expect(card(page).locator('.pxdesc')).toHaveCount(0);
@@ -670,7 +670,7 @@ test('makes a project under a new goal, a practice and a goal from cards, each o
   await form('New practice').getByRole('button', { name: 'Make it a practice' }).click();
   await expect(toast).toContainText('Fix the gate is now a practice.');
   await card(page).getByRole('button', { name: 'Undo and go back' }).click();
-  await expect(toast).toContainText('Undone: Fix the gate removed. Fix the gate is back.');
+  await expect(toast).toContainText('Undid: Fix the gate removed. Fix the gate is back.');
   await expect(card(page).getByRole('heading', { name: 'Fix the gate', level: 1 })).toBeVisible();
 
   // A goal, keeping the item on the card to file next.

@@ -84,7 +84,7 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   await popup.getByLabel('Goal').selectOption({ label: 'Keep fit' });
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(popup).toHaveCount(0);
-  await expect(page.locator('.toast')).toContainText('Saved Piano practice.');
+  await expect(page.locator('.toast')).toContainText('Changed Piano practice.');
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await openBlock(page, later, phone);
   await expect(popup.getByLabel('Goal')).toHaveValue('g');
@@ -211,7 +211,7 @@ test("the prompt that logs a session, or on phone the session asking on itself, 
   await expect(asks.getByRole('button')).toHaveText(['Did it', 'Some', 'Skipped']);
   await shoot(page, popup, shot('prompt'));
   await asks.getByRole('button', { name: 'Did it' }).click();
-  await expect(page.locator('.toast')).toContainText('Piano practice: did it.');
+  await expect(page.locator('.toast')).toContainText('Answered Piano practice with Did it.');
   await expect(popup.getByRole('group', { name: 'How did it go?' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

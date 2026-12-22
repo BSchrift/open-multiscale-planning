@@ -523,7 +523,7 @@ test("Mark done on a placed task's card finishes the task and takes its block of
   const markDone = page.getByRole('button', { name: 'Mark done', exact: true });
   if (phone) await expectTapTarget(markDone);
   await markDone.click();
-  const said = page.locator(phone ? '.pktoast' : '.toast').filter({ hasText: 'Marked Paint the fence done. Its 11:15am block came off the calendar, so that time is free.' });
+  const said = page.locator(phone ? '.pktoast' : '.toast').filter({ hasText: 'Marked Paint the fence done and removed its 11:15am block.' });
   await expectOnTop(said);
   if (!phone) await expect(said.getByRole('button', { name: 'Undo' })).toBeFocused();
   await expect(phone ? page.getByRole('button', { name: 'All picked tasks, 2 to place · 2 at their set times' }) : page.getByText('2 to place · 2 at their set times')).toBeVisible();

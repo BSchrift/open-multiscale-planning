@@ -487,7 +487,7 @@ function ProjectSettings(props: {
     if (!moved && !Object.keys(fields).length) return props.onClose();
     if ('objective_id' in fields) props.onMoved?.(form.objective_id);
     const writes = [{ type: 'project' as const, id: project.id, fields }, ...(moved ? moveDone(plan, end, ctx, 'start' in fields ? start : undefined).writes : [])];
-    if (await apply(() => ({ writes }), { message: `Saved ${title}.`, name: 'Save', subject: { type: 'project', id: project.id } })) props.onClose();
+    if (await apply(() => ({ writes }), { message: `Changed ${title}.`, name: 'Save', subject: { type: 'project', id: project.id } })) props.onClose();
   };
 
   return (

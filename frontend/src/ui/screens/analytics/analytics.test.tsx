@@ -159,7 +159,7 @@ describe('analytics, stretch view', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Suggest them again' }));
     await waitFor(async () => expect((await getSettings(t.db)).avoided_slots).toEqual([]));
     expect(await screen.findByRole('button', { name: 'Stop suggesting them' })).toBeVisible();
-    expect(screen.getByText('Suggesting those times again.')).toBeVisible();
+    expect(screen.getByText('Started suggesting those times again.')).toBeVisible();
   });
 
   it('raises estimates on open tasks, with Undo', async () => {

@@ -131,7 +131,7 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
       apply: (w: Writer) => updateSettings(w, was).then(() => null),
     };
     if (scheduled && cur && now) props.onRestart();
-    toast.show(scheduled ? `Your new cadence starts ${formatDate(from)}.` : 'Planning is no longer on a schedule.', { step });
+    toast.show(scheduled ? `Changed your cadence from ${formatDate(from)}.` : 'Turned off planning on a cadence.', { step });
   };
 
   return (

@@ -157,7 +157,7 @@ final class GoalsUITests: ShellTestCase {
         exists(summary)
         app.tapWeb("Save")
         // Its sessions placed at 7am on the days now left out come off, which the same toast goes on to say.
-        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Saved Stretch: 15m on Mon and Tue around 7am, Fri around 9:30am.")).firstMatch)
+        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Changed Stretch to 15m on Mon and Tue around 7am, Fri around 9:30am.")).firstMatch)
 
         app.tapLabeled(startingWith: "Stretch", until: weekdays)
         exists(summary)

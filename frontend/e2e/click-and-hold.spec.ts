@@ -271,7 +271,7 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
     await page.emulateMedia({ colorScheme: 'light' });
     await page.keyboard.press('Enter');
   }
-  await expect(page.getByText('Marked Write the report done. Its 4pm block came off the calendar, so that time is free.')).toBeVisible();
+  await expect(page.getByText('Marked Write the report done and removed its 4pm block.')).toBeVisible();
   await expect(report).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(report).toBeVisible();

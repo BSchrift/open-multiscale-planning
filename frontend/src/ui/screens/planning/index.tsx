@@ -39,6 +39,8 @@ import './planning.css';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { StepTabs } from '../../components/ds/StepTabs';
+import { useTitle } from '../../app/title';
+import { oneSentence } from '../../../core/sentence';
 
 const STEPS = ['1. Inbox', '2. Pick tasks', '3. Schedule', '4. Review'] as const;
 const PHONE_STEPS = ['Inbox', 'Pick', 'Schedule', 'Review'] as const;
@@ -114,6 +116,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
     }),
     [],
   );
+  useTitle(`Plan the week, ${STEPS[step]!.slice(3)}`);
   // Each step starts at its top. Focus left behind, by the screen underneath or a step's own button that went away,
   // goes to the current step's tab, which names the step.
   useEffect(() => {
@@ -162,10 +165,10 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
     if (!done) return;
     const zone = clock.zone();
     const freed = done.freed && `${formatWeekday(localDate(done.freed, zone))} ${formatTime(done.freed, zone)}`;
-    const planned = freed ? `Week planned. ${freed} is free again.` : done.minutes && !next ? `Week planned in ${formatMinutes(done.minutes)}.` : 'Week planned.';
-    const message = next ? `${planned} Next planning ${planningWhen(next)}.` : planned;
+    const planned = done.minutes && !next && !freed ? `Planned the week in ${formatMinutes(done.minutes)}.` : 'Planned the week.';
+    const message = oneSentence(planned, freed && `Freed ${freed}.`, next && `Scheduled the next planning for ${planningWhen(next)}.`);
     toast.show(message, {
-      step: { name: 'Finish plan', subject: { type: 'task', id: weekPlanningId(week) }, ...(freed ? { words: 'Week planned.' } : {}), reverse: done.reverse, wrote: done.wrote },
+      step: { name: 'Finish plan', subject: { type: 'task', id: weekPlanningId(week) }, ...(freed ? { words: 'Planned the week.' } : {}), reverse: done.reverse, wrote: done.wrote },
     });
     close();
   };

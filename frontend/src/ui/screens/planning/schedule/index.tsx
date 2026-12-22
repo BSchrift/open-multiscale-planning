@@ -61,6 +61,7 @@ import type { SchedRow } from './model';
 import './schedule.css';
 import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
 import { Icon } from '../../../components/ds/Icon';
+import { oneSentence } from '../../../../core/sentence';
 
 interface ScheduleStepProps {
   /** The Monday being planned. */
@@ -277,11 +278,11 @@ export function ScheduleStep(props: ScheduleStepProps) {
       for (const x of off) writes.unshift(...(await unscheduleBlock(w, x.id, week, clock)).writes);
       return { writes: [...placed.writes, ...writes] };
     });
-    if (refused) return notify(`${cur.title} is already on ${DAY_NAMES[weekday(draftSlot.date)]}.`);
+    if (refused) return notify(`Couldn't place ${cur.title}: it's already on ${DAY_NAMES[weekday(draftSlot.date)]}.`);
     if (!done) return;
     // Placed, it waits nowhere: after Undo, or taken off the calendar again, it starts from its suggested time.
     setDrafts((d) => ({ ...d, [draftKey]: undefined }));
-    if (off.length) notify(`Removed ${offNames} from the calendar to place again`, { name: 'Place here', subject: ofRow(cur), ...done });
+    if (off.length) notify(`Moved ${offNames} to To schedule.`, { name: 'Place here', subject: ofRow(cur), ...done });
     reset();
     setEditId(null);
     setSelected(cur.toPlace - len > 0 ? cur.id : null);
@@ -302,12 +303,12 @@ export function ScheduleStep(props: ScheduleStepProps) {
   };
   /** A practice's session waits in To schedule for its day, so it says where it was. */
   const tookOffWords = (x: PlacedBlock) => `Removed ${x.title} from ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}.`;
-  const tookOff = (x: PlacedBlock) => `${tookOffWords(x)} It's in To schedule.`;
+  const tookOff = (x: PlacedBlock) => oneSentence(tookOffWords(x), 'Moved it to To schedule.');
   const remove = async (x: PlacedBlock) => {
     const done = await run((w) => removeBlock(w, x.id));
     if (!done) return;
     if (x.practice_id) notify(tookOff(x), { name: 'Remove from calendar', words: tookOffWords(x), subject: ofBlock(x), ...done });
-    else notify(`Removed ${x.title}`, { name: 'Remove from calendar', subject: ofBlock(x), ...done });
+    else notify(`Removed ${x.title} from the calendar.`, { name: 'Remove from calendar', subject: ofBlock(x), ...done });
     setEditId(null);
     if (rowId(x)) setSelected(rowId(x));
     reset();
@@ -352,7 +353,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     if (!done) return;
     const followed = followMessage(done.reverse as FollowChange);
     const words = choice.done && followed ? { words: choice.done } : {};
-    notify([choice.done, followed].filter(Boolean).join(' '), { name: 'Use in future weeks', subject: { type: 'practice', id: x.practice_id }, ...words, ...done });
+    notify(oneSentence(choice.done, followed), { name: 'Use in future weeks', subject: { type: 'practice', id: x.practice_id }, ...words, ...done });
   };
   const togglePractice = (id: string, off: boolean) => void run((w) => skipPractice(w, week, id, off, clock));
   /** A session at its set time, off the calendar from the group's list: it waits in To schedule. */
@@ -410,14 +411,14 @@ export function ScheduleStep(props: ScheduleStepProps) {
       return { writes };
     });
     if (!done) return;
-    if (!count) return notify('No open time is left for the rest.');
+    if (!count) return notify("Couldn't find an open time for the rest.");
     landOnCurrent();
     setSelected(null);
     setEditId(null);
     reset();
     // Named by a block it placed, so a refusal names that block's task or practice.
     const first = done.reverse.writes.find((x) => x.type === 'time_block');
-    notify(`Placed ${count} ${count === 1 ? 'block' : 'blocks'}`, first ? { name: 'Place the rest', subject: { type: 'time_block', id: first.id }, ...done } : undefined);
+    notify(`Placed ${count} ${count === 1 ? 'block' : 'blocks'}.`, first ? { name: 'Place the rest', subject: { type: 'time_block', id: first.id }, ...done } : undefined);
   };
 
   // What the current task or block says about itself.

@@ -59,7 +59,7 @@ test('connecting Google Calendar reads its calendars, whose events take time fro
   await expect(calendar.getByText('Not connected.')).toBeVisible();
 
   await connect(a.page);
-  await expect(a.page.getByText('Calendar connected.', { exact: true })).toBeVisible(NETWORK);
+  await expect(a.page.getByText('Connected Google Calendar.', { exact: true })).toBeVisible(NETWORK);
   await expect(calendar.getByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible(NETWORK);
   // The app's own calendar, made in Google for this person.
   await expect.poll(async () => (await timeBlocks()).length).toBe(before.length + 1);

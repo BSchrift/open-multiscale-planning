@@ -171,7 +171,7 @@ describe('Mark done or Drop with open tasks', () => {
     await place(dialog, 'Visit the showroom', 'Lay the base, in Build the garden shed');
     await place(dialog, 'Ask neighbours for fitter recommendations', 'Delete');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
-    expect(await screen.findByText('Marked Kitchen renovation done. Moved 2 tasks, marked 1 done, deleted 1.')).toBeVisible();
+    expect(await screen.findByText('Marked Kitchen renovation done, moved 2 tasks, marked 1 done and deleted 1.')).toBeVisible();
     expect(screen.queryByRole('dialog', { name: 'Mark Kitchen renovation done?' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
     expect((await getRecord(t.db, 'project', 'p1'))?.state).toBe('finished');
@@ -194,7 +194,7 @@ describe('Mark done or Drop with open tasks', () => {
     // Yes, drop is red, as Drop is everywhere.
     expect(within(dialog).getByRole('button', { name: 'Yes, drop' })).toHaveClass('pri', 'danger');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, drop' }));
-    expect(await screen.findByText('Dropped Kitchen renovation. Moved 4 tasks to One offs.')).toBeVisible();
+    expect(await screen.findByText('Dropped Kitchen renovation and moved 4 tasks to One offs.')).toBeVisible();
   });
 
   describe('Yes with tasks still on Choose', () => {
@@ -243,7 +243,7 @@ describe('Mark done or Drop with open tasks', () => {
       await userEvent.click(within(dialog).getByRole('button', { name: 'Both tasks, Choose' }));
       await userEvent.click(screen.getByRole('option', { name: 'Home, No project' }));
       await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
-      expect(await screen.findByText('Marked Kitchen renovation done. Moved 3 tasks, marked 1 done.')).toBeVisible();
+      expect(await screen.findByText('Marked Kitchen renovation done, moved 3 tasks and marked 1 done.')).toBeVisible();
       expect(await getRecord(t.db, 'task', 't4')).toMatchObject({ project_id: 'backlog:home', moved_from: 'm1' });
     });
 
@@ -253,7 +253,7 @@ describe('Mark done or Drop with open tasks', () => {
       await place(dialog, 'Visit the showroom', 'Inbox');
       await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
       await userEvent.click(within(dialog).getByRole('button', { name: 'Drop 2 tasks' }));
-      expect(await screen.findByText('Marked Kitchen renovation done. Moved 1 task, marked 1 done, dropped 2.')).toBeVisible();
+      expect(await screen.findByText('Marked Kitchen renovation done, moved 1 task, marked 1 done and dropped 2.')).toBeVisible();
       expect(await getRecord(t.db, 'task', 't2')).toMatchObject({ project_id: 'p1', cancelled_by: 'p1' });
       expect(await getRecord(t.db, 'task', 't3')).toMatchObject({ kind: 'inbox', project_id: null });
     });
@@ -272,7 +272,7 @@ describe('Mark done or Drop with open tasks', () => {
       await userEvent.click(screen.getByRole('option', { name: 'Inbox' }));
       expect(within(dialog).getByRole('button', { name: 'Yes, mark done' })).not.toHaveAttribute('aria-disabled');
       await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
-      expect(await screen.findByText('Marked Kitchen renovation done. Moved 2 tasks, marked 2 done.')).toBeVisible();
+      expect(await screen.findByText('Marked Kitchen renovation done, moved 2 tasks and marked 2 done.')).toBeVisible();
       expect(await getRecord(t.db, 'task', 't4')).toMatchObject({ kind: 'inbox' });
     });
   });
@@ -282,7 +282,7 @@ describe('Mark done or Drop with open tasks', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'All 4 tasks, Choose' }));
     await userEvent.click(screen.getByRole('option', { name: 'Mark done' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
-    expect(await screen.findByText('Marked Kitchen renovation done. Marked 4 tasks done.')).toBeVisible();
+    expect(await screen.findByText('Marked Kitchen renovation done and marked 4 tasks done.')).toBeVisible();
     expect((await getRecord(t.db, 'project', 'p1'))?.state).toBe('finished');
   });
 

@@ -79,7 +79,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   const done = page.getByRole('checkbox', { name: 'Mark done: Write the first chapter' });
   if (phone) await expectTapTarget(done.locator('xpath=..'));
   await done.click();
-  await expect(page.getByText('Write the first chapter done. 4h freed.')).toBeVisible();
+  await expect(page.getByText('Marked Write the first chapter done and freed 4h.')).toBeVisible();
   await expect(done).toBeChecked();
   await expect(fit.locator('.fdelta')).toHaveText('4h freed');
   await page.screenshot({ path: info.outputPath(`pick-done-${info.project.name}.png`) });

@@ -197,7 +197,7 @@ test('types a date for a milestone, changes cadence in place, and resumes planni
   await expect(editor).toContainText('Next stretch: Jan 1 to Feb 11');
   await editor.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('region', { name: 'This stretch', exact: true })).toContainText('This stretch · Every 6 weeks');
-  await expect(page.getByText('Your new cadence starts Jan 1.')).toBeVisible();
+  await expect(page.getByText('Changed your cadence from Jan 1.')).toBeVisible();
 
   await planEarly(page);
   const steps = page.getByRole('tablist', { name: 'Planning steps' });
@@ -275,7 +275,7 @@ test('a goal’s projects are blocks that open a preview over Goals, and the pro
   await block.click();
   await open.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
-  await expect(page.getByText('Planning saved.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Saved your planning.', { exact: true })).toBeVisible();
   // The Plan tab keeps its page as it was left.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   await page.getByRole('button', { name: 'Keep planning the stretch' }).click();

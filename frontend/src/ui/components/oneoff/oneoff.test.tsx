@@ -272,7 +272,7 @@ describe('OneOffDates', () => {
     await waitFor(() => expect(screen.queryByLabelText('Date')).toBeNull());
     expect((await getRecord(db, 'task', 't'))?.schedule).toEqual({ type: 'once', from: '2026-11-20', to: '2026-11-25' });
     expect(toggle).toHaveFocus();
-    expect(screen.getByText('Tidy the shed, Nov 20 to Nov 25.')).toBeVisible();
+    expect(screen.getByText('Moved Tidy the shed to Nov 20 to Nov 25.')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(db, 'task', 't'))?.schedule).toEqual({ type: 'once' }));
   });
@@ -288,7 +288,7 @@ describe('OneOffDates', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Update date for Tidy the shed' }));
     await userEvent.click(screen.getByRole('button', { name: 'Clear date' }));
     await waitFor(async () => expect((await getRecord(db, 'task', 't'))?.schedule).toEqual({ type: 'once', from: null, to: null }));
-    expect(screen.getByText('Tidy the shed, no date.')).toBeVisible();
+    expect(screen.getByText('Removed the day from Tidy the shed.')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(db, 'task', 't'))?.schedule).toEqual({ type: 'once', from: '2026-11-03', to: '2026-11-06' }));
   });
@@ -330,7 +330,7 @@ describe('OneOffDateForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add date for Tidy the shed' }));
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-20' } });
     await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
-    expect(await screen.findByText("Couldn't save that. Try again.")).toBeVisible();
+    expect(await screen.findByText("Couldn't save your change.")).toBeVisible();
     expect(screen.getByLabelText('Date')).toHaveValue('2026-11-20');
     error.mockRestore();
   });

@@ -67,7 +67,7 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await ask.getByRole('button', { name: 'Yes, mark done' }).click();
   await expect(ask.getByRole('heading', { name: 'Where does this task go?' })).toBeVisible();
   await ask.getByRole('button', { name: 'Drop task' }).click();
-  await expect(page.getByText('Marked Paint the garden fence done. Dropped 1 task.')).toBeVisible();
+  await expect(page.getByText('Marked Paint the garden fence done and dropped 1 task.')).toBeVisible();
 
   // Drop asks too; Cancel keeps it.
   project = await openProject(page, phone, goal, 'Clear out the shed');

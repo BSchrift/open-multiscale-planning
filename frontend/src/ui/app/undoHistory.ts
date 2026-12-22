@@ -60,8 +60,8 @@ export type UndoOutcome =
 export function undoMessage(outcome: UndoOutcome): string {
   const verb = outcome.redo ? 'redo' : 'undo';
   if (outcome.kind === 'done') return `${outcome.redo ? 'Redid' : 'Undid'}: ${outcome.step.words}`;
-  if (outcome.kind === 'empty') return `Nothing to ${verb}.`;
-  return outcome.reason === 'past' ? `Can't ${verb}: that time has gone by.` : `Can't ${verb}: ${outcome.title ?? 'it'} changed since.`;
+  if (outcome.kind === 'empty') return `Couldn't find a change to ${verb}.`;
+  return outcome.reason === 'past' ? `Couldn't ${verb}: that time has gone by.` : `Couldn't ${verb}: ${outcome.title ?? 'it'} changed since.`;
 }
 
 /** The subject's title as it is now. A block has none, so it's its task's or practice's. */

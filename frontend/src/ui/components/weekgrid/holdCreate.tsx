@@ -28,7 +28,7 @@ import './hold.css';
 /** Long enough for the ring's spread, which is twice --dur-slow. */
 const RING_MS = 600;
 
-export const PAST_TIME = 'That time has gone by. Hold on a later time.';
+export const PAST_TIME = "Couldn't add a block: that time has gone by.";
 
 /** The draft a hold made, which the calendar draws while it's held and while Capture is open on it. */
 export interface HeldDraft {

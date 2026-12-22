@@ -40,7 +40,7 @@ final class InboxUITests: ShellTestCase {
         reads(last("Goal", in: app), "Fix up the house")
         tapAboveAnyKeyboard(app.webButton("Make it a practice"), in: app)
         exists(app.webText("Fix the gate is now a practice."))
-        app.tapLabeled("Undo", until: app.webText("Undone: Fix the gate removed. Fix the gate is back."))
+        app.tapLabeled("Undo", until: app.webText("Undid: Fix the gate removed. Fix the gate is back."))
 
         // Then a goal of its own, kept on the card to file next rather than taking the item in, and the item skipped
         // instead.
@@ -141,7 +141,7 @@ final class InboxUITests: ShellTestCase {
 
         // One Undo puts the item back as it arrived: its title, and no description, link or date. The card's own Undo,
         // not a toast's.
-        app.tapLabeled("Undo and go back", until: app.webText("Fix the gate is back as it arrived."))
+        app.tapLabeled("Undo and go back", until: app.webPut Text("Fix the gate back as it arrived."))
         gone(app.labeled("Fix the gate latch"))
         gone(app.labeled("Edit description"))
         gone(app.labeled(startingWith: "Update date"))

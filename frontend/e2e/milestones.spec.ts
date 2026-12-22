@@ -64,7 +64,7 @@ test("a milestone's popover renames and re-dates it with the project's status pr
   await page.screenshot({ path: info.outputPath(`milestone-edit-${info.project.name}.png`) });
   await editor.getByRole('button', { name: 'Save' }).click();
   await expect(editor).toHaveCount(0);
-  await expect(page.getByText('Saved First two loaves.')).toBeVisible();
+  await expect(page.getByText('Changed First two loaves.')).toBeVisible();
   await expect(milestone(page, 'First two loaves')).toHaveAccessibleName('Edit milestone First two loaves, 0 of 2 done, due Dec 10, was Nov 20');
   await expect(changeLine(page)).toContainText('Nov 2: Moved First loaf from Nov 20 to Dec 10.');
 

@@ -256,7 +256,7 @@ test('a task captured from a hold on another day leaves that day showing, saved 
   await expect(capture.getByText('Thu Nov 5, 7pm to 8pm')).toBeVisible();
   await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Book dentist');
   await capture.getByRole('combobox', { name: 'Capture to Inbox' }).press('Enter');
-  await expect(page.getByText('Saved to Inbox, Thu Nov 5, 7pm to 8pm')).toBeVisible();
+  await expect(page.getByText(/^Saved .+ to Inbox, Thu Nov 5, 7pm to 8pm\.$/)).toBeVisible();
   await expect(capture).toHaveCount(0);
   await expect(page.getByRole('slider', { name: /^Book dentist, Inbox, 7pm to 8pm/ })).toBeVisible();
   await expect(heading(page)).toHaveText('Thursday');

@@ -313,7 +313,7 @@ describe('Goals', () => {
       // The end date's move is logged, with Undo, as moving it anywhere else is.
       expect(await screen.findByText('Nov 2: Ends Jan 15.')).toBeVisible();
       await waitFor(() => expect(open).toHaveFocus());
-      const saved = screen.getByText('Saved Bake two loaves.').closest('.toast') as HTMLElement;
+      const saved = screen.getByText('Changed Bake two loaves.').closest('.toast') as HTMLElement;
       expect(saved).toBeVisible();
       await userEvent.click(within(saved).getByRole('button', { name: 'Undo' }));
       await waitFor(async () => expect(await record(t, 'project', 'p1')).toMatchObject({ title: 'Bake a sourdough loaf', objective_id: 'g1', end: '2026-12-15' }));
@@ -424,7 +424,7 @@ describe('Goals', () => {
       await userEvent.click(within(ask).getByRole('button', { name: 'All 3 tasks, Choose' }));
       await userEvent.click(screen.getByRole('option', { name: 'Mark done' }));
       await userEvent.click(within(ask).getByRole('button', { name: 'Yes, mark done' }));
-      expect(await screen.findByText('Marked Bake a sourdough loaf done. Marked 3 tasks done.')).toBeVisible();
+      expect(await screen.findByText('Marked Bake a sourdough loaf done and marked 3 tasks done.')).toBeVisible();
       expect((await record(t, 'project', 'p1'))?.state).toBe('finished');
     });
 
@@ -461,7 +461,7 @@ describe('Goals', () => {
       fireEvent.change(within(form).getByLabelText('Ends'), { target: { value: '2027-02-01' } });
       await userEvent.click(within(form).getByRole('button', { name: 'Add project' }));
 
-      expect(await screen.findByText('Project added, Nov 2 to Feb 1.')).toBeVisible();
+      expect(await screen.findByText('Added Draft chapters, Nov 2 to Feb 1.')).toBeVisible();
       expect(screen.queryByRole('form', { name: 'Add project' })).toBeNull();
       expect(await screen.findByText('Draft chapters')).toBeVisible();
       // added_on says when it was made, so Pick can tell a project new since the stretch was planned.
@@ -469,7 +469,7 @@ describe('Goals', () => {
       expect(rows).toEqual([{ title: 'Draft chapters', end: '2027-02-01', added_on: '2026-11-02' }]);
       // Its toast's Undo takes it away again, as Cmd+Z does once the toast has gone.
       expect(t.history.next().undo).toBe('Add project');
-      expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { words: 'Added project Draft chapters.' } });
+      expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { words: 'Added Draft chapters.' } });
       expect(await t.db.all("SELECT title FROM project WHERE title = 'Draft chapters' AND deleted_at IS NULL")).toEqual([]);
     });
 
@@ -1009,7 +1009,7 @@ describe('Goals', () => {
 
     await userEvent.keyboard('{Enter}');
     await userEvent.keyboard('Draft chapters{Enter}');
-    expect(await screen.findByText(/^Project added/)).toBeVisible();
+    expect(await screen.findByText(/^Added Draft chapters, /)).toBeVisible();
     await waitFor(() => expect(addProject).toHaveFocus());
 
     const addPractice = screen.getByRole('button', { name: 'Add practice' });
@@ -1130,7 +1130,7 @@ describe('Goals', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Yes, mark done' }));
     await userEvent.click(screen.getByRole('button', { name: 'Drop 3 tasks' }));
 
-    expect(await screen.findByText('Marked Bake a sourdough loaf done. Dropped 3 tasks.')).toBeVisible();
+    expect(await screen.findByText('Marked Bake a sourdough loaf done and dropped 3 tasks.')).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Bake a sourdough loaf/ })).toBeNull());
     expect((await record(t, 'task', 't2'))?.cancelled_at).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Archived (1)' }));
@@ -1231,7 +1231,7 @@ describe('Goals', () => {
       expect(within(form).getByRole('alert')).toHaveTextContent('Give it a name.');
       await userEvent.type(within(form).getByLabelText('Name'), 'Juggling');
       await userEvent.click(within(form).getByRole('button', { name: 'Add practice' }));
-      expect(await screen.findByText('Practice added. Placed 6 sessions at their set times.')).toBeVisible();
+      expect(await screen.findByText('Added Juggling and placed 6 sessions at their set times.')).toBeVisible();
       const rows = await t.db.all<{ objective_id: string | null; target_min: number }>("SELECT objective_id, target_min FROM practice WHERE title = 'Juggling'");
       expect(rows).toEqual([{ objective_id: null, target_min: 30 }]);
     });

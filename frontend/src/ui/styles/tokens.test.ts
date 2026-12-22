@@ -277,7 +277,7 @@ describe('the colour tokens', () => {
     });
 
     // The focus ring around a toast's button sits on the toast, which is ink, so the usual ring won't do.
-    it.each(['.toastact', '.pktoast button', '.plundo button', '.planundo button'])('ring a focused %s at 3:1 on its toast', (button) => {
+    it.each(['.toastact', '.toastclose', '.pktoast button', '.plundo button', '.planundo button'])('ring a focused %s at 3:1 on its toast', (button) => {
       const rules = readFileSync(join(import.meta.dirname, 'shell.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split('}');
       const rule = rules.find((r) => r.split('{')[0]!.split(',').some((s) => s.trim() === `${button}:focus-visible`));
       const ring = /outline-color: var\(--([\w-]+)\)/.exec(rule ?? '')?.[1] ?? 'focus';

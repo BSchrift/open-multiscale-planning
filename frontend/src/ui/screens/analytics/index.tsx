@@ -200,7 +200,7 @@ function Patterns(props: { layout: Layout; patterns: Pattern[]; projects: { id: 
   const onToggle = async (p: Extract<Pattern, { kind: 'avoid' | 'avoided' }>) => {
     const was = await setAvoided.run((slots) => toggleAvoidedSlot(slots, p.slot));
     if (!was) return;
-    toast.show(p.kind === 'avoid' ? 'Stopped suggesting those times.' : 'Suggesting those times again.', {
+    toast.show(p.kind === 'avoid' ? 'Stopped suggesting those times.' : 'Started suggesting those times again.', {
       // A plan change can't hold settings, so the undo puts them back with its own code, unchecked, and has no redo.
       step: { name: p.label, subject: { type: 'settings', id: SETTINGS_ID }, reverse: { writes: [] }, wrote: [], apply: (w) => updateSettings(w, { avoided_slots: was }).then(() => null) },
       focusUndo: true,
@@ -211,7 +211,7 @@ function Patterns(props: { layout: Layout; patterns: Pattern[]; projects: { id: 
     const done = await raise.run(p.project_id, p.over_pct);
     if (!done) return;
     setRaised((r) => [...r, p.project_id]);
-    toast.show('Estimates raised', {
+    toast.show(`Raised estimates in ${props.projects.find((x) => x.id === p.project_id)?.title ?? 'the project'}.`, {
       step: { name: p.label, subject: { type: 'project', id: p.project_id }, ...done, after: () => setRaised((r) => r.filter((id) => id !== p.project_id)) },
     });
   };

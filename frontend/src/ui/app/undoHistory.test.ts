@@ -48,13 +48,13 @@ describe('the undo history', () => {
     expect((await task())?.estimate_min).toBe(30);
     expect(undoMessage(await history.undo())).toBe('Undid: Set Paint the fence to 30 min.');
     expect((await task())?.estimate_min).toBe(60);
-    expect(undoMessage(await history.undo())).toBe('Nothing to undo.');
+    expect(undoMessage(await history.undo())).toBe("Couldn't find a change to undo.");
 
     expect(undoMessage(await history.redo())).toBe('Redid: Set Paint the fence to 30 min.');
     expect((await task())?.estimate_min).toBe(30);
     expect(undoMessage(await history.redo())).toBe('Redid: Renamed to Paint the gate.');
     expect((await task())?.title).toBe('Paint the gate');
-    expect(undoMessage(await history.redo())).toBe('Nothing to redo.');
+    expect(undoMessage(await history.redo())).toBe("Couldn't find a change to redo.");
     expect(undoMessage(await history.undo())).toBe('Undid: Renamed to Paint the gate.');
   });
 
@@ -63,7 +63,7 @@ describe('the undo history', () => {
     await estimate(30);
     await history.undo();
     await rename('Paint the gate');
-    expect(undoMessage(await history.redo())).toBe('Nothing to redo.');
+    expect(undoMessage(await history.redo())).toBe("Couldn't find a change to redo.");
   });
 
   it(`keeps the last ${UNDO_STEPS} changes`, async () => {
@@ -73,7 +73,7 @@ describe('the undo history', () => {
       clock.set(clock.now() + 1);
     }
     for (let i = 0; i < UNDO_STEPS; i++) expect((await history.undo()).kind).toBe('done');
-    expect(undoMessage(await history.undo())).toBe('Nothing to undo.');
+    expect(undoMessage(await history.undo())).toBe("Couldn't find a change to undo.");
     expect((await task())?.estimate_min).toBe(1);
   });
 
@@ -87,7 +87,7 @@ describe('the undo history', () => {
 
     expect(undoMessage(await history.undo())).toBe('Undid: Set Paint the fence to 15 min.');
     expect((await task())?.estimate_min).toBe(60);
-    expect(undoMessage(await history.undo())).toBe('Nothing to undo.');
+    expect(undoMessage(await history.undo())).toBe("Couldn't find a change to undo.");
     expect(undoMessage(await history.redo())).toBe('Redid: Set Paint the fence to 15 min.');
     expect((await task())?.estimate_min).toBe(15);
   });
@@ -119,7 +119,7 @@ describe('the undo history', () => {
     await estimate(30);
     await rename('Paint the shed');
     await remote({ title: 'Paint the gate' });
-    expect(undoMessage(await history.undo())).toBe("Can't undo: Paint the gate changed since.");
+    expect(undoMessage(await history.undo())).toBe("Couldn't undo: Paint the gate changed since.");
     expect((await task())?.title).toBe('Paint the gate');
     expect(history.next()).toEqual({ undo: 'Estimate', redo: null });
 
@@ -131,21 +131,21 @@ describe('the undo history', () => {
     const { history, estimate, db } = await setup();
     await estimate(30);
     await db.run("DELETE FROM records WHERE id = 't'");
-    expect(undoMessage(await history.undo())).toBe("Can't undo: it changed since.");
+    expect(undoMessage(await history.undo())).toBe("Couldn't undo: it changed since.");
   });
 
   it('names a block by its task when refusing a step done to the block', async () => {
     const { history, change, db, clock } = await setup();
     await change([{ type: 'time_block', id: 'b', fields: { start: '2026-11-06T09:00:00Z', end: '2026-11-06T10:00:00Z' } }], { name: 'Move', subject: { type: 'time_block', id: 'b' } });
     await transact(db, clock, (w) => w.set('time_block', 'b', { start: '2026-11-07T09:00:00Z', end: '2026-11-07T10:00:00Z' }));
-    expect(undoMessage(await history.undo())).toBe("Can't undo: Paint the fence changed since.");
+    expect(undoMessage(await history.undo())).toBe("Couldn't undo: Paint the fence changed since.");
   });
 
   it('refuses a step that would put a block back into time that has gone by', async () => {
     const { history, change, clock } = await setup();
     await change([{ type: 'time_block', id: 'b', fields: { start: '2026-11-06T09:00:00Z', end: '2026-11-06T10:00:00Z' } }], { name: 'Move', words: 'Moved Paint the fence to Friday.' });
     clock.set('2026-11-05T09:30:00Z');
-    expect(undoMessage(await history.undo())).toBe("Can't undo: that time has gone by.");
+    expect(undoMessage(await history.undo())).toBe("Couldn't undo: that time has gone by.");
   });
 
   it('syncs before checking a step older than its toast, and checks without waiting when offline', async () => {
@@ -159,7 +159,7 @@ describe('the undo history', () => {
     await estimate(30);
     clock.set(clock.now() + 60_000);
     sync.mockImplementationOnce(async () => void (await remote({ estimate_min: 90 })));
-    expect(undoMessage(await history.undo())).toBe("Can't undo: Paint the fence changed since.");
+    expect(undoMessage(await history.undo())).toBe("Couldn't undo: Paint the fence changed since.");
     expect(sync).toHaveBeenCalledTimes(1);
 
     await estimate(30);
@@ -196,8 +196,8 @@ describe('the undo history', () => {
     await estimate(30);
     await history.undo();
     await transact(db, clock, (w) => w.set('task', 't', { estimate_min: 90 }));
-    expect(undoMessage(await history.redo())).toBe("Can't redo: Paint the fence changed since.");
-    expect(undoMessage(await history.redo())).toBe('Nothing to redo.');
+    expect(undoMessage(await history.redo())).toBe("Couldn't redo: Paint the fence changed since.");
+    expect(undoMessage(await history.redo())).toBe("Couldn't find a change to redo.");
   });
 
   it('runs a step’s own undo, then redoes it from the reverse that returned', async () => {

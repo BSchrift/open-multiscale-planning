@@ -148,18 +148,18 @@ export function keepQuestion(p: Practice, slot: { date: LocalDate; start: TimeOf
     return {
       what: `${p.title} is now ${minutes} on ${DAY_NAMES[day]}.`,
       question: `Use ${minutes} in future weeks too?`,
-      choices: [{ label: 'Yes, for every session', keep: { length: true }, done: `${p.title} is now ${minutes} each time.` }] as KeepChoice[],
+      choices: [{ label: 'Yes, for every session', keep: { length: true }, done: `Changed ${p.title} to ${minutes} each time.` }] as KeepChoice[],
       replaces: '',
     };
   }
   const what = `${p.title} moved to ${DAY_NAMES[day]!.slice(0, 3)} ${at}.`;
   const question = `Use ${at} in future weeks too?`;
   const days = sorted(practiceDays(p));
-  if (p.per === 'week') return { what, question, choices: [{ label: 'Yes, for every session', keep: { time: 'every' }, done: `${p.title} is now ${at} for every session.` }] as KeepChoice[], replaces: '' };
+  if (p.per === 'week') return { what, question, choices: [{ label: 'Yes, for every session', keep: { time: 'every' }, done: `Changed ${p.title} to ${at} for every session.` }] as KeepChoice[], replaces: '' };
   const plural = (d: Weekday) => `${DAY_NAMES[d]}s`;
   const where = isAll(days) ? 'every day' : isWeekdays(days) ? 'every weekday' : isWeekends(days) ? 'on weekends' : `on ${list(days.map(plural))}`;
-  const every: KeepChoice = { label: `Yes, ${where}`, keep: { time: 'every' }, done: `${p.title} is now ${at} ${where}.` };
-  const onDay: KeepChoice = { label: `Yes, on ${plural(day)}`, keep: { time: 'day' }, done: `${p.title} is now ${at} on ${plural(day)}.` };
+  const every: KeepChoice = { label: `Yes, ${where}`, keep: { time: 'every' }, done: `Changed ${p.title} to ${at} ${where}.` };
+  const onDay: KeepChoice = { label: `Yes, on ${plural(day)}`, keep: { time: 'day' }, done: `Changed ${p.title} to ${at} on ${plural(day)}.` };
   const choices = !days.includes(day) ? [every] : days.length > 1 ? [onDay, every] : [onDay];
   const own = storedDayTimes(p);
   const others = days.filter((d) => d !== day && own?.[d] != null && own[d] !== slot.start);

@@ -82,14 +82,17 @@ export const AREAS: Record<AreaId, { label: string; Screen: ComponentType<Screen
 
 export type TabId = AreaId | 'more';
 
-/** Side navigation on desktop, in order. */
+/**
+ * Side navigation on desktop, in order: the one order of places everywhere. The phone's tabs and More's rows follow it, the
+ * Mac app's ⌘1 to ⌘9 count it, and a slide from one place to another goes by it.
+ */
 export const DESKTOP_TABS: readonly TabId[] = ['today', 'inbox', 'week', 'plan', 'goals', 'oneoffs', 'notes', 'analytics', 'done', 'settings'];
 
 /**
  * The fixed tab bar on phone. Anything else is a row under More. Week has no tab of its own: the phone's Today draws the
  * week over its day, and Plan has the week's cards.
  */
-export const PHONE_TABS: readonly TabId[] = ['today', 'plan', 'inbox', 'goals', 'more'];
+export const PHONE_TABS: readonly TabId[] = ['today', 'inbox', 'plan', 'goals', 'more'];
 
 export const MORE_ROWS: readonly AreaId[] = ['oneoffs', 'notes', 'analytics', 'done', 'settings'];
 

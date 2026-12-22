@@ -75,6 +75,7 @@ p {
   font-family: var(--font);
   color: var(--ink-3);
   text-align: center;
+  flex-direction: column;
 }
 
 [data-layout] {
@@ -216,6 +217,16 @@ p {
 
 [data-layout='phone'] .fab {
   bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 12px);
+}
+
+/* The + goes while a block being placed is docked at the foot, or a raised block asks how it went: each holds the view's
+   one fill. */
+[data-layout='phone']:has(.pane[aria-hidden='false'] :is(.tray.dragbar, .rcans)) .fab {
+  display: none;
+}
+
+[data-layout='phone'] .tray.dragbar {
+  right: var(--space-4);
 }
 
 /* The docked tray clears the tab bar and the home indicator, centred on the + button beside it. */
@@ -452,18 +463,18 @@ p {
   }
 }
 
-/* Toast with an action. The words take at least 12em beside Undo, so at the accessibility text sizes, where that's
-   wider than the screen, Undo wraps under them rather than being pushed off the edge. */
-.toast.withaction {
+/* A toast, on the one reverse surface: its words, its action if it has one, then ×. The words take at least 12em, so at
+   the accessibility text sizes, where that's wider than the screen, the action wraps under them rather than being pushed
+   off the edge. */
+.toast {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0 var(--space-3);
+  gap: 0 var(--space-2);
   padding-right: var(--space-1);
 }
 
-.toast.withaction > span:first-child {
+.toastwords {
   flex: 1 1 12em;
   min-width: 0;
   overflow-wrap: break-word;
@@ -480,8 +491,13 @@ p {
   font-weight: var(--fw-strong);
 }
 
+[data-layout] .toast .btn.toastclose {
+  color: var(--ink-action);
+}
+
 /* The ring sits on the toast, where the usual blue is too faint. */
 .toastact:focus-visible,
+.toastclose:focus-visible,
 .pktoast button:focus-visible,
 .plundo button:focus-visible,
 .planundo button:focus-visible {

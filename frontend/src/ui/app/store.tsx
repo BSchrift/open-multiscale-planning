@@ -284,7 +284,7 @@ export function useMutation<A extends unknown[], R>(action: (w: Writer, ...args:
       } catch (error) {
         console.error('Save failed', error);
         setPending(false);
-        toast.show("Couldn't save that. Try again.");
+        toast.show("Couldn't save your change.");
         return undefined;
       }
     },

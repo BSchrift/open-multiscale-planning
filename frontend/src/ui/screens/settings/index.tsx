@@ -592,7 +592,7 @@ function Diagnostics(props: { layout: Layout }) {
       await (platform.saveFile ?? downloadFile)(`multiscale-diagnostics-${today(clock)}.json`, text);
     } catch (error) {
       console.error('Exporting the diagnostic log failed', error);
-      toast.show("Couldn't export the diagnostic log. Try again.");
+      toast.show("Couldn't export the diagnostic log.");
     } finally {
       setBusy(false);
     }

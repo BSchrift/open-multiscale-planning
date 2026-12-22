@@ -31,7 +31,7 @@ function failNextSave(t: Harness) {
   vi.spyOn(t.db, 'transaction').mockRejectedValueOnce(new Error('disk full'));
 }
 
-const failed = () => screen.findByText("Couldn't save that. Try again.");
+const failed = () => screen.findByText("Couldn't save your change.");
 
 describe('editors after a failed save', () => {
   it('Add milestone keeps what was typed and never says it was added', async () => {
@@ -140,7 +140,7 @@ describe.each(['phone', 'desktop'] as const)('a practice editor on %s', (layout)
     await editStretch(editor());
     const writes = vi.spyOn(t.db, 'transaction');
     await userEvent.click(within(editor()).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Saved Stretch daily: 30m every weekday, around 6:30pm. Placed 5 sessions at their set times.')).toBeVisible();
+    expect(await screen.findByText('Changed Stretch daily to 30m every weekday, around 6:30pm and placed 5 sessions at their set times.')).toBeVisible();
     expect(writes).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await getRecord(t.db, 'practice', 'pr1')).toMatchObject({ title: 'Stretch daily', target_min: 30, objective_id: 'g1', days: [0, 1, 2, 3, 4], preferred_times: [1110] });
@@ -229,7 +229,7 @@ describe.each(['desktop', 'phone'] as const)('Edit milestone on %s', (layout) =>
     const { t, editor } = await open();
     await userEvent.type(within(editor()).getByLabelText('Name'), ' and brushes');
     await userEvent.click(within(editor()).getByRole('button', { name: 'Save' }));
-    const saved = (await screen.findByText('Saved Buy the paint and brushes.')).closest('.toast') as HTMLElement;
+    const saved = (await screen.findByText('Changed Buy the paint and brushes.')).closest('.toast') as HTMLElement;
     expect((await getRecord(t.db, 'milestone', 'm1'))?.title).toBe('Buy the paint and brushes');
     await userEvent.click(within(saved).getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'milestone', 'm1'))?.title).toBe('Buy the paint'));
@@ -247,7 +247,7 @@ describe("What about the other 30m? in the undo history", () => {
   it('undoes Split it from the history, giving the block its length back', async () => {
     const t = await renderInApp(<SplitAsk ask={ask} onDone={() => undefined} />, { seed });
     await userEvent.click(await screen.findByRole('button', { name: 'Split it' }));
-    expect(await screen.findByText('Split Paint the fence: 30m stays to schedule.')).toBeVisible();
+    expect(await screen.findByText('Split Paint the fence and left 30m to schedule.')).toBeVisible();
     expect(t.history.next().undo).toBe('Split');
     expect((await t.history.undo()).kind).toBe('done');
     expect(instantMs((await getRecord(t.db, 'time_block', 'b1'))!.end)).toBe(Date.parse('2026-11-03T00:00:00Z'));
@@ -256,7 +256,7 @@ describe("What about the other 30m? in the undo history", () => {
   it('undoes Change the estimate from the history', async () => {
     const t = await renderInApp(<SplitAsk ask={ask} onDone={() => undefined} />, { seed });
     await userEvent.click(await screen.findByRole('button', { name: 'Change the estimate' }));
-    expect(await screen.findByText('Paint the fence is now 30m. Its estimate was 1h.')).toBeVisible();
+    expect(await screen.findByText('Changed Paint the fence from 1h to 30m.')).toBeVisible();
     expect(t.history.next().undo).toBe('Change estimate');
     expect((await t.history.undo()).kind).toBe('done');
     expect((await getRecord(t.db, 'task', 't9'))?.estimate_min).toBe(60);

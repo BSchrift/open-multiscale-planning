@@ -66,6 +66,8 @@ import { Icon } from '../../components/ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
 import { StepTabs } from '../../components/ds/StepTabs';
+import { useTitle } from '../../app/title';
+import { oneSentence } from '../../../core/sentence';
 
 const STEPS: StepKey[] = ['goals', 'practices', 'projects', 'inbox', 'finish'];
 const NAMES: Record<StepKey, string> = { start: 'Start', goals: 'Goals', practices: 'Practices', projects: 'Projects', inbox: 'Inbox', finish: 'Finish' };
@@ -311,7 +313,7 @@ function Aims(props: { fit: Fit; st: Stretch; phone: boolean; act: Act }) {
                   onChange={(weekly_aim) =>
                     void act(
                       `aim-${project.id}`,
-                      `Weekly aim changed: ${project.title}`,
+                      `Changed ${project.title}'s weekly aim.`,
                       (w) => applyPlanChange(w, { writes: [{ type: 'project', id: project.id, fields: { weekly_aim } }] }),
                       true,
                     )
@@ -518,7 +520,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => {
         close();
         nav.go('goals', { show: id });
-        toast.show('Planning saved.');
+        toast.show('Saved your planning.');
       });
   const openProject = (id: string) =>
     void time
@@ -527,7 +529,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => {
         close();
         nav.go('goals', { project: id });
-        toast.show('Planning saved.');
+        toast.show('Saved your planning.');
       });
   // Finishing saves the plan and finishes its planning task, freeing what's left of its block; Undo puts both back.
   const save = useMutation(async (w, fields: Fields<'settings'>, andWeek: boolean) => {
@@ -622,6 +624,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     if (shared) shareNow();
   }, [shared]);
 
+  useTitle(`Plan ahead, ${NAMES[step]}`);
   // Each step starts at its top, with focus on its heading. Opening it writes its key, which also maps a released
   // app's step number once, and notes it as looked at.
   useEffect(() => {
@@ -671,7 +674,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       const i = s.lastIndexOf(key);
       return i < 0 ? s : [...s.slice(0, i), ...s.slice(i + 1)];
     });
-    setSaid(`Undone: ${entry.text}`);
+    setSaid(`Undid: ${entry.text}`);
   };
   // The newest change made since opening that can still be undone.
   const pinned = [...session].reverse().map((key) => flow.changes.find((c) => c.key === key && c.reverse)).find(Boolean);
@@ -694,9 +697,9 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     const sorted = flow.inbox !== null && data.inbox.every((i) => flow.inbox!.includes(i.id));
     resetFlow();
     const zone = clock.zone();
-    const freed = done.closed.freed && ` ${formatWeekday(localDate(done.closed.freed, zone))} ${formatTime(done.closed.freed, zone)} is free again.`;
-    const words = `Your plan for ${range(st)} is set.`;
-    toast.show(`${words}${freed || ''}`, {
+    const freed = done.closed.freed && `Freed ${formatWeekday(localDate(done.closed.freed, zone))} ${formatTime(done.closed.freed, zone)}.`;
+    const words = `Planned ${range(st)}.`;
+    toast.show(oneSentence(words, freed), {
       step: { name: 'Finish', subject: { type: 'task', id: stretchPlanningId(planning.stretch.start) }, ...(freed ? { words } : {}), ...done.rec, apply: (w) => unfinish(w, done) },
     });
     close();

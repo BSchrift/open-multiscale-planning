@@ -69,7 +69,7 @@ describe('Shift days, on desktop', () => {
     for (const day of [/^Today/, /^Tue/, /^Wed/]) await userEvent.click(within(panel).getByRole('button', { name: day }));
     await userEvent.click(within(panel).getByRole('button', { name: 'Move 2 blocks' }));
 
-    expect(await screen.findByText('Moved 2 blocks. 1 to schedule.')).toBeVisible();
+    expect(await screen.findByText('Moved 3 blocks: 2 to other days, 1 to To schedule.')).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Shift days' })).toBeNull();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus());
     const block = (id: string) => getRecord(t.db, 'time_block', id);
@@ -116,7 +116,7 @@ describe('Shift days, on desktop', () => {
     expect(within(panel).getByRole('button', { name: /^Skips 0 practice sessions/ })).toBeVisible();
     await userEvent.click(within(panel).getByRole('button', { name: 'Move 2 blocks' }));
 
-    expect(await screen.findByText('Moved 2 blocks. 1 to next week.')).toBeVisible();
+    expect(await screen.findByText('Moved 3 blocks: 2 to other days, 1 to next week.')).toBeVisible();
     expect(await getRecord(t.db, 'week_pick', weekPickId('2026-11-09', 'passport'))).toMatchObject({ minutes: 45, deleted_at: null });
     expect((await getRecord(t.db, 'time_block', `session:piano:${TUE}`))?.cancelled ?? false).toBe(false);
   });
@@ -150,7 +150,7 @@ describe('Shift days, on phone', () => {
     const sheet = screen.getByRole('dialog', { name: 'Shift days' });
     await userEvent.click(within(sheet).getByRole('button', { name: /^Today/ }));
     await userEvent.click(within(sheet).getByRole('button', { name: /^Move \d blocks?$/ }));
-    expect(await screen.findByText(/^Moved \d blocks?\./)).toBeVisible();
+    expect(await screen.findByText('Moved 2 blocks to other days.')).toBeVisible();
     expect((await getRecord(t.db, 'week_plan', weekPlanId(WEEK)))?.kept_free_days).toEqual([TUE]);
     expect(await screen.findByRole('button', { name: 'Stop keeping Tue Nov 3 free' })).toBeVisible();
   });

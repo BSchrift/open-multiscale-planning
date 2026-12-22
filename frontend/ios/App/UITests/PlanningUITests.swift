@@ -94,7 +94,7 @@ final class PlanningUITests: ShellTestCase {
         app.tapWeb("Continue to review", until: app.labeled("Week by day"))
         app.tapLabeled("Change when to plan the week after", until: app.labeled("When will you plan the week after?"))
         app.tapLabeled("Choose another time", until: app.labeled(startingWith: "Placing Plan the week of "))
-        app.tapLabeled("Place here", until: app.labeled(startingWith: "Planning scheduled for "))
+        app.tapLabeled("Place here", until: app.labeled(startingWith: "Scheduled planning for "))
         app.tapWeb("Finish plan", until: app.labeled(startingWith: "Week planned"))
     }
 

@@ -60,6 +60,7 @@ import { CardBody, InLane, minutesWords, Raised, Settling } from './Raised';
 import { listRows } from './list';
 import { raiseOf, toAnswer } from './selection';
 import { EarlierToAnswer } from './EarlierToAnswer';
+import { oneSentence } from '../../../core/sentence';
 
 /** Phone's zoom: big enough for a block's name and time on two lines, as the day opens at the right hour. */
 export const PHONE_ZOOM = 72;
@@ -334,9 +335,10 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     const continues = key && prev?.id === i.id && same(prev.at, from);
     const run = continues && prev ? prev.run : ++runs.current;
     steps.current = key ? { id: i.id, at: to, run } : null;
-    const notes = slotNotes({ ...to, id: i.id }, workOf(i), ctx);
-    const moved = `${i.title} is now ${range(to)}.`;
-    toast.show([moved, ...actions.tookOff(off), ...notes].join(' '), {
+    // What's worth knowing about its new time, on the end of the sentence: ', after it's due', ', over Team sync'.
+    const notes = slotNotes({ ...to, id: i.id }, workOf(i), { ...ctx, placed: ctx.placed.filter((p) => !off.some((x) => x.id === p.id)) }).map((n) => `, ${n.replace(/^That's /, '').replace(/^That overlaps /, 'over ').replace(/\.$/, '')}`);
+    const moved = `Moved ${i.title} to ${range(to)}.`;
+    toast.show(oneSentence(`Moved ${i.title} to ${range(to)}${notes.join('')}.`, ...actions.tookOff(off)), {
       step: {
         name: 'Move',
         words: moved,

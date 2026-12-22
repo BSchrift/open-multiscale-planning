@@ -196,7 +196,7 @@ test('a pause running to the end asks the end question, whose Resume runs into t
   await expect(panel.getByRole('listitem').first()).toContainText('now 2:28pm to 2:58pm');
   await page.screenshot({ path: info.outputPath(`resume-shift-${info.project.name}.png`) });
   await panel.getByRole('button', { name: 'Apply' }).click();
-  await expect(page.getByText('Rest of today shifted.')).toBeVisible();
+  await expect(page.getByText('Shifted the rest of today.')).toBeVisible();
   await expect(page.getByRole(phone ? 'slider' : 'button', { name: /^Paint the fence, 2:28pm to 2:58pm/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -512,7 +512,7 @@ test("Mark done in a block's popup: one later today finishes its task and frees 
   const done = section('Paint the fence').getByRole('button', { name: 'Mark done' });
   if (phone) await expectTapTarget(done);
   await done.click();
-  await expect(page.getByText('Marked Paint the fence done. Its 4pm block came off the calendar, so that time is free.')).toBeVisible();
+  await expect(page.getByText('Marked Paint the fence done and removed its 4pm block.')).toBeVisible();
   await expect(later).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(later).toBeVisible();
@@ -574,7 +574,7 @@ test('a clash with the calendar shifts the rest of today', async ({ page }, info
   await expect(panel.getByRole('listitem').first()).toContainText('now 4:30pm to 5:30pm');
   await page.screenshot({ path: info.outputPath(phone ? 'shift-phone.png' : 'shift-desktop.png') });
   await panel.getByRole('button', { name: 'Apply' }).click();
-  await expect(page.getByText('Rest of today shifted. Time blocks calendar will update.')).toBeVisible();
+  await expect(page.getByText('Shifted the rest of today.')).toBeVisible();
   await expect(page.getByRole(phone ? 'slider' : 'button', { name: /^Write the report, 4:30pm to 5:30pm/ })).toBeVisible();
   expect(errors).toEqual([]);
 });

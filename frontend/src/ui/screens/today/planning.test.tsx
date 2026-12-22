@@ -78,7 +78,7 @@ describe('the card to plan', () => {
   it.each(['desktop', 'phone'] as Layout[])('on %s, Start planning places a block from now with Undo, and opens planning on its week', async (layout) => {
     const t = await open({ layout });
     await userEvent.click(within(await card()).getByRole('button', { name: 'Start planning' }));
-    expect(await screen.findByText('Planning until 10:30am.')).toBeVisible();
+    expect(await screen.findByText('Started planning until 10:30am.')).toBeVisible();
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: NEXT } });
     expect(await blocksOf(t, NEXT_ID)).toMatchObject([{ start: FRIDAY, end: at('2026-11-06', '10:30'), started_at: FRIDAY }]);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -123,7 +123,7 @@ describe('the card to plan', () => {
     expect(within(sheet).getByRole('button', { name: 'Schedule planning for Saturday, Nov 7 at 9am' })).toBeVisible();
     expect(document.activeElement).toBe(within(sheet).getByRole('button', { name: 'Start planning now' }));
     await userEvent.click(within(sheet).getByRole('button', { name: 'Start planning now' }));
-    expect(await screen.findByText('Planning until 10:30am.')).toBeVisible();
+    expect(await screen.findByText('Started planning until 10:30am.')).toBeVisible();
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: NEXT } });
     expect(await blocksOf(t, NEXT_ID)).toMatchObject([{ start: FRIDAY, end: at('2026-11-06', '10:30'), started_at: FRIDAY }]);
   });
@@ -137,7 +137,7 @@ describe('the card to plan', () => {
     expect(length).toHaveAttribute('step', '5');
     fireEvent.change(length, { target: { value: '50' } });
     await userEvent.click(within(sheet).getByRole('button', { name: 'Schedule planning for Saturday, Nov 7 at 9am' }));
-    expect(await screen.findByText('Planning scheduled for Sat 9am.')).toBeVisible();
+    expect(await screen.findByText('Scheduled planning for Sat 9am.')).toBeVisible();
     expect(await blocksOf(t, NEXT_ID)).toMatchObject([{ start: at('2026-11-07', '09:00'), end: at('2026-11-07', '09:50') }]);
     const set = await screen.findByRole('region', { name: 'Planning is set for Sat 9am.' });
     expect(screen.queryByRole('region', { name: 'Plan Nov 9 to 15' })).toBeNull();
@@ -200,7 +200,7 @@ describe('the card, once the week has started unplanned', () => {
     const c = await card('Plan Nov 2 to 8');
     expect(within(c).getByText('1 in your Inbox')).toBeVisible();
     await userEvent.click(within(c).getByRole('button', { name: 'Start planning' }));
-    expect(await screen.findByText('Planning until 9:30am.')).toBeVisible();
+    expect(await screen.findByText('Started planning until 9:30am.')).toBeVisible();
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: THIS } });
     expect(await blocksOf(t, THIS_ID)).toMatchObject([{ start: MONDAY, end: at(THIS, '09:30'), started_at: MONDAY }]);
   });

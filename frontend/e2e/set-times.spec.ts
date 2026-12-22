@@ -142,7 +142,7 @@ test('Today shows the session at its set time, and Remove from calendar puts it 
   await expect(popup.getByRole('button', { name: 'Change its set times' })).toBeVisible();
   await shoot(page, info, 'remove');
   await popup.getByRole('button', { name: 'Remove from calendar' }).click();
-  await expect(page.getByText("Removed Morning run from Tue 7am. It's in To schedule.")).toBeVisible();
+  await expect(page.getByText("Removed Morning run from Tue 7am and moved it to To schedule.")).toBeVisible();
   // The popup stays, with the practice's fields; Cancel puts it away.
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toHaveCount(0);

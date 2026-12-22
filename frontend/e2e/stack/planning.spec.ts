@@ -32,7 +32,7 @@ test('two devices starting planning make one task, and a skip on one holds on th
     await expect(d.page.getByRole('tablist', { name: 'Planning steps' })).toBeVisible();
   };
   await start(a);
-  await expect(a.page.getByText(/^Planning until .*\.$/)).toBeVisible();
+  await expect(a.page.getByText(/^Started planning until .*\.$/)).toBeVisible();
   await syncNow(a.page);
   await start(b);
   for (const d of [b, a]) await syncNow(d.page);

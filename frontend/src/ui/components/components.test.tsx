@@ -126,11 +126,11 @@ describe('Toast', () => {
   it('with focus moved to Undo, Undo is described by the message, so focus reads what it undoes', async () => {
     function Saver() {
       const toast = useToast();
-      return <button onClick={() => toast.show('Saved to Inbox, 2pm to 2:30pm', { undo: vi.fn(), focusUndo: true, spoken: 'Call the bank, beside Team sync.' })}>save</button>;
+      return <button onClick={() => toast.show('Saved Call the bank to Inbox, 2pm to 2:30pm.', { undo: vi.fn(), focusUndo: true, spoken: "It's beside Team sync." })}>save</button>;
     }
     await inApp(<Saver />);
     await userEvent.click(screen.getByText('save'));
-    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription('Saved to Inbox, 2pm to 2:30pm. Call the bank, beside Team sync.');
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription("Saved Call the bank to Inbox, 2pm to 2:30pm. It's beside Team sync.");
   });
 
   it("places the Inbox clear card so its check lands on the page's, once the page draws it; centred without one", async () => {
@@ -212,7 +212,7 @@ describe('Toast', () => {
     await screen.findByText('Renamed to Paint the gate.');
     await transact(platform.db, clock, (w) => w.set('task', 't', { title: 'Paint the shed' }));
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(await screen.findByText("Can't undo: Paint the shed changed since.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't undo: Paint the shed changed since.")).toBeInTheDocument();
     expect(await title()).toBe('Paint the shed');
   });
 

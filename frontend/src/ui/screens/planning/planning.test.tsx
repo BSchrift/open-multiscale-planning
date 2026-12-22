@@ -251,7 +251,7 @@ describe('Does it fit?', () => {
     const open = await screen.findByRole('button', { name: 'Does it fit? 2h 15m planned, 95h 45m free of 98h' });
     expect(open.closest('.flowtop')).not.toBeNull();
     for (const step of ['Pick', /^Inbox/]) {
-      await userEvent.click(screen.getByRole('button', { name: step }));
+      await userEvent.click(screen.getByRole('tab', { name: step }));
       await userEvent.click(screen.getByRole('button', { name: 'Does it fit? 2h 15m planned, 95h 45m free of 98h' }));
       const sheet = await screen.findByRole('dialog', { name: 'Does it fit?' });
       expect(within(sheet).getByText('2h 15m')).toBeInTheDocument();
@@ -413,10 +413,10 @@ describe('the Review step', () => {
   it('Place now opens Schedule, and a day opens Schedule on that day', async () => {
     await openPlanning({ step: 3, layout: 'phone', seed: review });
     await userEvent.click(within(await screen.findByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Place now' }));
-    expect(await screen.findByRole('button', { name: /^Schedule/, current: 'step' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: /^Schedule/, selected: true })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: 'Review' }));
     await userEvent.click(within(await screen.findByRole('region', { name: 'Week by day' })).getByRole('button', { name: 'Fri Nov 6: 0m planned' }));
-    expect(await screen.findByRole('button', { name: /^Schedule/, current: 'step' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: /^Schedule/, selected: true })).toBeInTheDocument();
     expect(within(screen.getByRole('group', { name: 'Compare days' })).getByRole('button', { pressed: true })).toHaveAccessibleName(/^Fri Nov 6/);
   });
 
@@ -428,7 +428,7 @@ describe('the Review step', () => {
     expect(within(next).getByText('Mon Nov 9, 2pm')).toBeVisible();
     expect(await blocksOf(t.db, 'planning:week:2026-11-09')).toEqual([]);
     await userEvent.click(screen.getByRole('button', { name: 'Finish plan' }));
-    expect(await screen.findByText('Week planned. Next planning Mon Nov 9, 2pm.')).toBeVisible();
+    expect(await screen.findByText('Planned the week and scheduled the next planning for Mon Nov 9, 2pm.')).toBeVisible();
     await waitFor(() => expect(close).toHaveBeenCalled());
     expect((await getRecord(t.db, 'week_plan', weekPlanId('2026-11-02')))?.finished_at).toBe('2026-11-02T20:00:00Z');
     expect(await blocksOf(t.db, 'planning:week:2026-11-09')).toMatchObject([{ start: '2026-11-09T20:00:00Z', end: '2026-11-09T20:30:00Z' }]);
@@ -451,7 +451,7 @@ describe('the Review step', () => {
     const finish = await screen.findByRole('button', { name: 'Finish plan' });
     expect(screen.queryByRole('region', { name: 'Next planning' })).toBeNull();
     await userEvent.click(finish);
-    expect(await screen.findByText('Week planned.')).toBeVisible();
+    expect(await screen.findByText('Planned the week.')).toBeVisible();
     expect(await blocksOf(t.db, 'planning:week:2026-11-09')).toEqual([]);
   });
 
@@ -466,7 +466,7 @@ describe('the Review step', () => {
     });
     expect(within(await screen.findByRole('region', { name: 'Next planning' })).getByText('Sun Nov 8, 4pm')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Finish plan' }));
-    expect(await screen.findByText('Week planned.')).toBeVisible();
+    expect(await screen.findByText('Planned the week.')).toBeVisible();
     expect((await blocksOf(t.db, 'planning:week:2026-11-09')).map((b) => b.id)).toEqual(['p9']);
   });
 
@@ -495,7 +495,7 @@ describe('the Review step', () => {
       await screen.findByRole('button', { name: 'Finish plan' });
       t.clock.set('2026-11-02T20:04:00Z');
       await userEvent.click(screen.getByRole('button', { name: 'Finish plan' }));
-      expect(await screen.findByText('Week planned in 4m.')).toBeVisible();
+      expect(await screen.findByText('Planned the week in 4m.')).toBeVisible();
     });
   });
 
@@ -549,7 +549,7 @@ describe('the Review step', () => {
       // Sunday, Nov 8 at 5pm in Chicago.
       const t = await openPlanning({ step: 3, params: { week: '2026-11-09' }, close, seed: seed({ start: '2026-11-08T23:00:00Z', end: '2026-11-08T23:30:00Z' }) });
       await userEvent.click(await screen.findByRole('button', { name: 'Finish plan' }));
-      expect(await screen.findByText('Week planned. Sun 5pm is free again. Next planning Mon Nov 9, 2pm.')).toBeVisible();
+      expect(await screen.findByText('Planned the week, freed Sun 5pm and scheduled the next planning for Mon Nov 9, 2pm.')).toBeVisible();
       expect((await getRecord(t.db, 'task', PLAN))?.done_at).toBe('2026-11-02T20:00:00Z');
       expect((await getRecord(t.db, 'time_block', 'p1'))?.cancelled).toBe(true);
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));

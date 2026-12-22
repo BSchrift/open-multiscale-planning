@@ -306,7 +306,7 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
       </Part>
 
       <Part title="Toast and sheet">
-        <div className="toast withaction" style={{ position: 'static' }}>
+        <div className="toast" style={{ position: 'static' }}>
           <span>Marked done after 19m.</span>
           <button className="toastact" type="button">
             Undo

@@ -105,7 +105,7 @@ for (const width of [390, 375]) {
     await page.setViewportSize({ width, height: 844 });
     await open(page);
     const tabs = page.getByRole('navigation', { name: 'Main' }).getByRole('button');
-    await expect(tabs).toHaveText(['Today', 'Plan', 'Inbox', 'Goals', 'More']);
+    await expect(tabs).toHaveText(['Today', 'Inbox', 'Plan', 'Goals', 'More']);
     for (const body of [28, 53]) {
       await textSize(page, body);
       expect(await spills(tabs), `at ${body}pt`).toEqual([]);

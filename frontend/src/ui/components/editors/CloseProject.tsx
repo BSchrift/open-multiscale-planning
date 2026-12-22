@@ -28,6 +28,7 @@ import { Button } from '../ds/Button';
 import { useFieldError } from '../ds/Controls';
 import { Icon } from '../ds/Icon';
 import './close.css';
+import { oneSentence } from '../../../core/sentence';
 
 /** A new end date, with 2 weeks, 1 month and 3 months as shortcuts from the end, or from today once it has passed. */
 function ChangeEndDate(props: { plan: ProjectPlan; ctx: PlanContext; onDone?(): void }) {
@@ -187,8 +188,7 @@ function closedSaid(name: string, state: 'finished' | 'dropped', outcomes: reado
     .filter(([count]) => count > 0)
     // Only the first says what was counted.
     .map(([count, say], i) => say(i === 0 ? ` ${count === 1 ? 'task' : 'tasks'}` : ''));
-  const said = parts.join(', ');
-  return `${state === 'finished' ? `Marked ${name} done.` : `Dropped ${name}.`} ${said.charAt(0).toUpperCase()}${said.slice(1)}.`;
+  return oneSentence(state === 'finished' ? `Marked ${name} done.` : `Dropped ${name}.`, ...parts);
 }
 
 /**

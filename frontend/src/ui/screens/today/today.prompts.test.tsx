@@ -51,7 +51,7 @@ describe('the end-of-block prompt', () => {
     const now = screen.getByRole('region', { name: 'Current block' });
     const ring = await within(now).findByRole('button', { name: 'Pause, 22 minutes spent, 44% of the block' });
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: null, paused_min: 38, end: at('14:28') });
-    expect(await screen.findByText('Resumed. It now ends at 2:28pm.')).toBeVisible();
+    expect(await screen.findByText('Resumed Write the report, now ending at 2:28pm.')).toBeVisible();
     // Pressed by mistake, a tap on the ring takes it back: paused from the same moment, and the block missed again.
     await userEvent.click(ring);
     await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: at('13:22'), end: at('13:50') }));
@@ -66,7 +66,7 @@ describe('the end-of-block prompt', () => {
     expect(slider).toHaveAttribute('aria-valuetext', '2h');
     slideTo(slider, 90);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Added to To schedule.')).toBeVisible();
+    expect(await screen.findByText('Answered Write the report with Partly, 1h 30m left.')).toBeVisible();
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toMatchObject({ result: 'partly', remaining_min: 90 });
     expect((await getRecord(t.db, 'task', 't1'))?.remaining_min).toBe(90);
   });
@@ -131,7 +131,7 @@ describe('the end-of-block prompt', () => {
   it("each answer to the prompt has Undo, which takes the answer back and reopens what Done finished", async () => {
     const t = await open(ended);
     await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Done' }));
-    expect(await screen.findByText('Write the report: done.')).toBeVisible();
+    expect(await screen.findByText('Answered Write the report with Done.')).toBeVisible();
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(at('13:00'));
     expect(t.history.next().undo).toBe('Answer');
     expect((await t.history.undo()).kind).toBe('done');
@@ -155,7 +155,7 @@ describe('the end-of-block prompt', () => {
       await w.create('time_block', { practice_id: 'pr', start: at('13:00'), end: at('13:30'), tz: ZONE }, 'pb');
     });
     await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'All 30m' }));
-    expect(await screen.findByText('Logged 30m')).toBeVisible();
+    expect(await screen.findByText('Answered Piano practice with Did it.')).toBeVisible();
     expect(t.history.next().undo).toBe('Answer');
     expect((await t.history.undo()).kind).toBe('done');
     expect((await getRecord(t.db, 'block_outcome', outcomeId('pb')))?.deleted_at).toBeTruthy();
@@ -201,7 +201,7 @@ describe('the end-of-block prompt', () => {
     expect(slider).toHaveAttribute('aria-valuetext', '15m');
     fireEvent.change(slider, { target: { value: '20' } });
     await userEvent.click(within(prompt).getByRole('button', { name: 'Log 20m' }));
-    expect(await screen.findByText('Logged 20m')).toBeVisible();
+    expect(await screen.findByText('Answered Piano practice with Some, 20m worked.')).toBeVisible();
     expect(await getRecord(t.db, 'block_outcome', outcomeId('pb'))).toMatchObject({ result: 'done', logged_min: 20 });
   });
 
@@ -212,7 +212,7 @@ describe('the end-of-block prompt', () => {
     });
     const prompt = await dialog('Block ended');
     await userEvent.click(within(prompt).getByRole('button', { name: 'All 30m' }));
-    expect(await screen.findByText('Logged 30m')).toBeVisible();
+    expect(await screen.findByText('Answered Piano practice with Did it.')).toBeVisible();
     expect(await getRecord(t.db, 'block_outcome', outcomeId('pb'))).toMatchObject({ result: 'done', logged_min: 30 });
   });
 

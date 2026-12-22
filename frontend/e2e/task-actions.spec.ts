@@ -79,7 +79,7 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   await shoot(page, popup, shot('dates'));
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(popup).toHaveCount(0);
-  await expect(toast(page).getByText('Saved Return the drill.')).toBeVisible();
+  await expect(toast(page).getByText('Changed Return the drill.')).toBeVisible();
   await expect(pane(page, 'One offs').getByText(/^Nov 4 to Nov 6/)).toBeVisible();
 
   // Mark done stays in the popup, as a block's does, with Undo putting the task back.
@@ -161,7 +161,7 @@ test("from a block on Today: the block's section takes the actions' place, and M
   const done = section.getByRole('button', { name: 'Mark done' });
   if (phone) await expectTapTarget(done);
   await done.click();
-  await expect(toast(page).getByText('Marked Draft the summary done. Its 4pm block came off the calendar, so that time is free.')).toBeVisible();
+  await expect(toast(page).getByText('Marked Draft the summary done and removed its 4pm block.')).toBeVisible();
   await expect(block).toHaveCount(0);
   await toast(page).getByRole('button', { name: 'Undo' }).click();
   await expect(block).toBeVisible();

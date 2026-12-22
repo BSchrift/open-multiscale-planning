@@ -81,7 +81,7 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   await page.getByRole('button', { name: 'Make it a practice' }).click();
   await expect(page.getByText(`${title} is now a practice.`)).toBeVisible();
   await page.getByRole('button', { name: 'Undo and go back' }).click();
-  await expect(page.getByText(`Undone: ${title} removed. ${title} is back.`)).toBeVisible();
+  await expect(page.getByText(`Undid: ${title} removed. ${title} is back.`)).toBeVisible();
 
   // Add to this week picks it for the week, and puts nothing on the calendar. A pill since the release that added Next
   // week; the switch on the release before, which the prod Test step meets.

@@ -8,17 +8,17 @@ import { useToast } from '../../components/Toast';
 /** Calendar and sign-in requests fail with a SyncError code. */
 function failure(error: unknown): string {
   const code = (error as { code?: unknown } | null)?.code;
-  if (code === 'offline') return "Couldn't reach the server. Try again when you're online.";
-  if (code === 'sign_in_expired') return 'Sign in first.';
-  return "That didn't work. Try again.";
+  if (code === 'offline') return "Couldn't reach Google Calendar: you're offline.";
+  if (code === 'sign_in_expired') return "Couldn't reach Google Calendar: you're signed out.";
+  return "Couldn't reach Google Calendar.";
 }
 
 /** What finishing a consent came to, for the server's refusals that say what to do. Anything else wasn't connected. */
 const CONNECT_OUTCOMES: Record<string, string> = {
-  connected: 'Calendar connected.',
-  google_scopes_missing: 'Calendar not connected. Leave every permission Google asks for ticked, then connect again.',
+  connected: 'Connected Google Calendar.',
+  google_scopes_missing: "Couldn't connect Google Calendar: every permission Google asks for has to stay ticked.",
   google_account_taken:
-    'Calendar not connected. This Google account is connected to another Multiscale account. Disconnect it there, or connect a different Google account.',
+    "Couldn't connect Google Calendar: this Google account is connected to another Multiscale account.",
 };
 
 export function useCalendarCall() {
@@ -45,7 +45,7 @@ export function useCalendarConnectToast() {
   useEffect(
     () =>
       sync?.onCalendarConnect((outcome) => {
-        const words = outcome === 'offline' || outcome === 'sign_in_expired' ? failure({ code: outcome }) : (CONNECT_OUTCOMES[outcome] ?? 'Calendar not connected.');
+        const words = outcome === 'offline' || outcome === 'sign_in_expired' ? failure({ code: outcome }) : (CONNECT_OUTCOMES[outcome] ?? "Couldn't connect Google Calendar.");
         toast.show(words, { stay: true });
       }),
     [sync, toast],

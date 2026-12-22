@@ -46,6 +46,7 @@ import { PickPhone } from './PickPhone';
 import { useUnpickAsk } from './UnpickAsk';
 import type { DayChange } from './TimePopover';
 import './pick.css';
+import { oneSentence } from '../../../../core/sentence';
 
 /** A task's time in Add suggested, which Open the day draws on its day in Schedule. */
 export interface SuggestedTime {
@@ -242,11 +243,11 @@ export function PickStep(
       await w.create(type, fields, id);
       const picked = pick === null ? { writes: [] } : await pickChange(w, into, id, pick, clock);
       const timed = type === 'task' ? await placeSetTimes(w, clock, { ...(fields as Fields<'task'>), id } as Task) : { writes: [], placed: [] };
-      placed = timed.placed.length ? ` ${placedMessage(timed.placed, clock)}` : '';
+      placed = timed.placed.length ? placedMessage(timed.placed, clock) : '';
       return { writes: [...timed.writes, ...picked.writes, { type, id, fields: { deleted_at: nowInstant(clock) } }] };
     });
     if (!done) return undefined;
-    undoable(done, `${message}${placed}`, { name: 'Add', subject: { type, id }, ...(placed ? { words: message } : {}) }, {
+    undoable(done, oneSentence(message, placed), { name: 'Add', subject: { type, id }, ...(placed ? { words: message } : {}) }, {
       ...(pick === null || into !== week ? {} : { spoken: `${fitWords(use.used + pick)}.` }),
       ...(stay ? { stay } : {}),
     });
@@ -363,10 +364,10 @@ export function PickStep(
       if (!done) return;
       setDoneHere((d) => ({ ...d, ...each }));
       const ids = Object.keys(each);
-      const words = rows.length === 1 ? `${rows[0]!.title} done.` : `${tasks(rows.length)} done.`;
+      const words = `Marked ${rows.length === 1 ? rows[0]!.title : tasks(rows.length)} done.`;
       undoable(
         done,
-        `${words}${freed ? ` ${formatMinutes(freed)} freed.` : ''}`,
+        oneSentence(words, freed > 0 && `Freed ${formatMinutes(freed)}.`),
         {
           name: 'Mark done',
           subject: ofTask(rows[0]!),
@@ -489,7 +490,7 @@ export function PickStep(
         weekChanged && `${formatMinutes(minutes)} this week`,
         estChanged && (estimate ? `${formatMinutes(estimate)} ${left ? 'left' : 'estimate'}` : 'no estimate'),
       ].filter(Boolean);
-      undoable(done, `${t.title}, ${parts.join(', ')}.`, { name: 'Save', subject: ofTask(row) });
+      undoable(done, `Changed ${t.title} to ${parts.join(', ')}.`, { name: 'Save', subject: ofTask(row) });
     },
     dropFromWeek: (row, focusUndo = false) => outOfWeek([row], focusUndo),
     isDone: (row) => row.done || !!doneHere[row.c.task.id],
@@ -500,10 +501,10 @@ export function PickStep(
       setDoneHere((d) => ({ ...d, [t.id]: done.reverse }));
       // Its pick goes with it, so say what that freed. The toast is the announcement; its spoken words end with the fit.
       const freed = row.c.picked ? row.c.week : 0;
-      const words = `${row.title} done.`;
+      const words = `Marked ${row.title} done.`;
       undoable(
         done,
-        freed ? `${words} ${formatMinutes(freed)} freed.` : words,
+        freed ? oneSentence(words, `Freed ${formatMinutes(freed)}.`) : words,
         { name: 'Mark done', subject: ofTask(row), ...(freed ? { words } : {}), after: () => setDoneHere(({ [t.id]: _, ...rest }) => rest) },
         { spoken: `${freeWords(use.free + freed)}.`, focusUndo },
       );

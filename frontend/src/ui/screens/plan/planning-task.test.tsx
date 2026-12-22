@@ -32,7 +32,7 @@ describe("the stretch's planning row on Today", () => {
     expect(within(row).getByText(/Jan 1 to Mar 31 · About 45m/)).toBeVisible();
     expect(screen.queryByText(/Plan the next stretch\. It starts/)).toBeNull();
     await userEvent.click(within(row).getByRole('button', { name: /^Schedule for .*: planning$/ }));
-    expect(await screen.findByText(/^Planning scheduled for /)).toBeVisible();
+    expect(await screen.findByText(/^Scheduled planning for /)).toBeVisible();
     expect(await blocksOf(t)).toHaveLength(1);
     expect(await getRecord(t.db, 'task', ID)).toMatchObject({ kind: 'planning', title: 'Plan Jan 1 to Mar 31' });
   });
@@ -41,7 +41,7 @@ describe("the stretch's planning row on Today", () => {
     const t = await renderScreen('today', { now: THURSDAY, zone: ZONE, seed: planned });
     const row = await screen.findByRole('region', { name: 'Plan the next stretch' });
     await userEvent.click(within(row).getByRole('button', { name: 'Delete planning task: Plan Jan 1 to Mar 31' }));
-    expect(await screen.findByText('Planning for Jan 1 to Mar 31 deleted.')).toBeVisible();
+    expect(await screen.findByText('Deleted planning for Jan 1 to Mar 31.')).toBeVisible();
     expect((await getRecord(t.db, 'task', ID))?.deleted_at).toBe(THURSDAY);
   });
 
@@ -86,7 +86,7 @@ describe('the stretch flow and its planning task', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Finish' }));
     await waitFor(() => expect(close).toHaveBeenCalled());
-    expect(await screen.findByText('Your plan for Jan 1 to Mar 31 is set. Sat 9am is free again.')).toBeVisible();
+    expect(await screen.findByText('Planned Jan 1 to Mar 31 and freed Sat 9am.')).toBeVisible();
     expect((await getRecord(t.db, 'task', ID))?.done_at).toBe(THURSDAY);
     expect((await getRecord(t.db, 'time_block', 'sb'))?.cancelled).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -103,7 +103,7 @@ describe('the stretch flow and its planning task', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Finish' }));
     await waitFor(() => expect(close).toHaveBeenCalled());
-    await screen.findByText('Your plan for Jan 1 to Mar 31 is set. Sat 9am is free again.');
+    await screen.findByText('Planned Jan 1 to Mar 31 and freed Sat 9am.');
     t.clock.set(at('2026-12-24', '10:01'));
     expect(t.history.next().undo).toBe('Finish');
     expect((await t.history.undo()).kind).toBe('done');

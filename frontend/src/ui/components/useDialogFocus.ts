@@ -55,8 +55,8 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
           last.focus();
         } else if (!event.shiftKey && document.activeElement === last) {
           event.preventDefault();
-          // A toast's Undo sits outside, after the last control, so Tab reaches it before going round.
-          const undo = document.querySelector<HTMLElement>('.toast .toastact');
+          // A toast's Undo and Close sit outside, after the last control, so Tab reaches them before going round.
+          const undo = document.querySelector<HTMLElement>('.toast button');
           (undo && !element.contains(undo) ? undo : first).focus();
         }
       }

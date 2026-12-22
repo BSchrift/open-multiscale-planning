@@ -150,7 +150,7 @@ test('turning the schedule off says there will be no stretches after this one; C
   await scheduled.uncheck();
   await editor.getByRole('button', { name: 'Save' }).click();
   // With no schedule this stretch runs to its end, and the next is planned whenever you like.
-  await expect(page.getByText('Planning is no longer on a schedule.')).toBeVisible();
+  await expect(page.getByText('Turned off planning on a cadence.')).toBeVisible();
   await expect(stretchCard(page).getByRole('heading', { name: 'Oct 1 to Dec 31' })).toBeVisible();
   await expect(stretchCard(page)).toContainText('Ends Thu Dec 31');
   await expect(stretchCard(page)).not.toContainText('Calendar quarters');

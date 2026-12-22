@@ -120,7 +120,7 @@ test('Choose another time: the block waits on the calendar to drag beside what i
     await page.screenshot({ path: info.outputPath('planning-place-desktop.png') });
   }
   await page.getByRole('button', { name: 'Place here' }).click();
-  await expect(page.getByText(`Planning scheduled for ${said(when)}.`)).toBeVisible();
+  await expect(page.getByText(`Scheduled planning for ${said(when)}.`)).toBeVisible();
   // On phone, Today shows Saturday, where the block went, and its row saying when is today's. Today is pressed from
   // the keyboard, since a press with the pointer puts the toast and its Undo away.
   if (phone) await page.locator('.tdhead').getByRole('button', { name: 'Today' }).press('Enter');

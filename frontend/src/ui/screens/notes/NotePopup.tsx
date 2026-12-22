@@ -117,14 +117,14 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
       if (!made) return;
       close(false);
       // The note leaves the list it was in, so focus moves to Undo rather than the page.
-      toast.show(`Moved ${name} to your Inbox.`, { step: { name: 'Save', subject, ...made }, focusUndo: true });
+      toast.show(`Moved ${name} to Inbox.`, { step: { name: 'Save', subject, ...made }, focusUndo: true });
       return;
     }
     if (!changed) return close();
     const saved = await save.run(edits, tagChange);
     if (!saved) return;
     close();
-    toast.show(`Saved ${name}.`, { step: { name: 'Save', subject, ...saved } });
+    toast.show(`Changed ${name}.`, { step: { name: 'Save', subject, ...saved } });
   };
 
   const deleteIt = async () => {

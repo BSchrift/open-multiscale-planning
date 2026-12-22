@@ -76,7 +76,7 @@ describe('One offs on desktop', () => {
     await userEvent.click(show);
     expect(show).toHaveAttribute('aria-expanded', 'true');
     expect(box('Return the drill')).toBeChecked();
-    expect(screen.getByRole('button', { name: 'Return the drill' }).parentElement).toHaveClass('done');
+    expect(screen.getByRole('button', { name: 'Return the drill, done' }).parentElement).toHaveClass('done');
     expect(lineOf('Return the drill')).toBe('Done today');
     expect(screen.queryByRole('button', { name: /date for Return the drill/ })).toBeNull();
 
@@ -236,7 +236,7 @@ describe('a one off at a time of day', () => {
 describe("changing how a one off repeats, in its popup", () => {
   /** A row's name opens its popup, which has the add form's repeat fields. */
   const popupOf = async (title: string) => {
-    await userEvent.click(await screen.findByRole('button', { name: title }));
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^${title}(,|$)`) }));
     return screen.findByRole('dialog', { name: title });
   };
   const save = async (popup: HTMLElement) => {

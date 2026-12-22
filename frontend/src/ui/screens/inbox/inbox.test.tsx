@@ -144,7 +144,7 @@ describe('Inbox on phone', () => {
     await userEvent.click(await screen.findByRole('option', { name: 'One offs' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add to One offs' }));
     // Process closes itself on the last item, and focus goes to the Inbox's heading, since its button has gone.
-    expect(await screen.findByText('Inbox clear', { selector: '.inboxclear p' })).toBeInTheDocument();
+    expect(await screen.findByText('Inbox clear', { selector: '.inboxclear h2' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Inbox', level: 1 })).toHaveFocus());
     expect(document.querySelector('.clearveil')).toHaveTextContent('Inbox clear1 item processed');
@@ -163,7 +163,7 @@ describe('Inbox on phone', () => {
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'i1'))?.kind).toBe('inbox'));
     // The list is back and the check gone, and focus, lost with the Undo button, goes to Process.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Process 1 item' })).toHaveFocus());
-    expect(screen.queryByText('Inbox clear', { selector: '.inboxclear p' })).toBeNull();
+    expect(screen.queryByText('Inbox clear', { selector: '.inboxclear h2' })).toBeNull();
   });
 });
 

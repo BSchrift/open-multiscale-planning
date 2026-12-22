@@ -27,7 +27,7 @@ import { Menu } from '../Menu';
 import { useFocusLanding } from '../useFocusLanding';
 import { BlockDetailBody } from './BlockDetail';
 import { dayName, formatRange } from './describe';
-import { CHOICES, Stepper, WORDS } from './MissedSheet';
+import { BlockStepper, CHOICES, WORDS } from './MissedSheet';
 import { useBlockCommands } from './useBlockCommands';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
@@ -178,7 +178,7 @@ export function BlockSection(props: {
             </div>
           ) : (
             <div className="row blocksecacts">
-              <Stepper block={block} value={left} onChange={setLeft} />
+              <BlockStepper block={block} value={left} onChange={setLeft} />
               <Button variant={loud} size="compact" type="button" pending={actions.pending} aria-label={`Save ${spokenMinutes(left)} ${practice ? 'worked' : 'left'}`} onClick={() => answer('partly', left)}>
                 Save
               </Button>

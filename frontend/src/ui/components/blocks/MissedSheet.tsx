@@ -9,7 +9,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { halfOfPractice, partlyLeft, spentLine, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
-import { formatMinutes, formatTime, formatWeekday, localDate } from '../../../core/dates';
+import { formatMinutes, formatTime, formatWeekday, localDate, spokenMinutes } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
 import type { Minutes } from '../../../core/types';
@@ -24,6 +24,7 @@ import './missed.css';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
 import { answeredCount, answeredWords } from './answerWords';
+import { Stepper } from '../ds/Parts';
 
 type Choice = BlockAnswer['result'];
 export const CHOICES: readonly Choice[] = ['done', 'partly', 'not'];
@@ -53,24 +54,22 @@ export function answerFor(b: BlockRow, choice: Choice, minutes: Minutes): BlockA
   return choice === 'partly' ? { result: 'partly', remaining_min: minutes } : { result: choice };
 }
 
-export function Stepper(props: { block: BlockRow; value: Minutes; onChange(minutes: Minutes): void }) {
-  const { block, value } = props;
-  const steps = stepsFor(block);
-  const less = steps.filter((m) => m < value).at(-1);
-  const more = steps.find((m) => m > value);
-  const what = block.practice_id ? 'done' : 'left';
+/** A block's minutes, left or worked, in the one Stepper. */
+export function BlockStepper(props: { block: BlockRow; value: Minutes; onChange(minutes: Minutes): void }) {
+  const { block, value, onChange } = props;
+  const what = block.practice_id ? 'worked' : 'left';
   return (
-    <div className="missstepper">
-      <button type="button" aria-label={`Less time ${what}: ${nameOf(block)}`} disabled={less == null} onClick={() => less != null && props.onChange(less)}>
-        <Icon name="minus" />
-      </button>
-      <span aria-live="polite">
-        {formatMinutes(value)} {what}
-      </span>
-      <button type="button" aria-label={`More time ${what}: ${nameOf(block)}`} disabled={more == null} onClick={() => more != null && props.onChange(more)}>
-        <Icon name="plus" />
-      </button>
-    </div>
+    <Stepper
+      label={`Time ${what}: ${nameOf(block)}`}
+      value={value}
+      steps={stepsFor(block)}
+      onChange={onChange}
+      shown={(m) => `${formatMinutes(m)} ${what}`}
+      said={(m) => `${spokenMinutes(m)} ${what}`}
+      less={`Less time ${what}`}
+      more={`More time ${what}`}
+      row={nameOf(block)}
+    />
   );
 }
 
@@ -348,7 +347,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
                 <div className="missname">
                   <BlockName block={{ ...b, title: nameOf(b) }} className="rowname" />
                 </div>
-                <Stepper block={b} value={valueOf(b)} onChange={(m) => setMinutes((all) => ({ ...all, [b.id]: m }))} />
+                <BlockStepper block={b} value={valueOf(b)} onChange={(m) => setMinutes((all) => ({ ...all, [b.id]: m }))} />
               </div>
             ))}
             {stepRows.length > 1 && stepRows.some((b) => !b.practice_id) && <p className="small quiet">Each starts at what was left before.</p>}

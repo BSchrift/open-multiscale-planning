@@ -174,8 +174,8 @@ describe('the missed blocks sheet', () => {
     const dialog = await sheet();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Some: Piano' }));
     expect(within(dialog).getByRole('heading', { name: 'How much did you do?' })).toBeVisible();
-    expect(within(dialog).getByText('15m done')).toBeVisible();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'More time done: Piano' }));
+    expect(within(dialog).getByText('15m worked')).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'More time worked: Piano' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Answered Piano with Some, 20m worked.')).toBeVisible();
     expect(await outcome(t, 'pb')).toMatchObject({ result: 'done', logged_min: 20 });

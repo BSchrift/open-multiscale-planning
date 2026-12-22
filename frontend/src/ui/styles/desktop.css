@@ -76,7 +76,7 @@
 :where([data-layout='desktop']) .taskline input[type=checkbox]{flex:none;width:max(20px,1em);height:max(20px,1em);margin-top:var(--space-2)}
 :where([data-layout='desktop']) .taskline .rowbtn{flex:1 1 auto;width:auto}
 :where([data-layout='desktop']) .taskstatic{padding:var(--space-2);font-size:var(--fs-label)}
-:where([data-layout='desktop']) .popfield{display:flex;flex-direction:column;gap:var(--space-1);font-size:var(--fs-meta);color:var(--ink-3)}
+:where([data-layout='desktop']) .popfield{display:flex;flex-direction:column;gap:var(--space-1);font-size:var(--fs-label);color:var(--ink-2)}
 :where([data-layout='desktop']) .mform{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-2) var(--space-3);margin-bottom:var(--space-3)}
 :where([data-layout='desktop']) .mform>h2,:where([data-layout='desktop']) .mform>.row{grid-column:1/-1}
 :where([data-layout='desktop']) .inboxrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4);min-height:52px;padding:var(--space-2) 0;border-top:1px solid var(--hairline)}
@@ -102,7 +102,7 @@
 /* Welcome is a line and two buttons, so its column shrinks to them to sit in the middle too. */
 :where([data-layout='desktop']) .setup.welcome{width:fit-content}
 :where([data-layout='desktop']) .stack24{display:flex;flex-direction:column;gap:var(--space-6)}
-:where([data-layout='desktop']) .stack32{display:flex;flex-direction:column;gap:var(--space-8)}
+:where([data-layout='desktop']) .stack32{display:flex;flex-direction:column;gap:var(--space-6)}
 :where([data-layout='desktop']) .between{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4)}
 :where([data-layout='desktop']) .small{font-size:var(--fs-meta)}
 :where([data-layout='desktop']) .link{min-height:36px;padding:var(--space-1) var(--space-2);border:0;background:transparent;color:var(--accent-text);text-decoration:underline;text-underline-offset:2px}

@@ -29,6 +29,7 @@ import type { Platform } from '../../platform/types';
 import { Icon } from '../components/ds/Icon';
 import type { IconName } from '../components/ds/Icon';
 import { Button } from '../components/ds/Button';
+import { Loading } from '../components/ds/Layout';
 import { Tooltips } from '../components/ds/Tooltip';
 
 // The iPhone's widgets and their links: loaded only where they exist, so the browser's first load doesn't carry them.
@@ -56,7 +57,7 @@ export function AreaScreen(props: { area: AreaId; params: RouteParams; presentat
   const { Screen } = AREAS[props.area];
   return (
     <ScreenBoundary>
-      <Suspense fallback={null}>
+      <Suspense fallback={props.presentation === 'page' ? <Loading title={AREAS[props.area].label} /> : null}>
         <Screen params={props.params} layout={layout} presentation={props.presentation} close={props.close} />
       </Suspense>
     </ScreenBoundary>

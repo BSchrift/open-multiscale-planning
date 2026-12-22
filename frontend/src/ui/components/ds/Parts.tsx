@@ -70,13 +70,14 @@ export function ConfirmQuestion<T extends string = never>(props: {
 export const Stepper = forwardRef<
   HTMLDivElement,
   {
-    labelledBy: string;
+    /** The heading that names it, or its name. */
+    labelledBy?: string;
+    label?: string;
     value: number;
-    min: number;
-    max: number;
-    step: number;
+    /** Every value it can take, in order. */
+    steps: readonly number[];
     onChange(value: number): void;
-    /** The short value shown, such as '45m'. */
+    /** The short value shown, such as '45m left'. */
     shown(value: number): string;
     /** The value in full words, such as '45 minutes left'. */
     said(value: number): string;
@@ -86,17 +87,21 @@ export const Stepper = forwardRef<
     row?: string;
   }
 >(function Stepper(props, ref) {
+  const { value, steps } = props;
   const named = (words: string) => (props.row ? `${words}: ${props.row}` : words);
+  // From between steps, as a value read back can be, each goes to the next one its way.
+  const less = steps.filter((s) => s < value).at(-1);
+  const more = steps.find((s) => s > value);
   return (
-    <div ref={ref} className="stepper" role="group" aria-labelledby={props.labelledBy} tabIndex={-1}>
-      <Button type="button" icon="minus" label={named(props.less)} disabled={props.value <= props.min} onClick={() => props.onChange(Math.max(props.min, props.value - props.step))} />
+    <div ref={ref} className="stepper" role="group" aria-labelledby={props.labelledBy} aria-label={props.label} tabIndex={-1}>
+      <Button type="button" icon="minus" label={named(props.less)} disabled={less === undefined} onClick={() => less !== undefined && props.onChange(less)} />
       <span className="stepval">
-        <span aria-hidden="true">{props.shown(props.value)}</span>
+        <span aria-hidden="true">{props.shown(value)}</span>
         <span className="sr" role="status">
-          {props.said(props.value)}
+          {props.said(value)}
         </span>
       </span>
-      <Button type="button" icon="plus" label={named(props.more)} disabled={props.value >= props.max} onClick={() => props.onChange(Math.min(props.max, props.value + props.step))} />
+      <Button type="button" icon="plus" label={named(props.more)} disabled={more === undefined} onClick={() => more !== undefined && props.onChange(more)} />
     </div>
   );
 });

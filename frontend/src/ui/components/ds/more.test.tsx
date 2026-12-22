@@ -1,10 +1,12 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Card, Chip, Icon, ListRow, Segmented, Switch, TextField } from '.';
+import { Card, Chip, Empty, Icon, ItemRow, Loading, ListRow, Segmented, Switch, TextField } from '.';
+
+import { expectItemRows } from '../../app/testing';
 
 afterEach(cleanup);
 const css = readFileSync(join(import.meta.dirname, 'ds.css'), 'utf8');
@@ -101,5 +103,49 @@ describe('Segmented', () => {
     expect(screen.getByRole('radiogroup', { name: 'When should it start?' })).toHaveClass('seg stacked');
     expect(css).toMatch(/\.seg\.stacked,\s*:root\[data-text='large'\] \.seg \{[^}]*flex-direction: column/);
     expect(css).toMatch(/\.seg > button\[aria-checked='true'\] \{[^}]*background: var\(--accent-tint\)/);
+  });
+});
+
+describe('ItemRow', () => {
+  const row = (extra = {}) => (
+    <ItemRow id="t1" title="Collect the sources" states={['has details', 'done']} marks={<Icon name="notes" />} onOpen={() => {}} meta="1h · Due Wed" metaSaid="1 hour, due Wednesday" trailing={<button type="button">Choose a time</button>} {...extra} />
+  );
+  it('is opened by its title, named by it then its marks, with its meta and its action beside that button', () => {
+    render(row());
+    const title = screen.getByRole('button', { name: 'Collect the sources, has details, done' });
+    expect(title).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(title).not.toHaveAccessibleDescription();
+    expect(screen.getByText('1 hour, due Wednesday')).not.toHaveAttribute('aria-hidden');
+    expect(title.contains(screen.getByRole('button', { name: 'Choose a time' }))).toBe(false);
+    expect(document.querySelector('.itemrow [data-icon^="chevron"]')).toBeNull();
+    expectItemRows();
+  });
+
+  it('is refused with a control in its title, or a meta line nobody hears', () => {
+    const { container } = render(row({ meta: <span aria-hidden="true">1h</span>, metaSaid: undefined }));
+    expect(() => expectItemRows(container)).toThrow('hidden from screen readers');
+    cleanup();
+    render(row({ marks: <button type="button">x</button> }));
+    expect(() => expectItemRows()).toThrow('nested');
+  });
+});
+
+describe('Loading and Empty', () => {
+  it('draws the head at once, a spinner after half a second, and says so only when it is slow', () => {
+    vi.useFakeTimers();
+    render(<Loading title="Analytics" said="Preparing your export." />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Analytics' })).toBeVisible();
+    expect(document.querySelector('.spinner')).toBeNull();
+    act(() => void vi.advanceTimersByTime(600));
+    expect(document.querySelector('.spinner')).not.toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('');
+    act(() => void vi.advanceTimersByTime(4000));
+    expect(screen.getByRole('status')).toHaveTextContent('Preparing your export.');
+    vi.useRealTimers();
+  });
+
+  it('says an empty list in one line', () => {
+    render(<Empty>Nothing done yet today.</Empty>);
+    expect(screen.getByText('Nothing done yet today.').tagName).toBe('P');
   });
 });

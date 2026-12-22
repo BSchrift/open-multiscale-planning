@@ -60,7 +60,7 @@ describe('Stepper', () => {
       return (
         <>
           <h2 id="q">How much is left?</h2>
-          <Stepper labelledBy="q" value={m} min={5} max={600} step={5} onChange={setM} shown={(n) => `${n}m`} said={(n) => `${n} minutes left`} less="5 minutes less" more="5 minutes more" row="Write the report" />
+          <Stepper labelledBy="q" value={m} steps={[5, 10, 15]} onChange={setM} shown={(n) => `${n}m`} said={(n) => `${n} minutes left`} less="5 minutes less" more="5 minutes more" row="Write the report" />
         </>
       );
     }
@@ -73,6 +73,13 @@ describe('Stepper', () => {
     expect(screen.getByRole('status')).toHaveTextContent('10 minutes left');
     expect(less).not.toHaveAttribute('aria-disabled');
     expect(group.querySelector('.stepval > [aria-hidden="true"]')).toHaveTextContent('10m');
+    // At its end the button says so and keeps focus.
+    const more = screen.getByRole('button', { name: '5 minutes more: Write the report' });
+    await userEvent.click(more);
+    await userEvent.click(more);
+    expect(screen.getByRole('status')).toHaveTextContent('15 minutes left');
+    expect(more).toHaveAttribute('aria-disabled', 'true');
+    expect(more).toHaveFocus();
   });
 });
 

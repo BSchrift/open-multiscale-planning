@@ -254,8 +254,8 @@
   font-weight: var(--fw-strong);
 }
 
-.inboxclear p {
-  margin: 0;
+.inboxclear h2 {
+  font-size: inherit;
 }
 
 /* Centred in the room the page gives it, its words wrapping at large text. */

@@ -31,10 +31,6 @@
 /* The Partly step: a stepper for each row, and for a block's Partly in a task's popup. */
 [data-layout] .missed .missstep { display: grid; gap: var(--space-2); padding: var(--space-3) 0; border-bottom: 1px solid var(--hairline); }
 [data-layout] .missed .missstep + p { margin: var(--space-3) 0 0; }
-[data-layout] .missstepper { justify-self: start; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius-pill); }
-[data-layout] .missstepper button { width: 44px; height: 40px; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink); font-size: var(--fs-heading); line-height: 1; }
-[data-layout] .missstepper button:disabled { color: var(--line); }
-[data-layout] .missstepper span { min-width: 104px; text-align: center; font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; }
 
 [data-layout] .missed .missbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); padding-top: var(--space-3); }
 [data-layout] .missed .missbar .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
@@ -54,7 +50,6 @@
 [data-layout='phone'] .missed .missgrab { width: 36px; height: 5px; margin: var(--space-2) auto var(--space-1); border-radius: var(--radius-block); background: var(--line); }
 [data-layout='phone'] .missed .missans,
 [data-layout='phone'] .missed .missinfo { width: 44px; height: 44px; }
-[data-layout='phone'] .missstepper button { height: 44px; }
 /* Three answers with their words across a phone's width, each on one line. */
 [data-layout='phone'] .missed .missbar .btn { flex: 1 1 0; padding-left: var(--space-2); padding-right: var(--space-2); white-space: nowrap; }
 [data-layout='phone'] .missed .missbar .btn.pri { flex-grow: 3; }

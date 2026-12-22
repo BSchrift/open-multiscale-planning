@@ -256,7 +256,7 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         <div className="small quiet" id="ref-times">
           How many times
         </div>
-        <Stepper labelledBy="ref-times" value={3} min={1} max={7} step={1} shown={(n) => `${n} a week`} said={(n) => `${n} times a week`} less="How many times" more="How many times" onChange={() => {}} />
+        <Stepper labelledBy="ref-times" value={3} steps={[1, 2, 3, 4, 5, 6, 7]} shown={(n) => `${n} a week`} said={(n) => `${n} times a week`} less="How many times" more="How many times" onChange={() => {}} />
         <EstimateSlider label="Time estimate" value={320} onChange={() => {}} />
         <Editing />
         <div className="refgrid">

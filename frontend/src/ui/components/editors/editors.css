@@ -34,10 +34,10 @@
   flex-direction: column;
   gap: var(--space-1);
   font-size: var(--fs-label);
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
-[data-layout='phone'] .popfield .field {
+[data-layout] .popfield .field {
   color: var(--ink);
 }
 

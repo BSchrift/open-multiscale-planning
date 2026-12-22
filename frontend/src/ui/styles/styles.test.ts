@@ -32,7 +32,7 @@ describe('the stylesheets', () => {
         .split('}')
         .filter((rule) => rule.includes('line-through'))
         .flatMap((rule) => rule.split('{')[0]!.split(','))
-        .filter((selector) => !/\.(s-)?done\b/.test(selector))
+        .filter((selector) => !/\.(s-|is)?done\b/.test(selector))
         .map((selector) => `${file}: ${selector.trim()}`),
     );
     expect(struck).toEqual([]);
@@ -56,6 +56,25 @@ describe('the stylesheets', () => {
   // drawn in front. Each calendar draws the line before its blocks, so the line takes no z-index of its own (which would
   // lift it, dot and all, over them); the dot takes one. Phone Week's rows hold a block in the flow, under anything
   // positioned, so there the line is left out of a row that holds one, and only the dot shows. Neither takes a pointer.
+  // Where you are, on every surface that says it: ink, strong, on the wash, the other places in its set regular, and none
+  // of them filled on hover.
+  it.each([
+    ['styles/phone.css', '.tabs button', '.on'],
+    ['styles/desktop.css', '.nav button', '.on'],
+    ['styles/phone.css', '.flowstep', '.on'],
+    ['styles/desktop.css', '.steptab', '.on'],
+    ['styles/desktop.css', '.schedrow', '.cur'],
+    ['styles/phone.css', '.wday', '.on'],
+  ])('mark the current place in %s %s with one look, and only it strong', (file, place, on) => {
+    const css = readFileSync(join(ui, file), 'utf8');
+    const rule = (selector: string) => new RegExp(`\\) ${selector.replace(/[.]/g, '\\.')}\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+    expect(rule(place + on)).toContain('background:var(--wash)');
+    expect(rule(place + on)).toContain('color:var(--ink)');
+    expect(rule(place + on)).toContain('font-weight:var(--fw-strong)');
+    expect(rule(place)).not.toContain('--fw-strong');
+    expect(rule(place)).not.toMatch(/background:var\(/);
+  });
+
   it('draw the current-time line behind blocks, with only its dot in front, and let pointers through', () => {
     const rules = sheets.flatMap((file) =>
       readFileSync(join(ui, file), 'utf8')

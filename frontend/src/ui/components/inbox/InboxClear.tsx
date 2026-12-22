@@ -12,7 +12,7 @@ export function InboxClear(props: { inline?: boolean }) {
   return (
     <div className={props.inline ? 'inboxclear inline' : 'inboxclear centred'}>
       <DoneCheck quiet />
-      <p>Inbox clear</p>
+      <h2>Inbox clear</h2>
     </div>
   );
 }

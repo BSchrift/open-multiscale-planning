@@ -59,7 +59,7 @@ describe('the task popup opens from', () => {
   it('Done tasks', async () => {
     await open('oneoffs');
     await userEvent.click(await screen.findByRole('button', { name: 'Done tasks' }));
-    const name = await within(screen.getByRole('region', { name: 'Done tasks' })).findByRole('button', { name: 'Paint the fence' });
+    const name = await within(screen.getByRole('region', { name: 'Done tasks' })).findByRole('button', { name: 'Paint the fence, done' });
     await userEvent.click(name);
     await popup('Paint the fence');
     await closeBackTo(name);

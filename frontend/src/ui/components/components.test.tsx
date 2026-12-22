@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createEvent, fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -23,6 +23,9 @@ import { Sheet } from './Sheet';
 import { axisMonths, axisPercent } from './TimelineBar';
 import { CheckCircle, TaskRow } from './TaskRow';
 import { ToastProvider, useToast } from './Toast';
+import { ActionBar } from './ds/ActionBar';
+import { Button } from './ds/Button';
+import { useDialogFocus } from './useDialogFocus';
 
 afterEach(cleanup);
 
@@ -131,6 +134,51 @@ describe('Toast', () => {
     await inApp(<Saver />);
     await userEvent.click(screen.getByText('save'));
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription("Saved Call the bank to Inbox, 2pm to 2:30pm. It's beside Team sync.");
+  });
+
+  it("stays with another way on than Undo, until it's taken or closed, and so does one saying what couldn't be done", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const run = vi.fn();
+    let toast!: ReturnType<typeof useToast>;
+    function Host() {
+      toast = useToast();
+      return null;
+    }
+    await inApp(<Host />);
+    act(() => toast.show('Updated Multiscale.', { act: { label: "What's new", run } }));
+    act(() => void vi.advanceTimersByTime(20_000));
+    fireEvent.click(screen.getByRole('button', { name: "What's new" }));
+    expect(run).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Updated Multiscale.')).toBeNull();
+    act(() => toast.show("Couldn't save your change."));
+    act(() => void vi.advanceTimersByTime(20_000));
+    expect(screen.getByText("Couldn't save your change.")).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close message' }));
+    expect(screen.queryByText("Couldn't save your change.")).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("gives focus back to a layer's control when it goes, as the page behind can't take it", async () => {
+    let toast!: ReturnType<typeof useToast>;
+    function Host() {
+      toast = useToast();
+      const ref = useDialogFocus<HTMLDivElement>(() => undefined);
+      return (
+        <div ref={ref} role="dialog" aria-label="Tags" tabIndex={-1}>
+          <button type="button">Last</button>
+        </div>
+      );
+    }
+    await inApp(<Host />);
+    act(() => toast.show('Moved Call Sam to Later.', { undo: vi.fn() }));
+    const last = screen.getByRole('button', { name: 'Last' });
+    last.focus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Close message' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(last).toHaveFocus());
   });
 
   it("places the Inbox clear card so its check lands on the page's, once the page draws it; centred without one", async () => {
@@ -944,5 +992,49 @@ describe('TaskRow', () => {
     await inApp(<CheckCircle checked={false} label="Done" onChange={onChange} />);
     await userEvent.click(screen.getByRole('checkbox', { name: 'Done' }));
     expect(onChange).toHaveBeenCalledWith(true, screen.getByRole('checkbox', { name: 'Done' }));
+  });
+});
+
+describe('leaving a sheet', () => {
+  function Form(props: { dirty: boolean; onClose(): void; onSave(): void }) {
+    return (
+      <Sheet
+        title="Tag"
+        dirty={props.dirty}
+        onClose={props.onClose}
+        footer={
+          <ActionBar primary={<Button variant="primary" type="button" onClick={props.onSave}>Save</Button>}>
+            <Button type="button">Cancel</Button>
+          </ActionBar>
+        }
+      >
+        <input aria-label="Name" />
+      </Sheet>
+    );
+  }
+
+  it('with changes unsaved, Esc, Close and the scrim keep it open, say so over its buttons, and put focus on Save', async () => {
+    const onClose = vi.fn();
+    await inApp(<Form dirty onClose={onClose} onSave={vi.fn()} />);
+    const sheet = screen.getByRole('dialog', { name: 'Tag' });
+    for (const leave of [() => userEvent.keyboard('{Escape}'), () => userEvent.click(within(sheet).getByRole('button', { name: 'Close' })), () => userEvent.click(document.querySelector('.overlay')!)]) {
+      within(sheet).getByLabelText('Name').focus();
+      await leave();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(within(sheet).getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
+      expect(within(sheet).getByRole('button', { name: 'Save' })).toHaveFocus();
+    }
+    const said = within(sheet).getByRole('alert');
+    expect(said.compareDocumentPosition(within(sheet).getByRole('button', { name: 'Cancel' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('presses its one filled button on Enter in a text field', async () => {
+    const onSave = vi.fn();
+    // jsdom lays nothing out, and a button with no box is one that isn't shown.
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+    await inApp(<Form dirty={false} onClose={vi.fn()} onSave={onSave} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'errands{Enter}');
+    expect(onSave).toHaveBeenCalledOnce();
+    vi.restoreAllMocks();
   });
 });

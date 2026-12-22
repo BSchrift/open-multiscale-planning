@@ -26,6 +26,14 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+:root[data-text='large'] .itemrow {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+:root[data-text='large'] .itemtrail {
+  grid-column: 2;
+}
+
 :root[data-text='large'] .lrowtrail {
   justify-self: start;
 }

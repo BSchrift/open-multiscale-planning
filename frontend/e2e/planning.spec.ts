@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, macApp, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { EST_STEPS } from '../src/ui/components/estimateSteps';
 import { processTo } from './journeys/journey';
@@ -460,13 +460,44 @@ function countCommits(ids: readonly string[]) {
     }
   };
 }
-const commits = (page: Page) => page.evaluate(() => (window as unknown as { commits: number }).commits);
+
+/**
+ * The same count in the Mac app, whose main process runs the app's SQL through better-sqlite3 (electron/sqlite-driver.ts),
+ * so it counts there, from when it's called.
+ */
+async function countCommitsOnMac(page: Page, ids: readonly string[]) {
+  await macApp(page)!.evaluate(({ app }, counting) => {
+    const g = globalThis as unknown as { commits: number };
+    g.commits = 0;
+    let writes = false;
+    // The module the main process loaded, so its classes are the ones the app's database uses.
+    const Database = process.getBuiltinModule('node:module').createRequire(`${app.getAppPath()}/`)('better-sqlite3') as typeof import('better-sqlite3');
+    const scratch = new Database(':memory:');
+    const statement = Object.getPrototypeOf(scratch.prepare('SELECT 1')) as { run(...values: unknown[]): unknown };
+    scratch.close();
+    const run = statement.run;
+    statement.run = function (...values) {
+      const said = values.flatMap((v) => (v && typeof v === 'object' ? Object.values(v) : [v]));
+      if (said.some((v) => counting.includes(v as string))) writes = true;
+      return run.apply(this, values);
+    };
+    const exec = Database.prototype.exec;
+    Database.prototype.exec = function (sql: string) {
+      if (sql.startsWith('BEGIN')) writes = false;
+      if (sql === 'COMMIT' && writes) g.commits++;
+      return exec.call(this, sql);
+    };
+  }, ids);
+}
+const commits = (page: Page) =>
+  macApp(page)?.evaluate(() => (globalThis as unknown as { commits: number }).commits) ?? page.evaluate(() => (window as unknown as { commits: number }).commits);
 
 // The owner's report: dragging an estimate was laggy. Every step saved, and the thumb jumped back until it read back.
 test('dragging an estimate in Pick follows the mouse and saves once, where it was let go, with Undo', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', "Playwright's touchscreen only taps, and touch pointer events don't move a native range");
   // The task's estimate and its pick for this week.
-  await page.addInitScript(countCommits, ['t1', 'pick:2026-11-02:t1']);
+  const ids = ['t1', 'pick:2026-11-02:t1'];
+  await (onMac ? countCommitsOnMac(page, ids) : page.addInitScript(countCommits, ids));
   await startPlanning(page);
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   await page.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }).click();

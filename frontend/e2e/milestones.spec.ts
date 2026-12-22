@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { belongsTo, expectTapTarget, openSeeded, touchDrag } from './seed';
 import type { Seed } from './seed';

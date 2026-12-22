@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import { openSeeded, startPlanningOnToday } from './seed';
 
 // On phone, planning keeps a toast above its bottom bar, and the sheet in Schedule sits on top of it. Any press puts the

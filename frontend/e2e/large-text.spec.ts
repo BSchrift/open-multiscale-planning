@@ -9,7 +9,7 @@
 // grows with its words. The day's menu at 200% text fits the screen, each item's words inside it. In Settings, a reminder
 // slider's value stays inside its card.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';

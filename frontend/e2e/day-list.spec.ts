@@ -1,9 +1,10 @@
-// A day's list of tasks with no time: on phone, "For today" pinned under the strip's day row, three rows and "N more",
-// ticked in place; "For tomorrow" on the day after; and at the accessibility text sizes, scrolling with the page, folded.
+// A day's list of tasks with no time: on phone, "For today" pinned under the strip's day row, two rows, Add task and "N
+// more", ticked in place; "For tomorrow" on the day after; and at the accessibility text sizes, scrolling with the page,
+// folded. Today has its list with nothing on it too, open on Add task, which opens Capture on that day.
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, readRecord } from './seed';
+import { expectOnTop, expectTapTarget, openSeeded, readRecord } from './seed';
 import type { Seed } from './seed';
 import { openStrip } from './today';
 
@@ -32,11 +33,13 @@ const SEEDS: Seed[] = [
   { type: 'task', id: 't-plants', fields: { title: 'Water the plants', kind: 'one_off', ...once('2026-12-09'), done_at: at(9, '09:00') } },
 ];
 
-async function open(page: Page, records: Seed[] = SEEDS) {
-  await page.clock.install({ time: new Date(at(9, '13:00')) });
+async function open(page: Page, records: Seed[] = SEEDS, now = '13:00') {
+  await page.clock.install({ time: new Date(at(9, now)) });
   await openSeeded(page, records);
   await expect(page.getByRole('region', { name: "Today's timeline" })).toBeVisible();
 }
+/** Today with nothing on its list: its tasks have no day. */
+const NOTHING = SEEDS.map((s) => (s.type === 'task' && s.id !== 't-outline' ? { ...s, fields: { ...s.fields, schedule: null, next_due: null } } : s));
 const list = (page: Page, name = 'For today') => page.getByRole('region', { name });
 const circles = (region: Locator) => region.getByRole('checkbox');
 const shots = (name: string) => `${process.env.SHOTS_DIR ?? test.info().outputDir}/${name}.png`;
@@ -44,22 +47,22 @@ const shots = (name: string) => `${process.env.SHOTS_DIR ?? test.info().outputDi
 test.describe('phone', () => {
   test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "the phone's list"));
 
-  test('For today is pinned under the day row, three rows then "3 more", and stays there as the day scrolls', async ({ page }) => {
+  test('For today is pinned under the day row, two rows, Add task and "4 more", and stays there as the day scrolls', async ({ page }) => {
     await open(page);
     const band = list(page);
-    await expect(circles(band)).toHaveCount(3);
+    await expect(circles(band)).toHaveCount(2);
     expect(await circles(band).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual([
       'Pick up the parcel done',
       'Return the library books done',
-      'Email Sam the figures done',
     ]);
     const fold = band.getByRole('button', { name: /^For today/ });
     await expect(fold).toHaveAccessibleName('For today, 6 tasks, 1 hour, 2 not estimated');
     await expect(band.getByText('6 · 1h+')).toBeVisible();
-    await expect(band.getByRole('button', { name: '3 more' })).toBeVisible();
+    await expect(band.getByRole('button', { name: '4 more' })).toBeVisible();
+    const add = band.getByRole('button', { name: 'Add task for today' });
     await expect(band.getByRole('button', { name: 'Pick up the parcel, Inbox, between 3pm and 5pm' })).toBeVisible();
     await expect(band.getByRole('button', { name: 'Return the library books, One off, carried from Monday' })).toBeVisible();
-    for (const target of [band.locator('.checktarget').first(), fold, band.getByRole('button', { name: '3 more' })]) await expectTapTarget(target);
+    for (const target of [band.locator('.checktarget').first(), fold, band.getByRole('button', { name: '4 more' }), add]) await expectTapTarget(target);
     // The task with a block is on the timeline, not the list; the Due row is gone.
     await expect(band.getByRole('checkbox', { name: 'Outline chapter 3 done' })).toHaveCount(0);
     await expect(page.getByRole('group', { name: 'Due today' })).toHaveCount(0);
@@ -98,9 +101,9 @@ test.describe('phone', () => {
     await expect(band.getByRole('checkbox', { name: 'Return the library books done' })).not.toBeChecked();
     await expect.poll(async () => (await readRecord(page, 'task', 't-books'))?.done_at).toBeNull();
 
-    // "3 more" shows the rest, focus on the first of them, then what's done folds under "1 done".
-    await band.getByRole('button', { name: '3 more' }).click();
-    await expect(band.getByRole('checkbox', { name: 'Book a haircut done' })).toBeFocused();
+    // "4 more" shows the rest, focus on the first of them, then what's done folds under "1 done".
+    await band.getByRole('button', { name: '4 more' }).click();
+    await expect(band.getByRole('checkbox', { name: 'Email Sam the figures done' })).toBeFocused();
     await expect(circles(band)).toHaveCount(6);
     await band.getByRole('button', { name: '1 done' }).click();
     await expect(band.getByRole('checkbox', { name: 'Water the plants done' })).toBeChecked();
@@ -108,7 +111,7 @@ test.describe('phone', () => {
 
   test("a row's name opens its task, whose Schedule… places it from Today, taking it off the list", async ({ page }) => {
     await open(page);
-    await list(page).getByRole('button', { name: '3 more' }).click();
+    await list(page).getByRole('button', { name: '4 more' }).click();
     await list(page).getByRole('button', { name: 'Buy stamps, One off, 15 minutes' }).click();
     const popup = page.getByRole('dialog', { name: 'Buy stamps' });
     await popup.getByRole('button', { name: 'Schedule…' }).click();
@@ -142,13 +145,96 @@ test.describe('phone', () => {
     await expect(tomorrow.getByRole('button', { name: 'Order a present, One off, 30 minutes' })).toBeVisible();
     await expect(tomorrow.getByRole('button', { name: 'Pay the gas bill, One off, due Friday' })).toBeVisible();
     await expect(tomorrow.getByRole('checkbox', { name: 'Return the library books done' })).toHaveCount(0);
+    await tomorrow.getByRole('button', { name: 'Add task for tomorrow' }).click();
+    await expect(page.getByRole('dialog', { name: 'Capture' }).getByLabel('Day', { exact: true })).toHaveValue('2026-12-10');
+  });
+
+  test('opened past a third of the screen, by "4 more" or "1 done", it unpins and stays in view under the day row', async ({ page }) => {
+    // Each with the day scrolled down, where unpinned it would be up under the day row, its place in the page.
+    const opens = async (records: Seed[], name: string) => {
+      await open(page, records);
+      const band = list(page);
+      await expect(band).toHaveClass(/\bpinned\b/);
+      await band.getByRole('button', { name }).tap();
+      await expect(band).not.toHaveClass(/\bpinned\b/);
+      const slim = (await page.getByRole('button', { name: /\. Show the week$/ }).boundingBox())!;
+      const fold = (await band.getByRole('button', { name: /^For today/ }).boundingBox())!;
+      expect(fold.y).toBeGreaterThanOrEqual(slim.y + slim.height);
+      expect(fold.y).toBeLessThan(slim.y + slim.height + 24);
+    };
+    await opens(SEEDS, '4 more');
+    const open2 = new Set(['t-parcel', 't-books', 't-plants']);
+    await opens(NOTHING.map((s) => (open2.has(s.id!) ? SEEDS.find((x) => x.id === s.id)! : s)), '1 done');
+
+    // A small phone fits one task and Add task: a second, added from the list, unpins it, focus still on Add task in view.
+    await page.setViewportSize({ width: 375, height: 667 });
+    const one = NOTHING.map((s) => (s.id === 't-books' ? SEEDS.find((x) => x.id === s.id)! : s));
+    await open(page, one);
+    const band = list(page);
+    await expect(band).toHaveClass(/\bpinned\b/);
+    const add = band.getByRole('button', { name: 'Add task for today' });
+    await add.tap();
+    await page.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Fried rice');
+    await page.getByRole('button', { name: 'Save' }).tap();
+    await expect(band.getByRole('button', { name: 'Fried rice, Inbox' })).toBeVisible();
+    await expect(band).not.toHaveClass(/\bpinned\b/);
+    await expect(add).toBeFocused();
+    await expectOnTop(add);
+    await expectOnTop(band.getByRole('button', { name: /^For today/ }));
   });
 
   test('dark', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await open(page);
-    await expect(circles(list(page))).toHaveCount(3);
+    await expect(circles(list(page))).toHaveCount(2);
     await page.screenshot({ path: shots('phone-dark') });
+  });
+
+  test('with nothing on it, today has its list open on Add task, pinned over the time Today opens at, and a coming day has none', async ({ page }) => {
+    // At 9am with a block at 10am, Today opens at 9am.
+    const morning = NOTHING.map((s) => (s.id === 'b-outline' ? { ...s, fields: { ...s.fields, start: at(9, '10:00'), end: at(9, '11:00') } } : s));
+    await open(page, morning, '09:00');
+    const band = list(page);
+    await expect(band.getByRole('button', { name: 'For today, no tasks' })).toHaveAttribute('aria-expanded', 'true');
+    const add = band.getByRole('button', { name: 'Add task for today' });
+    await expectTapTarget(add);
+    await expectOnTop(add);
+    await expect(band).toHaveClass(/\bpinned\b/);
+    const b = (await band.boundingBox())!;
+    const nine = (await page.locator('.dayhr', { hasText: /^9am$/ }).boundingBox())!;
+    expect(nine.y).toBeGreaterThanOrEqual(b.y + b.height - 1);
+    expect(nine.y).toBeLessThan(b.y + b.height + nine.height);
+
+    const days = await openStrip(page);
+    await days.getByRole('button', { name: /^Fri/ }).click();
+    await expect(page.getByRole('region', { name: /^For / })).toHaveCount(0);
+  });
+
+  test('Add task opens Capture on the day with no time, the task lands on the list, and focus comes back', async ({ page }) => {
+    await open(page, NOTHING);
+    const band = list(page);
+    const add = band.getByRole('button', { name: 'Add task for today' });
+    const pane = page.locator('.pane[aria-label="Today"]');
+    const sheet = page.getByRole('dialog', { name: 'Capture' });
+    const hour = page.locator('.dayhr', { hasText: /^5pm$/ });
+    const at5 = (await hour.boundingBox())!.y;
+    await add.tap();
+    await expect(sheet.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
+    await expect(sheet.getByLabel('Day', { exact: true })).toHaveValue('2026-12-09');
+    await sheet.getByRole('button', { name: 'Cancel' }).tap();
+    await expect(sheet).toHaveCount(0);
+    await expect(add).toBeFocused();
+    expect((await hour.boundingBox())!.y).toBeCloseTo(at5, 0);
+
+    await add.tap();
+    await sheet.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Fried rice');
+    await sheet.getByRole('button', { name: 'Save' }).tap();
+    await expect(page.getByText('Saved to Inbox, today')).toBeVisible();
+    await expect(band.getByRole('button', { name: 'Fried rice, Inbox' })).toBeVisible();
+    await expect(add).toBeFocused();
+    // The list grows by the row, and the day keeps its place under it.
+    await expect(band).toHaveClass(/\bpinned\b/);
+    expect(await pane.evaluate((p) => p.scrollWidth <= p.clientWidth + 1)).toBe(true);
   });
 
   test("at the largest text it isn't pinned, opens folded with its count said only, and Today opens with it under the day row", async ({ page }) => {
@@ -176,10 +262,21 @@ test.describe('phone', () => {
     if (!atEnd) expect(gap).toBeLessThan(16);
     await expect(band).toBeInViewport({ ratio: 1 });
     await fold.click();
-    await expect(circles(band)).toHaveCount(3);
+    await expect(circles(band)).toHaveCount(2);
+    await expectTapTarget(band.getByRole('button', { name: 'Add task for today' }));
     for (const box of await circles(band).all()) expect((await box.boundingBox())!.x + 1).toBeGreaterThan(0);
     expect(await band.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await page.screenshot({ path: shots('phone-largest-text-light') });
+
+    // A task added from the list: focus comes back to Add task, clear of the toast, which stays for the next tap.
+    const add = band.getByRole('button', { name: 'Add task for today' });
+    await add.tap();
+    await page.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Fried rice');
+    await page.getByRole('button', { name: 'Save' }).tap();
+    await expect(page.getByText('Saved to Inbox, today')).toBeVisible();
+    await expect(add).toBeFocused();
+    await expect.poll(async () => (await page.locator('.toast').boundingBox())!.y - (await add.boundingBox())!.y).toBeGreaterThanOrEqual((await add.boundingBox())!.height);
+    await expectOnTop(add);
   });
 });
 
@@ -216,6 +313,20 @@ test.describe('desktop', () => {
       await expect(column).toBeInViewport({ ratio: 1 });
     });
   }
+
+  test('with nothing on it, For today is its heading and Add task, which opens Capture on today and takes focus back', async ({ page }) => {
+    await open(page, NOTHING);
+    const column = list(page);
+    await expect(column).toHaveText('For todayno tasksAdd task');
+    const add = column.getByRole('button', { name: 'Add task for today' });
+    await add.click();
+    const capture = page.getByRole('dialog', { name: 'Capture' });
+    await expect(capture.getByLabel('Day', { exact: true })).toHaveValue('2026-12-09');
+    await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Fried rice');
+    await page.keyboard.press('Enter');
+    await expect(column.getByRole('button', { name: 'Fried rice, Inbox' })).toBeVisible();
+    await expect(add).toBeFocused();
+  });
 
   test("a row's name opens its task, whose Schedule… places it, taking it off the list", async ({ page }) => {
     await open(page);

@@ -82,8 +82,9 @@ export function todayPlace() {
     land(): boolean {
       const mark = shownDay()?.querySelector<HTMLElement>('[data-open]');
       if (!page || !mark) return false;
-      // Not pinned, as at the accessibility text sizes, the day's list leads: Today lands with it just under the day row.
-      held = root()?.querySelector('.dlband:not(.pinned)') ? '.dlband' : null;
+      // Not pinned, as at the accessibility text sizes, the day's list leads, if it has anything on it: Today lands with
+      // it just under the day row.
+      held = root()?.querySelector('.dlband:not(.pinned, .dlempty)') ? '.dlband' : null;
       kept = null;
       pending = held ? null : Number(mark.dataset.open);
       landed = true;

@@ -102,6 +102,22 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     expect(actions.indexOf('Add day')).toBe(actions.indexOf('Add details') + 1);
   });
 
+  it('opened for a day, it opens on that day with no time, ready for the name, and saves there with nothing placed', async () => {
+    holdTimers();
+    const t = await renderScreen('capture', { layout, seed, presentation: 'overlay', params: { day: '2026-12-02' }, now: NOW, zone: ZONE });
+    expect(await screen.findByRole('combobox', { name: 'Capture to Inbox' })).toHaveFocus();
+    expect(day().value).toBe('2026-12-02');
+    expect(screen.queryByLabelText('Starts at')).toBeNull();
+    expect(addTime()).toBeVisible();
+    await userEvent.type(field(), 'Fried rice{Enter}');
+    expect(await screen.findByText('Saved to Inbox, tomorrow')).toBeVisible();
+    expect(await tasks(t.db)).toEqual([expect.objectContaining({ kind: 'inbox', title: 'Fried rice', next_due: '2026-12-02' })]);
+    expect(await blocks(t.db)).toEqual([]);
+    // What opened it is still there, so focus is left to go back to it rather than taken to Undo, which stays all the same.
+    await pass(6000);
+    expect(screen.getByRole('button', { name: 'Undo' })).not.toHaveFocus();
+  });
+
   it('Add day shows Day, empty and focused, with Clear day, and Add time once a day is chosen', async () => {
     await open();
     await userEvent.click(addDay());

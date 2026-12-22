@@ -62,7 +62,10 @@ const scrollTo = (page: Page, top: number) => page.evaluate((top) => document.qu
 const scrollTop = (page: Page) => page.evaluate(() => document.querySelector('.pane')!.scrollTop);
 /** How tall the day row's band is drawn: 100pt open, 56pt folded. */
 const band = (page: Page) => page.evaluate(() => document.querySelector('.sfbg')!.getBoundingClientRect().height);
-/** The screen y of a time of day on today's calendar, and the bottom of the strip's band, where the day shows from. */
+/**
+ * The screen y of a time of day on today's calendar, and the bottom of the strip's band, or of the day's list pinned under
+ * it, where the day shows from.
+ */
 const yOf = (page: Page, time: string) =>
   page.evaluate((time) => {
     const day = document.querySelector<HTMLElement>('.dppane:not(.dpside) .day')!;
@@ -71,7 +74,7 @@ const yOf = (page: Page, time: string) =>
     const box = day.getBoundingClientRect();
     return box.top + ((h! * 60 + (m ?? 0) - from) / (to - from)) * box.height;
   }, time);
-const bandBottom = (page: Page) => page.evaluate(() => document.querySelector('.sfbg')!.getBoundingClientRect().bottom);
+const bandBottom = (page: Page) => page.evaluate(() => (document.querySelector('.dlband.pinned') ?? document.querySelector('.sfbg'))!.getBoundingClientRect().bottom);
 /** How tall an hour's label is drawn, centred on its hour's line. */
 const labelHeight = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('.dppane:not(.dpside) .dayhr')!.offsetHeight);
 /**

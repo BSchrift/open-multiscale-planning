@@ -212,11 +212,23 @@ test('a changed popup stays open on Esc and a press outside, says so, and Enter 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test("the now line meets no words in Today's list, and only its dot shows on a block's own row", async ({ page }, info) => {
+test("the now line meets no words in Today's list, at the usual and the largest text", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
+  // Over an hour on, between blocks, where the list has a row of its own for now.
   await start(page, phone);
+  await page.clock.setFixedTime(new Date(NOW.getTime() + 75 * 60_000));
+  await page.reload();
+  await settled(page);
   if (phone) await textSize(page, 53);
-  else await page.getByRole('radio', { name: 'List' }).click();
+  else {
+    // The missed blocks' sheet and the ended block's question, put off in turn.
+    await expect(page.getByRole('dialog').first()).toBeVisible();
+    await expect(async () => {
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 1000 });
+    }).toPass();
+    await page.getByRole('radio', { name: 'List' }).click();
+  }
   const lines = page.locator('.tlrow .nowline:visible');
   await expect(lines.first()).toBeAttached();
   const met = await lines.evaluateAll((els) =>

@@ -15,7 +15,7 @@ import { blockAhead, coveredWeek, stretchRow, weekGate, weekRow } from '../../..
 import { DRAWN_DAY, GRID, isOpen } from '../../../core/slots';
 import { notesForDay } from '../../../core/queries';
 import { useDrawnMark } from '../../app/drawn';
-import { PaneShown, useNav } from '../../app/nav';
+import { PaneShown, useNav, useOverlay } from '../../app/nav';
 import { useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { isSignedIn, syncStatus } from '../../../core/sync';
 import { Menu } from '../../components/Menu';
@@ -593,7 +593,13 @@ function WaitingSheet(props: {
   const [aside, setAside] = useState(false);
   const { landing, takeOff, asking } = useLanding(lane?.model.blocks ?? [], lane?.week ?? data.date);
   const all = lane?.days.flatMap((g) => g.items) ?? [];
-  const item = all.find((x) => x.id === openId);
+  // A practice paused in its popup takes its card away, and resumed brings it back: the card's sheet stays as it was under
+  // the popup meanwhile, as one drawn afresh would come out over it.
+  const overlay = useOverlay();
+  const found = all.find((x) => x.id === openId);
+  const held = useRef(found);
+  if (found) held.current = found;
+  const item = found ?? (overlay && held.current?.id === openId ? held.current : undefined);
   // The footer's count, with the time it all takes.
   const total = lane?.model.toSchedule;
   const on = today(clock);

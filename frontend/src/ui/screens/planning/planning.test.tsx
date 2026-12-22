@@ -355,7 +355,8 @@ describe('the Review step', () => {
     expect(rows).toEqual(['Write the report0m of 4hNot reached', 'Learn to bake bread0m of 2hNot reached']);
     const waiting = screen.getByRole('region', { name: 'To schedule' });
     expect(within(waiting).getByText('Collect the sources · 2h')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Does it fit?' })).toHaveTextContent('3h 30m planned · 94h 30m free of 98h');
+    // Read on its own, so it can draw after the step.
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Does it fit?' })).toHaveTextContent('3h 30m planned · 94h 30m free of 98h'));
     // One figure for the week's time, and no second meter.
     expect(screen.queryByRole('region', { name: "How this week's time is used" })).toBeNull();
   });

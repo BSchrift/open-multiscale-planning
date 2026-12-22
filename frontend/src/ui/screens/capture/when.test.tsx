@@ -396,9 +396,9 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     set(starts(), '09:00');
     await userEvent.type(field(), 'Pick up the bike');
     await userEvent.click(save());
-    expect(await screen.findByText(/^Saved .+ to Inbox, Tomorrow, 9am to 9:30am\.$/)).toBeVisible();
+    expect(await screen.findByText(/^Saved .+ to Inbox, tomorrow, 9am to 9:30am\.$/)).toBeVisible();
     // Focus on Undo reads what was placed, and the task's name, which the toast doesn't show.
-    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription('Saved Pick up the bike to Inbox, Tomorrow, 9am to 9:30am.');
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription('Saved Pick up the bike to Inbox, tomorrow, 9am to 9:30am.');
     expect(t.close).toHaveBeenCalled();
     const [task] = await tasks(t.db);
     expect(task).toMatchObject({ kind: 'inbox', title: 'Pick up the bike', estimate_min: 30 });
@@ -440,7 +440,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
     await userEvent.type(field(), 'Renew passport');
     await userEvent.click(save());
-    expect(await screen.findByText(/^Saved .+ to One offs, Tomorrow, 9am to 9:30am\.$/)).toBeVisible();
+    expect(await screen.findByText(/^Saved .+ to One offs, tomorrow, 9am to 9:30am\.$/)).toBeVisible();
     const [task] = await tasks(t.db);
     expect(task).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-12-02' }, next_due: '2026-12-02', time: 540, estimate_min: 30 });
     expect(await blocks(t.db)).toMatchObject([{ id: `due:${task!.id}:2026-12-02`, task_id: task!.id, start: at('2026-12-02', 540) }]);
@@ -465,9 +465,9 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     const t = await opened();
     set(day(), '2026-12-02');
     await userEvent.type(field(), 'Pick up the bike{Enter}');
-    await screen.findByText('Saved Pick up the bike to Inbox, Tomorrow, 3pm to 3:30pm.');
+    await screen.findByText('Saved Pick up the bike to Inbox, tomorrow, 3pm to 3:30pm.');
     await pass(6000);
-    expect(screen.getByText('Saved Pick up the bike to Inbox, Tomorrow, 3pm to 3:30pm.')).toBeVisible();
+    expect(screen.getByText('Saved Pick up the bike to Inbox, tomorrow, 3pm to 3:30pm.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
     expect(t.close).toHaveBeenCalled();
   });

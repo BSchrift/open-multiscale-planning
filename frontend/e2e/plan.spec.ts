@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, textSize } from './seed';
+import { arrived, expectTapTarget, openSeeded, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -303,7 +303,7 @@ test('Goals asks for some when there are none, and the Inbox lists a big one who
   const cards = page.getByRole('dialog', { name: 'Process Inbox' });
   await expect(cards).toBeVisible();
   // Behind Process the flow is inert, so a screen reader stays on the cards.
-  await expect(page.locator('.planflow')).toHaveAttribute('inert', '');
+  await expect(page.locator('[inert] .planflow, .planflow[inert]')).toHaveCount(1);
   if (phone) await cards.getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
   await page.getByRole('combobox', { name: 'Where it goes' }).fill('One offs');
   await page.keyboard.press('Enter');
@@ -361,6 +361,7 @@ test('Add opens over the pinned Does it fit line, so every kind can be picked wh
   await page.getByRole('button', phone ? { name: 'Add a goal, practice, project or Inbox task' } : { name: 'Add', exact: true }).click();
   const kinds = page.getByRole('dialog', { name: 'Add' }).locator('.addmenu').getByRole('button');
   await expect(kinds).toHaveText(['Goal', 'Task to Inbox', 'Project', 'Practice']);
+  await arrived(kinds.first());
   // What's drawn at each button's centre is that button, not the pinned line over it, so a click there picks it.
   for (const kind of await kinds.all()) {
     const hit = await kind.evaluate((el) => {

@@ -148,6 +148,19 @@ export async function textSize(page: Page, body: number): Promise<void> {
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 }
 
+/** Once a sheet or popup, and what it sits in, has finished moving in, so it's measured where it rests. */
+export async function arrived(layer: Locator): Promise<void> {
+  await expect(layer).toBeVisible();
+  await layer.evaluate((e) =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect instanceof KeyframeEffect && a.effect.getComputedTiming().endTime !== Infinity && a.effect.target?.contains(e))
+        .map((a) => a.finished.catch(() => {})),
+    ),
+  );
+}
+
 /** Checks a control is at least 44pt each way, the smallest a finger can hit reliably. */
 export async function expectTapTarget(target: Locator): Promise<void> {
   // A control that isn't there fails here, by name, rather than as a timeout in the wait below, which reads like an

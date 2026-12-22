@@ -520,12 +520,13 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     const { kept, task, undo } = done;
     for (const [id, file] of kept) await platform.files.put(id, file);
     if (at || dayAlone) {
-      const word = dayAlone && dayWord(dayAlone, today);
+      // In the middle of a sentence: 'tomorrow', but 'Thu Dec 3'.
+      const on = (date: LocalDate) => dayWord(date, today).replace(/^To(day|morrow)$/, 'to$1');
       const message = at
-        ? `Saved ${title} to ${place}, ${at.date === today ? '' : `${dayWord(at.date, today)}, `}${slotRange(at)}.`
+        ? `Saved ${title} to ${place}, ${at.date === today ? '' : `${on(at.date)}, `}${slotRange(at)}.`
         : deadline
           ? `Saved ${title} to ${place}, due ${dueDay(dayAlone!, today)}.`
-          : `Saved ${title} to ${place}, ${word === 'Today' || word === 'Tomorrow' ? word.toLowerCase() : word}${between ? `, ${betweenWords(between)}` : ''}.`;
+          : `Saved ${title} to ${place}, ${on(dayAlone!)}${between ? `, ${betweenWords(between)}` : ''}.`;
       const step = { name: 'Save', subject: { type: 'task' as const, id: task }, ...undo };
       if (slot) toast.show(message, { step });
       else {

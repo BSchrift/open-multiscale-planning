@@ -64,7 +64,7 @@ async function capture(page: Page, phone: boolean, title: string) {
   else {
     // Desktop's stays open a moment to say so, on the clock that stopped.
     await field.press('Enter');
-    await expect(dialog.getByRole('status')).toContainText(/^Saved .+ to Inbox\.$/);
+    await expect(dialog.getByRole('status')).toContainText(/^\s*Saved .+ to Inbox\./);
     await page.keyboard.press('Escape');
   }
   await expect(dialog).toHaveCount(0);

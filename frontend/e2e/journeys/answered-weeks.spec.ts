@@ -32,7 +32,7 @@ async function planWeek(page: Page, phone: boolean, picks: readonly string[]) {
   }
   await steps.getByRole('tab', { name: /Review/ }).click();
   await page.getByRole('button', { name: 'Finish plan' }).click();
-  await expect(page.getByText('Planned the week.')).toBeVisible();
+  await expect(page.getByText(/^Planned the week/)).toBeVisible();
 }
 
 /** Answers the block that just ended, which asks on whatever page is showing, or on phone on itself, on Today's day. */

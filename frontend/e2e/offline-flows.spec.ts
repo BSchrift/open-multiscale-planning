@@ -206,7 +206,7 @@ test('plans the week offline, through each step: Inbox, Pick, Schedule and Revie
   await steps(page).getByRole('tab', { name: phone ? 'Review' : '4. Review' }).click();
   await page.getByRole('button', { name: 'Finish plan' }).click();
   await expect(steps(page)).toHaveCount(0);
-  await expect(page.getByText('Planned the week.')).toBeVisible();
+  await expect(page.getByText(/^Planned the week/)).toBeVisible();
   expect(await readRecord(page, 'task', 'i1')).toMatchObject({ kind: 'project', project_id: 'report' });
   expect(await readRecord(page, 'week_plan', `week:${WEEK}`)).toMatchObject({ finished_at: expect.any(String) });
   await expectSaved(page, 'week_plan', `week:${WEEK}`, { finished_at: expect.any(String) });

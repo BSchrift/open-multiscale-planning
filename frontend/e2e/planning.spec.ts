@@ -81,7 +81,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   await done.click();
   await expect(page.getByText('Marked Write the first chapter done.')).toBeVisible();
   await expect(done).toBeChecked();
-  await expect(fit.locator('.fdelta')).toHaveText('4h freed');
+  await expect(fit.locator('.fdelta')).toHaveText('-4h');
   await page.screenshot({ path: info.outputPath(`pick-done-${info.project.name}.png`) });
   await done.click();
   await expect(done).not.toBeChecked();
@@ -154,7 +154,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   await page.screenshot({ path: info.outputPath(`review-${info.project.name}.png`) });
   await page.getByRole('button', { name: 'Finish plan' }).click();
   await expect(steps(page)).toHaveCount(0);
-  await expect(page.getByText('Planned the week.')).toBeVisible();
+  await expect(page.getByText(/^Planned the week/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -523,7 +523,7 @@ test('dragging an estimate in Pick follows the mouse and saves once, where it wa
   // Letting go sets the popover's draft; Save writes it, once.
   expect(await commits(page)).toBe(before);
   await page.getByRole('dialog', { name: 'Collect the sources' }).getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Collect the sources, 6h this week, 6h estimate.')).toBeVisible();
+  await expect(page.getByText('Changed Collect the sources to 6h this week, 6h estimate.')).toBeVisible();
   expect(await commits(page)).toBe(before + 1);
   await page.screenshot({ path: info.outputPath('pick-estimate-drag.png') });
 

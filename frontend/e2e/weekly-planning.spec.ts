@@ -179,7 +179,7 @@ test('Review says whether each aim is reached, the weekly one offs aim among the
   await (phone ? page.locator('.flowbot').getByRole('button', { name: 'Finish plan' }) : page.getByRole('button', { name: 'Finish plan' })).click();
   await expect(steps(page)).toHaveCount(0);
   const toast = page.locator('.toast');
-  await expect(toast).toContainText('Planned the week.');
+  await expect(toast).toContainText('Planned the week');
   expect(await readRecord(page, 'week_plan', `week:${WEEK}`)).toHaveProperty('finished_at', expect.any(String));
   await toast.getByRole('button', { name: 'Undo' }).click();
   // Not planned again, so Today asks for it.

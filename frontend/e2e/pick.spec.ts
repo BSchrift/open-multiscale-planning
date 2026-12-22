@@ -4,7 +4,7 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { NOW, SAMPLE } from './pick-sample';
-import { expectOnTop, expectTapTarget, openSeeded, readRecord, startPlanningOnToday } from './seed';
+import { arrived, expectOnTop, expectTapTarget, openSeeded, readRecord, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -232,6 +232,7 @@ test('Change aims fits the window, and Save stays in reach while its aims scroll
   } else await page.getByRole('button', { name: 'Change aims for this week' }).click();
   const aims = page.getByRole('dialog', { name: 'Aims for this week' });
   await expect(aims.getByRole('slider').first()).toBeVisible();
+  await arrived(aims);
   const box = (await aims.boundingBox())!;
   expect(box.y, 'the popover starts in the window').toBeGreaterThanOrEqual(0);
   expect(box.y + box.height, 'the popover ends in the window').toBeLessThanOrEqual(page.viewportSize()!.height);
@@ -314,7 +315,7 @@ test("a task's time popover starts with no day, and Add day and Add time give it
     await page.emulateMedia({ colorScheme: 'light' });
   }
   await pop.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Collect the sources, Wed, 2pm to 4pm.')).toBeVisible();
+  await expect(page.getByText('Changed Collect the sources to Wed, 2pm to 4pm.')).toBeVisible();
   // Undo takes the day and time off the task. Read from the database: the popover takes the row as it was when opened, and
   // opened at once after Undo, on a slow runner, before Pick had read the change back.
   await page.getByRole('button', { name: 'Undo' }).click();

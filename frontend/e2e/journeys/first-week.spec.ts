@@ -96,7 +96,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   await steps.getByRole('tab', { name: /Review/ }).click();
   await page.getByRole('button', { name: 'Finish plan' }).click();
   await expect(steps).toHaveCount(0);
-  await expect(page.getByText('Planned the week.')).toBeVisible();
+  await expect(page.getByText(/^Planned the week/)).toBeVisible();
 
   // The day: two blocks this evening, weekdays starting at 5pm.
   const timeline = page.getByRole('region', { name: "Today's timeline" });

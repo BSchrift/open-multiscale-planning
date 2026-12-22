@@ -1,8 +1,9 @@
-// Mark done, Update end date and Drop for a project. Mark done and Drop ask first, saying the time left, since they
-// drop every open task. For a project with a goal and open tasks, the question has one unticked box that moves those
-// tasks to the goal's backlog instead, so nothing moves unless you say so.
+// Mark done, Update end date and Drop for a project. On a project with open tasks, Mark done and Drop open one dialog,
+// a sheet on phone, that asks where each task goes: its goal's backlog, One offs, the Inbox, another project or one of
+// its milestones, Mark done or Delete. Nothing is dropped unless that's chosen, and one Undo reverses it all. Every place
+// that closes a project opens this same dialog. With no open tasks they ask a short question in place.
 
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { backlogTitle } from '../../../core/backlog';
@@ -10,16 +11,24 @@ import { addDays, addMonths, formatDate, formatMinutes, isDay, today } from '../
 import { doneDateError, minutesLeft, moveDone } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import { status } from '../../../core/status';
-import { getRecord } from '../../../core/records';
-import { closeProject } from '../../../core/tasks';
+import { closeProject, isOpenTask, taskHomes } from '../../../core/tasks';
+import type { TaskGoes } from '../../../core/tasks';
+import type { Project, Task } from '../../../core/types';
 import { recorded } from '../../../core/undo';
+import { useLargeText } from '../../app/largeText';
 import { useApp, useMutation, useQuery } from '../../app/store';
+import { dragToClose } from '../dragToClose';
+import { Sheet } from '../Sheet';
 import { useToast } from '../Toast';
 import { usePlanChange } from './usePlanChange';
+import { PlacePicker } from './PlacePicker';
+import type { PlaceGroup, PlaceOption } from './PlacePicker';
+import { sayMinutes } from './PracticeSchedule';
 import { Button } from '../ds/Button';
 import { Fold } from '../ds/Fold';
 import { useFieldError } from '../ds/Controls';
-
+import { Icon } from '../ds/Icon';
+import './close.css';
 
 /** A new end date, with 2 weeks, 1 month and 3 months as shortcuts from the end, or from today once it has passed. */
 function ChangeEndDate(props: { plan: ProjectPlan; ctx: PlanContext; onDone?(): void }) {
@@ -69,9 +78,9 @@ function ChangeEndDate(props: { plan: ProjectPlan; ctx: PlanContext; onDone?(): 
 }
 
 /**
- * Mark done or Drop's question, in place of the button that asked it, so focus goes into it. Cancel, or Esc, backs out of
- * just the question and gives focus to back(), the asking button once it's back: found directly, since a tap on
- * WebKit leaves focus on the dialog around it rather than on the page.
+ * Mark done or Drop's question for a project with no open tasks, in place of the button that asked it, so focus goes
+ * into it. Cancel, or Esc, backs out of just the question and gives focus to back(), the asking button once it's back:
+ * found directly, since a tap on WebKit leaves focus on the dialog around it rather than on the page.
  */
 export function CloseQuestion(props: {
   state: 'finished' | 'dropped';
@@ -81,13 +90,9 @@ export function CloseQuestion(props: {
   onYes(): void;
   onNo(): void;
   back(): HTMLElement | null;
-  /** The open tasks, and the goal whose backlog can take them; with none, no box. */
-  move?: { line: string; goal: string; checked: boolean; onChange(checked: boolean): void };
 }) {
   const done = props.state === 'finished';
-  const { move } = props;
-  // With the box, the line above it says what's still open.
-  const cost = props.left > 0 && !move ? formatMinutes(props.left) : '';
+  const cost = props.left > 0 ? formatMinutes(props.left) : '';
   const question = done ? `Mark ${props.name} done${cost ? ` and drop its ${cost} left` : ''}?` : `Drop ${props.name}${cost ? ` and its ${cost} left` : ''}?`;
   const no = () => {
     flushSync(props.onNo);
@@ -105,15 +110,6 @@ export function CloseQuestion(props: {
       }}
     >
       <div className="strong small">{question}</div>
-      {move && (
-        <>
-          <div className="small">{move.line}</div>
-          <label className="row small movecheck">
-            <input type="checkbox" checked={move.checked} onChange={(event) => move.onChange(event.target.checked)} />
-            Move them to {backlogTitle(move.goal)}
-          </label>
-        </>
-      )}
       <div className="row">
         <Button {...(done ? { variant: 'primary' as const } : { variant: 'destructive' as const, filled: true })} size="compact" className="grow" type="button" onClick={props.onYes}>
           {done ? 'Yes, mark done' : 'Yes, drop'}
@@ -126,69 +122,414 @@ export function CloseQuestion(props: {
   );
 }
 
+/** What Yes in the close dialog chose: each task's place, where any other goes, and the words that say what happened. */
+export interface Closing {
+  each: Record<string, TaskGoes>;
+  rest: TaskGoes | 'drop';
+  said: string;
+}
+
+const ALL = 'all';
+const tasksWord = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`;
+
 /**
- * Mark done, Update end date and Drop. onClosed runs once the project is done or dropped, to leave its page. extra
- * sits beside the three buttons. changeEnd={false} leaves out Update end date where an Ends field already does it.
- * named says Mark project done and Drop project, for planning, where the row sits among tasks and milestones.
+ * The places a task of this project can go, as Belongs to offers them but for this project itself: its goal's backlog,
+ * One offs, the Inbox, then other projects, each with its open milestones under it, then Mark done and Delete. Keyed as
+ * the dialog keeps them, each with its name and where it sends the task.
  */
-export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClosed?(): void; extra?: ReactNode; changeEnd?: boolean; named?: boolean }) {
-  const { plan, ctx, changeEnd = true } = props;
-  const noun = props.named ? ' project' : '';
+function placesOf(project: Project, homes: Awaited<ReturnType<typeof taskHomes>> | undefined) {
+  const goal = homes?.goals.find((g) => g.id === project.objective_id);
+  const goes = new Map<string, TaskGoes>([
+    ['backlog', 'backlog'],
+    ['oneoffs', 'oneoffs'],
+    ['inbox', 'inbox'],
+    ['done', 'done'],
+    ['delete', 'delete'],
+  ]);
+  const near: PlaceOption[] = [...(goal ? [{ key: 'backlog', label: backlogTitle(goal.title) }] : []), { key: 'oneoffs', label: 'One offs' }, { key: 'inbox', label: 'Inbox' }];
+  const other: PlaceOption[] = [];
+  for (const p of homes?.projects ?? []) {
+    if (p.id === project.id) continue;
+    other.push({ key: `p:${p.id}`, label: p.title, kind: 'project' });
+    goes.set(`p:${p.id}`, { project: p.id, milestone: null });
+    for (const m of homes!.milestones.filter((x) => x.project_id === p.id)) {
+      other.push({ key: `m:${m.id}`, label: `${p.title}, ${m.title}`, shown: m.title, said: `${m.title}, in ${p.title}`, kind: 'milestone' });
+      goes.set(`m:${m.id}`, { project: p.id, milestone: m.id });
+    }
+  }
+  const ends: PlaceOption[] = [
+    { key: 'done', label: 'Mark done' },
+    { key: 'delete', label: 'Delete', danger: true },
+  ];
+  const groups: PlaceGroup[] = [
+    { key: 'near', options: near },
+    ...(other.length ? [{ key: 'other', label: 'Other projects', options: other }] : []),
+    { key: 'ends', pinned: true, options: ends },
+  ];
+  return { groups, goes, labels: new Map([...near, ...other, ...ends].map((o) => [o.key, o.label])) };
+}
+
+/**
+ * What closing did, verbs first: "Marked Kitchen renovation done. Moved 2 tasks, marked 1 done, deleted 1.", or with
+ * every task moved to one place, "Moved 4 tasks to Home, No project." Each task's place is a key, or drop.
+ */
+function closedSaid(name: string, state: 'finished' | 'dropped', outcomes: readonly string[], labels: ReadonlyMap<string, string>): string {
+  const moved = outcomes.filter((k) => k !== 'done' && k !== 'delete' && k !== 'drop');
+  const n = (k: string) => outcomes.filter((o) => o === k).length;
+  const to = moved.length === outcomes.length && new Set(moved).size === 1 ? ` to ${labels.get(moved[0]!)}` : '';
+  const parts = (
+    [
+      [moved.length, (t: string) => `moved ${moved.length}${t}${to}`],
+      [n('done'), (t: string) => `marked ${n('done')}${t} done`],
+      [n('delete'), (t: string) => `deleted ${n('delete')}${t}`],
+      [n('drop'), (t: string) => `dropped ${n('drop')}${t}`],
+    ] as const
+  )
+    .filter(([count]) => count > 0)
+    // Only the first says what was counted.
+    .map(([count, say], i) => say(i === 0 ? ` ${count === 1 ? 'task' : 'tasks'}` : ''));
+  const said = parts.join(', ');
+  return `${state === 'finished' ? `Marked ${name} done.` : `Dropped ${name}.`} ${said.charAt(0).toUpperCase()}${said.slice(1)}.`;
+}
+
+/**
+ * Mark done or Drop on a project with open tasks: a dialog, a sheet on phone, asking where each task goes. Its title is
+ * the question, with the tasks and their time under it; All N tasks sets every row at once, and each row opens the
+ * list of places. Every row starts on Choose. Yes with a row still on Choose doesn't close the project: the dialog's
+ * content asks where those tasks go, or to drop them, and Back returns with every choice kept. On Yes, onYes gets each
+ * task's place, as one change for one Undo. Cancel or Esc closes it with nothing changed, focus back on the asking
+ * button. A task added on another device while it's open joins on Choose, or on All N tasks' place once one is set.
+ */
+export function CloseDialog(props: {
+  plan: ProjectPlan;
+  state: 'finished' | 'dropped';
+  onYes(closing: Closing): void;
+  onNo(): void;
+  /** The button that asked, for focus on Cancel. */
+  back(): HTMLElement | null;
+}) {
+  const { plan, state } = props;
+  const { layout } = useApp();
+  const phone = layout === 'phone';
+  const large = useLargeText();
+  const big = phone && large;
+  const done = state === 'finished';
+  const name = plan.project.title;
+  const homes = useQuery((sql) => taskHomes(sql), []).data;
+  const { groups, goes, labels } = placesOf(plan.project, homes);
+  const tasks = plan.tasks.filter((t) => isOpenTask(t) && !t.deleted_at);
+  const [chosen, setChosen] = useState<Readonly<Record<string, string>>>({});
+  // All N tasks' place, for any row not set on its own, and any task that arrives.
+  const [all, setAll] = useState<string | null>(null);
+  // The tasks the follow-up asks about, once Yes found them on Choose.
+  const [follow, setFollow] = useState<readonly string[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [said, setSaid] = useState('');
+  const refs = useRef(new Map<string, HTMLElement | null>());
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Where focus goes once the content it's waiting for is drawn: the heading as it opens and as the follow-up shows.
+  const focusOn = useRef<string | null>('heading');
+  useLayoutEffect(() => {
+    const at = focusOn.current;
+    if (!at) return;
+    focusOn.current = null;
+    (at === 'heading' ? heading.current : refs.current.get(at))?.focus();
+  });
+
+  const placeOf = (id: string) => {
+    const key = chosen[id] ?? all;
+    return key && labels.has(key) ? key : null;
+  };
+  const rows = follow ? tasks.filter((t) => follow.includes(t.id) || !placeOf(t.id)) : tasks;
+  const n = rows.length;
+  const keys = rows.map((t) => placeOf(t.id));
+  const shared = keys.length && keys.every((k) => k && k === keys[0]) ? keys[0]! : null;
+  const bulkShown = shared ? labels.get(shared)! : keys.every((k) => !k) ? 'Choose' : 'Mixed';
+  const bulkLabel = follow && n === 2 ? 'Both tasks' : `All ${n} tasks`;
+  const ready = keys.every(Boolean);
+  const total = tasks.reduce((sum, t) => sum + minutesLeft(t), 0);
+  const title = follow ? (n === 1 ? 'Where does this task go?' : `Where do these ${n} tasks go?`) : done ? `Mark ${name} done?` : `Drop ${name}?`;
+
+  const pick = (key: string) => {
+    if (open === ALL) {
+      if (follow) setChosen((c) => ({ ...c, ...Object.fromEntries(rows.map((t) => [t.id, key])) }));
+      else {
+        setAll(key);
+        setChosen({});
+      }
+      setSaid(`${tasksWord(n)}: ${labels.get(key)}.`);
+    } else if (open) setChosen((c) => ({ ...c, [open]: key }));
+    setOpen(null);
+  };
+  /** Closes the project, with each task where it was sent; with dropping, the follow-up's tasks are dropped. */
+  const finish = (dropping: boolean) => {
+    const asked = new Set(rows.map((t) => t.id));
+    const each: Record<string, TaskGoes> = {};
+    const outcomes: string[] = [];
+    for (const t of tasks) {
+      const key = dropping && asked.has(t.id) ? null : placeOf(t.id);
+      if (key) each[t.id] = goes.get(key)!;
+      outcomes.push(key ?? 'drop');
+    }
+    const rest = !dropping && all && labels.has(all) ? goes.get(all)! : 'drop';
+    props.onYes({ each, rest, said: closedSaid(name, state, outcomes, labels) });
+  };
+  const yes = () => {
+    if (!follow) {
+      const unplaced = tasks.filter((t) => !placeOf(t.id)).map((t) => t.id);
+      if (!unplaced.length) return finish(false);
+      setOpen(null);
+      setSaid('');
+      setFollow(unplaced);
+      focusOn.current = 'heading';
+      return;
+    }
+    if (ready) return finish(false);
+    // Pressed early, it goes to the choice still to make.
+    const to = n === 1 ? rows[0]!.id : ALL;
+    refs.current.get(to)?.focus();
+    setOpen(to);
+  };
+  const back = () => {
+    setFollow(null);
+    setOpen(null);
+    focusOn.current = tasks.find((t) => !placeOf(t.id))?.id ?? 'heading';
+  };
+  const no = () => {
+    flushSync(props.onNo);
+    props.back()?.focus();
+  };
+  const esc = () => (follow ? back() : no());
+
+  const chevron = <Icon name={phone ? 'chevron-right' : 'chevron-down'} />;
+  const row = (t: Task, button: boolean) => {
+    const min = minutesLeft(t);
+    if (!button) {
+      return (
+        <li key={t.id}>
+          <div className="clrow">
+            <span className="clmain">
+              <span className="clname">{t.title}</span>
+              {min > 0 && (
+                <span className="clmeta">
+                  <span aria-hidden="true">{formatMinutes(min)}</span>
+                  <span className="sr">{sayMinutes(min)}</span>
+                </span>
+              )}
+            </span>
+          </div>
+        </li>
+      );
+    }
+    const key = placeOf(t.id);
+    const shown = key ? labels.get(key)! : 'Choose';
+    const value = <span className={`clval${key ? (key === 'delete' ? ' del' : '') : ' empty'}`}>{shown}</span>;
+    return (
+      <li key={t.id}>
+        <button
+          ref={(el) => void refs.current.set(t.id, el)}
+          className="clrow"
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={open === t.id}
+          aria-label={[t.title, min > 0 ? sayMinutes(min) : '', shown].filter(Boolean).join(', ')}
+          onClick={() => setOpen(open === t.id ? null : t.id)}
+        >
+          <span className="clmain">
+            <span className="clname">{t.title}</span>
+            {phone ? (
+              <span className="clmeta">
+                {min > 0 && <span>{formatMinutes(min)}</span>}
+                {min > 0 && !big && <span aria-hidden="true">·</span>}
+                <span className="clvline">
+                  {value}
+                  {big && chevron}
+                </span>
+              </span>
+            ) : (
+              min > 0 && <span className="clmeta">{formatMinutes(min)}</span>
+            )}
+          </span>
+          {phone ? (
+            !big && chevron
+          ) : (
+            <span className="clend">
+              {value}
+              {chevron}
+            </span>
+          )}
+        </button>
+      </li>
+    );
+  };
+
+  const size = phone ? undefined : ('compact' as const);
+  const yesButton = (
+    <Button
+      key="yes"
+      {...(done ? { variant: 'primary' as const } : { variant: 'destructive' as const, filled: true })}
+      size={size}
+      type="button"
+      aria-disabled={follow && !ready ? true : undefined}
+      onClick={yes}
+    >
+      {done ? 'Yes, mark done' : 'Yes, drop'}
+    </Button>
+  );
+  const buttons = follow
+    ? [
+        <Button key="back" variant="quiet" size={size} className="clback" type="button" onClick={back}>
+          Back
+        </Button>,
+        <Button key="drop" variant="destructive" size={size} type="button" onClick={() => finish(true)}>
+          {n === 1 ? 'Drop task' : `Drop ${n} tasks`}
+        </Button>,
+        yesButton,
+      ]
+    : [
+        <Button key="no" size={size} type="button" onClick={no}>
+          Cancel
+        </Button>,
+        yesButton,
+      ];
+  const picking = open === ALL ? bulkLabel : tasks.find((t) => t.id === open)?.title;
+
+  return (
+    <Sheet label={title} className={`cldlg${big ? ' clbig' : n > 6 ? ' clscroll' : ''}`} onClose={esc}>
+      <div className="cltop" onPointerDown={phone ? (event) => dragToClose(event, esc) : undefined}>
+        {phone && <div className="clgrab" aria-hidden="true" />}
+        <h2 ref={heading} tabIndex={-1}>
+          {title}
+        </h2>
+        {!follow && <div className="clsub">{`${tasks.length} open ${tasks.length === 1 ? 'task' : 'tasks'}${total ? `, ${formatMinutes(total)}` : ''}`}</div>}
+      </div>
+      <div className="clbody">
+        {n > 1 && (
+          <div className="clall">
+            <span className="clalln" aria-hidden="true">
+              {bulkLabel}
+            </span>
+            <Button
+              ref={(el) => void refs.current.set(ALL, el)}
+              size="compact"
+              className="clbulk"
+              type="button"
+              label={`${bulkLabel}, ${bulkShown}`}
+              aria-haspopup="dialog"
+              aria-expanded={open === ALL}
+              onClick={() => setOpen(open === ALL ? null : ALL)}
+            >
+              <span>{bulkShown}</span>
+              {chevron}
+            </Button>
+          </div>
+        )}
+        <span className="sr" aria-live="polite">
+          {said}
+        </span>
+        <ul className="cllist" role="list" aria-label={follow ? 'Tasks with no place' : 'Open tasks'}>
+          {rows.map((t) => row(t, !follow || n === 1))}
+        </ul>
+      </div>
+      <div className="clfoot">{phone ? [...buttons].reverse() : buttons}</div>
+      {open && picking !== undefined && (
+        <PlacePicker
+          label={picking}
+          anchor={refs.current.get(open) ?? null}
+          groups={groups}
+          value={open === ALL ? shared : placeOf(open)}
+          onChoose={pick}
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </Sheet>
+  );
+}
+
+/**
+ * Mark done and Drop for a project: which one is asking, and what it draws. With no open tasks, question is the short
+ * question, drawn in place of the buttons; with open tasks, dialog is the close dialog, drawn wherever suits, such as
+ * beside Project settings, whose place it takes. onClosed runs once the project is done or dropped, to leave its page.
+ */
+export function useCloseProject(plan: ProjectPlan, ctx: PlanContext, opts: { named?: boolean | undefined; onClosed?: (() => void) | undefined } = {}) {
   const name = plan.project.title;
   const { clock } = useApp();
   const toast = useToast();
   const finishRef = useRef<HTMLButtonElement>(null);
   const dropRef = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState<'finished' | 'dropped' | null>(null);
-  const [changing, setChanging] = useState(false);
-  const [moving, setMoving] = useState(false);
-  const close = useMutation(async (w, state: 'finished' | 'dropped', moveToBacklog: boolean) =>
-    recorded(w.sql, await closeProject(w, plan.project.id, state, clock, { rest: moveToBacklog ? 'backlog' : 'drop' })),
+  const close = useMutation(async (w, state: 'finished' | 'dropped', closing?: Closing) =>
+    recorded(w.sql, await closeProject(w, plan.project.id, state, clock, closing)),
   );
-  const left = status(plan, ctx).leftMin;
-  const goalId = plan.project.objective_id ?? '';
-  const goal = useQuery((sql) => (goalId ? getRecord(sql, 'objective', goalId) : Promise.resolve(undefined)), [goalId]).data;
-  const open = plan.tasks.filter((t) => !t.done_at && !t.cancelled_at);
-  const openMin = open.reduce((sum, t) => sum + minutesLeft(t), 0);
-  const tasks = `${open.length} ${open.length === 1 ? 'task' : 'tasks'}`;
-  const move =
-    goal && !goal.deleted_at && open.length > 0
-      ? { line: `${tasks} ${open.length === 1 ? 'is' : 'are'} still open${openMin ? `, ${formatMinutes(openMin)}` : ''}.`, goal: goal.title, checked: moving, onChange: setMoving }
-      : undefined;
+  const tasksOpen = plan.tasks.some((t) => isOpenTask(t) && !t.deleted_at);
+  const back = () => (asking === 'finished' ? finishRef : dropRef).current;
 
-  const confirm = async () => {
+  const confirm = async (closing?: Closing) => {
     if (!asking) return;
-    const moved = !!move && moving;
-    const done = await close.run(asking, moved);
+    const done = await close.run(asking, closing);
     setAsking(null);
-    setMoving(false);
     if (!done) return;
     const word = asking === 'finished' ? `Marked ${name} done.` : `Dropped ${name}.`;
-    const said = moved ? `${word} ${open.length} open ${open.length === 1 ? 'task' : 'tasks'} moved to ${backlogTitle(goal!.title)}.` : asking === 'finished' && open.length ? `${word} Open tasks dropped.` : word;
-    toast.show(said, { step: { name: asking === 'finished' ? (props.named ? 'Mark project done' : 'Mark done') : props.named ? 'Drop project' : 'Drop', words: word, subject: { type: 'project', id: plan.project.id }, ...done } });
-    props.onClosed?.();
+    toast.show(closing?.said ?? word, {
+      step: { name: asking === 'finished' ? (opts.named ? 'Mark project done' : 'Mark done') : opts.named ? 'Drop project' : 'Drop', words: word, subject: { type: 'project', id: plan.project.id }, ...done },
+      // The dialog has gone, so focus goes to Undo.
+      ...(closing ? { focusUndo: true } : {}),
+    });
+    opts.onClosed?.();
   };
 
-  if (asking) {
-    return (
-      <CloseQuestion
-        state={asking}
-        name={name}
-        left={left}
-        onYes={confirm}
-        onNo={() => {
-          setAsking(null);
-          setMoving(false);
-        }}
-        back={() => (asking === 'finished' ? finishRef : dropRef).current}
-        {...(move ? { move } : {})}
-      />
-    );
-  }
+  return {
+    finishRef,
+    dropRef,
+    ask: setAsking,
+    question: asking && !tasksOpen && (
+      <CloseQuestion state={asking} name={name} left={status(plan, ctx).leftMin} onYes={() => void confirm()} onNo={() => setAsking(null)} back={back} />
+    ),
+    dialog: asking && tasksOpen && <CloseDialog plan={plan} state={asking} onYes={(closing) => void confirm(closing)} onNo={() => setAsking(null)} back={back} />,
+  };
+}
+
+type CloseControls = ReturnType<typeof useCloseProject>;
+
+interface CloseProps {
+  plan: ProjectPlan;
+  ctx: PlanContext;
+  onClosed?(): void;
+  extra?: ReactNode;
+  changeEnd?: boolean;
+  named?: boolean;
+  /** From useCloseProject, for a caller that draws the close dialog itself. */
+  closing?: CloseControls;
+}
+
+/**
+ * Mark done, Update end date and Drop. onClosed runs once the project is done or dropped, to leave its page. extra
+ * sits beside the three buttons. changeEnd={false} leaves out Update end date where an Ends field already does it.
+ * named says Mark project done and Drop project, for planning, where the row sits among tasks and milestones.
+ */
+export function CloseProject(props: CloseProps) {
+  return props.closing ? <CloseButtons {...props} closing={props.closing} /> : <OwnClose {...props} />;
+}
+
+function OwnClose(props: CloseProps) {
+  const closing = useCloseProject(props.plan, props.ctx, props);
+  return (
+    <>
+      <CloseButtons {...props} closing={closing} />
+      {closing.dialog}
+    </>
+  );
+}
+
+function CloseButtons(props: CloseProps & { closing: CloseControls }) {
+  const { plan, ctx, changeEnd = true, closing } = props;
+  const noun = props.named ? ' project' : '';
+  const [changing, setChanging] = useState(false);
+  if (closing.question) return closing.question;
   return (
     <div className="stack8">
       <div className="row pastacts">
-        <Button ref={finishRef} size="compact" type="button" onClick={() => setAsking('finished')}>
+        <Button ref={closing.finishRef} size="compact" type="button" onClick={() => closing.ask('finished')}>
           {props.named ? 'Mark project done' : 'Mark done'}
         </Button>
         {changeEnd && (
@@ -196,7 +537,7 @@ export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClo
             Update end date
           </Button>
         )}
-        <Button ref={dropRef} variant="destructive" size="compact" type="button" onClick={() => setAsking('dropped')}>
+        <Button ref={closing.dropRef} variant="destructive" size="compact" type="button" onClick={() => closing.ask('dropped')}>
           Drop{noun}
         </Button>
         {props.extra}

@@ -73,7 +73,7 @@ const noSyncs = () => () => {};
 function Account(props: { layout: Layout }) {
   const { sync, clock, history } = useApp();
   const nav = useNav();
-  const { data: status } = useQuery((sql) => syncStatus(sql), []);
+  const { data: status } = useQuery((sql) => syncStatus(sql), [], { status: true });
   // Any sync, the button's or one the app started, so pressing it then never asks for a second.
   const syncing = useSyncExternalStore(sync?.onSyncing ?? noSyncs, () => sync?.syncing() ?? false);
   if (!status) return null;

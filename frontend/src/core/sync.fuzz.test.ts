@@ -12,7 +12,7 @@ import type { SyncRequest, SyncResponse, SyncSend } from './sync';
 import { fakeSyncServer } from './sync-testing';
 import type { Fields, RecordChange, RecordType } from './types';
 import { openTestDb } from '../platform/node-sqlite';
-import { anyText, fc, fuzzAsync, fuzzRuns, jsonValue } from '../test/fuzz';
+import { anyText, fc, fuzzAsync, jsonValue } from '../test/fuzz';
 
 const NOW = Date.parse('2026-11-02T15:00:00Z');
 const MINUTE = 60_000;
@@ -149,7 +149,7 @@ describe('replica convergence', () => {
         expect(canon(server.values())).toBe(values);
         expect(server.counter).toBe(counter);
       },
-      { runs: fuzzRuns(20) },
+      { runs: 20 },
     );
   });
 });
@@ -337,7 +337,7 @@ describe('runSync against an adversarial server', () => {
         await expectConverged(db, server);
         for (const junk of ['jk1', 'jk2']) expect(server.record(junk) ?? (await records(db)).find((r) => r.id === junk)).toBeUndefined();
       },
-      { runs: fuzzRuns(30), examples },
+      { runs: 30, examples },
     );
   });
 
@@ -376,7 +376,7 @@ describe('runSync against an adversarial server', () => {
           expect(canon(Object.fromEntries(Object.entries(fields).map(([f, e]) => [f, e.v])))).toBe(canon(local));
         }
       },
-      { runs: fuzzRuns(30), examples: [
+      { runs: 30, examples: [
           [{ mine: some(1), theirs: deletedThere, pageSize: 2, plan: [], refuse: ['r0'] }],
           // Held when its batch was read, then deleted by the next page.
           [{ mine: some(2), theirs: [...some(4).slice(2), { ...some(1)[0]!, id: 'r1', deleted: true }], pageSize: 2, plan: [], refuse: ['r1'] }],
@@ -453,8 +453,8 @@ const answer: fc.Arbitrary<Answer> = fc.oneof(
   { weight: 1, arbitrary: fc.anything().map((error) => ({ kind: 'throw' as const, error })) },
 );
 
-/** The text a Response gives back for a body, lone surrogates replaced as UTF-8 does. */
-const asText = (body: string | null) => (body === null ? '' : new TextDecoder().decode(new TextEncoder().encode(body)));
+/** The text a Response gives back for a body, read from one, as runtimes differ in the byte order marks they take off. */
+const asText = (body: string | null) => new Response(body).text();
 const jsonOf = (text: string): { ok: boolean; value?: unknown } => {
   try {
     return { ok: true, value: JSON.parse(text) };
@@ -462,23 +462,24 @@ const jsonOf = (text: string): { ok: boolean; value?: unknown } => {
     return { ok: false };
   }
 };
-const errorOf = (a: Answer) => (a.kind === 'response' ? (jsonOf(asText(a.body)).value as { error?: unknown } | null | undefined)?.error : undefined);
+const errorOf = async (a: Answer) => (a.kind === 'response' ? (jsonOf(await asText(a.body)).value as { error?: unknown } | null | undefined)?.error : undefined);
 const is401 = (a: Answer) => a.kind === 'response' && a.status === 401;
 
 /** What createHttpSend should do with these answers, as its documentation states it. */
-function expected(first: Answer, retry: Answer): { code: string } | { value: unknown } {
+async function expected(first: Answer, retry: Answer): Promise<{ code: string } | { value: unknown }> {
   if (first.kind === 'throw') return { code: 'offline' };
   let final = first;
   if (is401(first)) {
-    if (errorOf(first) === 'account_deleted') return { code: 'account_deleted' };
+    if ((await errorOf(first)) === 'account_deleted') return { code: 'account_deleted' };
     if (retry.kind === 'throw') return { code: 'offline' };
-    if (is401(retry)) return { code: errorOf(retry) === 'account_deleted' ? 'account_deleted' : 'sign_in_expired' };
+    if (is401(retry)) return { code: (await errorOf(retry)) === 'account_deleted' ? 'account_deleted' : 'sign_in_expired' };
     final = retry;
   }
   const { status, body } = final as Extract<Answer, { kind: 'response' }>;
-  const json = jsonOf(asText(body));
+  const json = jsonOf(await asText(body));
   if (status >= 200 && status < 300 && json.ok) return { value: json.value };
-  const error = errorOf(final);
+  if (status === 429) return { code: 'error' };
+  const error = await errorOf(final);
   return { code: error === 'clock_ahead' ? 'clock_ahead' : error === 'app_update_required' ? 'update_required' : TOO_LONG.includes(error as string) ? 'too_large' : 'error' };
 }
 
@@ -500,7 +501,7 @@ describe('createHttpSend', () => {
     await fuzzAsync(answer, answer, async (first, retry) => {
       const { result } = exchange(first, retry);
       const got = await result;
-      const want = expected(first, retry);
+      const want = await expected(first, retry);
       if ('value' in want) {
         expect(got.ok).toBe(true);
         expect((got as { value: unknown }).value).toEqual(want.value);
@@ -510,24 +511,29 @@ describe('createHttpSend', () => {
         expect(error).toBeInstanceOf(SyncError);
         expect((error as SyncError).code).toBe(want.code);
       }
-    });
+      // A 429 is the rate limit's, whatever its body says.
+    }, { examples: [
+      [{ kind: 'response', status: 429, body: '{"error":"clock_ahead"}' }, { kind: 'response', status: 200, body: '{}' }],
+      [{ kind: 'response', status: 401, body: '{}' }, { kind: 'response', status: 429, body: '{"error":"clock_ahead"}' }],
+    ] as [Answer, Answer][] });
   });
 
   it('refreshes once on a 401, signs out only after two, and counts each answered request once', async () => {
     await fuzzAsync(answer, answer, async (first, retry) => {
       const { auth, fetch, counted, request, result } = exchange(first, retry);
       const got = await result;
-      const retried = is401(first) && errorOf(first) !== 'account_deleted';
+      const retried = is401(first) && (await errorOf(first)) !== 'account_deleted';
       expect(fetch).toHaveBeenCalledTimes(retried ? 2 : 1);
       expect(auth.accessToken.mock.calls.filter(([o]) => o?.refresh)).toHaveLength(retried ? 1 : 0);
-      const signedOut = retried && is401(retry) && errorOf(retry) !== 'account_deleted';
+      const signedOut = retried && is401(retry) && (await errorOf(retry)) !== 'account_deleted';
       expect(auth.expire).toHaveBeenCalledTimes(signedOut ? 1 : 0);
       if (signedOut) expect((got as { error: SyncError }).error.code).toBe('sign_in_expired');
       const final = retried ? retry : first;
       const answeredRequest = final.kind === 'response' && !is401(final);
       expect(counted).toHaveBeenCalledTimes(answeredRequest ? 1 : 0);
-      if (answeredRequest) expect(counted).toHaveBeenCalledWith(JSON.stringify(request).length + asText(final.body).length);
-    });
+      if (answeredRequest) expect(counted).toHaveBeenCalledWith(JSON.stringify(request).length + (await asText(final.body)).length);
+      // Two byte order marks: Node's Response takes both off, a TextDecoder only the first.
+    }, { examples: [[{ kind: 'response', status: 200, body: '\uFEFF\uFEFF' }, { kind: 'response', status: 200, body: '{}' }]] as [Answer, Answer][] });
   });
 
   // A captive portal's page, or an empty answer, once escaped as a SyntaxError rather than a SyncError.

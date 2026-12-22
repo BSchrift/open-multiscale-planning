@@ -17,6 +17,7 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 | Opening the app again while it runs brings its window back, and the second copy quits | covered (desktop: "opening the app again while it runs brings its window back…") |
 | A page that crashes is loaded again, with the transaction it left open rolled back | covered (desktop: "a page that crashes is loaded again…") |
 | Every main screen keeps to the app's content security policy, which the screen specs run without | covered (desktop: "every main screen keeps to the app's content security policy") |
+| A test's clock, installed as soon as the app is up, reaches the hidden capture window too | covered (desktop: "a clock installed as soon as launch() returns reaches the hidden capture window too") |
 | Every desktop screen spec, on the Mac app's own build, storage and windows | covered (the `desktop` project: [Screens in the Mac app](../testing.md#screens-in-the-mac-app)) |
 | Opened at login, it starts with its window hidden | missing: the test would need the main process to read when it was opened as a login item from the test |
 | A start that fails says so and quits | missing: needs a way to make the start fail from a test |

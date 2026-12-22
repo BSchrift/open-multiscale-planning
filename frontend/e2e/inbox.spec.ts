@@ -26,6 +26,7 @@ async function open(page: Page, phone: boolean) {
   await openSeeded(page, records);
   await nav(page).getByRole('button', { name: phone ? 'Inbox, 3 to sort' : 'Inbox' }).click();
   await expect(inboxPane(page).getByRole('heading', { name: 'Inbox', level: 1 })).toBeVisible();
+  await screenStill(page);
 }
 
 test('captures to the Inbox from the button and the keyboard', async ({ page }, info) => {

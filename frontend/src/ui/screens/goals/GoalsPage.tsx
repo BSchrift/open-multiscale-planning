@@ -467,7 +467,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                 <Button
                   variant={phone ? 'quiet' : 'secondary'} size="compact"
                   type="button"
-                  onClick={change(goal, { state: 'not_now', not_now_until: nextStretch(ctx.settings, on).start }, 'Not now', `${goal.title}: not now.`, () => heads.current.get(goal.id))}
+                  onClick={change(goal, { state: 'not_now', not_now_until: nextStretch(ctx.settings, on).start }, 'Not now', `Moved ${goal.title} to Not now.`, () => heads.current.get(goal.id))}
                 >
                   Yes, not now
                 </Button>

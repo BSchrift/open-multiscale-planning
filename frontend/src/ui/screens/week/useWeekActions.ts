@@ -26,7 +26,7 @@ import { resetWeek } from '../../../core/weekReset';
 import type { Placeable } from './data';
 import { oneSentence } from '../../../core/sentence';
 
-/** "Moved 2 blocks. 1 to schedule.", or with nothing to move, "Kept 2 days free." */
+/** "Moved 3 blocks: 2 to other days, 1 to To schedule.", or with nothing moved in the week, "Kept 2 days free." */
 export function shiftMessage(c: ShiftCounts, days: number): string {
   const kinds: [number, string][] = [
     [c.moved, 'to other days'],

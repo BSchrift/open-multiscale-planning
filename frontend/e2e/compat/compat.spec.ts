@@ -365,10 +365,10 @@ test.describe('one device', () => {
     await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Order more coffee beans$/ }).click();
     const card = page.getByRole('dialog', { name: 'Process Inbox' });
     await page.getByRole('combobox', { name: 'Where it goes' }).click();
-    await card.getByRole('option', { name: /^New practice/ }).click();
-    await card.getByRole('form', { name: 'New practice' }).getByRole('textbox', { name: 'Name' }).fill('Brew coffee at home');
+    await card.getByRole('option', { name: /^(New|Add) practice/ }).click();
+    await card.getByRole('form', { name: /^(New|Add) practice$/ }).getByRole('textbox', { name: 'Name' }).fill('Brew coffee at home');
     await card.getByRole('button', { name: 'Make it a practice' }).click();
-    await expect(page.locator('.toast')).toContainText('Order more coffee beans is now the practice Brew coffee at home.');
+    await expect(page.locator('.toast').getByText(either('Order more coffee beans is now the practice Brew coffee at home.', 'Made Order more coffee beans the practice Brew coffee at home.'))).toBeVisible();
     await card.getByRole('button', { name: 'Exit' }).click();
     await openFinished();
     await expect(finished().getByRole('button', { name: 'Became the practice Brew coffee at home' })).toBeVisible();
@@ -411,7 +411,7 @@ test.describe('one device', () => {
     await slider.focus();
     for (let i = 0; i < 6; i++) await slider.press('ArrowRight');
     await field.press('Enter');
-    await expect(page.locator('.toast')).toContainText('Added Fixed the garden gate to Done on Wednesday, Nov 4.');
+    await expect(page.locator('.toast').getByText(either('Added Fixed the garden gate to Done on Wednesday, Nov 4.', 'Added Fixed the garden gate to Done on Wednesday Nov 4.'))).toBeVisible();
     await everyScreen(page);
 
     // It fails its trial. The bundle before has no way to add one, and needs none to show it: an ordinary finished one
@@ -446,13 +446,13 @@ test.describe('one device', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('combobox', { name: 'Where it goes' })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.locator('.toast')).toContainText('Saved Look up a bike repair shop as a note on Finish the first draft.');
+    await expect(page.locator('.toast').getByText(either('Saved Look up a bike repair shop as a note on Finish the first draft.', "Saved Look up a bike repair shop to Finish the first draft's notes."))).toBeVisible();
     await expect(card.getByRole('heading', { level: 1, name: 'Order more coffee beans' })).toBeVisible();
     await page.getByRole('combobox', { name: 'Where it goes' }).click();
     await card.getByRole('option', { name: /^Save as a note…/ }).click();
     await card.getByRole('option', { name: 'On its own, In Notes, no home' }).click();
     await card.getByRole('button', { name: 'Save as a note' }).click();
-    await expect(page.locator('.toast')).toContainText('Saved Order more coffee beans in Notes.');
+    await expect(page.locator('.toast').getByText(either('Saved Order more coffee beans in Notes.', 'Saved Order more coffee beans to Notes.'))).toBeVisible();
     // A one off finished now, so the bundle before has a finished task to list beside the notes' items. The week's
     // ladder, finished the day before, won't do: built for staging, both bundles keep a closed task 23 minutes
     // (config/retention.yaml), so the relaunch's expiry pass removes it, and One offs then hides Finished tasks.
@@ -461,7 +461,7 @@ test.describe('one device', () => {
     await pane(page, 'Notes').getByRole('button', { name: /^Look up a bike repair shop/ }).click();
     await page.getByRole('dialog', { name: /^Note: / }).getByLabel(/Show it on Today on/).fill('2026-11-04');
     await page.getByRole('dialog', { name: /^Note: / }).getByRole('button', { name: 'Save' }).click();
-    await expect(page.locator('.toast')).toContainText('Saved Look up a bike repair shop.');
+    await expect(page.locator('.toast').getByText(either('Saved Look up a bike repair shop.', 'Changed Look up a bike repair shop.'))).toBeVisible();
     await pane(page, 'Notes').getByRole('button', { name: /^Order more coffee beans/ }).click();
     await page.getByRole('dialog', { name: /^Note: / }).getByRole('button', { name: 'Delete note' }).click();
     await expect(page.locator('.toast')).toContainText('Deleted Order more coffee beans.');
@@ -514,7 +514,7 @@ test.describe('one device', () => {
     await popup.getByRole('button', { name: 'Rename Order the cover proofs' }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill('Order the cover proofs early');
     await popup.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Saved Order the cover proofs early.')).toBeVisible();
+    await expect(page.getByText(either('Saved Order the cover proofs early.', 'Changed Order the cover proofs early.'))).toBeVisible();
 
     page = await relaunch(page, 'new', errors);
     await openProject(page, false, 'Write a book', 'Finish the first draft');
@@ -623,7 +623,7 @@ test.describe('one device', () => {
     let page = await launch(context, 'new', errors);
     const passport: Seed = { type: 'task', id: 'pass', fields: { kind: 'one_off', title: 'Renew passport', estimate_min: 30, schedule: { type: 'once', from: '2026-11-05' }, next_due: '2026-11-05', time: 540 } };
     await openSeeded(page, [...week, passport]);
-    await expect(page.getByText('Placed Renew passport at its set time, Thu 9am.')).toBeVisible();
+    await expect(page.getByText(either('Placed Renew passport at its set time, Thu 9am.', 'Placed Renew passport at its set time, Thu, 9am.'))).toBeVisible();
     expect(await readRecord(page, 'time_block', 'due:pass:2026-11-05')).toMatchObject({ start: at(5, '09:00'), end: at(5, '09:30') });
 
     // The bundle before moves it to Friday with its own date control, which writes only the dates.
@@ -802,7 +802,7 @@ test.describe('one device', () => {
     await popup.getByRole('button', { name: 'Rename Outline chapter six' }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill('Outline chapters six and seven');
     await popup.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Saved Outline chapters six and seven.')).toBeVisible();
+    await expect(page.getByText(either('Saved Outline chapters six and seven.', 'Changed Outline chapters six and seven.'))).toBeVisible();
     await go(page, 'Inbox');
     await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Buy a bike lock$/ }).click();
     await processTo(page, false, 'One offs');
@@ -953,7 +953,7 @@ test.describe('one device', () => {
     await popup.getByRole('button', { name: 'Rename Try the ramen place' }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill('Try the new ramen place');
     await popup.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Saved Try the new ramen place.')).toBeVisible();
+    await expect(page.getByText(either('Saved Try the new ramen place.', 'Changed Try the new ramen place.'))).toBeVisible();
     await setDate(page, 'Try the climbing gym', '2026-11-20');
     expect(await readRecord(page, 'task', 'ramen')).toMatchObject({ title: 'Try the new ramen place', next_due: null, ...mark });
     expect(await readRecord(page, 'task', 'gym')).toMatchObject({ next_due: '2026-11-20', ...mark });

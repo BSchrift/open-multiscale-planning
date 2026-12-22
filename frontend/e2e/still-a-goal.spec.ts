@@ -48,7 +48,7 @@ test('Yes, not now quiets the question until the next stretch, with Undo, and th
   }
   await page.screenshot({ path: info.outputPath(`still-a-goal-${info.project.name}.png`) });
   await notNow.click();
-  await expect(page.getByText('Learn Spanish: not now.')).toBeVisible();
+  await expect(page.getByText('Moved Learn Spanish to Not now.')).toBeVisible();
   await expect(goal(page, 'Learn Spanish')).toContainText('Not now. Asking again Jan 1.');
   await expect(notNow).toHaveCount(0);
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();

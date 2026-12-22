@@ -380,7 +380,7 @@ export function GoalsStep(props: {
     void setGoal(g, fields, text);
   };
   const notNowFields = { state: 'not_now' as const, not_now_until: askAgain };
-  const notNowText = (g: Objective) => `${g.title}: not now, asking again ${formatDate(askAgain)}.`;
+  const notNowText = (g: Objective) => `Moved ${g.title} to Not now, asking again ${formatDate(askAgain)}.`;
 
   // In the project colour its blocks have on the week, with the status the Goals page gives it.
   const block = (plan: ProjectPlan, g: Objective) => {

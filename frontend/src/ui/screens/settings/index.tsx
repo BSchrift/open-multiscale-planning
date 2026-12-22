@@ -38,7 +38,7 @@ import { RetentionPage } from './Retention';
 import { TagsPage, TagsRow, TagsSection } from './Tags';
 import { useCalendarCall } from './useCalendarCall';
 import './settings.css';
-import { Button } from '../../components/ds/Button';
+import { Button, Keys } from '../../components/ds/Button';
 import { Segmented } from '../../components/ds/Controls';
 
 function Section(props: { title: string; children: ReactNode }) {
@@ -684,12 +684,12 @@ function appCard(status: UpdateStatus, place: AppPlace | null): UpdateCard | nul
 function CaptureKeys() {
   const { shortcut, change } = useCaptureShortcut();
   const [listening, setListening] = useState(false);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useState<ReactNode>(null);
   if (!shortcut) return null;
   const choose = async (accelerator: string) => {
     setListening(false);
-    const label = shortcutLabel(accelerator);
-    setSaid((await change(accelerator)) ? `Capture opens with ${label} now.` : `${label} is taken by another app. Try other keys.`);
+    const keys = <Keys keys={shortcutLabel(accelerator)} />;
+    setSaid((await change(accelerator)) ? <>Capture opens with {keys} now.</> : <>{keys} is taken by another app. Try other keys.</>);
   };
   const onKeyDown = (event: ReactKeyboardEvent) => {
     event.preventDefault();
@@ -703,7 +703,7 @@ function CaptureKeys() {
       <div className="setrow">
         <div className="stack8">
           <span>
-            Opens capture from anywhere: <span className="strong">{shortcutLabel(shortcut.accelerator)}</span>
+            Opens capture from anywhere: <Keys keys={shortcutLabel(shortcut.accelerator)} />
           </span>
           {!shortcut.registered && <span className="small">Another app is using these keys, so they don't open capture. Choose others.</span>}
           <span className="small quiet" role="status">
@@ -721,7 +721,7 @@ function CaptureKeys() {
               size="compact"
               type="button"
               onClick={() => {
-                setSaid('');
+                setSaid(null);
                 setListening(true);
               }}
             >
@@ -730,7 +730,7 @@ function CaptureKeys() {
           )}
           {shortcut.accelerator !== DEFAULT_SHORTCUT && (
             <Button size="compact" type="button" onClick={() => void choose(DEFAULT_SHORTCUT)}>
-              Use {shortcutLabel(DEFAULT_SHORTCUT)}
+              Use <Keys keys={shortcutLabel(DEFAULT_SHORTCUT)} />
             </Button>
           )}
         </div>

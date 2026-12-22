@@ -5,7 +5,7 @@ export { AnswerBadge } from './AnswerBadge';
 export type { Answer } from './AnswerBadge';
 export { blockClass, BlockMarks, blockState, LOOK } from './Block';
 export type { BlockLook, BlockState } from './Block';
-export { Button, Keycap, Spinner } from './Button';
+export { Button, Keycap, Keys, keysSaid, Spinner } from './Button';
 export type { Key } from './Button';
 export { Card, Empty, Failed, ItemRow, ListRow, Loading } from './Layout';
 export { Chip, Segmented, Switch, TextField } from './Controls';

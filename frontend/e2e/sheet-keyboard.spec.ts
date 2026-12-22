@@ -224,7 +224,7 @@ test("Add task's and the task popup's descriptions keep the line being typed abo
   await typeLines(page, add, add.getByRole('button', { name: 'Add' }).locator('..'));
   await add.getByRole('button', { name: 'Cancel' }).click();
 
-  await page.getByRole('button', { name: 'Edit task Feed the starter, 2h' }).click();
+  await page.getByRole('button', { name: 'Feed the starter, 2h' }).click();
   const popup = page.getByRole('dialog', { name: 'Feed the starter' });
   await typeLines(page, popup, popup.getByRole('button', { name: 'Save' }).locator('..'));
 });

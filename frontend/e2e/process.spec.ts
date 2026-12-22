@@ -36,7 +36,7 @@ async function open(page: Page, phone: boolean) {
   return errors;
 }
 
-/** Leaves Process: Exit on phone; on desktop Esc leaves Add to, where focus starts, then closes the card. */
+/** Leaves Process: Close on phone; on desktop Esc leaves Add to, where focus starts, then closes the card. */
 async function exit(page: Page, phone: boolean) {
   if (phone) await card(page).getByRole('button', { name: 'Close' }).click();
   else {
@@ -556,7 +556,7 @@ test('the project Add to holds shows its milestone on one line, Change opens the
   expect(errors).toEqual([]);
 });
 
-test('desktop: a click outside the card closes Process, as Exit does, and what was changed on the card stays', async ({ page }, info) => {
+test('desktop: a click outside the card closes Process, as Close does, and what was changed on the card stays', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'On phone Process fills the screen, so there is no outside to click.');
   const errors = await open(page, false);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();

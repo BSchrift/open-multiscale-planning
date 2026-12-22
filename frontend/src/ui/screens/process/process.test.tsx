@@ -853,6 +853,9 @@ describe('Process on desktop', () => {
     altKey('KeyH', picker());
     const sheet = screen.getByRole('dialog', { name: 'All keys' });
     expect(within(sheet).getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['The item', 'Where it goes', 'Done with it', 'Around the card']);
+    // Its glyphs, then what it does. A cap that is a glyph is read out in words.
+    expect(sheet.querySelector('.pxkeys .sr')).toHaveTextContent(/^(Option|Alt|Return)/);
+    for (const words of sheet.querySelectorAll('.pxkeys .sr')) if (words.textContent !== 'Return' && words.textContent !== 'Escape') words.remove();
     expect([...sheet.querySelectorAll('.pxkeys > div')].map((r) => r.textContent)).toEqual([
       '⌥EEdit the title',
       '⌥TAdd tags',

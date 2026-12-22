@@ -194,7 +194,7 @@ describe('Later in Process, desktop', () => {
     fireEvent.keyDown(title(), { key: '˙', code: 'KeyH', altKey: true });
     const sheet = screen.getByRole('dialog', { name: 'All keys' });
     const done = within(sheet).getByRole('region', { name: 'Done with it' });
-    expect([...done.querySelectorAll('.pxkeys > div')].map((r) => r.textContent?.replace(/^\S+?(?=[A-Z][a-z])/, ''))).toEqual([
+    expect([...done.querySelectorAll('.pxkeys dd')].map((r) => r.textContent)).toEqual([
       'Skip',
       'Mark done',
       'Later',

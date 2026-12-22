@@ -983,11 +983,11 @@ describe('Capture shortcut', () => {
     expect(shortcut.set).not.toHaveBeenCalled();
     fireEvent.keyDown(listening, { key: 'k', code: 'KeyK', ctrlKey: true, altKey: true });
     expect(shortcut.set).toHaveBeenCalledWith('Control+Alt+K');
-    expect(await within(keys).findByText('Capture opens with ⌃⌥K now.')).toBeVisible();
+    await waitFor(() => expect(within(keys).getByRole('status')).toHaveTextContent('Capture opens with ⌃⌥KControl Option K now.'));
 
-    await userEvent.click(within(keys).getByRole('button', { name: 'Use ⇧⌘Space' }));
-    expect(await within(keys).findByText('Capture opens with ⇧⌘Space now.')).toBeVisible();
-    expect(within(keys).queryByRole('button', { name: 'Use ⇧⌘Space' })).toBeNull();
+    await userEvent.click(within(keys).getByRole('button', { name: 'Use Shift Command Space' }));
+    await waitFor(() => expect(within(keys).getByRole('status')).toHaveTextContent('Capture opens with ⇧⌘SpaceShift Command Space now.'));
+    expect(within(keys).queryByRole('button', { name: 'Use Shift Command Space' })).toBeNull();
   });
 
   it('the Capture button shows the shortcut saved', async () => {
@@ -1003,8 +1003,8 @@ describe('Capture shortcut', () => {
     const keys = await screen.findByRole('region', { name: 'Capture shortcut' });
     await userEvent.click(within(keys).getByRole('button', { name: 'Change' }));
     fireEvent.keyDown(within(keys).getByRole('button', { name: 'Press the new keys, or Escape' }), { key: 'Enter', code: 'Enter', shiftKey: true, metaKey: true });
-    expect(await within(keys).findByText('⇧⌘Return is taken by another app. Try other keys.')).toBeVisible();
-    expect(within(keys).getByText('⇧⌘Space')).toBeVisible();
+    await waitFor(() => expect(within(keys).getByRole('status')).toHaveTextContent('⇧⌘ReturnShift Command Return is taken by another app. Try other keys.'));
+    expect(within(keys).getByText('Shift Command Space')).toBeInTheDocument();
     await userEvent.click(within(keys).getByRole('button', { name: 'Change' }));
     await userEvent.keyboard('{Escape}');
     expect(within(keys).getByRole('button', { name: 'Change' })).toBeVisible();

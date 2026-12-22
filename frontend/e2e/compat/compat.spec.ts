@@ -369,7 +369,7 @@ test.describe('one device', () => {
     await card.getByRole('form', { name: /^(New|Add) practice$/ }).getByRole('textbox', { name: 'Name' }).fill('Brew coffee at home');
     await card.getByRole('button', { name: 'Make it a practice' }).click();
     await expect(page.locator('.toast').getByText(either('Order more coffee beans is now the practice Brew coffee at home.', 'Made Order more coffee beans the practice Brew coffee at home.'))).toBeVisible();
-    await card.getByRole('button', { name: 'Exit' }).click();
+    await card.getByRole('button', { name: /^(Exit|Close)$/ }).click();
     await openFinished();
     await expect(finished().getByRole('button', { name: 'Became the practice Brew coffee at home' })).toBeVisible();
     await everyScreen(page);
@@ -807,7 +807,7 @@ test.describe('one device', () => {
     await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Buy a bike lock$/ }).click();
     await processTo(page, false, 'One offs');
     await expect(page.locator('.toast')).toContainText('Added Buy a bike lock to One offs.');
-    await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Exit' }).click();
+    await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^(Exit|Close)$/ }).click();
     await go(page, 'Settings');
     await pane(page, 'Settings').getByRole('checkbox', { name: 'Ask at block end' }).click();
     await expect(pane(page, 'Settings').getByRole('checkbox', { name: 'Ask at block end' })).not.toBeChecked();
@@ -872,7 +872,7 @@ test.describe('one device', () => {
     await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Read https:\/\/www\.sleepfoundation\.org\/sleep-hygiene$/ }).click();
     await processTo(page, false, 'One offs');
     await expect(page.locator('.toast')).toContainText('to One offs.');
-    await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Exit' }).click();
+    await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^(Exit|Close)$/ }).click();
     // Each change landed, and the answered offers are still there.
     expect(await readRecord(page, 'task', 'li1')).toMatchObject({ kind: 'one_off', link_offers_answered: answered });
     expect(await readRecord(page, 'task', 'lo1')).toMatchObject({ next_due: '2026-11-20', link_offers_answered: answered });
@@ -914,7 +914,7 @@ test.describe('one device', () => {
     await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Pick up the parcel$/ }).click();
     await processTo(page, false, 'One offs');
     await expect(page.locator('.toast')).toContainText('Added Pick up the parcel to One offs');
-    await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Exit' }).click();
+    await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^(Exit|Close)$/ }).click();
     const kept = { gas: { deadline: true }, parcel: { schedule: { type: 'once', from: '2026-11-04' }, next_due: '2026-11-04', between_from: 900, between_to: 1020 } };
     expect(await readRecord(page, 'task', 'gas')).toMatchObject(kept.gas);
     expect(await readRecord(page, 'task', 'parcel')).toMatchObject({ kind: 'one_off', ...kept.parcel });

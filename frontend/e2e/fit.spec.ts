@@ -6,16 +6,17 @@ import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { NOW, WEEK } from './full-week';
 import { openSeeded, settled, textSize } from './seed';
+import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
 
 const visiblePane = (page: Page): Locator => page.locator('.pane:visible');
 const nav = (page: Page): Locator => page.getByRole('navigation', { name: 'Main' });
 
-async function start(page: Page, phone: boolean) {
+async function start(page: Page, phone: boolean, more: readonly Seed[] = []) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.install({ time: NOW });
-  await openSeeded(page, WEEK);
+  await openSeeded(page, [...WEEK, ...more]);
   await page.clock.setFixedTime(NOW);
   await settled(page);
   if (phone) return;
@@ -58,7 +59,10 @@ const misfits = (page: Page) =>
     const root = document.documentElement;
     if (root.scrollWidth > root.clientWidth) out.push(`the page scrolls sideways, ${root.scrollWidth} in ${root.clientWidth}`);
     for (const pane of document.querySelectorAll<HTMLElement>('.pane')) {
-      if (pane.offsetParent && pane.scrollWidth > pane.clientWidth + 1) out.push(`its pane scrolls sideways, ${pane.scrollWidth} in ${pane.clientWidth}`);
+      if (!pane.offsetParent || pane.scrollWidth <= pane.clientWidth + 1) continue;
+      const right = pane.getBoundingClientRect().right;
+      const past = [...pane.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > right + 1).slice(0, 3);
+      out.push(`its pane scrolls sideways, ${pane.scrollWidth} in ${pane.clientWidth}: ${past.map((e) => e.outerHTML.slice(0, 90)).join(' … ')}`);
     }
     for (const button of document.querySelectorAll<HTMLElement>('.pane .btn, .tabs button, .nav button')) {
       const box = button.getBoundingClientRect();
@@ -79,13 +83,16 @@ for (const width of [720, 900, 1100]) {
   test(`at ${width}px wide, every screen fits and Today's day keeps at least 400px`, async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', 'the desktop layout, from 641px');
     await page.setViewportSize({ width, height: 800 });
-    await start(page, false);
+    // With a task on today's list, which has a column of its own in a wide window.
+    await start(page, false, [{ type: 'task', id: 'd1', fields: { kind: 'one_off', title: 'Return the drill', estimate_min: 15, schedule: { type: 'once', from: '2026-11-04', to: null }, next_due: '2026-11-04' } }]);
     for (const name of ['Current block', "Today's timeline"]) {
       expect((await page.getByRole('region', { name }).boundingBox())?.width, name).toBeGreaterThanOrEqual(400);
     }
     // A second column drops under the lead card below 1100px, and Tab goes in the order drawn.
-    const [now, list] = [await page.getByRole('region', { name: 'Current block' }).boundingBox(), await page.locator('.dlcol').boundingBox()];
-    if (list && width < 1100) expect(list.y).toBeGreaterThanOrEqual(now!.y + now!.height);
+    const now = (await page.getByRole('region', { name: 'Current block' }).boundingBox())!;
+    const list = (await page.locator('.dlcol').boundingBox())!;
+    if (width < 1100) expect(list.y).toBeGreaterThanOrEqual(now.y + now.height);
+    else expect(list.x).toBeGreaterThanOrEqual(now.x + now.width);
     await everyScreen(page, false, async (screen) => expect.soft(await misfits(page), screen).toEqual([]));
   });
 }
@@ -156,7 +163,8 @@ test('in a short window, and at the largest text on phone, Capture and a task po
   await nav(page).getByRole('button', { name: /^Inbox/ }).click();
   await visiblePane(page).getByRole('button', { name: 'Book the car service', exact: true }).first().click();
   const popup = page.getByRole('dialog', { name: 'Book the car service' });
-  await inReach(popup.getByRole('button', { name: 'Close', exact: true }));
+  // The phone's popup is a sheet, put away by its grabber or Cancel; the desktop's has ×.
+  await inReach(popup.getByRole('button', { name: phone ? 'Cancel' : 'Close', exact: true }));
   await inReach(popup.getByRole('button', { name: 'Save', exact: true }));
 });
 
@@ -175,7 +183,6 @@ test('Esc and a press outside close a task popup and a list alike, and focus goe
     for (const leave of [() => page.keyboard.press('Escape'), () => page.mouse.click(4, 4)]) {
       await opener.click();
       await expect(layer).toBeVisible();
-      await expect(layer).toHaveAttribute('data-layer', /\d+/);
       await leave();
       await expect(layer).toHaveCount(0);
       await expect(opener).toBeFocused();

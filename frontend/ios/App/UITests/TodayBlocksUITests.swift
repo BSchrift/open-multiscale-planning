@@ -165,7 +165,7 @@ final class TodayBlocksUITests: ShellTestCase {
         // Five blocks yesterday went unanswered. On the phone a day's own blocks ask on themselves, so the sheet is for
         // earlier days', behind the strip footer's row of what's waiting, at the top of the page, and its Answer.
         let app = launchApp(seed: "Seed missed yesterday", toastsStay: true)
-        let waiting = app.labeled("5 blocks to answer")
+        let waiting = app.labeled("5 to answer")
         exists(waiting)
         scrollTodayToTop(app)
         let answer = app.webButton("Answer")
@@ -194,14 +194,14 @@ final class TodayBlocksUITests: ShellTestCase {
         gone(sheet)
         // Focus going back as a sheet closes can scroll the page, so the footer is brought back to the top first.
         scrollTodayToTop(app)
-        app.tap(element(app, endingWith: "2 blocks to answer"), until: answer)
+        app.tap(element(app, endingWith: "2 to answer"), until: answer)
         app.tap(answer, until: sheet)
 
         // Answering the last row closes the sheet, so its toast shows. Undo brings that block back, on its own now, so
         // Review asks it in the end prompt, whose Done answers it.
         app.tapLabeled("Done: Shape the dough", until: app.labeled("1 block to answer"))
-        app.tapLabeled("Done: Proof the loaf", until: app.webText("Proof the loaf: done."))
-        let one = element(app, endingWith: "1 block to answer")
+        app.tapLabeled("Done: Proof the loaf", until: app.webText("Answered Proof the loaf with Done."))
+        let one = element(app, endingWith: "1 to answer")
         app.tapLabeled("Undo", until: one)
         let prompt = app.webButton("Answer later")
         scrollTodayToTop(app)

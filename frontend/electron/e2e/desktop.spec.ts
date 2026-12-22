@@ -565,14 +565,14 @@ test('a new capture shortcut from Settings replaces the old one, shows in the tr
   };
 
   let section = await settings();
-  await expect(section.getByText('Opens capture from anywhere: ⇧⌘Space')).toBeVisible();
+  await expect(section.getByText(/^Opens capture from anywhere: ⇧⌘Space/)).toBeVisible();
   await section.getByRole('button', { name: 'Change' }).click();
   // Escape leaves it as it was.
   await section.getByRole('button', { name: 'Press the new keys, or Escape' }).press('Escape');
   await section.getByRole('button', { name: 'Change' }).click();
   await section.getByRole('button', { name: 'Press the new keys, or Escape' }).press('Control+Alt+Shift+KeyK');
-  await expect(section.getByRole('status')).toHaveText('Capture opens with ⌃⌥⇧K now.');
-  await expect(section.getByText('Opens capture from anywhere: ⌃⌥⇧K')).toBeVisible();
+  await expect(section.getByRole('status')).toHaveText(/^Capture opens with ⌃⌥⇧K.* now\.$/);
+  await expect(section.getByText(/^Opens capture from anywhere: ⌃⌥⇧K/)).toBeVisible();
   expect(await registered(running)).toEqual([true, false]);
 
   const items = await running.evaluate(() => globalThis.trayMenu.items.map((i) => ({ label: i.label, accelerator: i.accelerator ?? null, role: i.role ?? null })));
@@ -592,9 +592,9 @@ test('a new capture shortcut from Settings replaces the old one, shows in the tr
   ({ app: running, page } = await launch());
   expect(await registered(running)).toEqual([true, false]);
   section = await settings();
-  await expect(section.getByText('Opens capture from anywhere: ⌃⌥⇧K')).toBeVisible();
-  await section.getByRole('button', { name: 'Use ⇧⌘Space' }).click();
-  await expect(section.getByRole('status')).toHaveText('Capture opens with ⇧⌘Space now.');
+  await expect(section.getByText(/^Opens capture from anywhere: ⌃⌥⇧K/)).toBeVisible();
+  await section.getByRole('button', { name: 'Use Shift Command Space' }).click();
+  await expect(section.getByRole('status')).toHaveText(/^Capture opens with ⇧⌘Space.* now\.$/);
   expect(await registered(running)).toEqual([false, true]);
 });
 

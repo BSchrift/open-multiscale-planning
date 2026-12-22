@@ -127,3 +127,21 @@ export function Keycap(props: { k: Key }) {
     </kbd>
   );
 }
+
+const KEY_WORDS: Record<string, string> = { '⌃': 'Control', '⌥': 'Option', '⇧': 'Shift', '⌘': 'Command', [RETURN]: 'Return', esc: 'Escape', '←': 'Left arrow', '→': 'Right arrow', '↑': 'Up arrow', '↓': 'Down arrow' };
+
+/** Keys in words, as a screen reader should say them: 'Shift Command Space' for ⇧⌘Space. */
+export function keysSaid(keys: string): string {
+  return (keys.match(/[⌃⌥⇧⌘↩←→↑↓]|[^⌃⌥⇧⌘↩←→↑↓+]+/g) ?? []).map((k) => KEY_WORDS[k.trim()] ?? k.trim()).filter(Boolean).join(' ');
+}
+
+/** Keys that are what the line is about, not a mark on a button: shown as their glyphs, and read out in words. */
+export function Keys(props: { keys: string; cap?: boolean }) {
+  const shown = keysSaid(props.keys) === props.keys ? props.keys : (
+    <>
+      <span aria-hidden="true">{keyFace(props.keys)}</span>
+      <span className="sr">{keysSaid(props.keys)}</span>
+    </>
+  );
+  return props.cap ? <kbd className="keycap">{shown}</kbd> : <span className="strong">{shown}</span>;
+}

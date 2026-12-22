@@ -533,7 +533,9 @@ test('at an accessibility text size the root takes the large-text layout, and a 
   await page.getByRole('button', { name: 'View and week' }).click();
   const menu = page.getByRole('menu', { name: 'View and week' });
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
-  const panel = (await menu.boundingBox())!;
+  // Its head, Close included, stays over the choices, which scroll under it.
+  const panel = (await page.locator('.imenu').boundingBox())!;
+  expect(panel.y).toBeGreaterThanOrEqual(0);
   expect(panel.x).toBe(0);
   expect(panel.width).toBe(390);
   expect(Math.round(panel.y + panel.height)).toBe(844);

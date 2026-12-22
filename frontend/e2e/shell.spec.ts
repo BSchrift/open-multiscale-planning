@@ -168,7 +168,7 @@ test("phone: the page doesn't show beside or under the floating tab bar as it sc
   const under = { x: 0, y: bar.y + bar.height, width: view.width, height: view.height - bar.y - bar.height };
   const looks = async () => Promise.all([beside, under].map((clip) => page.screenshot({ clip, animations: 'disabled' })));
   const before = await looks();
-  for (const top of [120, 240]) {
+  for (const top of [100, 200]) {
     await inbox.evaluate((el, y) => el.scrollTo({ top: y }), top);
     await expect.poll(() => inbox.evaluate((el) => el.scrollTop)).toBe(top);
     const now = await looks();

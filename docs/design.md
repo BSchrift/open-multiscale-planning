@@ -320,6 +320,9 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   to show they're chosen, as the tag filter's is when on. A list row's equal choices on phone, as on Pick and Plan today,
   take Meta text with sides at `--space-2`, so three fit to a line. One `primary` per view: `expectOnePrimary()` in
   `app/testing.tsx` checks it in a test.
+- **`Keys`**: keys the line is about, such as Settings' capture shortcut and Process's All keys: shown as their glyphs, ⇧⌘Space,
+  and read out in words, "Shift Command Space". A key drawn on a button (`Keycap`, `keys=`) is hidden from screen readers,
+  which hear `aria-keyshortcuts`.
 - **The calendar block**: `blockClass(kind, state, { short })` gives a block its look and `<BlockMarks state short look />`
   draws its answer badge, or the live dot and Now, after the inbox icon on an Inbox item's block; `blockState()` reads the state from a block's answer and time. Each
   calendar keeps its own element and geometry. Wrap the title in `.blktitle`, which is what Done strikes through.

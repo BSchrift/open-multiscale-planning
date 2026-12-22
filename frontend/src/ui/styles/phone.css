@@ -39,6 +39,8 @@
 :where([data-layout='phone']) .wstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px}
 :where([data-layout='phone']) .wday{display:flex;flex-direction:column;align-items:center;gap:var(--space-1);width:100%;height:116px;padding:var(--space-1) 0;border:0;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);font-size:var(--fs-caption)}
 :where([data-layout='phone']) .wday.on{background:var(--wash);color:var(--ink);font-weight:var(--fw-strong)}
+/* The day's name is what says where you are; its figures stay regular, so at large text they keep inside the day. */
+:where([data-layout='phone']) .wday.on:not(.tight) .wfree{font-weight:var(--fw-regular)}
 :where([data-layout='phone']) .wday.tight .wfree{color:var(--warn);font-weight:var(--fw-strong)}
 :where([data-layout='phone']) .wday.nofit:not(.on){color:var(--ink-3)}
 :where([data-layout='phone']) .wshape{display:flex;flex-direction:column;flex:1 1 auto;justify-content:flex-start;width:28px}

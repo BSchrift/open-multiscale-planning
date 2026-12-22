@@ -3,7 +3,7 @@
 // work, and still inside a field, so each shows with what it needs: ⌥ on a Mac, Alt+ elsewhere.
 
 import { keyText } from '../../components/Menu';
-import { keyFace } from '../../components/ds/Button';
+import { keyFace, Keys } from '../../components/ds/Button';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/ds/Button';
 
@@ -26,9 +26,6 @@ export function Legend(props: { keys: readonly (readonly [cap: string, label: st
     </div>
   );
 }
-
-/** The keys whose caps are a glyph or short word, as a screen reader should say them. */
-const SAID: Record<string, string> = { '↩': 'Return', esc: 'Escape' };
 
 /** Every key, in four groups: the item, where it goes, finishing it, and around the card. */
 export function AllKeys(props: { cap(k: string): string; week: readonly [key: string, label: string][]; later?: boolean; onClose(): void }) {
@@ -91,16 +88,7 @@ export function AllKeys(props: { cap(k: string): string; week: readonly [key: st
               {keys.map(([k, what]) => (
                 <div key={`${k} ${what}`}>
                   <dt>
-                    <kbd className="keycap">
-                      {SAID[k] ? (
-                        <>
-                          <span aria-hidden="true">{keyFace(k)}</span>
-                          <span className="sr">{SAID[k]}</span>
-                        </>
-                      ) : (
-                        k
-                      )}
-                    </kbd>
+                    <Keys keys={k} cap />
                   </dt>
                   <dd>{what}</dd>
                 </div>

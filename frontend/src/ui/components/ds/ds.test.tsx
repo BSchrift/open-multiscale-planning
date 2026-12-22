@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Button } from './Button';
+import { Button, Keys, keysSaid } from './Button';
 import { DoneCheck } from './DoneCheck';
 import { Icon, ICON_NAMES } from './Icon';
 import { STATES } from '../Pill';
@@ -285,5 +285,15 @@ describe('Tooltip', () => {
     hover(screen.getByText('Paint the fence'));
     act(() => void vi.advanceTimersByTime(600));
     expect(tip()).toBeNull();
+  });
+});
+
+describe('Keys', () => {
+  it('shows keys as their glyphs and reads them out in words', () => {
+    render(<Keys keys="⇧⌘Space" cap />);
+    const cap = document.querySelector('kbd')!;
+    expect(cap.querySelector('[aria-hidden="true"]')).toHaveTextContent('⇧⌘Space');
+    expect(cap.querySelector('.sr')).toHaveTextContent('Shift Command Space');
+    expect([keysSaid('⌥E'), keysSaid('↩'), keysSaid('esc'), keysSaid('Alt+E'), keysSaid('⌃⌥K')]).toEqual(['Option E', 'Return', 'Escape', 'Alt E', 'Control Option K']);
   });
 });

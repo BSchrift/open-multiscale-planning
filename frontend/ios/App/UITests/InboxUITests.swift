@@ -369,7 +369,7 @@ final class InboxUITests: ShellTestCase {
         if done.exists {
             done.tap()
         } else if picker.exists {
-            // Above the field, where the calendar doesn't reach, and clear of the card's Exit.
+            // Above the field, where the calendar doesn't reach, and clear of the card's Close.
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.1)).tap()
         }
         gone(picker, file: file, line: line)

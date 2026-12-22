@@ -104,7 +104,7 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   await expectFrame(popup, 'Time block', phone);
   await shoot(page, popup, shot('today-list'));
   await popup.getByRole('button', { name: 'Cancel' }).click();
-  await (phone ? phoneView(page, 'Show as a calendar') : timeline.getByRole('button', { name: 'Calendar' }).click());
+  await (phone ? phoneView(page, 'Show as a calendar') : timeline.getByRole('radio', { name: 'Calendar' }).click());
 
   // A planning block has the same frame, with its own Start planning and no fields.
   await openBlock(page, timeline.getByRole(phone ? 'slider' : 'button', { name: /^Plan the week of Nov 9, 7pm to 7:30pm/ }), phone);

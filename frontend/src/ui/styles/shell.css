@@ -921,13 +921,22 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   background: var(--line);
 }
 
-/* A sheet over a sheet dims the one below: each later scrim and its sheet rise over the sheet before. */
-[data-layout='phone'] .sheet ~ .scrim {
+/* A sheet over a sheet dims the one below: each later scrim and its sheet rise over the sheet before, and over the task
+   popup, which itself opens over a sheet. Lighter than a sheet's own rule, such as the question about two blocks at once. */
+[data-layout='phone'] :where(.sheet) ~ .scrim {
   z-index: calc(var(--z-overlay) + 2);
 }
 
-[data-layout='phone'] .sheet ~ .scrim + .sheet {
+[data-layout='phone'] :where(.sheet ~ .scrim) + .sheet {
   z-index: calc(var(--z-overlay) + 3);
+}
+
+[data-layout='phone'] :where(.sheet.taskpop) ~ .scrim {
+  z-index: calc(var(--z-overlay) + 4);
+}
+
+[data-layout='phone'] :where(.sheet.taskpop ~ .scrim) + .sheet {
+  z-index: calc(var(--z-overlay) + 5);
 }
 
 /* Editors open tall; pickers at their content's height, capped at the window less gutters, the body scrolling. */

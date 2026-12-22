@@ -73,8 +73,10 @@ export function cssViolations(file: string, css: string): Violation[] {
   const found: Violation[] = [...ruleViolations(file, text)];
   for (const m of text.matchAll(/([\w-]+)\s*:\s*([^;{}]+)(?=[;}])/g)) {
     // A selector such as a:hover isn't a declaration: declarations follow { or ; on their own.
-    const before = text.slice(0, m.index).replace(/\s+$/, '').at(-1);
-    if (before !== '{' && before !== ';') continue;
+    // Read back a character at a time: copying the file so far for each of its declarations took seconds over the app.
+    let start = m.index;
+    while (start > 0 && /\s/.test(text[start - 1]!)) start--;
+    if (text[start - 1] !== '{' && text[start - 1] !== ';') continue;
     // A tag's colour is only ever inside its pill, so only the pill's stylesheet reads the tag colours.
     const tagColour = /var\(--tag-/.test(m[2]!) && !/(^|\/)components\/ds\/tags\.css$/.test(file);
     const rule = tagColour ? 'tag' : ruleFor(m[1]!.toLowerCase(), m[2]!);

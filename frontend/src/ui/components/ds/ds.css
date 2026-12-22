@@ -28,6 +28,15 @@
   stroke: none;
 }
 
+/* Headings wrap to lines of a length, and text leaves no word on a line of its own. */
+:where(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+:where(p, li) {
+  text-wrap: pretty;
+}
+
 /* Every checkbox and radio the browser draws, in the accent rather than its own blue. */
 [data-layout] {
   accent-color: var(--accent);

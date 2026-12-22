@@ -83,15 +83,15 @@ export function Stepper(props: {
 
 /**
  * The strip at the top of desktop's Today, Week and Done that holds every block question and block to answer there,
- * titled in the owner's words for them. It hides with nothing in it.
+ * titled Needs you unless told otherwise. It hides with nothing in it.
  */
-export function AnswerStrip(props: { title: string; count: number; children: ReactNode }) {
+export function AnswerStrip(props: { title?: string; count: number; children: ReactNode }) {
   const id = useId();
   if (!props.count) return null;
   return (
     <section className="answerstrip" aria-labelledby={id}>
       <h2 id={id}>
-        {props.title} <span className="answerstripcount">{props.count}</span>
+        {props.title ?? 'Needs you'} <span className="answerstripcount">{props.count}</span>
       </h2>
       <div className="answerstriprows">{props.children}</div>
     </section>

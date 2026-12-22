@@ -353,7 +353,7 @@ button.lrowtitle:focus-visible::after {
   align-items: center;
   gap: var(--space-2);
   min-height: var(--tap);
-  padding-inline: var(--space-4);
+  padding: var(--space-1) var(--space-4);
   color: var(--ink-3);
 }
 
@@ -622,7 +622,10 @@ button.lrowtitle:focus-visible::after {
   position: relative;
 }
 
+/* Its dates keep their places, so their Caption caps at its 23pt size, as the columns' does. */
 .tlaxis {
+  --fs-caption: min(calc(12 * var(--pt)), calc(12px * 23 / 17));
+  --lh-caption: min(calc(16 * var(--pt)), calc(16px * 23 / 17));
   position: relative;
   height: var(--lh-caption);
   margin-bottom: var(--space-2);
@@ -1412,6 +1415,8 @@ button.lrowtitle:focus-visible::after {
 .todayfigure {
   display: inline-block;
   min-width: 1.7em;
+  /* Taller than its line without making the line taller, so today's heading is level with the other days'. */
+  margin-block: -0.35em;
   padding-inline: 0.3em;
   border-radius: var(--radius-pill);
   background: var(--ink);

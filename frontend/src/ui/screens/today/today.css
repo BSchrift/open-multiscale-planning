@@ -47,7 +47,7 @@
 [data-layout] .oorow > .oodate { flex-basis: 100%; }
 
 /* The time-spent ring sits in the Now card's top corner, clear of the title, and is Pause and Resume. Its 64px is the
-   tap target, past 44pt. Paused, it and the countdown turn grey, and the sign inside turns to a blue triangle. */
+   tap target, past 44pt. Paused, it and the countdown turn grey, and the sign inside turns to a triangle. */
 [data-layout] .now.timed { position: relative; }
 [data-layout] .now.timed > :first-child, [data-layout] .now.timed > h2 { padding-right: calc(var(--space-16) + var(--space-2)); }
 [data-layout] .spentring { position: absolute; top: 15px; right: 15px; width: 64px; height: 64px; padding: 0; border: 0; border-radius: var(--radius-circle); background: transparent; color: var(--ink); cursor: pointer; }

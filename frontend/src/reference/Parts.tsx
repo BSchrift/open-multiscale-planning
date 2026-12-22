@@ -261,7 +261,7 @@ export function Parts() {
           more="5 minutes more"
           label="How much is left?"
         />
-        <AnswerStrip title="Needs you" count={2}>
+        <AnswerStrip count={2}>
           <ListRow leading={<KindMark kind="project" />} title="Write the report" meta="Yesterday, 2pm to 4pm" trailing={<AnswerButtons name="Write the report" compact onAnswer={() => {}} />} />
           <ListRow leading={<KindMark kind="practice" />} title="Feed the starter" meta="Today, 8am" trailing={<AnswerButtons name="Feed the starter" practice compact onAnswer={() => {}} />} />
         </AnswerStrip>

@@ -231,7 +231,7 @@
 :where([data-layout='phone']) .planning.pflow:has(.selbar.ph) .pkscroll{padding-bottom:calc(var(--space-16) + var(--space-12))}
 :where([data-layout='phone']) .planning .selbar.ph .selacts .btn{flex:1 1 auto;padding-inline:var(--space-2)}
 
-/* A task row: done circle, title and why, and one time button. Picked is a tint, blue or purple for a one off. */
+/* A task row: done circle, title and why, and one time button. Picked is a tint, purple for a one off. */
 :where([data-layout]) .planning .tk{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;column-gap:var(--space-2);min-height:48px;padding:var(--space-1) var(--space-2) var(--space-1) 0;border-radius:var(--radius-control)}
 :where([data-layout]) .planning .tk.on{background:var(--accent-tint)}
 :where([data-layout]) .planning .tk.oo.on{background:var(--oneoff-tint)}
@@ -247,7 +247,7 @@
 :where([data-layout]) .planning .tk.done .tt{color:var(--ink-3);text-decoration:line-through}
 :where([data-layout]) .planning .tk .tq{padding-right:var(--space-2);font-size:var(--fs-meta);color:var(--ink-3);white-space:nowrap}
 :where([data-layout]) .planning .tp{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-width:84px;height:32px;padding:0 var(--space-3);border:1px solid var(--hairline);border-radius:var(--radius-pill);background:var(--card);color:var(--accent-text);font-size:var(--fs-label);font-weight:var(--fw-strong);white-space:nowrap;font-variant-numeric:tabular-nums}
-/* Picked, a soft fill, so solid blue is left for Continue. */
+/* Picked, the chosen look, so the fill is left for Continue. */
 :where([data-layout]) .planning .tp.on{border-color:var(--chosen-edge);background:var(--chosen-fill);color:var(--chosen-ink);box-shadow:inset 0 0 0 1px var(--chosen-edge)}
 :where([data-layout]) .planning .tp.oo{border-color:var(--hairline);color:var(--oneoff)}
 :where([data-layout]) .planning .tp.oo.on{background:var(--oneoff-tint);color:var(--oneoff-ink)}

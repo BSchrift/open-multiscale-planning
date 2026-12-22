@@ -7,7 +7,6 @@ import {
   fc,
   fuzz,
   fuzzAsync,
-  fuzzRuns,
   instant,
   jsonValue,
   longText,
@@ -38,18 +37,24 @@ const replayLine = (message: string) => /FUZZ_SEED=(-?\d+) FUZZ_PATH=(\S*)/.exec
 
 describe('fuzz', () => {
   it('runs a property as many times as asked, the same inputs each time', () => {
+    vi.stubEnv('FUZZ_RUNS', '');
     const drawn: string[][] = [[], []];
     for (const seen of drawn) fuzz(anyText(), (text) => void seen.push(text), { runs: 25 });
-    expect(drawn[0]).toHaveLength(fuzzRuns(25));
+    expect(drawn[0]).toHaveLength(25);
     expect(drawn[1]).toEqual(drawn[0]);
   });
 
-  it('scales every count by FUZZ_RUNS, and reads FUZZ_SEED', () => {
+  it('scales every count by FUZZ_RUNS once, and reads FUZZ_SEED', () => {
+    const ran = (options: { runs?: number }) => {
+      let n = 0;
+      fuzz(fc.integer(), () => void n++, options);
+      return n;
+    };
     vi.stubEnv('FUZZ_RUNS', '1000');
-    expect(fuzzRuns()).toBe(1000);
-    expect(fuzzRuns(20)).toBe(200);
+    expect(ran({})).toBe(1000);
+    expect(ran({ runs: 20 })).toBe(200);
     vi.stubEnv('FUZZ_RUNS', '1');
-    expect(fuzzRuns(20)).toBe(1);
+    expect(ran({ runs: 20 })).toBe(1);
 
     const seen = (seed: string) => {
       vi.stubEnv('FUZZ_SEED', seed);

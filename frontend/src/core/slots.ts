@@ -445,8 +445,8 @@ export const skippedSessionKey = (practiceId: string, date: LocalDate) => `${pra
 /** The days a practice is on, or for a weekly one the days its sessions go on first. They arrive through sync. */
 export const practiceDays = (p: Practice): Weekday[] => (Array.isArray(p.days) ? [...new Set(p.days.filter(isWeekday))] : EVERY_DAY);
 
-/** A practice's target in minutes, or 0 for one that isn't a positive number. */
-const target = (p: Practice): Minutes => (Number.isFinite(p.target_min) && p.target_min > 0 ? p.target_min : 0);
+/** A practice's target in minutes, or 0 for one that isn't a number of at least a minute. It arrives through sync. */
+const target = (p: Practice): Minutes => (Number.isFinite(p.target_min) && p.target_min >= 1 ? p.target_min : 0);
 
 /** The usual time: the first of the preferred times that's a time of day, or null for any time. */
 export const usualTime = (p: Practice): TimeOfDay | null => (Array.isArray(p.preferred_times) ? (p.preferred_times.find(isTime) ?? null) : null);

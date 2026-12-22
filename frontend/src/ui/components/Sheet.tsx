@@ -17,12 +17,14 @@ export function Sheet(props: {
   className?: string;
   /** Stepped out of sight while something from it is dragged onto the page behind, which stays live meanwhile. */
   aside?: boolean;
+  /** Out of sight while a dialog it opened takes its place, such as Project settings' close dialog. */
+  hidden?: boolean;
   children: ReactNode;
 }) {
   const { layout } = useApp();
   const shown = useContext(PaneShown);
   // The rest of the screen is inert while it's open, but not while it's out of sight with its pane or stepped aside.
-  const ref = useDialogFocus<HTMLDivElement>(props.onClose, { inert: shown !== false && !props.aside });
+  const ref = useDialogFocus<HTMLDivElement>(props.onClose, { inert: shown !== false && !props.aside && !props.hidden });
   const flow = useContext(FlowFrame);
   // Opened from a page, it's drawn at the layout's root, so no sticky header or other stacking context there can hold
   // it under the tab bar or the + button, and the layout's styles still reach it. In a flow, it's drawn at the top of
@@ -33,7 +35,7 @@ export function Sheet(props: {
     shown !== null ? document.querySelector<HTMLElement>('[data-layout]') : ((flow?.current?.firstElementChild as HTMLElement | null | undefined) ?? null),
   );
   // Out of sight with the pane it opened from, as it was when it was drawn inside it.
-  const hide = shown === false ? { visibility: 'hidden' as const } : undefined;
+  const hide = shown === false || props.hidden ? { visibility: 'hidden' as const } : undefined;
   const sheet = (
     <div
       ref={ref}

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page, Request } from '@playwright/test';
 import { signIn, standInApi } from './api';
 import type { SentEvent } from './api';

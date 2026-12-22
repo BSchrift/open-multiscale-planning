@@ -9,7 +9,7 @@
 // grows with its words. The day's menu at 200% text fits the screen, each item's words inside it. In Settings, a reminder
 // slider's value stays inside its card.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
@@ -602,6 +602,42 @@ test("at the largest text, Pick's project names keep their words inside them and
   expect(await spills(names), 'words outside a project name, scrolled').toEqual([]);
   expect(await over(), 'a project name over a task, scrolled').toEqual([]);
   await page.screenshot({ path: info.outputPath('pick-53-scrolled.png') });
+});
+
+test('at the largest text, the close dialog takes the screen and scrolls as one, its rows whole and its buttons in reach', async ({ page }, info) => {
+  await page.clock.install({ time: new Date(at(2, '14:10')) });
+  await openSeeded(page, [
+    { type: 'objective', id: 'home', fields: { title: 'Home', state: 'active' } },
+    { type: 'project', id: 'k', fields: { objective_id: 'home', title: 'Kitchen renovation', state: 'active', start: '2026-09-01', end: '2026-12-31' } },
+    { type: 'task', id: 'k1', fields: { kind: 'project', project_id: 'k', title: 'Ask neighbours for fitter recommendations', estimate_min: 30 } },
+    { type: 'task', id: 'k2', fields: { kind: 'project', project_id: 'k', title: 'Measure the walls', estimate_min: 60 } },
+    // A word no hyphenation can break, as a long word is wherever the system has no hyphenation for its language.
+    { type: 'task', id: 'k3', fields: { kind: 'project', project_id: 'k', title: 'Get quotes for the 3000x600x38mm worktop', estimate_min: 90 } },
+  ]);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
+  await page.getByRole('button', { name: /^Home/ }).first().click();
+  await page.getByRole('button', { name: /^Kitchen renovation/ }).first().click();
+  await page.getByRole('button', { name: 'Project settings' }).click();
+  await textSize(page, 53);
+  await page.getByRole('dialog', { name: 'Project settings' }).getByRole('button', { name: 'Mark done', exact: true }).click();
+  // Named by its heading, which the follow-up changes.
+  const dialog = page.getByRole('dialog', { name: /^(Mark Kitchen renovation done|Where do these 3 tasks go)\?$/ });
+  await expect(dialog).toBeVisible();
+  // The screen's height, less the status bar's room.
+  const height = (await dialog.boundingBox())!.height;
+  expect(height).toBeGreaterThan(844 * 0.9);
+  const rows = dialog.locator('.clrow');
+  expect(await spills(rows)).toEqual([]);
+  for (const row of await rows.all()) await inReach(row);
+  await inReach(dialog.getByRole('button', { name: 'Cancel' }));
+  await inReach(dialog.getByRole('button', { name: 'Yes, mark done' }));
+  await page.screenshot({ path: info.outputPath('close-dialog-53.png') });
+  await dialog.getByRole('button', { name: 'Yes, mark done' }).click();
+  // The follow-up's buttons stack, each whole and in reach.
+  await expect(dialog.getByRole('heading', { name: 'Where do these 3 tasks go?' })).toBeVisible();
+  const buttons = dialog.locator('.clfoot').getByRole('button');
+  expect(await spills(buttons)).toEqual([]);
+  for (const button of await buttons.all()) await inReach(button);
 });
 
 test("at the largest text, the Inbox's last row scrolls clear of the Process button docked over the list", async ({ page }, info) => {

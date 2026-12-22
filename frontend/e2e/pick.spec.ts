@@ -1,7 +1,7 @@
 // Pick tasks, this stretch first, at desktop and phone size: every way a task could go unseen, walked on the proposal's
 // sample week, and the toggle that shows what's outside this stretch in place.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { NOW, SAMPLE } from './pick-sample';
 import { expectOnTop, expectTapTarget, openSeeded, readRecord, startPlanningOnToday } from './seed';

@@ -167,6 +167,43 @@
   text-align: left;
 }
 
+/* A list that ticks what something has now (current): that row is the selected one, in bold with a tick, and the row
+   the arrows or typing light is ringed. */
+[data-layout] .pkopt.lit {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+[data-layout] .pkopt.cur {
+  font-weight: var(--fw-strong);
+}
+
+[data-layout] .pkopt .ico {
+  flex: none;
+  margin-left: auto;
+  color: var(--accent-text);
+}
+
+/* A project's mark: the row's gap spaces it from the name. */
+[data-layout] .pkopt > .projmark {
+  margin-right: 0;
+}
+
+/* A project's milestone, under it, its name in line with the project's. */
+[data-layout] .pkopt.ind {
+  padding-left: calc(var(--space-4) + var(--space-6));
+}
+
+[data-layout] .pkopt.del {
+  color: var(--danger);
+}
+
+/* A group kept at the foot, under a rule. */
+[data-layout] .pkpinned {
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--hairline);
+}
+
 /* A row's second cell (SearchList's grid), such as Pick's week chip, with a ring while the arrows have it. */
 [data-layout] .pkcell {
   display: flex;

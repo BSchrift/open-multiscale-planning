@@ -32,7 +32,7 @@ const MAX_PER_TASK = protocol.attachments.maxPerTask;
 /** Whether this device can add photos, and the storage used when the server has said. */
 export function usePhotos(): { offered: boolean; usage: Usage | null } {
   const { platform, sync } = useApp();
-  const status = useQuery(syncStatus, []).data;
+  const status = useQuery(syncStatus, [], { status: true }).data;
   const signedIn = !!status && isSignedIn(status);
   // undefined until asked; null where the server has no attachments.
   const [usage, setUsage] = useState<Usage | null | undefined>(undefined);

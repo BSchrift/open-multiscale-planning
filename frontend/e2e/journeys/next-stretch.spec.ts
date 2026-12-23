@@ -44,7 +44,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await add.getByLabel('Starts at').fill('07:30');
   await add.getByRole('button', { name: 'Add practice' }).click();
   // Set to 7:30am every day, it lands at that time from tomorrow, today's having passed.
-  await expect(page.getByText('Practice added. Placed 6 sessions at their set times.')).toBeVisible();
+  await expect(page.getByText('Added Read about baking. Placed 6 sessions at their set times.')).toBeVisible();
 
   // Do the starter's one task now, from Today's Next up, and answer the block. Started on the hour: the clock has run on
   // since 9am while the steps above took real time, and a block starts on the minute but counts from the second it was
@@ -94,7 +94,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   const flow = page.locator('.flowpane');
   await expect(page.getByRole('heading', { name: 'Step 2 of 5, Practices. Your practices' })).toBeFocused();
   await expect(steps.getByRole('tab', { name: /Goals, done$/ })).toBeVisible();
-  await expect(flow.getByText('15m every day, at 7:30am', { exact: true })).toBeVisible();
+  await expect(flow.locator('.lrowmeta').getByText(/^15m every day, at 7:30am/)).toBeVisible();
   await flow.getByRole('button', { name: 'Read about baking' }).click();
   const editor = page.getByRole('dialog', { name: 'Read about baking' });
   await editor.getByRole('button', { name: 'Rename Read about baking' }).click();
@@ -103,8 +103,8 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await target.fill('20');
   await expect(target).toHaveAttribute('aria-valuetext', '20 minutes');
   await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(flow.getByText('20m every day, at 7:30am', { exact: true })).toBeVisible();
-  await expect(flow.getByRole('button', { name: 'Read about bread' })).toBeFocused();
+  await expect(flow.locator('.lrowmeta').getByText(/^20m every day, at 7:30am/)).toBeVisible();
+  await expect(flow.getByRole('button', { name: 'Read about bread', exact: true })).toBeFocused();
   await next('Practices look right');
 
   // Projects: the timeline, with one milestone added by name and one dated by typing, each with Undo.

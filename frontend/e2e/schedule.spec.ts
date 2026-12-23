@@ -80,9 +80,8 @@ test('desktop: moving a practice session asks whether to use the new time in fut
   await session.focus();
   await page.keyboard.press('ArrowDown');
   const ask = page.getByRole('group', { name: 'Use 7:15am in future weeks too?' });
-  await expect(ask).toHaveAccessibleDescription('Morning stretch moved to Tue 7:15am.');
   // Announced rather than focused, so the arrow keys go on moving the session; from inside it, Escape is No.
-  await expect(ask.getByRole('status')).toHaveText('Morning stretch moved to Tue 7:15am. Use 7:15am in future weeks too?');
+  await expect(ask.getByRole('status')).toHaveText('Use 7:15am in future weeks too?');
   await ask.getByRole('button', { name: 'No, just this week' }).focus();
   await page.keyboard.press('Escape');
   await expect(ask).toHaveCount(0);

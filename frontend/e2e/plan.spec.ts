@@ -274,7 +274,9 @@ test('a goal’s projects are blocks that open a preview over Goals, and the pro
 
   await block.click();
   await open.click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
+  // Its page on phone; on desktop it opens in place on Goals, with focus on its row.
+  if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
+  else await expect(page.getByRole('button', { name: /^Bake a sourdough loaf/, expanded: true })).toBeFocused();
   await expect(page.getByText('Planning saved.', { exact: true })).toBeVisible();
   // The Plan tab keeps its page as it was left.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();

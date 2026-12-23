@@ -285,6 +285,9 @@ export async function overNowLine(line: Locator, x: number): Promise<{ at: strin
   }, x);
 }
 
+/** A goal's head on Goals: its fold, then the line beside it that says how it stands. */
+export const goalHead = (page: Page, title: string) => page.locator('.goalheadtext').filter({ has: page.getByRole('button', { name: new RegExp(`^${title}`) }) });
+
 /**
  * The mouse pressed at a point and moved sideways just past a click's wobble, so what's under it lifts to drag straight
  * away, as a person grabs a block. The caller then moves the mouse on and lets go. A press let go before moving that far

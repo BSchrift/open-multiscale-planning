@@ -59,9 +59,9 @@ async function shoot(page: Page, target: Locator, path: (theme: string) => strin
 async function expectFrame(popup: Locator, first: 'Time block' | 'Actions', phone: boolean) {
   await expect(popup).toHaveClass(/\btaskpop\b/);
   await expect(popup.getByRole('region', { name: first })).toBeVisible();
-  await expect(popup.getByRole('button', { name: /^Goal, / })).toBeVisible();
+  await expect(popup.getByRole('button', { name: /^Where, / })).toHaveAttribute('aria-expanded', 'false');
   // A session's popup folds the schedule into one row in its own words.
-  if (first === 'Time block') await expect(popup.getByRole('button', { name: /^30 minutes / })).toHaveAttribute('aria-expanded', 'false');
+  if (first === 'Time block') await expect(popup.getByRole('button', { name: /^When, 30 minutes / })).toHaveAttribute('aria-expanded', 'false');
   else await expect(popup.getByRole('radiogroup', { name: 'How often' })).toBeVisible();
   await expect(popup.locator('.taskpopbar').getByRole('button')).toHaveText(['Drop practice', 'Cancel', 'Save']);
   if (phone) {
@@ -83,11 +83,12 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start now', 'Move to…', 'Remove from calendar']);
   await expect(popup.getByRole('heading', { name: 'Piano practice' })).toBeFocused();
   await shoot(page, popup, shot('today-calendar'));
+  await popup.getByRole('button', { name: 'Where, Play music' }).click();
   await popup.getByRole('button', { name: 'Goal, Play music' }).click();
-  await page.getByRole('listbox', { name: 'Goal' }).getByRole('option', { name: 'Keep fit' }).click();
+  await page.getByRole('dialog', { name: 'Goal' }).getByRole('radio', { name: 'Keep fit' }).click();
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(popup).toHaveCount(0);
-  await expect(page.locator('.toast')).toContainText('Saved Piano practice.');
+  await expect(page.locator('.toast')).toContainText('Changed Piano practice.');
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await openBlock(page, later, phone);
   await expect(popup.getByRole('button', { name: 'Goal, Play music' })).toBeVisible();

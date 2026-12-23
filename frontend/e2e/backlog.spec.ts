@@ -25,7 +25,7 @@ async function openBacklog(page: Page, phone: boolean) {
   await openSeeded(page, records);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
   await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
-  const row = page.getByRole('button', { name: 'No project, 2 tasks, 1h 20m' });
+  const row = page.getByRole('button', { name: 'No project', exact: true });
   if (phone) await expectTapTarget(row);
   await row.click();
   if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Learn to bake bread No project' })).toBeFocused();

@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, taskRow } from './seed';
+import { expectTapTarget, goalHead, openSeeded, taskRow } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -39,7 +39,7 @@ test('answers the overdue question and adds and edits tasks on a project', async
   await openGoals(page);
   await expect(page.getByRole('button', { name: /^Learn to bake bread/ })).toContainText('Overdue');
   // Just seeded, so it isn't asked whether it's still a goal; that waits until nothing under it changes for a cadence.
-  await expect(page.getByRole('button', { name: /^Run a 10k/ })).not.toContainText('Still a goal');
+  await expect(goalHead(page, 'Run a 10k')).not.toContainText('Still a goal');
   await openProject(page, phone);
 
   const fix = page.getByRole('group', { name: 'Milestone: Make a starter, Overdue, Due Sun Oct 25' });
@@ -75,7 +75,7 @@ test('answers the overdue question and adds and edits tasks on a project', async
   await expect(show).toBeFocused();
   if (phone) await expectTapTarget(show);
   await show.click();
-  await expect(starter.getByRole('button', { name: 'Hide done' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(starter.getByRole('button', { name: 'Done, 2: Make a starter' })).toHaveAttribute('aria-expanded', 'true');
   // A click, as uncheck() wants the box changed at once, and it shows what was saved, a moment later.
   await check.click();
   await expect(fix).toBeVisible();
@@ -121,7 +121,7 @@ test('adds a goal and a project, finishes it after asking, and restores it from 
   await form.getByLabel('Name').fill('Draft chapters');
   await form.getByLabel('Ends').fill('2027-02-01');
   await form.getByRole('button', { name: 'Add project' }).click();
-  await expect(page.getByText('Project added, Nov 2 to Feb 1.')).toBeVisible();
+  await expect(page.getByText('Added Draft chapters, Nov 2 to Feb 1.')).toBeVisible();
   // WebKit doesn't focus a tapped button, so only desktop has focus to give back.
   if (!phone) await expect(page.getByRole('button', { name: 'Add project' })).toBeFocused();
 
@@ -228,17 +228,18 @@ test('edits a practice with no goal and links it to one', async ({ page }, info)
   await page.getByRole('button', { name: /^Stretch/ }).click();
   const scope = page.getByRole('dialog', { name: 'Stretch' });
   await expect(scope.getByRole('slider', { name: 'Each session' })).toBeVisible();
+  await scope.getByRole('button', { name: 'Where, No goal' }).click();
   await scope.getByRole('button', { name: 'Goal, No goal' }).click();
-  await page.getByRole('listbox', { name: 'Goal' }).getByRole('option', { name: 'Run a 10k' }).click();
+  await page.getByRole('dialog', { name: 'Goal' }).getByRole('radio', { name: 'Run a 10k' }).click();
   // Nothing changes until Save.
-  await expect(page.getByRole('button', { name: /^Run a 10k/ })).toContainText('Nothing active.');
+  await expect(goalHead(page, 'Run a 10k')).toContainText('Nothing active.');
   if (phone) {
     await expectTapTarget(scope.getByRole('button', { name: 'Save' }));
     await expectTapTarget(scope.getByRole('button', { name: 'Cancel' }));
   }
   await scope.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved Stretch.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Run a 10k/ })).not.toContainText('Still a goal');
+  await expect(page.getByText('Changed Stretch.')).toBeVisible();
+  await expect(goalHead(page, 'Run a 10k')).not.toContainText('Still a goal');
   // The practice moves under its goal, which opens, and focus follows it there.
   await expect(page.getByRole('button', { name: /^Run a 10k/ })).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('button', { name: /^Stretch/ })).toBeFocused();

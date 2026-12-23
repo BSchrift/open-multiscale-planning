@@ -99,7 +99,7 @@ for (const size of [0, 28]) {
 
     // A goal's backlog: in place on desktop, its own page on phone.
     await goals(page, phone);
-    await page.getByRole('button', { name: /^No project, 2 tasks/ }).click();
+    await page.getByRole('button', { name: 'No project', exact: true }).click();
     const backlog = page.locator('.taskline').filter({ hasText: 'Oil the hinges' });
     await expect(backlog).toBeVisible();
     await expectFirstLine(page.locator('.taskline').filter({ hasText: 'shed' }), backlog, rowParts, rowName);

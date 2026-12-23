@@ -1,7 +1,7 @@
 // The questions a block asks as it happens: "Have you started?", the end-of-block prompt (Done, Partly with the
 // time left, Not done) and a practice's time logged (All, Partly with the time done, Skipped). Several missed blocks share one sheet, MissedSheet. On desktop
 // Today asks in its Now card, and the other screens in the corner over the page, where a question shrinks to a line while
-// something's being placed or a flow is open; on phone they're sheets. A sheet takes focus, and gives it back when it closes.
+// something's being placed; on phone they're sheets. Inside a flow one that opens by itself waits until the flow closes. A sheet takes focus, and gives it back when it closes.
 // The corner prompt isn't modal: one that opens by itself is announced and leaves focus where it is, and Tab reaches it
 // after the page and goes on out of it; one the person asked for, from Review, a notification or Partly, takes focus.
 // One that opens while you're typing or in another dialog waits until you're done. The block's name opens its
@@ -14,7 +14,7 @@ import type { BlockAnswer } from '../../../core/blocks';
 import { formatMinutes, formatTime, instantMs, localDate, spokenMinutes } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
-import { useCornerHeld } from '../../app/corner';
+import { useCornerHeld, useInFlow } from '../../app/corner';
 import { useOverlay } from '../../app/nav';
 import { STILL_GOING_MIN } from '../../app/reminders';
 import { useApp, useQuery } from '../../app/store';
@@ -187,7 +187,7 @@ export function useWaited(key: string | null): boolean {
 
 /**
  * A question: in Today's Now card on desktop, else in the corner, as one line while `pill` says what happened and
- * something's being placed or a flow is open; a sheet on phone, or with `sheet` on both, with that class. It waits while
+ * something's being placed, and after a flow rather than over it; a sheet on phone, or with `sheet` on both, with that class. It waits while
  * you're busy. `asked` is for one the person asked for, which takes focus on desktop; one that opens by itself says
  * `said`, or its label, instead.
  */
@@ -208,7 +208,9 @@ export function PromptFrame(props: {
   // One in the Now card has waited already, with the card's own buttons in its place (usePrompts.tsx).
   const inCard = place !== 'corner' && layout !== 'phone' && !props.sheet;
   const waited = useWaited(inCard ? null : 'ask');
-  if (!inCard && !waited) return null;
+  // One nobody asked for waits out a flow, opening once it closes.
+  const inFlow = useInFlow();
+  if (!inCard && (!waited || (inFlow && !props.asked))) return null;
   if (layout === 'phone' || props.sheet) {
     return (
       <Sheet label={props.label} onClose={props.onClose} {...(props.tall ? { tall: true } : {})} {...(props.sheet ? { className: props.sheet, ownTop: true } : {})}>

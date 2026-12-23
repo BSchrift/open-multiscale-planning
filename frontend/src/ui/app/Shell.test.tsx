@@ -290,26 +290,24 @@ describe('block prompts', () => {
     expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
   });
 
-  it('in the corner, is one line while a flow is open, which a press opens and the flow closing opens too', async () => {
+  it('waits while a flow is open, and asks once it closes', async () => {
     const t = await inPlanning();
     await blockEnds(t);
-    const pill = await screen.findByRole('button', { name: 'Write the report ended, Answer' });
-    expect(pill).toHaveTextContent('Write the report ended · Answer');
-    expect(pill).toHaveAttribute('data-dock');
-    expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
-    await userEvent.click(pill);
-    const card = await screen.findByRole('dialog', { name: 'Block ended' });
-    expect(card).toHaveFocus();
-    expect(screen.queryByRole('button', { name: 'Write the report ended, Answer' })).toBeNull();
+    const asking = () => [...screen.queryAllByRole('dialog', { name: 'Block ended' }), ...screen.queryAllByRole('group', { name: 'Block ended' }), ...screen.queryAllByRole('button', { name: /, Answer$/ })];
+    expect(asking()).toEqual([]);
+    expect(screen.queryByText('Block ended: Write the report', { selector: '[role=status]' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save and exit' }));
+    await waitFor(() => expect(asking()).toHaveLength(1));
+    expect(await screen.findByText('Block ended: Write the report', { selector: '[role=status]' })).toBeInTheDocument();
   });
 
-  it('two blocks to answer wait as one line while a flow is open, rather than open their sheet over it', async () => {
+  it("two blocks to answer wait out a flow too, rather than open their sheet over it", async () => {
     const t = await inPlanning();
     await act(() => t.write((w) => w.create('time_block', { task_id: 't1', start: '2026-11-02T18:00:00Z', end: '2026-11-02T18:30:00Z', tz: 'America/Chicago' }, 'b0')));
     await blockEnds(t);
-    const pill = await screen.findByRole('button', { name: '2 blocks to answer, Answer' });
     expect(screen.queryByRole('dialog', { name: '2 blocks to answer' })).toBeNull();
-    await userEvent.click(pill);
+    expect(screen.queryByRole('button', { name: '2 blocks to answer, Answer' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save and exit' }));
     expect(await screen.findByRole('dialog', { name: '2 blocks to answer' })).toBeVisible();
   });
 

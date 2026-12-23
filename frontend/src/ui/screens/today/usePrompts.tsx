@@ -12,7 +12,7 @@ import { createPortal } from 'react-dom';
 import { instantMs, localDate } from '../../../core/dates';
 import { nextBlock } from '../../../core/blocks';
 import { checkInDue, practicesToLog, recentMissed } from '../../../core/reminders';
-import { useCornerHeld } from '../../app/corner';
+import { useCornerHeld, useInFlow } from '../../app/corner';
 import { PaneShown } from '../../app/nav';
 import { requestPrompt, usePromptRequest, useSnoozes } from '../../app/reminders';
 import { useApp } from '../../app/store';
@@ -51,6 +51,7 @@ export function usePrompts(
   const asker = useIsAsker(paneShown);
   const inCard = paneShown && layout === 'desktop' && !opts.onItself;
   const held = useCornerHeld();
+  const inFlow = useInFlow();
   const [said] = useState(() => new Set<string>());
   const snoozed = useSnoozes();
   const request = usePromptRequest();
@@ -77,8 +78,8 @@ export function usePrompts(
 
   const title = `${missed.length} ${missed.length === 1 ? 'block' : 'blocks'} to answer`;
   // The sheet opens by itself for two or more, and stays up as they're answered, until none are left. While it would
-  // cover a flow or a block being placed, it waits as a line in the corner.
-  const sheetDue = !open && !request && asks && missed.length > 1 && !later.has(sheetKey);
+  // cover a block being placed, it waits as a line in the corner, and inside a flow it waits until the flow closes.
+  const sheetDue = !open && !request && asks && missed.length > 1 && !later.has(sheetKey) && !inFlow;
   if (sheetDue && !held) setOpen({ kind: 'sheet' });
   if (open?.kind === 'sheet' && missed.length === 0) setOpen(null);
 

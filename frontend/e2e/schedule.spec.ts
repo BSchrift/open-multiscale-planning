@@ -586,3 +586,32 @@ test("phone: + in the step's bar is New task, opening Capture at the first free 
   await expect(page.locator('.flowdock').getByRole('button', { name: 'Place here' })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("desktop: a placed block's × waits for the pointer or its focus, so a short block beside another has the room for its name", async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
+  const half = (id: string, task: string, from: string, to: string): Seed => ({ type: 'time_block', id, fields: { task_id: task, start: `2026-11-05T${from}:00Z`, end: `2026-11-05T${to}:00Z`, tz: 'America/Chicago' } });
+  // Quarter hours back to back on Thursday, from 9am in Chicago, drawn side by side.
+  await openSchedule(page, false, [...records, half('h1', 't1', '15:00', '15:15'), half('h2', 't2', '15:15', '15:30')]);
+  const block = page.locator('[data-id="h1"]');
+  const cross = block.getByRole('button', { name: 'Remove Collect the sources from the calendar' });
+  const other = (await page.locator('[data-id="h2"]').boundingBox())!;
+  expect((await block.boundingBox())!.x + (await block.boundingBox())!.width).toBeLessThanOrEqual(other.x);
+  await expect(cross).toHaveCSS('opacity', '0');
+  await expect(cross).toHaveCSS('position', 'absolute');
+  await block.hover();
+  await expect(cross).toHaveCSS('opacity', '1');
+  await expect(cross).toHaveCSS('position', 'relative');
+  await page.mouse.move(2, 2);
+  await expect(cross).toHaveCSS('opacity', '0');
+  await cross.focus();
+  await expect(cross).toHaveCSS('opacity', '1');
+});
+
+test("desktop: the placing bar sits 16px in from the week's card on each side, as on Week and Today", async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
+  await openSchedule(page, false);
+  const card = (await page.locator('.schedweek').boundingBox())!;
+  const bar = (await page.locator('.schedweek .placingbar').boundingBox())!;
+  expect(Math.round(bar.x - card.x)).toBe(16);
+  expect(Math.round(card.x + card.width - bar.x - bar.width)).toBe(16);
+});

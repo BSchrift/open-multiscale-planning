@@ -66,6 +66,8 @@ export function PlacingBar(props: {
   );
 }
 
+/** The least a week's column is wide for the words to leave an event beside them room for its name. */
+const NARROW_MIN_PX = 140;
 /** The height of a line of NowMarker's words, half above the now line and half under it. */
 const NOW_LINE_PX = 18;
 
@@ -73,16 +75,17 @@ const NOW_LINE_PX = 18;
  * The slot NowMarker's words take beside its dot, over a day drawn at `hour` pixels an hour: whether there's room to draw
  * them, and how far an event at that time keeps clear of them (its CSS left). They're centred on the line, or, where a
  * block gone by reaches it, `below` it, straight under that block, as when it's just been finished. They're only said
- * where a block, or anything else that can't move aside, is drawn there. In a week's narrow column they take a line each,
- * so an event beside them keeps half the day.
+ * where a block, or anything else that can't move aside, is drawn there. In a week's narrow column, `width` pixels wide,
+ * they take a line each, so an event beside them keeps half the day, and in one too narrow for that they're only said.
  */
-export function nowSlot(at: { minutes: number; words: string | undefined; hour: number; narrow?: boolean; taken: readonly { from: number; to: number }[] }) {
+export function nowSlot(at: { minutes: number; words: string | undefined; hour: number; narrow?: boolean; width?: number; taken: readonly { from: number; to: number }[] }) {
   const half = (NOW_LINE_PX * (at.narrow ? 3 : 1) * 60) / at.hour / 2;
   const reaching = at.taken.filter((i) => i.from < at.minutes && at.minutes - half < i.to);
   const from = reaching.length ? Math.max(at.minutes, ...reaching.map((i) => i.to)) : at.minutes - half;
   const below = reaching.length ? ((from - at.minutes) * at.hour) / 60 : undefined;
   const on = (i: { from: number; to: number }) => i.from < from + 2 * half && from < i.to;
-  const drawn = !!at.words && (below ?? 0) <= BLOCK_MIN_PX && !at.taken.some(on);
+  const room = !at.width || at.width >= NARROW_MIN_PX;
+  const drawn = !!at.words && room && (below ?? 0) <= BLOCK_MIN_PX && !at.taken.some(on);
   // As wide as the words can be, in the caption's size they're drawn in.
   const letters = at.narrow ? Math.max(0, ...(at.words ?? '').split(' ').map((w) => w.length)) : (at.words?.length ?? 0);
   const width = `calc(var(--fs-caption) * ${(letters * 0.55).toFixed(1)} + var(--space-6))`;

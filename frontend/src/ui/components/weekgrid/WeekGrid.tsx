@@ -22,7 +22,7 @@ import type { BlockKind } from '../blocks/describe';
 import { OutcomeTag } from '../blocks/Outcome';
 import { blockClass, blockLead, BlockMarks, blockState, LOOK } from '../ds/Block';
 import { DayLabel } from '../ds/DayLabel';
-import { columnStyle, dayLayout, drawnHeight, laneRows, overlapNote } from './columns';
+import { columnStyle, dayLayout, drawnHeight, laneRows, overlapNote, useWidth } from './columns';
 import { BlockTip } from './BlockTip';
 import { nowSlot } from '../ds/Calendar';
 import { untilWords } from '../../../core/dayWords';
@@ -213,6 +213,8 @@ export function WeekGrid(props: WeekGridProps) {
   useEffect(() => setDrag((d) => (d?.held ? d : null)), [positions]);
   // Each day draws its own blocks, so a block moved to another day by keyboard is a new element: focus follows it there.
   const grid = useRef<HTMLDivElement>(null);
+  /** Today's column, whose width says whether the now marker's words have room. */
+  const [nowColumn, nowWidth] = useWidth<HTMLDivElement>();
   const refocus = useRef<{ id: string; slot: Slot } | null>(null);
   useEffect(() => {
     const want = refocus.current;
@@ -334,7 +336,7 @@ export function WeekGrid(props: WeekGridProps) {
     const said = under ? null : untilWords(busy, ahead.length ? Math.min(...ahead) : null, minutes, formatTimeOfDay);
     const words = said && said.until !== null ? said.shown : undefined;
     const taken = [...blocks.filter((b) => b.date === date).map((b) => ({ from: b.start, to: b.start + (drawnHeight(b, hr) * 60) / hr })), ...(props.ranges ?? []).filter((r) => r.date === date).map((r) => ({ from: r.from, to: r.from + (LANE_ROW * 60) / hr }))];
-    return { minutes, words, slot: nowSlot({ minutes, words, hour: hr, narrow: true, taken }) };
+    return { minutes, words, slot: nowSlot({ minutes, words, hour: hr, narrow: true, width: nowWidth, taken }) };
   };
 
   return (
@@ -428,6 +430,7 @@ export function WeekGrid(props: WeekGridProps) {
                 )}
               </div>
               <div
+                ref={marked ? nowColumn : undefined}
                 className="colbody"
                 // Its hour lines, at the hour's drawn height.
                 style={{ height: gridH, '--hour': `${hr}px` } as CSSProperties}

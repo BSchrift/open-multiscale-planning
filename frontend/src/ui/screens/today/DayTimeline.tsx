@@ -59,7 +59,7 @@ import { RangeRail } from '../../components/day/RangeRail';
 import { useDayTick } from '../../components/day/useDayTick';
 import { HOUR_REST, hourHeight, hourLabelStep, ZOOM as LEVELS } from '../../components/zoom';
 import { Segmented } from '../../components/ds/Controls';
-import { CardBody, InLane, minutesWords, Raised, Settling } from './Raised';
+import { CardBody, InLane, minutesWords, Raised, Settling, still } from './Raised';
 import { listRows } from './list';
 import { raiseOf, toAnswer } from './selection';
 import { EarlierToAnswer } from './EarlierToAnswer';
@@ -572,6 +572,22 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
       setSettling(was);
     }
   }, [shownRaised]);
+
+  // Tapped low on the screen, or at a large text size, its buttons can end under the tab bar or the +: the day scrolls
+  // just enough to show them, by the pane's scroll padding. Once it has grown: until then it's drawn at its block's size,
+  // which is all the page has room for.
+  const tappedRaise = pd?.tapped ? pd.selected : null;
+  useEffect(() => {
+    const el = tappedRaise ? document.querySelector<HTMLElement>(`[data-raised="${tappedRaise}"]`) : null;
+    if (!el) return;
+    let gone = false;
+    void Promise.allSettled((el.getAnimations?.() ?? []).map((a) => a.finished)).then(() => {
+      if (!gone) el.scrollIntoView?.({ block: 'nearest', behavior: still() ? 'auto' : 'smooth' });
+    });
+    return () => {
+      gone = true;
+    };
+  }, [tappedRaise]);
 
   // What the time from now holds, which the now marker says with nothing under way: busy until an event on now ends,
   // else free until the next block or event. Only its name says so where a block or a time range's row is drawn at now,

@@ -4,13 +4,15 @@
 [data-layout='desktop'] .gridgutter > .hours { margin-top: 0; }
 [data-layout] .ev-ghost { font-size: var(--fs-caption); }
 [data-layout] .ev.clash, [data-layout] .ev.beside { left: 50%; }
-/* The current time's line starts at the column's edge, which clips anything outside it. */
-[data-layout] .colbody > .nowline { left: 0; }
+/* The current time's line starts at the column's edge, which clips anything outside it, and ends where the blocks do. */
+[data-layout] .colbody > .nowline { left: 0; right: 2px; }
 /* The block being dragged rides over the current time's line, raised so a hold shows it has lifted. */
 [data-layout] .ev.lifted { z-index: calc(var(--z-raised) + 2); }
 /* One line, in the middle of the least a block is drawn, 24px. */
 [data-layout] .ev.short { padding-top: 0; padding-bottom: 0; line-height: 1.83; white-space: nowrap; text-overflow: ellipsis; }
 [data-layout] .ev.short > .evx { margin-top: var(--space-1); }
+/* Until × shows, a short block's name has its room too. */
+@media (hover: hover) { [data-layout='desktop'] .ev.short:not(:hover):not(:focus-within) > .evx { position: absolute; right: 0; } }
 /* A name longer than its block ends on a whole line, never through the middle of one: --lines fit, and --rest is what's
    left under them. A block to change wraps its name around its controls, so what's left is covered instead. */
 [data-layout='desktop'] .ev:not(.short) > .blktitle:only-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); overflow: hidden; overflow-wrap: break-word; }

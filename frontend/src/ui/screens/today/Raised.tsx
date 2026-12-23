@@ -37,7 +37,7 @@ function motion() {
   const ms = parseFloat(css.getPropertyValue('--dur-medium')) || 200;
   return { duration: ms, easing: css.getPropertyValue('--ease').trim() || 'ease-out' };
 }
-const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || typeof Element.prototype.animate !== 'function';
+export const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || typeof Element.prototype.animate !== 'function';
 
 /** The transform that draws a box at `to` while it's laid out at `from`, from its top left corner. */
 function between(from: DOMRect, to: DOMRect) {

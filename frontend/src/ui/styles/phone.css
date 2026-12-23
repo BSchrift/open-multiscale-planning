@@ -158,6 +158,7 @@
 :where([data-layout='phone']) .flowdock{padding:var(--space-2) var(--space-4);border-top:1px solid var(--hairline);background:var(--card)}
 :where([data-layout='phone']) .flowbot{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-4) max(calc(var(--space-4) + var(--space-1)),env(safe-area-inset-bottom));border-top:1px solid var(--hairline);background:var(--card)}
 :where([data-layout='phone']) .flowcap{flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border:0;border-radius:var(--radius-circle);background:var(--accent);color:var(--on-accent)}
+:where([data-layout='phone']) .flowcap.outlined{border:1px solid var(--line);background:var(--card);color:var(--ink)}
 :where([data-layout='phone']) .flowcap svg{width:var(--icon-lg);height:var(--icon-lg)}
 :where([data-layout='phone']) .flowsum{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);width:100%;min-height:44px;padding:var(--space-1) 0;border:0;background:transparent;text-align:left}
 :where([data-layout='phone']) .pkaxis{position:sticky;top:-20px;z-index:calc(var(--z-raised) + 2);margin:0 calc(-1 * var(--space-4));padding:var(--space-2) var(--space-4) var(--space-1);background:var(--card);border-bottom:1px solid var(--hairline)}
@@ -184,8 +185,9 @@
 @media (prefers-reduced-motion:reduce){
   :where([data-layout='phone']) .trow{transition:none}
 }
-:where([data-layout='phone']) .wday.sched{height:132px}
-:where([data-layout='phone']) .wday.sched .wfree{font-size:var(--fs-caption)}
+:where([data-layout='phone']) .wday.sched{height:auto;min-height:132px;padding-bottom:var(--space-2)}
+:where([data-layout='phone']) .wday.sched .wfree{letter-spacing:-.02em;text-align:center;white-space:normal}
+:where([data-layout='phone']) .wday.sched .wsug{margin-top:auto}
 :where([data-layout='phone']) .wsug{min-height:var(--lh-caption);font-size:var(--fs-caption);line-height:var(--lh-caption);font-weight:var(--fw-strong);color:var(--accent-text);white-space:nowrap}
 :where([data-layout='phone']) .wday.nofit .wsug{color:var(--ink-3);font-weight:var(--fw-regular)}
 :where([data-layout='phone']) .sl.draft{margin:0 calc(-1 * var(--space-1));background:var(--placing)}

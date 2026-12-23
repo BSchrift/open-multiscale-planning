@@ -273,8 +273,8 @@ describe('Week on desktop', () => {
     await open({ seed: planned });
     const zoom = await screen.findByRole('group', { name: 'Calendar zoom' });
     expect(within(zoom).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Zoom out', 'Zoom in']);
-    // Above the grid, in its card, and never over a day.
-    expect(zoom.closest('.wkgrid')).not.toBeNull();
+    // At the end of the head's row, beside the week's arrows, and never over a day.
+    expect(zoom.closest('.calhead')).toContainElement(screen.getByRole('button', { name: 'Previous week' }));
     expect(screen.getByRole('group', { name: 'Week calendar' })).not.toContainElement(zoom);
     const [zoomOut, zoomIn] = [within(zoom).getByRole('button', { name: 'Zoom out' }), within(zoom).getByRole('button', { name: 'Zoom in' })];
     // The drawn day is 17 hours, 40px an hour at first, as Today's.

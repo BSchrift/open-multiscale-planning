@@ -17,7 +17,8 @@
 [data-layout='desktop'] .planning .schedweek .calhead { padding-inline-start: var(--space-2); background: var(--card); }
 [data-layout='desktop'] .planning .schedweek .gridbox { overflow: visible; }
 [data-layout='desktop'] .planning .schedweek .colhead { position: sticky; top: 0; z-index: var(--z-sticky); background: var(--card); }
-[data-layout='desktop'] .planning .schedweek .placingbar { position: static; margin-inline: 0; margin-block-end: var(--space-3); }
+/* 16px in from the card's edges, as on Today and Week: its hairline and own padding make 9px on the left and 17px on the right. */
+[data-layout='desktop'] .planning .schedweek .placingbar { position: static; margin-inline: calc(var(--space-2) - 1px) -1px; margin-block-end: var(--space-3); }
 /* On phone the bar floats at the foot of the step, under what's left to place. */
 [data-layout='phone'] .pksum > .flowdock:has(.placingbar) { background: var(--ground); }
 [data-layout='phone'] .flowdock .placingbar { position: static; margin: 0; }

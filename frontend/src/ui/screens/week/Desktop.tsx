@@ -363,6 +363,10 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     // Last, after a separator: Reset takes the plan out, after asking.
     ...(!placing && resetShown(data, offset, clock.now()) ? { reset: { label: `Reset ${offset === 0 ? 'this' : 'next'} week's plan…`, run: () => setResetAsking(true) } } : {}),
   });
+  // The bar takes its height off the grid's foot, so the block being placed comes back into view over it.
+  useEffect(() => {
+    if (placing) root.current?.querySelector('.evdraft')?.scrollIntoView?.({ block: 'nearest' });
+  }, [placing]);
   const n = model.numbers;
   // week-01 B: the compact sticky head of the calendar page: PageHead, then the week's fit as one Meter and each day's
   // planned time as BarColumns (week-09 B).
@@ -373,14 +377,18 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
         {...(props.planningAt ? { summary: props.planningAt } : {})}
         meta={
           // Planning being placed goes to another week keeping its day and time, from this week to the week of its last day.
-          <TimeNav
-            unit="week"
-            at={props.week}
-            current={model.current}
-            label={props.label}
-            {...(plan ? { first: model.current, last: weekStart(plan.last) } : {})}
-            onGo={(to) => props.goWeek(to, plan && planAt ? { ...planAt, date: addDays(planAt.date, diffDays(props.week, to)) } : undefined)}
-          />
+          <div className="wkwhen">
+            <TimeNav
+              unit="week"
+              at={props.week}
+              current={model.current}
+              label={props.label}
+              {...(plan ? { first: model.current, last: weekStart(plan.last) } : {})}
+              onGo={(to) => props.goWeek(to, plan && planAt ? { ...planAt, date: addDays(planAt.date, diffDays(props.week, to)) } : undefined)}
+            />
+            {/* At the end of the head's row, as on Today and the Schedule step, so the grid keeps the height. */}
+            <ZoomButtons zoom={props.zoom} onZoom={props.onZoom} />
+          </div>
         }
         actions={actions}
       />
@@ -510,18 +518,11 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
           )}
           <div className="card wkgrid">
             {offset >= 0 && !plan && (
-              <section className="tosched stack8" aria-label="To schedule" data-unscheduled>
-                <div className="between">
-                  <div className="small">
-                    <span className="strong">To schedule</span>{' '}
-                    <span className="quiet">{model.cards.length ? laneCount(model.cards) : 'Everything this week is on the calendar.'}</span>
-                  </div>
-                  {/* Schedule places the week's picks and practices, not work that didn't get done. */}
-                  {model.cards.some((x) => !x.carried) && (
-                    <Button size="compact" type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
-                      Schedule one at a time
-                    </Button>
-                  )}
+              <section className="tosched wkband" aria-label="To schedule" data-unscheduled>
+                <div className="small wkbandhead">
+                  <span className="strong">To schedule</span>{' '}
+                  <span className="quiet">{model.cards.length ? laneCount(model.cards) : 'Everything this week is on the calendar.'}</span>
+                  {isThis && <p className="quiet">Drag to schedule</p>}
                 </div>
                 {anyDay.length > 0 && (
                   <div className="lanerow">
@@ -540,17 +541,14 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                     ))}
                   </div>
                 )}
-                {isThis && (
-                  <p className="small quiet">
-                    Drag to schedule
-                  </p>
+                {/* Schedule places the week's picks and practices, not work that didn't get done. */}
+                {model.cards.some((x) => !x.carried) && (
+                  <Button size="compact" type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
+                    Schedule one at a time
+                  </Button>
                 )}
               </section>
             )}
-            {/* Above the grid's right corner, as Today's are above its calendar, so they never cover a block. */}
-            <div className="wkzoom">
-              <ZoomButtons zoom={props.zoom} onZoom={props.onZoom} />
-            </div>
             <HoldWeekGrid
               ctx={model.ctx}
               zoom={props.zoom}

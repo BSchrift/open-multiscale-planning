@@ -40,6 +40,8 @@
 /* One that moves is a slider rather than a button, laid out and tapped like the buttons around it. */
 [data-layout='phone'] div.cev.tlhold { overflow: visible; }
 [data-layout='phone'] div.cev.tlhold::before { content: ''; position: absolute; left: 0; right: 0; top: min(0px, calc((100% - var(--tap)) / 2)); bottom: min(0px, calc((100% - var(--tap)) / 2)); }
+/* The now line ends where the blocks and events do, so none of it shows past the one it runs behind. */
+[data-layout] .day:not(.dragday) > .nowline { right: 4px; }
 /* The block under way keeps its start, so it isn't .evdrag, and still shows its bottom edge on hover. */
 [data-layout='desktop'] .cev:hover > .evh { background: var(--project); }
 /* An Inbox item's block says Inbox under its title on phone, where no other block has a time line. */
@@ -201,6 +203,8 @@
 :root[data-text='large'] [data-layout='phone'] .day .cev.raised .rctitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-text='large'] [data-layout='phone'] .day .cev.raised .rcrange { display: none; }
 [data-layout='phone'] .cev.raised.away { visibility: hidden; }
+/* Room under one late in the day, as much as the pane's scroll padding, so it can scroll clear of the tab bar and the +. */
+[data-layout='phone'] .day .cev.raised:not(.inlane, .settling)::after { content: ''; position: absolute; top: 100%; left: 0; width: 1px; height: calc(60px + max(8px, env(safe-area-inset-bottom)) + 76px); pointer-events: none; }
 /* A block selected by Today rather than a tap: within its own times too, so it reads as the one Today picked. Its one
    line fits any block's height, and lets a button's 44pt target reach past its edges. */
 [data-layout='phone'] .cev.raised.inlane { justify-content: center; padding: 0 var(--space-2); overflow: visible; }
@@ -450,8 +454,6 @@
 [data-layout='desktop'] .ptpanel { max-height: calc(100vh - 2 * var(--space-6)); overflow-y: auto; }
 /* While one of its rows is placed by hand on the day beside it, the panel waits. */
 [data-layout] .ptwaits { opacity: 0.5; }
-/* The placing bar at the foot of the day, clear of the window's own foot. */
-[data-layout='desktop'] .ptday + .placingbar { margin-inline: 0; }
 /* Wide enough for a row's three choices on one line, the day beside it giving way, but in a narrow window no wider
    than two fifths of it, nor narrower than the column it takes the place of. */
 [data-layout='desktop'] .wrap.today.dlgrid:has(> .ptpanel) { grid-template-columns: minmax(0, 760px) minmax(max(280px, min(396px, 40%)), 1fr); }
@@ -459,6 +461,7 @@
    drawn as phone.css draws it there: blocks across the day, the one being placed in the placing colour with its grip
    and bottom edge, and closed and gone-by time washed. */
 [data-layout='desktop'] .ptday .cev { left: 4px; right: 4px; display: block; }
+[data-layout='desktop'] .ptday .day > .nowline { right: 4px; }
 [data-layout='desktop'] .ptday .cev.compact { display: flex; }
 [data-layout='desktop'] .ptday .cevt { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 [data-layout='desktop'] .ptday .cevgrip { float: left; width: var(--icon-sm); height: var(--icon-sm); margin-left: calc(-1 * var(--space-1)); }

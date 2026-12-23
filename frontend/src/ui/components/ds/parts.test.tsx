@@ -36,6 +36,7 @@ import {
   PinnedBar,
   PlaceList,
   PlacePicker,
+  nowSlot,
   PlacingBar,
   Prompt,
   RowQuestion,
@@ -730,6 +731,18 @@ describe('PlacingBar', () => {
     await userEvent.click(btn);
     expect(place).not.toHaveBeenCalled();
     expect(screen.getByRole('region', { name: 'Placing Write the report' })).toBeVisible();
+  });
+});
+
+describe('nowSlot', () => {
+  const at = (width?: number) => nowSlot({ minutes: 13 * 60, words: 'Busy until 1:30pm', hour: 40, narrow: true, ...(width ? { width } : {}), taken: [] });
+  const event = { from: 12.5 * 60, to: 13.5 * 60 };
+
+  it('keeps an event clear of the words, and only says them in a column too narrow to leave its name room', () => {
+    expect(at(146).drawn).toBe(true);
+    expect(at(146).clear(event)).toMatch(/^calc/);
+    expect(at(104).drawn).toBe(false);
+    expect(at(104).clear(event)).toBeUndefined();
   });
 });
 

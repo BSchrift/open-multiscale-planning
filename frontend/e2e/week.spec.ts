@@ -148,6 +148,7 @@ test("desktop: Move…'s Choose a time drags a block to another day and time and
   await expect(page.getByRole('group', { name: /^Draft the summary, Wed Nov 4, 7pm to 8pm, Project\./ })).toBeVisible();
 
   // The bottom edge makes it longer: half an hour, 24px at 48px an hour.
+  await block.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const edge = (await block.locator('.evh').boundingBox())!;
   await grabMouse(page, { x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 });
   await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2 + 24, { steps: 4 });

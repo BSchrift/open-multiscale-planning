@@ -676,3 +676,26 @@ test("at the largest text, Needs a new time's week pills wrap their dates inside
   expect(await spills(pills), 'words outside a pill').toEqual([]);
   await page.screenshot({ path: info.outputPath('pick-new-time-53.png') });
 });
+
+test('at the largest text, a block tapped low on the calendar comes clear of the tab bar and the +, both its buttons in reach', async ({ page }) => {
+  await page.clock.install({ time: new Date(at(2, '14:10')) });
+  await openSeeded(page, [...week, block('later', 2, '18:00', '19:00')]);
+  await todayRead(page, true);
+  await textSize(page, 53);
+  await page.getByRole('button', { name: 'View and week' }).click();
+  await page.getByRole('menuitem', { name: 'Show as a calendar' }).click();
+  const later = page.locator('[data-block="later"]');
+  // Low on the screen, so its card would grow under the tab bar.
+  await later.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+  const box = (await later.boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + 12);
+  const card = page.locator('[data-raised="later"]:not(.settling)');
+  await expect(card.getByRole('button', { name: 'Details' })).toBeVisible();
+  const plus = page.locator('.fab');
+  await expect
+    .poll(async () => {
+      const c = (await card.boundingBox())!;
+      return c.y + c.height - (await plus.boundingBox())!.y;
+    })
+    .toBeLessThanOrEqual(0);
+});

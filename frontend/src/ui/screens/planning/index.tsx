@@ -300,7 +300,8 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
           {/* On a step with things to add, + is Add; on one that makes a new task at a time, New task; elsewhere it captures to the Inbox. */}
           <button
             ref={addRef}
-            className="flowcap"
+            // The step's one fill is the placing bar's, as Continue's is then.
+            className={nextName?.secondary ? 'flowcap outlined' : 'flowcap'}
             type="button"
             aria-haspopup={addItems ? 'dialog' : undefined}
             aria-label={addItems ? 'Add a task, one off, milestone or project' : newTask ? 'New task' : 'Capture a task'}

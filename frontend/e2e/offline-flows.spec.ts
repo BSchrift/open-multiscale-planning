@@ -85,7 +85,7 @@ test('captures to the Inbox offline', async ({ page, context }, info) => {
   const offline = await openOffline(page, context, [{ type: 'task', fields: { kind: 'inbox', title: 'Call the bank' } }]);
 
   await tab(page, phone, 'Inbox');
-  await (phone ? page.getByRole('button', { name: /^Capture( a task)?$/ }) : nav(page).getByRole('button', { name: /Capture/ })).click();
+  await (phone ? pane(page, 'Inbox').getByRole('button', { name: 'Capture', exact: true }) : nav(page).getByRole('button', { name: /Capture/ })).click();
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Return the books');
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();

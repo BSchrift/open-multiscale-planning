@@ -44,7 +44,7 @@ async function exit(page: Page, phone: boolean) {
 }
 
 async function openCapture(page: Page, phone: boolean) {
-  await (phone ? page.getByRole('button', { name: /^Capture( a task)?$/ }) : nav(page).getByRole('button', { name: /Capture/ })).click();
+  await (phone ? pane(page, 'Inbox').getByRole('button', { name: 'Capture', exact: true }) : nav(page).getByRole('button', { name: /Capture/ })).click();
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await expect(capture.getByRole('combobox', { name: /^Capture to/ })).toBeFocused();
   return capture;

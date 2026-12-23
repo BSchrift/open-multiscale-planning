@@ -36,7 +36,7 @@ async function open(page: Page, phone: boolean) {
 test('captures to the Inbox from the button and the keyboard', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page, phone);
-  await (phone ? page.getByRole('button', { name: /^Capture( a task)?$/ }) : nav(page).getByRole('button', { name: /Capture/ })).click();
+  await (phone ? inboxPane(page).getByRole('button', { name: 'Capture', exact: true }) : nav(page).getByRole('button', { name: /Capture/ })).click();
   const capture = page.getByRole('dialog', { name: 'Capture' });
   const field = capture.getByRole('combobox', { name: 'Capture to Inbox' });
   await expect(field).toBeFocused();
@@ -67,7 +67,7 @@ test('Capture finds the tasks you have as you type, practices last, and picking 
     { type: 'task', id: 'st', fields: { kind: 'inbox', title: 'Stretch' } },
     { type: 'task', fields: { kind: 'project', project_id: 'p1', title: 'Stretch the canvas', estimate_min: 60 } },
   ]);
-  const button = phone ? page.getByRole('button', { name: /^Capture( a task)?$/ }) : nav(page).getByRole('button', { name: /Capture/ });
+  const button = phone ? page.getByRole('button', { name: 'Capture a task' }) : nav(page).getByRole('button', { name: /Capture/ });
   await button.click();
   const capture = page.getByRole('dialog', { name: 'Capture' });
   const field = capture.getByRole('combobox', { name: 'Capture to Inbox' });
@@ -252,7 +252,7 @@ test('an empty Inbox shows its quiet check and Inbox clear, centred in what is v
   // desktop the window's foot. In the page column on desktop.
   const words = (await clear.locator('p').boundingBox())!;
   const above = (await inboxPane(page).locator('h1').boundingBox())!;
-  const foot = phone ? (await page.getByRole('button', { name: /^Capture( a task)?$/ }).boundingBox())!.y : page.viewportSize()!.height;
+  const foot = phone ? (await inboxPane(page).getByRole('button', { name: 'Capture', exact: true }).boundingBox())!.y : page.viewportSize()!.height;
   expect(Math.abs((mark.y + words.y + words.height) / 2 - (above.y + above.height + foot) / 2)).toBeLessThanOrEqual(12);
   if (!phone) expect(Math.abs(centre(mark).x - centre(above).x - (760 - above.width) / 2)).toBeLessThanOrEqual(1);
   // Nothing to scroll.
@@ -269,7 +269,7 @@ test('phone at the largest text: the check grows to 96 points and Inbox clear st
   await expect(clear).toHaveText('Inbox clear');
   expect((await clear.locator('.doneck').boundingBox())!.width).toBe(96);
   const words = (await clear.locator('p').boundingBox())!;
-  expect(words.y + words.height).toBeLessThanOrEqual((await page.getByRole('button', { name: /^Capture( a task)?$/ }).boundingBox())!.y);
+  expect(words.y + words.height).toBeLessThanOrEqual((await inboxPane(page).getByRole('button', { name: 'Capture', exact: true }).boundingBox())!.y);
 });
 
 // The Inbox clear card lands on the page's quiet check, which waits hidden under it and shows as the card fades.
@@ -773,7 +773,7 @@ for (const [width, height, keyboard] of [
     test.skip(info.project.name !== 'phone', 'The keyboard is a phone matter');
     await page.setViewportSize({ width, height });
     await open(page, true);
-    await page.getByRole('button', { name: /^Capture( a task)?$/ }).click();
+    await inboxPane(page).getByRole('button', { name: 'Capture', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Capture' });
     const field = sheet.getByRole('combobox', { name: 'Capture to Inbox' });
     const save = sheet.getByRole('button', { name: 'Save' });
@@ -856,7 +856,7 @@ function fingerOnGrabber(page: Page, moves: number[], o: { down?: boolean; up?: 
 test('phone: the Capture sheet drags down from its top to close as a tap outside does, and springs back from a short drag', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'A phone sheet');
   await open(page, true);
-  await page.getByRole('button', { name: /^Capture( a task)?$/ }).click();
+  await inboxPane(page).getByRole('button', { name: 'Capture', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Capture' });
   const field = sheet.getByRole('combobox', { name: 'Capture to Inbox' });
   await field.fill('Return the books');
@@ -889,9 +889,9 @@ test('phone: the Capture sheet drags down from its top to close as a tap outside
   // back to the button that opened it, and Capture opens empty again.
   expect(await fingerOnGrabber(page, [100, 240], { down: true, up: true })).toBe(1);
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Capture( a task)?$/ })).toBeFocused();
+  await expect(inboxPane(page).getByRole('button', { name: 'Capture', exact: true })).toBeFocused();
   await expect(nav(page).getByRole('button', { name: 'Inbox, 3 to sort' })).toBeVisible();
-  await page.getByRole('button', { name: /^Capture( a task)?$/ }).click();
+  await inboxPane(page).getByRole('button', { name: 'Capture', exact: true }).click();
   await expect(field).toHaveValue('');
 });
 
@@ -907,7 +907,7 @@ test.describe('at phone size, with a real finger', () => {
     // Over the Inbox, where nothing redraws on a timer as Today's hours do.
     await openSeeded(page, records);
     await nav(page).getByRole('button', { name: 'Inbox, 3 to sort' }).click();
-    await page.getByRole('button', { name: /^Capture( a task)?$/ }).click();
+    await inboxPane(page).getByRole('button', { name: 'Capture', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Capture' });
     const field = sheet.getByRole('combobox', { name: 'Capture to Inbox' });
     await field.fill('Return the books');
@@ -969,6 +969,6 @@ test.describe('at phone size, with a real finger', () => {
     // Sent at once, as fast as a finger flicks.
     await Promise.all([...[8, 16, 24].map((dy) => touch('touchMove', gx, gy + dy)), touch('touchEnd')]);
     await expect(sheet).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Capture( a task)?$/ })).toBeFocused();
+    await expect(inboxPane(page).getByRole('button', { name: 'Capture', exact: true })).toBeFocused();
   });
 });

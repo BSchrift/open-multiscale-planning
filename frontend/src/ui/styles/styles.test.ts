@@ -110,6 +110,13 @@ describe('the stylesheets', () => {
     expect(off).toEqual([]);
   });
 
+  // A search list can open in any form, so a :has() that looks for one there is checked on every form and sheet the app
+  // opens, one with no list too: four of them made Capture open about 40% slower on a phone. The code that shows the list
+  // marks what holds it instead (data-finding, screens/capture/TaskSearch.tsx).
+  it('find no search list with :has()', () => {
+    expect(readFileSync(join(ui, 'components/searchlist.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).not.toContain(':has(');
+  });
+
   // Dark mode reaches only colours that come from tokens.css. Black shadows suit both themes, and the select's
   // mid-grey chevron, inside an image, is 3:1 on both themes' fields.
   it('take every colour from the tokens', () => {

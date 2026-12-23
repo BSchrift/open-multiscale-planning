@@ -72,7 +72,7 @@
    width equally while their names fit, and scroll sideways once they don't. */
 :where([data-layout]) .planning :is(.steptab,.flowstep){border-radius:0;background:transparent}
 :where([data-layout]) .planning :is(.steptab,.flowstep):hover{background:transparent;color:var(--ink)}
-:where([data-layout]) .planning :is(.steptab,.flowstep).on{background:transparent;color:var(--ink);font-weight:var(--fw-strong);box-shadow:inset 0 -2px 0 var(--accent)}
+:where([data-layout]) .planning :is(.steptab,.flowstep).on{background:transparent;color:var(--ink);font-weight:var(--fw-strong);box-shadow:inset 0 -2px 0 var(--current-rule)}
 :where([data-layout='desktop']) .planning .stepsnav{border-bottom:1px solid var(--hairline)}
 :where([data-layout='desktop']) .planning .steptab{min-height:44px}
 :where([data-layout='phone']) .planning .flowsteps{gap:0}

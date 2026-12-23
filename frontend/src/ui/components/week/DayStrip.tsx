@@ -121,7 +121,7 @@ export function DayStrip(props: {
                 flex items, they're not drawn. */}
             <span>
               <span>{LETTERS[i]} </span>
-              <span className="strong">{Number(date.slice(8))}</span>
+              <span className={date === today ? 'todayfigure' : undefined}>{Number(date.slice(8))}</span>
             </span>{' '}
             {tasks > 0 && (
               <span className="wtasks" aria-hidden="true">

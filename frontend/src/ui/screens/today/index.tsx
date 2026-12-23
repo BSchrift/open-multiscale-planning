@@ -9,6 +9,7 @@ import { perf } from '../../../core/perf';
 import { useDrawn, useDrawnMark } from '../../app/drawn';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useNow, useQuery, useStickyState, useToday } from '../../app/store';
+import { isSignedIn, syncStatus } from '../../../core/sync';
 import { PlanCard } from '../../components/planning/PlanCard';
 import { StretchRow } from '../../components/planning/StretchRow';
 import { useFocusLanding } from '../../components/useFocusLanding';
@@ -117,6 +118,8 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   // A row of Plan today's placed by hand, on the day the block drags on in place of the timeline.
   const [placing, setPlacing] = useState<DayPlacing | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
+  // Read on its own, for the sync's status changes no record and Today's own read isn't made again for one.
+  const signedIn = useQuery(async (sql) => isSignedIn(await syncStatus(sql)), [], { status: true }).data ?? false;
 
   const [shift, dismissShift, dismissRef] = useConflict(data);
   const clash = shift && `${shift.conflict.block.title} conflicts with ${'event' in shift.conflict ? shift.conflict.event.title : shift.conflict.running.title}.`;
@@ -131,7 +134,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   }
   // Connecting needs a sign-in. Skipped, it asks again the next week.
   const week = thisWeek(clock);
-  if (sync && data.signedIn && !data.connected && skippedCalendar !== week) {
+  if (sync && signedIn && !data.connected && skippedCalendar !== week) {
     alerts.push({
       key: 'calendar',
       title: 'Connect Google Calendar',

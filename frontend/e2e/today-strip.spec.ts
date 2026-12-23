@@ -4,7 +4,7 @@
 // to the whole week at the top. Playwright's WebKit can't move a real finger, so a swipe here is the touch pointer
 // events one makes; the iPhone test swipes and scrolls the app itself.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { openSeeded, planCard, seed } from './seed';
 import type { Seed } from './seed';

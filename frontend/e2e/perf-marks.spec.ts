@@ -1,7 +1,7 @@
 // The KPI marks (src/core/perf.ts, docs/performance.md): each action makes exactly one measure of its name, so the
 // performance runner can count on them. Nothing here is timed.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { openSeeded, pane } from './seed';
 

@@ -1,6 +1,6 @@
 // A task in Pick, the same at both sizes: a circle that finishes it, its title and why, and one time button. The
 // button adds the suggested part, or all that's left, at once; once the task is in the week it opens This week and the
-// estimate. A picked row is tinted, blue, or purple for a one off. A ticked one is struck through where it is.
+// estimate. A picked row is tinted, purple for a one off. A ticked one is struck through where it is.
 
 import { useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';

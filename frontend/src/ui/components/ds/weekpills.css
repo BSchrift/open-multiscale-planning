@@ -103,10 +103,10 @@
   outline-offset: var(--border-emphasis);
 }
 
-/* In dark the tint is close to a popover's colour, so the accent edge and the strong text carry the state. */
+/* The chosen look, with no done icon: a pill keeps its width in both states. */
 .weekpill[aria-pressed='true'] .weekface {
-  background: var(--accent-tint);
-  box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text);
-  color: var(--accent-text);
+  background: var(--chosen-fill);
+  box-shadow: inset 0 0 0 var(--border-emphasis) var(--chosen-edge);
+  color: var(--chosen-ink);
   font-weight: var(--fw-strong);
 }

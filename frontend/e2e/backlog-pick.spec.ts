@@ -1,6 +1,6 @@
 // Goal backlogs in Pick tasks, at desktop and phone size: one Backlogs band after the projects, groups closed at first.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import { NOW, SAMPLE } from './pick-sample';
 import { expectTapTarget, openSeeded, readRecord, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';

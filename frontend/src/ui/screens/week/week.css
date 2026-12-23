@@ -78,10 +78,10 @@
 /* To schedule: cards waiting for a time, above the week. They drag, so text never selects under the pointer. */
 [data-layout] .tosched { padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); border-radius: var(--radius-control); background: var(--wash); outline: 2px dashed transparent; outline-offset: -2px; }
 [data-layout='phone'] .tosched { background: var(--card); }
-[data-layout] .tosched.drop, [data-layout] .collane.drop { outline-color: var(--focus); background: var(--project-tint); }
+[data-layout] .tosched.drop, [data-layout] .collane.drop { outline-color: var(--focus); background: var(--wash); }
 [data-layout] .lanerow { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 [data-layout='phone'] .lanerow { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--space-1); }
-[data-layout] .lanecard { font: inherit; text-align: left; display: flex; flex-direction: column; gap: 1px; max-width: 220px; padding: var(--space-1) var(--space-2); border: 1px solid var(--hairline); border-left: 3px solid var(--accent); border-radius: var(--radius-block); background: var(--card); color: var(--ink); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: pan-x; }
+[data-layout] .lanecard { font: inherit; text-align: left; display: flex; flex-direction: column; gap: 1px; max-width: 220px; padding: var(--space-1) var(--space-2); border: 1px solid var(--hairline); border-left: var(--edge) solid var(--project); border-radius: var(--radius-block); background: var(--card); color: var(--ink); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: pan-x; }
 [data-layout='phone'] .lanecard { flex: none; min-height: 44px; max-width: 70vw; }
 [data-layout] .lanecard.k-practice { border-left: 4px double var(--practice); }
 [data-layout] .lanecard.k-maint { border-left: 4px dotted var(--oneoff); }

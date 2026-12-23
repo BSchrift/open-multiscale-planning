@@ -1,0 +1,1 @@
+Buttons and choices no longer use blue, which now only marks project work.

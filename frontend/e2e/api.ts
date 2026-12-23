@@ -59,12 +59,17 @@ export async function standInApi(context: BrowserContext, baseURL: string, isApi
   return api;
 }
 
-/** Signs the browser build in as the account the token names, as a sign-in leaves it. It holds from the next load. */
+/**
+ * Signs the app in as the account the token names, as a sign-in leaves it: the browser build's session in IndexedDB, the
+ * Mac app's in its keychain. It holds from the next load.
+ */
 export async function signIn(page: Page): Promise<void> {
   const token = ['e30', Buffer.from(JSON.stringify({ sub: 'e2e-user' })).toString('base64url'), 'signature'].join('.');
   await page.evaluate(async (accessToken) => {
     // A day from the page's own clock, which a test may have set.
     const session = JSON.stringify({ access_token: accessToken, refresh_token: null, expires_at: Date.now() + 86_400_000 });
+    const mac = (window as unknown as { multiscaleElectron?: { tokens: { set(key: string, value: string): Promise<void> } } }).multiscaleElectron;
+    if (mac) return mac.tokens.set('auth.session', session);
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const open = indexedDB.open('multiscale-dev', 1);
       open.onsuccess = () => resolve(open.result);

@@ -1,7 +1,7 @@
 /* The app's own motion between two states it draws: a section folding open and shut in place, rows fading in as a list
-   shows more of them, the screen changing, and Process's cards. One way for each, here and nowhere else (designRules.test.ts checks),
-   from the motion tokens. Sheets, popovers, menus and toasts move in their own stylesheets. docs/design.md (Motion)
-   says how each moves. */
+   shows more of them, the screen changing, and Process's cards. One way for each, here and nowhere else
+   (designRules.test.ts checks), from the motion tokens. Sheets, popovers, menus and toasts move in their own
+   stylesheets. docs/design.md (Motion) says how each moves. */
 
 /* Fold (components/ds/Fold.tsx): its height eases between none and its content's, by its one grid row going from 0fr to
    1fr, on the slower duration that larger surfaces take, and the content fades with it. The content keeps its own

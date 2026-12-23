@@ -325,7 +325,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // Where the item has just gone, on its card as that swipes off (swipe.ts).
   const [went, setWent] = useState<Went | null>(null);
   // A key or a press, before anything acts on it, uncovers the live card, and so does closing.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const on = (event: Event) => (event as KeyboardEvent).repeat || uncover();
     for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, on, true);
     return () => {
@@ -333,11 +333,12 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       uncover();
     };
   }, []);
-  // Starts the card Undo brings back moving, once it's drawn with its record.
+  // Starts the card Undo brings back moving, once it's drawn with its record, and with what it draws again on measuring
+  // itself, such as a long description's Show all: before the browser paints, but after every layout effect.
   const comeBack = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
-    if (item && task?.id !== item.id) return;
-    comeBack.current?.();
+    if (!comeBack.current || (item && task?.id !== item.id)) return;
+    queueMicrotask(comeBack.current);
     comeBack.current = null;
   });
 

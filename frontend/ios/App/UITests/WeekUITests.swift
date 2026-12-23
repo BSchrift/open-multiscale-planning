@@ -71,24 +71,22 @@ final class WeekUITests: ShellTestCase {
     func testPickedWorkWaitingOnTodayGoesAtASuggestedTimeThenTheDrawerAddsATaskWithUndoAndTheMenuChangesThePlan() {
         let app = launchApp(seed: "Seed week", toastsStay: true)
         // The week's picked work with no time waits in the sheet behind the count at the foot of the week's strip, which
-        // goes up with the week as Today opens scrolled down its day. The count says first which week it counts. It opens
-        // a sheet, so iOS can type it as a pop-up button: matched by its label alone. On today it opens Plan today, whose
-        // link leads to the week's sheet.
-        let waiting = app.page.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH 'This week: ' AND label CONTAINS ' to schedule'")).firstMatch
+        // goes up with the week as Today opens scrolled down its day. On today it opens Plan today, whose link leads to the
+        // week's sheet.
+        let waiting = app.labeled(containing: " this week")
         exists(waiting)
         scrollIntoReach(waiting, in: app)
-        // The card's own label, since the block it becomes is a button too.
-        let card = app.page.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH 'Mix the dough, ' AND label ENDSWITH ', to schedule'")).firstMatch
-        app.openToSchedule(waiting, until: card)
+        let card = app.webButton("Mix the dough")
+        app.openToSchedule(waiting)
 
-        // The card's sheet lists suggested times, as "Wed 5pm to 5:30pm", and one places it at once: the card goes from
-        // the sheet. The sheets hide the toast from the tree, so its Undo is read on the drawer's placing below.
-        let suggestion = app.labeled(startingWith: "Suggested times for Mix the dough").descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS ' to '")).firstMatch
+        // The card opens its popup, whose suggested times, as "Wed, 5pm", place it at once: it goes from the sheet, once
+        // the popup is closed. The sheets hide the toast from the tree, so its Undo is read on the drawer's placing below.
+        let suggestion = app.page.descendants(matching: .any)
+            .matching(NSPredicate(format: "label ENDSWITH 'm: Mix the dough' OR label ENDSWITH 'today: Mix the dough'")).firstMatch
         app.tap(card, until: suggestion)
         app.tap(suggestion)
+        gone(suggestion)
+        app.tapWeb("Cancel")
         gone(card)
 
         // The sheet's Add a task closes it and opens what can be added to the week. Each offer reads its day and time, as

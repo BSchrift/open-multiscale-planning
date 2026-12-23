@@ -19,10 +19,10 @@ final class DoneUITests: ShellTestCase {
         exists(app.labeled(todayTitle))
         // The totals' bar, by kind of work: Feed the starter's hour.
         exists(app.labeled("1h projects"))
-        exists(app.labeled("Not marked yet"))
+        exists(app.labeled("To answer"))
 
-        // Mark how it went asks the missed blocks question, and the answer's toast has Undo.
-        let mark = app.labeled("Mark how it went: Shape the dough")
+        // Answer opens the blocks to answer sheet for it, and the answer's toast has Undo.
+        let mark = app.labeled("Answer: Shape the dough")
         let done = app.labeled("Done: Shape the dough")
         let said = app.webText("Answered Shape the dough with Done.")
         app.tap(mark, until: done)
@@ -30,11 +30,11 @@ final class DoneUITests: ShellTestCase {
         app.tapLabeled("Undo", until: mark)
         exists(app.labeled("1h projects"))
 
-        // Answered again, it leaves Not marked yet for the list, and its hour counts.
+        // Answered again, it leaves To answer for the list, and its hour counts.
         app.tap(mark, until: done)
         app.tap(done, until: said)
         gone(mark)
-        gone(app.labeled("Not marked yet"))
+        gone(app.labeled("To answer"))
         exists(app.labeled("2h projects"))
         exists(app.labeled("Shape the dough"))
 

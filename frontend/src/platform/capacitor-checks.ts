@@ -548,7 +548,7 @@ button('Seed week', () =>
   }),
 );
 // Feed the starter finished in a block this morning, and Shape the dough's block ended half an hour ago with no answer,
-// so it asks on itself on Today's day and Done lists it under Not marked yet. Nothing is left on the day, so Today leads
+// so it asks on itself on Today's day and Done lists it under To answer. Nothing is left on the day, so Today leads
 // with its Done line. Neither is under the milestone, so finishing both reaches nothing more (ReviewUITests.swift).
 button('Seed done', () =>
   seed(platform.db, [], [], [], {

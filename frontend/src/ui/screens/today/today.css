@@ -195,7 +195,7 @@
 :root:not([data-text='large']) [data-layout='phone'] .rcacts .actionbtns:has(.btn:nth-child(3)) { flex-direction: row; flex-wrap: wrap; }
 :root:not([data-text='large']) [data-layout='phone'] .rcacts .actionbtns .btn:is(:nth-child(3), :has(~ .btn:nth-child(3))) { flex: 1 1 auto; width: auto; white-space: nowrap; }
 [data-layout='phone'] .rcans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }
-[data-layout='phone'] .rclink { align-self: flex-start; }
+[data-layout='phone'] .rclink { align-self: flex-start; margin-top: var(--space-1); }
 [data-layout='phone'] .rcans .btn { gap: var(--space-1); min-width: 0; padding-inline: var(--space-1); white-space: nowrap; }
 /* Today's sheets draw their rows as Today's cards do, though they open outside it. */
 [data-layout='phone'] .tdsheet .card > :is(.maintrow, .qrow, .rowline) { padding-inline: var(--space-4); }
@@ -429,13 +429,16 @@
    lines before it cuts, and the badges grow with the words. Its buttons are an ActionBar, which stacks them full width
    with the primary first. */
 :root[data-text='large'] [data-layout='phone'] .rcmeta { display: block; white-space: normal; }
-:root[data-text='large'] [data-layout='phone'] .rcmeta > :is(svg, .ansbadge, .blknow) { display: inline-flex; margin-inline-end: var(--space-1); vertical-align: middle; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta > :is(svg, .ansbadge) { display: inline-flex; margin-inline-end: 0.2em; vertical-align: -0.15em; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta > .blknow { display: inline; margin-inline-end: 0.25em; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta > span:not(:last-child, .ansbadge) { margin-inline-end: 0.25em; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta .live { width: 0.3em; height: 0.3em; margin-inline-end: 0.2em; vertical-align: 0.2em; }
 :root[data-text='large'] [data-layout='phone'] .rcmeta > svg { width: 1em; height: 1em; }
 :root[data-text='large'] [data-layout='phone'] .rctitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 :root[data-text='large'] [data-layout='phone'] .rcnow { flex-wrap: wrap; }
 :root[data-text='large'] [data-layout='phone'] .rcans { display: flex; flex-direction: column; align-items: stretch; }
 :root[data-text='large'] [data-layout='phone'] .rcans > * { width: 100%; }
-:root[data-text='large'] [data-layout='phone'] .raised :is(.ansbadge, .blknow) svg { width: 1em; height: 1em; }
+:root[data-text='large'] [data-layout='phone'] .raised :is(.ansbadge, .blknow, .rcans .btn) svg { width: 1em; height: 1em; }
 
 /* Desktop's timeline is the calendar page (ds CalendarPage): its head sticks, on the card, as the day scrolls. */
 [data-layout='desktop'] .tl .calhead { padding: 0; border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--card); }

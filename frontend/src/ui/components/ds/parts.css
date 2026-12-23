@@ -826,6 +826,7 @@ button.lrowtitle:focus-visible::after {
   gap: var(--space-2);
   max-width: 100%;
   margin-inline-start: auto;
+  color: var(--ink);
 }
 
 [data-layout='desktop'] .askrow .numstepper .btn.btn-icon {

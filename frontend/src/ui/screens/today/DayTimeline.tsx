@@ -625,6 +625,12 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         {/* Before the blocks, so it passes behind them and never strikes through the one under way. Only its dot is
             drawn in front. */}
         {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} minutes={nowMin} words={nowWords} drawn={slot.drawn} />}
+        {/* Before the blocks too, so its outline passes behind one drawn past its end. */}
+        {drag?.ghost && (
+          <div className={`cev ${phone ? 'ghost' : 'ev-ghost'} ${blockClass('project', 'suggested')}`} style={{ top: y(drag.ghost.start), height: y(drag.ghost.end) - y(drag.ghost.start), left: '4px', right: '4px', zIndex: 'auto' }} aria-hidden="true">
+            Suggested {formatTimeOfDay(drag.ghost.start)}
+          </div>
+        )}
         {gaps.map((g) =>
           g.now ? (
             <div key={g.start} className="tdgap now blk k-info" style={{ top: y(g.start), height: y(g.end) - y(g.start) - 1 }}>
@@ -811,11 +817,6 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         })}
         {held && <DraftBlock hold={holdNew} top={y(held.start)} height={y(held.end) - y(held.start) - 1} beside={items.some((i) => i.from < held.end && held.start < i.to)} />}
         <HoldRing ring={holdNew.ring} />
-        {drag?.ghost && (
-          <div className={`cev ${phone ? 'ghost' : 'ev-ghost'} ${blockClass('project', 'suggested')}`} style={{ top: y(drag.ghost.start), height: y(drag.ghost.end) - y(drag.ghost.start), left: '4px', right: '4px' }} aria-hidden="true">
-            Suggested {formatTimeOfDay(drag.ghost.start)}
-          </div>
-        )}
       </div>
     </div>
   );

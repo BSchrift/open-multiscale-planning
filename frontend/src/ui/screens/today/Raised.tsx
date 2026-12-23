@@ -186,7 +186,11 @@ export function CardBody(props: CardProps) {
     return (
       <>
         <div className="rcmeta" aria-hidden="true">
-          <span className="nexttag">Next</span> in {minutesWords(until)}, {range}
+          <span className="nexttag">Next</span>{' '}
+          <span>
+            in {minutesWords(until)}
+            <span className="rcrange">, {range}</span>
+          </span>
         </div>
         {title}
         <div className="rcacts">

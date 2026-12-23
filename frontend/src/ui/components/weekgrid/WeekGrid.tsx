@@ -180,6 +180,16 @@ export const COLUMN_GAP = 4;
 // Shorter than this, a block draws no edge to change its length: the edge, at least 4px, would take more than a quarter
 // of it, and most presses would change its length instead of moving it. Shift and the arrow keys still do.
 const EDGE_MIN = 16;
+// Under two lines tall, a block's name keeps to one, cut with an ellipsis rather than through its letters.
+const SHORT_PX = 36;
+/** A line of a block's name (caption size at the grid's 1.25), and a block's edges and padding over and under its lines. */
+const LINE_PX = 15;
+const INSET_PX = 4;
+/** How many whole lines a block has room for, and what's left under them, for weekgrid.css. */
+function linesIn(height: number) {
+  const lines = Math.max(1, Math.floor((height - INSET_PX) / LINE_PX));
+  return { '--lines': lines, '--rest': `${Math.max(0, height - INSET_PX - lines * LINE_PX)}px` } as CSSProperties;
+}
 const LANE_ROW = 28;
 /** A day's band shows this many rows at most, the last saying how many more there are. */
 const LANE_MAX = 3;
@@ -476,7 +486,7 @@ export function WeekGrid(props: WeekGridProps) {
                   const railed = !!props.ranges?.some((r) => r.date === date && r.from < at.end && at.start < r.to);
                   const h = y(at.end) - y(at.start);
                   const lane = laneOf.get(b.id);
-                  const style = { top: y(at.start), height: drawnHeight(at, hr), ...lane?.style };
+                  const style = { top: y(at.start), height: drawnHeight(at, hr), ...linesIn(h), ...lane?.style };
                   const tip = `${b.title}, ${slotRange(at)}${b.note ? `. ${b.note}` : ''}`;
                   const when = `${dayName(at.date)}, ${formatTimeOfDay(at.start)} to ${formatTimeOfDay(at.end)}`;
                   // The block being placed floats beside what it overlaps, so nothing under it moves or hides.
@@ -488,7 +498,7 @@ export function WeekGrid(props: WeekGridProps) {
                   const lead = blockLead(state, b.result);
                   const result = b.result && OUTCOME_WORD[b.result] !== lead ? ` ${OUTCOME_WORD[b.result]}.` : '';
                   const said = `${lead ? `${lead}, ` : ''}${b.title}, ${when}, ${KIND_WORD[b.kind]}.${result}${b.note ? ` ${b.note}.` : ''}${overlapNote(lane?.with ?? [])}`;
-                  const short = h < 30;
+                  const short = h < SHORT_PX;
                   const look = blockClass(LOOK[b.kind], state, { short });
                   const cls = `${b.draft ? `ev evdrag evdraft${beside ? ' beside' : ''} ${look}` : `ev ${look}${b.clash ? ' clash' : ''}`}${railed ? ' railclear' : ''}`;
                   if (movable(b)) {
@@ -570,7 +580,7 @@ export function WeekGrid(props: WeekGridProps) {
                 {held?.date === date && (
                   <div
                     ref={holdNew!.draftRef}
-                    className={`ev holddraft ${blockClass('project', 'placing', { short: y(held.end) - y(held.start) < 30 })}${sharedWith(held, blocks, ctx).length ? ' beside' : ''}${holdNew!.draft!.fresh ? ' pop' : ''}`}
+                    className={`ev holddraft ${blockClass('project', 'placing', { short: y(held.end) - y(held.start) < SHORT_PX })}${sharedWith(held, blocks, ctx).length ? ' beside' : ''}${holdNew!.draft!.fresh ? ' pop' : ''}`}
                     style={{ top: y(held.start), height: drawnHeight(held, hr) }}
                     title={slotRange(held)}
                     aria-hidden="true"

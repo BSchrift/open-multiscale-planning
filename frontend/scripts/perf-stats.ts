@@ -1,7 +1,7 @@
 // The numbers behind the performance KPIs (docs/performance.md): each sample set's percentiles, and whether a change made
-// one slower: the samples differ (Mann-Whitney, p < 0.01), and its p95 is more than 10% over the other's and more than
-// the KPI's floor. The PR check asks it twice, of fresh samples, and calls a KPI slower only when both agree. The nightly
-// asks the same of the median too, which moves less by chance.
+// one slower: the samples differ (Mann-Whitney, p < 0.01), and its median or its p95 is more than 10% over the other's
+// and more than the KPI's floor. The PR check and the nightly ask it twice, of fresh samples, and call a KPI slower only
+// when both agree.
 
 export interface Summary {
   n: number;
@@ -62,15 +62,21 @@ export const inTurn = <T>(builds: readonly T[], round: number): T[] => builds.ma
 
 export type Verdict = 'slower' | 'faster' | 'unchanged';
 
-/** How after compares with before, by the rule above, at any of the percentiles given. change is p95's, as a fraction of before's. */
-export function compare(before: readonly number[], after: readonly number[], floorMs: number, at: readonly number[] = [0.95]): { verdict: Verdict; p: number; change: number } {
+/** The percentiles compared, p95 first: the one a change is told by when both moved. */
+const COMPARED = { p95: 0.95, p50: 0.5 };
+export type At = keyof typeof COMPARED;
+
+/** How after compares with before, by the rule above. at is the percentile that says so, and change its change, as a fraction of before's. */
+export function compare(before: readonly number[], after: readonly number[], floorMs: number): { verdict: Verdict; p: number; at: At; change: number } {
   const p = mannWhitney(before, after);
-  const [b, a] = [percentile(before, 0.95), percentile(after, 0.95)];
-  const change = b > 0 ? a / b - 1 : 0;
-  const differs = p < 0.01;
   const over = (x: readonly number[], y: readonly number[]) =>
-    at.some((q) => percentile(y, q) > percentile(x, q) * 1.1 && percentile(y, q) - percentile(x, q) > floorMs);
-  if (differs && over(before, after)) return { verdict: 'slower', p, change };
-  if (differs && over(after, before)) return { verdict: 'faster', p, change };
-  return { verdict: 'unchanged', p, change };
+    (Object.keys(COMPARED) as At[]).find((at) => {
+      const [from, to] = [percentile(x, COMPARED[at]), percentile(y, COMPARED[at])];
+      return p < 0.01 && to > from * 1.1 && to - from > floorMs;
+    });
+  const slower = over(before, after);
+  const faster = over(after, before);
+  const at = slower ?? faster ?? 'p95';
+  const [b, a] = [percentile(before, COMPARED[at]), percentile(after, COMPARED[at])];
+  return { verdict: slower ? 'slower' : faster ? 'faster' : 'unchanged', p, at, change: b > 0 ? a / b - 1 : 0 };
 }

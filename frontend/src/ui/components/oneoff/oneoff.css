@@ -124,7 +124,10 @@
 }
 /* Each button keeps its words on one line, and the last wraps under when they don't all fit. */
 :root:not([data-text='large']) .oodate > .btnrow > .btn {
-  flex-shrink: 0;
+  flex: 0 0 auto;
+}
+:root:not([data-text='large']) .oodate > .btnrow > .btn.grow {
+  flex-grow: 1;
 }
 /* At the large text sizes the editor takes the row's whole width, under its tick. */
 :root[data-text='large'] [data-layout='phone'] .tickrow .oodate {

@@ -74,7 +74,7 @@ describe('useUndoable', () => {
     const t = await renderInApp(<Rename change={failing} onDone={onDone} />, { seed });
     await userEvent.click(screen.getByRole('button', { name: 'Rename' }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(undefined));
-    expect(await screen.findByText("Couldn't save that. Try again.")).toBeVisible();
+    expect(await screen.findByText("Couldn't save your change.")).toBeVisible();
     expect(screen.queryByText('Renamed it.')).toBeNull();
     expect(t.history.next().undo).toBeNull();
     vi.restoreAllMocks();

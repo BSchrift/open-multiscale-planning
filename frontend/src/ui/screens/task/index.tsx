@@ -14,17 +14,17 @@
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { backlogGoal, backlogTitle, fileToBacklog, isBacklog } from '../../../core/backlog';
-import { formatDate, formatWeekday, localDate } from '../../../core/dates';
+import { formatDay, localDate } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { applyPlanChange } from '../../../core/plan';
 import { tidyTitle } from '../../../core/linkOffers';
 import { taskAttachments } from '../../../core/queries';
-import { getRecord, getSettings, listRecords } from '../../../core/records';
+import { getRecord, getSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { isRepeating, onceWhen } from '../../../core/schedule';
 import { colourOf, setTags, tagsOf } from '../../../core/tags';
 import type { TagChange } from '../../../core/tags';
-import { closeTask } from '../../../core/tasks';
+import { closeTask, taskHomes } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
 import type { Fields, LocalDate, Settings, Task, TaskCompletion } from '../../../core/types';
 import type { ScreenProps } from '../../app/registry';
@@ -45,6 +45,7 @@ import { TaskActions } from './TaskActions';
 import { PopupShell } from './PopupShell';
 import './task.css';
 import { Button, TagField, useTagList } from '../../components/ds';
+import { oneSentence } from '../../../core/sentence';
 
 const INBOX = 'inbox';
 const ONE_OFFS = 'oneoffs';
@@ -68,8 +69,8 @@ const placeOf = (task: Task) => {
 /** The day or days a task is dated, for the note that moving it to a backlog clears them. */
 function dateOf(task: Task): string {
   const s = task.schedule?.type === 'once' ? task.schedule : null;
-  if (s?.from) return s.to && s.to !== s.from ? onceWhen(s) : `${formatWeekday(s.from)} ${formatDate(s.from)}`;
-  return task.next_due && !isRepeating(task) ? `${formatWeekday(task.next_due)} ${formatDate(task.next_due)}` : '';
+  if (s?.from) return s.to && s.to !== s.from ? onceWhen(s) : formatDay(s.from);
+  return task.next_due && !isRepeating(task) ? formatDay(task.next_due) : '';
 }
 
 /**
@@ -79,12 +80,12 @@ function dateOf(task: Task): string {
 async function loadTask(sql: Sql, id: string, zone: string) {
   const task = await getRecord(sql, 'task', id);
   if (!task) return { task, places: [], lastDone: null, attached: false, settings: null };
-  const projects = (await listRecords(sql, 'project')).filter((p) => !isBacklog(p) && (p.state === 'active' || p.state === 'paused' || p.id === task.project_id));
-  const goals = (await listRecords(sql, 'objective')).filter((g) => g.state !== 'archived' || placeOf(task) === `b:${g.id}`);
-  goals.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : 1));
-  const milestones = (await listRecords(sql, 'milestone'))
-    .filter((m) => (!m.met_at && !m.dropped_at) || m.id === task.milestone_id)
-    .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.title.localeCompare(b.title));
+  const here = placeOf(task);
+  const { goals, projects, milestones } = await taskHomes(sql, {
+    goal: here.startsWith('b:') ? here.slice(2) : undefined,
+    project: task.project_id,
+    milestone: task.milestone_id,
+  });
   const places: Place[] = [
     { value: INBOX, label: 'Inbox' },
     { value: ONE_OFFS, label: 'One offs' },
@@ -181,7 +182,7 @@ export function DeleteTask(props: { task: Pick<Task, 'id' | 'title'>; onClose():
       <h2>Delete {task.title}?</h2>
       <p id={id}>Its blocks come off the calendar.</p>
       <div className="row">
-        <Button {...btn} variant="destructive" filled icon="bin" type="button" disabled={remove.pending} onClick={() => void remove.run(task, onClose)}>
+        <Button {...btn} variant="destructive" filled icon="bin" type="button" pending={remove.pending} onClick={() => void remove.run(task, onClose)}>
           Delete task
         </Button>
         <Button {...btn} type="button" onClick={onClose}>
@@ -296,10 +297,10 @@ function TaskPopup(props: {
     // A failed save keeps the popup open as it was, and has said so.
     const saved = await write.run(fields, tagChange);
     if (!saved) return;
-    const first = moved ? `Moved ${name} to ${moved.label}.` : `Saved ${name}.`;
-    const message = `${first}${moved?.projectId && repeats ? " Repeats stay with One offs, so it won't repeat." : ''}`;
+    const first = moved ? `Moved ${name} to ${moved.label}.` : `Changed ${name}.`;
+    const message = moved?.projectId && repeats ? oneSentence(first, 'Stopped it repeating.') : first;
     const { said, ...done } = saved;
-    toast.show([message, said].filter(Boolean).join(' '), { step: { name: moved ? 'Move' : 'Save', words: first, subject: { type: 'task', id: task.id }, ...done } });
+    toast.show(oneSentence(message, said), { step: { name: moved ? 'Move' : 'Save', words: first, subject: { type: 'task', id: task.id }, ...done } });
     close();
   };
 

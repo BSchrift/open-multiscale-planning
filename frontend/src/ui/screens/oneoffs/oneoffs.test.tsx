@@ -28,7 +28,7 @@ const repeating = () => screen.getByRole('region', { name: 'Repeating' });
 describe('One offs on desktop', () => {
   it('lists one-time ones soonest first with undated last, then the repeating ones apart', async () => {
     await renderScreen('oneoffs', { seed: seedList });
-    expect(await screen.findByRole('heading', { name: 'One offs', level: 1 })).toHaveClass('mhead');
+    expect(await screen.findByRole('heading', { name: 'One offs', level: 1 })).toBeInTheDocument();
     await screen.findByText('Mend the gate');
     expect(checkboxes()).toEqual(['Mend the gate done', 'Return the drill done', 'Tidy the shed done', 'Feed the fish done', 'Sharpen the knives done']);
     expect(checkboxes(repeating())).toEqual(['Feed the fish done', 'Sharpen the knives done']);
@@ -76,7 +76,7 @@ describe('One offs on desktop', () => {
     await userEvent.click(show);
     expect(show).toHaveAttribute('aria-expanded', 'true');
     expect(box('Return the drill')).toBeChecked();
-    expect(screen.getByRole('button', { name: 'Return the drill' }).parentElement).toHaveClass('done');
+    expect(screen.getByRole('button', { name: 'Return the drill, done' }).parentElement).toHaveClass('done');
     expect(lineOf('Return the drill')).toBe('Done today');
     expect(screen.queryByRole('button', { name: /date for Return the drill/ })).toBeNull();
 
@@ -164,7 +164,7 @@ describe('a one off at a time of day', () => {
     fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '' } });
     fireEvent.change(time()!, { target: { value: '09:00' } });
     await userEvent.click(within(form).getByRole('button', { name: 'Add one off' }));
-    expect(await screen.findByText('Placed Renew passport at its set time, Wed 9am.')).toBeVisible();
+    expect(await screen.findByText('Placed Renew passport at its set time, Wed, 9am.')).toBeVisible();
     await waitFor(() => expect(lineOf('Renew passport')).toBe('Nov 4, 9am, 30m'));
     // The form starts again with no day and no time.
     expect(within(form).queryByLabelText('Day')).toBeNull();
@@ -235,7 +235,7 @@ describe('a one off at a time of day', () => {
     const popup = await screen.findByRole('dialog', { name: 'Renew passport' });
     fireEvent.change(within(popup).getByLabelText('Starts at'), { target: { value: '10:30' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Saved Renew passport. Moved Renew passport to Wed 10:30am.')).toBeVisible();
+    expect(await screen.findByText('Changed Renew passport and moved it to Wed, 10:30am.')).toBeVisible();
     expect((await block(t, '2026-11-04'))?.start).toBe('2026-11-04T16:30:00Z');
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await block(t, '2026-11-04'))?.start).toBe('2026-11-04T15:00:00Z'));
@@ -247,7 +247,7 @@ describe('a one off at a time of day', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Update date for Renew passport' }));
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-05' } });
     await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
-    expect(await screen.findByText('Renew passport, Nov 5. Placed Renew passport at its set time, Thu 9am.')).toBeVisible();
+    expect(await screen.findByText('Moved Renew passport to Nov 5 and placed it at its set time, Thu, 9am.')).toBeVisible();
     expect((await block(t, '2026-11-04'))?.cancelled).toBe(true);
     expect((await block(t, '2026-11-05'))?.start).toBe('2026-11-05T15:00:00Z');
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -258,7 +258,7 @@ describe('a one off at a time of day', () => {
 describe("changing how a one off repeats, in its popup", () => {
   /** A row's name opens its popup, which has the add form's repeat fields. */
   const popupOf = async (title: string) => {
-    await userEvent.click(await screen.findByRole('button', { name: title }));
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^${title}(,|$)`) }));
     return screen.findByRole('dialog', { name: title });
   };
   const save = async (popup: HTMLElement) => {

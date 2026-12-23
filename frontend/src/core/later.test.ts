@@ -395,15 +395,15 @@ describe('words', () => {
     };
     expect(laterChoices(cadence, TODAY)).toEqual([
       { until: null, label: 'No date' },
-      { until: '2026-12-14', label: 'Until Mon, Dec 14' },
+      { until: '2026-12-14', label: 'Until Mon Dec 14' },
       { until: '2027-01-01', label: 'Until Jan 1, next stretch' },
     ]);
     // Without stretches there's no next one to come back at.
-    expect(laterChoices({ plan_cadence: null, plan_stretch: {} }, TODAY).map((c) => c.label)).toEqual(['No date', 'Until Mon, Dec 14']);
+    expect(laterChoices({ plan_cadence: null, plan_stretch: {} }, TODAY).map((c) => c.label)).toEqual(['No date', 'Until Mon Dec 14']);
     // On a Sunday, next week starts tomorrow.
     expect(laterChoices(cadence, '2026-12-13')[1]).toEqual({
       until: '2026-12-14',
-      label: 'Until Mon, Dec 14',
+      label: 'Until Mon Dec 14',
     });
   });
 });

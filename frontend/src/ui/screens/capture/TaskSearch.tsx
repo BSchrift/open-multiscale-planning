@@ -86,7 +86,7 @@ export function useTaskSearch(o: {
   typed: string;
   active: boolean;
   show(total: number): boolean;
-  /** The new task's row, before what's typed: "New Inbox task". */
+  /** The new task's row, before what's typed: "Add task to Inbox". */
   newWords: string;
   onNew(): void;
   onPick(key: string): void;
@@ -238,7 +238,7 @@ export interface FindTitleProps {
   /** The place the form adds to: its heading in the list, and its value in Belongs to. */
   group: string;
   place: string;
-  /** The new task's row: "New task", or "New one off". */
+  /** The new task's row: "Add task", or "Add one off". */
   newWords: string;
   chip?: ((key: string) => FoundChip | undefined) | undefined;
   inputRef?: MutableRefObject<HTMLInputElement | null>;

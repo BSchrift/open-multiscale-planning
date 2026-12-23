@@ -10,10 +10,11 @@ import { ToastProvider, useToast } from '../components/Toast';
 import { useNativeAppearance } from './appearance';
 import { FlowFrame, NavProvider, PaneShown, useNav, useOverlay } from './nav';
 import type { Route } from './nav';
-import { AREAS, FLOW_TABS, tabLabel } from './registry';
+import { AREAS, DESKTOP_TABS, FLOW_TABS, tabLabel } from './registry';
 import { useKeyboardInset } from './keyboard';
 import { useLargeText } from './largeText';
 import { useReminders } from './reminders';
+import { useTitle } from './title';
 import { useSetTimes } from './setTimes';
 import { useShareImport } from './shareImport';
 import { useUndoKeys } from './undoKeys';
@@ -22,12 +23,18 @@ import type { AreaId, Presentation, RouteParams, TabId } from './registry';
 import { lazyScreen, preloadScreens, ScreenBoundary } from './screenLoad';
 import { useApp, useQuery } from './store';
 import { useCaptureShortcut } from './captureShortcut';
+import { useKeptOnPanel } from '../screens/capture/kept';
 import { useCalendarConnectToast } from '../screens/settings/useCalendarCall';
 import { DEFAULT_SHORTCUT, shortcutLabel } from '../../platform/shortcut';
 import type { Platform } from '../../platform/types';
 import { Icon } from '../components/ds/Icon';
 import type { IconName } from '../components/ds/Icon';
 import { Button } from '../components/ds/Button';
+import { Loading } from '../components/ds/Layout';
+
+// Nothing is hovered before the first draw, so tooltips load after it, out of the page's first scripts. Their code not
+// arriving, as offline, leaves the app without them rather than stopping it.
+const Tooltips = lazy(() => import('../components/ds/Tooltip').then((m) => ({ default: m.Tooltips }), () => ({ default: () => null })));
 
 // The iPhone's widgets and their links: loaded only where they exist, so the browser's first load doesn't carry them.
 const WidgetSync = lazy(() => import('./widgets'));
@@ -54,7 +61,7 @@ export function AreaScreen(props: { area: AreaId; params: RouteParams; presentat
   const { Screen } = AREAS[props.area];
   return (
     <ScreenBoundary>
-      <Suspense fallback={null}>
+      <Suspense fallback={props.presentation === 'page' ? <Loading title={AREAS[props.area].label} /> : null}>
         <Screen params={props.params} layout={layout} presentation={props.presentation} close={props.close} />
       </Suspense>
     </ScreenBoundary>
@@ -222,11 +229,12 @@ function UpdateNotice(props: { updates: Updater }) {
           <span className="small">{line}</span>
           <div className="row">
             {kind === 'ready' ? (
-              <Button variant="primary" size="compact" type="button" disabled={restarting} onClick={() => {
+              <Button variant="primary" size="compact" type="button" busy={restarting} onClick={() => {
                 setRestarting(true);
+                setSaid('Restarting to update.');
                 void updates.app?.restart();
               }}>
-                {restarting ? 'Restarting…' : 'Restart to update'}
+                Restart to update
               </Button>
             ) : (
               <Button variant="primary" size="compact" type="button" onClick={() => setHowTo(true)}>
@@ -255,7 +263,7 @@ function UpdateNotice(props: { updates: Updater }) {
 }
 
 /**
- * "Multiscale updated." the first time the window shows after the app replaced itself, since it may open hidden at
+ * "Updated Multiscale." the first time the window shows after the app replaced itself, since it may open hidden at
  * login, on Settings when Restart to update was pressed there. And, after a move to Applications, that the disk image
  * can go.
  */
@@ -270,13 +278,14 @@ function useUpdatedToast() {
     let stop = false;
     const show = () => {
       if (stop || !message || document.visibilityState !== 'visible') return;
-      toast.show(message);
+      const said = message;
       message = '';
+      toast.show(said);
     };
     void Promise.all([app.updated(), app.moved()]).then(([updated, moved]) => {
       if (stop) return;
       if (updated?.settings) nav.selectTab('settings');
-      message = updated ? 'Multiscale updated.' : moved ? 'Multiscale is in Applications now. You can eject the disk image.' : '';
+      message = updated ? 'Updated Multiscale.' : moved ? 'Moved Multiscale to Applications.' : '';
       show();
       document.addEventListener('visibilitychange', show);
     });
@@ -291,7 +300,8 @@ function useUpdatedToast() {
 
 function DesktopNav() {
   const nav = useNav();
-  const { updates } = useApp();
+  const { updates, platform } = useApp();
+  const mac = platform.kind === 'electron';
   const count = useInboxCount();
   const { shortcut } = useCaptureShortcut();
   const lit = nav.flow ? FLOW_TABS[nav.flow.area] : nav.tab;
@@ -314,7 +324,14 @@ function DesktopNav() {
         {nav.tabs.map((tab) => {
           const on = tab === lit;
           return (
-            <button key={tab} type="button" className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} onClick={(e) => selectTab(nav, tab, e)}>
+            <button
+              key={tab}
+              type="button"
+              className={on ? 'on' : ''}
+              aria-current={on ? 'page' : undefined}
+              aria-keyshortcuts={mac ? (tab === 'settings' ? 'Meta+,' : `Meta+${DESKTOP_TABS.indexOf(tab) + 1}`) : undefined}
+              onClick={(e) => selectTab(nav, tab, e)}
+            >
               <span>{tabLabel(tab)}</span>
               {tab === 'inbox' && count > 0 && <span className="navcount">{count}</span>}
             </button>
@@ -396,6 +413,13 @@ function Frame() {
       const command = onMac() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
       if (!command || event.altKey || event.shiftKey || layout !== 'desktop') return;
       const key = event.key.toLowerCase();
+      // The Mac app's own keys to each place, in the sidebar's order, and Settings on the platform's. A browser keeps ⌘1 to
+      // ⌘9 for its tabs.
+      const place = platform.kind === 'electron' ? (key === ',' ? 'settings' : DESKTOP_TABS.slice(0, 9)[Number(key) - 1]) : undefined;
+      if (place) {
+        event.preventDefault();
+        return selectTab(nav, place, event);
+      }
       if (key === 'k' && !typing(event.target)) {
         event.preventDefault();
         nav.openOverlay('search');
@@ -408,7 +432,7 @@ function Frame() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [nav.openOverlay, layout]);
+  }, [nav.openOverlay, nav.selectTab, layout, platform]);
 
   return (
     <>
@@ -445,17 +469,25 @@ function Frame() {
   );
 }
 
+/** What the window's title calls an area, where it isn't its label. */
+const TITLES: Partial<Record<TabId, string>> = { process: 'Process Inbox', planning: 'Plan the week' };
+
 /** Its own component, so only it renders when an overlay opens or closes. */
 function OverlayScreen() {
   const overlay = useOverlay();
   const nav = useNav();
   // Cmd+Z on every screen, here as it stands aside while Process is open.
   useUndoKeys(overlay?.area === 'process');
+  useKeptOnPanel(overlay?.area === 'capture');
   // Telemetry reports the screen on show, which is the only place it learns it. Here, as the overlay is only read here.
   const screen = overlay?.area ?? nav.flow?.area ?? nav.route.area;
   useEffect(() => {
     document.documentElement.dataset.screen = screen;
   }, [screen]);
+  // A page or flow first, then what's over it, so closing the overlay names the page again.
+  const under = nav.flow?.area ?? nav.route.area;
+  useTitle(TITLES[under] ?? tabLabel(under));
+  useTitle(overlay && (TITLES[overlay.area] ?? AREAS[overlay.area].label));
   if (!overlay) return null;
   return <AreaScreen area={overlay.area} params={overlay.params} presentation="overlay" close={nav.closeOverlay} />;
 }
@@ -505,7 +537,14 @@ export function Shell(props: { initial?: Route }) {
     if (firstRun && showsWhatsNew(platform)) void import('./WhatsNew').then((m) => m.markAllSeen());
   }, [firstRun, platform]);
   if (!settings.data) {
-    return settings.error ? <div className="boot">Couldn't open your data. Restart the app to try again.</div> : null;
+    return settings.error ? (
+      <div className="boot stack8" data-layout={layout} role="alert">
+        <h1>Couldn't open your data</h1>
+        <Button variant="primary" type="button" onClick={() => location.reload()}>
+          Restart
+        </Button>
+      </div>
+    ) : null;
   }
   // Toasts sit inside the layout, which is what styles them.
   return (
@@ -527,6 +566,9 @@ export function Shell(props: { initial?: Route }) {
         )}
         <SwitchAccount />
         <CalendarConnected />
+        <Suspense fallback={null}>
+          <Tooltips />
+        </Suspense>
       </ToastProvider>
     </div>
   );

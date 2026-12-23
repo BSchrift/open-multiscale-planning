@@ -51,7 +51,7 @@ export function HoldWeekGrid(props: WeekGridProps & { holdOff: boolean; newTaskM
       {menu && (
         <Menu
           label={menu.label}
-          entries={[{ id: 'new', label: 'New task here', icon: 'plus' }]}
+          entries={[{ id: 'new', label: 'Add task here', icon: 'plus' }]}
           at={menu.at}
           onChoose={() => {
             setMenu(null);

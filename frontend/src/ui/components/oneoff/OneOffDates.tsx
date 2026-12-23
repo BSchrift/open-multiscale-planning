@@ -14,6 +14,7 @@ import { useToast } from '../Toast';
 import './oneoff.css';
 import { Button } from '../ds/Button';
 import { useFieldError } from '../ds/Controls';
+import { dayMoved, oneSentence } from '../../../core/sentence';
 
 interface Editing {
   from: string;
@@ -47,8 +48,8 @@ export function OneOffDateForm(props: {
     const done = await write.run(setOnceDates(from, to));
     if (!done) return done;
     const { said, ...rec } = done;
-    const first = `${task.title}, ${onceWhen({ type: 'once', from, to }) || 'no date'}.`;
-    toast.show([first, said].filter(Boolean).join(' '), { step: { name: task.schedule?.type === 'once' && task.schedule.from ? 'Update date' : 'Add date', words: first, subject: { type: 'task', id: task.id }, ...rec } });
+    const first = dayMoved(task.title, onceWhen({ type: 'once', from, to }));
+    toast.show(oneSentence(first, said), { step: { name: task.schedule?.type === 'once' && task.schedule.from ? 'Update date' : 'Add date', words: first, subject: { type: 'task', id: task.id }, ...rec } });
     return done;
   };
   const commit = props.commit ?? save;

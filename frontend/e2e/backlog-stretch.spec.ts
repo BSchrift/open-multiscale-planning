@@ -1,7 +1,7 @@
 // Planning a stretch is where a goal's backlog is tidied: its block on the Goals step, Keep or Drop for what's gone
 // untouched, and Make a project from these, at desktop and phone sizes.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, planStretch, readRecord, seed, textSize } from './seed';
 import type { Seed } from './seed';
@@ -98,7 +98,7 @@ test('make a project from these: tick tasks in the backlog preview, name the pro
   }
   await shots(page, 'stretch-select', phone);
   await make.click();
-  const form = page.getByRole('form', { name: 'New project from 1 task' });
+  const form = page.getByRole('form', { name: 'Add project from 1 task' });
   await form.getByRole('textbox', { name: 'Name' }).fill('Shaping');
   await shots(page, 'stretch-make-project', phone);
   await form.getByRole('button', { name: 'Make project' }).click();

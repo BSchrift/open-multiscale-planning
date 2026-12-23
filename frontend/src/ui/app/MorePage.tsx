@@ -32,7 +32,7 @@ function MoreRow(props: { area: AreaId; line: string | null }) {
         nav.go(props.area);
       }}
     >
-      <span className={props.area === 'oneoffs' ? 'mhead' : undefined}>
+      <span>
         <span style={{ display: 'block' }}>{AREAS[props.area].label}</span>
         {line && (
           <span className="small quiet" style={{ display: 'block' }}>

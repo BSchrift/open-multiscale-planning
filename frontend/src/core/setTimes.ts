@@ -30,6 +30,7 @@ import type { Writer } from './records';
 import { backupTimes, existingTime, fits, isLive as wantsSessions, practiceDays, practiceTime, sessionLength, skippedSessionKey, slotInstants, takenBy, weekContext, whyNot } from './slots';
 import type { SlotContext, Span } from './slots';
 import type { LocalDate, Minutes, Practice, Task, TimeOfDay } from './types';
+import { oneSentence } from './sentence';
 
 /** The days set times fill in by themselves: today to the end of this week, and next week once its planning appears. */
 export function setTimesDays(clock: Clock): LocalDate[] {
@@ -228,7 +229,7 @@ const sessions = (n: number) => `${n} ${n === 1 ? 'session' : 'sessions'}`;
  * week.", or for one, "Placed Morning run at its set time, Thu 7am."
  */
 export function placedMessage(placed: readonly PlacedSession[], clock: Clock): string {
-  if (placed.length === 1) return `Placed ${placed[0]!.title} at its set time, ${formatWeekday(placed[0]!.date)} ${formatTimeOfDay(placed[0]!.start)}.`;
+  if (placed.length === 1) return `Placed ${placed[0]!.title} at its set time, ${formatWeekday(placed[0]!.date)}, ${formatTimeOfDay(placed[0]!.start)}.`;
   const current = thisWeek(clock);
   const thisOne = placed.some((s) => weekStart(s.date) === current);
   const next = placed.some((s) => weekStart(s.date) !== current);
@@ -317,22 +318,26 @@ export async function keepSetTime(w: Writer, blockId: string, keep: PracticeKeep
   return { ...follow, writes: [...follow.writes, ...kept.writes] };
 }
 
-/** What a schedule's sessions did, for its toast: "Moved 3 sessions to 7:30am. 1 waits in To schedule." */
-export function followMessage(r: Omit<FollowChange, 'writes'>): string {
+/** What a schedule's sessions did, for its toast: "Moved 3 sessions to 7:30am and left 1 in To schedule." */
+export const followMessage = (r: Omit<FollowChange, 'writes'>): string => oneSentence(...followed(r));
+
+/** The same, a sentence each, to go on from what the change itself says. */
+export function followed(r: Omit<FollowChange, 'writes'>): string[] {
   const said: string[] = [];
   if (r.moved) said.push(`Moved ${sessions(r.moved)} to ${r.to.length === 1 ? formatTimeOfDay(r.to[0]!) : 'their new times'}.`);
   if (r.resized) said.push(`${r.resized === 1 ? 'Made 1 session' : `Made ${r.resized} sessions`} ${formatMinutes(r.length!)}.`);
   if (r.placed.length) said.push(`Placed ${sessions(r.placed.length)} at ${r.placed.length === 1 ? 'its set time' : 'their set times'}.`);
   if (r.dropped) said.push(`Removed ${sessions(r.dropped)} from the calendar.`);
-  if (r.waiting) said.push(`${r.waiting} ${r.waiting === 1 ? 'waits' : 'wait'} in To schedule.`);
-  return said.join(' ');
+  if (r.waiting) said.push(`Left ${said.length ? r.waiting : sessions(r.waiting)} in To schedule.`);
+  return said;
 }
 
 /**
  * After a one off's dates, time or estimate change: its block still to come at the old time on the old day moves to the
  * new time if that's free on the same day, and otherwise comes off to wait in To schedule, as it does on a new day,
  * where it's then placed. Cleared, its time leaves what's placed alone. Write the task's new fields first, in the same
- * transaction. Returns the exact reverse, with what to say: 'Moved Renew passport to Wed 10am.', or ''.
+ * transaction. Returns the exact reverse, with what to say after what
+ * changed, which names it: 'Moved it to Wed 10am.', or ''.
  */
 export async function followOneOff(w: Writer, before: Task, after: Task, clock: Clock): Promise<PlanChange & { said: string }> {
   const zone = clock.zone();
@@ -354,16 +359,16 @@ export async function followOneOff(w: Writer, before: Task, after: Task, clock: 
       const times = slotInstants({ date: now.date, start, end: start + length }, zone);
       if (times.start !== b.start || times.end !== b.end) {
         await set(times);
-        said.push(`Moved ${after.title} to ${formatWeekday(now.date)} ${formatTimeOfDay(start)}.`);
+        said.push(`Moved it to ${formatWeekday(now.date)}, ${formatTimeOfDay(start)}.`);
       }
     } else {
       await set({ cancelled: true });
-      if (!now || now.date === was!.date) said.push(`Removed ${after.title} from ${formatWeekday(was!.date)} ${formatTimeOfDay(was!.time)}. It's in To schedule.`);
+      if (!now || now.date === was!.date) said.push(`Removed it from ${formatWeekday(was!.date)}, ${formatTimeOfDay(was!.time)} and moved it to To schedule.`);
     }
   }
   const placed = await placeSetTimes(w, clock, after);
-  if (placed.placed.length) said.push(placedMessage(placed.placed, clock));
-  return { writes: [...placed.writes, ...reverse], said: said.join(' ') };
+  if (placed.placed.length) said.push(placedMessage(placed.placed.map((x) => ({ ...x, title: 'it' })), clock));
+  return { writes: [...placed.writes, ...reverse], said: oneSentence(...said) };
 }
 
 /** Each session of a practice still to come and not started, taken off or not. */
@@ -423,11 +428,10 @@ export async function resumePractice(w: Writer, practiceId: string, clock: Clock
   return { writes: [...state.writes, ...placed.writes, ...reverse], back: reverse.length + placed.placed.length };
 }
 
-/** "Paused Morning run. Removed 4 sessions from the calendar." */
-export const pausedMessage = (title: string, off: number) => `Paused ${title}.${off ? ` Removed ${sessions(off)} from the calendar.` : ''}`;
-/** "Resumed Morning run. 3 sessions are back on the calendar." */
-export const resumedMessage = (title: string, back: number) =>
-  `Resumed ${title}.${back ? ` ${sessions(back)} ${back === 1 ? 'is' : 'are'} back on the calendar.` : ''}`;
+/** "Paused Morning run and removed 4 sessions from the calendar." */
+export const pausedMessage = (title: string, off: number) => oneSentence(`Paused ${title}.`, off > 0 && `Removed ${sessions(off)} from the calendar.`);
+/** "Resumed Morning run and put 3 sessions back on the calendar." */
+export const resumedMessage = (title: string, back: number) => oneSentence(`Resumed ${title}.`, back > 0 && `Put ${sessions(back)} back on the calendar.`);
 
 /**
  * Why away dates from `from` to `to`, as typed, can't be added, or null. They need a day either side that a date can hold:

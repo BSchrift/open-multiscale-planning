@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page, Request } from '@playwright/test';
 import { signIn, standInApi } from './api';
 import { account, go, openSeeded, saved } from './seed';
@@ -31,8 +31,9 @@ async function signedInAndStill(page: Page, baseURL: string) {
   await signIn(page);
   await page.reload();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
-  // Today drawn: it saves any planning task due, which goes 2 seconds later. Past that, the clock stops.
-  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  // Today drawn, with the first stretch's planning task it saves once it has: that goes 2 seconds later, and past it the
+  // clock stops. A heading alone isn't enough, as Today can save the task after it, with the clock already still.
+  await expect(page.getByRole('region', { name: 'Plan your first stretch' })).toBeVisible();
   await page.clock.pauseAt(NOW.getTime() + 60_000);
   const syncsAsked = () => requests.filter((request) => request.url().endsWith('/sync')).length;
   const answered = () => expect.poll(() => syncsAsked() > 0 && api.syncs === syncsAsked()).toBe(true);

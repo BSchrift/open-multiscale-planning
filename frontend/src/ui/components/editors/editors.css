@@ -34,10 +34,10 @@
   flex-direction: column;
   gap: var(--space-1);
   font-size: var(--fs-label);
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
-[data-layout='phone'] .popfield .field {
+[data-layout] .popfield .field {
   color: var(--ink);
 }
 
@@ -132,7 +132,7 @@
 
 /* A border as well as a tint, since the tint alone doesn't stand out enough. */
 [data-layout] .segrow > .seg.on {
-  border: 1.5px solid var(--accent);
+  border: var(--border-emphasis) solid var(--accent-text);
   background: var(--accent-tint);
   font-weight: var(--fw-strong);
 }
@@ -146,27 +146,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-}
-
-[data-layout] .btn.step {
-  width: var(--tap);
-  min-height: var(--tap);
-  padding: 0;
-  font-size: var(--fs-heading);
-  line-height: 1;
-}
-
-[data-layout] .btn.step[aria-disabled='true'] {
-  opacity: 0.45;
-}
-
-[data-layout] .stepval {
-  min-width: 8.5em;
-  text-align: center;
-}
-
-[data-layout] .stepval b {
-  font-size: var(--fs-heading);
 }
 
 [data-layout] .schedfields .tfield {
@@ -205,7 +184,12 @@
   height: 18px;
   border-radius: var(--radius-circle);
   background: var(--card);
-  transition: transform var(--dur-fast);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout] .switchrow input::after {
+    transition: transform var(--dur-fast);
+  }
 }
 
 [data-layout] .switchrow input:checked {
@@ -276,8 +260,9 @@
   margin: 0;
   padding: var(--space-3) var(--space-3);
   border-radius: var(--radius-control);
-  background: var(--practice-tint);
-  color: var(--practice-ink);
+  background: var(--card);
+  color: var(--ink-2);
+  border: 1px solid var(--hairline);
 }
 
 [data-layout] .rulelabel {

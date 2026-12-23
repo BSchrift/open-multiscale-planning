@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { belongsTo, expectNoSideways, expectTapTarget, openSeeded, pane } from './seed';
 import { openBlock } from './today';
@@ -79,7 +79,7 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   await shoot(page, popup, shot('dates'));
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(popup).toHaveCount(0);
-  await expect(toast(page).getByText('Saved Return the drill.')).toBeVisible();
+  await expect(toast(page).getByText('Changed Return the drill.')).toBeVisible();
   await expect(pane(page, 'One offs').getByText(/^Nov 4 to Nov 6/)).toBeVisible();
 
   // Mark done stays in the popup, as a block's does, with Undo putting the task back.
@@ -108,7 +108,7 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   await shoot(page, menu, shot('schedule'));
   const when = (await first.textContent())!;
   await first.click();
-  await expect(toast(page).getByText(/^Placed Return the drill, /)).toBeVisible();
+  await expect(toast(page).getByText(/^Placed Return the drill on /)).toBeVisible();
   await shoot(page, toast(page), shot('placed'));
   expect(when).toMatch(/^Wed Nov 4|^Thu Nov 5|^Fri Nov 6/);
   await toast(page).getByRole('button', { name: 'Undo' }).click();
@@ -152,7 +152,7 @@ test("from a block on Today: the block's section takes the actions' place, and M
   await openBlock(page, block, phone);
   const popup = popupOf(page, 'Draft the summary');
   const section = popup.getByRole('region', { name: 'Time block' });
-  await expect(section.getByRole('button')).toHaveText(['Start now', 'Mark done', 'Move…', 'Remove from calendar']);
+  await expect(section.getByRole('button')).toHaveText(['Start now', 'Mark done', 'Move to…', 'Remove from calendar']);
   await expect(popup.getByRole('region', { name: 'Actions' })).toHaveCount(0);
   // The same fields below it as from a list, a project's task with no day yet and no repeat.
   await expect(popup.getByRole('button', { name: 'Add day' })).toBeVisible();
@@ -161,7 +161,7 @@ test("from a block on Today: the block's section takes the actions' place, and M
   const done = section.getByRole('button', { name: 'Mark done' });
   if (phone) await expectTapTarget(done);
   await done.click();
-  await expect(toast(page).getByText('Marked Draft the summary done. Its 4pm block came off the calendar, so that time is free.')).toBeVisible();
+  await expect(toast(page).getByText('Marked Draft the summary done and removed its 4pm block.')).toBeVisible();
   await expect(block).toHaveCount(0);
   await toast(page).getByRole('button', { name: 'Undo' }).click();
   await expect(block).toBeVisible();

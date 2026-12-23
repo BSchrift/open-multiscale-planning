@@ -8,13 +8,12 @@
 .gbar.late{background:var(--danger-tint)}
 .gbar.late span{background:var(--danger)}
 .gtoday{position:absolute;top:-1px;bottom:-1px;z-index:calc(var(--z-raised) + 1);width:2px;margin-left:-1px;background:var(--ink)}
-.ctband{position:absolute;top:0;bottom:0;background:var(--accent-tint);border-left:1px solid var(--project);border-right:1px solid var(--project)}
-.cttoday{position:absolute;top:0;bottom:0;width:1px;background:var(--ink-3);pointer-events:none}
-.pband{position:absolute;top:0;bottom:0;background:var(--wash);border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.ctband{position:absolute;top:0;bottom:0;background:var(--card);border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.cttoday{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink);pointer-events:none}
 .mfill.calm{background:var(--accent)}
 .paceline{padding:var(--space-1) 0;border-top:2px dashed var(--warn);color:var(--warn);font-size:var(--fs-meta)}
 .pxbar{flex:1 1 auto;height:4px;border-radius:var(--radius-block);background:var(--wash)}
-.pxbar span{display:block;height:100%;border-radius:var(--radius-block);background:var(--project)}
+.pxbar span{display:block;height:100%;border-radius:var(--radius-block);background:var(--accent)}
 .fielderr{display:flex;align-items:flex-start;gap:var(--space-1);color:var(--danger);font-size:var(--fs-meta)}
 .fielderr>.ico{margin-top:calc((var(--lh-meta) - max(var(--icon-sm), 1em)) / 2)}
 /* .subhead draws a heading of another level as an h3. */
@@ -29,6 +28,9 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 /* A row's trailing icons, the Inbox's pencil and every row's chevron: one size and weight, so they read as a set. */
 .ico.chev{display:block;width:var(--icon-md);height:var(--icon-md)}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+/* A name beside its state: a long word breaks inside the row rather than widening it. */
+.row.grow{min-width:0}
+.row.grow>*{min-width:0;max-width:100%;overflow-wrap:break-word}
 .quiet{color:var(--ink-3)}
 /* A hint to hold a block before dragging it is for a finger: a mouse drags at once (holdToDrag), so it goes there. */
 @media (pointer:fine){[data-layout] .holdhint{display:none}}
@@ -50,15 +52,14 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 @media (prefers-reduced-motion:reduce){.spinner{animation:spin 1.6s linear infinite !important}}
 .paxis span{position:absolute;top:0;white-space:nowrap}
 .ptick{position:absolute;top:0;bottom:0;width:1px;background:var(--hairline)}
-.pweekband{position:absolute;top:0;bottom:0;background:var(--project-tint)}
 .planshow{display:flex;flex-direction:column;gap:var(--space-1)}
 /* A name with nowhere to break, such as a pasted link, breaks anywhere rather than run out of the card. */
-.planshow>h3,.planshowrow .grow{overflow-wrap: break-word; min-width: 0}
+.planshow>h3,.planshowrow .grow{min-width:0;overflow-wrap:break-word}
 .planshowrow .grow{flex:1 1 auto;min-width:0}
 .oodate{padding-top:var(--space-2)}
 .pdot.oo,.msdia.oo{border-color:var(--oneoff);background:var(--oneoff);border-radius:var(--radius-circle);transform:none}
 .offer.first{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:var(--fw-strong)}
-.dchip.on{border-color:var(--accent);background:var(--accent-tint);font-weight:var(--fw-strong)}
+.dchip.on{border-color:var(--accent-text);background:var(--accent-tint);font-weight:var(--fw-strong);box-shadow:inset 0 0 0 var(--border-hairline) var(--accent-text)}
 .mmeter{position:relative;display:block;flex:1 1 auto;min-width:60px;height:8px;border-radius:var(--radius-block);background:var(--wash)}
 .mfill{position:absolute;left:0;top:0;bottom:0;border-radius:var(--radius-block);background:var(--warn)}
 .mfill.met{background:var(--ok)}
@@ -79,26 +80,33 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .day{position:relative;border-left:1px solid var(--hairline)}
 .cev.compact{padding:0 var(--space-2);font-size:var(--fs-caption);line-height:1.1}
 /* +N more beside blocks at the same time, for those with no room: over the day, under one being dragged. */
-.cev.cevmore{z-index:calc(var(--z-raised) + 1);display:block;padding:var(--space-1);border:1px solid var(--hairline);background:var(--card);color:var(--project-ink);font:inherit;font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:1.2;text-align:center;white-space:normal;cursor:pointer}
-.zoombtn:disabled{opacity:.35;cursor:default}
+.cev.cevmore{z-index:calc(var(--z-raised) + 1);display:block;padding:var(--space-1);border:1px solid var(--hairline);background:var(--card);color:var(--accent-text);font:inherit;font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:1.2;text-align:center;white-space:normal;cursor:pointer}
 .tb.on{background:var(--project)}
 /* Over the day and its blocks, under one being dragged; drops and drags pass through it. */
 /* The current time. Calendars draw it before their blocks and give it no z-index, so it passes behind them and never
    strikes through the block under way; only its dot comes in front. */
+/* Today's date figure, on every strip, day picker and day heading: --card on an --ink disc, the one mark of today, never
+   the chosen look or the current place's. */
+.todayfig{display:inline-grid;place-items:center;min-width:1.75em;height:1.75em;margin-block:-.21em;vertical-align:middle;border-radius:var(--radius-circle);background:var(--ink);color:var(--card);font-weight:var(--fw-strong);line-height:1}
 .nowline{position:absolute;left:-6px;right:0;height:2px;background:var(--ink);pointer-events:none}
 .nowline i{position:absolute;left:0;top:-3px;z-index:var(--z-raised);width:8px;height:8px;border-radius:var(--radius-circle);background:var(--ink)}
 .p-r{background:var(--danger-tint);color:var(--danger)}
 .pillbtn:hover .p-r{background:var(--danger-tint)}
-.gdia{position:absolute;top:4px;z-index:var(--z-raised);width:10px;height:10px;margin-left:calc(-1 * var(--space-1));transform:rotate(45deg);border:2px solid var(--accent);background:var(--card)}
-.msdia{display:inline-block;width:10px;height:10px;margin:0 var(--space-2) 0 var(--space-1);transform:rotate(45deg);border:2px solid var(--accent);background:var(--card)}
-/* A project's mark, the filled square Process picks a project by: inline before its name wherever a project's own row could be read as a task or milestone. */
-.projmark{display:inline-block;flex:none;width:10px;height:10px;margin-right:var(--space-2);border-radius:var(--radius-block);background:var(--project)}
-/* A milestone's diamond, in each of its states: on a timeline track, inline in a list, and on the desktop plan's timeline. */
+.gdia{position:absolute;top:4px;z-index:var(--z-raised);width:10px;height:10px;margin-left:calc(-1 * var(--space-1));transform:rotate(45deg);border:2px solid var(--project);background:var(--card);box-shadow:0 0 0 2px var(--card)}
+.msdia{display:inline-block;width:10px;height:10px;margin:0 var(--space-2) 0 var(--space-1);transform:rotate(45deg);border:2px solid var(--project);background:var(--card)}
+/* A milestone's diamond, in each of its states: on a timeline track, inline in a list, and on the desktop plan's timeline.
+   On a track it keeps a ring of --card, since --project and --danger there are all but the same strength. */
 .gdia.on,.msdia.on,:where([data-layout='desktop']) .pdot.on{background:var(--project)}
 .gdia.met,.msdia.met,:where([data-layout='desktop']) .pdot.met{border-color:var(--line);background:var(--line)}
 .gdia.late,.msdia.late,:where([data-layout='desktop']) .pdot.late{border-color:var(--danger);background:var(--card)}
 .gdia.late.on,.msdia.late.on,:where([data-layout='desktop']) .pdot.late.on{background:var(--danger)}
 .gdia.done,.msdia.done,:where([data-layout='desktop']) .pdot.done{box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--accent)}
+
+/* A project timeline's key (TimelineKey): its diamonds and its line for today. */
+.timekey{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-4);color:var(--ink-2)}
+.timekey span{display:inline-flex;align-items:center}
+.timekey .msdia{margin-left:0}
+.timekey i{width:2px;height:1em;margin-right:var(--space-2);background:var(--ink)}
 
 /* Finish or Drop's box that moves open tasks to the goal's backlog: the whole label is the target. */
 [data-layout] .movecheck {

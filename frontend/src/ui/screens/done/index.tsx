@@ -8,7 +8,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { addDays, formatDayLong, formatMinutes, formatTime } from '../../../core/dates';
+import { addDays, formatDayLong, formatMinutes, formatTime, formatWeekdayLong } from '../../../core/dates';
 import { doneShown } from '../../../core/done';
 import type { DoneBlock, DoneDay, DoneFinish, DoneKind, DoneWork } from '../../../core/done';
 import { colourOf, hereCounts, tagsShown } from '../../../core/tags';
@@ -30,7 +30,6 @@ import { loadDoneScreen } from './data';
 import '../week/week.css';
 import './done.css';
 import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
-import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
 
 /** Week's colours for each kind. */
@@ -72,14 +71,12 @@ function FinishedLine(props: { where: string; tags: readonly string[]; colourOf(
 /** Empty, only its foot shows, in the same place, so what the foot holds keeps its state and focus as the list fills. */
 function Group(props: { title: string; children: ReactNode; foot?: ReactNode; empty?: boolean }) {
   const id = useId();
-  // One level under the page's heading: desktop's h1, the phone's h2. Drawn the same either way.
-  const Heading = useApp().layout === 'phone' ? 'h3' : 'h2';
   return (
     <section className="stack8" aria-labelledby={props.empty ? undefined : id}>
       {!props.empty && (
-        <Heading id={id} className="subhead">
+        <h2 id={id} className="subhead">
           {props.title}
-        </Heading>
+        </h2>
       )}
       {!props.empty && <ul className="card donelist">{props.children}</ul>}
       {props.foot}
@@ -192,18 +189,14 @@ export default function DoneScreen(props: ScreenProps) {
   const head = phone ? (
     <div className="stack8 donehead">
       <div className="between">
-        <button className="icbtn" type="button" aria-label="Previous day" onClick={() => setDay(addDays(day, -1))}>
-          <Icon name="chevron-left" />
-        </button>
+        <Button variant="icon" icon="chevron-left" label="Previous day" type="button" onClick={() => setDay(addDays(day, -1))} />
         <div className="wktitle">
           <div className="small quiet">Done</div>
-          <h2 tabIndex={-1} aria-describedby={describedBy}>
+          <h1 tabIndex={-1} aria-describedby={describedBy}>
             {title}
-          </h2>
+          </h1>
         </div>
-        <button className="icbtn" type="button" aria-label="Next day" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>
-          <Icon name="chevron-right" />
-        </button>
+        <Button variant="icon" icon="chevron-right" label="Next day" type="button" disabled={day >= today} onClick={() => setDay(addDays(day, 1))} />
       </div>
       {day !== today && (
         <div className="wkcenter">
@@ -254,7 +247,7 @@ export default function DoneScreen(props: ScreenProps) {
         <Totals done={done} />
       ) : (
         <div className="card doneempty">
-          {untagged ? nothingTagged('Done', filter) : date === today ? 'Nothing done yet today' : `Nothing done on ${title.split(',')[0]}`}
+          {untagged ? nothingTagged('Done', filter) : date === today ? 'Nothing done yet today.' : `Nothing done on ${formatWeekdayLong(date)}.`}
         </div>
       )}
       {/* Add something you did sits under the day's finished list, or under the line that says there's none. It follows

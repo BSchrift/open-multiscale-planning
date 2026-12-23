@@ -47,7 +47,7 @@ import type { Slot, WorkKind } from '../../../core/slots';
 import type { Fields, LocalDate, Minutes } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import type { Layout, ScreenProps } from '../../app/registry';
-import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
+import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
 import { DraftAttachments, recordOf } from '../../components/attachments/Attachments';
 import { dayWord } from '../../components/blocks/describe';
@@ -63,20 +63,22 @@ import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { useDialogFocus } from '../../components/useDialogFocus';
 import './capture.css';
+import { ActionBar } from '../../components/ds/ActionBar';
 import { Button } from '../../components/ds/Button';
+import { DateField } from '../../components/ds/Fields';
 import { Switch } from '../../components/ds/Controls';
+import { PlaceField } from '../../components/editors/PlaceField';
+import type { PlaceGroup, PlaceOption } from '../../components/editors/PlacePicker';
 import { TimeFields } from '../../components/TimeFields';
 import type { TimeChoice } from '../../components/TimeFields';
 import { Icon } from '../../components/ds/Icon';
-import { SendTo } from './SendTo';
-import type { Place } from './SendTo';
+import { useKept } from './kept';
+import type { Kept } from './kept';
 import { useOwnFinder, useTaskSearch } from './TaskSearch';
 
 const ONE_OFFS = 'oneoffs';
 /** A goal's backlog in the Send to choice: `b:<goal id>`. */
 const BACKLOG = 'b:';
-/** How long typing pauses before a screen reader hears the count, so it isn't talked over by each key's. */
-const SAY_MS = 500;
 /** How long the day and time rest before a screen reader hears the line, so a wheel turning isn't read at each step. */
 const SAY_WHEN_MS = 600;
 
@@ -177,24 +179,15 @@ export default function Screen(props: ScreenProps) {
   return <Capture layout={props.layout} close={props.close} finder={useOwnFinder()} />;
 }
 
-/** What Capture keeps on the device between opens, until it's saved or cancelled. */
-interface Kept {
-  text: string;
-  notes: string;
-  where: string;
-  milestone: string;
-  links: { found: FoundLink; taken?: { was: string; now: string } }[];
-}
-
 export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSlot | undefined; finder?: TaskFinder | undefined }) {
   const { layout, close, slot } = props;
   const today = useToday();
   const toast = useToast();
   const { platform, clock } = useApp();
   const projects = useQuery((sql) => listRecords(sql, 'project'), []).data?.filter((p) => p.state === 'active' && !isBacklog(p)) ?? [];
-  const goals = useQuery((sql) => listRecords(sql, 'objective'), []).data?.filter((g) => g.state !== 'archived') ?? [];
+  const goals = useQuery((sql) => listRecords(sql, 'objective'), []).data?.filter((g) => g.state !== 'archived').sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity)) ?? [];
   // shortcut: attachments, the estimate and the day and time aren't kept; keep them too if people miss them.
-  const [kept, setKept] = useStickyState<Kept | null>('captureDraft', null);
+  const [kept, setKept] = useKept();
   const [was] = useState(kept);
   const [text, setText] = useState(was?.text ?? '');
   const finder = slot ? slot.finder : props.finder;
@@ -352,19 +345,14 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     : between && !rangeError && when?.date
       ? `${dayWord(when.date, today)}, ${betweenWords(between)}`
       : deadline && when?.date
-        ? `Due ${dueDay(when.date, today)}`
+        ? `Due ${inSentence(when.date, today)}`
         : null;
   const described = sched ? [whenText && ids.when, clash && ids.overlap, rowNote && ids.note].filter(Boolean).join(' ') : '';
   // The phone's line, which takes focus, reads itself and then what it overlaps or why it moved.
   const lineDescribed = [clash && ids.overlap, rowNote && ids.note].filter(Boolean).join(' ');
-  // A day and time in the name, offered while the row is closed, and only placed once taken. Read once typing pauses, so
-  // the line changes once rather than coming and going with each key; taking it reads the name as it is then.
-  const [rested, setRested] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setRested(text), SAY_MS);
-    return () => clearTimeout(timer);
-  }, [text]);
-  const found = !slot && !sched ? findWhen(rested, earliest) : null;
+  // A day and time in the name, offered while the row is closed, and only placed once taken. Read at each key, so the
+  // offer shows as soon as it's typed; a screen reader hears it once typing pauses, through the task list's status line.
+  const found = !slot && !sched ? findWhen(text, earliest) : null;
   const offered = found && found.words !== timeDismissed && offerWords(found, today);
   const offerAction = found?.deadline ? 'Add this deadline' : 'Add this day and time';
 
@@ -393,7 +381,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // VoiceOver reads it and no picker covers the sheet, or Day when there's no start. After Add day or Add time, the field
   // it shows; after Clear day or Clear time, the Add button it brings back, so a keyboard carries on from there.
   const refs = {
-    day: useRef<HTMLInputElement>(null),
+    day: useRef<HTMLButtonElement>(null),
     starts: useRef<HTMLInputElement>(null),
     addTime: useRef<HTMLButtonElement>(null),
     from: useRef<HTMLInputElement>(null),
@@ -529,47 +517,65 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     forget();
     const { kept, task, undo } = done;
     for (const [id, file] of kept) await platform.files.put(id, file);
-    // Capture closes at once, and the app's toast says what was saved and where, with the day and time once set, and Undo.
-    const word = dayAlone && dayWord(dayAlone, today);
+    // Capture closes at once, and the app's toast says what was saved and where, for when once it's set, and Undo.
+    const on = at?.date ?? dayAlone;
+    const day = on && inSentence(on, today);
     const when = at
-      ? `, ${at.date === today ? '' : `${dayWord(at.date, today)}, `}${slotRange(at)}`
-      : dayAlone
-        ? deadline
-          ? `, due ${dueDay(dayAlone, today)}`
-          : `, ${word === 'Today' || word === 'Tomorrow' ? word.toLowerCase() : word}${between ? `, ${betweenWords(between)}` : ''}`
-        : '';
-    const message = `Saved ${title} to ${savesTo}${when}.`;
+      ? ` for ${day}, ${formatTimeOfDay(at.start)}`
+      : !day
+        ? chosenWeek
+          ? ` for ${chosenWeek} week`
+          : ''
+        : deadline
+          ? `, due ${day}`
+          : ` for ${day}${between ? `, ${betweenWords(between)}` : ''}`;
+    const message = `Saved ${title} to ${place}${when}.`;
     const step = { name: 'Save', subject: { type: 'task' as const, id: task }, ...undo };
     if ((at || dayAlone) && !slot) {
       // The control that saved goes with Capture, so focus moves to Undo, which holds the toast until the next tap,
       // and a screen reader hears what the block is beside.
       const beside = at && weekCtx && firstOverlap(at, weekCtx)?.title;
-      toast.show(message, { step, focusUndo: true, ...(beside ? { spoken: `Beside ${beside}.` } : {}) });
+      toast.show(message, { step, focusUndo: true, ...(beside ? { spoken: `It's beside ${beside}.` } : {}) });
     } else toast.show(message, { step });
     close();
     perf.stopAfterPaint('capture.save');
   };
 
-  // Send to's places, in its list's order: the Inbox, One offs, each goal's backlog, then each project and its milestones.
-  const places: Place[] = [
-    { where: '', milestone: '', name: 'Inbox', kind: 'inbox' },
-    { where: ONE_OFFS, milestone: '', name: 'One offs', kind: 'oneoff' },
-    ...goals.map((g): Place => ({ where: `${BACKLOG}${g.id}`, milestone: '', name: backlogTitle(g.title), kind: 'project' })),
-    ...projects.flatMap((p): Place[] => [
-      { where: p.id, milestone: '', name: p.title, kind: 'project' },
-      ...milestones.filter((m) => m.project_id === p.id).map((m): Place => ({ where: p.id, milestone: m.id, name: m.title, kind: 'project', under: p.title })),
-    ]),
+  // Send to's places, as every place list has them: Inbox and One offs, then each goal over its projects, their open
+  // milestones and its own tasks. Each key is where it saves, or a milestone of it.
+  const inProjects = (own: typeof projects): PlaceOption[] =>
+    own.flatMap((p): PlaceOption[] => [
+      { key: p.id, label: p.title, kind: 'project' },
+      ...milestones
+        .filter((m) => m.project_id === p.id)
+        .map((m): PlaceOption => ({ key: `${p.id}/${m.id}`, label: `${p.title}, ${m.title}`, shown: m.title, said: `${m.title}, in ${p.title}`, kind: 'milestone' })),
+    ]);
+  const loose = projects.filter((p) => !goals.some((g) => g.id === p.objective_id));
+  const places: PlaceGroup[] = [
+    {
+      key: 'top',
+      options: [
+        { key: '', label: 'Inbox', kind: 'inbox' },
+        { key: ONE_OFFS, label: 'One offs', kind: 'oneoffs' },
+      ],
+    },
+    ...goals.map((g) => ({
+      key: g.id,
+      label: g.title,
+      options: [...inProjects(projects.filter((p) => p.objective_id === g.id)), { key: `${BACKLOG}${g.id}`, label: backlogTitle(g.title), shown: 'No project' }],
+    })),
+    ...(loose.length ? [{ key: 'loose', label: 'No goal', options: inProjects(loose) }] : []),
   ];
   const sendTo = (
-    <SendTo
-      phone={phone}
-      places={places}
-      where={where}
-      milestone={milestone}
-      onChange={(p) => {
-        if (p.where !== where) setWeek(null);
-        setWhere(p.where);
-        setMilestone(p.milestone);
+    <PlaceField
+      label="Send to"
+      groups={places}
+      value={milestone ? `${where}/${milestone}` : where}
+      onChange={(key) => {
+        const [to, of] = key.split('/') as [string, string | undefined];
+        if (to !== where) setWeek(null);
+        setWhere(to);
+        setMilestone(of ?? '');
       }}
     />
   );
@@ -578,7 +584,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // new task. From a calendar it's there from the start; on its own, while what's typed matches a task. Matches are only
   // found while the list can show.
   const typed = text.trim();
-  const newWords = where ? `New task in ${place}` : 'New Inbox task';
+  const newWords = `Add task to ${where ? place : 'Inbox'}`;
   const pick = async (key: string) => {
     if (!finder || picking) return;
     setPicking(true);
@@ -613,18 +619,18 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const held = slot && (
     <>
       <p className="capwhen">
-        <Icon name="calendar" size={16} />
+        <Icon name="calendar" size="text" />
         <span>{`${dayWord(slot.slot.date, today)}, ${slotRange(slot.slot)}`}</span>
       </p>
       {slot.overlap && (
         <p className="capwhen">
-          <Icon name="warning" size={16} />
+          <Icon name="warning" size="text" />
           <span>{slot.overlap}</span>
         </p>
       )}
       {slot.note && (
         <p className="capwhen">
-          <Icon name="info" size={16} />
+          <Icon name="info" size="text" />
           <span>{slot.note}</span>
         </p>
       )}
@@ -641,13 +647,13 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     <>
       {whenText && (
         <p className="capwhen" ref={whenRef} {...(phone ? { tabIndex: -1, ...(lineDescribed ? { 'aria-describedby': lineDescribed } : {}) } : {})}>
-          <Icon name={between ? 'clock' : 'calendar'} size={16} />
+          <Icon name={between ? 'clock' : 'calendar'} size="text" />
           <span id={ids.when}>{whenText}</span>
         </p>
       )}
       {clash && (
         <p className="capwhen">
-          <Icon name="warning" size={16} />
+          <Icon name="warning" size="text" />
           {phone ? (
             <span id={ids.overlap}>{clash.words}</span>
           ) : (
@@ -660,7 +666,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       {clash && phone && nextFree && <p className="capwhen capnext">{nextFree}</p>}
       {rowNote && (
         <p className="capwhen">
-          <Icon name={rangeError ? 'warning' : 'info'} size={16} />
+          <Icon name={rangeError ? 'warning' : 'info'} size="text" />
           <span id={ids.note}>{rowNote}</span>
         </p>
       )}
@@ -707,7 +713,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   };
   const offer = offered && (
     <p className="capwhen capoffer">
-      <Icon name={found?.between ? 'clock' : 'calendar'} size={16} />
+      <Icon name={found?.between ? 'clock' : 'calendar'} size="text" />
       <span>
         <span>{`${offered}?`}</span>{' '}
         <Button variant="link" type="button" aria-label={`${offerAction}: ${offered}`} onClick={takeOffer} {...keepFocus}>
@@ -724,7 +730,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
         }}
         {...keepFocus}
       >
-        <Icon name="close" size={16} />
+        <Icon name="close" size="text" />
       </button>
     </p>
   );
@@ -765,7 +771,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
         l.taken
           ? [
               <p key={l.found.key} className="linkoffer">
-                <Icon name="link" size={16} />
+                <Icon name="link" size="text" />
                 <span className="linkoffertext">
                   <span>
                     Link <span aria-hidden="true">·</span> {l.found.site}
@@ -832,17 +838,23 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // Cancel clears what was typed and closes it, and takes away a draft waiting on the calendar; a tap outside, a drag
   // down, Close and Esc close it and keep what was typed.
   // Pinned at the sheet's foot as Sheet's own footer is, but in the form, so Enter in the name submits it.
-  const phoneFoot = (
-    <div className="sheetfoot capfootp" data-dock>
-      {savesLine}
-      <div className="capbtns">
-        <Button type="button" onClick={cancel}>
-          Cancel
-        </Button>
-        <Button variant="primary" {...saveProps}>
+  const buttons = (
+    <ActionBar
+      primary={
+        <Button variant="primary" {...saveProps} {...(phone ? {} : { keys: 'return' as const })}>
           Save
         </Button>
-      </div>
+      }
+    >
+      <Button type="button" onClick={cancel}>
+        Cancel
+      </Button>
+    </ActionBar>
+  );
+  const phoneFoot = (
+    <div className="sheetfoot" data-dock>
+      {savesLine}
+      {buttons}
     </div>
   );
 
@@ -911,7 +923,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       onMouseDown={(e) => (onDraft(e) ? e.preventDefault() : e.target === e.currentTarget && close())}
     >
       <DesktopSheet onClose={close} {...(slot?.anchor ? { anchor: slot.anchor } : {})}>
-        <form ref={form} onSubmit={submit}>
+        <form ref={form} className="capform" onSubmit={submit}>
           <input
             className="capinput"
             autoFocus
@@ -934,15 +946,14 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
           {offer}
           {linkLines}
           {list}
-          {/* One column of labels for the whole body, every control starting at one edge (capture.css, .capgrid). */}
           {(time || row || details) && (
-            <div className="capgrid">
-              {time && <div className="captime">{time}</div>}
+            <div className="stack capbody">
+              {time}
               {row}
               {rowLines}
               {details && (
                 <>
-                  {detailsTime && <div className="captime">{detailsTime}</div>}
+                  {detailsTime}
                   {sendTo}
                   {weekPills}
                   {description}
@@ -957,14 +968,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
               {detailsToggle()}
               {addDayButton()}
             </span>
-            <span className="row capkeys">
-              <Button size="compact" type="button" onClick={cancel}>
-                Cancel
-              </Button>
-              <Button variant="primary" size="compact" keys="return" {...saveProps}>
-                Save
-              </Button>
-            </span>
+            {buttons}
           </div>
         </form>
       </DesktopSheet>
@@ -975,11 +979,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   return root ? createPortal(desktop, root) : desktop;
 }
 
-/** "today", "tomorrow" or "Fri Dec 4", after Due. */
-function dueDay(date: LocalDate, today: LocalDate): string {
-  const word = dayWord(date, today);
-  return word === 'Today' || word === 'Tomorrow' ? word.toLowerCase() : word;
-}
+/** In the middle of a sentence: "today", "tomorrow" or "Fri Dec 4". */
+const inSentence = (date: LocalDate, today: LocalDate) => dayWord(date, today).replace(/^To(day|morrow)$/, 'to$1');
 
 /**
  * "Thu Dec 3, 3pm": a day and time found in the name, which places as found, said as the row's line says it, or the day
@@ -987,7 +988,7 @@ function dueDay(date: LocalDate, today: LocalDate): string {
  */
 function offerWords(found: FoundWhen, today: LocalDate): string {
   const b = found.between;
-  if (found.deadline) return `Due ${dueDay(found.date, today)}`;
+  if (found.deadline) return `Due ${inSentence(found.date, today)}`;
   if (b) return `${dayWord(found.date, today)}, ${b.from != null && b.to != null ? `${formatTimeOfDay(b.from)} to ${formatTimeOfDay(b.to)}` : betweenWords(b)}`;
   return found.start === null ? dayWord(found.date, today) : `${dayWord(found.date, today)}, ${formatTimeOfDay(found.start)}`;
 }
@@ -1007,7 +1008,7 @@ function ScheduleRow(props: {
   today: LocalDate;
   describedBy: string;
   refs: {
-    day: RefObject<HTMLInputElement | null>;
+    day: RefObject<HTMLButtonElement | null>;
     starts: RefObject<HTMLInputElement | null>;
     addTime: RefObject<HTMLButtonElement | null>;
     from: RefObject<HTMLInputElement | null>;
@@ -1023,9 +1024,8 @@ function ScheduleRow(props: {
   onClearDay(): void;
 }) {
   const { fields, refs } = props;
-  const dateId = useId();
   const described = props.describedBy ? { 'aria-describedby': props.describedBy } : {};
-  const field = (name: 'date' | 'at' | 'from' | 'to') => ({
+  const field = (name: 'at' | 'from' | 'to') => ({
     name,
     value: fields[name],
     ...described,
@@ -1036,30 +1036,24 @@ function ScheduleRow(props: {
   const deadline = fields.kind === 'none' && <Switch checked={fields.deadline} onChange={props.onDeadline} label="Deadline" />;
   return (
     <div className="capsched">
+      {/* The day in words, Today, Tomorrow or Thu Dec 3, over the platform's own picker, whose every pick is a whole day. */}
       <div className="stack8 whenfield">
-        <label className="small quiet" htmlFor={dateId}>
+        <span className="fieldlabel" aria-hidden="true">
           Day
-        </label>
+        </span>
         <div className="whenline">
-          {/* The day in words, Today, Tomorrow or Thu Dec 3, under the field itself, which is pressed and read and opens
-              the platform's own picker. */}
-          <span className="field dayfield">
-            <span className="daywords" aria-hidden="true">
-              {isDay(fields.date) ? dayWord(fields.date, props.today) : 'Choose a day'}
-            </span>
-            <Icon name="calendar" size="text" />
-            <input
-              id={dateId}
-              className="dayinput"
-              type="date"
-              min={props.today}
-              ref={refs.day}
-              {...field('date')}
-              onClick={(e) => showPicker(e.currentTarget)}
-              onKeyDown={(e) => e.key === ' ' && (e.preventDefault(), showPicker(e.currentTarget))}
-            />
-          </span>
-          <Button variant="chrome" size="compact" icon="close" label="Clear day" type="button" onClick={props.onClearDay} />
+          <DateField
+            label="Day"
+            labelled
+            value={fields.date}
+            shown={(date) => dayWord(date, props.today)}
+            placeholder="Choose a day"
+            min={props.today}
+            fieldRef={refs.day}
+            {...described}
+            onChange={(date) => props.onSettle({ ...fields, date })}
+          />
+          <Button variant="icon" size="compact" icon="close" label="Clear day" type="button" onClick={props.onClearDay} />
         </div>
       </div>
       {fields.kind === 'none'
@@ -1079,21 +1073,11 @@ function ScheduleRow(props: {
               onEnd={props.onEnd}
               describedBy={props.describedBy}
               onClear={props.onClearTime}
-              compact
             />
           )}
       {deadline && <div className="capdeadline">{deadline}</div>}
     </div>
   );
-}
-
-/** The platform's own date picker, where the browser can open it from code; elsewhere the field's own press does. */
-function showPicker(input: HTMLInputElement) {
-  try {
-    input.showPicker?.();
-  } catch {
-    // Not from a press, or not allowed here: the field still takes the press itself.
-  }
 }
 
 function DesktopSheet(props: { onClose(): void; anchor?(): DOMRect | undefined; children: ReactNode }) {

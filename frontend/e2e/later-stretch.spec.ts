@@ -1,7 +1,7 @@
 // Planning a stretch is where One offs' Later tasks come back up: their block after the goals, and a sheet asking Keep
 // or Delete of what's gone untouched, then Bring back or Delete of what has no date, at desktop and phone sizes.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, planStretch, readRecord, seed } from './seed';
 import type { Seed } from './seed';

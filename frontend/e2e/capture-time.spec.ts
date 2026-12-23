@@ -5,7 +5,7 @@
 // Clear buttons one above the other. Then the phone with its keyboard up, with the list of tasks you have, and at the
 // largest text; the desktop foot with a long Send to; and a date and time typed part by part, as Chromium sends each.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, sendTo, textSize } from './seed';
 import type { Seed } from './seed';
@@ -45,7 +45,9 @@ async function open(page: Page, phone: boolean, seeds = records) {
 
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Capture' });
 const name = (page: Page) => sheet(page).getByRole('combobox', { name: /^Capture to/ });
-const day = (page: Page) => sheet(page).getByLabel('Day', { exact: true });
+/** Day as it's drawn, a button that says the day in words, and the platform's picker it opens. */
+const day = (page: Page) => sheet(page).getByRole('button', { name: /^Day, / });
+const picker = (page: Page) => sheet(page).locator('input[type="date"]');
 const starts = (page: Page) => sheet(page).getByLabel('Starts at', { exact: true });
 const time = (page: Page) => sheet(page).getByRole('radiogroup', { name: 'Time', exact: true });
 /** One of Time's two choices. */
@@ -70,7 +72,7 @@ async function set(field: Locator, value: string) {
 /** A day and time as a person gives them: Add day, the day, Add time, the start. */
 async function dayAndTime(page: Page, date: string, time: string) {
   await sheet(page).getByRole('button', { name: 'Add day', exact: true }).click();
-  await set(day(page), date);
+  await set(picker(page), date);
   await sheet(page).getByRole('button', { name: 'Add time', exact: true }).click();
   await set(starts(page), time);
 }
@@ -109,7 +111,7 @@ test('opens with no day and no time: Add day shows Day, Add time Starts at, a cl
   const addDay = sheet(page).getByRole('button', { name: 'Add day', exact: true });
   if (phone) await expectTapTarget(addDay);
   await addDay.click();
-  await expect(day(page)).toHaveValue('');
+  await expect(picker(page)).toHaveValue('');
   await expect(day(page)).toBeFocused();
   await expect(starts(page)).toHaveCount(0);
   const addTime = sheet(page).getByRole('button', { name: 'Add time', exact: true });
@@ -121,7 +123,7 @@ test('opens with no day and no time: Add day shows Day, Add time Starts at, a cl
   if (phone) await expectTapTarget(sheet(page).getByRole('button', { name: 'Clear day' }));
   await shoot(page, info, 'opened');
 
-  await set(day(page), '2026-12-02');
+  await set(picker(page), '2026-12-02');
   if (phone) await expectTapTarget(addTime);
   await shoot(page, info, 'day');
   await addTime.click();
@@ -153,7 +155,7 @@ test('opens with no day and no time: Add day shows Day, Add time Starts at, a cl
   await set(ends(page), '09:30');
   await expect(slider).toHaveAttribute('aria-valuetext', '30m');
 
-  await set(day(page), '2026-12-01');
+  await set(picker(page), '2026-12-01');
   await set(starts(page), '14:00');
   await expect(sheet(page).getByText('Overlaps Team sync by 30m.', { exact: true })).toBeVisible();
   const nextFree = sheet(page).getByRole('button', { name: 'Next free time, 3pm' });
@@ -174,9 +176,9 @@ test('opens with no day and no time: Add day shows Day, Add time Starts at, a cl
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
   const toast = page.locator('.toast');
-  await expect(toast).toContainText('Saved Call the bank to Inbox, 2pm to 2:30pm.');
+  await expect(toast).toContainText(/^\s*Saved .+ to Inbox for today, 2pm\./);
   await expect(toast.getByRole('button', { name: 'Undo' })).toBeFocused();
-  await expect(toast.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription(/^Saved Call the bank to Inbox, 2pm to 2:30pm\. ?Beside Team sync\.$/);
+  await expect(toast.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription(/^Saved Call the bank to Inbox for today, 2pm\. ?It's beside Team sync\.$/);
   const placed = page.getByRole('region', { name: "Today's timeline" }).getByText('Call the bank').first();
   await expect(placed).toBeVisible();
   await placed.scrollIntoViewIfNeeded();
@@ -207,7 +209,7 @@ test('Time opens on Set time, and Time range saves a time range on the day, with
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
   const toast = page.locator('.toast');
-  await expect(toast).toContainText(/Saved .+ to Inbox, Fri Dec 4, between 3pm and 5pm\./);
+  await expect(toast).toContainText(/^\s*Saved .+ to Inbox for Fri Dec 4, between 3pm and 5pm\./);
   await expect(toast.getByRole('button', { name: 'Undo' })).toBeFocused();
 });
 
@@ -218,7 +220,7 @@ test('the day and time line up: each field and its Clear button share a line and
   await capture(page, phone);
   await name(page).fill('Call the bank');
   await sheet(page).getByRole('button', { name: 'Add day', exact: true }).click();
-  await set(day(page), '2026-12-17');
+  await set(picker(page), '2026-12-17');
   const box = async (l: Locator) => (await l.boundingBox())!;
   const near = (a: number, b: number, what: string) => expect(Math.abs(a - b), what).toBeLessThanOrEqual(0.5);
   const level = (a: { y: number; height: number }, b: { y: number; height: number }) => {
@@ -237,14 +239,9 @@ test('the day and time line up: each field and its Clear button share a line and
   const [d0, cd0, a] = [await box(day(page)), await box(clearDay), await box(addTime)];
   expect(a.y).toBeGreaterThanOrEqual(d0.y + d0.height);
   await flush(addTime, d0.x, 'Add time flush with Day');
-  if (!phone) {
-    // On desktop every control starts at the slider's edge: Day, and the Deadline switch's track, its label with Day's.
-    const track = await box(sheet(page).getByRole('switch', { name: 'Deadline' }).locator('.switchtrack'));
-    for (const [b, what] of [[await box(estimate(page)), 'the slider'], [track, 'the Deadline track']] as const) near(b.x, d0.x, `${what} where Day starts`);
-    near((await box(label('Deadline'))).x, (await box(label('Day'))).x, "Deadline's label under Day's");
-    // And Clear day ends at the estimate's value's edge.
-    near(right(cd0), right(await box(sheet(page).locator('.estval'))), "Clear day's end at the value's");
-  }
+  // Every field starts at one edge, the slider's too, and Clear day ends at the estimate's value's edge.
+  near((await box(estimate(page))).x, d0.x, 'the slider where Day starts');
+  near(right(cd0), right(await box(sheet(page).locator('.estval'))), "Clear day's end at the value's");
   await addTime.click();
   await set(starts(page), '18:00');
   // Day doesn't move as Time comes.
@@ -277,9 +274,8 @@ test('the day and time line up: each field and its Clear button share a line and
   // Day's and Time's labels start in one column too.
   const [dl, tl] = [await box(label('Day')), await box(label('Time'))];
   near(dl.x, tl.x, "Day's and Time's labels");
-  // On phone each label is over its field; on desktop beside it.
-  if (phone) near(dl.x, d!.x, 'Day labelled over it');
-  else expect(dl.x + dl.width).toBeLessThan(d!.x);
+  near(dl.x, d!.x, 'Day labelled over it');
+  expect(dl.y + dl.height).toBeLessThanOrEqual(d!.y + 0.5);
   await shoot(page, info, 'aligned');
 });
 
@@ -294,7 +290,7 @@ test("an end on the estimate's 5 minutes, such as 3:50pm, saves as the block's e
   await expect(estimate(page)).toHaveAttribute('aria-valuetext', '50m');
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(page.locator('.toast')).toContainText(/Saved .+ to Inbox, Fri Dec 4, 3pm to 3:50pm\./);
+  await expect(page.locator('.toast')).toContainText(/Saved .+ to Inbox for Fri Dec 4, 3pm\./);
 });
 
 test('phone at the largest text: Time and the range’s two ends stack in the sheet, with no sideways scroll', async ({ page }, info) => {
@@ -332,18 +328,17 @@ test('a day and time typed in the name is offered, and taking it fills Day and S
   await open(page, phone);
   await capture(page, phone);
   await name(page).fill('Dentist Thursday 3pm');
-  // Offered once typing pauses.
   const offer = sheet(page).getByRole('button', { name: 'Add this day and time: Thu Dec 3, 3pm' });
   await expect(offer).toBeVisible();
   await expect(sheet(page).getByText('Thu Dec 3, 3pm?', { exact: true })).toBeVisible();
   if (phone) await expectTapTarget(offer);
   await shoot(page, info, 'offer');
   await offer.click();
-  await expect(day(page)).toHaveValue('2026-12-03');
+  await expect(picker(page)).toHaveValue('2026-12-03');
   await expect(starts(page)).toHaveValue('15:00');
   await expect(name(page)).toHaveValue('Dentist');
   await sheet(page).getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.toast')).toContainText(/Saved .+ to Inbox, Thu Dec 3, 3pm to 3:30pm\./);
+  await expect(page.locator('.toast')).toContainText(/^\s*Saved .+ to Inbox for Thu Dec 3, 3pm\./);
 });
 
 test('a deadline typed in the name is offered, and taken fills Day with Deadline on and no time, and saves it', async ({ page }, info) => {
@@ -359,7 +354,7 @@ test('a deadline typed in the name is offered, and taken fills Day with Deadline
   if (phone) await expectTapTarget(offer);
   await shoot(page, info, 'offer-deadline');
   await offer.click();
-  await expect(day(page)).toHaveValue('2026-12-04');
+  await expect(picker(page)).toHaveValue('2026-12-04');
   await expect(time(page)).toHaveCount(0);
   const deadline = sheet(page).getByRole('switch', { name: 'Deadline' });
   await expect(deadline).toHaveAttribute('aria-checked', 'true');
@@ -368,7 +363,7 @@ test('a deadline typed in the name is offered, and taken fills Day with Deadline
   if (phone) await expectTapTarget(deadline);
   await shoot(page, info, 'deadline');
   await sheet(page).getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.toast')).toContainText(/Saved .+ to Inbox, due Fri Dec 4\./);
+  await expect(page.locator('.toast')).toContainText(/^\s*Saved .+ to Inbox, due Fri Dec 4\./);
 });
 
 test('a time range typed in the name is offered with its hours, and taken opens Time range on them', async ({ page }, info) => {
@@ -388,7 +383,7 @@ test('a time range typed in the name is offered with its hours, and taken opens 
   await expect(name(page)).toHaveValue('Pick up the parcel');
   await shoot(page, info, 'offer-between-taken');
   await sheet(page).getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.toast')).toContainText(/Saved .+ to Inbox, today, between 3pm and 5pm\./);
+  await expect(page.locator('.toast')).toContainText(/^\s*Saved .+ to Inbox for today, between 3pm and 5pm\./);
 
   // After 2pm: a range with one end.
   await capture(page, phone);
@@ -440,7 +435,7 @@ test('sent to One offs with a day and time, the one off takes the day as its dat
   await expect(sheet(page).getByText('Tomorrow, 10am to 10:30am', { exact: true })).toBeVisible();
   await shoot(page, info, 'oneoff');
   await sheet(page).getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.toast')).toContainText(/Saved .+ to One offs, Tomorrow, 10am to 10:30am\./);
+  await expect(page.locator('.toast')).toContainText(/^\s*Saved .+ to One offs for tomorrow, 10am\./);
   const nav = page.getByRole('navigation', { name: 'Main' });
   if (phone) {
     await nav.getByRole('button', { name: 'More' }).click();
@@ -488,7 +483,7 @@ test('phone at 375×667 with a task you have matching the name: Add day closes t
   await expect(sheet(page).getByRole('listbox')).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Add day', exact: true }).click();
   await expect(sheet(page).getByRole('listbox')).toHaveCount(0);
-  await set(day(page), '2026-12-01');
+  await set(picker(page), '2026-12-01');
   await sheet(page).getByRole('button', { name: 'Add time', exact: true }).click();
   await set(starts(page), '15:00');
   const keyboard = 291;
@@ -560,7 +555,7 @@ test('phone at every text size: Day, Starts at and Ends at show their whole date
     for (const field of [day(page), starts(page), ends(page)]) {
       // The value may run into the field's inner padding, never past it, where the field would cut it off.
       const cut = await field.evaluate((el) => el.scrollWidth - el.clientWidth - parseFloat(getComputedStyle(el).paddingRight));
-      expect(cut, `${await field.getAttribute('name')} at ${body}pt`).toBeLessThanOrEqual(0);
+      expect(cut, `${await field.evaluate((el) => el.textContent || el.getAttribute('name'))} at ${body}pt`).toBeLessThanOrEqual(0);
     }
     expect(await s.evaluate((el) => el.scrollWidth - el.clientWidth), `at ${body}pt`).toBeLessThanOrEqual(1);
     // Beside their fields or under them, the Clear buttons stay one over the other, never taller than a field.
@@ -578,7 +573,7 @@ test('desktop with a long project and milestone in Send to and the row open: Can
   await name(page).fill('Measure the wall');
   await dayAndTime(page, '2026-12-01', '15:00');
   await sheet(page).getByRole('button', { name: 'Add details' }).click();
-  await sendTo(page, 'Kitchen renovation, Order the cabinets');
+  await sendTo(page, 'Order the cabinets, in Kitchen renovation');
   await sheet(page).getByRole('button', { name: 'Hide details' }).click();
   await expect(sheet(page).getByText('Saves to Kitchen renovation, Order the cabinets')).toBeVisible();
   const cancel = (await sheet(page).getByRole('button', { name: 'Cancel' }).boundingBox())!;
@@ -588,16 +583,15 @@ test('desktop with a long project and milestone in Send to and the row open: Can
   await shoot(page, info, 'project');
 });
 
-test('desktop: Day and Starts at take a date and time typed part by part, as Chromium sends a change for each part', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', "Chromium's date and time fields");
+test('desktop: Starts at takes a time typed part by part, as Chromium sends a change for each part', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', "Chromium's time fields");
   await open(page, false);
   await capture(page, false);
   await name(page).fill('Call the bank');
   await sheet(page).getByRole('button', { name: 'Add day', exact: true }).click();
   await expect(day(page)).toBeFocused();
-  // January, which on its own would be a day gone by, then the 5th and 2027: nothing half typed is written over.
-  for (const key of '01052027') await page.keyboard.press(key);
-  await expect(day(page)).toHaveValue('2027-01-05');
+  await picker(page).fill('2027-01-05');
+  await expect(picker(page)).toHaveValue('2027-01-05');
   await sheet(page).getByRole('button', { name: 'Add time', exact: true }).click();
   await expect(starts(page)).toBeFocused();
   // The hour, the minutes and PM, each a key at a time.
@@ -606,8 +600,8 @@ test('desktop: Day and Starts at take a date and time typed part by part, as Chr
   await expect(sheet(page).getByText(/^Tue Jan 5.*, 2:45pm to 3:15pm$/)).toBeVisible();
   // Leaving the fields writes back what gets placed, which is what was typed.
   await name(page).focus();
-  await expect(day(page)).toHaveValue('2027-01-05');
+  await expect(picker(page)).toHaveValue('2027-01-05');
   await expect(starts(page)).toHaveValue('14:45');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.toast')).toContainText(/^Saved .+ to Inbox, Tue Jan 5.*, 2:45pm to 3:15pm/);
+  await expect(page.locator('.toast')).toContainText(/^Saved .+ to Inbox for Tue Jan 5.*, 2:45pm/);
 });

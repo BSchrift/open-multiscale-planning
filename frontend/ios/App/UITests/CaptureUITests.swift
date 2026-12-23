@@ -44,7 +44,7 @@ final class CaptureUITests: ShellTestCase {
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"))
-        app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Edit task Buy a proofing basket"))
+        app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Buy a proofing basket"))
         onTab("More", app.webButton(startingWith: "One offs"), in: app)
         app.tapWeb(startingWith: "One offs", until: app.webElement("Return the library books done"))
     }
@@ -78,7 +78,7 @@ final class CaptureUITests: ShellTestCase {
         // filled button saves it.
         app.tapWeb(anyStartingWith: "On its own", until: app.webButton("Save as a note"))
         app.tapWeb("Save as a note")
-        exists(app.webText("Saved Gate code at the allotment in Notes."))
+        exists(app.webText("Saved Gate code at the allotment to Notes."))
 
         // Notes is a row under More, and the note opens in its popup.
         onTab("More", app.webButton(startingWith: "Notes"), in: app)
@@ -163,7 +163,7 @@ final class CaptureUITests: ShellTestCase {
         add(shot)
         save.tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
-        exists(app.webElement(startingWith: "Saved Call the bank to Inbox, Tomorrow, 4pm"))
+        exists(app.webElement(startingWith: "Saved Call the bank to Inbox for tomorrow, 4pm"))
         exists(app.webButton("Undo"))
     }
 
@@ -190,7 +190,7 @@ final class CaptureUITests: ShellTestCase {
         add(shot)
         app.webButton("Save").tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
-        exists(app.webElement(startingWith: "Saved Buy a birthday card to Inbox, tomorrow, between 4pm and "))
+        exists(app.webElement(startingWith: "Saved Buy a birthday card to Inbox for tomorrow, between 4pm and "))
         exists(app.webButton("Undo"))
     }
 
@@ -284,17 +284,17 @@ final class CaptureUITests: ShellTestCase {
         app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
         app.putTheKeyboardAway()
         let places = app.webElement("Places")
-        let practice = app.webElement(startingWith: "New practice")
+        let practice = app.webElement(startingWith: "Add practice")
         let whole = NSPredicate { _, _ in practice.exists && places.frame.contains(practice.frame) }
         let shown = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: whole, object: nil)], timeout: patience) == .completed
-        XCTAssertTrue(shown, "New practice at \(practice.frame) is not whole in the place list at \(places.frame)")
+        XCTAssertTrue(shown, "Add practice at \(practice.frame) is not whole in the place list at \(places.frame)")
         app.tapWhenInReach(practice)
         let name = app.page.textFields["Name"]
         exists(name)
         let make = app.webButton("Make it a practice")
         app.clearOfTheKeyboard([name, make])
         make.tap()
-        exists(app.webText("Fix the gate is now a practice."))
+        exists(app.webText("Made Fix the gate a practice."))
     }
 
     /// A web address typed into Capture's name is offered as a link once a space ends it. Taking it keeps the name in

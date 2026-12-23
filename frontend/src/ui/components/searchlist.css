@@ -26,7 +26,7 @@
 
 /* The row Enter adds to: the finder's own tint, with names in ink. */
 [data-layout] .pkopt[aria-selected='true'] {
-  background: var(--accent-tint);
+  background: var(--wash);
   box-shadow: inset 4px 0 0 var(--accent);
 }
 
@@ -103,7 +103,9 @@
   border-bottom: 1px solid var(--hairline);
 }
 
-[data-layout] .pkhead {
+/* A group's label in the list. All keys (process/Keys.tsx) borrows it for its groups; phone Pick tasks' header shares
+   the class name but not the look. */
+[data-layout] :is(.pkopts, .pxkeygroups) .pkhead {
   padding: var(--space-3) var(--space-4) var(--space-1);
   font-size: var(--fs-meta);
   font-weight: var(--fw-strong);
@@ -120,10 +122,6 @@
   min-height: 48px;
   padding: var(--space-2) var(--space-4);
   font-size: var(--fs-label);
-}
-
-[data-layout='phone'] .pkhead {
-  padding: var(--space-3) var(--space-4) var(--space-1);
 }
 
 /* A search in a sheet on phone, Process's picker's and SearchSelect's: its field stays put while the list under it
@@ -165,6 +163,43 @@
   justify-content: space-between;
   gap: var(--space-2);
   text-align: left;
+}
+
+/* A list that ticks what something has now (current): that row is the selected one, in bold with a tick, and the row
+   the arrows or typing light is ringed. */
+[data-layout] .pkopt.lit {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+[data-layout] .pkopt.cur {
+  font-weight: var(--fw-strong);
+}
+
+[data-layout] .pkopt .ico {
+  flex: none;
+  margin-left: auto;
+  color: var(--accent-text);
+}
+
+/* A project's mark: the row's gap spaces it from the name. */
+[data-layout] .pkopt > .kindmark {
+  margin-right: 0;
+}
+
+/* A project's milestone, under it, its name in line with the project's. */
+[data-layout] .pkopt.ind {
+  padding-left: calc(var(--space-4) + var(--space-6));
+}
+
+[data-layout] .pkopt.del {
+  color: var(--danger);
+}
+
+/* A group kept at the foot, under a rule. */
+[data-layout] .pkpinned {
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--hairline);
 }
 
 /* A row's second cell (SearchList's grid), such as Pick's week chip, with a ring while the arrows have it. */

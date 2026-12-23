@@ -278,7 +278,7 @@ struct AppLinkView<Label: View>: View {
 }
 
 @available(iOS 17.0, macOS 14.0, *)
-/// A link styled as a button, for the medium widget's Plan your week, Open Today and Sign in.
+/// A link styled as a button, for the medium widget's Start planning, Open Today and Sign in.
 struct LinkButton: View {
     let title: String
     let url: URL

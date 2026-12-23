@@ -222,9 +222,26 @@ export function formatWeekdayLong(date: LocalDate): string {
   return WEEKDAYS_LONG[weekday(date)]!;
 }
 
-/** 'Monday, Nov 2' */
+/** 'Monday Nov 2' */
 export function formatDayLong(date: LocalDate): string {
-  return `${WEEKDAYS_LONG[weekday(date)]}, ${formatDate(date)}`;
+  return `${WEEKDAYS_LONG[weekday(date)]} ${formatDate(date)}`;
+}
+
+/** 'Sat Nov 7' */
+export function formatDay(date: LocalDate): string {
+  return `${formatWeekday(date)} ${formatDate(date)}`;
+}
+
+/**
+ * A day as a row, a field or a toast says it: 'Today', 'Tomorrow', the weekday within six days, else 'Fri Dec 18', with
+ * the year only when it's another one. Said in full: 'Friday Dec 18'.
+ */
+export function dayWords(date: LocalDate, today: LocalDate): { shown: string; said: string } {
+  if (date === today) return { shown: 'Today', said: 'today' };
+  if (date === addDays(today, 1)) return { shown: 'Tomorrow', said: 'tomorrow' };
+  if (date > today && date < addDays(today, 7)) return { shown: formatWeekday(date), said: formatWeekdayLong(date) };
+  const year = date.slice(0, 4) === today.slice(0, 4) ? '' : `, ${date.slice(0, 4)}`;
+  return { shown: `${formatDay(date)}${year}`, said: `${formatDayLong(date)}${year}` };
 }
 
 /** 'Nov 2 to 8', or 'Oct 26 to Nov 1' across months. */
@@ -249,6 +266,14 @@ export function formatTimeOfDay(minutes: TimeOfDay): string {
 /** An instant as a local time, such as '8:30pm'. */
 export function formatTime(at: number | Instant, zone: string): string {
   return formatTimeOfDay(localMinutes(at, zone));
+}
+
+/** '30 minutes', '1 hour 15 minutes': a length in full words, for names and status lines, since '45m' is read as metres. */
+export function spokenMinutes(minutes: Minutes): string {
+  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h ? unit(h, 'hour') : '', m || !h ? unit(m, 'minute') : ''].filter(Boolean).join(' ');
 }
 
 /** '45m', '2h', '1h 30m'. */

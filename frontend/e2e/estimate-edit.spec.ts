@@ -1,7 +1,7 @@
 // Typing an exact time into a time slider, from its value: in the task popup, saved with Save, and as a weekly aim in
 // Pick, where a number on its own is hours. At desktop and phone size; the iPhone app opens its own wheel instead.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
 import { expectTapTarget, go, openSeeded, startPlanningOnToday } from './seed';
@@ -23,7 +23,7 @@ async function openPopup(page: Page, phone: boolean) {
   await page.getByRole('button', { name: /^Write the quarterly report/ }).click();
   await page.getByRole('button', { name: /^Report/ }).click();
   if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Report' })).toBeVisible();
-  await page.getByRole('button', { name: /^Edit task Draft the summary/ }).click();
+  await page.getByRole('button', { name: /^Draft the summary/ }).click();
   return page.locator('.sheet.taskpop[aria-label="Draft the summary"]');
 }
 
@@ -63,7 +63,7 @@ test('types 5h 20m in the task popup, where an error and the field move nothing,
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(popup).toHaveCount(0);
 
-  await page.getByRole('button', { name: /^Edit task Draft the summary/ }).click();
+  await page.getByRole('button', { name: /^Draft the summary/ }).click();
   popup = page.locator('.sheet.taskpop[aria-label="Draft the summary"]');
   await expect(popup.getByRole('button', { name: '5h 20m, edit time estimate' })).toBeVisible();
   expect(errors).toEqual([]);

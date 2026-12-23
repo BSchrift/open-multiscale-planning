@@ -29,6 +29,7 @@ import type { PickProps } from './PickStep';
 import type { Selection } from './Select';
 import { Icon } from '../../../components/ds/Icon';
 import { plural } from '../../../../core/words';
+import { KindMark } from '../../../components/ds/Parts';
 
 export interface ListProps extends PickProps {
   phone: boolean;
@@ -156,7 +157,7 @@ export function ProjectSection(props: ListProps & { s: PickProject }) {
       <h3 className="pph">
         {/* Its rows are described by its name alone, not the aim's figures. */}
         <span className="pn" id={head}>
-          <span className="projmark" aria-hidden="true" />
+          <KindMark kind="project" />
           {project.title}
         </span>
         {s.reason && (
@@ -206,7 +207,7 @@ export function OneOffsSection(props: ListProps) {
       {!view.oneOffs.groups.some((g) => !g.later) && !props.tags.filter && <p className="small quiet emptyline">Nothing due this week.</p>}
       {n > 0 && (
         <p className="pinbox small">
-          {n} still in your Inbox. Sort them to pick them here.{' '}
+          {n} to sort in Inbox.{' '}
           <Button variant="link" className="small" type="button" onClick={props.onInbox}>
             Go to Inbox
           </Button>
@@ -257,7 +258,7 @@ export function OtherProjects(props: ListProps) {
             }}
           >
             <span className="pn">
-              <span className="projmark" aria-hidden="true" />
+              <KindMark kind="project" />
               {project.title}
             </span>
             <span className="ppr small">{tasks}</span>
@@ -274,7 +275,7 @@ export function OtherLine(props: { title: string; pill: ReactNode; sum: string }
   return (
     <section className="pother" aria-label={props.title}>
       <span className="pn">
-        <span className="projmark" aria-hidden="true" />
+        <KindMark kind="project" />
         {props.title}
       </span>
       {props.pill}
@@ -309,7 +310,7 @@ export function EmptyCard(props: { children?: ReactNode }) {
           type="button"
           onClick={() => {
             nav.go('goals');
-            toast.show('Planning saved.');
+            toast.show('Saved your planning.');
           }}
         >
           Go to Goals

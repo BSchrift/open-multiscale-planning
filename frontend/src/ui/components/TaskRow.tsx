@@ -42,7 +42,7 @@ export function TaskRow(props: {
       <div className="grow">
         <div className={props.checked ? 'done' : undefined}>
           {props.onOpen ? (
-            <button className="taskname rowname" type="button" onClick={props.onOpen}>
+            <button className="taskname rowname" type="button" aria-haspopup="dialog" aria-label={[props.title, props.details && 'has details', props.checked && 'done'].filter(Boolean).join(', ')} onClick={props.onOpen}>
               {props.title}
               {props.details && <NoteMark />}
             </button>

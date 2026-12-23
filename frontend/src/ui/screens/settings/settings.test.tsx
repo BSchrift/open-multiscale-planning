@@ -160,7 +160,7 @@ describe('Settings', () => {
       await userEvent.click(await within(section('Account')).findByRole('button', { name: 'Export my data' }));
       expect(sync.exportData).toHaveBeenCalledOnce();
       await waitFor(() => expect(openDownload).toHaveBeenCalledWith('https://files.example.test/export.zip'));
-      expect(await screen.findByText('Your export is ready and downloading.')).toBeVisible();
+      expect(await screen.findByText('Started downloading your export.')).toBeVisible();
     });
 
     it('says why an export failed', async () => {
@@ -170,7 +170,7 @@ describe('Settings', () => {
       const t = await renderScreen('settings', { sync });
       await syncState(t, '2026-11-02T19:30:00Z', null);
       await userEvent.click(await within(section('Account')).findByRole('button', { name: 'Export my data' }));
-      expect(await screen.findByText("Export isn't available on this server.")).toBeVisible();
+      expect(await screen.findByText("Couldn't export your data: this server doesn't offer it.")).toBeVisible();
     });
 
     it('a deleted account says so, and offers Sign in', async () => {
@@ -178,7 +178,7 @@ describe('Settings', () => {
       await syncState(t, null, 'account_deleted');
       const account = section('Account');
       expect(await within(account).findByText('Account deleted')).toBeVisible();
-      expect(within(account).getByText('Your account and its data were deleted, and erased from this device.')).toBeVisible();
+      expect(within(account).getByText('Your account and its data were deleted, here too.')).toBeVisible();
       expect(within(account).getByRole('button', { name: 'Sign in' })).toBeVisible();
     });
 
@@ -247,9 +247,9 @@ describe('Settings', () => {
         sync.deleteAccount.mockResolvedValueOnce('sign_in_again').mockRejectedValueOnce(new SyncError('offline'));
         await userEvent.type(screen.getByRole('textbox', { name: 'Type DELETE to confirm' }), 'DELETE');
         await userEvent.click(remove());
-        expect(await screen.findByText('Sign in again first: your last sign-in was too long ago.')).toBeVisible();
+        expect(await screen.findByText("Couldn't delete your account: your last sign-in was too long ago.")).toBeVisible();
         await userEvent.click(remove());
-        expect(await screen.findByText("You're offline. Connect to delete your account.")).toBeVisible();
+        expect(await screen.findByText("Couldn't delete your account: you're offline.")).toBeVisible();
       });
 
       it('says when the account is one the server keeps, deleting nothing', async () => {
@@ -257,7 +257,7 @@ describe('Settings', () => {
         sync.deleteAccount.mockResolvedValueOnce('protected');
         await userEvent.type(screen.getByRole('textbox', { name: 'Type DELETE to confirm' }), 'DELETE');
         await userEvent.click(remove());
-        expect(await screen.findByText("Couldn't delete this account.")).toBeVisible();
+        expect(await screen.findByText("Couldn't delete this account: it's protected.")).toBeVisible();
       });
     });
   });
@@ -290,19 +290,21 @@ describe('Settings', () => {
       expect(t.history.next().undo).toBeNull();
     });
 
-    it('while a sync is under way, says so in place of Sync now, so pressing it starts no second one', async () => {
+    it('while a sync is under way, Sync now keeps its name and is busy, a status says so, and pressing it starts no second one', async () => {
       const sync = fakeSync();
       const t = await renderScreen('settings', { sync });
       await syncState(t, '2026-11-02T19:30:00Z', null);
       const account = section('Account');
       await within(account).findByText('Synced');
       act(() => sync.setSyncing(true));
-      const running = within(account).getByRole('button', { name: 'Syncing…' });
-      expect(running).toBeDisabled();
+      const running = within(account).getByRole('button', { name: 'Sync now' });
+      expect(running).toHaveAttribute('aria-busy', 'true');
+      expect(within(account).getByText('Syncing.')).toBeInTheDocument();
       await userEvent.click(running);
       expect(sync.syncNow).not.toHaveBeenCalled();
       act(() => sync.setSyncing(false));
-      expect(within(account).getByRole('button', { name: 'Sync now' })).toBeEnabled();
+      expect(running).not.toHaveAttribute('aria-busy');
+      expect(within(account).queryByText('Syncing.')).toBeNull();
     });
 
     it('a sync on another day shows its date', async () => {
@@ -314,7 +316,7 @@ describe('Settings', () => {
     it.each([
       ['offline', 'Offline', /kept/],
       ['clock_ahead', 'Not synced', /clock is ahead/],
-      ['other_account', 'Not synced', /another account\. Erase it to sign in, or sign out to keep it\./],
+      ['other_account', 'Not synced', /data from another account\./],
       ['too_large', 'Partly synced', /too long to sync/],
       ['error', 'Not synced', /try again/i],
       ['sign_in_failed', 'Signed out', /didn't finish/],
@@ -548,7 +550,7 @@ describe('Settings', () => {
       const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       await renderScreen('settings', { sync, seed: connected });
       await userEvent.click(await screen.findByRole('button', { name: 'Refresh' }));
-      expect(await screen.findByText(/Couldn't reach the server/)).toBeVisible();
+      expect(await screen.findByText("Couldn't reach Google Calendar: you're offline.")).toBeVisible();
       log.mockRestore();
     });
 
@@ -917,12 +919,13 @@ describe('Settings updates on a Mac app that updates itself', () => {
     expect(within(card()).getByText('Downloading an update… 42%').closest('[aria-live],[role=status]')).toBeNull();
   });
 
-  it('restarts to update, saying so on the button, and offers the versioned disk image', async () => {
+  it('restarts to update, the button busy and a status saying so, and offers the versioned disk image', async () => {
     const { updates, t } = render({ state: 'app-ready', ...named });
     await t;
     await userEvent.click(within(card()).getByRole('button', { name: 'Restart to update' }));
     expect(updates.app!.restart).toHaveBeenCalled();
-    expect(within(card()).getByRole('button', { name: 'Restarting…' })).toBeDisabled();
+    expect(within(card()).getByRole('button', { name: 'Restart to update' })).toHaveAttribute('aria-busy', 'true');
+    expect(within(card()).getByText('Restarting to update.')).toBeInTheDocument();
     cleanup();
     const failed = render({ state: 'failed', failure: 'app-mismatch', ...named });
     const harness = await failed.t;
@@ -980,11 +983,11 @@ describe('Capture shortcut', () => {
     expect(shortcut.set).not.toHaveBeenCalled();
     fireEvent.keyDown(listening, { key: 'k', code: 'KeyK', ctrlKey: true, altKey: true });
     expect(shortcut.set).toHaveBeenCalledWith('Control+Alt+K');
-    expect(await within(keys).findByText('Capture opens with ⌃⌥K now.')).toBeVisible();
+    await waitFor(() => expect(within(keys).getByRole('status')).toHaveTextContent('Capture opens with ⌃⌥KControl Option K now.'));
 
-    await userEvent.click(within(keys).getByRole('button', { name: 'Use ⇧⌘Space' }));
-    expect(await within(keys).findByText('Capture opens with ⇧⌘Space now.')).toBeVisible();
-    expect(within(keys).queryByRole('button', { name: 'Use ⇧⌘Space' })).toBeNull();
+    await userEvent.click(within(keys).getByRole('button', { name: 'Use Shift Command Space' }));
+    await waitFor(() => expect(within(keys).getByRole('status')).toHaveTextContent('Capture opens with ⇧⌘SpaceShift Command Space now.'));
+    expect(within(keys).queryByRole('button', { name: 'Use Shift Command Space' })).toBeNull();
   });
 
   it('the Capture button shows the shortcut saved', async () => {
@@ -1000,8 +1003,8 @@ describe('Capture shortcut', () => {
     const keys = await screen.findByRole('region', { name: 'Capture shortcut' });
     await userEvent.click(within(keys).getByRole('button', { name: 'Change' }));
     fireEvent.keyDown(within(keys).getByRole('button', { name: 'Press the new keys, or Escape' }), { key: 'Enter', code: 'Enter', shiftKey: true, metaKey: true });
-    expect(await within(keys).findByText('⇧⌘Return is taken by another app. Try other keys.')).toBeVisible();
-    expect(within(keys).getByText('⇧⌘Space')).toBeVisible();
+    await waitFor(() => expect(within(keys).getByRole('status')).toHaveTextContent('⇧⌘ReturnShift Command Return is taken by another app. Try other keys.'));
+    expect(within(keys).getByText('Shift Command Space')).toBeInTheDocument();
     await userEvent.click(within(keys).getByRole('button', { name: 'Change' }));
     await userEvent.keyboard('{Escape}');
     expect(within(keys).getByRole('button', { name: 'Change' })).toBeVisible();
@@ -1101,7 +1104,7 @@ describe('Diagnostics', () => {
     });
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await userEvent.click(within(await screen.findByRole('region', { name: 'Diagnostics' })).getByRole('button', { name: 'Export diagnostic log' }));
-    expect(await screen.findByText("Couldn't export the diagnostic log. Try again.")).toBeVisible();
+    expect(await screen.findByText("Couldn't export the diagnostic log.")).toBeVisible();
     quiet.mockRestore();
   });
 });

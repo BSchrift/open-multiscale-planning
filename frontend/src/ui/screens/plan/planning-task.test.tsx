@@ -13,7 +13,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-// Quarters, Oct 1 to Dec 31 planned: the stretch from Jan 1 is next, and its planning opens on Thursday, Dec 24.
+// Quarters, Oct 1 to Dec 31 planned: the stretch from Jan 1 is next, and its planning opens on Thursday Dec 24.
 const ZONE = 'America/Chicago';
 const at = (date: string, time: string) => localToInstant(date, Number(time.slice(0, 2)) * 60 + Number(time.slice(3)), ZONE);
 const ID = stretchPlanningId('2027-01-01');
@@ -32,7 +32,7 @@ describe("the stretch's planning row on Today", () => {
     expect(within(row).getByText(/Jan 1 to Mar 31 · About 45m/)).toBeVisible();
     expect(screen.queryByText(/Plan the next stretch\. It starts/)).toBeNull();
     await userEvent.click(within(row).getByRole('button', { name: /^Schedule for .*: planning$/ }));
-    expect(await screen.findByText(/^Planning scheduled for /)).toBeVisible();
+    expect(await screen.findByText(/^Scheduled planning for /)).toBeVisible();
     expect(await blocksOf(t)).toHaveLength(1);
     expect(await getRecord(t.db, 'task', ID)).toMatchObject({ kind: 'planning', title: 'Plan Jan 1 to Mar 31' });
   });
@@ -41,7 +41,7 @@ describe("the stretch's planning row on Today", () => {
     const t = await renderScreen('today', { now: THURSDAY, zone: ZONE, seed: planned });
     const row = await screen.findByRole('region', { name: 'Plan the next stretch' });
     await userEvent.click(within(row).getByRole('button', { name: 'Delete planning task: Plan Jan 1 to Mar 31' }));
-    expect(await screen.findByText('Planning for Jan 1 to Mar 31 deleted.')).toBeVisible();
+    expect(await screen.findByText('Deleted planning for Jan 1 to Mar 31.')).toBeVisible();
     expect((await getRecord(t.db, 'task', ID))?.deleted_at).toBe(THURSDAY);
   });
 
@@ -56,7 +56,7 @@ describe("the stretch's planning row on Today", () => {
   });
 
   it("waits behind the card to plan next week when both are due", async () => {
-    // Friday, Dec 25: next week's planning is due too.
+    // Friday Dec 25: next week's planning is due too.
     await renderScreen('today', {
       now: at('2026-12-25', '10:00'),
       zone: ZONE,
@@ -86,7 +86,7 @@ describe('the stretch flow and its planning task', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Finish' }));
     await waitFor(() => expect(close).toHaveBeenCalled());
-    expect(await screen.findByText('Your plan for Jan 1 to Mar 31 is set. Sat 9am is free again.')).toBeVisible();
+    expect(await screen.findByText('Planned Jan 1 to Mar 31 and removed its Sat, 9am block.')).toBeVisible();
     expect((await getRecord(t.db, 'task', ID))?.done_at).toBe(THURSDAY);
     expect((await getRecord(t.db, 'time_block', 'sb'))?.cancelled).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -103,7 +103,7 @@ describe('the stretch flow and its planning task', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Finish' }));
     await waitFor(() => expect(close).toHaveBeenCalled());
-    await screen.findByText('Your plan for Jan 1 to Mar 31 is set. Sat 9am is free again.');
+    await screen.findByText('Planned Jan 1 to Mar 31 and removed its Sat, 9am block.');
     t.clock.set(at('2026-12-24', '10:01'));
     expect(t.history.next().undo).toBe('Finish');
     expect((await t.history.undo()).kind).toBe('done');
@@ -112,7 +112,7 @@ describe('the stretch flow and its planning task', () => {
     expect((await getSettings(t.db)).plan_stretch.last_planned).toBe('2026-10-01');
   });
 
-  it('counts the minutes spent planning, and Save and exit adds them', async () => {
+  it('counts the minutes worked planning, and Save and exit adds them', async () => {
     const { t } = await open(planned);
     await screen.findByRole('button', { name: 'Finish' });
     t.clock.set(at('2026-12-24', '10:04'));

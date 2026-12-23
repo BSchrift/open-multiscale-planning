@@ -33,6 +33,7 @@ import type { UndoHistory } from './undoHistory';
 import type { AppSync } from '../../core/syncRunner';
 import type { AppPlace, NativeUpdates, UpdateStatus, Updater } from '../../core/updates';
 import { noFiles } from '../../core/sync-testing';
+import { spokenMinutes } from '../../core/dates';
 
 export interface HarnessOptions {
   layout?: Layout;
@@ -63,6 +64,8 @@ export interface HarnessOptions {
   onUndo?: Platform['onUndo'];
   /** As in the Mac app, whose Edit › Undo names what it would undo. */
   setUndoItem?: Platform['setUndoItem'];
+  /** As in the Mac app, whose capture panel keeps a name typed and not saved. */
+  capturePanel?: Platform['capturePanel'];
   /** As on an iPhone with the App Group the widgets read: usually memoryWidgets(). */
   widgets?: Widgets;
   /** As in a browser that can show a page's notifications. */
@@ -98,6 +101,7 @@ async function prepare(options: HarnessOptions) {
     options.showMenu ? { showMenu: options.showMenu } : {},
     options.onUndo ? { onUndo: options.onUndo } : {},
     options.setUndoItem ? { setUndoItem: options.setUndoItem } : {},
+    options.capturePanel ? { capturePanel: options.capturePanel } : {},
     options.widgets ? { widgets: options.widgets } : {},
   );
   if (options.notificationPermission) Object.assign(platform.notifications, { permission: options.notificationPermission });
@@ -358,19 +362,47 @@ export function expectOnePrimary(view: ParentNode = document.body): void {
   if (filled.length > 1) throw new Error(`Two filled buttons in one view: ${filled.map((b) => `"${b.textContent?.trim() || b.getAttribute('aria-label')}"`).join(', ')}`);
 }
 
-/** Capture's Send to: opens its place picker and picks a place, a milestone named with its project. */
+/** Capture's Send to: opens the place picker and picks a place, a milestone as the list says it: "Primer on, in Paint the fence". */
 export async function sendTo(name: string): Promise<void> {
-  await userEvent.click(screen.getByRole('button', { name: /^Send to / }));
-  await userEvent.click(within(screen.getByRole('dialog', { name: 'Send to' })).getByRole('button', { name }));
+  await userEvent.click(screen.getByRole('button', { name: /^Send to, / }));
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Send to' })).getByRole('option', { name }));
 }
 
-/** The places Send to's picker lists, in order, a milestone named with its project; the picker is closed again after. */
+/** The places Send to's picker lists, in order, as they're said; the picker is closed again after. */
 export async function sendToPlaces(): Promise<string[]> {
-  await userEvent.click(screen.getByRole('button', { name: /^Send to / }));
+  await userEvent.click(screen.getByRole('button', { name: /^Send to, / }));
   const names = within(screen.getByRole('dialog', { name: 'Send to' }))
-    .getAllByRole('button')
+    .getAllByRole('option')
     .map((b) => b.getAttribute('aria-label') ?? b.textContent ?? '');
   await userEvent.keyboard('{Escape}');
   return names;
 }
 
+const inWords = (text: string) => text.toLowerCase().replace(/(\d+)h(?: (\d+)m)?/g, (_, h, m) => spokenMinutes(Number(h) * 60 + Number(m ?? 0))).replace(/(\d+)m\b/g, (_, m) => spokenMinutes(Number(m)));
+
+/**
+ * Every item row (docs/design.md#rows): its title is a button of its own with no control inside, and what its meta line
+ * shows is in the accessibility tree as text beside that button. Throws, naming the row.
+ */
+export function expectItemRows(view: ParentNode = document.body): void {
+  for (const row of view.querySelectorAll<HTMLElement>('.itemrow')) {
+    const title = row.querySelector<HTMLElement>('.itemtitle');
+    const name = title?.getAttribute('aria-label') ?? row.textContent;
+    if (!title) throw new Error(`An item row has no title button: ${name}`);
+    if (title.querySelector('button, a, input, [role="button"], [tabindex]')) throw new Error(`A control is nested in the title of "${name}"`);
+    if (title.querySelector('.itemmeta')) throw new Error(`The meta line of "${name}" is inside its title button`);
+    const meta = row.querySelector<HTMLElement>('.itemmeta');
+    if (!meta) continue;
+    const heard = [...meta.childNodes].filter((n) => !(n instanceof HTMLElement && n.closest('[aria-hidden="true"]'))).map((n) => n.textContent).join(' ').trim();
+    if (!heard) throw new Error(`The meta line of "${name}" is hidden from screen readers`);
+  }
+}
+
+/** Every option or cell of a search field's list says, in its name, each fact its row shows, durations in full words. */
+export function expectOptionsSaid(view: ParentNode = document.body): void {
+  for (const option of view.querySelectorAll<HTMLElement>('[role="option"][aria-label], [role="gridcell"][aria-label]')) {
+    const said = inWords(option.getAttribute('aria-label')!);
+    const missing = inWords(option.textContent ?? '').split(/[^\p{L}\d]+/u).filter((word) => word.length > 2 && !said.includes(word));
+    if (missing.length) throw new Error(`"${option.getAttribute('aria-label')}" leaves out ${missing.join(', ')}`);
+  }
+}

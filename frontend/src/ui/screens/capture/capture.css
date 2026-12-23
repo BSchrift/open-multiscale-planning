@@ -1,78 +1,42 @@
 /* Capture: what the shared styles don't cover. */
 
-/* Time estimate under the name, then Capture's own Day, Time and Deadline (.capsched), in one grid in the details'
-   type: the labels in a column of their own, every control starting at one edge in the next, and the estimate's value,
-   Clear day and Clear time ending at the sheet's, so nothing moves as Day and Time come and go. Each part's own boxes
-   give way to the grid's (display: contents): those are only wrappers, so nothing a screen reader reads goes. */
-[data-layout='desktop'] .capgrid {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
+/* The fields under the name, each with its label above it: Time estimate, then Capture's own Day, Time and Deadline
+   (.capsched), then what Add details shows. */
+[data-layout='desktop'] .capbody {
   padding: 0 var(--space-4) var(--space-3);
-  font-size: var(--fs-meta);
-  color: var(--ink-3);
 }
 
-[data-layout='desktop'] .capgrid :is(.captime, .estslider, .capsched, .whenfield, .capdeadline) {
-  display: contents;
+.capsched {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
-[data-layout='desktop'] .capgrid :is(.whenline, .whenadd, .seg) {
-  grid-column: 2 / -1;
-}
-
-/* The slider's track from the column's edge, as the fields are, without the browser's own margin. */
-[data-layout='desktop'] .capgrid .estslider > input {
-  margin-inline: 0;
-}
-
-/* The Deadline switch on the grid's columns: its label with the others, its track where the fields start. */
-[data-layout='desktop'] .capgrid .switch {
+/* Time estimate's label over its slider, as every other field's is, the value ending the label's line. */
+[data-layout] .capform .estslider {
   display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  color: inherit;
-  font-size: inherit;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-3);
+  max-width: none;
 }
 
-[data-layout='desktop'] .capgrid .switchtrack {
-  margin-left: 0;
+[data-layout] .capform .estslider > label {
+  grid-area: 1 / 1;
+  max-width: none;
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
 }
 
-/* Add details goes on in the same grid: each part's label in the first column, the rest from the second, so the whole
-   body keeps one edge. The lines under the day and time take the grid's width. */
-[data-layout='desktop'] .capgrid :is(.sendto, .sendto > .textfield, .weekpills, .notesfield, .notesfield > .between, .attachments) {
-  display: contents;
+[data-layout] .capform .estslider > .estval {
+  grid-area: 1 / 2;
 }
 
-[data-layout='desktop'] .capgrid > :not(.capwhen),
-[data-layout='desktop'] .capgrid :is(.sendto, .sendto > .textfield, .weekpills, .notesfield, .notesfield > .between, .attachments) > * {
-  grid-column: 2 / -1;
-}
-
-/* Each label in the first column. Named under its wrapper too, so it outweighs the rule above that sends the wrapper's
-   other children to the second. */
-[data-layout='desktop'] .capgrid :is(.fieldlabel, .weeklbl, .notesname, .attachname),
-[data-layout='desktop']
-  .capgrid
-  :is(.sendto, .sendto > .textfield, .weekpills, .notesfield, .notesfield > .between, .attachments)
-  > :is(.fieldlabel, .weeklbl, .notesname, .attachname) {
-  grid-column: 1;
-  margin: 0;
-  color: inherit;
-  font-size: inherit;
-  font-weight: var(--fw-regular);
-}
-
-[data-layout='desktop'] .capgrid > .capwhen {
-  grid-column: 1 / -1;
-  padding: 0;
-}
-
-[data-layout='desktop'] .capgrid .notesarea {
-  color: var(--ink);
-  font-size: var(--fs-body);
+[data-layout] .capform .estslider > input {
+  grid-area: 2 / 1 / auto / -1;
+  min-width: 0;
+  margin-inline: 0;
 }
 
 /* Where it saves, said once over Cancel and Save, in Meta. */
@@ -87,12 +51,7 @@
   padding-bottom: 0;
 }
 
-[data-layout='phone'] .capbtns {
-  display: flex;
-  gap: var(--space-2);
-}
-
-[data-layout='phone'] .capbtns > .btn {
+[data-layout='phone'] .sheet.capture .actionbar > .btn {
   flex: 1 1 0;
 }
 
@@ -149,7 +108,7 @@
 
 .capwhen > .ico {
   flex: none;
-  margin-top: calc((1lh - var(--icon-sm)) / 2);
+  margin-top: calc((1lh - max(var(--icon-sm), 1em)) / 2);
 }
 
 [data-layout='desktop'] .capsheet .capwhen,
@@ -197,14 +156,6 @@
   padding-left: var(--space-6);
 }
 
-/* Capture's own Day and Time, laid out as the popup's (TimeFields.tsx, shell.css .whenfield): on phone one under the
-   other, each labelled above. */
-[data-layout='phone'] .capsched {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
 /* The Deadline switch the sheet's width, its track at the end, as the sheet's other switches are. */
 [data-layout='phone'] .capdeadline {
   display: flex;
@@ -220,57 +171,6 @@
   text-align: start;
 }
 
-/* On desktop the fields are compact, in the details' type. */
-[data-layout='desktop'] .capsched .field {
-  width: auto;
-  min-height: var(--tap-compact);
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--fs-label);
-  color: var(--ink);
-}
-
-/* Day: its words drawn in the field's box, with the date field over them, unseen, taking the press and the focus, which
-   rings the box. */
-.dayfield {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.daywords {
-  min-width: 0;
-  overflow-wrap: break-word;
-}
-
-.dayfield > .ico {
-  flex: none;
-  color: var(--ink-3);
-}
-
-.dayinput {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.dayinput:focus-visible {
-  outline: none;
-}
-
-.dayfield:has(> .dayinput:focus-visible) {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
 /* The adders in desktop's foot keep its Meta type, flush with the place before them. */
 [data-layout='desktop'] .capfoot .btn.plain {
   font-size: var(--fs-meta);
@@ -278,15 +178,14 @@
 
 /* Three actions share the foot, so a long Send to ("Saves to Kitchen renovation, Order the cabinets") takes two lines:
    Cancel and Save never wrap apart, and the place and its actions wrap instead. */
-[data-layout='desktop'] .capfoot > .row:not(.capkeys) {
+[data-layout='desktop'] .capfoot > .row {
   flex: 1 1 0;
   min-width: 0;
   row-gap: 0;
 }
 
-[data-layout='desktop'] .capfoot > .capkeys {
+[data-layout='desktop'] .capfoot > .actionbar {
   flex: none;
-  flex-wrap: nowrap;
 }
 
 /* The search: its list sits under the name, or a draft's time, and scrolls past a handful of rows. */
@@ -296,7 +195,7 @@
 }
 
 /* On its own, Time follows the list, and a line keeps rows scrolled under it from running into it. */
-[data-layout='desktop'] .capsheet .pkopts ~ .capgrid {
+[data-layout='desktop'] .capsheet .pkopts ~ .capbody {
   padding-top: var(--space-3);
   border-top: 1px solid var(--hairline);
 }
@@ -339,80 +238,4 @@
 [data-layout='desktop'] .capoverlay.beside .capsheet {
   position: absolute;
   width: min(420px, calc(100vw - var(--space-4)));
-}
-
-/* Send to's list: the places a row each, the chosen one ticked, a project's milestones set in under it. On desktop it
-   opens under the field and scrolls past a handful of rows; on phone it's a sheet. */
-.placelist {
-  max-height: min(296px, 40vh);
-  margin-top: var(--space-1);
-  padding: var(--space-1) 0;
-  overflow-y: auto;
-}
-
-.placerows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.placerow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: var(--tap);
-  padding: var(--space-1) var(--space-3);
-  border: 0;
-  border-radius: var(--radius-block);
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: start;
-}
-
-[data-layout='desktop'] .placerow {
-  min-height: var(--tap-compact);
-}
-
-.placerow:hover {
-  background: var(--wash);
-}
-
-.placerow > .kindmark {
-  margin-right: 0;
-}
-
-.placerow > span {
-  min-width: 0;
-  overflow-wrap: break-word;
-}
-
-.placerow > .ico {
-  flex: none;
-  margin-left: auto;
-  color: var(--accent-text);
-}
-
-.placerow[aria-current] {
-  font-weight: var(--fw-strong);
-}
-
-.placerow.under {
-  padding-left: calc(var(--space-3) + var(--space-4));
-  color: var(--ink-2);
-}
-
-.placehead {
-  display: block;
-  padding: var(--space-2) var(--space-3) var(--space-1);
-  color: var(--ink-3);
-  font-size: var(--fs-meta);
-  line-height: var(--lh-meta);
-}
-
-/* The field shows the place with its kind's mark, the mark lined up with the words. */
-.sendto .fieldbtn > span {
-  display: flex;
-  align-items: center;
 }

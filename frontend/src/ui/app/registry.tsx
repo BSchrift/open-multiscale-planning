@@ -69,7 +69,7 @@ export const AREAS: Record<AreaId, { label: string; Screen: ComponentType<Screen
   // A practice's session or a planning block, opened over whatever named it, such as the Now card. Its code isn't in
   // the app's first load: the calendars that draw it load it with them.
   practice: { label: 'Practice', Screen: lazyScreen(() => import('../screens/practice')) },
-  planning: { label: 'Plan your week', Screen: lazyScreen(() => import('../screens/planning')) },
+  planning: { label: 'Plan the week', Screen: lazyScreen(() => import('../screens/planning')) },
   plan: { label: 'Plan', Screen: lazyScreen(() => import('../screens/plan')) },
   goals: { label: 'Goals', Screen: lazyScreen(() => import('../screens/goals')) },
   oneoffs: { label: 'One offs', Screen: lazyScreen(() => import('../screens/oneoffs')) },
@@ -82,14 +82,17 @@ export const AREAS: Record<AreaId, { label: string; Screen: ComponentType<Screen
 
 export type TabId = AreaId | 'more';
 
-/** Side navigation on desktop, in order. */
+/**
+ * Side navigation on desktop, in order: the one order of places everywhere. The phone's tabs and More's rows follow it, the
+ * Mac app's ⌘1 to ⌘9 count it, and a slide from one place to another goes by it.
+ */
 export const DESKTOP_TABS: readonly TabId[] = ['today', 'inbox', 'week', 'plan', 'goals', 'oneoffs', 'notes', 'analytics', 'done', 'settings'];
 
 /**
  * The fixed tab bar on phone. Anything else is a row under More. Week has no tab of its own: the phone's Today draws the
  * week over its day, and Plan has the week's cards.
  */
-export const PHONE_TABS: readonly TabId[] = ['today', 'plan', 'inbox', 'goals', 'more'];
+export const PHONE_TABS: readonly TabId[] = ['today', 'inbox', 'plan', 'goals', 'more'];
 
 export const MORE_ROWS: readonly AreaId[] = ['oneoffs', 'notes', 'analytics', 'done', 'settings'];
 

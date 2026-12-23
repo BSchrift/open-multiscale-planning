@@ -5,6 +5,7 @@ import { Component, createElement, lazy, useState } from 'react';
 import type { ComponentType, MouseEvent, ReactNode } from 'react';
 import type { ScreenProps } from './registry';
 import { Button } from '../components/ds/Button';
+import { Failed } from '../components/ds/Layout';
 
 type ScreenModule<P> = { default: ComponentType<P> };
 
@@ -140,22 +141,25 @@ export class ScreenBoundary extends Component<{ children: ReactNode }, { failed:
     if (!this.state.failed) return this.props.children;
     if (this.state.failed === 'load') {
       return (
-        <div role="alert" className="stack8">
-          <h1>Couldn't open this screen</h1>
-          <p className="quiet">It will try again when you're back online.</p>
-          <div>
-            <Button type="button" onClick={this.onTryAgain}>
+        <Failed
+          title="Couldn't open this screen"
+          action={
+            <Button variant="primary" type="button" onClick={this.onTryAgain}>
               Try again
             </Button>
-          </div>
-        </div>
+          }
+        />
       );
     }
     return (
-      <div role="alert" className="stack8">
-        <h1>Something went wrong</h1>
-        <p className="quiet">Your data is safe. Restart the app to try again.</p>
-      </div>
+      <Failed
+        title="Couldn't show this screen"
+        action={
+          <Button variant="primary" type="button" onClick={() => location.reload()}>
+            Restart
+          </Button>
+        }
+      />
     );
   }
 }

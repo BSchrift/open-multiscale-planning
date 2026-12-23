@@ -48,7 +48,7 @@ describe('Save as note in Process', () => {
     // Picking only chooses where it goes; the filled button saves.
     await userEvent.click(within(card()).getByRole('button', { name: 'Save as a note' }));
     expect(await screen.findByRole('heading', { name: 'Book the boiler service', level: 1 })).toBeInTheDocument();
-    expect(await screen.findByText('Saved Paint for the hall: Pale Oat in Notes.')).toBeInTheDocument();
+    expect(await screen.findByText('Saved Paint for the hall: Pale Oat to Notes.')).toBeInTheDocument();
     expect(await getRecord(t.db, 'memo', noteId('i1'))).toMatchObject({ title: 'Paint for the hall: Pale Oat', body: 'From the tin in the garage.', home: null, deleted_at: null });
     expect((await getRecord(t.db, 'task', 'i1'))?.deleted_at).toBeTruthy();
     expect((await memoAttachments(t.db, noteId('i1'))).map((a) => a.id)).toEqual(['a1']);
@@ -91,7 +91,7 @@ describe('Save as note in Process', () => {
     expect(await getRecord(t.db, 'memo', noteId('i1'))).toBeUndefined();
 
     await userEvent.click(within(card()).getByRole('button', { name: 'Save as a note' }));
-    expect(await screen.findByText('Saved Hall paint: Pale Oat in Notes.')).toBeInTheDocument();
+    expect(await screen.findByText('Saved Hall paint: Pale Oat to Notes.')).toBeInTheDocument();
     expect(await getRecord(t.db, 'memo', noteId('i1'))).toMatchObject({ title: 'Hall paint: Pale Oat', body: 'From the tin in the garage. Eggshell.', home: null });
   });
 
@@ -116,7 +116,7 @@ describe('Save as note in Process', () => {
     expect(within(card()).getByRole('button', { name: 'Save as a note on Kitchen redo' })).toBeInTheDocument();
     expect(await getRecord(t.db, 'memo', noteId('i1'))).toBeUndefined();
     await userEvent.keyboard('{Enter}');
-    expect(await screen.findByText('Saved Paint for the hall: Pale Oat as a note on Kitchen redo.')).toBeInTheDocument();
+    expect(await screen.findByText("Saved Paint for the hall: Pale Oat to Kitchen redo's notes.")).toBeInTheDocument();
     expect((await getRecord(t.db, 'memo', noteId('i1')))?.home).toEqual({ type: 'project', id: 'p1' });
   });
 
@@ -131,7 +131,7 @@ describe('Save as note in Process', () => {
     await fromList();
     await userEvent.keyboard('{Enter}');
     await userEvent.keyboard('{Enter}');
-    expect(await screen.findByText("Saved Paint for the hall: Pale Oat in Notes. Notes aren't added to the week.")).toBeInTheDocument();
+    expect(await screen.findByText('Saved Paint for the hall: Pale Oat to Notes.')).toBeInTheDocument();
     expect(await getRecord(t.db, 'week_pick', 'pick:2026-11-02:i1')).toBeUndefined();
   });
 });

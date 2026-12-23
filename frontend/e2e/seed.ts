@@ -7,6 +7,7 @@ import { formatDate } from '../src/core/dates';
 import { GRAB_PX, HOLD_MS } from '../src/ui/components/weekgrid/holdMs';
 import type { RecordChange } from '../src/core/types';
 import { FILE, STORE } from '../src/platform/web-file';
+import { macApp } from './platform';
 
 export interface Seed {
   type: string;
@@ -46,13 +47,20 @@ export async function openSeeded(page: Page, records: readonly Seed[] = []): Pro
 export const SAVED_TIMEOUT_MS = 15_000;
 
 /**
- * The database file the browser build keeps, as a reload would read it now. On OPFS, as desktop Chromium has here, it is
- * the file in the worker's pool (platform/opfs.worker.ts), on disk as each change commits, with the pool's 4096-byte
- * header taken off. Without OPFS, as in phone's WebKit here, it is the whole file the page saves to IndexedDB 200ms
- * after the last change, and a reload sooner loses it (a shortcut in platform/web.ts). Null before there is one.
+ * The database file the app keeps, as a reload would read it now. On OPFS, as desktop Chromium has here, it is the file
+ * in the worker's pool (platform/opfs.worker.ts), on disk as each change commits, with the pool's 4096-byte header
+ * taken off. Without OPFS, as in phone's WebKit here, it is the whole file the page saves to IndexedDB 200ms after the
+ * last change, and a reload sooner loses it (a shortcut in platform/web.ts). In the Mac app, it is the file its main
+ * process writes as each change commits. Null before there is one.
  */
 export async function savedFile(page: Page): Promise<Buffer | null> {
-  const base64 = await page.evaluate(
+  const app = macApp(page);
+  const fromMac = app?.evaluate(({ app: a }) => {
+    const fs = process.getBuiltinModule('node:fs');
+    const path = `${a.getPath('userData')}/multiscale.sqlite`;
+    return fs.existsSync(path) ? fs.readFileSync(path).toString('base64') : null;
+  });
+  const base64 = fromMac ? await fromMac : await page.evaluate(
     async ({ store, file }) => {
       const encode = (bytes: Uint8Array) => {
         let text = '';
@@ -92,7 +100,7 @@ export async function savedFile(page: Page): Promise<Buffer | null> {
 }
 
 /**
- * Waits until the database file the browser build keeps has this text in it, so a reload keeps it. The app's own writes
+ * Waits until the database file the app keeps has this text in it, so a reload keeps it. The app's own writes
  * after a launch or a sync, such as its planning tasks and the sync that sends them, can keep changing it for several
  * seconds.
  */
@@ -104,15 +112,12 @@ export async function saved(page: Page, text: string): Promise<void> {
  * Waits until the browser build has loaded every screen's code and the app's font, so a page measured next keeps its
  * layout. Once it has drawn, the app loads each screen's code in turn (preloadScreens in app/screenLoad.tsx), and each
  * brings its stylesheet, which can restyle the page already drawn: one moves Today's timeline down a few pixels. This
- * loads them all now, through the app's own registry, which the dev server shares with the page.
+ * loads them all now, through the app's own registry (main.tsx).
  */
 export async function settled(page: Page): Promise<void> {
+  await page.waitForFunction(() => 'multiscaleLoadScreens' in window);
   await page.evaluate(async () => {
-    // A variable, so TypeScript leaves the dev server's path alone.
-    const registry = '/src/ui/app/registry.tsx';
-    const { AREAS } = (await import(registry)) as { AREAS: Record<string, { Screen: { preload?(): Promise<boolean> } }> };
-    const loaded = await Promise.all(Object.values(AREAS).map((a) => a.Screen.preload?.() ?? true));
-    if (loaded.includes(false)) throw new Error("A screen's code didn't load");
+    await (window as unknown as { multiscaleLoadScreens(): Promise<void> }).multiscaleLoadScreens();
     await document.fonts.ready;
   });
 }
@@ -122,7 +127,7 @@ export async function settled(page: Page): Promise<void> {
  * browser's hit is it or inside it. Scrolled into view first, as in a popover taller than its room.
  */
 export async function expectOnTop(target: Locator): Promise<void> {
-  await expect(target).toBeVisible();
+  await arrived(target);
   await target.scrollIntoViewIfNeeded();
   const covered = await target.evaluate((e) => {
     const r = e.getBoundingClientRect();
@@ -144,13 +149,26 @@ export async function textSize(page: Page, body: number): Promise<void> {
 }
 
 /**
- * Capture's Send to: opens its place picker, under the field or as a sheet, and picks a place. A milestone is named with
- * its project.
+ * Capture's Send to: opens the place picker, under the field or as a sheet, and picks a place, a milestone as the list
+ * says it: "Primer on, in Paint the fence".
  */
 export async function sendTo(page: Page, name: string): Promise<void> {
-  await page.getByRole('dialog', { name: 'Capture' }).getByRole('button', { name: /^Send to / }).click();
-  await page.getByRole('dialog', { name: 'Send to' }).getByRole('button', { name, exact: true }).click();
+  await page.getByRole('dialog', { name: 'Capture' }).getByRole('button', { name: /^Send to, / }).click();
+  await page.getByRole('dialog', { name: 'Send to' }).getByRole('option', { name, exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Send to' })).toHaveCount(0);
+}
+
+/** Once a sheet or popup, and what it sits in, has finished moving in, so it's measured where it rests. */
+export async function arrived(layer: Locator): Promise<void> {
+  await expect(layer).toBeVisible();
+  await layer.evaluate((e) =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect instanceof KeyframeEffect && a.effect.getComputedTiming().endTime !== Infinity && a.effect.target?.contains(e))
+        .map((a) => a.finished.catch(() => {})),
+    ),
+  );
 }
 
 /** Checks a control is at least 44pt each way, the smallest a finger can hit reliably. */
@@ -196,11 +214,17 @@ export async function go(page: Page, label: string, heading: string | RegExp = l
   // Inbox carries its count.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: new RegExp(`^${label}( \\d+)?$`) }).click();
   await expect(pane(page, label).getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+  await drawn(page);
+}
+
+/** The screen showing is drawn with what it holds, not only its name at the head of a page still loading. */
+export async function drawn(page: Page): Promise<void> {
+  await expect(page.locator('.pane[aria-hidden="false"]:not(:has(.loading)) h1').first()).toBeVisible();
 }
 
 /**
  * Presses Sync now and waits for it to finish, allowing for a deployment's slower network. A sync already under way
- * finishes first, since the button reads Syncing… until then, so a caller that may meet one passes a timeout for it.
+ * finishes first, since the button is off until then, so a caller that may meet one passes a timeout for it.
  */
 export async function syncNow(page: Page, timeout = 30_000) {
   await go(page, 'Settings');
@@ -208,7 +232,7 @@ export async function syncNow(page: Page, timeout = 30_000) {
   await expect(account(page).getByRole('button', { name: SYNCING, disabled: true })).toHaveCount(0, { timeout });
 }
 
-/** Sync now's button while a sync runs: Syncing…, or in a bundle from before, Sync now greyed out. */
+/** Sync now's button while a sync runs: busy under its own name, or in a bundle from before, Syncing…. */
 export const SYNCING = /^(Syncing…|Sync now)$/;
 
 /** Today's card to plan a week, "Plan Nov 2 to 8". */
@@ -246,9 +270,9 @@ export const planPrompt = (page: Page): Locator =>
  */
 export async function startPlanningThenUndo(page: Page) {
   await startPlanningOnToday(page);
-  await expect(page.getByRole('navigation', { name: 'Planning steps' })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Planning steps' })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByText(/^Planning until /)).toHaveCount(0);
+  await expect(page.getByText(/^Started planning until /)).toHaveCount(0);
 }
 
 /** A one off's row. */

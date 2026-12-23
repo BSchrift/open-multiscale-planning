@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { expect, test } from '@playwright/test';
+import { expect, macApp, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { formatClock } from '../src/core/clock';
 import { openSeeded } from './seed';
@@ -111,9 +111,20 @@ test('a task made a moment ago is found on the next keystroke, and one a sync br
 
 test('fits at 200% zoom, fades in with reduced motion, and passes an axe scan open', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  // A 1360 by 1000 window at 200% lays out as 680 by 500.
-  await page.setViewportSize({ width: 680, height: 500 });
+  // A 1360 by 1000 window at 200% lays out as 680 by 500. The Mac app's window is never narrower than 900, so there the
+  // test zooms, as its View menu does.
+  if (!onMac) await page.setViewportSize({ width: 680, height: 500 });
   await open(page);
+  if (onMac) {
+    await macApp(page)!.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find((w) => !w.webContents.getURL().endsWith('capture.html'))!
+        .webContents.setZoomFactor(2),
+    );
+    // Again at its size, over a zoom that takes the window's own, on a screen too small to hold it.
+    await page.setViewportSize(page.viewportSize()!);
+    await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([680, 500]);
+  }
   await page.keyboard.press(`${command}+k`);
   await field(page).fill('buy');
   await expect(lit(page)).toBeVisible();

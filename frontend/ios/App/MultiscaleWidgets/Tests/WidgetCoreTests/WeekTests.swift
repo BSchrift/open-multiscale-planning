@@ -116,7 +116,7 @@ final class WeekTests: XCTestCase {
         XCTAssertEqual(week("now").label(large: true, redacted: true),
                        "This week, Nov 16 to 22. \(days) Aims: a project 1 hour of 2 hours planned, Behind. a project 7 hours 30 minutes of 8 hours planned, On track. One offs 1 hour of 2 hours planned. Practices: a practice 1 of 2 sessions, a practice 2 of 3 sessions.")
         XCTAssertEqual(week("now", at: "2026-11-18T18:04:00Z") { $0.week!.aims = [] }.label(large: false), "This week, Nov 16 to 22. \(days) No weekly aims.")
-        XCTAssertEqual(week("empty").label(large: false), "This week, Nov 16 to 22, isn't planned yet. Plan your week.")
+        XCTAssertEqual(week("empty").label(large: false), "This week, Nov 16 to 22, isn't planned yet.")
         XCTAssertEqual(week("signedout").label(large: true), "This week. Sign in to see your week.")
         XCTAssertEqual(WeekState(.missing, at: Date()).label(large: true), "This week. Open Multiscale once to show your week here.")
         XCTAssertEqual(WeekState(.tooNew, at: Date()).label(large: true), "This week. Open Multiscale to update this widget.")

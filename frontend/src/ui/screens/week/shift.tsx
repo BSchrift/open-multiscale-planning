@@ -29,7 +29,7 @@ export interface ShiftShown {
   preview: ShiftPreview;
 }
 
-const at = (s: { date: LocalDate; start: number }) => `${formatWeekday(s.date)} ${formatTimeOfDay(s.start)}`;
+const at = (s: { date: LocalDate; start: number }) => `${formatWeekday(s.date)}, ${formatTimeOfDay(s.start)}`;
 
 /** "45m · due Wed", or a date for a due date outside the week. */
 function stuckLine(minutes: number, due: LocalDate | null, week: LocalDate): string {
@@ -40,7 +40,7 @@ function stuckLine(minutes: number, due: LocalDate | null, week: LocalDate): str
 /** A row's name: a task's opens the task popup. */
 function RowName(props: { block: BlockRow }) {
   const title = props.block.title ?? 'Time block';
-  return props.block.task_id ? <TaskName className="rowname" id={props.block.task_id} title={title} label={`Edit task ${title}`} /> : <div>{title}</div>;
+  return props.block.task_id ? <TaskName className="rowname" id={props.block.task_id} title={title} label={`${title}`} /> : <div>{title}</div>;
 }
 
 /** onDone closes it once the shift is saved, when focus goes to the toast's Undo rather than back where it opened. */
@@ -181,7 +181,7 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
         </section>
       )}
       <div className={phone ? 'shiftfoot' : 'shiftfoot row'}>
-        <Button variant="primary" className={phone ? 'grow' : undefined} type="button" disabled={!days.length || saving} onClick={() => void apply()}>
+        <Button variant="primary" className={phone ? 'grow' : undefined} type="button" disabled={!days.length} pending={saving} onClick={() => void apply()}>
           {label}
         </Button>
       </div>

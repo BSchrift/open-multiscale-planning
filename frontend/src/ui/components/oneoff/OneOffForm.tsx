@@ -145,7 +145,7 @@ export function RepeatFields(props: {
     <>
       {!props.onceOnly && (
         <div className="stack8">
-          <label className="small quiet" htmlFor={ids.type}>
+          <label className="fieldlabel" htmlFor={ids.type}>
             Repeats
           </label>
           <select id={ids.type} className="field" value={draft.type} onChange={(e) => put({ type: e.target.value as RepeatType })}>
@@ -160,7 +160,7 @@ export function RepeatFields(props: {
       {draft.type === 'once' &&
         (dayShown ? (
           <div className="stack8 whenfield oospan">
-            <label className="small quiet" htmlFor={ids.from}>
+            <label className="fieldlabel" htmlFor={ids.from}>
               Day
             </label>
             {draft.ranged ? (
@@ -229,7 +229,7 @@ export function RepeatFields(props: {
           <Choice label="How often" value={draft.unit} options={UNITS} onChange={(unit) => put({ unit })} />
           {draft.unit === 'week' && <DayChips legend="On" days={draftDays(draft)} onChange={(days) => put({ days })} />}
           <div className="stack8">
-            <label className="small quiet" htmlFor={ids.starts}>
+            <label className="fieldlabel" htmlFor={ids.starts}>
               Starts
             </label>
             <input id={ids.starts} className="field oodatefield" type="date" value={draft.starts} onChange={(e) => put({ starts: e.target.value })} />
@@ -374,7 +374,7 @@ export function OneOffForm(props: {
 
   return (
     <form className={phone ? 'stack oneoffform' : 'panel mform oneoffform'} aria-label="Add a one off" onSubmit={submit} noValidate>
-      <h2 className={phone ? 'mhead' : undefined}>Add a one off</h2>
+      <h2>Add a one off</h2>
       {props.chip ? (
         <FindTitle
           className="stack8"
@@ -384,7 +384,7 @@ export function OneOffForm(props: {
           onChange={(title) => put({ title })}
           group="One offs"
           place="oneoffs"
-          newWords="New one off"
+          newWords="Add one off"
           chip={props.chip}
           tie={tie.field(!draft.title.trim())}
         />

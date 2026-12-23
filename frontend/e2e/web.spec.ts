@@ -1,8 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import { signIn, standInApi } from './api';
 import { openSeeded, seed } from './seed';
 
 test('one tab at a time: a second says so, and opens once the first is closed', async ({ page, context }) => {
+  test.skip(onMac, "Tabs are the browser's: the Mac app has one window, and a second copy only brings it forward (electron/e2e/desktop.spec.ts).");
   await openSeeded(page);
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   const second = await context.newPage();

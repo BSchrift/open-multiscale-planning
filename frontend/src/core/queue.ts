@@ -61,7 +61,7 @@ export function queueItems(rows: readonly QueueRow[], plans: readonly WeekPlan[]
       const blockDate = localDate(row.block_start, clock.zone());
       const when = blockDate === date ? 'today' : formatDate(blockDate);
       const reason = stale
-        ? 'Ignored at last planning'
+        ? 'Not picked at last planning'
         : row.result === 'partly'
           ? `Partly done ${when}, ${formatMinutes(minutes)} left`
           : `Not done ${when}`;

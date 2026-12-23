@@ -22,5 +22,7 @@ contextBridge.exposeInMainWorld('multiscaleCapture', {
   save: (text: string): Promise<string> => ipcRenderer.invoke('capture:save', text),
   dismiss: (): Promise<void> => ipcRenderer.invoke('capture:dismiss'),
   // Each press that shows the panel. A hidden panel shown again gets no focus event, as the page kept its focus.
-  onOpen: (listener: () => void): void => void ipcRenderer.on('capture:pressed', () => listener()),
+  onOpen: (listener: (kept: string) => void): void => void ipcRenderer.on('capture:pressed', (_event, _at: number, kept: string) => listener(kept)),
+  // What's typed and not saved, for the app's own Capture to open with.
+  keep: (name: string): void => ipcRenderer.send('capture:keep', name),
 });

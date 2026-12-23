@@ -135,7 +135,11 @@ describe('practice fields', () => {
       const placed = practiceSlots(p, ctx);
       placed.forEach(check);
       if (p.per !== 'day') expect(new Set(placed.map((s) => s.date)).size).toBe(placed.length);
-    }, { examples: [[{ id: 'p1', title: 'Run', state: 'active', per: 'day', target_min: [] } as unknown as Practice, { week: '2026-08-31', availability: [], busy: [], placed: [{ date: '2026-08-31', start: 0, end: 1366, title: 'Dentist' }], avoided: [], earliest: { date: '2026-08-31', minutes: 0 }, zone: 'America/Santiago' } as SlotContext]] });
+    }, { examples: [
+      [{ id: 'p1', title: 'Run', state: 'active', per: 'day', target_min: [] } as unknown as Practice, { week: '2026-08-31', availability: [], busy: [], placed: [{ date: '2026-08-31', start: 0, end: 1366, title: 'Dentist' }], avoided: [], earliest: { date: '2026-08-31', minutes: 0 }, zone: 'America/Santiago' } as SlotContext],
+      // A target under a minute once offered a session at midnight, past the day's last minute.
+      [{ id: 'p1', title: 'Run', state: 'active', per: 'day', target_min: 5e-324 } as Practice, { week: '2026-03-30', availability: [], busy: [], placed: [], avoided: [], earliest: { date: '2026-03-30', minutes: 1366 }, zone: 'America/Santiago' } as SlotContext],
+    ] });
   });
 
   it('S5: whyNot reads a day only as far as its end', () => {

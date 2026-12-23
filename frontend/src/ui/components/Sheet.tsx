@@ -133,6 +133,8 @@ export function Sheet(props: {
         tabIndex={-1}
         style={hide}
         onPointerDown={() => (pressed.current = true)}
+        // One that does nothing leaves focus, and the phone's keyboard, where they were.
+        onMouseDown={(event) => props.scrimCloses === false && event.preventDefault()}
         // Only a press that began on it: one that opened the sheet as the finger lifted, as a hold on the day does, is
         // followed by a click where the finger was, over the scrim while the sheet is still on its way up.
         onClick={() => pressed.current && props.scrimCloses !== false && leave()}

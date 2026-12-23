@@ -81,6 +81,7 @@
 :where([data-layout='phone']) .tlnoslot{display:block;width:100%;min-height:44px;margin-bottom:var(--space-2);padding:var(--space-2) var(--space-3);border:1.5px dashed var(--accent);border-radius:var(--radius-control);background:var(--card);color:var(--accent-text);font-size:var(--fs-meta);text-align:left}
 :where([data-layout='phone']) .candbtn{display:flex;justify-content:space-between;align-items:center;gap:var(--space-2);width:100%;min-height:48px;padding:var(--space-2) 0;border:0;background:transparent;text-align:left}
 :where([data-layout='phone']) .candsel{padding:0 0 var(--space-3)}
+:where([data-layout='phone']) .offer{display:flex;justify-content:space-between;gap:var(--space-2);width:100%;min-height:48px;padding:var(--space-2) var(--space-3);border:1px solid var(--hairline);border-radius:var(--radius-control);background:var(--card);text-align:left}
 :where([data-layout='phone']) .checkcircle{flex:none;appearance:none;-webkit-appearance:none;width:max(20px,1em);height:max(20px,1em);margin:0;padding:0;border:1.5px solid var(--line);border-radius:var(--radius-circle);background:var(--card) center/80% no-repeat}
 :where([data-layout='phone']) .fab{position:fixed;right:16px;width:60px;height:60px;display:flex;align-items:center;justify-content:center;border:0;border-radius:var(--radius-circle);background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow-2);z-index:calc(var(--z-nav) + 1)}
 :where([data-layout='phone']) .fab svg{width:var(--icon-lg);height:var(--icon-lg)}

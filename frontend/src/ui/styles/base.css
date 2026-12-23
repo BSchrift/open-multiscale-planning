@@ -58,6 +58,7 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .planshowrow .grow{flex:1 1 auto;min-width:0}
 .oodate{padding-top:var(--space-2)}
 .pdot.oo,.msdia.oo{border-color:var(--oneoff);background:var(--oneoff);border-radius:var(--radius-circle);transform:none}
+.offer.first{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:var(--fw-strong)}
 .dchip.on{border-color:var(--accent-text);background:var(--accent-tint);font-weight:var(--fw-strong);box-shadow:inset 0 0 0 var(--border-hairline) var(--accent-text)}
 .mmeter{position:relative;display:block;flex:1 1 auto;min-width:60px;height:8px;border-radius:var(--radius-block);background:var(--wash)}
 .mfill{position:absolute;left:0;top:0;bottom:0;border-radius:var(--radius-block);background:var(--warn)}

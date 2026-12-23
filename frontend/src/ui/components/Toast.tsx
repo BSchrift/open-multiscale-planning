@@ -1,5 +1,6 @@
-// A short message at the bottom of the screen, with Undo when a change can be reversed. And a green check over the page,
-// as Process closes on a clear Inbox, which holds a moment then quickly fades; a toast shown with it waits for it.
+// A short message at the bottom of the screen, with Undo when a change can be reversed. It fades in, and out where it was
+// however it goes, quickly (ToastWords). And a green check over the page, as Process closes on a clear Inbox, which holds a
+// moment then quickly fades; a toast shown with it waits for it.
 //
 //   const toast = useToast();
 //   toast.show('Task moved', { undo: () => restore() });
@@ -10,6 +11,7 @@
 
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { fadeAway } from '../app/motion';
 import { TOAST_UNDO_MS, undoMessage, useUndoHistory } from '../app/undoHistory';
 import type { UndoStep } from '../app/undoHistory';
 import { DoneCheck } from './ds/DoneCheck';
@@ -110,6 +112,24 @@ export type Say = ToastApi['show'];
 export function useToastOr(say?: Say): ToastApi {
   const toast = useToast();
   return useMemo(() => (say ? { ...toast, show: say } : toast), [toast, say]);
+}
+
+/**
+ * A toast's words, keyed by their message, so each is a new element that screen readers announce even when it repeats the
+ * last. As they go, whether by time, Undo, a tap, Esc, the next message or the screen they're on going, the toast that
+ * holds them fades out where it was.
+ */
+export function ToastWords(props: { id?: string; children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const words = ref.current!;
+    return () => fadeAway(words.parentElement!, words);
+  }, []);
+  return (
+    <span ref={ref} id={props.id}>
+      {props.children}
+    </span>
+  );
 }
 
 interface Current extends ToastOptions {
@@ -412,11 +432,10 @@ export function ToastProvider(props: { children: ReactNode }) {
               if (!e.currentTarget.contains(e.relatedTarget)) setHeld((h) => ({ ...h, focus: false }));
             }}
           >
-            {/* A new element for each message, so screen readers announce it even when it repeats the last. */}
-            <span key={current.key} id={messageId}>
+            <ToastWords key={current.key} id={messageId}>
               {current.message}
               {current.spoken && <span className="sr">{`${/[.!?]$/.test(current.message) ? '' : '.'} ${current.spoken}`}</span>}
-            </span>
+            </ToastWords>
             {current.undo && (
               <button
                 className="toastact"

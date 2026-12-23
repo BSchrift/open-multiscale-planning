@@ -162,6 +162,10 @@ controls' names says its words in full.
       gone back to turns around, and a page still leaving keeps leaving with the next change.
   - With `prefers-reduced-motion` a section opens and closes at once, rows show at once, and the screen changes at
     once.
+- **Toasts** fade in over `--dur-medium` and, however they go, out over the same, where they were (`styles/shell.css`). The
+  toast itself goes at once: Undo can be pressed until then, and what fades is a still copy (`fadeAway` in `motion.ts`)
+  that nothing presses, focuses or reads, over whatever took its place. One that takes another's place is there at once,
+  as the old one fades off it. With `prefers-reduced-motion` a toast is there and gone at once.
 
 ## Focus
 

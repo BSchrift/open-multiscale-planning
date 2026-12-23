@@ -117,7 +117,7 @@
 :where([data-layout='phone']) .zoombtn svg{width:var(--icon-lg);height:var(--icon-lg)}
 :where([data-layout='phone']) .goalbtn{display:flex;gap:var(--space-3);align-items:flex-start;width:100%;min-height:60px;padding:var(--space-4) var(--space-4);border:0;background:transparent;text-align:left}
 :where([data-layout='phone']) .nested{gap:0}
-:where([data-layout='phone']) .toast{position:fixed;left:16px;right:16px;padding:var(--space-3) var(--space-4);border-radius:var(--radius-control);background:var(--ink);color:var(--card);font-size:var(--fs-meta);z-index:var(--z-toast)}
+:where([data-layout='phone']) :is(.toast,.toastgone){position:fixed;left:16px;right:16px;padding:var(--space-3) var(--space-4);border-radius:var(--radius-control);background:var(--ink);color:var(--card);font-size:var(--fs-meta);z-index:var(--z-toast)}
 :where([data-layout='phone']) .icbtn{flex:none;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--card);font-size:var(--fs-body);line-height:1}
 :where([data-layout='phone']) .icbtn:disabled{opacity:.35;cursor:default}
 :where([data-layout='phone']) .dzone.lockz{display:flex;align-items:flex-start;justify-content:center;padding-top:var(--space-2);background:repeating-linear-gradient(135deg,var(--wash) 0 6px,var(--pressed) 6px 12px);color:var(--ink-3);font-size:var(--fs-caption)}
@@ -180,8 +180,8 @@
 :where([data-layout='phone']) .trow{display:flex;align-items:center;gap:var(--space-1);min-height:48px;margin:0 calc(-1 * var(--space-2));padding:0 0 0 var(--space-2);border-radius:var(--radius-control);transition:background var(--dur-fast)}
 :where([data-layout='phone']) .trow.added{background:var(--accent-tint)}
 :where([data-layout='phone']) .trow.added.oo{background:var(--oneoff-tint)}
-:where([data-layout='phone']) .pktoast{position:absolute;left:16px;right:16px;bottom:calc(100% + 8px);z-index:calc(var(--z-raised) + 6);display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);padding:var(--space-1) var(--space-1) var(--space-1) var(--space-4);border-radius:var(--radius-control);background:var(--ink);color:var(--card);font-size:var(--fs-meta)}
-:where([data-layout='phone']) .pktoast button{min-height:44px;padding:var(--space-1) var(--space-3);border:0;background:transparent;color:var(--ink-action);font-weight:var(--fw-strong)}
+:where([data-layout='phone']) :is(.pktoast,.pktoastgone){position:absolute;left:16px;right:16px;bottom:calc(100% + 8px);z-index:calc(var(--z-raised) + 6);display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);padding:var(--space-1) var(--space-1) var(--space-1) var(--space-4);border-radius:var(--radius-control);background:var(--ink);color:var(--card);font-size:var(--fs-meta)}
+:where([data-layout='phone']) :is(.pktoast,.pktoastgone) button{min-height:44px;padding:var(--space-1) var(--space-3);border:0;background:transparent;color:var(--ink-action);font-weight:var(--fw-strong)}
 @media (prefers-reduced-motion:reduce){
   :where([data-layout='phone']) .trow{transition:none}
 }

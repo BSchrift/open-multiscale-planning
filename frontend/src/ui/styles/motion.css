@@ -147,15 +147,23 @@
    --ease as everything does. Going off it keeps one speed: --ease covers four fifths of the way in the first quarter of
    the time, so a card that never comes to rest in sight would be gone before it was seen to go. A line and a shadow lift
    it off the card under it, which is the same colour. */
-.pxghost[data-leave] {
-  --to: calc(100vw - var(--at) + var(--space-12));
+.pxghost:is([data-leave], [data-enter]) {
   box-shadow: 0 0 0 1px var(--line), var(--shadow-3);
+}
+
+.pxghost[data-leave='go'] {
+  --to: calc(100vw - var(--at) + var(--space-12));
   animation: screen-out calc(var(--dur-medium) + 2 * var(--dur-fast)) linear both;
 }
 
+/* Where it comes back from, until it starts to. */
 .pxghost[data-enter] {
   --from: calc(100vw - var(--at) + var(--space-12));
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-3);
+  transform: translateX(calc(var(--from) * var(--motion-distance)));
+}
+
+.pxghost[data-enter='go'] {
+  transform: none;
   animation: screen-in calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) both;
 }
 
@@ -243,7 +251,7 @@
   }
   /* Undo's card is just there, and one handled stays put, with where the item went on it, for as long as it would have
      taken to go, then is gone at once. shell.css cuts every animation short, so its length is set over that. */
-  .pxghost[data-enter] {
+  .pxghost[data-enter='go'] {
     animation: none;
   }
 
@@ -252,6 +260,9 @@
     transition: none;
     outline: none;
     box-shadow: none;
+  }
+
+  .pxghost[data-leave='go'] {
     animation-name: stay;
     animation-duration: calc(var(--dur-medium) + 2 * var(--dur-fast)) !important;
   }

@@ -169,7 +169,8 @@ controls' names says its words in full.
     over the one that was showing; a key or a press puts it in its place at once.
   - It takes `--dur-medium` and twice `--dur-fast`, 440ms. Coming back it settles on `--ease`. Going off it keeps one
     speed: `--ease` covers four fifths of the way in the first quarter of the time, which is right for what comes to
-    rest in sight, but a card that leaves would be gone before anyone saw it go. It's the only thing that does.
+    rest in sight, but a card that leaves would be gone before anyone saw it go. It's the only thing that does. Its
+    time starts once the next card is drawn, so a slow phone still shows all of it.
   - `--shadow-3` and a 1px `--line` lift it off the card under it, which is the same colour.
   - Under its title the card says where its item went: the place's name in its kind's look (a project's solid edge, One
     offs' dotted one, a backlog with the goal icon, a note with the note icon), the kind it became, or its state:

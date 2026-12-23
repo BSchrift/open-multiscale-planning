@@ -64,8 +64,21 @@ function sizeTo(copy: HTMLElement, card: HTMLElement, height: number): void {
   if (scroller) copy.style.clipPath = `inset(${scroller.top - top - 1}px -100vw ${top + height - scroller.bottom}px)`;
 }
 
-/** Runs once a copy's motion has ended. */
-const ended = (copy: HTMLElement, then: () => void) => void Promise.allSettled(copy.getAnimations().map((a) => a.finished)).then(then);
+/**
+ * Starts a copy moving, `gone` running once it has ended. It waits where it is until the browser has drawn what's there
+ * now: its time runs from its first frame, and a slow phone can take longer than the whole swipe to draw the next card.
+ */
+function go(copy: HTMLElement, way: 'leave' | 'enter', gone: () => void): void {
+  copy.dataset[way] = '';
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      // Taken away meanwhile, as by a key.
+      if (!copy.isConnected) return gone();
+      copy.dataset[way] = 'go';
+      void Promise.allSettled(copy.getAnimations().map((a) => a.finished)).then(gone);
+    }),
+  );
+}
 
 /** Swipes the card off as Process goes on from it. Called before React draws the next item, so it shows the one just handled. */
 export function swipeOff(process: HTMLElement | null): void {
@@ -74,7 +87,6 @@ export function swipeOff(process: HTMLElement | null): void {
   const card = process && movingPart(process);
   if (!card || !moves()) return;
   const copy = copyOf(card);
-  copy.dataset.leave = '';
   // It covers all of the card under it as it starts, however tall that is. Staying put, it covers that item and nothing
   // of the rest of the card, but never less than where its own item went. After the last item there's none under it.
   const own = card.offsetHeight;
@@ -82,7 +94,7 @@ export function swipeOff(process: HTMLElement | null): void {
   const least = still() ? label - copy.getBoundingClientRect().top + 4 : own;
   const fit = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => card.isConnected && sizeTo(copy, card, Math.max(least, card.offsetHeight)));
   fit?.observe(card);
-  ended(copy, () => {
+  go(copy, 'leave', () => {
     fit?.disconnect();
     copy.remove();
   });
@@ -137,10 +149,9 @@ export function swipeBack(process: HTMLElement | null): () => void {
     going?.remove();
     mine.back = copy;
     mine.copies.push(copy);
-    if (from) copy.style.setProperty('--from', `${from}px`);
-    copy.dataset.enter = '';
+    if (from !== undefined) copy.style.setProperty('--from', `${from}px`);
     sizeTo(copy, card, height);
-    ended(copy, () => void (coming === mine && uncover()));
+    go(copy, 'enter', () => void (coming === mine && uncover()));
   };
   setTimeout(() => mine.back || start(), ms('--dur-medium'));
   return start;

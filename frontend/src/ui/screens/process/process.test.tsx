@@ -44,6 +44,8 @@ const swiping = () => {
     words: (ghost: HTMLElement) => ghost.querySelector('.pxwent')?.textContent,
     land: () =>
       act(async () => {
+        // Each starts once what's there has been drawn.
+        await vi.waitFor(() => expect(document.querySelector(".pxghost:is([data-leave=''], [data-enter=''])")).toBeNull());
         for (const end of ends.splice(0)) end();
         await new Promise((done) => setTimeout(done));
       }),

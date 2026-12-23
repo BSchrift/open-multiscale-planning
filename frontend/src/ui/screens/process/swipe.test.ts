@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { swipeBack, uncover } from './swipe';
+import { swipeBack, swipeOff, uncover } from './swipe';
 
 // jsdom runs no CSS, so a card on its way has one animation that never ends. How cards go is process.test.tsx's, and how
 // far, e2e/process-swipe.spec.ts's.
@@ -15,6 +15,18 @@ afterEach(() => {
   document.documentElement.style.removeProperty('--dur-medium');
   Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations');
   vi.useRealTimers();
+});
+
+it("starts a card's time only once the browser has drawn the next one, since a slow phone can take the whole swipe to", () => {
+  document.body.innerHTML = '<div data-layout="desktop"><div class="pxcard"><h1>Fix the gate</h1></div></div>';
+  swipeOff(document.querySelector<HTMLElement>('.pxcard'));
+  const off = document.querySelector<HTMLElement>('.pxghost')!;
+  // There from the first, over the next card, but still: this frame draws them.
+  expect(off.dataset.leave).toBe('');
+  vi.advanceTimersToNextFrame();
+  expect(off.dataset.leave).toBe('');
+  vi.advanceTimersToNextFrame();
+  expect(off.dataset.leave).toBe('go');
 });
 
 it('brings a card back by --dur-medium though its details are still loading, and draws them on it once they are in', () => {

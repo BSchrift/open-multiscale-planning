@@ -27,26 +27,28 @@ export interface Swipe {
 
 declare global {
   interface Window {
-    swipes: Swipe[];
-    /** Set by a test that holds each card where it is, half way. */
+    /** Each card that has started to swipe, held half way, with what's left to see once it's drawn there. */
+    swipes: (Omit<Swipe, keyof Drawn> & { drawn?: Drawn; look(): Promise<void> })[];
+    /** Set by a test that keeps each card where it is, half way. */
     holdSwipes?: boolean;
   }
 }
 
+type Drawn = Pick<Swipe, 'inSight' | 'sticksOut' | 'sideways'>;
+
 /**
- * Notes each card as it starts to swipe, stopping it at each quarter of the way to see where it is, then holds it half
- * way until the browser has drawn it there, to see how it's drawn, and lets it run on.
+ * Notes each card as it starts to swipe, seeing where it is at each quarter of the way, and holds it half way until
+ * `swipes` has looked at it there. It's caught as it's told to go, before any of its time has run, so how fast the
+ * machine draws changes nothing: a slow one can draw no frame between a swipe's start and its end.
  */
 export async function watchSwipes(page: Page): Promise<void> {
   await page.evaluate(() => {
     window.swipes = [];
-    document.addEventListener('animationstart', (e) => {
-      const card = e.target as HTMLElement;
-      if (!card.classList?.contains('pxghost')) return;
-      const motion = card.getAnimations().find((a) => (a as CSSAnimation).animationName === (e as AnimationEvent).animationName);
+    const note = (card: HTMLElement) => {
+      const [motion] = card.getAnimations().filter((a) => a instanceof CSSAnimation);
       if (!motion) return;
       const ms = Number(motion.effect!.getComputedTiming().duration);
-      const [was, rest] = [motion.currentTime, card.offsetLeft];
+      const rest = card.offsetLeft;
       motion.pause();
       const seen = [0, 0.25, 0.5, 0.75, 1].map((part) => {
         // A hair short of the end, where it would finish and be taken away.
@@ -55,49 +57,60 @@ export async function watchSwipes(page: Page): Promise<void> {
         return { x: r.left - rest, whole: Math.abs(r.width - card.offsetWidth) < 1 && Math.abs(r.height - card.offsetHeight) < 1 && getComputedStyle(card).opacity === '1' };
       });
       motion.currentTime = ms / 2;
-      const title = card.querySelector('.pxedit > span');
-      const live = document.querySelector<HTMLElement>(card.matches('.pxcard') ? '.pxcard:not(.pxghost)' : '.pxitem:not(.pxghost)');
-      const drawn = () => {
+      const title = () => card.querySelector('.pxedit > span');
+      const drawn = (live: HTMLElement | null): Drawn => {
         const box = card.getBoundingClientRect();
         const [top = 0, , bottom = 0] = getComputedStyle(card).clipPath.match(/-?[\d.]+px/g)?.map(parseFloat) ?? [];
         const layout = document.querySelector('[data-layout]')!;
-        window.swipes.push({
-          way: 'leave' in card.dataset ? 'off' : 'back',
-          item: title?.textContent ?? '',
-          struck: !!title && getComputedStyle(title).textDecorationLine === 'line-through',
-          words: card.querySelector('.pxwent')?.textContent ?? null,
-          at: seen.map((s) => Math.round(s.x)),
-          left: rest,
-          width: card.offsetWidth,
-          window: innerWidth,
-          ms: Math.round(ms),
-          whole: seen.every((s) => s.whole),
-          inSight: [title, card.querySelector('.pxwent')].every((el) => {
+        return {
+          inSight: [title(), card.querySelector('.pxwent')].every((el) => {
             const r = el?.getBoundingClientRect();
             return !r || (r.top >= Math.max(0, box.top + top) && r.bottom <= Math.min(innerHeight, box.bottom - bottom));
           }),
           sticksOut: (live?.offsetHeight ?? 0) - card.offsetHeight,
           sideways: layout.scrollWidth > layout.clientWidth || layout.scrollLeft !== 0 || document.documentElement.scrollWidth > innerWidth,
-        });
-        if (window.holdSwipes) return;
-        motion.currentTime = was;
-        motion.play();
+        };
       };
-      // Seen as the browser is about to paint it: after the card has taken the height of the one under it, which can grow
-      // at any time as its details load. An observer made later hears of a change after the card's own.
-      const paints = new ResizeObserver(() => {
-        paints.disconnect();
-        drawn();
+      window.swipes.push({
+        way: 'leave' in card.dataset ? 'off' : 'back',
+        item: title()?.textContent ?? '',
+        struck: !!title() && getComputedStyle(title()!).textDecorationLine === 'line-through',
+        words: card.querySelector('.pxwent')?.textContent ?? null,
+        at: seen.map((s) => Math.round(s.x)),
+        left: rest,
+        width: card.offsetWidth,
+        window: innerWidth,
+        ms: Math.round(ms),
+        whole: seen.every((s) => s.whole),
+        // Seen as the browser is about to paint it: after the card has taken the height of the one under it, which can
+        // grow as its details load. An observer made later hears of a change after the card's own.
+        look() {
+          const live = document.querySelector<HTMLElement>(card.matches('.pxcard') ? '.pxcard:not(.pxghost)' : '.pxitem:not(.pxghost)');
+          return new Promise((done) => {
+            const paints = new ResizeObserver(() => {
+              paints.disconnect();
+              this.drawn = drawn(live);
+              if (!window.holdSwipes) motion.play();
+              done();
+            });
+            paints.observe(live ?? card);
+          });
+        },
       });
-      requestAnimationFrame(() => requestAnimationFrame(() => paints.observe(live?.isConnected ? live : card)));
-    });
+    };
+    new MutationObserver((changes) => {
+      for (const { target } of changes) if (target instanceof HTMLElement && target.matches(".pxghost:is([data-leave='go'], [data-enter='go'])")) note(target);
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-leave', 'data-enter'] });
   });
 }
 
-/** The cards that have swiped since watchSwipes, once there are `n`. */
+/** The cards that have swiped since watchSwipes, once there are `n`, each let run on once it's been looked at. */
 export async function swipes(page: Page, n: number): Promise<Swipe[]> {
   await expect.poll(() => page.evaluate(() => window.swipes.length)).toBe(n);
-  return page.evaluate(() => window.swipes);
+  return page.evaluate(async () => {
+    await Promise.all(window.swipes.map((s) => s.drawn ?? s.look()));
+    return window.swipes.map(({ drawn, look: _, ...s }) => ({ ...s, ...drawn! }));
+  });
 }
 
 /**

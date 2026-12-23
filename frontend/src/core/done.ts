@@ -54,12 +54,13 @@ export interface DoneWork extends DoneBlock {
 }
 
 export interface DoneFinish {
-  /** A one off's completion, or the task or milestone. */
+  /** A one off's completion, the task or milestone, or the block. */
   id: string;
-  type: 'task' | 'milestone';
+  /** block: one answered Done that finished nothing, or a practice's session, listed under its task's or practice's name. */
+  type: 'task' | 'milestone' | 'block';
   task_id: string | null;
   title: string;
-  kind: 'project' | 'one_off';
+  kind: 'project' | 'one_off' | 'practice';
   project: string | null;
   milestone: string | null;
   at: Instant;
@@ -134,7 +135,8 @@ export function doneOn(date: LocalDate, records: DoneRecords, clock: Clock): Don
     finished.push({ id: m.id, type: 'milestone', task_id: null, title: m.title, kind: 'project', project: project.title, milestone: null, at, zone: z, deleted: !!m.deleted_at, tags: [], work: [] });
   }
   // Newest last, and a milestone after the task that reached it.
-  finished.sort((a, b) => instantMs(a.at) - instantMs(b.at) || (a.type === b.type ? 0 : a.type === 'task' ? -1 : 1));
+  const inOrder = (a: DoneFinish, b: DoneFinish) => instantMs(a.at) - instantMs(b.at) || Number(a.type === 'milestone') - Number(b.type === 'milestone');
+  finished.sort(inOrder);
 
   const worked: DoneWork[] = [];
   const unmarked: DoneBlock[] = [];
@@ -160,12 +162,23 @@ export function doneOn(date: LocalDate, records: DoneRecords, clock: Clock): Don
     }
   }
 
+  // A block across midnight in its own zone can finish its task on the day after it: it counts there, not twice.
+  const finishesTask = (b: BlockRow) => {
+    const within = (at: Instant | null | undefined) => !!at && instantMs(b.start) <= instantMs(at) && instantMs(at) <= instantMs(b.end);
+    return !!b.task_id && (within(tasks.get(b.task_id)?.done_at) || completions.some((c) => c.task_id === b.task_id && within(c.done_at)));
+  };
   const loose: DoneWork[] = [];
+  const finishes = [...finished].reverse();
   for (const w of worked) {
-    const under = [...finished].reverse().find((f) => f.task_id && f.task_id === w.block.task_id);
+    const under = finishes.find((f) => f.task_id && f.task_id === w.block.task_id);
     if (under) under.work.push(w);
-    else loose.push(w);
+    // Answered Done, it counts as done under its own name, as its tick on the calendar says. Planning isn't doing.
+    else if (w.block.result === 'done' && w.kind !== 'planning' && !finishesTask(w.block)) {
+      const b = w.block;
+      finished.push({ id: b.id, type: 'block', task_id: b.task_id ?? null, title: b.title ?? '', kind: w.kind, project: w.project, milestone: null, at: b.ended_at ?? b.end, zone: w.zone, deleted: w.deleted, tags: w.tags, work: [w] });
+    } else loose.push(w);
   }
+  finished.sort(inOrder);
   const worked_min = worked.reduce((sum, w) => sum + w.minutes, 0);
   return { date, finished, worked: loose, unmarked, total: { finished: finished.length, worked_min, by_kind } };
 }
@@ -186,7 +199,7 @@ export function doneShown(day: DoneDay, filter: TagFilter | null): DoneDay {
 
 /**
  * The day's one line, '4 done · 4h 30m worked', as Today, Week's day headings, More, Done and the widgets say it, or null
- * with neither. Done counts what Done's Done card lists: a block answered Done that finishes nothing adds its time only.
+ * with neither. Done counts what Done's Done card lists: what was finished, and the blocks and sessions answered Done.
  */
 export function doneWords({ finished, worked_min }: Pick<DoneDay['total'], 'finished' | 'worked_min'>): { shown: string; said: string } | null {
   const done = finished ? [`${finished} done`] : [];

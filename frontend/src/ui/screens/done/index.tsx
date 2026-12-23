@@ -176,8 +176,11 @@ export default function DoneScreen(props: ScreenProps) {
   const date = done.date;
   const range = (b: DoneBlock) => formatRange(b.block.start, b.block.end, b.zone);
   const where = (b: DoneBlock) => (b.kind === 'project' ? (b.project ?? KIND_WORD.project) : KIND_WORD[b.kind]);
-  const finishedWhere = (f: DoneFinish) =>
-    f.type === 'milestone' ? ['Milestone reached', f.project].filter(Boolean).join(', ') : f.kind === 'one_off' ? KIND_WORD.one_off : [f.project, f.milestone].filter(Boolean).join(', ');
+  const finishedWhere = (f: DoneFinish) => {
+    if (f.type === 'block') return where(f.work[0]!);
+    if (f.type === 'milestone') return ['Milestone reached', f.project].filter(Boolean).join(', ');
+    return f.kind === 'one_off' ? KIND_WORD.one_off : [f.project, f.milestone].filter(Boolean).join(', ');
+  };
   const tagColour = (tag: string) => colourOf(tag, read.settings);
   // What the filter acts on: the finishes and the time worked.
   const listed = [...all.finished, ...all.worked];
@@ -231,7 +234,7 @@ export default function DoneScreen(props: ScreenProps) {
         kind={f.kind}
         time={formatTime(f.at, f.zone)}
         mark={f.type === 'milestone' ? <MilestoneDiamond state={{ met: true }} /> : <i className="tick" />}
-        name={<Name item={f} title={f.title} taskId={f.task_id} />}
+        name={<Name item={f.type === 'block' ? f.work[0]! : f} title={f.title} taskId={f.task_id} />}
         meta={finishedWhere(f)}
         tags={tags.length > 0 && <TagPills tags={tags} colourOf={tagColour} size="meta" />}
         lines={f.work.map((w) => (

@@ -161,7 +161,7 @@ describe("a practice's popup", () => {
       },
       'phone',
     );
-    await userEvent.click(within(await screen.findByRole('region', { name: 'Time worked' })).getByRole('button', { name: 'Piano practice' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Done' })).getByRole('button', { name: 'Piano practice' }));
     const popup = await popupOf('Piano practice');
     expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
     expect(within(sectionOf(popup)).getByText('Done')).toBeVisible();

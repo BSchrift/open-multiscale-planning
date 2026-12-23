@@ -540,8 +540,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 ## What got done
 
 One line says what a day came to, on Today, Week's day headings, More, Done and the widgets: "4 done · 4h 30m worked",
-from `doneWords` in `core/done.ts`. Done counts what Done's Done card lists, so a block answered Done that finishes nothing
-adds its time only. Each part is there only when there is some, and with neither there's no line. An amount against a total
+from `doneWords` in `core/done.ts`. Done counts what Done's Done card lists: what was finished, and the blocks and sessions answered
+Done. Each part is there only when there is some, and with neither there's no line. An amount against a total
 names both: "50m worked of 3h 30m a week".
 
 ## Dates and times

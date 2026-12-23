@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { localToInstant } from '../../../core/dates';
@@ -69,31 +69,63 @@ describe('analytics on desktop, week view', () => {
     expect(goal).toHaveAttribute('aria-valuetext', '1 hour worked of 3 hours planned');
     expect(goal.querySelector('.meterfill')).toHaveClass('k-project');
     expect(within(time).getByRole('meter', { name: 'One offs' }).querySelector('.meterfill')).toHaveClass('k-oneoff');
-    expect(screen.getByRole('img', { name: 'Project tasks: 1 done, 1 not done' })).toBeVisible();
-    expect(screen.getByRole('img', { name: 'One offs: 1 done' })).toBeVisible();
+    expect(screen.getByRole('meter', { name: 'Project tasks' })).toHaveAttribute('aria-valuetext', '50% of 2 blocks done or partly');
     expect(screen.getByText('50%')).toBeVisible();
     expect(screen.getByText('50%').nextSibling).toHaveTextContent('of 2 blocks');
     expect(screen.getByText('100%').nextSibling).toHaveTextContent('of 1 block');
     expect(screen.getByText('100%').nextSibling).not.toHaveTextContent('blocks');
     expect(within(screen.getByRole('region', { name: 'Reliability' })).getByText('1 block to answer')).toBeVisible();
-    // No card explains itself.
+    // No card explains itself until it's asked.
     expect(document.querySelector('.analytics')!.textContent).not.toMatch(/Each bar|darker|share of|doesn't count|target|spent|delivered/);
     expect(screen.queryByText('Patterns')).toBeNull();
   });
 
-  it('draws Done solid, Partly in the tint with its edge and Not done empty, each count after its answer', async () => {
+  it('says the share of blocks done or partly as one meter, with each answer counted under it', async () => {
     await open('desktop', async (w) => {
       await thisWeek(w);
       await block(w, { task: 't1' }, '2026-11-04', 660, 60, 'partly');
     });
-    const split = await screen.findByRole('img', { name: 'Project tasks: 1 done, 1 partly, 1 not done' });
-    expect([...split.children].map((part) => part.className)).toEqual(['s-done', 's-partly', 's-notdone']);
-    const key = split.nextElementSibling!;
-    expect([...key.children].map((c) => [c.querySelector('.ansbadge')!.className, c.textContent])).toEqual([
+    const share = within(await screen.findByRole('region', { name: 'Reliability' })).getByRole('meter', { name: 'Project tasks' });
+    expect(share).toHaveAttribute('aria-valuetext', '67% of 3 blocks done or partly');
+    expect(share.querySelector<HTMLElement>('.meterfill')!.style.width).toBe('67%');
+    expect([...share.nextElementSibling!.children].map((c) => [c.querySelector('.ansbadge')!.className, c.textContent])).toEqual([
       ['ansbadge b-done', '1 done'],
       ['ansbadge b-partly', '1 partly'],
       ['ansbadge b-notdone', '1 not done'],
     ]);
+  });
+
+  it("keeps each card's counting rule behind a button beside its heading, which takes focus back", async () => {
+    await open('desktop', thisWeek);
+    const button = await screen.findByRole('button', { name: 'How Reliability is counted' });
+    expect(button.closest('section')).toHaveAccessibleName('Reliability');
+    expect(screen.queryByText(/share of the blocks/)).toBeNull();
+    await userEvent.click(button);
+    expect(within(screen.getByRole('dialog', { name: 'How Reliability is counted' })).getByText(/^Done and Partly as a share of the blocks you answered\./)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(button).toHaveFocus();
+    // Pressed again while it's open, it closes.
+    await userEvent.click(button);
+    expect(screen.getByRole('dialog')).toBeVisible();
+    await userEvent.click(button);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('at large text, turns the chart on its side, a line a week with its date and time in full size', async () => {
+    document.documentElement.dataset.textsize = 'larger';
+    try {
+      await open('desktop', thisWeek);
+      const all = await trend('Total');
+      fireEvent(document, new Event('visibilitychange'));
+      await waitFor(() => expect(all.querySelector('.tlines')).not.toBeNull());
+      expect(bars(all).map((b) => b.textContent)).toEqual(['Sep 140m', 'Sep 210m', 'Sep 280m', 'Oct 50m', 'Oct 120m', 'Oct 190m', 'Oct 260m', 'Nov 22h']);
+      expect(bars(all).at(-1)).toHaveAccessibleName('Nov 2 to 8, 2 hours worked');
+      expect(bars(all).at(-1)).toHaveAttribute('aria-current', 'true');
+      expect(document.querySelector('.taxis')).toBeNull();
+    } finally {
+      delete document.documentElement.dataset.textsize;
+    }
   });
 
   it('steps back to the first week with a block and on to this week, its arrows keeping focus, with This week to come back', async () => {
@@ -301,12 +333,9 @@ describe('analytics on phone', () => {
       await block(w, { task: 'o1' }, '2026-11-02', 540, 60, 'done');
       await block(w, { task: 'o1' }, '2026-11-03', 540, 60, 'done');
     });
-    const oneOffs = await screen.findByRole('img', { name: 'One offs: 2 done' });
-    expect(oneOffs.children).toHaveLength(1);
-    const row = oneOffs.closest('.k-oneoff') as HTMLElement;
-    expect(within(row).getByText('2 done')).toBeVisible();
-    expect(within(row).queryByText(/partly|not done/)).toBeNull();
-    expect(screen.getByRole('meter', { name: 'One offs' })).toHaveAttribute('aria-valuetext', '2 hours worked of 2 hours planned');
+    const share = within(await screen.findByRole('region', { name: 'Reliability' })).getByRole('meter', { name: 'One offs' });
+    expect(share.querySelector('.meterfill')).toHaveClass('k-oneoff');
+    expect(share.nextElementSibling).toHaveTextContent(/^2 done$/);
     // A kind's colour is only ever in a bar, never on the card.
     expect(container.querySelector('.amaint, .apractice')).toBeNull();
   });

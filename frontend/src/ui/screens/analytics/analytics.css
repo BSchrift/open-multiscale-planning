@@ -13,14 +13,7 @@
 /* One offs are apart from the goals. */
 :where([data-layout]) .analytics .apart { padding-top: var(--space-3); border-top: var(--border-hairline) solid var(--hairline); }
 
-/* How blocks were answered, drawn as calendars draw them: Done solid, Partly in its tint and edge, Not done empty. */
-:where([data-layout]) .ansplit { display: flex; gap: var(--border-emphasis); height: calc(var(--meter-h) + var(--space-1)); }
-:where([data-layout]) .ansplit > span { border: var(--border-hairline) solid var(--kc); }
-:where([data-layout]) .ansplit > :first-child { border-start-start-radius: var(--radius-block); border-end-start-radius: var(--radius-block); }
-:where([data-layout]) .ansplit > :last-child { border-start-end-radius: var(--radius-block); border-end-end-radius: var(--radius-block); }
-:where([data-layout]) .ansplit > .s-done { background: var(--kc); }
-:where([data-layout]) .ansplit > .s-partly { border-left-width: var(--edge); background: var(--kt); }
-:where([data-layout]) .ansplit > .s-notdone { border-color: var(--line); }
+/* How blocks were answered, each count after its answer's badge. */
 :where([data-layout]) .ankey { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); }
 :where([data-layout]) .ankey > span { display: inline-flex; align-items: center; gap: var(--space-1); }
 
@@ -38,3 +31,17 @@
 :where([data-layout]) .tcol { display: flex; align-items: flex-end; justify-content: center; height: 48px; border-start-start-radius: var(--radius-block); border-start-end-radius: var(--radius-block); }
 :where([data-layout]) .tb { display: block; width: 100%; max-width: 24px; border-radius: var(--radius-block) var(--radius-block) 0 0; background: var(--kc); }
 :where([data-layout='desktop']) .tb { max-width: 40px; }
+
+/* At the large text sizes, a line a week: its date and time, then its bar across the card. */
+:where([data-layout]) .tlines { display: flex; flex-direction: column; gap: var(--space-2); }
+:where([data-layout]) .tline { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-1) var(--space-2); margin-inline: calc(-1 * var(--space-2)); border-radius: var(--radius-block); }
+:where([data-layout]) .tline > .meter { flex: none; }
+/* Its date and time on one line, to the largest text size. */
+:where([data-layout]) .tline > .anline { gap: 0 var(--space-2); font-size: var(--fs-meta); line-height: var(--lh-meta); }
+:where([data-layout]) .tline.on { background: var(--wash); font-weight: var(--fw-strong); }
+/* On the wash of the week on view, the track keeps its edge. */
+:where([data-layout]) .tline.on > .meter { box-shadow: inset 0 0 0 var(--border-hairline) var(--line); }
+
+/* How a card counts, beside its heading. */
+:where([data-layout]) .analytics .cardhead:has(> .anrule) { justify-content: flex-start; }
+:where([data-layout]) .anrule { position: relative; display: inline-flex; margin: calc(-1 * var(--space-2)) 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-4)); }

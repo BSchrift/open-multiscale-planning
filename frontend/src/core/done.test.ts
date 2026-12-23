@@ -83,14 +83,14 @@ const worked = (day: DoneDay) => day.worked.map((w) => w.block.title);
 describe('a day’s done list', () => {
   it('reads the mockups’ sample day: what was finished, time worked, and what is waiting for an answer', () => {
     const day = doneOn('2026-11-12', sample(), clock);
-    expect(finished(day)).toEqual(['Draft the summary', 'Draft chapters', 'Pay the water bill', 'Water the plants']);
-    expect(worked(day)).toEqual(['Piano practice', 'Outline chapter 3', 'Plan next week']);
+    expect(finished(day)).toEqual(['Piano practice', 'Draft the summary', 'Draft chapters', 'Pay the water bill', 'Water the plants']);
+    expect(worked(day)).toEqual(['Outline chapter 3', 'Plan next week']);
     expect(day.unmarked.map((u) => u.block.title)).toEqual(['Fix the login redirect']);
-    expect(day.total).toEqual({ finished: 4, worked_min: 270, by_kind: { project: 180, practice: 30, one_off: 30, planning: 30 } });
+    expect(day.total).toEqual({ finished: 5, worked_min: 270, by_kind: { project: 180, practice: 30, one_off: 30, planning: 30 } });
   });
 
   it('lists a project task’s finish with its project and milestone, and the block it came from under it rather than twice', () => {
-    const summary = doneOn('2026-11-12', sample(), clock).finished[0]!;
+    const summary = doneOn('2026-11-12', sample(), clock).finished.find((f) => f.id === 'summary')!;
     expect(summary).toMatchObject({ type: 'task', task_id: 'summary', kind: 'project', project: 'Write the report', milestone: 'Draft chapters', at: at(12, '10:30'), deleted: false });
     expect(summary.work.map((w) => [w.block.id, w.minutes])).toEqual([['b-summary', 90]]);
   });
@@ -123,7 +123,22 @@ describe('a day’s done list', () => {
     records.blocks.push(block('piano-skipped', 12, '07:00', '07:30', { practice_id: 'pr', title: 'Piano practice', result: 'not', logged_min: 0 }));
     records.blocks[0] = { ...records.blocks[0]!, logged_min: 20 };
     const day = doneOn('2026-11-12', records, clock);
-    expect(day.worked.filter((w) => w.kind === 'practice').map((w) => [w.block.id, w.minutes])).toEqual([['piano', 20]]);
+    expect(day.finished.filter((f) => f.kind === 'practice').map((f) => [f.id, f.type, f.work[0]!.minutes])).toEqual([['piano', 'block', 20]]);
+  });
+
+  it('counts each block and session answered Done as done under its own name, beside what was finished', () => {
+    const records = sample();
+    // Two blocks answered Done whose task was opened again since, and one Partly.
+    records.blocks.push(block('b-login-1', 12, '19:00', '19:30', { task_id: 'login', title: 'Fix the login redirect', task_kind: 'project', result: 'done' }));
+    records.blocks.push(block('b-login-2', 12, '20:00', '21:00', { task_id: 'login', title: 'Fix the login redirect', task_kind: 'project', result: 'done' }));
+    const day = doneOn('2026-11-12', records, clock);
+    const login = day.finished.filter((f) => f.task_id === 'login');
+    expect(login.map((f) => [f.id, f.type, f.project, f.at, f.work.map((w) => w.minutes)])).toEqual([
+      ['b-login-1', 'block', 'Website refresh', at(12, '19:30'), [30]],
+      ['b-login-2', 'block', 'Website refresh', at(12, '21:00'), [60]],
+    ]);
+    expect(day.total.finished).toBe(day.finished.length);
+    expect(worked(day)).not.toContain('Fix the login redirect');
   });
 
   it('counts a planning block’s time, but not planning as something finished', () => {
@@ -135,7 +150,7 @@ describe('a day’s done list', () => {
   it('reaches a milestone when the last of its tasks is finished, or when it was marked met', () => {
     const records = sample();
     const day = doneOn('2026-11-12', records, clock);
-    expect(day.finished[1]).toMatchObject({ type: 'milestone', id: 'm1', title: 'Draft chapters', project: 'Write the report', at: at(12, '10:30') });
+    expect(day.finished.find((f) => f.type === 'milestone')).toMatchObject({ type: 'milestone', id: 'm1', title: 'Draft chapters', project: 'Write the report', at: at(12, '10:30') });
     // Marked met with no tasks of its own.
     records.milestones.push({ id: 'm2', project_id: 'p2', title: 'Launch beta', met_at: at(12, '12:00') });
     // All its tasks done but dropped: not reached.
@@ -228,9 +243,9 @@ describe('a day’s done list', () => {
     records.completions = records.completions.map((c) => (c.id === 'c-water' ? { ...c, deleted_at: at(12, '13:31') } : c));
     records.tasks = records.tasks.map((t) => (t.id === 'water' ? { ...t, done_at: null } : t));
     const day = doneOn('2026-11-12', records, clock);
-    expect(finished(day)).toEqual(['Water the plants']);
-    // Their blocks' time still counts.
-    expect(worked(day)).toEqual(['Piano practice', 'Draft the summary', 'Outline chapter 3', 'Pay the water bill', 'Plan next week']);
+    // Their blocks, answered Done, still count.
+    expect(day.finished.map((f) => f.id)).toEqual(['piano', 'b-summary', 'b-water', 'c-plants']);
+    expect(worked(day)).toEqual(['Outline chapter 3', 'Plan next week']);
   });
 
   it('opens an empty day as an empty list', () => {
@@ -324,13 +339,13 @@ describe('a day’s done list with the tag filter', () => {
   it("gives each finish and each block its task's tags, a completion its task's, and none for tags it can't read", () => {
     const day = doneOn('2026-11-12', tagged(), clock);
     expect(day.finished.map((f) => [f.title, f.tags])).toEqual([
+      ['Piano practice', []],
       ['Draft the summary', ['writing']],
       ['Draft chapters', []],
       ['Pay the water bill', []],
       ['Water the plants', ['home']],
     ]);
     expect(day.worked.map((w) => [w.block.title, w.tags])).toEqual([
-      ['Piano practice', []],
       ['Outline chapter 3', ['writing', 'deep']],
       ['Plan next week', []],
     ]);

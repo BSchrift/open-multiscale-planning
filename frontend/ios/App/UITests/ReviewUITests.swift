@@ -74,13 +74,13 @@ final class AnalyticsUITests: ShellTestCase {
         exists(app.labeled("Analytics"))
         exists(app.labeled(weekLabel(monday)))
         exists(app.labeled("Learn to bake bread"))
-        exists(app.labeled("Project tasks: 1 done, 1 not done"))
+        exists(app.labeled("Project tasks"))
         XCTAssertFalse(app.labeled("Next week").isEnabled, "Next week goes past this week")
 
         // Last week holds only its evening that didn't hold.
         app.tapLabeled("Previous week", until: app.labeled(weekLabel(Calendar.current.date(byAdding: .day, value: -7, to: monday)!)))
         exists(app.labeled("This week"))
-        exists(app.labeled("Project tasks: 1 not done"))
+        exists(app.labeled("Project tasks"))
         app.tapLabeled("Show each week's numbers", until: app.labeled("Hide each week's numbers"))
 
         // The same evening of the week failed in each of the last five weeks, so the stretch offers to stop suggesting it.

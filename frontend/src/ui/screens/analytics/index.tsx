@@ -2,7 +2,7 @@
 // core/analytics; this file only formats and draws it. A card, or a row, with nothing in it isn't drawn, and a week with
 // nothing planned says so in one line.
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { loadAnalyticsData, raisedEstimates, stretchAnalytics, toggleAvoidedSlot, weekAnalytics } from '../../../core/analytics';
 import type { Pattern, PracticeRow, ReliabilityCount, StretchAnalytics, TrendRow, WeekAnalytics } from '../../../core/analytics';
 import { addDays, formatDate, formatDays, formatMinutes as hm, formatWeekRange, nowInstant, spokenMinutes, thisWeek, today, weekStart } from '../../../core/dates';
@@ -14,13 +14,15 @@ import { ONE_OFFS_BUCKET } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { plural } from '../../../core/words';
 import { useDrawn, useDrawnMark } from '../../app/drawn';
+import { useLargeText } from '../../app/largeText';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { PageTop, PageWhen } from '../../components/PageTop';
+import { Popover } from '../../components/Popover';
 import { Said } from '../../components/Said';
 import { useToast } from '../../components/Toast';
 import { WeekArrows } from '../../components/WeekArrows';
-import { AnswerBadge, Button, Card, Empty, Meter, Segmented } from '../../components/ds';
+import { AnswerBadge, Button, Card, Empty, Meter, Segmented, Sheet } from '../../components/ds';
 import type { Answer, Kind } from '../../components/ds';
 import './analytics.css';
 
@@ -99,7 +101,7 @@ export default function Screen({ params, layout }: ScreenProps) {
       )}
       {!isWeek && <Patterns layout={layout} patterns={(figures as StretchAnalytics).patterns} projects={data.projects} />}
       {!nothing && (
-        <Card title="Time by goal, and One offs" className="stack">
+        <Card title="Time by goal, and One offs" className="stack" actions={<Rule label="How time by goal is counted">A practice's sessions count under its goal, and planning isn't counted.</Rule>}>
           <p className="anmeta">
             <Said {...total} />
           </p>
@@ -109,14 +111,14 @@ export default function Screen({ params, layout }: ScreenProps) {
         </Card>
       )}
       {!nothing && practices.length > 0 && (
-        <Card title="Practices" className="stack">
+        <Card title="Practices" className="stack" actions={<Rule label="How practices are counted">Time worked against each practice's weekly aim, from the week of its first session.</Rule>}>
           {practices.map((r) => (
             <Bar key={r.id} kind="practice" name={r.name} worked={r.spent_min} total={r.target_min} words={workedOf(r.spent_min, r.target_min, aimed(r))} />
           ))}
         </Card>
       )}
       {reliability.project.total + reliability.one_offs.total > 0 && (
-        <Card title="Reliability" className="stack">
+        <Card title="Reliability" className="stack" actions={<Rule label="How Reliability is counted">Done and Partly as a share of the blocks you answered. Moving a block before it starts doesn't count.</Rule>}>
           {figures.unanswered > 0 && <p className="anmeta">{plural(figures.unanswered, 'block')} to answer</p>}
           {reliability.project.total > 0 && <Reliability kind="project" name="Project tasks" count={reliability.project} />}
           {reliability.one_offs.total > 0 && <Reliability kind="oneoff" name="One offs" count={reliability.one_offs} />}
@@ -211,6 +213,40 @@ function Patterns(props: { layout: Layout; patterns: Pattern[]; projects: { id: 
   );
 }
 
+/** How a card counts, behind a quiet button beside its heading: a popover under it on desktop, a sheet on phone. */
+function Rule(props: { label: string; children: string }) {
+  const { layout } = useApp();
+  const [open, setOpen] = useState(false);
+  // A press on the button is a press outside the popover too, which has closed it by the time the click comes.
+  const wasOpen = useRef(false);
+  const close = () => setOpen(false);
+  const rule = <p className="anmeta">{props.children}</p>;
+  return (
+    <span className="anrule">
+      <Button
+        variant="icon"
+        type="button"
+        icon="info"
+        label={props.label}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onPointerDown={() => void (wasOpen.current = open)}
+        onClick={(event) => setOpen(event.detail ? !wasOpen.current : !open)}
+      />
+      {open &&
+        (layout === 'phone' ? (
+          <Sheet title={props.label} onClose={close}>
+            {rule}
+          </Sheet>
+        ) : (
+          <Popover label={props.label} onClose={close}>
+            {rule}
+          </Popover>
+        ))}
+    </span>
+  );
+}
+
 /** A name and its amount on one line, the amount under it where there's no room, over the one meter. */
 function Bar(props: { kind: Kind; name: string; worked: Minutes; total: Minutes; words: { shown: string; said: string } }) {
   const { kind, name, worked, words } = props;
@@ -235,26 +271,24 @@ const ANSWERS: readonly { of: 'done' | 'partly' | 'not'; words: string; answer: 
   { of: 'not', words: 'not done', answer: 'notdone' },
 ];
 
-/** How a kind's blocks were answered, drawn as the blocks are: Done solid, Partly in its tint and edge, Not done empty. */
+/** The share of a kind's answered blocks that were done or partly, and how each was answered under it. */
 function Reliability(props: { kind: Kind; name: string; count: ReliabilityCount }) {
   const { kind, name, count } = props;
-  const parts = ANSWERS.filter((a) => count[a.of] > 0);
+  const blocks = plural(count.total, 'block');
   return (
-    <div className={`anbar k-${kind}${kind === 'oneoff' ? ' apart' : ''}`}>
-      <div className="anline">
-        <span>{name}</span>
-        <span>
-          <span className="strong">{count.pct}%</span>
-          <span className="quiet"> of {plural(count.total, 'block')}</span>
-        </span>
+    <div className={`anbar${kind === 'oneoff' ? ' apart' : ''}`}>
+      <div className="anbar" role="meter" aria-label={name} aria-valuemin={0} aria-valuenow={count.pct} aria-valuemax={100} aria-valuetext={`${count.pct}% of ${blocks} done or partly`}>
+        <div className="anline">
+          <span>{name}</span>
+          <span>
+            <span className="strong">{count.pct}%</span>
+            <span className="quiet"> of {blocks}</span>
+          </span>
+        </div>
+        <Meter apart kind={kind} now={count.pct} max={100} />
       </div>
-      <div className="ansplit" role="img" aria-label={`${name}: ${parts.map((a) => `${count[a.of]} ${a.words}`).join(', ')}`}>
-        {parts.map((a) => (
-          <span key={a.of} className={`s-${a.answer}`} style={{ flex: count[a.of] }} />
-        ))}
-      </div>
-      <div className="ankey" aria-hidden="true">
-        {parts.map((a) => (
+      <div className="ankey">
+        {ANSWERS.filter((a) => count[a.of] > 0).map((a) => (
           <span key={a.of}>
             <AnswerBadge answer={a.answer} />
             {count[a.of]} {a.words}
@@ -278,13 +312,16 @@ function Halves(props: { children: string }) {
 /**
  * The last weeks' time worked, all of it and each goal's, on one scale. The week on view takes the current place's look
  * down every row. The dates and numbers are fixed columns, whose words stop growing at Caption's 23pt size (.fixedcols),
- * so each bar's name says its week and time in full.
+ * so each bar's name says its week and time in full. At the large text sizes the chart turns on its side instead, a line a
+ * week, whose words are full size.
  */
 function Trend(props: { layout: Layout; figures: WeekAnalytics; isWeek: boolean; delta(r: TrendRow): { shown: string; said: string } | null }) {
   const [nums, setNums] = useState(false);
   const id = useId();
   const { rows, weeks } = props.figures.trend;
   const phone = props.layout === 'phone';
+  const large = useLargeText();
+  const most = Math.max(...rows[0]!.bars.map((b) => b.min));
   // A week on view is one place; a stretch's weeks are most of them, so there only its dates are strong.
   const col = (w: LocalDate) => (!props.figures.weeks.includes(w) ? undefined : props.isWeek ? 'on' : 'in');
   return (
@@ -292,20 +329,25 @@ function Trend(props: { layout: Layout; figures: WeekAnalytics; isWeek: boolean;
       title="Time worked, week over week"
       className="stack trend"
       actions={
-        phone && (
-          <Button variant="quiet" type="button" aria-expanded={nums} onClick={() => setNums(!nums)}>
-            {nums ? "Hide each week's numbers" : "Show each week's numbers"}
-          </Button>
-        )
+        <>
+          <Rule label="How time worked is counted">Each bar is one week, on the same scale.</Rule>
+          {phone && !large && (
+            <Button variant="quiet" type="button" aria-expanded={nums} onClick={() => setNums(!nums)}>
+              {nums ? "Hide each week's numbers" : "Show each week's numbers"}
+            </Button>
+          )}
+        </>
       }
     >
-      <div className="taxis fixedcols" aria-hidden="true">
-        {weeks.map((w) => (
-          <span key={w} className={col(w)}>
-            <Halves>{formatDate(w)}</Halves>
-          </span>
-        ))}
-      </div>
+      {!large && (
+        <div className="taxis fixedcols" aria-hidden="true">
+          {weeks.map((w) => (
+            <span key={w} className={col(w)}>
+              <Halves>{formatDate(w)}</Halves>
+            </span>
+          ))}
+        </div>
+      )}
       {rows.map((r, i) => {
         const change = props.delta(r);
         const kind = kindOf(r.id);
@@ -325,16 +367,28 @@ function Trend(props: { layout: Layout; figures: WeekAnalytics; isWeek: boolean;
                 )}
               </span>
             </div>
-            <div className="tbars">
+            <div className={large ? 'tlines' : 'tbars'}>
               {r.bars.map((b) => {
                 const range = formatWeekRange(b.week);
                 const here = props.isWeek && b.on;
+                const said = `${range}, ${b.min ? `${spokenMinutes(b.min)} worked` : 'nothing worked'}`;
+                if (large) {
+                  return (
+                    <span key={b.week} className={`tline${here ? ' on' : ''}`} role="img" aria-label={said} aria-current={here || undefined}>
+                      <span className="anline">
+                        <span>{formatDate(b.week)}</span>
+                        <span>{hm(b.min)}</span>
+                      </span>
+                      <Meter apart kind={kind} now={b.min} max={most} />
+                    </span>
+                  );
+                }
                 return (
                   <span
                     key={b.week}
                     className={`tcol${here ? ' on' : ''}`}
                     role="img"
-                    aria-label={`${range}, ${b.min ? `${spokenMinutes(b.min)} worked` : 'nothing worked'}`}
+                    aria-label={said}
                     aria-current={here || undefined}
                     data-tip={`${range}: ${hm(b.min)}`}
                   >
@@ -343,7 +397,7 @@ function Trend(props: { layout: Layout; figures: WeekAnalytics; isWeek: boolean;
                 );
               })}
             </div>
-            {nums && (
+            {nums && !large && (
               <div className="taxis tnums fixedcols" aria-hidden="true">
                 {r.bars.map((b) => (
                   <span key={b.week}>

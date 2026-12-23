@@ -29,13 +29,13 @@ describe("today's Done line", () => {
     expect(t.nav().route).toMatchObject({ area: 'done', params: { day: DAY } });
   });
 
-  it('counts only finishes as done: a block answered Done that finishes nothing adds its time', async () => {
+  it('counts a session answered Done as done, though it finishes nothing', async () => {
     await open(async (w) => {
       await w.create('practice', { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' }, 'pr');
       await w.create('time_block', { practice_id: 'pr', start: at('09:00'), end: at('09:30'), tz: ZONE }, 'piano');
       await w.create('block_outcome', { result: 'done', logged_min: 30, answered_at: NOW }, outcomeId('piano'));
     });
-    expect(await screen.findByRole('button', { name: '30 minutes worked today' })).toHaveTextContent(/^30m worked$/);
+    expect(await screen.findByRole('button', { name: '1 done, 30 minutes worked today' })).toHaveTextContent(/^1 done · 30m worked$/);
   });
 
   it("takes the Now card's place once nothing's left on the day", async () => {

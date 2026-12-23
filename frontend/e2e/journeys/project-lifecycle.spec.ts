@@ -74,7 +74,7 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await project.getByRole('button', { name: 'Project settings' }).click();
   await settings.getByRole('button', { name: 'Drop…' }).click();
   await expect(settings.getByText('Drop Clear out the shed?')).toBeVisible();
-  await settings.getByRole('alert').getByRole('button', { name: 'Cancel' }).click();
+  await settings.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
   await expect(settings.getByText('Drop Clear out the shed?')).toHaveCount(0);
   await settings.getByRole('button', { name: 'Drop…' }).click();
   await settings.getByRole('button', { name: 'Yes, drop' }).click();

@@ -142,7 +142,12 @@
   border-top: 1px solid var(--hairline);
 }
 
-/* At the large text sizes the bar scrolls away with the rows, each of its controls on a line of its own. */
+/* At the large text sizes Tags takes a line of its own, over Select. */
+:root[data-text='large'] .inboxbar > .tagslot {
+  flex-basis: 100%;
+}
+
+/* And select mode's bar scrolls away with the rows, each of its controls on a line of its own. */
 :root[data-text='large'] .inboxsel {
   position: static;
   margin-top: 0;

@@ -1393,6 +1393,14 @@ describe('Pick tasks: quick fixes', () => {
       .map((li) => within(li).getAllByRole('button')[0]!)
       .map((b) => (attr === 'text' ? b.textContent : b.getAttribute('aria-label')));
 
+  it('names a row by its title and what its marks show', async () => {
+    const t = await openPlanning({ step: 1, seed: async (w) => (await seedWeek(w), w.set('task', 't1', { notes: 'Ask the library.' })) });
+    const row = await screen.findByRole('button', { name: 'Collect the sources, has details' });
+    expect(row).toHaveAttribute('aria-haspopup', 'dialog');
+    await t.write((w) => w.set('task', 't1', { notes: null }));
+    expect(await screen.findByRole('button', { name: 'Collect the sources' })).toBeInTheDocument();
+  });
+
   it('names each control by its visible words, and groups a project as headings and a list', async () => {
     await openPlanning({ step: 1, seed: twoInGroup });
     const tasks = await screen.findByRole('region', { name: 'Write the report' });

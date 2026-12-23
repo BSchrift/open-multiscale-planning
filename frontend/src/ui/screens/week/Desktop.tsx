@@ -12,7 +12,7 @@ import { addDays, addWeeks, diffDays, formatMinutes, formatTimeOfDay, localMinut
 import { FIRST_BLOCK_MIN } from '../../../core/plan';
 import { defaultSlot, DRAWN_DAY, GRID, otherOffers, slotNotes } from '../../../core/slots';
 import type { Slot, Work } from '../../../core/slots';
-import { onceWhen } from '../../../core/schedule';
+import { isRepeating, onceWhen } from '../../../core/schedule';
 import type { Minutes } from '../../../core/types';
 import { useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
@@ -234,15 +234,20 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     choose(null);
     setOpenItem(openItem === id ? null : id);
   };
-  // A chip dragged onto a day's hours is placed there as To schedule's cards are; onto another day's band, it's given that day.
+  // A chip dragged onto a day's hours is placed there as To schedule's cards are; onto another day's band, it's given that
+  // day. A repeat's days are its schedule's, so a band takes neither its chip nor its card: a day would replace the repeat.
   const dragChip = (e: ReactPointerEvent<HTMLElement>, row: DayListRow) => {
     if ((e.target as HTMLElement).closest('input')) return;
     const item = model.itemFor(row.task);
     dragCard(e, item, model.ctx, {
       ...dragItem(item),
-      band: (date) => {
-        if (date !== row.day) void act.giveDay(row.task, date);
-      },
+      ...(isRepeating(row.task)
+        ? {}
+        : {
+            band: (date: LocalDate) => {
+              if (date !== row.day) void act.giveDay(row.task, date);
+            },
+          }),
     });
   };
   const dragItem = (item: LaneItem) => ({ preview: (slot: Slot | null) => setDropAt(slot && { item, slot }), drop: (slot: Slot) => placeItem(item, slot), haptic: platform.haptic });
@@ -537,7 +542,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                         onToggle={() => toggleItem(x.id)}
                         onPreview={(slot) => setDropAt(slot && { item: x, slot })}
                         onDrop={(slot) => placeItem(x, slot)}
-                        {...(x.task ? { onBand: (date: LocalDate) => void act.giveDay(x.task!, date) } : {})}
+                        {...(x.task && !isRepeating(x.task) ? { onBand: (date: LocalDate) => void act.giveDay(x.task!, date) } : {})}
                       />
                     ))}
                   </div>

@@ -1,0 +1,1 @@
+Dragging a repeating task to another day on Week no longer turns it into a one-time task.

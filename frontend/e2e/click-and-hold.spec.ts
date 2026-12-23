@@ -131,7 +131,10 @@ test('Today: a click that wobbles opens any block, one that moves included; a mo
     // Its toast sits over the foot of the day, where the block now ends.
     await page.getByRole('button', { name: 'Close message' }).click();
     // Its bottom edge changes its length, also with no hold: 15px is half an hour longer.
-    const edge = (await day.getByRole('button', { name: /^Write the report, 4:30pm to 5:30pm/ }).locator('.evh').boundingBox())!;
+    const foot = day.getByRole('button', { name: /^Write the report, 4:30pm to 5:30pm/ }).locator('.evh');
+    // Half an hour later, it can be past the foot of the window.
+    await foot.scrollIntoViewIfNeeded();
+    const edge = (await foot.boundingBox())!;
     const at = { x: edge.x + edge.width / 3, y: edge.y + edge.height / 2 };
     await withClockStill(page, () => grabMouse(page, at));
     await page.mouse.move(at.x, at.y + 15, { steps: 4 });

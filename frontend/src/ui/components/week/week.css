@@ -358,6 +358,8 @@
 }
 [data-layout='phone'] .sfwait::after { content: ''; position: absolute; inset: 0; }
 [data-layout='phone'] .sfwait .sfcounts { display: block; color: var(--ink-2); font-weight: var(--fw-regular); }
+/* A line breaks between counts, never inside one that fits it. */
+[data-layout='phone'] .sfwait .sfcounts > span { display: inline-block; }
 
 @media (prefers-reduced-motion: reduce) {
   [data-layout='phone'] .sfdot,

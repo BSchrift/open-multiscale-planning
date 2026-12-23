@@ -696,6 +696,10 @@ button.lrowtitle:focus-visible::after {
   align-items: stretch;
 }
 
+:root[data-text='large'] .offer {
+  flex-wrap: wrap;
+}
+
 .rowq {
   display: flex;
   flex-wrap: wrap;

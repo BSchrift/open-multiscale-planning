@@ -32,7 +32,8 @@
 :root[data-text='large'] [data-layout='phone'] .sheet.framed.missed { max-height: var(--sheet-room); }
 :root[data-text='large'] [data-layout] .missed .answerbtns { flex-direction: column; align-items: stretch; }
 :root[data-text='large'] [data-layout] .missed .missrow:has(.misstick) { flex-direction: column; align-items: stretch; }
-:root[data-text='large'] [data-layout] .missed .misstick { flex-wrap: wrap; }
+:root[data-text='large'] [data-layout] .missed .misstick { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+:root[data-text='large'] [data-layout] .missed .misstick .quiet { grid-column: 2; }
 /* The minutes' stepper wraps there, its value on a line of its own over minus and plus, so the row's name and value stay
    on the page, in the sheet and in the popup's block section. */
 :root[data-text='large'] [data-layout] .missed .missstep { grid-template-columns: minmax(0, 1fr); }

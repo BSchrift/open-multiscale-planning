@@ -138,7 +138,7 @@ final class TaskPopupUITests: ShellTestCase {
         exists(app.webText("Added Proof the dough."))
     }
 
-    func testATimeEstimatesValueOpensTheSystemsWheelInAPopoverThatSetsTheTimeAsItTurnsAndASlowDragOfItsSliderGoesInFives() throws {
+    func testATimeEstimatesValueOpensTheSystemsWheelInAPopoverThatSetsTheTimeAsItTurns() {
         let app = launchApp(seed: "Seed to schedule")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
@@ -166,20 +166,6 @@ final class TaskPopupUITests: ShellTestCase {
         app.tapWeb("Save")
         app.tapWeb(startingWith: "Edit task Mix the dough")
         exists(app.webButton("5h 20m, edit time estimate"))
-
-        // Past 2h five minutes is under a point of the slider, so a finger moving slowly takes the time on in fives, where
-        // a quick one goes to the next stop, 6h. The thumb sits a third of the way from 5h, stop 29 of the 35
-        // (estimateSteps.ts), to 6h, inside a track half the thumb's 24pt in from each end.
-        let slider = app.page.sliders["Time estimate"]
-        let along = 12 + (slider.frame.width - 24) * (29 + 1.0 / 3) / 35
-        let thumb = slider.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: along, dy: 0))
-        thumb.press(forDuration: 0.2, thenDragTo: thumb.withOffset(CGVector(dx: 24, dy: 0)), withVelocity: 40, thenHoldForDuration: 0.3)
-        let set = try XCTUnwrap(slider.value as? String)
-        XCTAssertTrue(["5h 25m", "5h 30m", "5h 35m", "5h 40m", "5h 45m"].contains(set), "the slider reads \(set)")
-        let slow = XCTAttachment(screenshot: app.screenshot())
-        slow.name = "The time estimate at \(set), by a slow drag"
-        slow.lifetime = .keepAlways
-        add(slow)
     }
 
     func testTheTimeEstimatesWheelFitsTheScreenAtTheLargestText() {

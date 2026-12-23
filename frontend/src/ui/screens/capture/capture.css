@@ -39,6 +39,37 @@
   margin-inline: 0;
 }
 
+/* At the largest text the label has the line, and the value one of its own at the end. */
+:root[data-text='large'] [data-layout] .capform .estslider {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-text='large'] [data-layout] .capform .estslider > .estval {
+  grid-area: 2 / 1;
+  justify-self: end;
+}
+
+:root[data-text='large'] [data-layout] .capform .estslider > input {
+  grid-area: 3 / 1;
+}
+
+/* The week's, the description's and the attachments' labels in the fields' own look. */
+[data-layout] .capform :is(.weeklbl, .notesname, .attachname) {
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-regular);
+}
+
+/* An adder whose words wrap at the larger text sizes keeps them at the line's start. */
+[data-layout] .capform :is(.whenadd, .caplinks) > .btn {
+  text-align: start;
+}
+
+[data-layout='desktop'] .capfoot .capsaves {
+  margin-inline-end: var(--space-2);
+}
+
 /* Where it saves, said once over Cancel and Save, in Meta. */
 .capsaves {
   color: var(--ink-3);
@@ -51,21 +82,14 @@
   padding-bottom: 0;
 }
 
-[data-layout='phone'] .sheet.capture .actionbar > .btn {
+[data-layout='phone'] .sheet.capture .actionbar:not(.stacked) > .btn {
   flex: 1 1 0;
 }
 
-/* At the largest text only the grabber and Cancel and Save stay pinned: the head scrolls with the fields, so they have
-   the screen. */
+/* At the largest text only Cancel and Save stay pinned: the grabber and the head scroll with the fields, so they have the
+   screen. */
 :root[data-text='large'] [data-layout='phone'] .sheet.capture > .sheethead {
   position: static;
-}
-
-:root[data-text='large'] [data-layout='phone'] .sheet.capture > .sheetgrab {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-raised);
-  background: var(--raised);
 }
 
 /* On desktop it's never taller than the window below where it opens: the body scrolls and the foot stays pinned, so Save
@@ -103,8 +127,19 @@
   background: var(--raised);
 }
 
-[data-layout='phone'] .sheet.capture .sheetfoot > .confirmq {
+.capask > .confirmq,
+.sheet.capture .sheetfoot > .confirmq {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.sheet.capture .sheetfoot > .confirmq {
   padding: 0;
+}
+
+.confirmq > p {
+  overflow-wrap: break-word;
 }
 
 /* From a hold on a calendar, or Capture's own day and time: the day and time, then what it overlaps or why it moved. A
@@ -124,8 +159,8 @@
   margin-top: calc((1lh - max(var(--icon-sm), 1em)) / 2);
 }
 
-[data-layout='desktop'] .capsheet .capwhen,
-[data-layout='desktop'] .capsheet .linkoffer {
+[data-layout='desktop'] .capform > .capwhen,
+[data-layout='desktop'] .capform > .linkoffer {
   padding: 0 var(--space-4) var(--space-2);
 }
 
@@ -178,10 +213,6 @@
 /* Add details and Add day: two links a clear gap apart, which wrap from the left at large text. */
 [data-layout='phone'] .caplinks {
   column-gap: var(--space-6);
-}
-
-[data-layout='phone'] .capform .link {
-  text-align: start;
 }
 
 /* The adders in desktop's foot keep its Meta type, flush with the place before them. */

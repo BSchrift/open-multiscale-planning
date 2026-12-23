@@ -78,7 +78,7 @@ test('the filter carries from the Inbox step to Pick tasks and Schedule, and Sel
   await showOnly(page, phone, '#weekend, 2 here');
   await expect(pickRows(page)).toHaveCount(2);
   await expect(page.getByRole('region', { name: 'Write the report' })).toHaveCount(0);
-  if (phone) await page.getByRole('button', { name: 'More: change aims, select' }).click();
+  if (phone) await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Select', exact: true }).click();
   await page.getByRole('button', { name: 'Select all shown (2)' }).click();
   // The fence is in this week already, so Add counts only the loaf.

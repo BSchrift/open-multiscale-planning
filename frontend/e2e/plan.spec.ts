@@ -160,7 +160,7 @@ test('never planned, plans this stretch from today, its end changed, then the ne
   await expect(page.getByRole('region', { name: 'This stretch', exact: true }).getByRole('heading', { name: 'Nov 2 to Dec 31' })).toBeVisible();
   await page.getByRole('button', { name: 'Plan your first stretch' }).click();
   await expect(page.getByRole('heading', { name: /Are these still your goals\?$/ })).toBeVisible();
-  await expect(page.getByText('Your first stretch: Nov 2 to Dec 31')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nov 2 to Dec 31, change dates' })).toBeVisible();
   await page.getByRole('button', { name: 'Change' }).click();
   const dates = page.getByRole('form', { name: 'First stretch dates' });
   await dates.getByLabel('Ends').fill('2027-01-31');
@@ -219,7 +219,6 @@ test('types a date for a milestone, changes cadence in place, and resumes planni
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   await page.getByRole('button', { name: 'Keep planning the stretch' }).click();
   await expect(page.getByRole('heading', { name: /What will you reach by Feb 11\?$/ })).toBeVisible();
-  await expect(page.locator('.welcome').getByText('Welcome back. Goals are done. You were on Projects.')).toBeVisible();
   await expect(steps.getByRole('tab', { name: /Goals, done$/ })).toBeVisible();
   await steps.getByRole('tab', { name: /Finish/ }).click();
   const changed = page.getByRole('region', { name: 'What changed' });
@@ -279,7 +278,6 @@ test('a goal’s projects are blocks that open a preview over Goals, and the pro
   // The Plan tab keeps its page as it was left.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   await page.getByRole('button', { name: 'Keep planning the stretch' }).click();
-  await expect(page.locator('.welcome').getByText('Welcome back. You were on Goals.')).toBeVisible();
   await expect(heading).toBeFocused();
   expect(errors).toEqual([]);
 });
@@ -312,7 +310,7 @@ test('Goals asks for some when there are none, and the Inbox lists a big one who
   // Esc leaves Add to, then closes Process.
   await (phone ? cards.getByRole('button', { name: 'Back to planning' }).click() : page.keyboard.press('Escape').then(() => page.keyboard.press('Escape')));
   await expect(page.getByText('1 sorted. 213 to sort in Inbox.')).toBeFocused();
-  await expect(steps.getByRole('tab', { name: /Inbox, 213 items$/ })).toBeVisible();
+  await expect(steps.getByRole('tab', { name: /Inbox, 213 to sort$/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

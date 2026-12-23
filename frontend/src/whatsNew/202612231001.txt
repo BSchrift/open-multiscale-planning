@@ -1,0 +1,1 @@
+Leaving planning from the sidebar, a shortcut or Search now saves it, as Save and exit does.

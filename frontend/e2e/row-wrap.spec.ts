@@ -115,7 +115,7 @@ test('Pick tasks: a long name and a long link wrap inside the name, with the che
   // Nothing in the Inbox, so planning opens on Pick tasks. Does it fit reads the week on its own, so it can draw after
   // the step has, as a line above it that moves the rows down; once it's in, a row measured stays put.
   await startPlanningOnToday(page);
-  await expect(page.getByText('Does it fit?', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Does it fit\?$/ })).toBeVisible();
   // With no aim and nothing that needs you, the fence starts under Other projects, and opens in place.
   await page.getByRole('button', { name: 'Show Paint the fence, 5 tasks', exact: true }).click();
   const row = (name: string) => page.locator('.tk.editrow').filter({ has: page.getByRole('button', { name: `${name}`, exact: true }) });

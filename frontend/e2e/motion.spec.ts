@@ -740,7 +740,7 @@ test('a task added in planning shows the week-fit ring larger for between half a
   expect(shown.life[0]).toBeLessThanOrEqual(750);
   // The arcs sweep, and have before it fades.
   expect(shown.sweeps.length).toBeGreaterThan(0);
-  expect(Math.max(...shown.sweeps)).toBeLessThan(shown.life[0]! - (await token(page, '--dur-medium')));
+  expect(Math.max(...shown.sweeps)).toBeLessThanOrEqual(shown.life[0]! - (await token(page, '--dur-medium')));
   expect(shown.width).toBeGreaterThan(3 * small!.width);
   expect(shown).toMatchObject({ inside: true, hit: false, focus: false, position: 'fixed' });
 
@@ -755,23 +755,26 @@ test('a task added in planning shows the week-fit ring larger for between half a
   expect(await stillRunning(page)).toBe(0);
 });
 
-test('on phone at the largest text, with the small week-fit ring scrolled away, the larger one for a task added in planning keeps off its row', async ({ page }, info) => {
+test('on phone at the largest text, with the small week-fit ring scrolled away, the larger one for tasks added in planning keeps off the row each is on', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "The phone's text sizes");
   await openPick(page);
   await textSize(page, 53);
-  const add = page.getByRole('button', { name: 'Add 30m to this week: Buy flour' });
-  const row = page.locator('li', { has: page.getByRole('button', { name: 'Edit task Buy flour', exact: true }) });
-  await row.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  const rowOf = (title: string) => page.locator('li', { has: page.getByRole('button', { name: `Edit task ${title}`, exact: true }) });
+  await rowOf('Buy flour').evaluate((el) => el.scrollIntoView({ block: 'start' }));
   await expect(page.locator('.planning .fitring').first()).not.toBeInViewport();
   const held = await holdRing(page, 300);
-  await add.click();
-  await expect(page.locator('.fitpop')).toHaveText('+30m');
-  const [ring, its] = [(await page.locator('.fitpop').boundingBox())!, (await row.boundingBox())!];
-  expect(ring.y >= its.y + its.height || ring.y + ring.height <= its.y, `the ring at ${ring.y} is off the row at ${its.y}, ${its.height} tall`).toBe(true);
-  expect(ring.x).toBeGreaterThanOrEqual(0);
-  expect(ring.x + ring.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  const ring = page.locator('.fitpop');
+  // The second as the first still shows, its row right under the first's, where the ring went.
+  for (const [title, added] of [['Buy flour', '30m'], ['Wash the bowls', '1h']] as const) {
+    await page.getByRole('button', { name: `Add ${added} to this week: ${title}` }).click();
+    await expect(ring).toHaveText(`+${added}`);
+    const [at, row] = [(await ring.boundingBox())!, (await rowOf(title).boundingBox())!];
+    expect(at.y >= row.y + row.height || at.y + at.height <= row.y, `the ring at ${at.y} is off ${title} at ${row.y}, ${row.height} tall`).toBe(true);
+    expect(at.x).toBeGreaterThanOrEqual(0);
+    expect(at.x + at.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
   await held.go();
-  await expect(page.locator('.fitpop')).toHaveCount(0);
+  await expect(ring).toHaveCount(0);
 });
 
 test('with reduced motion a task added in planning shows no larger ring', async ({ page }) => {

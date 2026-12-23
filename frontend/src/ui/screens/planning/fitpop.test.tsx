@@ -80,13 +80,19 @@ describe('the larger ring as you add to the week', () => {
     expect(pop()).toBeUndefined();
   });
 
-  it('ends its arc where the small ring does, with what was added at least long enough to see', async () => {
-    await open();
-    await add('Add 2h to this week: Collect the sources');
-    await fits('3h 30m planned');
-    // 3h 30m of 98h, 2h of it just added, which alone would be a fiftieth of the circle.
-    expect(arc('ffill').end).toBeCloseTo(3.5 / 98, 3);
+  it('ends where the small ring does, after a gap from what was there before, which it reaches back over when too short to see', async () => {
+    const some = async (w: Writer) => {
+      await seedWeek(w);
+      await w.create('task', { kind: 'one_off', title: 'Paint the house', estimate_min: 1800, schedule: { type: 'once', from: '2026-11-03' } }, 'o9');
+    };
+    await openPlanning({ step: 1, seed: some });
+    await fits('31h 30m planned');
+    await add('Add 1h to this week: Fix the gate');
+    await fits('32h 30m planned');
+    expect(arc('fadd').end).toBeCloseTo(32.5 / 98, 3);
+    // An hour of 98 is a hundredth of the circle.
     expect(arc('fadd').len).toBeCloseTo(0.05, 3);
+    expect(arc('ffill').end).toBeCloseTo(32.5 / 98 - 0.05 - 0.012, 3);
   });
 
   it('carries on one ring as adds come quickly, starting its time again', async () => {
@@ -122,7 +128,9 @@ describe('the larger ring as you add to the week', () => {
     await fits('2h 10m over');
     expect(pop()!.querySelector('svg')).toHaveClass('over');
     expect(arc('ffill').len).toBeCloseTo(1, 3);
+    // 2h 10m over, on the line inside, all of it just added.
     expect(arc('flap').len).toBeCloseTo(130 / (98 * 60), 3);
+    expect(arc('fadd')).toEqual({ len: expect.closeTo(130 / (98 * 60), 3), end: expect.closeTo(130 / (98 * 60), 3) });
   });
 
   it('plays for a time chosen in the popover, made longer only', async () => {
@@ -191,6 +199,7 @@ describe('the larger ring as you add to the week', () => {
     await file();
     await waitFor(() => expect(runs).toHaveLength(1));
     expect(pop()).toHaveTextContent(/^\+30m$/);
+    expect(document.querySelector('.toast')).toHaveTextContent('Added Call the bank to One offs and to the plan. 30m planned.');
   });
 
   it('plays for a task captured into the week planned, and not for one into the week after', async () => {

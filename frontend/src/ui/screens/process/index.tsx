@@ -25,7 +25,7 @@
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
-import { addWeeks, formatDate, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
+import { addWeeks, formatDate, formatMinutes, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
 import { backlogTitle, fileToBacklog } from '../../../core/backlog';
 import { setLater } from '../../../core/later';
 import { applyPlanChange, dueAfter, effectiveDue, msReached, sortedMilestones } from '../../../core/plan';
@@ -218,6 +218,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // Each change comes back with what it wrote, for the undo history.
   const write = useMutation(async (w, fn: (w: Writer) => Promise<PlanChange>) => recorded(w.sql, await fn(w)));
   const busy = useRef(false);
+  /** The minutes the item just added to a week went in at. */
+  const weekMinutes = useRef<Minutes>(0);
   // The form for a new home, and what opened it, by its key, which gets focus back when it closes.
   const [form, setForm] = useState<{ kind: HomeKind; name?: string; keep: boolean; opener: string } | null>(null);
   // The goal picked last, where the next form starts.
@@ -488,7 +490,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     busy.current = false;
     if (done === undefined) return false;
     const reverse = done?.reverse ?? null;
-    if (planning && item && reverse?.writes.some((x) => x.id === weekPickId(planning, item.id))) addedToWeek(planning);
+    const planned = !!planning && !!item && !!reverse?.writes.some((x) => x.id === weekPickId(planning, item.id));
+    if (planned) addedToWeek(planning);
     const { change } = options;
     const changes: UndoStep[] =
       done && change && item ? [{ name: change.name, words: change.words?.() ?? says(), subject: change.subject?.() ?? { type: 'task', id: item.id }, ...done }] : [];
@@ -531,7 +534,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       refocus.current = step.made ? 'add' : 'pick';
       refocusFor.current = queue[step.idx]?.id;
     }
-    toast.show(says(), { undo: () => undoFromToast(entry) });
+    // Planning's ring shows the minutes, which are the app's own for an item with no estimate, so they're said too.
+    toast.show(says(), { undo: () => undoFromToast(entry), ...(planned ? { spoken: `${formatMinutes(weekMinutes.current)} planned.` } : {}) });
     if (!queue[step.idx]) finish(step);
     return true;
   };
@@ -583,6 +587,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const addToWeek = async (w: Writer, minutes: Minutes, reverse: PlanChange): Promise<PlanChange> => {
     // Next week is the same pick, dated a week later.
     const week = addWeeks(planning ?? thisWeek(clock), s.week === 'next' ? 1 : 0);
+    weekMinutes.current = minutes;
     await setWeekPick(w, week, item!.id, minutes);
     return { writes: [{ type: 'week_pick', id: weekPickId(week, item!.id), fields: { deleted_at: nowInstant(clock) } }, ...reverse.writes] };
   };

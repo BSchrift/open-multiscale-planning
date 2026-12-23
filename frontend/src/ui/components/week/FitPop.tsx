@@ -1,9 +1,9 @@
 // The week-fit ring, larger for a moment as someone adds to the week in planning: it grows out of the small ring, sweeps
-// from the share before to the share now with what was added in its middle, and fades back into it, 650ms in all. The
-// part added is drawn thicker, over what was there before drawn paler, and never too short to see, since half an hour is
-// about half a percent of a week. It ends where the small ring does. Another add while it shows carries on from what's
-// drawn and starts its time again. It takes no taps or focus, and screen readers skip it: the toast and Does it fit's
-// words say the same.
+// to the share now with what was added in its middle, and fades as it shrinks back, 650ms in all. The part added is
+// drawn thicker, after what was there before drawn paler, and never too short to see, since half an hour is about half
+// a percent of a week. It ends where the small ring does. Another add while it shows carries on from what's drawn and
+// starts its time again. It takes no taps or focus, and screen readers skip it: the message for the add, or Does it
+// fit's words, say the same.
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -27,59 +27,71 @@ export interface FitAdd {
   to: Fit;
 }
 
-/** The shortest the added part is drawn, as a share of the circle. */
+/** The shortest the added part is drawn, as a share of the circle, reaching back over what was there before. */
 const SEEN = 0.05;
-/** How far it keeps from the window's edges and the row added, in pixels. */
+/** The least it ends at, with next to nothing in the week or just past full. */
+const LEAST = 0.015;
+/** What's left between it and what was there before, so they're told apart by more than their tone. */
+const SPLIT = 0.012;
+/** How far the ring keeps from the window's edges and what it keeps off, in pixels. */
 const GAP = 8;
 
-/** The arcs: how full, how far over, and where the added part starts and how long it is, on the ring or, past full, on the line inside it. */
+/** The arcs: what was there before, how far over, and where the added part starts and how long it is, on the ring or, past full, on the line inside it. */
 function arcs({ from, to }: Pick<FitAdd, 'from' | 'to'>) {
   const lap = to.state === 'over' ? 1 : 0;
-  const end = Math.max(SEEN, Math.min(1, to.share - lap));
+  const end = Math.max(LEAST, Math.min(1, to.share - lap));
   const start = Math.max(0, Math.min(from.share - lap, end - SEEN));
-  return { state: to.state, full: lap || to.share, over: lap && to.share - 1, start, added: end - start };
+  return { state: to.state, lap, before: lap || start - SPLIT, over: lap && to.share - 1, start, added: end - start };
 }
 
-/** ring: the small ring it grows from. row: the row just added, if one was, which it never covers. */
-export function FitPop(props: { add: FitAdd; ring(): Element | null; row(): Element | null; onGone(): void }) {
+/** ring: the small ring it grows from. off: what it never covers, such as the row just added. */
+export function FitPop(props: { add: FitAdd; ring(): Element | null; off(): Element | null; onGone(): void }) {
   const { add } = props;
   const el = useRef<HTMLDivElement>(null);
   const [root] = useState(() => document.querySelector<HTMLElement>('[data-layout]') ?? document.body);
-  // Drawn first as the week was, with nothing added yet where that will go.
-  const [drawn, setDrawn] = useState(() => ({ ...arcs({ from: add.from, to: add.from }), start: arcs(add).start, added: 0 }));
-  /** Where its middle is, once placed, and how it was drawn when the next add took over. */
-  const at = useRef<{ x: number; y: number } | null>(null);
-  const was = useRef<Keyframe | null>(null);
+  // Drawn first with nothing added yet, in the colour the week had, and past full, as full as it was.
+  const [drawn, setDrawn] = useState(() => {
+    const to = arcs(add);
+    return { ...to, state: add.from.state, before: to.lap ? add.from.share : to.before, over: to.lap && add.from.share - 1, added: 0 };
+  });
+  /** Where its middle was and how it was drawn when the next add took over. */
+  const was = useRef<{ x: number; y: number; opacity: string; transform: string } | null>(null);
 
   useLayoutEffect(() => {
     const box = el.current!;
     const small = props.ring()?.getBoundingClientRect();
     if (!small || typeof box.animate !== 'function') return props.onGone();
-    const [x, y] = [small.left + small.width / 2, small.top + small.height / 2];
-    if (!at.current) {
-      const half = box.offsetWidth / 2 + GAP;
-      // Below the status bar, where the flow starts at the accessibility text sizes, with the small ring scrolled away.
-      const top = props.ring()!.closest('.flowpane')?.getBoundingClientRect().top ?? 0;
-      const within = (n: number, from: number, to: number) => Math.max(from + half, Math.min(to - half, n));
-      const middle = { x: within(x, 0, innerWidth), y: within(y, top, innerHeight) };
-      const row = props.row()?.getBoundingClientRect();
-      if (row && row.left < middle.x + half && row.right > middle.x - half && row.top < middle.y + half && row.bottom > middle.y - half) middle.y = within(row.bottom + half, top, innerHeight);
-      Object.assign(box.style, { left: `${middle.x}px`, top: `${middle.y}px` });
-      at.current = middle;
+    const half = box.offsetWidth / 2 + GAP;
+    // Below the status bar, where the flow starts at the accessibility text sizes, with the small ring scrolled away.
+    const top = props.ring()!.closest('.flowpane')?.getBoundingClientRect().top ?? 0;
+    const [ringX, ringY] = [small.left + small.width / 2, small.top + small.height / 2];
+    const x = Math.max(half, Math.min(innerWidth - half, ringX));
+    let y = Math.max(top + half, Math.min(innerHeight - half, ringY));
+    const off = props.off()?.getBoundingClientRect();
+    if (off && off.left < x + half && off.right > x - half && off.top < y + half && off.bottom > y - half) {
+      y = off.bottom + half;
+      if (y + half > innerHeight) return props.onGone();
     }
+    Object.assign(box.style, { left: `${x}px`, top: `${y}px` });
     // Read before the new share is drawn, so the arcs have somewhere to sweep from.
     void getComputedStyle(box.querySelector('.ffill')!).strokeDasharray;
     setDrawn(arcs(add));
     const [appears, sweeps, fades] = [ms('--dur-fast'), ms('--dur-slow'), ms('--dur-medium')];
     const duration = sweeps + 2 * fades;
     const easing = getComputedStyle(box).getPropertyValue('--ease').trim() || 'ease-out';
-    const away = { opacity: 0, transform: `translate(${x - at.current.x}px, ${y - at.current.y}px) scale(${small.width / box.offsetWidth})` };
+    // Out of the small ring and back into it while that's in sight, and in its own place while it isn't.
+    const seen = document.elementFromPoint?.(ringX, ringY)?.closest('.fitbar, .fitline');
+    const away = { opacity: 0, transform: `translate(${seen ? ringX - x : 0}px, ${seen ? ringY - y : 0}px) scale(${small.width / box.offsetWidth})` };
+    const last = was.current;
+    const start = last ? { opacity: last.opacity, transform: `translate(${last.x - x}px, ${last.y - y}px) ${last.transform.replace('none', '')}` } : away;
     const whole = { opacity: 1, transform: 'none' };
-    const run = box.animate([{ ...(was.current ?? away), easing }, { ...whole, offset: appears / duration }, { ...whole, offset: 1 - fades / duration }, away], duration);
+    // It fades late as it shrinks, so it covers the small ring until it's near its size.
+    const going = { opacity: 0.8, offset: 1 - fades / 2 / duration };
+    const run = box.animate([{ ...start, easing }, { ...whole, offset: appears / duration }, { ...whole, offset: 1 - fades / duration }, going, away], duration);
     run.finished.then(props.onGone, () => undefined);
     return () => {
       const { opacity, transform } = getComputedStyle(box);
-      was.current = { opacity, transform };
+      was.current = { x, y, opacity, transform };
       run.cancel();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -87,13 +99,14 @@ export function FitPop(props: { add: FitAdd; ring(): Element | null; row(): Elem
 
   const said = `+${formatMinutes(add.minutes)}`;
   return createPortal(
-    <div ref={el} className="fitpop" aria-hidden="true">
-      <svg className={`fitring ${drawn.state}`} viewBox="0 0 36 36">
+    <div ref={el} className={add.n > 1 ? 'fitpop again' : 'fitpop'} aria-hidden="true">
+      <svg className={`fitring ${drawn.state}`} viewBox="-0.5 -0.5 37 37">
         <circle className="ftrack" cx="18" cy="18" r={R} />
-        <circle className="ffill" cx="18" cy="18" r={R} strokeDasharray={dash(drawn.full)} />
+        <circle className="ffill" cx="18" cy="18" r={R} strokeDasharray={dash(drawn.before)} />
         <circle className="flap" cx="18" cy="18" r={R} strokeDasharray={dash(drawn.over)} />
-        <circle className="fadd" cx="18" cy="18" r={R} strokeDasharray={dash(drawn.added)} strokeDashoffset={-round(drawn.start)} />
-        <text x="18" y="18" textAnchor="middle" dominantBaseline="central" transform="rotate(90 18 18)" fontSize={Math.min(6.5, 41 / said.length)}>
+        {/* A new one once over, so it never sweeps back round the ring to the line inside. */}
+        <circle key={drawn.lap} className="fadd" cx="18" cy="18" r={R} strokeDasharray={dash(drawn.added)} strokeDashoffset={-round(drawn.start)} />
+        <text x="18" y="18" textAnchor="middle" dominantBaseline="central" transform="rotate(90 18 18)" fontSize={Math.min(6.5, 37 / said.length)}>
           {said}
         </text>
       </svg>

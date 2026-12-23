@@ -438,7 +438,7 @@ export function PickStep(
           : `Added ${row.title} to ${name(to)}, ${formatMinutes(row.c.left)}.`;
       const step = !to ? 'Remove from this week' : from ? 'Move' : to === 'next' ? 'Add to next week' : 'Add to this week';
       undoable(done, message, { name: step, subject: ofTask(row) }, {
-        ...(to === 'this' && !from ? { spoken: `${fitWords(use.used + row.c.left)}.` } : {}),
+        ...(to === 'this' ? { spoken: `${fitWords(use.used + row.c.left)}.` } : {}),
       });
     },
     dropTask: async (row) => {

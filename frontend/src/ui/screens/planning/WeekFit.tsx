@@ -108,7 +108,7 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
   const [pop, setPop] = useState<FitAdd | null>(null);
   const mine = useRef(false);
   const bar = useRef<HTMLElement>(null);
-  // What was last pressed, whose row is the one an add added.
+  // What was last pressed, whose row is the one an add in a list added.
   const pressed = useRef<Element | null>(null);
   useEffect(() => {
     const press = (event: MouseEvent) => void (pressed.current = event.target as Element);
@@ -164,7 +164,9 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
     </>
   );
 
-  const larger = pop && <FitPop add={pop} ring={() => (opener.current ?? bar.current)!.querySelector('.fitring')} row={() => pressed.current?.closest('li') ?? null} onGone={() => setPop(null)} />;
+  // The larger ring keeps off the row just added, and on phone, off Process's next card.
+  const off = () => pressed.current?.closest('li') ?? (props.phone ? document.querySelector('.pxitem') : null);
+  const larger = pop && <FitPop add={pop} ring={() => (opener.current ?? bar.current)!.querySelector('.fitring')} off={off} onGone={() => setPop(null)} />;
 
   if (props.phone) {
     const close = () => {

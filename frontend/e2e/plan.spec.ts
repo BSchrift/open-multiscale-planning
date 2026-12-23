@@ -299,7 +299,7 @@ test('Goals asks for some when there are none, and the Inbox lists a big one who
   await openPlan(page, [planned, ...inbox]);
   await planEarly(page);
   await expect(page.getByRole('heading', { name: 'Step 1 of 5, Goals. What are your goals?' })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Goal name' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'New goal' })).toBeVisible();
   const steps = page.getByRole('tablist', { name: 'Planning steps' });
   await expect(steps.getByRole('tab', { name: /Inbox, 214 to sort$/ })).toBeVisible();
   await main(page, phone, 'Continue without goals').click();

@@ -82,7 +82,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(bread.getByRole('button', { name: 'Open project Bake a sourdough loaf' })).toBeVisible();
   await expect(page.locator('.framepin .fitline')).toContainText(/\d+h planned of \d+h/);
   await page.getByRole('button', { name: 'Add goal', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Goal name' }).fill('Keep fit');
+  await page.getByRole('textbox', { name: 'New goal' }).fill('Keep fit');
   await page.getByRole('button', { name: 'Add goal' }).click();
   await expect(page.getByRole('region', { name: 'Keep fit' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo: Added goal Keep fit.' })).toBeVisible();

@@ -199,6 +199,7 @@ test('on desktop, Need you, Change aims and + Add draw over the sticky Does it f
   // Need you opens centred near the top, where the bar is: each heading in it is what's drawn at its own place.
   await page.getByRole('button', { name: 'Show the 4 that need you' }).click();
   const need = page.getByRole('dialog', { name: 'Need you (4)' });
+  await still(page);
   await expectOnTop(need.getByRole('heading', { name: 'Need you (4)' }));
   await expectOnTop(need.getByRole('button', { name: 'Close' }));
   for (const heading of await need.getByRole('heading', { level: 3 }).all()) await expectOnTop(heading);
@@ -208,6 +209,7 @@ test('on desktop, Need you, Change aims and + Add draw over the sticky Does it f
   // The same with the list scrolled, so the bar is stuck at the top.
   await page.locator('.flowpane').evaluate((el) => el.scrollBy(0, 600));
   await page.getByRole('button', { name: 'Show the 4 that need you' }).click();
+  await still(page);
   await expectOnTop(need.getByRole('heading', { name: 'Need you (4)' }));
   await need.getByRole('button', { name: 'Close' }).click();
 

@@ -212,7 +212,7 @@
 :where([data-layout='phone']) .planning .pi .pix{width:var(--tap);height:var(--tap);padding:0;border:0;background:transparent;color:var(--ink-3);font-size:var(--fs-body)}
 /* Select's bar takes the bottom bar's place. */
 :where([data-layout='phone']) .planning.pflow{position:relative}
-:where([data-layout='phone']) .planning .selbar.ph{position:absolute;left:0;right:0;bottom:0;z-index:calc(var(--z-raised) + 4);flex-direction:column;align-items:stretch;gap:var(--space-2);padding:var(--space-2) var(--space-4) max(calc(var(--space-4) + var(--space-1)),env(safe-area-inset-bottom));border:0;border-top:1px solid var(--hairline);border-radius:0}
+:where([data-layout='phone']) .planning .selbar.ph{position:absolute;left:0;right:0;bottom:0;z-index:calc(var(--z-sticky) + 1);flex-direction:column;align-items:stretch;gap:var(--space-2);padding:var(--space-2) var(--space-4) max(calc(var(--space-4) + var(--space-1)),env(safe-area-inset-bottom));border:0;border-top:1px solid var(--hairline);border-radius:0}
 :where([data-layout='phone']) .planning .selbar.ph .link{min-height:var(--tap);padding:0 var(--space-2)}
 /* The bar is taller than the bottom bar it covers, so the list's foot scrolls clear of it. */
 :where([data-layout='phone']) .planning.pflow:has(.selbar.ph) .pkscroll{padding-bottom:calc(var(--space-16) + var(--space-12))}

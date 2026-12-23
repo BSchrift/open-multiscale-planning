@@ -386,10 +386,15 @@ p {
   }
 }
 
-/* Add day, Add end date, Add time and Add end time: quiet, each on a line of its own under what it adds to, flush with
+/* Add day, Add end date, Add time, Add end time and Add to milestone: quiet, each on a line of its own under what it adds to, flush with
    the labels. The line keeps the button its own width, rather than the column's. */
 .whenadd {
   display: flex;
+}
+
+/* Words that wrap at the larger text sizes, such as Add to milestone's, stay beside their plus. */
+.whenadd > .btn {
+  text-align: start;
 }
 
 /* Their plus grows with their words, as Add tag's does under them (tags.css), so the two keep lined up as text grows. */

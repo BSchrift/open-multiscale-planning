@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded } from './seed';
+import { expectNoSideways, expectTapTarget, openSeeded, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -158,6 +158,17 @@ test('a project\'s Add task goes to Project end, unless Add to milestone puts th
   await expect(page.getByRole('group', { name: 'Project end, due Dec 15' }).getByText('Buy flour')).toBeVisible();
   await expect(page.getByRole('button', { name: 'First loaf tasks' })).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('button', { name: /^Edit task Buy a banneton, 1h/ })).toBeVisible();
+
+  // At the largest text both fit the sheet, × under the choice.
+  if (!phone) return;
+  await textSize(page, 53);
+  await page.getByRole('button', { name: 'Add task', exact: true }).click();
+  await expectNoSideways(editor);
+  await to.click();
+  await expectNoSideways(editor);
+  expect((await off.boundingBox())!.y).toBeGreaterThanOrEqual((await choice.boundingBox())!.y + (await choice.boundingBox())!.height);
+  await off.click();
+  await expect(to).toBeFocused();
 });
 
 test('adds a goal and a project, finishes it after asking, and restores it from Archived', async ({ page }, info) => {

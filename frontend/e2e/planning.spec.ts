@@ -31,6 +31,12 @@ async function startPlanning(page: Page, extra: readonly Seed[] = []) {
   await expect(steps(page)).toBeVisible();
 }
 
+/** Back into planning left with its block still running: from the Now card, or on phone, which has none, from the block. */
+const keepGoing = async (page: Page, phone: boolean) => {
+  if (phone) await page.getByRole('button', { name: /^Now, Plan the week/ }).click();
+  await page.getByRole('button', { name: 'Keep going' }).first().click();
+};
+
 test('plans a week: Inbox, pick with Does it fit, then finish at Review', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors: string[] = [];
@@ -360,7 +366,7 @@ test('adds a task while picking, from the card or from Add, in this week, with U
   await expect(report.getByRole('button', { name: /Outline chapter three$/ })).toHaveCount(0);
 });
 
-test('week arrows have no limit, with This week to come back, and the step is kept', async ({ page }) => {
+test('week arrows have no limit, with This week to come back, and the step is kept', async ({ page }, info) => {
   await startPlanning(page);
   const next = page.getByRole('button', { name: 'Next week' });
   for (let i = 0; i < 6; i++) await next.click();
@@ -372,7 +378,7 @@ test('week arrows have no limit, with This week to come back, and the step is ke
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   await page.getByRole('button', { name: 'Save and exit' }).click();
   await expect(steps(page)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Keep going' }).first().click();
+  await keepGoing(page, info.project.name === 'phone');
   await expect(steps(page).locator('[aria-selected="true"]')).toHaveText(/Pick/);
 });
 
@@ -433,7 +439,7 @@ test("Start planning on next week plans next week, and this week's plan waits wh
   await page.getByRole('button', { name: 'Save and exit' }).click();
   await expect(steps(page)).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Today' }).click();
-  await page.getByRole('button', { name: 'Keep going' }).first().click();
+  await keepGoing(page, info.project.name === 'phone');
   await expect(page.getByText('Nov 2 to 8', { exact: true })).toBeVisible();
   await expect(steps(page).locator('[aria-selected="true"]')).toHaveText(/Pick/);
 });

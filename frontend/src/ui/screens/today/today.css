@@ -213,6 +213,10 @@
 [data-layout='phone'] .raised .rmid { font-size: var(--fs-caption); }
 [data-layout='phone'] .rcacts { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
 [data-layout='phone'] .rcacts .btn { flex: 1 1 0; min-width: 0; padding-inline: var(--space-2); }
+/* Three buttons, as on the block under way: each keeps its words on one line, and the last goes under the others where all
+   three don't fit. */
+[data-layout='phone'] .rcacts:has(> .btn:nth-child(3)) { flex-wrap: wrap; }
+[data-layout='phone'] .rcacts > .btn:is(:nth-child(3), :has(~ .btn:nth-child(3))) { flex: 1 1 auto; white-space: nowrap; }
 [data-layout='phone'] .rcans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }
 [data-layout='phone'] .rclink { align-self: flex-start; padding-inline: 0; }
 [data-layout='phone'] .rcans .btn { gap: var(--space-1); min-width: 0; padding-inline: var(--space-1); white-space: nowrap; }
@@ -460,7 +464,8 @@
 
 /* The raised card at the large text sizes: its line of times wraps rather than cut one, the name takes two lines before it
    cuts, its buttons stack full width in their order, and the ring grows with its figure. */
-:root[data-text='large'] [data-layout='phone'] .rcmeta { flex-wrap: wrap; white-space: normal; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta { display: block; white-space: normal; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta > :is(svg, .ansbadge, .blknow) { display: inline-flex; margin-inline-end: var(--space-1); vertical-align: middle; }
 :root[data-text='large'] [data-layout='phone'] .rctitle { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 :root[data-text='large'] [data-layout='phone'] .rcnow { flex-wrap: wrap; }
 :root[data-text='large'] [data-layout='phone'] :is(.rcacts, .rcans) { display: flex; flex-direction: column; align-items: stretch; }

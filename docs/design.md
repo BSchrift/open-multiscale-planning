@@ -388,7 +388,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   Esc. Cancel takes the focus. `choice` adds a stacked Segmented above the buttons.
 - **`Stepper`**: a value stepped by minus and plus icon buttons through its `steps`, named "Less time left: Mix the dough" and
   "More time left: Mix the dough". At an end its button is disabled and keeps focus. The value is said once, in full words, as
-  it changes.
+  it changes. On phone in the large-text layout the value has a line of its own over the two buttons.
 - **`FoldHeader`**: a fold's own button, its label and count, such as Done today 3, with a chevron that turns; named
   "Done today, 3", or "Done, 2: Make a starter" where a page holds several. The Done fold under a task list is
   `ShowCompleted`, built on it.

@@ -49,15 +49,18 @@
 /* At the accessibility text sizes the flow pane scrolls the whole flow (shell.css): the frame grows with the step, the
    top scrolls with it, and only the bar stays, pinned to the foot. The title takes a line of its own. */
 :where([data-layout='phone']) .flowpane.big .planframe{flex:none;height:auto;min-height:100%}
-/* The head takes as few lines as it can: Save and exit keeps one beside Add, and so do the dates, drawn no wider than theirs. */
-[data-layout='phone'] .flowpane.big .planframe .frameexit{flex:0 1 auto;max-width:calc(100% - var(--tap) - var(--space-2));padding-inline:var(--space-1)}
-[data-layout='phone'] .flowpane.big .planframe .framedates{--fs-dates:min(var(--fs-label),11vw)}
-[data-layout='phone'] .flowpane.big .planframe :is(.wkdates,.datesbtn){font-size:var(--fs-dates)}
+/* The head takes as few lines as it can: Save and exit keeps to one beside Add, and the dates to one of their own, at a
+   size that fits their words to the screen's width. */
+[data-layout='phone'] .flowpane.big .planframe .framerow{--fs-head:min(var(--fs-label),10vw)}
+[data-layout='phone'] .flowpane.big .planframe .frameexit{flex:0 1 auto;max-width:calc(100% - var(--tap) - var(--space-3));padding-inline:var(--space-3)}
+[data-layout='phone'] .flowpane.big .planframe :is(.wkdates,.datesbtn,.frameexit){font-size:var(--fs-head)}
+[data-layout='phone'] .flowpane.big .planframe .datesbtn{padding-inline:0}
 [data-layout='phone'] .flowpane.big .planframe .framerow h1{flex:1 0 100%}
 [data-layout='phone'] .flowpane.big .planframe .framedates .wkarrows{display:grid;grid-template-columns:auto minmax(0,1fr) auto;width:100%;margin-right:calc(-1 * var(--space-3))}
 [data-layout='phone'] .flowpane.big .planframe .framedates .wkdates{white-space:normal}
 [data-layout='phone'] .flowpane.big .planframe .framebtns > .btn{padding-inline:var(--space-2)}
-:where([data-layout='phone']) .flowpane.big .planframe .frameend{padding:var(--space-2) var(--space-4) var(--space-4)}
+/* Room under them for a toast, so they scroll clear of it. */
+:where([data-layout='phone']) .flowpane.big .planframe .frameend{padding:var(--space-2) var(--space-4) calc(var(--space-4) + var(--toast-h))}
 [data-layout='phone'] .flowpane.big .planframe .framedates .wkarrows > :nth-child(4){grid-column:1/-1;justify-self:start}
 :where([data-layout='phone']) .flowpane.big .planframe .framepanel{flex:1 0 auto}
 :where([data-layout='phone']) .flowpane.big .planframe .framebar{position:sticky;bottom:0;z-index:calc(var(--z-raised) + 6)}

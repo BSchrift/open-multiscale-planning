@@ -93,11 +93,12 @@
 :where([data-layout]) .planning .ovline .ovw{display:flex;align-items:center;gap:var(--space-2);color:var(--ink);font-weight:var(--fw-strong)}
 :where([data-layout]) .planning .ovline .ovw .ico{flex:none;color:var(--danger)}
 :where([data-layout]) .ovsteps{flex-wrap:wrap;gap:var(--space-2)}
-:where([data-layout]) .ovrow{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;padding:var(--space-2) 0;border-top:1px solid var(--hairline)}
-:where([data-layout]) .ovrow>.checkbox{justify-self:center;margin:var(--space-3) 0 0}
+/* The tick and the diamond sit on the name's first line, at any text size. */
+:where([data-layout]) .ovrow{display:grid;grid-template-columns:44px auto minmax(0,1fr);align-items:start;padding:var(--space-2) 0;border-top:1px solid var(--hairline);font-size:var(--fs-label);line-height:var(--lh-label)}
+:where([data-layout]) .ovrow>.checkbox{justify-self:center;margin:max(var(--space-3),calc((1lh - var(--icon-lg)) / 2)) 0 0}
+:where([data-layout]) .ovrow>.msdia{margin:calc((max(var(--tap),1lh) - var(--space-2)) / 2) var(--space-2) 0 0}
 :where([data-layout]) .ovrow .ovw{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
-:where([data-layout]) .ovrow .ovtitle{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2)}
-:where([data-layout]) .ovrow .ovtitle .msdia{margin:0}
+:where([data-layout]) .ovrow .ovtitle{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2)}
 :where([data-layout]) .ovrow .ovname{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap);color:var(--ink);font-size:var(--fs-label);text-align:left}
 :where([data-layout]) .ovrow .ovpast{display:flex;align-items:center;gap:var(--space-1);color:var(--warn)}
 /* Each project's aim on its heading, as in Planned. */
@@ -180,6 +181,8 @@
 :where([data-layout='phone']) .planning .seg{display:flex;gap:var(--space-1);padding:var(--space-1);border-radius:var(--radius-control);background:var(--wash)}
 :where([data-layout='phone']) .planning .seg>button{flex:1 1 0;min-height:var(--tap);padding:var(--space-1) var(--space-3);border:0;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);font-size:var(--fs-meta)}
 :root[data-text='large'] .planning .seg>button{flex:none}
+:root[data-text='large'] .planning .seg>button[aria-pressed='true']{border:var(--border-hairline) solid var(--accent-text);background:var(--accent-tint);color:var(--accent-text)}
+:root[data-text='large'] .planning .seg>button[aria-pressed='false']{border:var(--border-hairline) solid var(--line)}
 :where([data-layout='phone']) .planning .seg>button[aria-pressed='true']{background:var(--card);color:var(--ink);font-weight:var(--fw-strong);box-shadow:var(--shadow-1)}
 :where([data-layout='phone']) .planning .pproj{padding:0 var(--space-2) var(--space-1)}
 /* The real heading sticks as its tasks scroll under it: one line, 44px at most, and a focused row is never under it.

@@ -523,7 +523,7 @@ function TodayFoot(props: {
   }, [opening, onOpen]);
   const onToday = props.day === data.date;
   // The week's, as Plan's This week counts it, work that didn't get done included; today's part, as Plan today lists it.
-  const week = lane?.model.toSchedule.count ?? data.queue.length;
+  const week = lane?.model.toSchedule.count ?? 0;
   const day = onToday ? (lane?.items.length ?? 0) : 0;
   const missed = onToday ? props.missed : null;
   const at = weekStart(props.day);
@@ -541,7 +541,9 @@ function TodayFoot(props: {
           Shift days
         </Button>
       )}
-      {(counts.length > 0 || props.connect) && (
+      {/* Until the week is read, what a tap opens isn't known: the row keeps its place, with nothing to press. */}
+      {!lane && (data.queue.length > 0 || missed) && <span className="sfwait" aria-hidden="true" />}
+      {lane && (counts.length > 0 || props.connect) && (
         <button className="sfwait" type="button" aria-haspopup="dialog" aria-label={counts.length > 1 ? counts.join(', ') : undefined} onClick={open}>
           <span>{counts.join(' · ') || 'Connect Google Calendar'}</span>
           <Icon name="chevron-right" size="text" />

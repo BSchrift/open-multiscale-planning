@@ -364,9 +364,9 @@ test('week arrows have no limit, with This week to come back, and the step is ke
   await startPlanning(page);
   const next = page.getByRole('button', { name: 'Next week' });
   for (let i = 0; i < 6; i++) await next.click();
-  await expect(page.getByText('Dec 14 to 20')).toBeVisible();
+  await expect(page.locator('.planning').getByText('Dec 14 to 20')).toBeVisible();
   await page.getByRole('button', { name: 'This week' }).click();
-  await expect(page.getByText('Nov 2 to 8', { exact: true })).toBeVisible();
+  await expect(page.locator('.planning').getByText('Nov 2 to 8', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'This week' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
@@ -425,7 +425,7 @@ test("Start planning on next week plans next week, and this week's plan waits wh
     await page.getByRole('button', { name: 'Start planning' }).click();
   }
   await expect(steps(page)).toBeVisible();
-  await expect(page.getByText('Nov 9 to 15', { exact: true })).toBeVisible();
+  await expect(page.locator('.planning').getByText('Nov 9 to 15', { exact: true })).toBeVisible();
   await expect(steps(page).locator('[aria-selected="true"]')).toHaveText(/Inbox/);
   await expect(page.getByRole('heading', { name: 'Inbox' })).toBeVisible();
   await page.screenshot({ path: info.outputPath(`next-week-plan-${info.project.name}.png`) });
@@ -434,7 +434,7 @@ test("Start planning on next week plans next week, and this week's plan waits wh
   await expect(steps(page)).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Today' }).click();
   await page.getByRole('button', { name: 'Keep going' }).first().click();
-  await expect(page.getByText('Nov 2 to 8', { exact: true })).toBeVisible();
+  await expect(page.locator('.planning').getByText('Nov 2 to 8', { exact: true })).toBeVisible();
   await expect(steps(page).locator('[aria-selected="true"]')).toHaveText(/Pick/);
 });
 

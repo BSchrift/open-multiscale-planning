@@ -64,9 +64,9 @@ test('processes an item to next week, then plans next week and finds it already 
     await page.getByRole('button', { name: 'Next week' }).first().click();
     await page.getByRole('button', { name: /^Plan next week|^Start planning/ }).first().click();
   }
-  const steps = page.getByRole('navigation', { name: 'Planning steps' });
+  const steps = page.getByRole('tablist', { name: 'Planning steps' });
   await expect(steps).toBeVisible();
-  await steps.getByRole('button', { name: /Pick/ }).click();
+  await steps.getByRole('tab', { name: /Pick/ }).click();
   await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();
   // Already in the week being planned, with its hour: its time button says so, and offers no Add.
   await expect(page.getByRole('button', { name: /^1h this week: Call the bank/ })).toBeVisible();
@@ -118,7 +118,7 @@ test("in Pick, a task's time popover moves it to the week after, and Select adds
   await expect(page.getByRole('button', { name: /^(?!Add).* this week: Collect the sources$/ })).toBeVisible();
 
   if (phone) {
-    await page.getByRole('button', { name: 'More: change aims, select' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Select', exact: true }).click();
   } else await page.getByRole('button', { name: 'Select', exact: true }).click();
   await page.getByRole('checkbox', { name: /^Select Interview the finance team/ }).click();

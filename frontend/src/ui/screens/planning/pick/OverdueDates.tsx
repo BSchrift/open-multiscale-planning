@@ -1,20 +1,23 @@
 // Two or more overdue milestones: one line over the list, "2 milestones overdue", with Update dates. It opens Overdue
-// milestones, which moves them all at once: In 1 week, In 2 weeks or In a month, counted from today, or from the old date
-// when that's later. Each row is ticked, shows its new date and the old one, and one that would land past its project's
-// end starts unticked and says when the project ends. A row's name opens its own choices, as the line in its project
-// would: Mark done, Update date and Drop. Update N dates is one change, with one toast and Undo.
+// milestones, which moves them all at once: In 1 week, In 2 weeks or In a month, counted from today, or from the old
+// date when that's later. Each row is ticked, keeps its diamond and its Overdue pill, shows its new date and the old
+// one, and one that would land past its project's end starts unticked and says when the project ends. A row's name
+// opens its own choices, as the line in its project would: Mark milestone done, Update date and Drop milestone…. Update
+// N dates is one change, with one toast and Undo.
 
 import { useRef, useState } from 'react';
 import { addDays, addMonths, formatDate, today } from '../../../../core/dates';
 import type { ProjectPlan } from '../../../../core/plan';
 import type { LocalDate, Milestone } from '../../../../core/types';
 import { MilestoneDiamond } from '../../../components/MilestoneDiamond';
+import { Pill } from '../../../components/Pill';
 import { Sheet } from '../../../components/Sheet';
 import { Button } from '../../../components/ds/Button';
+import { Checkbox } from '../../../components/ds/Checkbox';
 import { Chip } from '../../../components/ds/Controls';
 import { Icon } from '../../../components/ds/Icon';
 import type { ListProps } from './Cards';
-import { UpdateDate } from './Overdue';
+import { MilestoneChoices } from './Overdue';
 
 const STEPS = [
   ['In 1 week', (d: LocalDate) => addDays(d, 7)],
@@ -28,35 +31,35 @@ interface Overdue {
   due: LocalDate;
 }
 
-/** A row's name, which opens Mark done, Update date and Drop under it, as the milestone's own line does. */
-function Choices(props: ListProps & { o: Overdue }) {
-  const { o } = props;
+/** A milestone, ticked to its new date; its name opens its own choices under it, as its line in its project does. */
+function OverdueRow(props: ListProps & { row: Overdue & { date: LocalDate; past: boolean; ticked: boolean }; onTick(on: boolean): void }) {
+  const { row: r } = props;
   const [open, setOpen] = useState(false);
-  const [keeping, setKeeping] = useState(false);
-  const m = o.milestone;
   return (
-    <>
-      <button className="link ovname" type="button" aria-expanded={open} aria-label={`Answer: ${m.title}`} onClick={() => setOpen(!open)}>
-        <MilestoneDiamond state={{ late: true }} />
-        {m.title}
-      </button>
-      {open && (
-        <span className="acts">
-          <Button size="compact" type="button" aria-label={`Mark done: ${m.title}`} onClick={() => props.milestoneDone(o.plan, m)}>
-            Mark done
+    <li className="ovrow">
+      <Checkbox aria-label={r.milestone.title} checked={r.ticked} onChange={(event) => props.onTick(event.target.checked)} />
+      <MilestoneDiamond state={{ late: true }} />
+      <span className="ovw">
+        <span className="ovtitle">
+          <Button variant="quiet" className="ovname" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {r.milestone.title}
+            <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} />
           </Button>
-          <Button size="compact" type="button" aria-label={`Update date: ${m.title}`} aria-expanded={keeping} onClick={() => setKeeping(!keeping)}>
-            Update date
-          </Button>
-          <Button size="compact" type="button" aria-label={`Drop ${m.title}`} onClick={() => props.dropMilestone(o.plan, m)}>
-            Drop
-          </Button>
+          <Pill tone="red">Overdue</Pill>
         </span>
-      )}
-      {open && keeping && (
-        <UpdateDate {...props} plan={o.plan} milestone={m} adding={[]} outside={props.view.projects.some((p) => p.plan === o.plan && !p.inStretch)} onClose={() => setKeeping(false)} />
-      )}
-    </>
+        <span className="small quiet">{r.plan.project.title}</span>
+        <span>
+          {formatDate(r.date)}, was {formatDate(r.due)}
+        </span>
+        {r.past && (
+          <span className="small ovpast">
+            <Icon name="warning" size={16} />
+            Project ends {formatDate(r.plan.project.end)}
+          </span>
+        )}
+        {open && <MilestoneChoices {...props} plan={r.plan} milestone={r.milestone} adding={[]} outside={props.view.projects.some((p) => p.plan === r.plan && !p.inStretch)} />}
+      </span>
+    </li>
   );
 }
 
@@ -74,11 +77,7 @@ function OverdueSheet(props: ListProps & { onClose(): void }) {
   const chosen = rows.filter((r) => r.ticked);
   const n = chosen.length;
   return (
-    <Sheet label="Overdue milestones" onClose={props.onClose}>
-      <div className="ovhead">
-        <h2>Overdue milestones</h2>
-        <Button variant="icon" icon="close" label="Close" type="button" onClick={props.onClose} />
-      </div>
+    <Sheet label="Overdue milestones" title="Overdue milestones" onClose={props.onClose}>
       <div className="row ovsteps">
         {STEPS.map(([words], i) => (
           <Chip
@@ -95,27 +94,7 @@ function OverdueSheet(props: ListProps & { onClose(): void }) {
       </div>
       <ul className="picklist ovlist">
         {rows.map((r) => (
-          <li key={r.milestone.id} className="ovrow">
-            <input
-              type="checkbox"
-              aria-label={r.milestone.title}
-              checked={r.ticked}
-              onChange={(event) => setTicks((t) => ({ ...t, [r.milestone.id]: event.target.checked }))}
-            />
-            <span className="ovw">
-              <Choices {...props} o={r} />
-              <span className="small quiet">{r.plan.project.title}</span>
-              <span>
-                {formatDate(r.date)}, was {formatDate(r.due)}
-              </span>
-              {r.past && (
-                <span className="small ovpast">
-                  <Icon name="warning" size={16} />
-                  Project ends {formatDate(r.plan.project.end)}
-                </span>
-              )}
-            </span>
-          </li>
+          <OverdueRow key={r.milestone.id} {...props} row={r} onTick={(on) => setTicks((t) => ({ ...t, [r.milestone.id]: on }))} />
         ))}
       </ul>
       <Button
@@ -143,7 +122,7 @@ export function OverdueLine(props: ListProps) {
   return (
     <div className="card ovline" role="group" aria-label={`${n} milestones overdue`}>
       <span className="ovw">
-        <MilestoneDiamond state={{ late: true }} />
+        <Icon name="warning" size={16} />
         {n} milestones overdue
       </span>
       <Button ref={btn} size="compact" type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>

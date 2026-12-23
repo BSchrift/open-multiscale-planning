@@ -6,7 +6,7 @@
 // preview is where untouched tasks get Keep or Drop, so tidying happens inside planning, and where ticked tasks can
 // make a project.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { addDays, formatDate, formatMinutes, localDate, nowInstant, today } from '../../../core/dates';
 import { backlogId, backlogTitle, projectFromBacklog, untouchedSince } from '../../../core/backlog';
@@ -20,6 +20,7 @@ import { closeTask, isOpenTask } from '../../../core/tasks';
 import type { Fields, Objective, Task } from '../../../core/types';
 import { plural } from '../../../core/words';
 import { newId } from '../../../core/records';
+import { AddMenu } from '../../components/AddMenu';
 import { PracticeAdd, ProjectAdd } from '../../components/editors';
 import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';
@@ -75,7 +76,7 @@ function Rename(props: { goal: Objective; phone: boolean; onSave(title: string):
   return (
     <form className="stack8 grow" aria-label={`Rename ${props.goal.title}`} onSubmit={submit} onKeyDown={(event) => event.key === 'Escape' && props.onDone()}>
       <div className="row">
-        <input maxLength={MAX_TITLE} className="field grow" aria-label="Goal name" {...tie.field()} autoFocus value={name} onChange={(event) => (setName(event.target.value), setError(''))} />
+        <input maxLength={MAX_TITLE} className="field grow" aria-label={`Goal name, ${props.goal.title}`} {...tie.field()} autoFocus value={name} onChange={(event) => (setName(event.target.value), setError(''))} />
         <Button {...btn} variant="primary" type="submit">
           Save
         </Button>
@@ -92,36 +93,25 @@ function Rename(props: { goal: Objective; phone: boolean; onSave(title: string):
   );
 }
 
-/** A project as its page begins: its goal, dates, status and how it's going, with a way to the page itself. */
-function ProjectPreview(props: { plan: ProjectPlan; goal: string; ctx: PlanContext; phone: boolean; onOpen(): void; onClose(): void }) {
+/** A project as its page begins: its goal, dates, status and how it's going, with the one way on, to the page itself. */
+function ProjectPreview(props: { plan: ProjectPlan; goal: string; ctx: PlanContext; onOpen(): void; onClose(): void }) {
   const { plan, ctx } = props;
   const { project } = plan;
   const st = status(plan, ctx);
-  const noteId = useId();
-  const btn = { className: props.phone ? 'grow' : undefined };
   return (
-    <Sheet label={project.title} onClose={props.onClose}>
-      <div>
-        <h2>{project.title}</h2>
-        <div className="small quiet">
-          Goal: {props.goal}. Runs {formatDate(project.start)} to {formatDate(project.end)}.
-        </div>
+    <Sheet label={project.title} title={project.title} onClose={props.onClose}>
+      <div className="small quiet">
+        Goal: {props.goal}. Runs {formatDate(project.start)} to {formatDate(project.end)}.
       </div>
       <div className="pillrow">
         <Pill tone={st.tone}>{st.pill}</Pill> <span className="small">{st.word}</span>
       </div>
       <ProjectProgress plan={plan} ctx={ctx} st={st} />
-      <div className="row">
-        <Button {...btn} type="button" aria-describedby={noteId} onClick={props.onOpen}>
+      <div>
+        <Button type="button" onClick={props.onOpen}>
           Open project in Goals
         </Button>
-        <Button {...btn} type="button" onClick={props.onClose}>
-          Close
-        </Button>
       </div>
-      <p id={noteId} className="small quiet">
-        Opening the project saves planning first, as Save and exit does.
-      </p>
     </Sheet>
   );
 }
@@ -154,7 +144,6 @@ function BacklogPreview(props: {
   const land = useFocusLanding();
   const root = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
-  const noteId = useId();
   const btn = { size: 'compact' as const };
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
@@ -298,16 +287,13 @@ function BacklogPreview(props: {
         )}
         {!open.length && <p className="small quiet">No tasks left in it.</p>}
         <div className="row">
-          <Button {...btn} type="button" data-open aria-describedby={noteId} onClick={props.onOpen}>
+          <Button {...btn} type="button" data-open onClick={props.onOpen}>
             Open in Goals
           </Button>
           <Button {...btn} type="button" onClick={props.onClose}>
             Close
           </Button>
         </div>
-        <p id={noteId} className="small quiet">
-          Opening Goals saves planning first, as Save and exit does.
-        </p>
       </div>
     </Sheet>
   );
@@ -339,6 +325,8 @@ export function GoalsStep(props: {
   const newRef = useRef<HTMLButtonElement>(null);
   const [newOpen, setNewOpen] = useState(false);
   const [adding, setAdding] = useState<{ kind: 'project' | 'practice'; goal: string } | null>(null);
+  // The goal whose Add is open, offering a project or a practice for it.
+  const [addTo, setAddTo] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [picking, setPicking] = useState<{ item: Linked; at: number } | null>(null);
@@ -356,6 +344,13 @@ export function GoalsStep(props: {
     block.focus();
   });
 
+  // The menu item that opened the form has gone, so focus goes back to its goal's Add.
+  const doneAdding = () => {
+    const goal = adding?.goal;
+    setAdding(null);
+    land(() => root.current?.querySelector<HTMLElement>(`[data-add="${goal}"]`));
+  };
+
   const goals = shownGoals(data.objectives, on);
   const notNow = kept(data.objectives).filter((g) => resting(g, on));
   const goalIds = new Set(kept(data.objectives).map((g) => g.id));
@@ -372,7 +367,7 @@ export function GoalsStep(props: {
 
   const setGoal = (g: Objective, fields: Fields<'objective'>, text: string) =>
     act(`goal-${g.id}`, text, (w) => applyPlanChange(w, { writes: [{ type: 'objective', id: g.id, fields }] }));
-  // The card goes, so focus moves on to the next card's first control, or to + New goal.
+  // The card goes, so focus moves on to the next card's first control, or to Add goal.
   const goAway = (g: Objective, fields: Fields<'objective'>, text: string) => {
     setMenu(null);
     const at = goals.indexOf(g);
@@ -400,6 +395,7 @@ export function GoalsStep(props: {
         <span id={statId} className="pillrow">
           <Pill tone={stat.tone}>{stat.pill}</Pill> <span className="small">{phone ? shortWord(stat) : stat.word}</span>
         </span>
+        <Icon name="chevron-right" size={16} className="projgo" />
       </button>
     );
   };
@@ -429,6 +425,7 @@ export function GoalsStep(props: {
         <span id={descId} className="small">
           {parts.filter(Boolean).join(', ')}
         </span>
+        <Icon name="chevron-right" size={16} className="projgo" />
       </button>
     );
   };
@@ -508,7 +505,7 @@ export function GoalsStep(props: {
         )}
         {backlogBlock(g, asks)}
         {!has && <div className="small quiet">No practices or projects</div>}
-        {late > 0 && <div className="small overtext">{plural(late, 'project')} late</div>}
+        {late > 0 && <div className="small overtext">{plural(late, 'project')} overdue</div>}
         {asks && (
           <div className="row" role="group" aria-label={`Still a goal: ${g.title}?`}>
             <span className="small quiet grow">Nothing active. Still a goal?</span>
@@ -520,19 +517,29 @@ export function GoalsStep(props: {
             </Button>
           </div>
         )}
-        <div className="row">
-          <Button {...btn} icon="plus" type="button" aria-label={`Add project to ${g.title}`} onClick={() => setAdding({ kind: 'project', goal: g.id })}>
-            Add project
+        <div className="editrow goaladd">
+          <Button {...btn} variant="quiet" icon="plus" type="button" data-add={g.id} label={`Add to ${g.title}`} aria-haspopup="dialog" aria-expanded={addTo === g.id} onClick={() => setAddTo(addTo === g.id ? null : g.id)}>
+            Add
           </Button>
-          <Button {...btn} icon="plus" type="button" aria-label={`Add practice to ${g.title}`} onClick={() => setAdding({ kind: 'practice', goal: g.id })}>
-            Add practice
-          </Button>
+          {addTo === g.id && (
+            <AddMenu
+              phone={phone}
+              items={(['project', 'practice'] as const).map((kind) => ({
+                label: `Add ${kind}`,
+                onPick: () => {
+                  setAddTo(null);
+                  setAdding({ kind, goal: g.id });
+                },
+              }))}
+              onClose={() => setAddTo(null)}
+            />
+          )}
         </div>
         {adding?.goal === g.id &&
           (adding.kind === 'project' ? (
-            <ProjectAdd objectiveId={g.id} goalTitle={g.title} end={st.end} write={add.project} onClose={() => setAdding(null)} />
+            <ProjectAdd objectiveId={g.id} goalTitle={g.title} end={st.end} write={add.project} onClose={doneAdding} />
           ) : (
-            <PracticeAdd goals={data.objectives} objectiveId={g.id} write={add.practice} onClose={() => setAdding(null)} />
+            <PracticeAdd goals={data.objectives} objectiveId={g.id} write={add.practice} onClose={doneAdding} />
           ))}
       </section>
     );
@@ -557,7 +564,6 @@ export function GoalsStep(props: {
         )}
       </div>
       {goals.map(card)}
-      {later && <OneOffsLater oneOffs={data.oneOffs} touches={data.touches} on={on} act={act} clock={ctx.clock} />}
       {newOpen || goals.length === 0 ? (
         <NewGoalForm
           label="New goal"
@@ -568,11 +574,12 @@ export function GoalsStep(props: {
         />
       ) : (
         <div>
-          <Button ref={newRef} {...btn} icon="plus" type="button" onClick={() => setNewOpen(true)}>
-            New goal
+          <Button ref={newRef} {...btn} variant="quiet" icon="plus" type="button" onClick={() => setNewOpen(true)}>
+            Add goal
           </Button>
         </div>
       )}
+      {later && <OneOffsLater oneOffs={data.oneOffs} touches={data.touches} on={on} act={act} clock={ctx.clock} />}
       {loose.length > 0 && (
         <section className="card stack8" aria-label="No goal">
           <h3>No goal</h3>
@@ -594,7 +601,7 @@ export function GoalsStep(props: {
           goals={data.objectives}
           act={act}
           onClose={() => {
-            // Given a goal, the row goes, so focus moves to the next one's button, or to + New goal.
+            // Given a goal, the row goes, so focus moves to the next one's button, or to Add goal.
             const others = () => [...(root.current?.querySelectorAll<HTMLElement>('[data-give]') ?? [])].filter((b) => b.dataset.give !== picking.item.id);
             land(() => others()[picking.at] ?? others()[picking.at - 1] ?? newRef.current);
             setPicking(null);
@@ -606,7 +613,6 @@ export function GoalsStep(props: {
           plan={previewed}
           goal={preview.goal}
           ctx={ctx}
-          phone={phone}
           onOpen={() => props.onOpenProject(previewed.project.id)}
           onClose={() => setPreview(null)}
         />
@@ -654,13 +660,6 @@ export function GoalsStep(props: {
                 </Button>
               </div>
             ))}
-        </div>
-      )}
-      {!phone && (
-        <div>
-          <Button variant="primary" type="button" onClick={props.onNext}>
-            {props.continueLabel}
-          </Button>
         </div>
       )}
     </div>

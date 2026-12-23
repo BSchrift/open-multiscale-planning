@@ -66,7 +66,7 @@ const rows: Row[] = [
     async open() {
       const t = await flow('goals');
       await userEvent.click(await screen.findByRole('button', { name: 'Rename Learn to bake bread' }));
-      const field = screen.getByRole('textbox', { name: 'Goal name' });
+      const field = screen.getByRole('textbox', { name: /^Goal name, / });
       return { t, field, submit: () => userEvent.type(field, '{Enter}'), saved: same('objective', 'g1') };
     },
   },
@@ -74,19 +74,9 @@ const rows: Row[] = [
     name: 'a new goal in planning',
     async open() {
       const t = await flow('goals');
-      await userEvent.click(await screen.findByRole('button', { name: 'New goal' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Add goal' }));
       const field = screen.getByRole('textbox', { name: 'New goal' });
       return { t, field, submit: () => userEvent.type(field, '{Enter}'), saved: newest('objective', ['g1']) };
-    },
-  },
-  {
-    name: 'a practice renamed in planning',
-    async open() {
-      const t = await flow('practices');
-      await userEvent.click(await screen.findByRole('button', { name: 'Edit Stretch' }));
-      const editor = screen.getByRole('group', { name: 'Edit Stretch' });
-      const field = within(editor).getByRole('textbox', { name: 'Name' });
-      return { t, field, submit: () => userEvent.click(within(editor).getByRole('button', { name: 'Save' })), saved: same('practice', 'pr1') };
     },
   },
   {

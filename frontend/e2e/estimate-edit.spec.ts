@@ -78,7 +78,7 @@ test('types 20 as a weekly aim in Pick and gets 20h, with the thumb at the end',
   await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();
   const openAims = async () => {
     if (phone) {
-      await page.getByRole('button', { name: 'More: change aims, select' }).click();
+      await page.getByRole('button', { name: 'More', exact: true }).click();
       await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Change aims for this week' }).click();
     } else await page.getByRole('button', { name: 'Change aims for this week' }).click();
     return page.getByRole('dialog', { name: 'Aims for this week' });

@@ -95,12 +95,25 @@ export function useTooltip(text: string | undefined, described = false): { on: o
   };
 }
 
-/** A tooltip for anything that isn't an icon button: its words join the trigger's description while it shows. */
-export function Tooltip(props: { text: string; children: ReactElement<{ 'aria-describedby'?: string }> }) {
-  const { on, tip, id } = useTooltip(props.text, true);
+/**
+ * A tooltip for anything that isn't an icon button: its words join the trigger's description while it shows, unless the
+ * trigger's own name already says them (`named`). The trigger keeps its own handlers.
+ */
+export function Tooltip(props: { text: string; named?: boolean; children: ReactElement<{ 'aria-describedby'?: string }> }) {
+  const { on, tip, id } = useTooltip(props.text, !props.named);
+  const own = props.children.props as Record<string, unknown>;
+  const both = Object.fromEntries(
+    Object.entries(on).map(([name, run]) => [
+      name,
+      (event: unknown) => {
+        (own[name] as ((event: unknown) => void) | undefined)?.(event);
+        (run as (event: unknown) => void)(event);
+      },
+    ]),
+  );
   return (
     <>
-      {cloneElement(props.children, { ...on, ...(tip ? { 'aria-describedby': id } : {}) } as object)}
+      {cloneElement(props.children, { ...both, ...(tip && id ? { 'aria-describedby': id } : {}) } as object)}
       {tip}
     </>
   );

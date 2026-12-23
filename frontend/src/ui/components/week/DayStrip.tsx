@@ -2,6 +2,7 @@
 // and a warning when the day looked at is packed. Week and planning's Schedule step use it. Free time counts from
 // now on, so a day gone by shows what happened and never free time.
 
+import { Fragment } from 'react';
 import { addDays, formatMinutes, formatTimeOfDay } from '../../../core/dates';
 import { dayBaseAhead, dayFree, DRAWN_DAY, isOpen, isPast, TIGHT_SHARE } from '../../../core/slots';
 import type { Slot, SlotContext, Span } from '../../../core/slots';
@@ -134,11 +135,11 @@ export function DayStrip(props: {
             <DayShape ctx={ctx} placed={props.placed} date={date} draft={draft} suggested={suggested && !(draft?.date === date && draft.start === suggested.start) ? suggested : null} />{' '}
             {props.suggestions ? (
               <>
-                <span className="wfree">{freeText}</span>{' '}
+                <span className="wfree">{stacked(freeText)}</span>{' '}
                 <span className="wsug">{time || (noFit ? 'No slot' : '')}</span>
               </>
             ) : (
-              <span className="wfree">{noFit ? 'No slot' : under ? under.text : freeText}</span>
+              <span className="wfree">{noFit ? 'No slot' : under ? under.text : stacked(freeText)}</span>
             )}
           </button>
         );
@@ -146,6 +147,15 @@ export function DayStrip(props: {
     </div>
   );
 }
+
+/** A time such as 14h 30m, its hours over its minutes, so a day's column stays narrow at any text size. */
+const stacked = (text: string) =>
+  text.split(' ').filter(Boolean).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && ' '}
+      <span>{part}</span>
+    </Fragment>
+  ));
 
 /** Says when a day is packed, as its button in the strip does. */
 export function PackedDay(props: { date: LocalDate; ctx: SlotContext }) {

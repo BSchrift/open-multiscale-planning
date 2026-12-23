@@ -4,7 +4,7 @@
 // still needs you, and Continue, named with it; on phone, the week's tasks follow it, each with its time and a way out
 // of the week, and its name opens the task's popup.
 
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { AimRow } from '../../../../core/capacity';
 import { formatMinutes } from '../../../../core/dates';
 import type { Minutes } from '../../../../core/types';
@@ -14,10 +14,12 @@ import { TaskName } from '../../../components/task/TaskName';
 import { AimsPopover } from './Aims';
 import { aimWords, weekText } from './model';
 import type { PickTask } from './model';
-import { needOf, NeedYou } from './NeedYou';
+import { NeedYou } from './NeedYou';
 import type { PickProps } from './PickStep';
 import { SuggestPreview } from './Suggest';
 import { TimePopover } from './TimePopover';
+import { KindMark } from '../../../components/ds/Kinds';
+import { ListRow } from '../../../components/ds/Layout';
 import { Button } from '../../../components/ds/Button';
 import { Icon } from '../../../components/ds/Icon';
 
@@ -42,8 +44,6 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
   const [open, setOpen] = useState<'suggest' | 'aims' | null>(null);
   const suggestRef = useRef<HTMLButtonElement>(null);
   const aimsRef = useRef<HTMLButtonElement>(null);
-  const namesId = useId();
-  const need = needOf(view, props.next);
   const oo = view.oneOffs.planned;
   const { preview } = props;
   const planned = model.numbers.planned;
@@ -76,15 +76,9 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
       <div className="wsrows">
         {/* A project hidden outside this stretch, with nothing in the week or to aim for, has nothing to show here. */}
         {view.projects.filter((p) => p.shown || p.planned > 0 || p.aim).map((p) => (
-          <div key={p.plan.project.id} className="wsr">
-            <span className="wn">{p.plan.project.title}</span>
-            {p.aim ? <AimMeter aim={p.aim} /> : <><span /><span className="wv">{formatMinutes(p.planned)}, no aim</span></>}
-          </div>
+          <ListRow key={p.plan.project.id} className="wsr" leading={<KindMark kind="project" />} title={p.plan.project.title} trailing={p.aim ? <AimMeter aim={p.aim} /> : p.planned ? formatMinutes(p.planned) : null} />
         ))}
-        <div className="wsr oo">
-          <span className="wn">One offs</span>
-          {view.oneOffs.aim ? <AimMeter aim={view.oneOffs.aim} /> : <><span /><span className="wv">{formatMinutes(oo)}, no aim</span></>}
-        </div>
+        <ListRow className="wsr" leading={<KindMark kind="oneoff" />} title="One offs" trailing={view.oneOffs.aim ? <AimMeter aim={view.oneOffs.aim} /> : oo ? formatMinutes(oo) : null} />
       </div>
       {!phone && (
         <>
@@ -105,12 +99,6 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
             </div>
           )}
           <NeedYou {...props} phone={false} />
-          <span id={namesId} className="sr">
-            {need.names}
-          </span>
-          <Button variant="primary" type="button" data-continue aria-label={need.words.next} aria-describedby={need.words.n ? namesId : undefined} onClick={props.onNext}>
-            {props.next}
-          </Button>
         </>
       )}
     </section>

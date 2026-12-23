@@ -5,6 +5,9 @@
 // through with its own Undo. A task leaves the group once its missed block is 4 weeks old (core/queue.ts), and is an
 // ordinary task in its project.
 
+import { Button } from '../../../components/ds/Button';
+import { KindMark } from '../../../components/ds/Kinds';
+import { ListRow } from '../../../components/ds/Layout';
 import { formatMinutes } from '../../../../core/dates';
 import { useOpenTask } from '../../../components/task/TaskName';
 import { CheckCircle } from '../../../components/TaskRow';
@@ -21,39 +24,34 @@ function NewTimeRow(props: ListProps & { row: PickTask }) {
   const week: WeekChoice = r.c.picked ? 'this' : props.view.inNext.has(r.c.task.id) ? 'next' : null;
   return (
     <li className={`tk ntrow${done || dropped ? ' done' : ''}`} data-task={r.c.task.id} tabIndex={-1}>
-      <span className="ckt">{!dropped && <CheckCircle checked={done} label={`Mark done: ${r.title}`} onChange={(on) => (on ? props.markDone(r) : props.undoDone(r))} />}</span>
-      <span className="tkw">
-        <button
-          className="tt"
-          type="button"
-          aria-haspopup="dialog"
-          aria-label={`Edit task ${r.title}${done ? ', done' : dropped ? ', dropped' : ''}`}
-          onClick={() => openTask(r.c.task.id, r.note)}
-        >
-          {r.title}
-        </button>
-        <span className="tm">
-          {r.where !== 'One offs' && <span className="projmark" aria-hidden="true" />}
-          {r.where} · {r.missed}
-        </span>
-      </span>
-      {dropped ? (
-        <span className="ntacts">
-          <span>Dropped</span>
-          <button className="link" type="button" aria-label={`Undo drop: ${r.title}`} onClick={() => props.undoDrop(r)}>
-            Undo
-          </button>
-        </span>
-      ) : done ? (
-        <span />
-      ) : (
-        <span className="ntacts">
-          <WeekPills names={props.weekNames} value={week} letterKeys onChange={(to) => props.carriedWeek(r, to)} />
-          <button className="link ntdrop" type="button" aria-label={`Drop ${r.title}`} onClick={() => props.dropTask(r)}>
-            Drop
-          </button>
-        </span>
-      )}
+      <ListRow
+        leading={<span className="ckt">{!dropped && <CheckCircle checked={done} label={`Mark done: ${r.title}`} onChange={(on) => (on ? props.markDone(r) : props.undoDone(r))} />}</span>}
+        title={r.title}
+        states={done ? ['done'] : dropped ? ['dropped'] : []}
+        meta={
+          <>
+            <KindMark kind={r.where === 'One offs' ? 'oneoff' : 'project'} /> {r.where} · {r.missed}
+          </>
+        }
+        onOpen={() => openTask(r.c.task.id, r.note)}
+        trailing={
+          dropped ? (
+            <span className="ntacts">
+              <span>Dropped</span>
+              <Button variant="quiet" size="compact" type="button" label={`Undo drop: ${r.title}`} onClick={() => props.undoDrop(r)}>
+                Undo
+              </Button>
+            </span>
+          ) : done ? null : (
+            <span className="ntacts">
+              <WeekPills names={props.weekNames} value={week} letterKeys onChange={(to) => props.carriedWeek(r, to)} />
+              <Button variant="destructive" size="compact" className="ntdrop" type="button" aria-label={`Drop ${r.where === 'One offs' ? 'one off' : 'task'}: ${r.title}`} onClick={() => props.dropTask(r)}>
+                Drop
+              </Button>
+            </span>
+          )
+        }
+      />
     </li>
   );
 }

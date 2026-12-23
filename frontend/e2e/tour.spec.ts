@@ -236,10 +236,10 @@ test('the planning flows of a lived-in week render cleanly', async ({ page }, in
     await page.getByRole('button', { name: 'Next week' }).first().click();
     await page.getByRole('button', { name: /^Plan next week|^Start planning/ }).first().click();
   }
-  const steps = page.getByRole('navigation', { name: 'Planning steps' });
+  const steps = page.getByRole('tablist', { name: 'Planning steps' });
   await expect(steps).toBeVisible();
   for (const step of ['Inbox', 'Pick', 'Schedule', 'Review']) {
-    await steps.getByRole('button', { name: new RegExp(step) }).click();
+    await steps.getByRole('tab', { name: new RegExp(step) }).click();
     await look(page, info, `planning-${step.toLowerCase().replace(' ', '')}`);
   }
   await page.getByRole('button', { name: 'Save and exit' }).click();
@@ -247,10 +247,10 @@ test('the planning flows of a lived-in week render cleanly', async ({ page }, in
   // The stretch's planning, from its card or More for Plan.
   await tab(page, phone, 'Plan');
   await planStretch(page, pane(page, 'Plan'));
-  const planSteps = page.getByRole('navigation', { name: /steps/ });
+  const planSteps = page.getByRole('tablist', { name: /steps/ });
   await expect(planSteps).toBeVisible();
   for (const step of ['Goals', 'Practices', 'Projects', 'Inbox', 'Finish']) {
-    await planSteps.getByRole('button', { name: new RegExp(step) }).click();
+    await planSteps.getByRole('tab', { name: new RegExp(step) }).click();
     await look(page, info, `plan-${step.toLowerCase().replace(' ', '')}`);
   }
   expect(errors).toEqual([]);

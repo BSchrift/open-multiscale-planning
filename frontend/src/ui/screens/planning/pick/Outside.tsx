@@ -96,7 +96,7 @@ export function Lede(props: { view: PickView; out: Outside; phone: boolean; desc
           <span id={props.descId} className="sr">
             {words.where}.{words.earliest}
           </span>
-          <Button size="compact" type="button" aria-expanded={out.open} aria-label={toggleName(view, out.open)} aria-describedby={props.descId} onClick={out.toggle}>
+          <Button variant="quiet" size="compact" type="button" aria-expanded={out.open} aria-label={toggleName(view, out.open)} aria-describedby={props.descId} onClick={out.toggle}>
             {out.open ? 'Hide' : 'Show'}
           </Button>
         </>

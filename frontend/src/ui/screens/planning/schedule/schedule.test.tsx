@@ -50,7 +50,7 @@ const row = (title: string) => screen.getAllByText(title, { selector: '.subline'
 /** A row's button in the list, rather than the same task's name under Now, which opens its popup. */
 const rowButton = (name: RegExp) => within(screen.getByRole('list', { name: 'Tasks' })).getByRole('button', { name });
 /** On desktop, the task or practice being placed, pinned at the top of the list. */
-const now = () => screen.getByRole('region', { name: 'Now' });
+const now = () => screen.getByRole('region', { name: 'Placing' });
 /** Esc out of the task popup a task opens. */
 async function closePopup() {
   await waitFor(() => expect(document.querySelector('.taskpop')).not.toBeNull());
@@ -63,7 +63,7 @@ describe('Schedule on desktop', () => {
     await open();
     expect(await screen.findByText('0 of 3 placed')).toBeInTheDocument();
     const list = screen.getByRole('list', { name: 'Tasks' });
-    expect([...list.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['▸Collect the sources', '2Write chapter one', '3Paint the fence']);
+    expect([...list.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['1Collect the sources', '2Write chapter one', '3Paint the fence']);
     expect(within(list).getByRole('button', { name: /^Collect the sources/ })).toHaveAttribute('aria-current', 'step');
     expect(row('Paint the fence')).toHaveClass('is-maint');
     const cur = now();
@@ -79,9 +79,18 @@ describe('Schedule on desktop', () => {
     ]);
   });
 
+  it('keys the week beside it, in sentence case, behind Key', async () => {
+    await open();
+    await screen.findByRole('region', { name: 'Placing' });
+    expect(screen.queryByRole('list', { name: 'Kinds' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Key' }));
+    const kinds = within(document.querySelector<HTMLElement>('.planright')!).getByRole('list', { name: 'Kinds' });
+    expect(within(kinds).getAllByRole('listitem')[0]!.textContent).toMatch(/^[A-Z]/);
+  });
+
   it("the current task's name opens the task's popup, and Esc brings focus back to it", async () => {
     await open();
-    const name = within(await screen.findByRole('region', { name: 'Now' })).getByRole('button', { name: 'Collect the sources' });
+    const name = within(await screen.findByRole('region', { name: 'Placing' })).getByRole('button', { name: 'Collect the sources' });
     await userEvent.click(name);
     const popup = await screen.findByRole('dialog', { name: 'Collect the sources' });
     expect(within(popup).getByRole('button', { name: 'Delete task' })).toBeVisible();
@@ -99,12 +108,22 @@ describe('Schedule on desktop', () => {
     expect(line).toHaveStyle({ top: `${8 * 48}px` });
   });
 
+  it('keeps the current row\'s number, tinted and marked as the step, with no chevron', async () => {
+    await open();
+    await screen.findByRole('region', { name: 'Placing' });
+    const btn = within(document.querySelector<HTMLElement>('.schedcard')!).getByRole('button', { name: /^Collect the sources/ });
+    expect(btn).toHaveAttribute('aria-current', 'step');
+    expect(btn.closest('li')).toHaveClass('cur');
+    expect(btn.querySelector('.schedmark')).toHaveTextContent('1');
+    expect(btn.querySelector('[data-icon="chevron-right"]')).toBeNull();
+  });
+
   it('Place here puts the block on the week; a shorter block keeps the task current, and a placed task is ticked', async () => {
     const t = await open();
     await userEvent.click(await screen.findByRole('button', { name: 'Place here' }));
     await waitFor(async () => expect(await blocks(t, 't1')).toEqual([[at(WEEK, 14), at(WEEK, 16)]]));
     expect(await screen.findByText('1 of 3 placed')).toBeInTheDocument();
-    expect(row('Collect the sources').querySelector('.schedmark')).toHaveTextContent('✓');
+    expect(row('Collect the sources').querySelector('.schedmark [data-icon="done"]')).not.toBeNull();
     expect(within(row('Collect the sources')).getByText('Mon 2pm')).toBeInTheDocument();
 
     const next = now();
@@ -135,7 +154,7 @@ describe('Schedule on desktop', () => {
     await open();
     await userEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
     expect(within(row('Collect the sources')).getByText('Skipped')).toBeInTheDocument();
-    expect(row('Collect the sources').querySelector('.schedmark')).toHaveTextContent('–');
+    expect(row('Collect the sources').querySelector('.schedmark [data-icon="not-done"]')).not.toBeNull();
     expect(rowButton(/^Write chapter one/)).toHaveAttribute('aria-current', 'step');
     await userEvent.click(rowButton(/^Collect the sources/));
     expect(within(now()).getByRole('heading', { name: 'Collect the sources' })).toBeInTheDocument();
@@ -227,7 +246,7 @@ describe('Schedule on desktop', () => {
     const practices = screen.getByRole('list', { name: 'Practices' });
     const tasks = screen.getByRole('list', { name: 'Tasks' });
     expect(practices.compareDocumentPosition(tasks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect([...practices.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['▸Morning stretch']);
+    expect([...practices.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['Morning stretch']);
     expect([...tasks.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['1Collect the sources', '2Write chapter one', '3Paint the fence']);
     // Drawn as Week draws a practice: teal, with a double edge, not by colour alone.
     expect(row('Morning stretch')).toHaveClass('is-practice');
@@ -243,7 +262,8 @@ describe('Schedule on desktop', () => {
     expect(await within(now()).findByText('Wed Nov 4, 7am to 7:30am (30m)')).toBeInTheDocument();
     // Waiting while another is placed, a practice's row keeps its own mark rather than a number.
     await userEvent.click(rowButton(/^Collect the sources/));
-    expect(row('Morning stretch').querySelector('.schedmark')).toHaveTextContent('↻');
+    expect(row('Morning stretch').querySelector('.schedmark')).toHaveTextContent('');
+    expect(row('Morning stretch')).toHaveClass('is-practice');
     // A practice is skipped from its own list below, so its row has no Remove from this week.
     expect(screen.queryByRole('button', { name: 'Remove Morning stretch from this week' })).toBeNull();
   });
@@ -591,19 +611,19 @@ describe('Schedule on desktop', () => {
     expect(within(now()).getByText('1h more of this task stays to place')).toBeInTheDocument();
   });
 
-  it('pins the task being placed at the top under Now; the list below keeps its order, and a clicked row keeps focus', async () => {
+  it('pins the task being placed at the top in the placing bar; the list below keeps its order, and a clicked row keeps focus', async () => {
     await open();
     const tasks = await screen.findByRole('list', { name: 'Tasks' });
     expect(now().compareDocumentPosition(tasks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const order = () => [...tasks.querySelectorAll('.schedbtn')].map((b) => b.textContent);
-    expect(order()).toEqual(['▸Collect the sources', '2Write chapter one', '3Paint the fence']);
+    expect(order()).toEqual(['1Collect the sources', '2Write chapter one', '3Paint the fence']);
     const fence = rowButton(/^Paint the fence/);
     await userEvent.click(fence);
     await closePopup();
     expect(within(now()).getByRole('heading', { name: 'Paint the fence' })).toBeInTheDocument();
     expect(within(now()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
     // Nothing in the list moved, so the row clicked is still there, with focus.
-    expect(order()).toEqual(['1Collect the sources', '2Write chapter one', '▸Paint the fence']);
+    expect(order()).toEqual(['1Collect the sources', '2Write chapter one', '3Paint the fence']);
     expect(fence).toBeInTheDocument();
     expect(fence).toHaveFocus();
     expect(fence).toHaveAttribute('aria-current', 'step');
@@ -744,6 +764,22 @@ describe('Schedule on phone', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
     await waitFor(async () => expect(await blocks(t, 't1')).toEqual([[at(WEEK, 14), at(WEEK, 16)]]));
     expect(await screen.findByRole('button', { name: 'All picked tasks, 1 of 3 placed' })).toBeInTheDocument();
+  });
+
+  it("keeps the strip's key behind Key, in sentence case, and stacks each day's free hours over its minutes", async () => {
+    await phone();
+    const strip = await screen.findByRole('group', { name: 'Compare days' });
+    for (const day of within(strip).getAllByRole('button')) {
+      const parts = [...day.querySelector('.wfree')!.children].map((c) => c.textContent);
+      expect(parts.length).toBeGreaterThan(0);
+      for (const part of parts) expect(part).toMatch(/^\d+(h|m)$/);
+    }
+    expect(document.querySelector('.wkkeys')).toBeNull();
+    const key = screen.getByRole('button', { name: 'Key' });
+    expect(key).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(key);
+    expect(key).toHaveAttribute('aria-expanded', 'true');
+    expect(within(screen.getByRole('list', { name: 'Times' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Free', 'Planned', 'Busy', 'Unavailable', 'This task', 'Suggested']);
   });
 
   it('says why a set time is taken in the dock, offers Skip for its day, and lists the sessions at their set times', async () => {
@@ -1246,7 +1282,7 @@ describe('a new task in Schedule while a task waits, on phone', () => {
   it("+ in the step's bar is New task, which opens Capture at the first free hour of the day shown, and saves it there", async () => {
     const t = await open({ layout: 'phone' });
     await waitFor(() => expect(document.querySelector('.dragblock.draft')).toHaveTextContent(/^Collect the sources/));
-    await userEvent.click(screen.getByRole('button', { name: 'New task' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
     const capture = await screen.findByRole('dialog', { name: 'Capture' });
     // The harness clock reads 2pm, and nothing is placed today.
     expect(within(capture).getByText('Today, 2pm to 3pm')).toBeVisible();

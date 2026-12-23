@@ -31,7 +31,7 @@ export function goToNeed(item: NeedItem, answer: boolean) {
       const opener = place.querySelector<HTMLElement>('.answer[aria-expanded="false"]');
       opener?.click();
       place.focus({ preventScroll: true });
-    } else place.querySelector<HTMLElement>('.tt, button')?.focus({ preventScroll: true });
+    } else place.querySelector<HTMLElement>('.lrowtitle, button')?.focus({ preventScroll: true });
   });
 }
 
@@ -55,9 +55,9 @@ export function NeedYou(props: PickProps & { phone: boolean }) {
     goToNeed(item, answer);
   };
   const show = n > 0 && (
-    <button ref={showRef} className="link small" type="button" aria-haspopup="dialog" aria-label={phone ? words.link : `Show the ${n} that need you`} onClick={() => setOpen(true)}>
+    <Button ref={showRef} variant={phone ? 'quiet' : 'link'} className={phone ? undefined : 'small'} type="button" aria-haspopup="dialog" aria-label={phone ? words.link : `Show the ${n} that need you`} onClick={() => setOpen(true)}>
       {phone ? 'Show' : `Show the ${n}`}
-    </button>
+    </Button>
   );
   return (
     <>
@@ -101,13 +101,7 @@ export function NeedDialog(props: PickProps & { phone: boolean; onClose(): void;
     ['Due or overdue, not in the week', view.needYou.due, 'add'],
   ];
   return (
-    <Sheet label={`Need you (${words.n})`} onClose={props.onClose}>
-      <div className="between">
-        <h2>Need you ({words.n})</h2>
-        <Button type="button" onClick={props.onClose}>
-          Close
-        </Button>
-      </div>
+    <Sheet label={`Need you (${words.n})`} title={`Need you (${words.n})`} onClose={props.onClose}>
       {words.n === 0 && <p className="small">{words.line}</p>}
       {groups.map(([head, items, kind], i) =>
         items.length ? (
@@ -142,7 +136,6 @@ export function NeedDialog(props: PickProps & { phone: boolean; onClose(): void;
           </section>
         ) : null,
       )}
-      <p className="small quiet">A title goes to it in its project.</p>
     </Sheet>
   );
 }

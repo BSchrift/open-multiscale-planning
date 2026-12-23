@@ -360,6 +360,10 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   state, such as New, takes a `tone` and no mark. A block's answer is an AnswerBadge and its word, never a Pill.
 - **`Keycap`**: a key as a cap: `<Keycap keys="Alt+Space" read />`. On a button Button draws it, hidden from screen
   readers, which get aria-keyshortcuts; `read`, where the keys are the content, says them in words, "Option Space".
+- **`Checkbox`**: a tick that chooses something, such as a row in Select or an option in a form, never work done, which is the
+  check circle's. A box in `--line` on `--radius-block`, growing with its label's text from 20px to 28px, filled with the accent
+  under a tick, its label or its row the target: `<Checkbox checked={on} onChange={...} />`. The system's own square shows only
+  with forced colours.
 - **`ActionBar`**: a view's buttons, `quiet`, `secondary` and one `primary`, in that order, every one at the primary's
   height. Where they don't fit side by side, which it measures, or at an accessibility text size, they stack full width
   with the primary first. It renders them in the order drawn, never by CSS order, so focus and reading order match.
@@ -372,11 +376,13 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   (WCAG 2.4.11), and carries `data-dock` while a foot floats, so the toast docks above it. When all pinned bars would
   take over half the window, as at the largest text, the heads unpin and scroll away, and the foot, which holds the
   primary, only when it's over half on its own (`PINNED_BUDGET`). Heads stick one at a time, each covering the last.
-- **`FlowFrame`**: every flow's frame: weekly and stretch planning, first run and Process, which becomes a page on
-  desktop. The way out (`exit`), the title with tappable `dates`, `add` as an outlined icon in the top row, the steps
-  as a tablist with one tab stop and what's left on each (`count={{ n: 4, said: '4 to place' }}`), the current one in the
-  current-place look, the pinned `fit` line, and the buttons: an ActionBar pinned at the bottom on phone,
-  and on desktop the primary at the end of the pinned tab row.
+- **`FlowFrame`** and **`FlowSteps`**: every flow's frame: weekly and stretch planning, first run and Process, which
+  becomes a page on desktop. `FlowFrame` is the top row, the way out (`exit`), the title with its `dates` and `add` as an
+  outlined icon, and stays mounted, with focus, while what's in it is drawn again. `FlowSteps`, inside it, is the steps
+  as a tablist with one tab stop and what's left on each in words (`count: '4 to place'`), the current one in the
+  current-place look, the arrows moving along them and Enter opening one; the `fit` line; the step; and its buttons, an
+  ActionBar at the end of the pinned tab row on desktop and in a PinnedBar at the foot on phone, after Back. Its primary
+  steps down to secondary while the step holds a filled button of its own.
 - **`PageHead`**: a page's title (an h1 that takes focus, tabIndex -1), a short `summary` beside it, at most one `meta`
   line under it (a date or a range, never a description, or TimeNav on a page that steps through time), and one ordered
   `actions` list. Desktop shows the first two as secondary buttons at the end of the title row and the rest under More;

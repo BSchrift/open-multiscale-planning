@@ -19,7 +19,7 @@ async function openPick(page: Page, records: readonly Seed[] = SAMPLE, now = NOW
 }
 
 const project = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-const row = (page: Page, title: string) => page.locator('li', { has: page.getByRole('button', { name: `Edit task ${title}`, exact: true }) });
+const row = (page: Page, title: string) => page.locator('li', { has: page.getByRole('button', { name: title, exact: true }) });
 
 test('walks every way a task could go unseen, and the toggle shows the rest in place', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
@@ -28,7 +28,7 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   // 1. Work that needs you from outside this stretch shows, with the reason, first by date.
   const photo = project(page, 'Sort the photo albums');
   await expect(page.locator('.plist > section').first()).toHaveAttribute('aria-label', 'Sort the photo albums');
-  await expect(photo.getByRole('heading', { level: 3 })).toHaveText(phone ? 'Sort the photo albumsOverdue, last stretch, overdue from the last stretch, outside this stretch' : 'Sort the photo albumsOverdue, from last stretch, overdue from the last stretch, outside this stretch');
+  await expect(photo.getByRole('heading', { level: 3 })).toHaveText(phone ? 'Sort the photo albumsOverdue, overdue from the last stretch, outside this stretch' : 'Sort the photo albumsOverdueOutside this stretch, overdue from the last stretch, outside this stretch');
   await expect(photo.getByRole('button', { name: 'Add 1h 30m to this week: Scan the last box, Sort the photo albums, outside this stretch' })).toBeVisible();
 
   // Projects with no aim, nothing suggested and nothing that needs you start closed under Other projects, each a line
@@ -42,12 +42,12 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
 
   // 4. Behind pace outside this stretch: shown with the reason, its tasks folded and counted, no estimate too (10).
   const guitar = project(page, 'Learn the guitar');
-  await expect(guitar.getByRole('heading', { level: 3 })).toContainText('Behind pace');
+  await expect(guitar.getByRole('heading', { level: 3 })).toContainText('Behind');
   await expect(guitar.getByRole('button', { name: 'Show 3 tasks in Learn the guitar, outside this stretch: Learn three songs, by Jan 31, 1h 30m, 1 with no estimate' })).toBeVisible();
 
   // 9. New since the stretch was planned: shown whole, tagged.
   const garden = project(page, 'Plan the garden');
-  await expect(garden.getByRole('heading', { level: 3 })).toContainText(phone ? 'New' : 'New since you planned this stretch');
+  await expect(garden.getByRole('heading', { level: 3 })).toContainText('New');
   await expect(row(page, 'Choose the beds')).toBeVisible();
 
   // 10. No estimate says so on the row.
@@ -67,10 +67,10 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   await expect(measure).toContainText('Kitchen renovation · Missed Thu Nov 12 · 1h');
   const thisWeek = measure.getByRole('button', { name: 'Add to Nov 16 to 22' });
   await expect(thisWeek).toBeVisible();
-  await expect(measure.getByRole('button', { name: 'Drop Measure the walls' })).toBeVisible();
+  await expect(measure.getByRole('button', { name: 'Drop task: Measure the walls' })).toBeVisible();
   if (phone) {
     await expectTapTarget(thisWeek);
-    await expectTapTarget(measure.getByRole('button', { name: 'Drop Measure the walls' }));
+    await expectTapTarget(measure.getByRole('button', { name: 'Drop task: Measure the walls' }));
   }
   await expect(project(page, 'Kitchen renovation').locator('li[data-task="k3"]')).toHaveCount(0);
 
@@ -96,7 +96,7 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   // 11. One offs always show, and what's still in the Inbox is counted, with a way back.
   const oneOffs = project(page, 'One offs');
   await expect(oneOffs.getByRole('heading', { level: 4 })).toHaveText(['This week', 'Not picked']);
-  await expect(oneOffs).toContainText('2 still in your Inbox. Sort them to pick them here.');
+  await expect(oneOffs).toContainText('2 to sort in Inbox');
 
   // 12. One number before Continue, and Show lists them by reason.
   // An overdue milestone counts once: its tasks aren't counted again as overdue.
@@ -129,7 +129,10 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   if (phone) {
     // 7. Past the fold: the real heading sticks as its tasks scroll under it, and the strip stays at any scroll.
     const scroll = page.locator('.pkscroll');
-    await scroll.evaluate((el) => el.scrollBy(0, 900));
+    await scroll.evaluate((el) => {
+      const longest = [...el.querySelectorAll<HTMLElement>('.pproj')].sort((a, b) => b.offsetHeight - a.offsetHeight)[0]!;
+      el.scrollBy(0, longest.getBoundingClientRect().top - el.getBoundingClientRect().top + longest.offsetHeight / 2);
+    });
     const stuck = await scroll.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return !!document.elementFromPoint(r.left + 40, r.top + 8)?.closest('.pph');
@@ -190,14 +193,19 @@ test('walk case 3: a milestone added here is tagged to this stretch, reads "by D
 test('on desktop, Need you, Change aims and + Add draw over the sticky Does it fit? bar, header and all', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The bar and these popovers are the desktop layout');
   await openPick(page);
-  const bar = page.locator('.planpin');
+  const bar = page.locator('.framepin');
   await expect(bar).toBeVisible();
 
   // Need you opens centred near the top, where the bar is: each heading in it is what's drawn at its own place.
   await page.getByRole('button', { name: 'Show the 4 that need you' }).click();
   const need = page.getByRole('dialog', { name: 'Need you (4)' });
   await expectOnTop(need.getByRole('heading', { name: 'Need you (4)' }));
-  await expectOnTop(need.getByRole('button', { name: 'Close' }));
+  // Close is round, so what's drawn at its middle is what's checked.
+  const middle = await need.getByRole('button', { name: 'Close' }).evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  });
+  expect(middle, 'Close is on top at its middle').toBe(true);
   for (const heading of await need.getByRole('heading', { level: 3 }).all()) await expectOnTop(heading);
   await page.screenshot({ path: info.outputPath('pick-need-you-desktop.png') });
   await need.getByRole('button', { name: 'Close' }).click();
@@ -216,8 +224,7 @@ test('on desktop, Need you, Change aims and + Add draw over the sticky Does it f
   await expect(aims).toHaveCount(0);
 
   await page.locator('.flowpane').evaluate((el) => el.scrollTo(0, 0));
-  // The header's, first on the page; a task with no estimate has its own.
-  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Add a task, one off, milestone or project' }).click();
   const add = page.getByRole('dialog', { name: 'Add' });
   for (const item of await add.getByRole('button').all()) await expectOnTop(item);
 });
@@ -227,7 +234,7 @@ test('Change aims fits the window, and Save stays in reach while its aims scroll
   await page.setViewportSize({ width: page.viewportSize()!.width, height: info.project.name === 'desktop' ? 1000 : 844 });
   await openPick(page);
   if (info.project.name === 'phone') {
-    await page.getByRole('button', { name: 'More: change aims, select' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Change aims for this week' }).click();
   } else await page.getByRole('button', { name: 'Change aims for this week' }).click();
   const aims = page.getByRole('dialog', { name: 'Aims for this week' });

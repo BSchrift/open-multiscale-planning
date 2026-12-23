@@ -127,7 +127,7 @@ describe('Pick: what this stretch means', () => {
     const photo = v.projects[0]!;
     expect(photo.plan.project.title).toBe('Sort the photo albums');
     expect(photo).toMatchObject({ inStretch: false, shown: true });
-    expect(photo.reason).toMatchObject({ long: 'Overdue, from last stretch', short: 'Overdue, last stretch', sr: 'overdue from the last stretch, outside this stretch' });
+    expect(photo.reason).toMatchObject({ word: 'Overdue', outside: true, sr: 'overdue from the last stretch, outside this stretch' });
     expect(group(v, 'Sort the photo albums', /^Scan the 1990s albums/)).toMatchObject({ must: true, folded: false, short: 'Scan the 1990s albums, overdue' });
     expect(titles(group(v, 'Sort the photo albums', /^Scan/).rows)).toEqual(['Scan the last box']);
   });
@@ -170,7 +170,7 @@ describe('Pick: what this stretch means', () => {
     });
     expect(group(v, 'Write the quarterly report', /^Print and bind/)).toMatchObject({ outside: false, folded: false });
     const pond = project(v, 'Build a pond');
-    expect(pond).toMatchObject({ shown: true, reason: { long: 'New milestone, outside this stretch', short: 'New milestone' } });
+    expect(pond).toMatchObject({ shown: true, reason: { word: 'New milestone', outside: true } });
     expect(pond.groups.map((g) => [g.head.split(',')[0], g.folded])).toEqual([
       ['Dig the hole', true],
       ['Paint the liner', false],
@@ -184,11 +184,11 @@ describe('Pick: what this stretch means', () => {
     });
     const guitar = project(v, 'Learn the guitar');
     expect(guitar.status.pill).toBe('Behind');
-    expect(guitar).toMatchObject({ inStretch: false, shown: true, more: 3, reason: { long: 'Behind pace, outside this stretch', short: 'Behind pace' } });
+    expect(guitar).toMatchObject({ inStretch: false, shown: true, more: 3, reason: { word: 'Behind', outside: true } });
     expect(guitar.groups).toHaveLength(1);
     expect(guitar.groups[0]).toMatchObject({ folded: true, counts: '3 tasks, 1h 30m, 1 with no estimate' });
     // No tasks shows the same way.
-    expect(project(v, 'Learn to sail')).toMatchObject({ shown: true, reason: { short: 'No tasks' } });
+    expect(project(v, 'Learn to sail')).toMatchObject({ shown: true, reason: { word: 'No tasks' } });
   });
 
   it('walk case 5: a task that needs a new time is in one group above the projects, once, and counts in "need you" until it is answered', async () => {
@@ -289,7 +289,7 @@ describe('Pick: what this stretch means', () => {
     expect(group(v, 'Build the garden shed', /^Lay the base/)).toMatchObject({ must: true, folded: false });
     expect(titles(group(v, 'Build the garden shed', /^Lay the base/).rows)).toEqual(['Draw the plans', 'Order the timber']);
     expect(group(v, 'Build the garden shed', /^Raise the walls/)).toMatchObject({ head: 'Raise the walls, due Mar 20', folded: true, counts: '2 tasks, 1h 30m' });
-    expect(project(v, 'Build the garden shed').reason).toMatchObject({ long: 'In this week, outside this stretch', sr: '1 task in this week, outside this stretch' });
+    expect(project(v, 'Build the garden shed').reason).toMatchObject({ word: 'In this week', outside: true, sr: '1 task in this week, outside this stretch' });
     // Nothing of the cookbook needs you, so it's hidden whole, and the toggle counts it by project.
     expect(project(v, 'Write a cookbook')).toMatchObject({ shown: false, more: 4 });
     expect(v.outside.n).toBe(1 + 2 + 3 + 4);
@@ -315,7 +315,7 @@ describe('Pick: what this stretch means', () => {
       await task(w, 'kn1', 'knit', 'scarf', 'Buy the wool', 30);
     });
     const garden = project(v, 'Plan the garden');
-    expect(garden).toMatchObject({ shown: true, whole: true, reason: { long: 'New since you planned this stretch', short: 'New', tone: 'new' } });
+    expect(garden).toMatchObject({ shown: true, whole: true, reason: { word: 'New', outside: false, sr: 'new since you planned this stretch' } });
     expect(garden.groups.map((g) => [g.head, g.folded])).toEqual([['Project end, Feb 28', false]]);
     // Older projects have no added_on, which never counts as new.
     expect(project(v, 'Plan a party')).toMatchObject({ shown: false, whole: false });

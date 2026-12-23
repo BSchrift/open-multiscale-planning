@@ -1,0 +1,1 @@
+Pick's Inbox line now offers Process, and empty weekly aims no longer fill the Planned card.

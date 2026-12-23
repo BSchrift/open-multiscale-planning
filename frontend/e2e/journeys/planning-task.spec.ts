@@ -55,9 +55,9 @@ test('the card to plan, next week’s planning task, and finishing it', async ({
   await expect(next).toBeVisible();
 
   // Start planning goes on, then Finish plan finishes the task: the card is gone for good.
-  await next.getByRole('button', { name: 'Start planning' }).click();
+  await next.getByRole('button', { name: 'Keep going' }).click();
   await expect(page.getByText('Nov 9 to 15', { exact: true })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Review$/ }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: /Review$/ }).click();
   // Review shows the next planning time, this session's a week on, and Finish plan makes it.
   const nextTime = page.getByRole('region', { name: 'Next planning' });
   await expect(nextTime.getByText(/^Fri Nov 13, 10/)).toBeVisible();

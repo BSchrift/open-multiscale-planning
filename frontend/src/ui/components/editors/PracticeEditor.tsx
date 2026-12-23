@@ -465,11 +465,11 @@ export function PracticeAdd(props: {
           </div>
         )}
         <div className="row">
-          <Button variant="primary" size="compact" className="grow" type="submit">
-            Add practice
-          </Button>
           <Button size="compact" type="button" onClick={props.onClose}>
             Cancel
+          </Button>
+          <Button variant="primary" size="compact" className="grow" type="submit">
+            Add practice
           </Button>
         </div>
       </form>

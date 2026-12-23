@@ -34,7 +34,7 @@ const weekend: TagFilter = { tags: ['weekend'], match: 'any' };
 const statusOf = (heading: HTMLElement) => document.getElementById(heading.getAttribute('aria-describedby')!);
 /** A Pick row, found by its done circle. */
 const pickRow = (title: string) => screen.getByRole('checkbox', { name: `Mark done: ${title}` }).closest('li')!;
-const pickNames = () => [...document.querySelectorAll('.plist .tk .tt')].map((n) => n.textContent);
+const pickNames = () => [...document.querySelectorAll('.plist .tk .lrowtitle')].map((n) => n.firstChild?.textContent);
 
 describe.each(['desktop', 'phone'] as const)('the Inbox step, on %s', (layout) => {
   it('shows tags on its rows, and the slot after its title, which shows only the tagged items and counts them in Process', async () => {
@@ -74,7 +74,7 @@ describe.each(['desktop', 'phone'] as const)('Pick tasks, on %s', (layout) => {
     expect(pills(pickRow('Collect the sources'))).toEqual([]);
     const heading = screen.getByRole('heading', { name: /^Pick tasks/, level: 2 });
     const slot = (await findSlotButton()).closest('.tagslot')!;
-    expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : heading.closest('.pkhead')!.nextElementSibling === slot).toBe(true);
+    expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : heading.closest('.pickhead')!.nextElementSibling === slot).toBe(true);
     // The week's shape: its time, its kinds and each project's aim.
     const shapeOf = () => [...screen.getByRole('region', { name: 'Planned' }).querySelectorAll('.between, .legend, .wsrows')].map((n) => n.textContent).join(' | ');
     const shape = layout === 'desktop' ? shapeOf() : null;
@@ -104,7 +104,7 @@ describe.each(['desktop', 'phone'] as const)('Pick tasks, on %s', (layout) => {
     filtered(weekend);
     const t = await openPlanning({ step: 1, seed, layout });
     await screen.findByRole('region', { name: 'Learn to bake bread' });
-    if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: 'More: change aims, select' }));
+    if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: 'More' }));
     await userEvent.click(screen.getByRole('button', { name: 'Select' }));
     await userEvent.click(screen.getByRole('button', { name: 'Select all shown (2)' }));
     // The fence is in this week already, so Add counts only the loaf.
@@ -140,7 +140,7 @@ describe.each(['desktop', 'phone'] as const)('Schedule, on %s', (layout) => {
     expect(slotButton()).toHaveAccessibleName('Tags, showing only #errands');
     expect(screen.getByText('1 of 4')).toBeInTheDocument();
     if (layout === 'desktop') {
-      expect(within(screen.getByRole('region', { name: 'Now' })).getByRole('heading', { name: 'Paint the fence' })).toBeInTheDocument();
+      expect(within(screen.getByRole('region', { name: 'Placing' })).getByRole('heading', { name: 'Paint the fence' })).toBeInTheDocument();
       expect([...document.querySelectorAll('.schedlist .subline:first-child')].map((n) => n.textContent)).toEqual(['Paint the fence']);
     } else {
       expect(within(document.querySelector('.flowdock')!).getByText('Paint the fence')).toBeInTheDocument();

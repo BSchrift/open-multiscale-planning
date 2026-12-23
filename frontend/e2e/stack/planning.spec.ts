@@ -29,7 +29,7 @@ test('two devices starting planning make one task, and a skip on one holds on th
     // Once it has the other's block under way, Today shows that rather than the card.
     await go(d.page, 'Today');
     await pane(d.page, 'Today').getByRole('button', { name: /^(Start planning|Keep going)$/ }).first().click();
-    await expect(d.page.getByRole('navigation', { name: 'Planning steps' })).toBeVisible();
+    await expect(d.page.getByRole('tablist', { name: 'Planning steps' })).toBeVisible();
   };
   await start(a);
   await expect(a.page.getByText(/^Planning until .*\.$/)).toBeVisible();

@@ -19,6 +19,8 @@ import { PastEnd } from './PastEnd';
 import type { PickProps } from './PickStep';
 import { SelectBar, useSelection } from './Select';
 import { WeekShape } from './WeekShape';
+import { needOf } from './NeedYou';
+import { useNextName } from '../WeekFit';
 import { Button } from '../../../components/ds/Button';
 
 /** A project whose tasks show: not one closed under Other projects. */
@@ -67,6 +69,10 @@ export function PickDesktop(props: PickProps) {
   const adder = useAdding();
   const out = useOutside(view, props.week);
   const descId = useId();
+  // Continue, at the end of the step tabs, is named with what still needs you.
+  const namesId = useId();
+  const need = needOf(view, props.next);
+  useNextName({ label: need.words.next, ...(need.words.n ? { describedBy: namesId } : {}) });
   // + Add's task and milestone go to the first project whose tasks show.
   usePickAddMenu(props, adder, view.projects.find((s) => s.listed && showsTasks(props, out, s))?.plan.project.id, sel.exit);
   const root = useRef<HTMLDivElement>(null);
@@ -87,11 +93,11 @@ export function PickDesktop(props: PickProps) {
       <div className="cleft">
         <div className="between pickhead">
           <div className="tagtitle">
-            <h2 tabIndex={-1} aria-describedby={props.tags.statusId}>Pick tasks for the week</h2>
+            <h2 tabIndex={-1} aria-describedby={props.tags.statusId}>Pick tasks</h2>
             {props.tags.slot}
           </div>
           {!empty && (
-            <Button ref={selectRef} size="compact" className="selbtn" type="button" aria-pressed={sel.on} onClick={() => (sel.on ? sel.exit() : sel.start())}>
+            <Button ref={selectRef} variant="quiet" size="compact" className="selbtn" type="button" aria-pressed={sel.on} onClick={() => (sel.on ? sel.exit() : sel.start())}>
               Select
             </Button>
           )}
@@ -119,6 +125,9 @@ export function PickDesktop(props: PickProps) {
         <div className="sr" role="status">
           {props.said}
         </div>
+        <span id={namesId} className="sr">
+          {need.names}
+        </span>
       </div>
       <div className="cright">
         <WeekShape {...props} phone={false} preview={preview} />

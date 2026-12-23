@@ -24,6 +24,7 @@ import {
   FoldHeader,
   FieldButton,
   FlowFrame,
+  FlowSteps,
   FormRow,
   Icon,
   Keycap,
@@ -798,19 +799,21 @@ describe('PlacePicker', () => {
 });
 
 describe('FlowFrame', () => {
-  it('has its steps as tabs with one tab stop, the arrows opening each, and says what is left on one', async () => {
+  it('has its steps as tabs with one tab stop, the arrows moving along them and Enter opening one, and says what is left on each', async () => {
     function Flow() {
       const [step, setStep] = useState('review');
       return (
         <On>
-          <FlowFrame
-            exit={<Button>Save and exit</Button>}
-            title="Plan the week"
-            steps={[{ id: 'review', label: 'Review' }, { id: 'pick', label: 'Pick' }, { id: 'schedule', label: 'Schedule', count: { n: 4, said: '4 to place' } }]}
-            step={step}
-            onStep={setStep}
-          >
-            <p>{step}</p>
+          <FlowFrame exit={<Button>Save and exit</Button>} title="Plan the week">
+            <FlowSteps<string>
+              steps={[{ key: 'review', label: 'Review' }, { key: 'pick', label: 'Pick' }, { key: 'schedule', label: 'Schedule', count: '4 to place' }]}
+              step={step}
+              onStep={setStep}
+              primary={<Button>Continue</Button>}
+            >
+              <p>{step}</p>
+              {step === 'pick' && <Button variant="primary">Save</Button>}
+            </FlowSteps>
           </FlowFrame>
         </On>
       );
@@ -822,9 +825,13 @@ describe('FlowFrame', () => {
     tabs[0]!.focus();
     await userEvent.keyboard('{ArrowRight}');
     expect(tabs[1]).toHaveFocus();
-    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
-    await userEvent.keyboard('{End}');
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{End}{Enter}');
     expect(screen.getByRole('tabpanel', { name: 'Schedule, 4 to place' })).toHaveTextContent('schedule');
+    // One filled button to a view: the bar's steps down while the step holds the fill.
+    expect(screen.getByRole('button', { name: 'Continue' })).toHaveClass('pri');
+    await userEvent.click(tabs[1]!);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).not.toHaveClass('pri'));
   });
 });
 

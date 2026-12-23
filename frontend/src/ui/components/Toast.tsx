@@ -381,10 +381,11 @@ export function ToastProvider(props: { children: ReactNode }) {
 
   // Above a bar docked at the foot of the screen, marked data-dock, such as Process's buttons or a flow's Continue, never
   // over it, whatever its height at the text size in use. Only a bar in view counts: not one under a flow opened over it.
+  // Read again whenever a dock appears, goes or drops data-dock, as a flow's does once its step has loaded.
   useLayoutEffect(() => {
     const el = toastEl.current;
     if (!showing || !el) return;
-    const docks = [...document.querySelectorAll<HTMLElement>('[data-dock]')];
+    let docks: HTMLElement[] = [];
     const place = () => {
       const tops = docks.flatMap((dock) => {
         const r = dock.getBoundingClientRect();
@@ -394,12 +395,20 @@ export function ToastProvider(props: { children: ReactNode }) {
       if (tops.length) el.style.setProperty('--dock', `${window.innerHeight - Math.min(...tops)}px`);
       el.toggleAttribute('data-docked', tops.length > 0);
     };
-    place();
     const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
-    docks.forEach((dock) => watch?.observe(dock));
+    const read = () => {
+      watch?.disconnect();
+      docks = [...document.querySelectorAll<HTMLElement>('[data-dock]')];
+      docks.forEach((dock) => watch?.observe(dock));
+      place();
+    };
+    read();
+    const changed = typeof MutationObserver === 'undefined' ? null : new MutationObserver(read);
+    changed?.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-dock'] });
     window.addEventListener('resize', place);
     return () => {
       watch?.disconnect();
+      changed?.disconnect();
       window.removeEventListener('resize', place);
     };
   }, [current, showing]);

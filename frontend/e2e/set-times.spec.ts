@@ -99,9 +99,9 @@ test("planning's Schedule step ticks the sessions at their set times, and asks f
   await expect(page.getByText('Placed 7 practice sessions at their set times next week.')).toBeVisible();
   // On phone, Today's prompt to plan offers it.
   await startPlanningOnToday(page);
-  await expect(page.getByRole('navigation', { name: 'Planning steps' })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Planning steps' })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: phone ? 'Schedule' : '3. Schedule' }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Schedule' }).click();
   await expect(page.getByText('7am is taken by Dentist, so 8am')).toBeVisible();
   if (phone) {
     const list = page.getByRole('button', { name: 'All picked tasks, 2 to place · 7 at their set times' });

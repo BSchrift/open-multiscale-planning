@@ -410,8 +410,5 @@
   }
 }
 
-/* Nearly full's words, only in planning. */
-[data-layout] .weeknearly {
-  color: var(--warn);
-  font-weight: var(--fw-strong);
-}
+/* A day's free time, its hours over its minutes. */
+[data-layout='phone'] .wstrip .wfree > span { display: block; }

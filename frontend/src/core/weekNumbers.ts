@@ -7,6 +7,7 @@
 import { aimBucket, tickedMinutes } from './capacity';
 import type { Clock } from './clock';
 import { formatMinutes, weekDates } from './dates';
+import { minutesSaid } from './dayWords';
 import { bandRows } from './dayList';
 import type { DayBlock } from './dayList';
 import { minutesLeft } from './plan';
@@ -159,6 +160,29 @@ export function numbersWords(n: { planned: { total: Minutes }; free: Minutes; av
     planned: `${formatMinutes(n.planned.total)} planned`,
     rest: n.free < 0 ? `${formatMinutes(-n.free)} over` : `${formatMinutes(n.free)} free of ${formatMinutes(n.available)}`,
   };
+}
+
+/** Does it fit's one line, as both planning flows pin it: how it stands first, then planned against the whole. */
+export interface FitLineWords {
+  state: FitState;
+  /** 'Fits', 'Nearly full' or 'Over by 3h'. */
+  lead: string;
+  /** '9h 50m planned of 98h'. */
+  line: string;
+  /** Both in full words, for the button that opens the whole fit. */
+  said: string;
+}
+
+/** The week's, with Nearly full from NEARLY_FULL. */
+export function fitLine(n: Pick<WeekNumbers, 'free' | 'share'> & { planned: { total: Minutes } }): FitLineWords {
+  const state = fitState(n, true);
+  const planned = n.planned.total;
+  const open = Math.max(0, planned + n.free);
+  const line = `${formatMinutes(planned)} planned of ${formatMinutes(open)}`;
+  const said = `${minutesSaid(planned)} planned of ${minutesSaid(open)}`;
+  const over = state === 'over';
+  const calm = state === 'nearly' ? 'Nearly full' : 'Fits';
+  return { state, lead: over ? `Over by ${formatMinutes(-n.free)}` : calm, line, said: `${over ? `Over by ${minutesSaid(-n.free)}` : calm}, ${said}` };
 }
 
 /** From this share of the week's open time used, planning's meter reads Nearly full. */

@@ -216,7 +216,7 @@ test('after a week away the card to plan counts what was missed, and Start plann
   await page.screenshot({ path: info.outputPath(`after-time-away-${info.project.name}.png`) });
   await start.click();
 
-  await expect(page.getByRole('navigation', { name: 'Planning steps' })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Planning steps' })).toBeVisible();
   await expect(page.getByText('Marked 1 missed.')).toBeVisible();
   expect(await readRecord(page, 'block_outcome', 'outcome:b1')).toMatchObject({ result: 'not' });
   // The block stays on the calendar, as missed, and its work needs a new time.

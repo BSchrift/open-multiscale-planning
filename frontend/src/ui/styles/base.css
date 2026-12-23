@@ -98,6 +98,12 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .gdia.late.on,.msdia.late.on,:where([data-layout='desktop']) .pdot.late.on{background:var(--danger)}
 .gdia.done,.msdia.done,:where([data-layout='desktop']) .pdot.done{box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--project)}
 
+/* A project timeline's key (TimelineKey): its diamonds and its line for today. */
+.timekey{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-4);color:var(--ink-2)}
+.timekey span{display:inline-flex;align-items:center}
+.timekey .msdia{margin-left:0}
+.timekey i{width:2px;height:1em;margin-right:var(--space-2);background:var(--ink)}
+
 /* Finish or Drop's box that moves open tasks to the goal's backlog: the whole label is the target. */
 [data-layout] .movecheck {
   gap: var(--space-2);

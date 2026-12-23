@@ -122,7 +122,7 @@ final class PlanningUITests: ShellTestCase {
         // A date for Shape the first loaf, a day from its own so the picker shows it in the month it opens on.
         let due = days(on, 20)
         let moved = Calendar.current.isDate(days(on, 19), equalTo: due, toGranularity: .month) ? days(on, 19) : days(on, 21)
-        app.tapLabeled(startingWith: "Update date: Shape the first loaf, ", until: app.labeled("Set date"))
+        app.tap(app.labeled(containing: ", update date for Shape the first loaf"), until: app.labeled("Set date"))
         pickDay(moved, field: "Date for Shape the first loaf", in: app)
         let dated = app.labeled("Undo: Shape the first loaf, \(md(moved)).")
         app.tapLabeled("Set date", until: dated)
@@ -156,7 +156,7 @@ final class PlanningUITests: ShellTestCase {
         let first = "\(md(on)) to \(md(quarterEnd(on)))"
         onTab("Plan", app.webButton("Plan your first stretch"), in: app)
         inFlow(drawn: "stretch:drawn") { app.tapWeb("Plan your first stretch") }
-        exists(app.labeled(containing: "Your first stretch"))
+        exists(app.labeled("Plan your first stretch"))
         exists(app.labeled(containing: first))
 
         // Add makes a goal from another step, and its pinned Undo takes it back.
@@ -270,7 +270,7 @@ private extension PlanningUITests {
         XCTAssertTrue(inReach(), "\(element.label) at \(element.frame) is out of the day, between \(top()) and \(bottom()). On screen:\n\(app.debugDescription)", file: file, line: line)
     }
 
-    /// A step of stretch planning, which goes on with ", done" once finished, or with what it holds.
+    /// A planning step, whose name goes on with what waits on it, or ", done" once finished. A step, which the page gives as a tab, whatever type XCUITest makes of one.
     func step(_ name: String, in app: XCUIApplication) -> XCUIElement {
         app.page.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, "\(name), ")).firstMatch
     }

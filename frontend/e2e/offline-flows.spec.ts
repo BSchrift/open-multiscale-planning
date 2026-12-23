@@ -23,7 +23,7 @@ const at = (day: number, time: string) => {
 const planned: Seed = { type: 'week_plan', id: `week:${WEEK}`, fields: { week_start: WEEK, finished_at: at(2, '08:00') } };
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
-const steps = (page: Page) => page.getByRole('navigation', { name: 'Planning steps' });
+const steps = (page: Page) => page.getByRole('tablist', { name: 'Planning steps' });
 const toast = (page: Page) => page.locator('.toast');
 /** What shows in place of a screen that failed, each with a heading of its own: the app's error, or a screen's code that didn't arrive. */
 const broken = (page: Page) => page.getByRole('alert').filter({ hasText: /Something went wrong|Couldn't open this screen/ });
@@ -198,12 +198,12 @@ test('plans the week offline, through each step: Inbox, Pick, Schedule and Revie
   // Schedule: it goes at the time suggested. Place here is pressed from the keyboard: Process's check, then its toast,
   // may still be showing, and a press with the pointer puts them away and moves the phone's sheet under it before the
   // release, so the press is lost (planning-toast.spec.ts). Keys leave them be.
-  await steps(page).getByRole('button', { name: phone ? 'Schedule' : '3. Schedule' }).click();
+  await steps(page).getByRole('tab', { name: 'Schedule' }).click();
   await page.getByRole('button', { name: 'Place here' }).press('Enter');
   await expect(page.getByText('All tasks are placed')).toBeVisible();
 
   // Review, then Finish.
-  await steps(page).getByRole('button', { name: phone ? 'Review' : '4. Review' }).click();
+  await steps(page).getByRole('tab', { name: 'Review' }).click();
   await page.getByRole('button', { name: 'Finish plan' }).click();
   await expect(steps(page)).toHaveCount(0);
   await expect(page.getByText('Week planned.')).toBeVisible();
@@ -246,10 +246,10 @@ test('schedules the week offline: one task by hand, then the rest, with Undo', a
   ]);
   // Start planning puts planning on the clock from now; its Undo keeps this week's times free for the work below.
   await startPlanningThenUndo(page);
-  await steps(page).getByRole('button', { name: phone ? 'Schedule' : '3. Schedule' }).click();
+  await steps(page).getByRole('tab', { name: 'Schedule' }).click();
   // Does it fit reads the week on its own, so it can draw after the step has, as a line above it that moves the step down.
   // Once it's in, a box measured on the step stays put. On phone it's the line that opens its sheet.
-  await expect(page.getByRole(phone ? 'button' : 'region', { name: /^Does it fit\?/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Does it fit\?$/ })).toBeVisible();
   // Morning stretch's two sessions are at their set times, so they're counted apart: n of the 4 rows placed is 4 - n to place.
   const progress = (n: number) => `${n === 4 ? 'Nothing left' : 4 - n} to place · 2 at their set times`;
   const placed = (n: number) => (phone ? page.getByRole('button', { name: `All picked tasks, ${progress(n)}` }) : page.getByText(progress(n)));
@@ -487,11 +487,11 @@ test('plans the next stretch offline: a milestone in, then Finish', async ({ pag
   ]);
   await tab(page, phone, 'Plan');
   await planStretch(page);
-  await steps(page).getByRole('button', { name: /Projects/ }).click();
+  await steps(page).getByRole('tab', { name: /Projects/ }).click();
   await page.getByRole('button', { name: 'Add milestone Share a loaf to this plan' }).click();
   await expect(page.getByRole('button', { name: 'Undo: Added Share a loaf to this plan, by Mar 31.' })).toBeVisible();
-  await steps(page).getByRole('button', { name: /Finish/ }).click();
-  await (phone ? page.locator('.flowdock').getByRole('button', { name: 'Finish' }) : page.getByRole('button', { name: 'Finish', exact: true })).click();
+  await steps(page).getByRole('tab', { name: /Finish/ }).click();
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(page.getByText('Your plan for Jan 1 to Mar 31 is set.')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' })).toContainText('Share a loaf');
   expect(await readRecord(page, 'settings', 'settings')).toMatchObject({ plan_stretch: { last_planned: '2027-01-01' } });

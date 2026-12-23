@@ -18,6 +18,7 @@ import {
   ErrorState,
   FieldButton,
   FlowFrame,
+  FlowSteps,
   FoldHeader,
   FormRow,
   Keycap,
@@ -313,24 +314,22 @@ export function Parts() {
           </PinnedBar>
         </div>
         <div className="refflow">
-          <FlowFrame
-            exit={<Button variant="quiet">Save and exit</Button>}
-            title="Plan the week"
-            dates={<Button variant="link">Dec 21 to 27</Button>}
-            steps={[
-              { id: 'review', label: 'Review' },
-              { id: 'pick', label: 'Pick', count: { n: 4, said: '4 items' } },
-              { id: 'schedule', label: 'Schedule', count: { n: 6, said: '6 to place' } },
-            ]}
-            step={step}
-            onStep={setStep}
-            fit={<Meter label="Does it fit" value={590} total={5880} valueWord="planned" note={{ shown: 'Fits', said: 'fits' }} kind="project" />}
-            add={{ label: 'Add task', run: () => {} }}
-            commit
-            secondary={<Button>Back</Button>}
-            primary={<Button variant="primary">Continue</Button>}
-          >
-            <p>Pick what goes into the week.</p>
+          <FlowFrame exit={<Button>Save and exit</Button>} title="Plan the week" dates={<Button variant="quiet">Dec 21 to 27</Button>} add={{ label: 'Add task', onClick: () => {} }}>
+            <FlowSteps<string>
+              steps={[
+                { key: 'review', label: 'Review' },
+                { key: 'pick', label: 'Pick', count: '4 to pick' },
+                { key: 'schedule', label: 'Schedule', count: '6 to place' },
+              ]}
+              step={step}
+              onStep={setStep}
+              fit={<Meter label="Does it fit" value={590} total={5880} valueWord="planned" note={{ shown: 'Fits', said: 'fits' }} kind="project" />}
+              commit
+              onBack={() => {}}
+              primary={<Button>Continue</Button>}
+            >
+              <p>Pick what goes into the week.</p>
+            </FlowSteps>
           </FlowFrame>
         </div>
         <div className="refgrid">

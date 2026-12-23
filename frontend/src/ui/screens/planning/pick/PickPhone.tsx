@@ -62,6 +62,20 @@ export function PickPhone(props: PickProps) {
   useEffect(() => {
     if (sel.on) root.current?.querySelector<HTMLElement>('.selbox')?.focus();
   }, [sel.on]);
+  // A project's name is marked while it's stuck under the tabs, part of it above the list's top edge, so only then
+  // does it draw its hairline.
+  useEffect(() => {
+    const box = root.current;
+    if (!box || typeof IntersectionObserver === 'undefined') return;
+    const seen = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) e.target.toggleAttribute('data-stuck', e.intersectionRatio < 1 && e.boundingClientRect.top < (e.rootBounds?.top ?? 0));
+      },
+      { root: box, threshold: [1] },
+    );
+    box.querySelectorAll('.pph').forEach((h) => seen.observe(h));
+    return () => seen.disconnect();
+  });
   const closeSheet = () => {
     setSheet(null);
     props.back?.done();
@@ -72,7 +86,7 @@ export function PickPhone(props: PickProps) {
   return (
     <>
       <div ref={root} className="scroll pkscroll">
-        <div className="pkhead">
+        <div className="pickhead">
           <div className="pkt">
             <h2 tabIndex={-1} aria-describedby={props.tags.statusId}>Pick tasks</h2>
           </div>
@@ -81,9 +95,7 @@ export function PickPhone(props: PickProps) {
               Add suggested {formatMinutes(view.hintMin)}
             </Button>
           )}
-          <button ref={moreRef} className="pkmore" type="button" aria-haspopup="dialog" aria-label="More: change aims, select" onClick={() => setSheet('menu')}>
-            ⋯
-          </button>
+          <Button ref={moreRef} variant="icon" icon="more" label="More" className="pkmore" type="button" aria-haspopup="dialog" onClick={() => setSheet('menu')} />
         </div>
         {props.tags.slot}
         <div className="seg" role="group" aria-label="Show">
@@ -136,7 +148,7 @@ export function PickPhone(props: PickProps) {
       {sheet === 'suggest' && <SuggestPreview {...props} phone onClose={closeSheet} />}
       {sheet === 'aims' && <AimsPopover {...props} phone onClose={closeSheet} />}
       {sheet === 'menu' && (
-        <Sheet key="menu" label="More" onClose={closeSheet}>
+        <Sheet key="menu" label="More" title="More" onClose={closeSheet}>
           <Button type="button" onClick={() => setSheet('aims')}>
             Change aims for this week
           </Button>
@@ -150,9 +162,6 @@ export function PickPhone(props: PickProps) {
             }}
           >
             Select
-          </Button>
-          <Button type="button" onClick={closeSheet}>
-            Close
           </Button>
         </Sheet>
       )}

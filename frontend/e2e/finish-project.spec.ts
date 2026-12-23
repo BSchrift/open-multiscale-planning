@@ -74,7 +74,7 @@ test("Drop project in stretch planning's Overdue sends All 4 tasks to One offs",
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
   await planStretch(page);
-  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Projects/ }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: /Projects/ }).click();
   await page.getByRole('button', { name: 'Drop project: Kitchen renovation' }).click();
   const dialog = page.getByRole('dialog', { name: 'Drop Kitchen renovation?' });
   await dialog.getByRole('button', { name: 'All 4 tasks, Choose' }).click();

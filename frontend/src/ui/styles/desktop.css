@@ -27,11 +27,8 @@
 :where([data-layout='desktop']) .cttip{position:absolute;top:26px;width:24px;height:24px;margin-left:calc(-1 * var(--space-3));z-index:calc(var(--z-raised) + 2)}
 :where([data-layout='desktop']) .cttip .pdot{top:7px;left:12px}
 :where([data-layout='desktop']) .ptrack .cttip{top:-4px}
-:where([data-layout='desktop']) .info{position:relative;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid var(--line);border-radius:var(--radius-circle);color:var(--ink-3);font-size:var(--fs-caption);font-style:italic;cursor:help}
-:where([data-layout='desktop']) .info:hover::after,:where([data-layout='desktop']) .info:focus::after{content:attr(data-tip);position:absolute;left:0;top:100%;width:280px;margin-top:var(--space-1);padding:var(--space-2) var(--space-3);border-radius:var(--radius-block);background:var(--ink);color:var(--on-accent);font-size:var(--fs-caption);font-style:normal;line-height:1.35;z-index:calc(var(--z-raised) + 4)}
 :where([data-layout='desktop']) .gtrack .cttip{top:0;font-style:normal}
 :where([data-layout='desktop']) .qname.canopen,:where([data-layout='desktop']) .ptrack.canopen{cursor:pointer}
-:where([data-layout='desktop']) .cttip:hover::after,:where([data-layout='desktop']) .cttip:focus::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding:var(--space-1) var(--space-2);border-radius:var(--radius-block);background:var(--ink);color:var(--on-accent);font-size:var(--fs-caption);font-weight:var(--fw-regular);white-space:nowrap;z-index:calc(var(--z-raised) + 4)}
 :where([data-layout='desktop']) .cthandle{position:absolute;top:24px;width:16px;height:28px;margin-left:calc(-1 * var(--space-2));cursor:ew-resize;touch-action:none;z-index:calc(var(--z-raised) + 1)}
 :where([data-layout='desktop']) .cthandle::after{content:'';position:absolute;left:6px;top:4px;bottom:4px;width:4px;border-radius:var(--radius-block);background:var(--project);box-shadow:0 0 0 1px var(--card)}
 :where([data-layout='desktop']) .ctkey{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-4)}
@@ -50,13 +47,11 @@
 :where([data-layout='desktop']) .plantrack button.cttip{cursor:ew-resize;touch-action:none}
 :where([data-layout='desktop']) .plantrack .cthandle{top:4px}
 :where([data-layout='desktop']) .plantrack .cthandle::after{top:6px;bottom:6px}
-:where([data-layout='desktop']) .cttip.drag::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding:var(--space-1) var(--space-2);border-radius:var(--radius-block);background:var(--ink);color:var(--on-accent);font-size:var(--fs-caption);white-space:nowrap;z-index:calc(var(--z-raised) + 4)}
 :where([data-layout='desktop']) .planline{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);padding:0 0 var(--space-3) var(--space-8);font-size:var(--fs-meta)}
 :where([data-layout='desktop']) .planms{display:inline-flex;align-items:center}
-:where([data-layout='desktop']) .planname,:where([data-layout='desktop']) .plandate{min-height:32px;padding:var(--space-1) var(--space-1);border:0;border-radius:var(--radius-block);background:transparent;color:inherit;font-size:var(--fs-meta)}
-:where([data-layout='desktop']) .planname:hover,:where([data-layout='desktop']) .plandate:hover{background:var(--wash)}
-:where([data-layout='desktop']) .plandate{color:var(--ink-3);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:2px}
-:where([data-layout='desktop']) .plandate.late{color:var(--danger)}
+:where([data-layout='desktop']) .planname:hover{background:var(--wash)}
+:where([data-layout='desktop']) .planname{min-height:32px;padding:var(--space-1);border:0;border-radius:var(--radius-block);background:transparent;color:inherit;font-size:var(--fs-meta)}
+:where([data-layout='desktop']) .planname:hover{background:var(--wash)}
 :where([data-layout='desktop']) .planms.off .planname{color:var(--ink-3)}
 :where([data-layout='desktop']) .planform{padding:0 0 var(--space-3) var(--space-8)}
 :where([data-layout='desktop']) .planlater{border-top:1px solid var(--line);padding:var(--space-1) 0}
@@ -71,7 +66,7 @@
 :where([data-layout='desktop']) .mbandhead{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3)}
 :where([data-layout='desktop']) .mbandhead .mrow{flex:1 1 200px;padding-left:0}
 :where([data-layout='desktop']) .mband .pcard{margin:0;background:var(--card)}
-:where([data-layout='desktop']) .planitem.is-maint,:where([data-layout='desktop']) .schedrow.is-maint{padding-left:var(--space-2);border-left:4px solid var(--oneoff)}
+:where([data-layout='desktop']) .planitem.is-maint,:where([data-layout='desktop']) .schedrow.is-maint{padding-left:var(--space-2);border-left:var(--edge) dotted var(--oneoff)}
 :where([data-layout='desktop']) .mhead{padding-left:var(--space-3);border-left:4px solid var(--oneoff)}
 :where([data-layout='desktop']) .hbar.mnt{margin-top:var(--space-1);padding-top:var(--space-2);border-top:1px solid var(--hairline)}
 :where([data-layout='desktop']) .hbar.mnt .fill{background:var(--oneoff)}
@@ -173,7 +168,7 @@
 :where([data-layout='desktop']) .planshowrow{display:flex;align-items:baseline;gap:var(--space-2)}
 :where([data-layout='desktop']) .oomark{position:absolute;top:13px;height:10px;min-width:10px;padding:0;border:0;border-radius:var(--radius-block);background:var(--oneoff);cursor:ew-resize;touch-action:none;z-index:calc(var(--z-raised) + 1)}
 :where([data-layout='desktop']) .oomark::before{content:'';position:absolute;inset:-13px -6px}
-:where([data-layout='desktop']) .oomark:hover::after,:where([data-layout='desktop']) .oomark:focus::after,:where([data-layout='desktop']) .oomark.drag::after{content:attr(data-tip);position:absolute;bottom:100%;left:0;padding:var(--space-1) var(--space-2);border-radius:var(--radius-block);background:var(--ink);color:var(--on-accent);font-size:var(--fs-caption);white-space:nowrap;z-index:calc(var(--z-raised) + 4)}
+:where([data-layout='desktop']) .dragday{position:absolute;bottom:100%;left:50%;z-index:calc(var(--z-raised) + 4);transform:translateX(-50%);padding:var(--space-1) var(--space-2);border-radius:var(--radius-block);background:var(--ink);color:var(--card);font-size:var(--fs-caption);font-weight:var(--fw-regular);white-space:nowrap;pointer-events:none}
 :where([data-layout='desktop']) .collane{position:relative}
 :where([data-layout='desktop']) .oochip{position:absolute;left:0;z-index:calc(var(--z-raised) + 1);height:24px;padding:0 var(--space-2);border:1px solid var(--oneoff);border-left-width:4px;border-radius:var(--radius-block);background:var(--oneoff-tint);color:var(--oneoff-ink);font-size:var(--fs-caption);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 :where([data-layout='desktop']) .pickside .between{flex-wrap:nowrap}
@@ -211,11 +206,9 @@
 @media (hover:hover){:where([data-layout='desktop']) .evdrag:not(:hover):not(:focus-within) :is(.evx,.evbar){opacity:0}}
 :where([data-layout='desktop']) .evdraft{z-index:calc(var(--z-raised) + 2);background:var(--placing);color:var(--on-kind);font-weight:var(--fw-strong);border:2px solid var(--placing);box-shadow:inset 0 0 0 1px var(--card),var(--shadow-2)}
 :where([data-layout='desktop']) .evdraft .evh{background:var(--card)}
-:where([data-layout='desktop']) .stepsnav{display:flex;align-items:center;gap:var(--space-2)}
 :where([data-layout='desktop']) .steptab{min-height:36px;padding:var(--space-1) var(--space-3);border:0;border-radius:var(--radius-block);background:transparent;color:var(--ink-3);font-size:var(--fs-label)}
 :where([data-layout='desktop']) .steptab:hover{background:var(--wash)}
 :where([data-layout='desktop']) .steptab.on{border-radius:0;color:var(--current-ink);font-weight:var(--fw-strong);box-shadow:inset 0 -2px 0 var(--current-rule)}
-:where([data-layout='desktop']) .steparrow{width:36px;height:36px;padding:0}
 :where([data-layout='desktop']) .mrow{display:flex;align-items:center;gap:var(--space-2);flex:1 1 100%;padding-left:calc(var(--space-8) + var(--space-2));font-size:var(--fs-caption);color:var(--ink-2);font-variant-numeric:tabular-nums}
 :where([data-layout='desktop']) .maintrow{display:flex;align-items:flex-start;gap:var(--space-3);padding:var(--space-3) 0;border-top:1px solid var(--hairline)}
 :where([data-layout='desktop']) .checkcircle{flex:none;appearance:none;-webkit-appearance:none;width:28px;height:28px;margin:var(--space-2);padding:0;border:1.5px solid var(--line);border-radius:var(--radius-circle);background:var(--card) center/16px no-repeat;cursor:pointer}

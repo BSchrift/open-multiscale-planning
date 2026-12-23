@@ -246,7 +246,7 @@ export const planPrompt = (page: Page): Locator =>
  */
 export async function startPlanningThenUndo(page: Page) {
   await startPlanningOnToday(page);
-  await expect(page.getByRole('navigation', { name: 'Planning steps' })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Planning steps' })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText(/^Planning until /)).toHaveCount(0);
 }

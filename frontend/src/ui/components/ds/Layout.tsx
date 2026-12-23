@@ -76,7 +76,8 @@ export function FoldHeader(props: { label: string; count?: number; open: boolean
  * row's button, its press area stretched over the row, named by the title and then the states the row's marks show:
  * "Collect the sources, has details". The meta line is text beside that button and every control is a sibling of it,
  * never inside it, so each is read at a stop of its own. The trailing column holds one thing, by the row's job: a
- * control or an action given as `trailing`, or, on a row that `goes` to another page or opens a list, a chevron. A
+ * control or an action given as `trailing`, or, on a row that `goes` to another page or opens a list, a chevron. Unless
+ * it goes to a page, the title opens a popup, and says so (aria-haspopup). A
  * search field's rows are SearchList's options, not these.
  */
 export function ListRow(
@@ -100,7 +101,7 @@ export function ListRow(
       {props.leading && <span className="lrowlead">{props.leading}</span>}
       <div className="lrowmain">
         {props.onOpen ? (
-          <button type="button" className="lrowtitle" onClick={props.onOpen} aria-haspopup={props.goes === 'list' ? 'dialog' : undefined}>
+          <button type="button" className="lrowtitle" onClick={props.onOpen} aria-haspopup={props.goes === 'page' ? undefined : 'dialog'}>
             {props.title}
             {said}
           </button>

@@ -11,7 +11,7 @@ import { addDays, addWeeks, blockMinutes, formatDate, formatMinutes, formatWeekd
 import { removeBlock } from '../../../../core/blocks';
 import { betweenOf, dayFields } from '../../../../core/dayList';
 import { hours } from '../../../../core/dayWords';
-import { numbersWords } from '../../../../core/weekNumbers';
+import { fitLine, numbersWords } from '../../../../core/weekNumbers';
 import { applyPlanChange, dropMilestone, markMilestoneDone, minutesLeft, moveMilestone } from '../../../../core/plan';
 import type { PlanChange, ProjectPlan, RecordWrite } from '../../../../core/plan';
 import { getRecord, newId, setWeekPick, weekPickId, weekPlanId } from '../../../../core/records';
@@ -199,9 +199,9 @@ export function PickStep(
   if (!data || !model || !view) return null;
   const { open, use, weekPlan } = model;
 
-  // The week's time once a change is made, as Does it fit says it: '7h 5m planned, 22h 55m free', '25h 20m
-  // planned, 1h 20m over'.
-  const fitWords = (after: Minutes) => (({ planned, rest }) => `${planned}, ${rest}`)(numbersWords({ planned: { total: after }, free: open - after }));
+  // The week's time once a change is made, as Does it fit says it: 'Fits, 7h 5m planned of 30h', 'Over by 1h 20m, 25h
+  // 20m planned of 24h'.
+  const fitWords = (after: Minutes) => (({ lead, line }) => `${lead}, ${line}`)(fitLine({ planned: { total: after }, free: open - after, share: after / (open || 1) }));
   // Adding and removing are said aloud, from the time used before. A slider's steps aren't, since the slider says its
   // own value, and a change with a toast isn't, since the toast says it.
   const changeBy = (title: string, delta: Minutes, verb: 'added' | 'removed') => setSaid(`${title} ${verb}. ${fitWords(use.used + delta)}.`);

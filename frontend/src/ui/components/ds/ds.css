@@ -694,6 +694,43 @@
   gap: var(--space-2);
 }
 
+/* A checkbox (Checkbox): a tick that chooses something, never done, which is the check circle's. Drawn here rather than by
+   the system, so it's the same box in every browser and theme. */
+.checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  box-sizing: border-box;
+  /* It grows with the text, to the check circle's size. */
+  width: clamp(var(--icon-md), 1em, 28px);
+  height: clamp(var(--icon-md), 1em, 28px);
+  margin: 0;
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-block);
+  background: var(--card);
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.checkbox:checked {
+  border-color: var(--accent);
+  background: var(--accent) var(--check) center / 100% no-repeat;
+}
+
+@media (hover: hover) {
+  .checkbox:hover {
+    border-color: var(--accent);
+  }
+}
+
+/* With forced colours the fill a drawn tick shows on goes, so the system draws it. */
+@media (forced-colors: active) {
+  .checkbox {
+    appearance: auto;
+    -webkit-appearance: auto;
+  }
+}
+
 /* ActionBar stacked, for large text or a container too narrow for its words on one line: a line each, full width. */
 .actionbar {
   justify-content: flex-end;

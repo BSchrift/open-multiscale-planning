@@ -5,7 +5,7 @@ import { practicesLeft, slotContext } from './slots';
 import type { Span } from './slots';
 import { ONE_OFFS_BUCKET } from './types';
 import type { AvailabilityBlock, Practice, Task, TaskKind } from './types';
-import { aimMinutes, fitState, numbersWords, weekNumbers } from './weekNumbers';
+import { aimMinutes, fitLine, fitState, numbersWords, weekNumbers } from './weekNumbers';
 
 // The week of Monday Dec 7, in UTC. Awake 7am to 10pm: 15 hours a day, 105 a week.
 const MON = '2026-12-07';
@@ -175,5 +175,14 @@ describe('fitState', () => {
     expect(fitState({ free: 0, share: 1 }, true)).toBe('nearly');
     expect(fitState({ free: -30, share: 1.05 }, true)).toBe('over');
     expect(fitState({ free: -30, share: 1.05 }, false)).toBe('over');
+  });
+});
+
+describe('fitLine', () => {
+  const n = (planned: number, free: number, share = 0.1) => ({ planned: { total: planned }, free, share });
+  it('leads with the state, then planned of the open time, and says it in full words', () => {
+    expect(fitLine(n(590, 5290))).toEqual({ state: 'calm', lead: 'Fits', line: '9h 50m planned of 98h', said: 'Fits, 9 hours 50 minutes planned of 98 hours' });
+    expect(fitLine(n(2400, -180, 1.1))).toEqual({ state: 'over', lead: 'Over by 3h', line: '40h planned of 37h', said: 'Over by 3 hours, 40 hours planned of 37 hours' });
+    expect(fitLine(n(4800, 480, 0.9))).toEqual({ state: 'nearly', lead: 'Nearly full', line: '80h planned of 88h', said: 'Nearly full, 80 hours planned of 88 hours' });
   });
 });

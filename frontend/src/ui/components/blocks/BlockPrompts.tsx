@@ -13,7 +13,7 @@ import type { BlockAnswer } from '../../../core/blocks';
 import { formatMinutes, instantMs, localDate } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
-import { useOverlay } from '../../app/nav';
+import { useOptionalNav, useOverlay } from '../../app/nav';
 import { STILL_GOING_MIN } from '../../app/reminders';
 import { useApp, useQuery } from '../../app/store';
 import { EstimateSlider } from '../EstimateSlider';
@@ -58,6 +58,22 @@ function DesktopPrompt(props: { label: string; said?: string; asked?: boolean; o
   );
 }
 
+/** A block's question shrunk to the corner while a flow is open: its name, then Answer, which opens it. */
+function PromptPill(props: { label: string; said: string; onOpen(): void }) {
+  const [said, setSaid] = useState('');
+  useEffect(() => setSaid(props.said), []);
+  return (
+    <div className="promptpill" data-dock>
+      <button className="promptask" type="button" aria-haspopup="dialog" aria-label={`Answer: ${props.label}`} onClick={props.onOpen}>
+        {props.label} · <strong>Answer</strong>
+      </button>
+      <div className="sr" role="status">
+        {said}
+      </div>
+    </div>
+  );
+}
+
 /** Someone typing, or working in another dialog, whose keys a prompt opening on its own, or Today's P, would take. */
 export const busy = () =>
   !!document.querySelector('[data-layer]') ||
@@ -74,6 +90,8 @@ const BUSY_CHECK_MS = 250;
 export function PromptFrame(props: { label: string; said?: string; asked?: boolean; onClose(): void; tall?: boolean; sheet?: string; children: ReactNode }) {
   const { layout } = useApp();
   const [ready, setReady] = useState(false);
+  const flow = !!useOptionalNav()?.flow;
+  const [opened, setOpened] = useState(false);
   // Read only to render again when Capture or Process closes, which renders nothing else here.
   useOverlay();
   // After commit, so a prompt this one replaces has already gone. Closing a block's popup renders nothing here, so it
@@ -90,6 +108,8 @@ export function PromptFrame(props: { label: string; said?: string; asked?: boole
     return () => clearInterval(timer);
   });
   if (!ready) return null;
+  // Over a planning flow, one that opens by itself waits as a pill in the corner until it's answered.
+  if (flow && !props.asked && !opened) return <PromptPill label={props.label} said={props.said ?? props.label} onOpen={() => setOpened(true)} />;
   if (layout === 'phone' || props.sheet) {
     return (
       <Sheet label={props.label} onClose={props.onClose} {...(props.tall ? { tall: true } : {})} {...(props.sheet ? { className: props.sheet, ownTop: true } : {})}>
@@ -97,7 +117,7 @@ export function PromptFrame(props: { label: string; said?: string; asked?: boole
       </Sheet>
     );
   }
-  return <DesktopPrompt {...props} />;
+  return <DesktopPrompt {...props} asked={!!props.asked || opened} />;
 }
 
 function useTask(block: BlockRow) {

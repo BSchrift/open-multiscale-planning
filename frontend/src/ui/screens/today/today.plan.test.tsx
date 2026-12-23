@@ -281,6 +281,20 @@ describe('when the week is not planned', () => {
     expect(t.nav().flow?.area).toBe('planning');
   });
 
+  it('once begun, says Keep going and which step it was left on', async () => {
+    localStorage.setItem('multiscale.planning.step.2026-11-02', '2');
+    const t = await unplanned(async (w) => {
+      await work(w);
+      await w.create('week_plan', { week_start: '2026-11-02', planning_min: 10, planning_started_at: at('09:00') }, weekPlanId('2026-11-02'));
+    });
+    const card = await screen.findByRole('region', { name: 'Plan Nov 2 to 8' });
+    expect(within(card).getByText('On Schedule')).toBeVisible();
+    expect(within(card).queryByRole('button', { name: 'Start planning' })).toBeNull();
+    await userEvent.click(within(card).getByRole('button', { name: 'Keep going' }));
+    expect(t.nav().flow?.area).toBe('planning');
+    localStorage.clear();
+  });
+
   it('still asks about a block that has ended', async () => {
     await unplanned(async (w) => {
       await work(w);

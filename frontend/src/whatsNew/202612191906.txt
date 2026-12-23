@@ -1,0 +1,1 @@
+In planning, Drop now names what it drops, and overdue items show an Overdue pill.

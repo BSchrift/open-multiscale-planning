@@ -55,7 +55,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   if (phone) expect((await renamed.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
   // Its time button adds it; then it opens This week and the estimate, which wait for Save.
-  const fit = phone ? page.locator('.flowtop .fitline') : page.getByRole('region', { name: 'Does it fit?' });
+  const fit = page.locator('.framepin .fitline');
   const add = page.getByRole('button', { name: 'Add 4h to this week: Write the first chapter' });
   if (phone) await expectTapTarget(add.locator('xpath=..'));
   await add.click();
@@ -88,7 +88,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
 
   const report = page.getByRole('region', { name: 'Write the report' });
   // Overdue is asked on its milestone's line, where on phone Answer opens it in place.
-  const ask = report.getByRole('group', { name: 'Milestone: Gather notes, overdue since Oct 18' });
+  const ask = report.getByRole('group', { name: 'Milestone: Gather notes, Overdue' });
   await expect(ask).toBeVisible();
   if (phone) {
     const answer = ask.getByRole('button', { name: 'Answer: Gather notes, overdue since Oct 18' });
@@ -105,7 +105,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
 
   if (phone) {
     // Does it fit opens what it's worked out from, the same words as its line.
-    await page.getByRole('button', { name: /^Does it fit\? .* planned, .* free$/ }).click();
+    await page.getByRole('button', { name: /^Fits, .* planned of .* Does it fit\?$/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Does it fit?' });
     await expect(sheet.getByRole('term')).toHaveText(['Available', 'Events', 'Free', 'Projects', 'Practices', 'One offs']);
     await page.screenshot({ path: info.outputPath(`fit-sheet-${info.project.name}.png`) });
@@ -139,7 +139,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
     await expect(suggested).toHaveCount(0);
     await expect(page.getByRole('button', { name: /this week: Bake a test loaf$/ })).toBeVisible();
 
-    await steps(page).getByRole('tab', { name: '4. Review' }).click();
+    await steps(page).getByRole('tab', { name: 'Review' }).click();
   }
 
   // Does it fit stays on every step.
@@ -248,7 +248,7 @@ test("a toast covers no row and sits clear of the bottom bar and the week's shap
   await expect(toast).toContainText('Collect the sources done.');
   const box = (await toast.boundingBox())!;
   if (phone) {
-    const bar = (await page.locator('.flowbot').boundingBox())!;
+    const bar = (await page.locator('.framebar').boundingBox())!;
     expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
     // The list ends above the toast, so no row on screen sits under it.
     const list = (await page.locator('.pkscroll').boundingBox())!;
@@ -305,7 +305,7 @@ test('a project past its end reads as a project, and Update date keeps an overdu
     if (phone) await expectTapTarget(button);
   }
 
-  const ask = page.getByRole('group', { name: 'Milestone: Gather notes, overdue since Oct 18' });
+  const ask = page.getByRole('group', { name: 'Milestone: Gather notes, Overdue' });
   if (phone) await ask.getByRole('button', { name: 'Answer: Gather notes, overdue since Oct 18' }).click();
   const update = ask.getByRole('button', { name: 'Update date: Gather notes' });
   await expect(update).toHaveText('Update date');
@@ -340,7 +340,7 @@ test('adds a task while picking, from the card or from Add, in this week, with U
     await expect(menu.getByRole('button', { name: 'Task to Inbox' })).toBeVisible();
     await menu.getByRole('button', { name: 'Task in Write the report' }).click();
   } else {
-    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByRole('button', { name: 'Add a task, one off, milestone or project' }).click();
     await expect(page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Project' })).toBeVisible();
     await page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Task in Write the report' }).click();
   }
@@ -364,7 +364,7 @@ test('week arrows have no limit, with This week to come back, and the step is ke
   await startPlanning(page);
   const next = page.getByRole('button', { name: 'Next week' });
   for (let i = 0; i < 6; i++) await next.click();
-  await expect(page.getByText('Dec 14 to 20')).toBeVisible();
+  await expect(page.getByText('Dec 14 to 20', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'This week' }).click();
   await expect(page.getByText('Nov 2 to 8', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'This week' })).toHaveCount(0);
@@ -372,7 +372,7 @@ test('week arrows have no limit, with This week to come back, and the step is ke
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   await page.getByRole('button', { name: 'Save and exit' }).click();
   await expect(steps(page)).toHaveCount(0);
-  await page.getByRole('button', { name: /Start planning|Continue planning/ }).first().click();
+  await page.getByRole('button', { name: 'Keep going' }).first().click();
   await expect(steps(page).locator('[aria-selected="true"]')).toHaveText(/Pick/);
 });
 
@@ -402,8 +402,8 @@ test('marking tasks done in Pick moves no row, until Pick is entered again', asy
   await page.mouse.move(0, 0);
   await page.screenshot({ path: info.outputPath(`pick-after-done-${info.project.name}.png`) });
 
-  await steps(page).getByRole('tab', { name: /^(3\. )?Schedule/ }).click();
-  await steps(page).getByRole('tab', { name: /^(2\. )?Pick/ }).click();
+  await steps(page).getByRole('tab', { name: /^Schedule/ }).click();
+  await steps(page).getByRole('tab', { name: /^Pick/ }).click();
   await expect.poll(order).toEqual(['b1', 't1', 't2', 'o1']);
 });
 
@@ -433,7 +433,7 @@ test("Start planning on next week plans next week, and this week's plan waits wh
   await page.getByRole('button', { name: 'Save and exit' }).click();
   await expect(steps(page)).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Today' }).click();
-  await page.getByRole('button', { name: 'Start planning' }).first().click();
+  await page.getByRole('button', { name: 'Keep going' }).first().click();
   await expect(page.getByText('Nov 2 to 8', { exact: true })).toBeVisible();
   await expect(steps(page).locator('[aria-selected="true"]')).toHaveText(/Pick/);
 });

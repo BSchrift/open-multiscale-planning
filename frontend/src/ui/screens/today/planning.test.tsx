@@ -271,9 +271,9 @@ describe('the card learns', () => {
     expect(within(sheet).getByRole('button', { name: 'Schedule planning for Sunday Nov 8 at 5pm, your usual time' })).toHaveTextContent('Sun, 5pm, your usual time');
   });
 
-  it('begun and stopped, Start planning places a block for the time left', async () => {
+  it('begun and stopped, Keep going places a block for the time left', async () => {
     const t = await open({ seed: (w) => w.create('week_plan', { week_start: NEXT, planning_min: 16, planning_started_at: at('2026-11-05', '20:00') }, weekPlanId(NEXT)) });
-    await userEvent.click(within(await card()).getByRole('button', { name: 'Start planning' }));
+    await userEvent.click(within(await card()).getByRole('button', { name: 'Keep going' }));
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: NEXT } });
     expect(await blocksOf(t, NEXT_ID)).toMatchObject([{ start: FRIDAY, end: at('2026-11-06', '10:15') }]);
   });

@@ -24,8 +24,7 @@
 :where([data-layout]) .planning .pproj:first-child .pph{border-radius:var(--radius-control) var(--radius-control) 0 0}
 :where([data-layout]) .planning .pn{min-width:0;font-weight:var(--fw-strong)}
 :where([data-layout]) .planning .ppr{margin-left:auto;font-weight:var(--fw-regular);color:var(--ink-2)}
-:where([data-layout]) .planning .rtag{display:inline-flex;align-items:center;gap:var(--space-1);padding:1px var(--space-2);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--card);color:var(--ink-2);font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:1.5}
-:where([data-layout]) .planning .rtag.red{border-color:var(--danger);background:var(--danger-tint);color:var(--danger)}
+:where([data-layout]) .planning .reasons{display:inline-flex;flex:none;flex-wrap:wrap;gap:var(--space-1)}
 :where([data-layout]) .planning .pinbox{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);margin:var(--space-2) 0 var(--space-1) var(--space-4);color:var(--ink-2)}
 :where([data-layout]) .planning .pinbox .link{min-height:var(--tap)}
 :where([data-layout]) .planning .pother{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);min-height:44px;padding:var(--space-2) var(--space-4);color:var(--ink-3)}
@@ -66,13 +65,14 @@
 :where([data-layout]) .planning .emptyline{padding:var(--space-1) var(--space-1) var(--space-3) var(--space-4)}
 /* A milestone's line: its diamond, name and date. An overdue one asks its question on the same line. */
 :where([data-layout]) .planning .gh{display:flex;align-items:center;gap:var(--space-2);margin:0;padding:var(--space-3) var(--space-2) var(--space-1) var(--space-4);font-size:var(--fs-meta);font-weight:var(--fw-strong);color:var(--ink-2)}
-:where([data-layout]) .planning .gh.late{color:var(--danger)}
 :where([data-layout]) .planning .gh .msdia{flex:none;margin:0 var(--space-1) 0 0}
 :where([data-layout]) .planning .msl{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);padding:var(--space-2) 0 var(--space-1)}
 :where([data-layout]) .planning .msl .mslw{flex:1 1 240px;min-width:0;display:flex;flex-direction:column}
 :where([data-layout]) .planning .msl .gh{padding-top:var(--space-2)}
 :where([data-layout]) .planning .msl .msub{padding-left:calc(var(--space-8) + var(--space-1));color:var(--ink-2)}
-:where([data-layout]) .planning .ovacts{flex:none;gap:var(--space-2)}
+:where([data-layout]) :is(.msl,.ovrow) .acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+:where([data-layout]) .ovrow .acts{padding-top:var(--space-1)}
+:where([data-layout]) :is(.msl,.ovrow) .confirmq{flex:1 1 100%}
 :where([data-layout]) .planning .msl > .planform{flex:1 1 100%}
 :where([data-layout]) .planning .tk .tm.late{color:var(--danger)}
 /* Needs a new time, its own card above the projects: each row answered by a week pill or Drop, on the row's right on
@@ -90,16 +90,17 @@
 :where([data-layout]) .flowpane.big .planning .ntrow .weekpill{white-space:normal}
 /* Two or more overdue: one line over the list, and the sheet that moves them all. */
 :where([data-layout]) .planning .ovline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-3) var(--space-3) var(--space-4)}
-:where([data-layout]) .planning .ovline .ovw{display:flex;align-items:center;gap:var(--space-2);color:var(--danger);font-weight:var(--fw-strong)}
-:where([data-layout]) .ovhead{display:flex;align-items:flex-start;gap:var(--space-2)}
-:where([data-layout]) .ovhead h2{flex:1 1 auto;min-width:0;margin:0}
+:where([data-layout]) .planning .ovline .ovw{display:flex;align-items:center;gap:var(--space-2);color:var(--ink);font-weight:var(--fw-strong)}
+:where([data-layout]) .planning .ovline .ovw .ico{flex:none;color:var(--danger)}
 :where([data-layout]) .ovsteps{flex-wrap:wrap;gap:var(--space-2)}
-:where([data-layout]) .ovrow{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;padding:var(--space-2) 0;border-top:1px solid var(--hairline)}
-:where([data-layout]) .ovrow>input{justify-self:center;width:20px;height:20px;margin:var(--space-3) 0 0}
+/* The tick and the diamond sit on the name's first line, at any text size. */
+:where([data-layout]) .ovrow{display:grid;grid-template-columns:44px auto minmax(0,1fr);align-items:start;padding:var(--space-2) 0;border-top:1px solid var(--hairline);font-size:var(--fs-label);line-height:var(--lh-label)}
+:where([data-layout]) .ovrow>.checkbox{justify-self:center;margin:max(var(--space-3),calc((1lh - var(--icon-lg)) / 2)) 0 0}
+:where([data-layout]) .ovrow>.msdia{margin:calc((max(var(--tap),1lh) - var(--space-2)) / 2) var(--space-2) 0 0}
 :where([data-layout]) .ovrow .ovw{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+:where([data-layout]) .ovrow .ovtitle{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2)}
 :where([data-layout]) .ovrow .ovname{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap);color:var(--ink);font-size:var(--fs-label);text-align:left}
 :where([data-layout]) .ovrow .ovpast{display:flex;align-items:center;gap:var(--space-1);color:var(--warn)}
-:where([data-layout]) .ovrow .acts{display:flex;flex-wrap:wrap;gap:var(--space-2);padding:var(--space-1) 0}
 /* Each project's aim on its heading, as in Planned. */
 :where([data-layout]) .planning .ppaim{margin-left:auto;display:flex;align-items:center;gap:var(--space-2);font-size:var(--fs-meta);font-weight:var(--fw-regular);color:var(--ink-2);white-space:nowrap}
 :where([data-layout]) .planning .ppaim .mmeter{flex:none;width:92px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
@@ -125,7 +126,7 @@
 :where([data-layout]) .sggroup{border:1px solid var(--hairline);border-radius:var(--radius-control);background:var(--card);overflow:hidden}
 :where([data-layout]) .sghead{display:flex;align-items:center;min-height:44px;padding:var(--space-2) var(--space-3);background:var(--wash);font-weight:var(--fw-strong);color:var(--ink)}
 :where([data-layout]) .sgrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;column-gap:var(--space-2);min-height:56px;padding:var(--space-1) var(--space-3) var(--space-1) 0}
-:where([data-layout]) .sgrow>input{justify-self:center;width:20px;height:20px;margin:0;accent-color:var(--accent)}
+:where([data-layout]) .sgrow>.checkbox{justify-self:center}
 :where([data-layout]) .sgrow .tkw{display:flex;flex-direction:column;min-width:0}
 :where([data-layout]) .sgrow .tt{font-size:var(--fs-label);overflow-wrap: break-word; min-width: 0}
 :where([data-layout]) .sgrow .tm,:where([data-layout]) .sgrow .tq{font-size:var(--fs-meta);color:var(--ink-2)}
@@ -148,7 +149,6 @@
 /* Update date's tick and note, in its date editor: under the milestone's line on desktop, in a sheet on phone. */
 :where([data-layout]) .keepnote{margin:0;color:var(--ink-2)}
 :where([data-layout]) .keeptick{display:flex;align-items:center;gap:var(--space-2);min-height:44px;font-size:var(--fs-label)}
-:where([data-layout]) .keeptick input,:where([data-layout]) .planning .selbox{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)}
 /* The week's shape. */
 :where([data-layout]) .planning .wkshape{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4)}
 :where([data-layout]) .planning .ct{margin:0;font-size:var(--fs-body);font-weight:var(--fw-strong);color:var(--ink)}
@@ -180,29 +180,32 @@
 /* On phone: tabs under the heading, the cards one under another, and the week's tasks on their tab. */
 :where([data-layout='phone']) .planning .seg{display:flex;gap:var(--space-1);padding:var(--space-1);border-radius:var(--radius-control);background:var(--wash)}
 :where([data-layout='phone']) .planning .seg>button{flex:1 1 0;min-height:var(--tap);padding:var(--space-1) var(--space-3);border:0;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);font-size:var(--fs-meta)}
+:root[data-text='large'] .planning .seg>button{flex:none}
+:root[data-text='large'] .planning .seg>button[aria-pressed='true']{border:var(--border-hairline) solid var(--accent-text);background:var(--accent-tint);color:var(--accent-text)}
+:root[data-text='large'] .planning .seg>button[aria-pressed='false']{border:var(--border-hairline) solid var(--line)}
 :where([data-layout='phone']) .planning .seg>button[aria-pressed='true']{background:var(--card);color:var(--ink);font-weight:var(--fw-strong);box-shadow:var(--shadow-1)}
 :where([data-layout='phone']) .planning .pproj{padding:0 var(--space-2) var(--space-1)}
 /* The real heading sticks as its tasks scroll under it: one line, 44px at most, and a focused row is never under it.
    Where there's little height, or the text is large, it stays put. */
 :where([data-layout='phone']) .planning .pkscroll{scroll-padding-top:44px}
-:where([data-layout='phone']) .planning .pph{position:sticky;top:-16px;z-index:calc(var(--z-raised) + 2);flex-wrap:nowrap;max-height:44px;margin:0 calc(-1 * var(--space-2));padding:var(--space-1) var(--space-3);font-size:var(--fs-label);white-space:nowrap}
+:where([data-layout='phone']) .planning .pph{position:sticky;top:-16px;z-index:calc(var(--z-raised) + 2);background:var(--card);flex-wrap:nowrap;max-height:44px;margin:0 calc(-1 * var(--space-2));padding:var(--space-1) var(--space-3);font-size:var(--fs-label);white-space:nowrap}
 :where([data-layout='phone']) .planning .pph .pn{overflow:hidden;text-overflow:ellipsis}
-:where([data-layout='phone']) .planning .pph .rtag{flex:none}
+:where([data-layout='phone']) .planning .pph .reasons{flex:none}
+:where([data-layout='phone']) .planning .outpill{display:flex;padding:0 var(--space-1) var(--space-1)}
 @media (max-height:37.5em){:where([data-layout='phone']) .planning .pph{position:static;flex-wrap:wrap;max-height:none;white-space:normal}}
 /* At the accessibility text sizes the whole flow scrolls (shell.css) and a name takes more than 44px, so it stays put, wrapping, rather than spill over the tasks under it. */
 :where([data-layout='phone']) .flowpane.big .planning .pph{position:static;flex-wrap:wrap;max-height:none;white-space:normal}
 :where([data-layout='phone']) .planning .pkt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
 :where([data-layout='phone']) .planning .pkt .small{color:var(--ink-2)}
 :where([data-layout='phone']) .planning .plede{padding:var(--space-1) var(--space-2) var(--space-1) var(--space-3)}
-:where([data-layout='phone']) .planning .plede p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-:where([data-layout='phone']) .planning .needstrip{display:flex;align-items:center;gap:var(--space-2);min-height:44px;padding:0 var(--space-4);border-top:1px solid var(--hairline);background:var(--card);color:var(--ink-2);white-space:nowrap}
-:where([data-layout='phone']) .planning .needstrip .needw{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+:where([data-layout='phone']) .planning .needstrip{display:flex;align-items:center;gap:var(--space-2);min-height:44px;padding:0 var(--space-4);border-top:1px solid var(--hairline);background:var(--card);color:var(--ink-2)}
+:where([data-layout='phone']) .planning .needstrip .needw{flex:1 1 auto;min-width:0}
 :where([data-layout='phone']) .planning .needstrip strong{color:var(--ink)}
-:where([data-layout='phone']) .planning .needstrip .link{flex:none;min-width:var(--tap);min-height:var(--tap);padding:0 var(--space-1)}
+:where([data-layout='phone']) .planning .needstrip .btn{flex:none}
 :where([data-layout='phone']) .planning .msl{padding:var(--space-1) 0 0}
 :where([data-layout='phone']) .planning .msl .gh{flex:1 1 auto;min-width:0;padding:var(--space-1) 0 0 var(--space-4)}
-:where([data-layout='phone']) .planning :is(.msl,.tk) .acts{grid-column:1/-1;display:flex;gap:var(--space-2);width:100%;padding:var(--space-1) 0 var(--space-2)}
-:where([data-layout='phone']) .planning :is(.msl,.tk) .acts .btn{flex:1 1 0;padding-inline:var(--space-2);font-size:var(--fs-meta)}
+:where([data-layout='phone']) .planning .tk .acts{grid-column:1/-1;display:flex;gap:var(--space-2);width:100%;padding:var(--space-1) 0 var(--space-2)}
+:where([data-layout='phone']) .planning .tk .acts .btn{flex:1 1 0;padding-inline:var(--space-2);font-size:var(--fs-meta)}
 :where([data-layout='phone']) .planning .msl .msub{flex:1 1 100%;padding-left:calc(var(--space-8) + var(--space-1))}
 :where([data-layout='phone']) .planning .wkshape{padding:var(--space-4)}
 :where([data-layout='phone']) .planning .wsr{grid-template-columns:minmax(0,1fr) 64px auto;font-size:var(--fs-meta)}
@@ -280,7 +283,7 @@
 /* Toasts never cover a row. On phone the toast takes a strip of its own above the bottom bar (data-dock), and the list
    above shrinks while it shows. On desktop it sits at the foot of the column the change was made in, and a focused row
    scrolls clear. */
-[data-layout='phone']:has(.toast):not(:has(.sheet)) .planning.pflow .flowbot{margin-top:calc(var(--space-16) + var(--space-2))}
+[data-layout='phone']:has(.toast):not(:has(.sheet)) .planning.pflow .framebar{margin-top:calc(var(--space-16) + var(--space-2))}
 [data-layout='desktop'] .flowpane:has(.planning){scroll-padding-bottom:72px}
 @supports (anchor-name:--pickcol){
   [data-layout='desktop'] .planning .cleft{anchor-name:--pickcol}
@@ -306,3 +309,22 @@
 /* At the accessibility text sizes the time beside a name squeezed it until short words broke mid-word, so the time goes on its own line under the name, which takes the whole width. */
 :where([data-layout]) .flowpane.big .planning .tk.editrow{grid-template-columns:44px minmax(0,1fr)}
 :where([data-layout]) .flowpane.big .planning .tk.editrow>:is(.tq,.tpw){grid-column:2;justify-content:flex-start}
+
+/* A project's name once it sticks under the tabs: opaque, with a hairline under it only while stuck. */
+:where([data-layout='phone']) .planning .pph[data-stuck]{box-shadow:0 var(--border-hairline) 0 var(--hairline)}
+/* Pick's own heading row on phone: the step's name, then Add suggested and More. */
+:where([data-layout]) .planning .pickhead{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-1) 0}
+:where([data-layout]) .planning .pickhead h2{margin:0}
+/* At the accessibility text sizes the step's name takes a line, and Add suggested the next beside More. */
+[data-layout='phone'] .flowpane.big .planning .pickhead{flex-wrap:wrap}
+[data-layout='phone'] .flowpane.big .planning .pkt{flex:1 0 100%}
+[data-layout='phone'] .flowpane.big .planning .pickhead > .btn:not(.pkmore){flex:1 1 0;min-width:0}
+
+/* The time popover: each slider's label above it, its value at the end of that line in the same capsule, so both tracks
+   start at the same edge. */
+:where([data-layout]) .planning .timepop .estslider{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-1) var(--space-2);max-width:none}
+:where([data-layout]) .planning .timepop .estslider>label{grid-column:1;grid-row:1;max-width:none}
+:where([data-layout]) .planning .timepop .estslider>.estval{grid-column:2;grid-row:1;margin:0;min-width:0;text-align:right}
+:where([data-layout]) .planning .timepop .estslider>input{grid-column:1/3;grid-row:2;min-width:0}
+:where([data-layout]) .planning .timepop .estcap{display:inline-flex;align-items:center;min-height:var(--tap-compact);padding:0 var(--space-2);font-weight:var(--fw-strong);color:var(--ink);white-space:nowrap}
+:where([data-layout]) .planning .timepop .timeacts{flex-wrap:wrap;gap:var(--space-2)}

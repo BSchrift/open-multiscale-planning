@@ -12,25 +12,6 @@
 :where([data-layout]) .planning h3{color:var(--ink-2)}
 :where([data-layout]) .planning .card>:first-child{border-top:0}
 :where([data-layout='phone']) .planning .card>.morerow{padding:var(--space-2) var(--space-4)}
-/* Does it fit: beside the week and kept in view on desktop, in the top bar on phone. */
-:where([data-layout='desktop']) .planning .planpin{position:sticky;top:-24px;z-index:calc(var(--z-raised) + 5);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-6);margin:calc(-1 * var(--space-4)) 0;padding:var(--space-2) 0;background:var(--ground)}
-:where([data-layout]) .planning :is(.fitbar,.fitline){display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);font-size:var(--fs-label)}
-:where([data-layout]) .planning .fdelta{font-weight:var(--fw-strong);color:var(--ink);animation:fitin var(--dur-medium) var(--ease)}
-:where([data-layout]) .planning :is(.fitbar,.fitline) .over{font-weight:var(--fw-strong);color:var(--danger)}
-@keyframes fitin{from{opacity:0}to{opacity:1}}
-@media (prefers-reduced-motion:reduce){:where([data-layout]) .planning .fdelta{animation:none}}
-/* The header, on one 16px gutter: Save and exit with the week, Does it fit, then the steps on the header's bottom line.
-   Each row wraps rather than clipping at 320px or at 200% text, the week going to its own line at the right. */
-:where([data-layout='phone']) .planning .flowtop{flex-wrap:wrap;gap:0;padding-bottom:0}
-:where([data-layout='phone']) .planning .flowtop>*{flex:1 0 100%}
-:where([data-layout='phone']) .planning .flowhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 var(--space-2)}
-:where([data-layout='phone']) .planning .flowhead .btn.plain{padding:var(--space-2) 0;font-size:var(--fs-label)}
-:where([data-layout='phone']) .planning .flowhead .wkarrows{margin-left:auto;margin-right:calc(-1 * var(--space-3))}
-:where([data-layout]) .planning .wkdates{font-size:var(--fs-label);font-weight:var(--fw-strong);white-space:nowrap}
-:where([data-layout='desktop']) .planning .wkarrows{align-items:center;gap:var(--space-2)}
-:where([data-layout='phone']) .planning .fitline{flex:1 0 100%;gap:var(--space-1) var(--space-2);min-height:44px;padding:0;border:0;background:transparent;color:var(--ink);font-size:var(--fs-caption);text-align:left}
-:where([data-layout='phone']) .planning .fitline .fend{margin-left:auto;color:var(--ink-3);font-size:var(--fs-meta)}
-@media (max-width:359px){:where([data-layout='phone']) .planning .fitline .fitname{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 /* Does it fit's sheet on phone: what's planned, then a row for each figure it's worked out from. */
 :where([data-layout]) .fitbig{font-size:var(--fs-title);font-weight:var(--fw-strong)}
 :where([data-layout]) .fitrows{margin:0}
@@ -64,14 +45,3 @@
 :where([data-layout='phone']) .planning .rvmet{flex-basis:100%}
 :where([data-layout]) .planning .rvrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:var(--space-3) 0;border-top:1px solid var(--hairline)}
 :where([data-layout]) .planning .rvrow:first-child{padding-top:0;border-top:0}
-/* The steps: a step's count of what waits on it beside its name, and a step with nothing to decide muted. */
-:where([data-layout]) .planning :is(.steptab,.flowstep):not(.on){color:var(--ink-2)}
-:where([data-layout]) .planning :is(.steptab,.flowstep).none:not(.on){color:var(--ink-3)}
-:where([data-layout]) .planning .stepcount{display:inline-block;min-width:1.6em;margin-left:var(--space-1);padding:0 .4em;border-radius:var(--radius-pill);background:var(--wash);color:var(--ink-2);font-size:var(--fs-caption);font-weight:var(--fw-regular);font-variant-numeric:tabular-nums;line-height:1.6;text-align:center}
-/* The current step takes the current place's look (docs/design.md#states), and its count then shows on it. On phone they
-   share the width equally while their names fit, and scroll sideways once they don't. */
-:where([data-layout]) .planning :is(.steptab,.flowstep).on .stepcount{background:var(--pressed)}
-:where([data-layout='desktop']) .planning .stepsnav{border-bottom:1px solid var(--hairline)}
-:where([data-layout='desktop']) .planning .steptab{min-height:44px}
-:where([data-layout='phone']) .planning .flowsteps{gap:0}
-:where([data-layout='phone']) .planning .flowstep{flex:1 1 0;min-width:max-content}

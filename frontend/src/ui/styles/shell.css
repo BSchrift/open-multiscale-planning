@@ -520,7 +520,6 @@ p {
 .toastact:focus-visible,
 .toastclose:focus-visible,
 .pktoast button:focus-visible,
-.plundo button:focus-visible,
 .planundo button:focus-visible {
   outline-color: var(--ink-action);
 }
@@ -931,3 +930,8 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   height: min(88vh, 820px);
   overflow-y: auto;
 }
+/* A block's question waiting over a flow: a pill in the corner, above the phone's bottom bar. */
+:where([data-layout]) .promptpill{position:fixed;right:var(--space-4);bottom:calc(var(--space-4) + env(safe-area-inset-bottom));z-index:var(--z-nav)}
+:where([data-layout='phone']) .promptpill{bottom:calc(var(--tap) + var(--space-6) + env(safe-area-inset-bottom))}
+:where([data-layout]) .promptask{min-height:var(--tap);padding:0 var(--space-4);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--card);color:var(--ink);font:inherit;font-size:var(--fs-caption);box-shadow:var(--shadow-2);cursor:pointer}
+:where([data-layout]) .promptask strong{color:var(--accent);font-weight:var(--fw-strong)}

@@ -2654,6 +2654,17 @@ describe('Process for planning a stretch', () => {
     expect(close).toHaveBeenCalled();
   });
 
+  it.each(['desktop', 'phone'] as const)('from weekly planning on %s, says Back to planning first in its top row, and closes back to the step', async (layout) => {
+    const close = vi.fn();
+    await open({ params: { planning: '2026-11-02' }, layout, close });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    const back = btn('Back to planning');
+    expect(back.closest('.pxtop')!.querySelector('button')).toBe(back);
+    expect(screen.queryByRole('button', { name: 'Exit' })).toBeNull();
+    await userEvent.click(back);
+    expect(close).toHaveBeenCalled();
+  });
+
   it('says Back to planning on phone too', async () => {
     await open({ seed: seedStretch, params: stretch, layout: 'phone' });
     await screen.findByRole('heading', { name: 'Call the bank' });

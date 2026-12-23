@@ -6,6 +6,7 @@
 // ordinary task in its project.
 
 import { Button } from '../../../components/ds/Button';
+import { KindMark } from '../../../components/ds/Parts';
 import { formatMinutes } from '../../../../core/dates';
 import { useOpenTask } from '../../../components/task/TaskName';
 import { CheckCircle } from '../../../components/TaskRow';
@@ -13,7 +14,6 @@ import { WeekPills } from '../../../components/ds/WeekPills';
 import type { WeekChoice } from '../../../components/ds/WeekPills';
 import type { ListProps } from './Cards';
 import type { PickTask } from './model';
-import { KindMark } from '../../../components/ds/Parts';
 
 function NewTimeRow(props: ListProps & { row: PickTask }) {
   const { row: r } = props;
@@ -51,7 +51,7 @@ function NewTimeRow(props: ListProps & { row: PickTask }) {
       ) : (
         <span className="ntacts">
           <WeekPills names={props.weekNames} value={week} letterKeys onChange={(to) => props.carriedWeek(r, to)} />
-          <Button variant="link" className="ntdrop" type="button" aria-label={`Drop ${r.title}`} onClick={() => props.dropTask(r)}>
+          <Button variant="destructive" size="compact" className="ntdrop" type="button" aria-label={`Drop ${r.where === 'One offs' ? 'one off' : 'task'}: ${r.title}`} onClick={() => props.dropTask(r)}>
             Drop
           </Button>
         </span>

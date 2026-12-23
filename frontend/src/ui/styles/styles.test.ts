@@ -57,8 +57,8 @@ describe('the stylesheets', () => {
   // lift it, dot and all, over them); the dot takes one. Phone Week's rows hold a block in the flow, under anything
   // positioned, so there the line is left out of a row that holds one, and only the dot shows. Neither takes a pointer.
   it('leave the current step its one look in weekly planning too', () => {
-    const css = readFileSync(join(ui, 'screens/planning/planning.css'), 'utf8');
-    expect([...css.matchAll(/([^{}]*\.(?:steptab|flowstep)[^{}]*)\{([^}]*)\}/g)].filter(([, , rule]) => /background|box-shadow|font-weight/.test(rule!)).map(([, selector]) => selector!.trim()).filter((x) => !x.includes('.stepcount'))).toEqual([]);
+    const css = readFileSync(join(ui, 'components/planning/frame.css'), 'utf8');
+    expect([...css.matchAll(/([^{}]*\.(?:steptab|flowstep)[^{}]*)\{([^}]*)\}/g)].filter(([, , rule]) => /background|box-shadow|font-weight/.test(rule!)).map(([, selector]) => selector!.trim())).toEqual([]);
   });
 
   // Where you are, on every surface that says it: ink, strong, on the wash, the other places in its set regular, and none

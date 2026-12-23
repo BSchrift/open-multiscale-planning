@@ -147,167 +147,171 @@ export function TimePopover(props: {
   const ahead = formatMinutes(row.c.ahead);
   return (
     <Popover label={row.title} onClose={leave}>
-      <h2>{row.title}</h2>
-      {full ? (
-        <p className="small">{estimate ? `All ${formatMinutes(estimate)} is` : `${ahead} is`} on your calendar this week.</p>
-      ) : (
-        <>
-          <div className="estslider">
-            <label className="small" htmlFor={id}>
-              This week
-            </label>
-            <input
-              id={id}
-              type="range"
-              autoFocus
-              min={0}
-              max={stops.length - 1}
-              step={1}
-              value={stopIndex(stops, shown)}
-              aria-valuetext={text}
-              aria-describedby={row.c.ahead ? `${id}-ahead` : undefined}
-              onChange={(event) => {
-                setWeek(stops[Number(event.target.value)]!);
-                setSaid('');
-              }}
-            />
-            <span className="small estval">{text}</span>
-          </div>
-          {row.c.ahead > 0 && (
-            <p id={`${id}-ahead`} className="small quiet">
-              {ahead} already on your calendar
-            </p>
-          )}
-        </>
-      )}
-      <EstimateSlider
-        label={row.c.task.remaining_min != null ? 'Time left' : 'Estimate'}
-        value={estimate}
-        onChange={(m) => {
-          setEstimate(m);
-          setSaid('');
-        }}
-      />
-      {!isRepeating(row.c.task) &&
-        (day || dayOpen ? (
-          <div className="pickwhen">
-            <div className="pickwhenhead">
-              <span className="small" id={`${id}-day`}>
-                Day
+      <div className="timepop stack8">
+        <h2>{row.title}</h2>
+        {full ? (
+          <p className="small">{estimate ? `All ${formatMinutes(estimate)} is` : `${ahead} is`} on your calendar this week.</p>
+        ) : (
+          <>
+            <div className="estslider">
+              <label className="small" htmlFor={id}>
+                This week
+              </label>
+              <input
+                id={id}
+                type="range"
+                autoFocus
+                min={0}
+                max={stops.length - 1}
+                step={1}
+                value={stopIndex(stops, shown)}
+                aria-valuetext={text}
+                aria-describedby={row.c.ahead ? `${id}-ahead` : undefined}
+                onChange={(event) => {
+                  setWeek(stops[Number(event.target.value)]!);
+                  setSaid('');
+                }}
+              />
+              <span className="small estval">
+                <span className="estcap">{text}</span>
               </span>
-              {day && (
+            </div>
+            {row.c.ahead > 0 && (
+              <p id={`${id}-ahead`} className="small quiet">
+                {ahead} already on your calendar
+              </p>
+            )}
+          </>
+        )}
+        <EstimateSlider
+          label={row.c.task.remaining_min != null ? 'Time left' : 'Time estimate'}
+          value={estimate}
+          onChange={(m) => {
+            setEstimate(m);
+            setSaid('');
+          }}
+        />
+        {!isRepeating(row.c.task) &&
+          (day || dayOpen ? (
+            <div className="pickwhen">
+              <div className="pickwhenhead">
+                <span className="small" id={`${id}-day`}>
+                  Day
+                </span>
+                {day && (
+                  <Button
+                    variant="icon"
+                    size="compact"
+                    icon="close"
+                    label="Clear day"
+                    type="button"
+                    onClick={() => {
+                      setDay('');
+                      setDayOpen(false);
+                      setRange(null);
+                      setCleared('day');
+                      edit();
+                    }}
+                  />
+                )}
+              </div>
+              <WeekCalendar
+                days={days}
+                today={todayDate}
+                value={day}
+                labelledBy={`${id}-day`}
+                autoFocus={dayOpen && !day}
+                onChange={(d) => {
+                  setDay(d);
+                  setDayOpen(true);
+                  edit();
+                }}
+              />
+            </div>
+          ) : (
+            <Button variant="quiet" size="compact" icon="plus" className="pickadd" type="button" autoFocus={cleared === 'day'} onClick={() => setDayOpen(true)}>
+              Add day
+            </Button>
+          ))}
+        {day &&
+          (range ? (
+            <div className="pickwhen">
+              <div className="pickwhenhead">
+                <span className="small" id={`${id}-time`}>
+                  Time
+                </span>
                 <Button
                   variant="icon"
                   size="compact"
                   icon="close"
-                  label="Clear day"
+                  label="Clear time"
                   type="button"
                   onClick={() => {
-                    setDay('');
-                    setDayOpen(false);
                     setRange(null);
-                    setCleared('day');
+                    setCleared('time');
                     edit();
                   }}
                 />
-              )}
+              </div>
+              <div className="picktimes" role="group" aria-labelledby={`${id}-time`}>
+                <label className="sr" htmlFor={`${id}-from`}>
+                  Start time
+                </label>
+                <input
+                  id={`${id}-from`}
+                  className="field"
+                  type="time"
+                  step={900}
+                  autoFocus={!range.from && !range.to}
+                  value={range.from}
+                  onChange={(e) => {
+                    setRange({ ...range, from: e.target.value });
+                    edit();
+                  }}
+                />
+                <span className="small quiet" aria-hidden="true">
+                  to
+                </span>
+                <label className="sr" htmlFor={`${id}-to`}>
+                  End time
+                </label>
+                <input
+                  id={`${id}-to`}
+                  className="field"
+                  type="time"
+                  step={900}
+                  value={range.to}
+                  onChange={(e) => {
+                    setRange({ ...range, to: e.target.value });
+                    edit();
+                  }}
+                />
+              </div>
             </div>
-            <WeekCalendar
-              days={days}
-              today={todayDate}
-              value={day}
-              labelledBy={`${id}-day`}
-              autoFocus={dayOpen && !day}
-              onChange={(d) => {
-                setDay(d);
-                setDayOpen(true);
-                edit();
-              }}
-            />
+          ) : (
+            <Button variant="quiet" size="compact" icon="plus" className="pickadd" type="button" autoFocus={cleared === 'time'} onClick={() => setRange({ from: '', to: '' })}>
+              Add time
+            </Button>
+          ))}
+        <div className="row timeacts">
+          <Button size="compact" type="button" onClick={props.onDone}>
+            Mark done
+          </Button>
+          {row.c.picked && (
+            <Button size="compact" type="button" onClick={props.onRemove}>
+              Remove from this week
+            </Button>
+          )}
+        </div>
+        {/* Where the task is, on the pill line every week choice uses: the week after moves it there at once, and the week
+            planned turned off takes it out, as Remove does, each with Undo. */}
+        {row.c.picked && <WeekPills className="stacked" names={props.names} value="this" letterKeys onChange={(week) => (week === 'next' ? props.onMove() : props.onRemove())} />}
+        {(error || said) && (
+          <div className="fielderr" id={`${id}-said`} role="alert">
+            {error || said}
           </div>
-        ) : (
-          <Button variant="quiet" size="compact" icon="plus" className="pickadd" type="button" autoFocus={cleared === 'day'} onClick={() => setDayOpen(true)}>
-            Add day
-          </Button>
-        ))}
-      {day &&
-        (range ? (
-          <div className="pickwhen">
-            <div className="pickwhenhead">
-              <span className="small" id={`${id}-time`}>
-                Time
-              </span>
-              <Button
-                variant="icon"
-                size="compact"
-                icon="close"
-                label="Clear time"
-                type="button"
-                onClick={() => {
-                  setRange(null);
-                  setCleared('time');
-                  edit();
-                }}
-              />
-            </div>
-            <div className="picktimes" role="group" aria-labelledby={`${id}-time`}>
-              <label className="sr" htmlFor={`${id}-from`}>
-                Start time
-              </label>
-              <input
-                id={`${id}-from`}
-                className="field"
-                type="time"
-                step={900}
-                autoFocus={!range.from && !range.to}
-                value={range.from}
-                onChange={(e) => {
-                  setRange({ ...range, from: e.target.value });
-                  edit();
-                }}
-              />
-              <span className="small quiet" aria-hidden="true">
-                to
-              </span>
-              <label className="sr" htmlFor={`${id}-to`}>
-                End time
-              </label>
-              <input
-                id={`${id}-to`}
-                className="field"
-                type="time"
-                step={900}
-                value={range.to}
-                onChange={(e) => {
-                  setRange({ ...range, to: e.target.value });
-                  edit();
-                }}
-              />
-            </div>
-          </div>
-        ) : (
-          <Button variant="quiet" size="compact" icon="plus" className="pickadd" type="button" autoFocus={cleared === 'time'} onClick={() => setRange({ from: '', to: '' })}>
-            Add time
-          </Button>
-        ))}
-      <div className="row timeacts">
-        <Button variant="link" className="small" type="button" onClick={props.onDone}>
-          Mark done
-        </Button>
-        {row.c.picked && (
-          <Button variant="link" className="small" type="button" onClick={props.onRemove}>
-            Remove from this week
-          </Button>
         )}
       </div>
-      {/* Where the task is, on the pill line every week choice uses: the week after moves it there at once, and the week
-          planned turned off takes it out, as Remove does, each with Undo. */}
-      {row.c.picked && <WeekPills className="stacked" names={props.names} value="this" letterKeys onChange={(week) => (week === 'next' ? props.onMove() : props.onRemove())} />}
-      {(error || said) && (
-        <div className="fielderr" id={`${id}-said`} role="alert">
-          {error || said}
-        </div>
-      )}
       <div className="row">
         {/* Leaving unsaved focuses Save, which then reads why. */}
         <Button ref={saveRef} {...btn} variant="primary" type="button" aria-describedby={error || said ? `${id}-said` : undefined} onClick={save}>

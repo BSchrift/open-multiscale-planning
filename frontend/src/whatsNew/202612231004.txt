@@ -1,0 +1,1 @@
+Dropping an overdue milestone while you pick tasks now asks first.

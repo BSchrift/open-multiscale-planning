@@ -80,6 +80,7 @@ export function ReviewStep(props: {
   const days = <WeekByDay numbers={m.numbers} phone={phone} onDay={props.onSchedule} />;
   return (
     <div className={phone ? 'scroll' : 'wrap stack'}>
+      <h2>Review</h2>
       {!phone && days}
       {aims.length > 0 && (
         <section className="card stack8 rvcard" aria-labelledby="rv-aims">
@@ -130,13 +131,6 @@ export function ReviewStep(props: {
       )}
       {phone && days}
       {data.calendar?.connected && <p className="small quiet">Finishing pushes these blocks to the Time blocks calendar.</p>}
-      {!phone && planning && ahead && (
-        <div className="row">
-          <Button variant="primary" type="button" onClick={props.onFinish}>
-            Finish plan
-          </Button>
-        </div>
-      )}
       {choosing && <PlanningTimes for={next} name={nextName} flow={week} onClose={() => setChoosing(false)} />}
     </div>
   );

@@ -44,10 +44,9 @@
 :where([data-layout='desktop']) .plantrack .cthandle::after{top:6px;bottom:6px}
 :where([data-layout='desktop']) .planline{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);padding:0 0 var(--space-3) var(--space-8);font-size:var(--fs-meta)}
 :where([data-layout='desktop']) .planms{display:inline-flex;align-items:center}
-:where([data-layout='desktop']) .planname,:where([data-layout='desktop']) .plandate{min-height:32px;padding:var(--space-1) var(--space-1);border:0;border-radius:var(--radius-block);background:transparent;color:inherit;font-size:var(--fs-meta)}
-:where([data-layout='desktop']) .planname:hover,:where([data-layout='desktop']) .plandate:hover{background:var(--wash)}
-:where([data-layout='desktop']) .plandate{color:var(--ink-3);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:2px}
-:where([data-layout='desktop']) .plandate.late{color:var(--danger)}
+:where([data-layout='desktop']) .planname:hover{background:var(--wash)}
+:where([data-layout='desktop']) .planname{min-height:32px;padding:var(--space-1);border:0;border-radius:var(--radius-block);background:transparent;color:inherit;font-size:var(--fs-meta)}
+:where([data-layout='desktop']) .planname:hover{background:var(--wash)}
 :where([data-layout='desktop']) .planms.off .planname{color:var(--ink-3)}
 :where([data-layout='desktop']) .planform{padding:0 0 var(--space-3) var(--space-8)}
 :where([data-layout='desktop']) .planlater{border-top:1px solid var(--line);padding:var(--space-1) 0}
@@ -159,6 +158,7 @@
 :where([data-layout='desktop']) .planshowrow{display:flex;align-items:baseline;gap:var(--space-2)}
 :where([data-layout='desktop']) .oomark{position:absolute;top:13px;height:10px;min-width:10px;padding:0;border:0;border-radius:var(--radius-block);background:var(--oneoff);cursor:ew-resize;touch-action:none;z-index:calc(var(--z-raised) + 1)}
 :where([data-layout='desktop']) .oomark::before{content:'';position:absolute;inset:-13px -6px}
+:where([data-layout='desktop']) .dragday{position:absolute;bottom:100%;left:50%;z-index:calc(var(--z-raised) + 4);transform:translateX(-50%);padding:var(--space-1) var(--space-2);border-radius:var(--radius-block);background:var(--ink);color:var(--card);font-size:var(--fs-caption);font-weight:var(--fw-regular);white-space:nowrap;pointer-events:none}
 :where([data-layout='desktop']) .collane{position:relative}
 :where([data-layout='desktop']) .oochip{position:absolute;left:0;z-index:calc(var(--z-raised) + 1);height:24px;padding:0 var(--space-2);border:1px solid var(--oneoff);border-left-width:4px;border-radius:var(--radius-block);background:var(--oneoff-tint);color:var(--oneoff-ink);font-size:var(--fs-caption);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 :where([data-layout='desktop']) .pickside .between{flex-wrap:nowrap}
@@ -193,11 +193,9 @@
 :where([data-layout='desktop']) .evx:focus-visible{outline-offset:-2px;box-shadow:inset 0 0 0 3px var(--card)}
 :where([data-layout='desktop']) .evdraft{z-index:calc(var(--z-raised) + 2);background:var(--placing);color:var(--on-kind);font-weight:var(--fw-strong);border:2px solid var(--placing);box-shadow:inset 0 0 0 1px var(--card),var(--shadow-2)}
 :where([data-layout='desktop']) .evdraft .evh{background:var(--card)}
-:where([data-layout='desktop']) .stepsnav{display:flex;align-items:center;gap:var(--space-2)}
 :where([data-layout='desktop']) .steptab{min-height:36px;padding:var(--space-1) var(--space-3);border:0;border-radius:var(--radius-block);background:transparent;color:var(--ink-3);font-size:var(--fs-label)}
 :where([data-layout='desktop']) .steptab:hover{color:var(--ink)}
 :where([data-layout='desktop']) .steptab.on{background:var(--wash);color:var(--ink);font-weight:var(--fw-strong)}
-:where([data-layout='desktop']) .steparrow{width:36px;height:36px;padding:0}
 :where([data-layout='desktop']) .mrow{display:flex;align-items:center;gap:var(--space-2);flex:1 1 100%;padding-left:calc(var(--space-8) + var(--space-2));font-size:var(--fs-caption);color:var(--ink-2);font-variant-numeric:tabular-nums}
 :where([data-layout='desktop']) .maintrow{display:flex;align-items:flex-start;gap:var(--space-3);padding:var(--space-3) 0;border-top:1px solid var(--hairline)}
 :where([data-layout='desktop']) .checkcircle{flex:none;appearance:none;-webkit-appearance:none;width:max(20px,1em);height:max(20px,1em);margin:calc((var(--tap) - max(20px,1em)) / 2);padding:0;border:1.5px solid var(--line);border-radius:var(--radius-circle);background:var(--card) center/80% no-repeat;cursor:pointer}

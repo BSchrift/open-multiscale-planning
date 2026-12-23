@@ -12,8 +12,19 @@ export interface StepTab<K> {
   children: ReactNode;
 }
 
-export function StepTabs<K extends string | number>(props: { label: string; tabs: readonly StepTab<K>[]; value: K; onChange(key: K): void; phone: boolean }) {
-  const { tabs, value, phone } = props;
+/** The id of a step's tab, for its panel to be named by. */
+export const stepTabId = (panel: string, key: string | number) => `${panel}-${key}`;
+
+export function StepTabs<K extends string | number>(props: {
+  label: string;
+  tabs: readonly StepTab<K>[];
+  value: K;
+  onChange(key: K): void;
+  phone: boolean;
+  /** The id of the tabpanel they switch, which stepTabId's open tab names. */
+  panel?: string;
+}) {
+  const { tabs, value, phone, panel } = props;
   const move = (event: KeyboardEvent<HTMLButtonElement>, from: number) => {
     const to = { ArrowRight: from + 1, ArrowLeft: from - 1, Home: 0, End: tabs.length - 1 }[event.key];
     if (to === undefined) return;
@@ -27,8 +38,10 @@ export function StepTabs<K extends string | number>(props: { label: string; tabs
         return (
           <button
             key={t.key}
+            id={panel && stepTabId(panel, t.key)}
             type="button"
             role="tab"
+            aria-controls={panel}
             aria-selected={on}
             aria-label={t.name}
             tabIndex={on ? 0 : -1}

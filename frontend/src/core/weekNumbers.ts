@@ -169,6 +169,26 @@ export function numbersWords(n: { planned: { total: Minutes }; free: Minutes }):
   };
 }
 
+/** Does it fit's one line, as both planning flows pin it: how it stands first, then planned against the whole. */
+export interface FitLineWords {
+  state: FitState;
+  /** 'Fits', 'Nearly full' or 'Over by 3h'. */
+  lead: string;
+  /** '9h 50m planned of 98h'. */
+  line: string;
+  /** Both in full words, for the button that opens the whole fit. */
+  said: string;
+}
+
+/** The week's, with Nearly full from NEARLY_FULL. */
+export function fitLine(n: Pick<WeekNumbers, 'free' | 'share'> & { planned: { total: Minutes } }): FitLineWords {
+  const state = fitState(n, true);
+  const { line, said } = numbersWords(n);
+  const over = state === 'over';
+  const calm = state === 'nearly' ? 'Nearly full' : 'Fits';
+  return { state, lead: over ? `Over by ${formatMinutes(-n.free)}` : calm, line, said: `${over ? `Over by ${spokenMinutes(-n.free)}` : calm}, ${said}` };
+}
+
 /** From this share of the week's open time used, planning's meter reads Nearly full. */
 export const NEARLY_FULL = 0.85;
 

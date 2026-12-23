@@ -107,10 +107,6 @@
   overflow: visible;
 }
 
-[data-layout='phone'] .planflow .wide100 {
-  width: 100%;
-}
-
 [data-layout='phone'] .planflow .wrapwarn {
   flex-wrap: wrap;
 }
@@ -142,34 +138,6 @@
   flex: 1 1 100%;
 }
 
-/* Does it fit, and the pinned Undo line, stay in view as the step scrolls. */
-[data-layout='desktop'] .planflow .planpin {
-  position: sticky;
-  top: calc(-1 * var(--space-6));
-  z-index: calc(var(--z-raised) + 5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2) 0;
-  background: var(--ground);
-}
-
-[data-layout] .planflow .fitbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-4);
-}
-
-[data-layout='phone'] .planflow .fitbar {
-  gap: var(--space-1) var(--space-2);
-}
-
-[data-layout='phone'] .planflow .flowtop .fitbar {
-  order: 3;
-  flex: 1 0 100%;
-}
-
 /* Does it fit: two bars on one scale, each total in a column of its own. Pinned on desktop it's one line; on phone, how
    it stands sits beside the name, above the bars. */
 [data-layout] .planflow .fit {
@@ -197,15 +165,6 @@
   margin: 0;
 }
 
-[data-layout='desktop'] .planflow .fitbar .fitgrid {
-  grid-template-columns: repeat(2, max-content 120px max-content);
-  column-gap: var(--space-3);
-}
-
-[data-layout='phone'] .planflow .fitbar .fitgrid {
-  flex: 1 1 100%;
-}
-
 /* At the accessibility text sizes each name has a line of its own, with its bar and total under it. */
 [data-layout='phone'] .planflow .fitgrid.big {
   grid-template-columns: minmax(0, 1fr) max-content;
@@ -213,10 +172,6 @@
 
 [data-layout='phone'] .planflow .fitgrid.big :is(dt, .sub) {
   grid-column: 1 / -1;
-}
-
-[data-layout='phone'] .planflow .fitbar .fitstatus {
-  margin-left: auto;
 }
 
 [data-layout] .planflow .fitgrid dt,
@@ -330,14 +285,6 @@
   font-weight: var(--fw-strong);
 }
 
-[data-layout] .planflow .stepmark {
-  color: var(--ink-3);
-}
-
-[data-layout='desktop'] .planflow .steptab .stepmark {
-  margin-left: var(--space-1);
-}
-
 /* A goal's pen, as on the Goals page, whose styles may not have loaded yet. */
 [data-layout] .planflow .penbtn {
   display: inline-flex;
@@ -355,18 +302,6 @@
 /* The goal sits on a line of its own under the project's name. */
 [data-layout='desktop'] .planflow .qname .editrow {
   flex: 1 0 100%;
-}
-
-[data-layout='phone'] .planflow .flowstep {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1.2;
-}
-
-[data-layout='phone'] .planflow .flowstep .stepmark {
-  min-height: 1.2em;
-  font-size: var(--fs-caption);
 }
 
 /* A project's goal, under its name: amber while it has none. */
@@ -454,6 +389,20 @@
   font-size: var(--fs-label);
   text-align: left;
   cursor: pointer;
+}
+
+/* On a row that opens the project's page, by way of its preview, or a goal's own tasks: the chevron at its end. */
+[data-layout] .planflow .projblock:has(> .projgo) {
+  position: relative;
+  padding-right: calc(var(--space-3) + 1em + var(--space-2));
+}
+
+[data-layout] .planflow .projgo {
+  position: absolute;
+  top: 50%;
+  right: var(--space-3);
+  transform: translateY(-50%);
+  color: var(--ink-3);
 }
 
 [data-layout] .planflow .projblock:hover {
@@ -961,4 +910,18 @@
   [data-layout='desktop'] .stweekcol:empty {
     display: none;
   }
+}
+
+/* A practice in the Practices step: the whole card is the button that opens its popup. */
+[data-layout] .planflow .rowcard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }

@@ -61,7 +61,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   if (phone) {
     const sheet = page.getByRole('region', { name: 'Finish the first draft' });
     for (const t of picks) await sheet.getByRole('button', { name: new RegExp(`^Add .*to this week: ${t}$`) }).click();
-    await expect(page.locator('.flowtop .fitline .fdelta')).toBeVisible();
+    await expect(page.locator('.framepin .fitline .fdelta')).toBeVisible();
   } else {
     // One project, so its card starts open.
     for (const t of picks) await page.getByRole('button', { name: new RegExp(`^Add .*to this week: ${t}$`) }).click();

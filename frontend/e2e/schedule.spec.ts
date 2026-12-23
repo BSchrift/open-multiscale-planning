@@ -25,22 +25,22 @@ const records: Seed[] = [
   { type: 'time_block', id: 's2', fields: { practice_id: 'pr', start: '2026-11-04T13:00:00Z', end: '2026-11-04T13:30:00Z', tz: 'America/Chicago' } },
 ];
 
-async function openSchedule(page: Page, phone: boolean, seeded: readonly Seed[] = records) {
+async function openSchedule(page: Page, seeded: readonly Seed[] = records) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.install({ time: NOW });
   await openSeeded(page, seeded);
   await startPlanningThenUndo(page);
-  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Schedule' }).click();
   // Does it fit reads the week on its own, so it can draw after the step has, as a line above it that moves the step down.
   // Once it's in, a box measured on the step stays put. On phone it's the line that opens its sheet.
-  await expect(page.getByRole(phone ? 'button' : 'region', { name: /^Does it fit\?/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Does it fit\?$/ })).toBeVisible();
   return errors;
 }
 
 test('desktop: drag the task to a time, place it, then place the rest with Undo', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
-  const errors = await openSchedule(page, false);
+  const errors = await openSchedule(page);
   await expect(page.getByText('3 to place · 2 at their set times')).toBeVisible();
   const draft = page.getByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm, Project\./ });
   await expect(draft).toBeVisible();
@@ -62,7 +62,7 @@ test('desktop: drag the task to a time, place it, then place the rest with Undo'
   // The row in the list, rather than the same task's name under Now, which opens its popup.
   await expect(page.getByRole('list', { name: 'Tasks' }).getByRole('button', { name: /^Write chapter one/ })).toHaveAttribute('aria-current', 'step');
   // Now moves on to the next task, and focus with it, at the top of the list rather than falling to the page.
-  await expect(page.getByRole('region', { name: 'Now' }).getByRole('heading', { name: 'Write chapter one' })).toBeFocused();
+  await expect(page.getByRole('region', { name: 'Placing' }).getByRole('heading', { name: 'Write chapter one' })).toBeFocused();
 
   await page.getByRole('button', { name: 'Place the rest at suggested times' }).click();
   await expect(page.getByText('Nothing left to place · 2 at their set times')).toBeVisible();
@@ -75,7 +75,7 @@ test('desktop: drag the task to a time, place it, then place the rest with Undo'
 
 test('desktop: moving a practice session asks whether to use the new time in future weeks', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
-  const errors = await openSchedule(page, false);
+  const errors = await openSchedule(page);
   const session = page.getByRole('group', { name: /^Morning stretch, Tue Nov 3, 7am to 7:30am, Practice\./ });
   await session.focus();
   await page.keyboard.press('ArrowDown');
@@ -92,7 +92,7 @@ test('desktop: moving a practice session asks whether to use the new time in fut
 
 test('desktop: the draft floats over a placed block, which stays put, and Place here asks, then Replace takes it off to place again', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
-  const errors = await openSchedule(page, false);
+  const errors = await openSchedule(page);
   const session = page.getByRole('group', { name: /^Morning stretch, Tue Nov 3, 7am to 7:30am, Practice\./ });
   const was = await session.boundingBox();
   const draft = page.getByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm, Project\. Being placed\./ });
@@ -125,7 +125,7 @@ test('desktop: the draft floats over a placed block, which stays put, and Place 
 
 test('phone: the draft floats beside a placed block, which stays put, and Place here asks, then Replace takes it off to place again', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'The strip and dock are the phone layout');
-  const errors = await openSchedule(page, true);
+  const errors = await openSchedule(page);
   await page.getByRole('group', { name: 'Compare days' }).getByRole('button', { name: /^Tue Nov 3,/ }).click();
   await page.getByRole('button', { name: 'Move to Tue Nov 3' }).click();
   const session = page.getByRole('slider', { name: /^Morning stretch\./ });
@@ -159,7 +159,7 @@ test('phone: the draft floats beside a placed block, which stays put, and Place 
 
 test('phone: compare days, move the task to another day, place it, and place the rest from All tasks', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'The strip and dock are the phone layout');
-  const errors = await openSchedule(page, true);
+  const errors = await openSchedule(page);
   const strip = page.getByRole('group', { name: 'Compare days' });
   await expect(strip.getByRole('button')).toHaveCount(7);
   await expectTapTarget(strip.getByRole('button').first());
@@ -220,7 +220,7 @@ test("a practice's row reads its schedule, and on desktop Place the rest puts ea
   await expect(page.getByText('Placed 2 practice sessions at their set times this week.')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await startPlanningThenUndo(page);
-  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Schedule' }).click();
   await expect(page.getByText('Practice, 30m on Tue around 7am, Wed around 9am').first()).toBeVisible();
   await expect(page.getByText('Also this week: Wed, 9am.')).toBeVisible();
   await page.screenshot({ path: info.outputPath(`schedule-practice-${info.project.name}.png`) });
@@ -254,8 +254,8 @@ const longWeek: Seed[] = [
 test('desktop: in a long list the one being placed stays at the top under Now, and nothing moves under the pointer', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The list beside the week is the desktop layout');
   await page.setViewportSize({ width: 1280, height: 800 });
-  const errors = await openSchedule(page, false, longWeek);
-  const now = page.getByRole('region', { name: 'Now' });
+  const errors = await openSchedule(page, longWeek);
+  const now = page.getByRole('region', { name: 'Placing' });
   const title = now.getByRole('heading', { level: 4 });
   // Practices are up first, in a list of their own above the tasks, and those at their set times are ticked below them.
   await expect(page.getByText('19 to place · 2 at their set times')).toBeVisible();
@@ -333,7 +333,7 @@ test('desktop: in a long list the one being placed stays at the top under Now, a
 
 test('phone: All tasks lists practices first, and a task comes out of this week after a check, with Undo', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'All tasks is the phone layout');
-  const errors = await openSchedule(page, true, longWeek);
+  const errors = await openSchedule(page, longWeek);
   // Practices are up first, so the one being placed in the dock is Evening walk.
   await expect(page.locator('.flowdock').getByText('Evening walk', { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('schedule-long-phone.png') });
@@ -371,8 +371,8 @@ test('phone: All tasks lists practices first, and a task comes out of this week 
 
 test('desktop: a task moved by hand stays where it was put when it is clicked, and a click on a task or its block opens its popup', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
-  const errors = await openSchedule(page, false);
-  const now = page.getByRole('region', { name: 'Now' });
+  const errors = await openSchedule(page);
+  const now = page.getByRole('region', { name: 'Placing' });
   const draft = page.getByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm, Project\. Being placed\./ });
   // One column right and 40px down: a day later and an hour later, at 40px an hour.
   const box = (await draft.boundingBox())!;
@@ -413,7 +413,7 @@ test('desktop: a task moved by hand stays where it was put when it is clicked, a
 
 test('phone: a task moved by hand stays where it was put when it is tapped, and a tap on a task or its block opens its popup', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'The strip and dock are the phone layout');
-  const errors = await openSchedule(page, true);
+  const errors = await openSchedule(page);
   const strip = page.getByRole('group', { name: 'Compare days' });
   await strip.getByRole('button', { name: /^Thu Nov 5,/ }).click();
   await page.getByRole('button', { name: 'Move to Thu Nov 5' }).click();
@@ -474,7 +474,7 @@ const holdTarget = (page: Page, phone: boolean) => (phone ? page.locator('.day.d
 
 test('a press held on empty time in the Schedule step drafts nothing while a task is being placed', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  const errors = await openSchedule(page, phone);
+  const errors = await openSchedule(page);
   // Desktop: Wednesday on the editing grid. Phone: the day shown, today. Both drawn from 6am to 11pm.
   const at = await pressOn(holdTarget(page, phone), 17 * 60 + 50, phone, { from: 360, to: 1380 });
   await page.waitForTimeout(600);
@@ -488,7 +488,7 @@ test('a press held on empty time in the Schedule step drafts nothing while a tas
 test('with nothing left to place in the Schedule step, a press held on empty time drafts an hour there, and Capture saves it there', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   // Only the practice, already placed: nothing waits to be placed, not even the one off dated in the week.
-  const errors = await openSchedule(page, phone, records.filter((r) => r.type !== 'week_pick' && r.id !== 'o1'));
+  const errors = await openSchedule(page, records.filter((r) => r.type !== 'week_pick' && r.id !== 'o1'));
   const draft = page.locator('.holddraft');
   const at = await pressOn(holdTarget(page, phone), 17 * 60 + 50, phone, { from: 360, to: 1380 });
   await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
@@ -509,7 +509,7 @@ test('with nothing left to place in the Schedule step, a press held on empty tim
 test("Mark done on a placed task's card finishes the task and takes its block off, with Undo", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const fence: Seed = { type: 'time_block', id: 'b1', fields: { task_id: 'o1', start: '2026-11-06T17:15:00Z', end: '2026-11-06T18:45:00Z', tz: 'America/Chicago' } };
-  const errors = await openSchedule(page, phone, [...records, fence]);
+  const errors = await openSchedule(page, [...records, fence]);
   if (phone) {
     await page.getByRole('button', { name: 'All picked tasks, 2 to place · 2 at their set times' }).click();
     await page.getByRole('dialog', { name: 'All picked tasks' }).getByRole('button', { name: /^Paint the fence/ }).click();
@@ -536,8 +536,8 @@ test("Mark done on a placed task's card finishes the task and takes its block of
 
 test('desktop: a right-click on empty time offers Add task here while a task waits, and Capture saves it there', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout; phone has New task');
-  const errors = await openSchedule(page, false);
-  const now = page.getByRole('region', { name: 'Now' });
+  const errors = await openSchedule(page);
+  const now = page.getByRole('region', { name: 'Placing' });
   await expect(now.getByRole('heading', { name: 'Collect the sources' })).toBeVisible();
   // Wednesday on the editing grid, 4pm: ten hours after 6am at 40px an hour.
   await page.locator('.colbody[data-drop-date="2026-11-04"]').click({ button: 'right', position: { x: 20, y: 401 } });
@@ -568,7 +568,7 @@ test('desktop: a right-click on empty time offers Add task here while a task wai
 
 test("phone: + in the step's bar is New task, opening Capture at the first free hour of the day shown while a task waits", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'Desktop has the right-click');
-  const errors = await openSchedule(page, true);
+  const errors = await openSchedule(page);
   const button = page.getByRole('button', { name: 'Add task', exact: true });
   await expectTapTarget(button);
   await page.screenshot({ path: info.outputPath('schedule-new-task-button.png') });

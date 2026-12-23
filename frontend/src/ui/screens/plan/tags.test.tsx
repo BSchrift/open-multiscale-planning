@@ -37,7 +37,7 @@ const open = (layout: 'desktop' | 'phone', stepKey: 'inbox' | 'goals', step: num
 const names = () => [...document.querySelectorAll('.inboxlist .rowname')].map((n) => n.textContent);
 /** Process: the step's own button on desktop, the main button in the bottom bar on phone. */
 const processButton = (layout: 'desktop' | 'phone', name: string) =>
-  layout === 'phone' ? within(document.querySelector<HTMLElement>('.flowbot')!).getByRole('button', { name }) : screen.getByRole('button', { name });
+  within(document.querySelector<HTMLElement>(layout === 'phone' ? '.framebar' : '.frameacts')!).getByRole('button', { name });
 
 describe.each(['desktop', 'phone'] as const)('planning ahead, on %s', (layout) => {
   it('puts the slot after the Inbox step’s title, and with a tag chosen shows only its items, and Process counts them', async () => {

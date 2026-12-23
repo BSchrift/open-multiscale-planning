@@ -39,7 +39,6 @@ test('planning begun on one device resumes on another at the same step, and a fi
   await go(b.page, 'Plan');
   await pane(b.page, 'Plan').getByRole('button', { name: 'Keep planning the stretch' }).click();
   await expect(b.page.getByRole('heading', { name: /^Step \d of \d, Projects\./ })).toBeVisible();
-  await expect(b.page.locator('.welcome')).toContainText(/Practices.* done\. You were on Projects\./);
   await expect(steps(b.page).getByRole('tab', { name: /Practices, done/ })).toBeVisible();
 
   // B moves on to Finish and finishes; A then has nothing to continue.

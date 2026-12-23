@@ -53,7 +53,7 @@ async function showOnly(page: Page, phone: boolean, option: string) {
 
 /** On to the next step: the step's own button on desktop, the main button in the bottom bar on phone. */
 const next = (page: Page, phone: boolean, name: string) =>
-  (phone ? page.locator('.flowbot').getByRole('button', { name }) : page.getByRole('button', { name })).click();
+  (phone ? page.locator('.framebar').getByRole('button', { name }) : page.getByRole('button', { name })).click();
 
 test('the filter carries from the Inbox step to Pick tasks and Schedule, and Select all shown adds only what shows', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
@@ -78,7 +78,7 @@ test('the filter carries from the Inbox step to Pick tasks and Schedule, and Sel
   await showOnly(page, phone, '#weekend, 2 here');
   await expect(pickRows(page)).toHaveCount(2);
   await expect(page.getByRole('region', { name: 'Write the report' })).toHaveCount(0);
-  if (phone) await page.getByRole('button', { name: 'More: change aims, select' }).click();
+  if (phone) await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Select', exact: true }).click();
   await page.getByRole('button', { name: 'Select all shown (2)' }).click();
   // The fence is in this week already, so Add counts only the loaf.
@@ -114,7 +114,7 @@ test('planning ahead: the Inbox step shows only #errands, and Process walks thos
   await expect(page.locator('.inboxrow').filter({ hasText: 'Book the car service' }).locator('.tagpill')).toHaveText(['#errands', '#calls']);
   await showOnly(page, phone, '#errands, 2 here');
   await expect(page.locator('.inboxrow')).toHaveCount(2);
-  await (phone ? page.locator('.flowbot') : page).getByRole('button', { name: 'Process these 2, tagged errands' }).click();
+  await (phone ? page.locator('.framebar') : page).getByRole('button', { name: 'Process these 2, tagged errands' }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   await expect(card.getByRole('heading', { name: /Book the car service/, level: 1 })).toBeVisible();
   await expect(card.locator('.pxtop').getByText('1 of 2', { exact: true })).toBeVisible();

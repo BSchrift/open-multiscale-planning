@@ -4,7 +4,7 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { NOW, SAMPLE } from './pick-sample';
-import { expectOnTop, expectTapTarget, openSeeded, readRecord, startPlanningOnToday } from './seed';
+import { expectOnTop, expectTapTarget, openSeeded, readRecord, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -140,6 +140,16 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
     expect(stuck).toBe(true);
     await expect(page.locator('.needstrip')).toBeInViewport();
   }
+});
+
+test("on phone, tasks under Other projects don't show through a name that sticks, and at the largest text stay in the card", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "The names that stick and the largest text are the phone's.");
+  await openPick(page);
+  const garden = project(page, 'Plan the garden');
+  expect(await garden.locator('h3').evaluate((e) => getComputedStyle(e).backgroundColor)).toMatch(/^rgb\(/);
+  await textSize(page, 53);
+  const past = () => garden.evaluate((e) => [...e.querySelectorAll('*')].filter((c) => c.getBoundingClientRect().right > e.getBoundingClientRect().right + 0.5).map((c) => c.outerHTML.slice(0, 90)));
+  await expect.poll(past).toEqual([]);
 });
 
 test('walk case 2: with the next stretch planned early, both plans count, and only work in neither folds', async ({ page }) => {

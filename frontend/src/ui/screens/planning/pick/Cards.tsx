@@ -192,8 +192,10 @@ export function ProjectSection(props: ListProps & { s: PickProject; closes?: boo
       <h3 className="pph">
         {closes ? (
           <button className="pphb" type="button" aria-expanded={open} aria-controls={listId} onClick={() => out.toggleClosed(project.id)}>
-            {name}
-            {!open && <span className="ppr small">{plural(s.groups.reduce((n, g) => n + g.open, 0), 'task')}</span>}
+            <span className="pphw">
+              {name}
+              {!open && <span className="ppr small">{plural(s.groups.reduce((n, g) => n + g.open, 0), 'task')}</span>}
+            </span>
             <Icon name={open ? 'chevron-down' : 'chevron-right'} size={16} />
           </button>
         ) : (

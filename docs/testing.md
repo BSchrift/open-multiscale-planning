@@ -10,6 +10,7 @@ gets named in it. [test-strategy.md](test-strategy.md) has the strategy and the 
 | Suite | Where | Platforms | Runs |
 | --- | --- | --- | --- |
 | Screens | `frontend/e2e/*.spec.ts` | Web desktop (Chromium, 1360 by 1000) and web phone (WebKit, iPhone 13) | `scripts/e2e.sh browser`, CI's e2e-browser, every PR and push to main |
+| Motion on a production build | `frontend/e2e/motion.spec.ts`, as `frontend/e2e/built/playwright.config.ts` runs it | Web phone (WebKit, iPhone 13) on the release build, rather than the dev server. The Mac app's run of the screens is the same at desktop size | `scripts/e2e.sh browser`, before the screens, in CI's e2e-browser, every PR and push to main ([What a build changes](#what-a-build-changes)) |
 | Screens in the Mac app | `frontend/e2e/*.spec.ts`, the same files | Mac app (Electron, real main process, preload and SQLite), its window at 1360 by 1000 | `scripts/e2e.sh electron-screens`, CI's e2e-electron-screens (project `desktop`, four shards), every PR and push to main. Each spec takes its desktop branches; [Screens in the Mac app](#screens-in-the-mac-app) lists what's skipped there and why |
 | Journeys | `frontend/e2e/journeys/` | Web desktop, web phone and the Mac app | The browser's in e2e-browser; the Mac app's in e2e-electron (project `journeys`), every PR and push to main |
 | Two devices on the local stack | `frontend/e2e/stack/` | Web desktop | `scripts/e2e.sh stack`, CI's e2e-stack, every PR and push to main |
@@ -100,6 +101,27 @@ what's in the checkout, with nothing to go stale. On an Apple silicon Mac, one t
 seconds from the command to its result, build included, whether just after a change to the app or run again (19 and
 21 December); the first run in a new checkout also downloads Electron. On Linux, put `xvfb-run -a` in front, as CI
 does.
+
+## What a build changes
+
+People run a production build; the browser's screen specs and the stack's run the development server. For weeks every
+script-made animation lasted a fifth of a millisecond in every released app while every spec passed: the build writes
+`--dur-medium: 200ms` as `.2s`, and the code read the number without its unit. What a build does differently, and what
+sees it:
+
+- **It rewrites the stylesheets.** Durations (`200ms` to `.2s`), numbers (`0.2` to `.2`), colours (`rgba()` to hex) and
+  quotes. Code reads only the durations and `--ease` from them. Durations go through `ms()` in `app/motion.ts`, which
+  `designRules.test.ts` holds everyone to, and the browser reads `--ease` as it reads any curve. Everything else code
+  reads is a computed value such as `font-size`, which the browser writes one way whatever the stylesheet says, or a
+  property code set itself. The motion spec checks, by the animations' own timing, that each motion whose length code sets
+  lasts what its token says and goes somewhere, on a build at both sizes.
+- **It drops code for development.** The hooks the specs seed through (`main.tsx`), skipping first-run setup in the
+  browser, and showing What's new off the iPhone.
+- **React mounts everything once.** In development `StrictMode` runs each effect twice, so code that only works the
+  second time passes there. The Mac app's run of the desktop specs is on a build, and would fail.
+- **It splits the stylesheets by screen,** so rules of equal weight in two of them can apply in another order. At
+  desktop size, the Mac app's run sees it; at phone size, only the motion spec and the iPhone's own tests do.
+- **It renames functions and classes.** Nothing reads one: the errors code tells apart set their `name` as a string.
 
 ## Feature matrix
 

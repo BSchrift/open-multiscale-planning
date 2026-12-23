@@ -1,7 +1,7 @@
 // The design system's rules, as checks over the source: stylesheets take every raw value from tokens.css, a tag's
 // colour is read only by the pill's own stylesheet, and
 // components draw icons with the SVG set and buttons with the shared Button, and a field's error has an id for its field
-// to name. docs/design.md explains the rules;
+// to name, and only app/motion.ts reads a duration token. docs/design.md explains the rules;
 // designRules.test.ts runs them over the app. Test-only: nothing in the app imports this.
 
 import { parseAst } from 'vite';
@@ -145,11 +145,15 @@ function strings(node: unknown, out: string[] = []): string[] {
   return out;
 }
 
-/** Text glyphs used as icons, and buttons built by hand with the btn class outside components/ds. */
+/**
+ * Text glyphs used as icons, buttons built by hand with the btn class outside components/ds, and durations read from the
+ * styles anywhere but app/motion.ts.
+ */
 export function tsxViolations(file: string, source: string): Violation[] {
   const found: (Violation & { start: number })[] = [];
   const at = (start: number) => source.slice(0, start).split('\n').length;
   const buttonsAllowed = /(^|\/)components\/ds\//.test(file);
+  const readsDurations = /(^|\/)app\/motion\.ts$/.test(file);
   const visit = (node: unknown): void => {
     if (Array.isArray(node)) return node.forEach(visit);
     if (!isNode(node)) return;
@@ -167,6 +171,14 @@ export function tsxViolations(file: string, source: string): Violation[] {
         found.push({ file, line: at(node.start), rule: 'button', text: `<button ${source.slice(cls.start, end)}`, start: node.start });
       }
     }
+    // A build writes 200ms as .2s, so a duration's number means nothing without its unit, which motion.ts's ms() reads. A
+    // property named by a variable may be a duration, as in a helper that takes the token.
+    if (node.type === 'CallExpression' && !readsDurations && ((node.callee as Node).property as Node | undefined)?.name === 'getPropertyValue') {
+      const [name] = node.arguments as Node[];
+      if (name && (name.type !== 'Literal' || /^--dur-/.test(String(name.value)))) {
+        found.push({ file, line: at(node.start), rule: 'duration', text: `getPropertyValue(${source.slice(name.start, (name as { end?: number }).end)})`, start: node.start });
+      }
+    }
     // A field's error has an id, or takes one from useFieldError, for its field's aria-describedby (WCAG 1.3.1).
     if (node.type === 'JSXOpeningElement') {
       const attrs = node.attributes as Node[];
@@ -179,6 +191,6 @@ export function tsxViolations(file: string, source: string): Violation[] {
     }
     for (const [key, value] of Object.entries(node)) if (key !== 'type') visit(value);
   };
-  visit(parseAst(source, { lang: 'tsx' } as never));
+  visit(parseAst(source, { lang: file.endsWith('.ts') ? 'ts' : 'tsx' } as never));
   return found.sort((a, b) => a.start - b.start).map(({ start: _, ...v }) => v);
 }

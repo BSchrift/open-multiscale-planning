@@ -89,7 +89,7 @@ const PATHS = {
   'file-text': <path d={`${page}M9 11h2M9 14h6M9 17h6`} />,
   'file-pdf': <path d={`${page}M10 17.5v-6.5h2.3a1.9 1.9 0 0 1 0 3.8H10`} />,
   'file-sheet': <path d={`${page}M8.8 11h6.4v6.5H8.8zM8.8 14.25h6.4M12 11v6.5`} />,
-  'file-slides': <path d={`${page}M8.5 11h7v4h-7zM12 15v2.5`} />,
+  'file-slides': <path d={`${page}M8.5 10.75h7v4.75h-7zM12 15.5v2`} />,
   warning: (
     <>
       <path d="M12 4.5l8.5 15h-17z" />

@@ -330,11 +330,45 @@ describe('attachments in the popup', () => {
     const { section } = await open({ sync: s.sync, seed: pageAsText, layout: 'phone', openFile });
     const name = await within(section).findByRole('button', { name: 'Open page.html' });
     await userEvent.click(name);
-    expect(await within(section).findByText("Couldn't open it. Check your connection.")).toBeVisible();
+    expect(await within(section).findByRole('alert')).toHaveTextContent("page.html: Couldn't open it. Check your connection.");
     offline = false;
     await userEvent.click(name);
     await waitFor(() => expect(openFile).toHaveBeenCalledWith('page.html.txt', expect.objectContaining({ type: 'text/plain' })));
     expect(within(section).queryByText("Couldn't open it. Check your connection.")).toBeNull();
+  });
+
+  it('says a file was added, moves to the limit once the tenth is, and says why one that was uploading failed', async () => {
+    const nine = async (w: Writer) => {
+      for (let i = 0; i < 9; i++) await w.create('attachment', { task_id: 't1', kind: 'link', name: `Link ${i}`, url: `https://example.com/${i}` });
+    };
+    const s = server();
+    const { t, section } = await open({ sync: s.sync, seed: nine });
+    await within(section).findByRole('button', { name: 'Remove Link 8' });
+    await within(section).findByRole('button', { name: 'Add file' });
+    fireEvent.change(within(section).getByLabelText('Add file', { selector: 'input' }), { target: { files: [pdfFile()] } });
+    expect(await within(section).findByText('Added Lease.pdf.')).toHaveAttribute('aria-live', 'polite');
+    // Its button has gone, so focus goes to why rather than to the page behind.
+    await waitFor(() => expect(within(section).getByText('A task can have up to 10 attachments.')).toHaveFocus());
+    const [file] = (await listRecords(t.db, 'attachment')).filter((a) => a.kind === 'file');
+    act(() => s.setState(file!.id, { kind: 'uploading', sent: 1 }));
+    expect(within(section).queryByRole('alert')).toBeNull();
+    act(() => s.setState(file!.id, { kind: 'full' }));
+    expect(within(section).getByRole('alert')).toHaveTextContent('Lease.pdf: Not uploaded: storage full');
+  });
+
+  it('opens a file once however often it is pressed, and says it is opening', async () => {
+    let arrive = (_: Blob) => {};
+    const openOnce = vi.fn(() => new Promise<Blob>((resolve) => (arrive = resolve)));
+    const openFile = vi.fn(async () => undefined);
+    const { section } = await open({ sync: server({ open: openOnce }).sync, seed: pageAsText, openFile });
+    const name = await within(section).findByRole('button', { name: 'Open page.html' });
+    await userEvent.click(name);
+    await userEvent.click(name);
+    expect(within(section).getByText('Opening…')).toBeVisible();
+    arrive(new Blob(['hello']));
+    await waitFor(() => expect(openFile).toHaveBeenCalledOnce());
+    expect(openOnce).toHaveBeenCalledOnce();
+    expect(within(section).queryByText('Opening…')).toBeNull();
   });
 
   it('takes no more than ten', async () => {
@@ -397,6 +431,12 @@ describe("Capture's attachments", () => {
       await userEvent.type(within(section).getByRole('textbox', { name: 'Address' }), 'https://example.com/hinges');
       await userEvent.click(within(section).getByRole('button', { name: 'Add link' }));
       expect(within(section).getByText('Link · example.com')).toBeVisible();
+      // Removing one says so, and focus stays in Capture.
+      await userEvent.click(within(section).getByRole('button', { name: 'Add link' }));
+      await userEvent.type(within(section).getByRole('textbox', { name: 'Address' }), 'https://example.com/wrong{Enter}');
+      await userEvent.click(within(section).getAllByRole('button', { name: 'Remove example.com' })[1]!);
+      expect(within(section).getByText('Removed example.com.')).toHaveAttribute('aria-live', 'polite');
+      expect(within(section).getByRole('button', { name: 'Add link' })).toHaveFocus();
       // Nothing is written before Save.
       expect(await listRecords(t.db, 'attachment')).toEqual([]);
       await userEvent.click(within(capture).getByRole('button', { name: 'Save' }));

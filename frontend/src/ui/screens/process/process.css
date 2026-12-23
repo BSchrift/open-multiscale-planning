@@ -238,6 +238,17 @@
   overflow: visible;
 }
 
+/* A long list of attachments scrolls inside the window. The three Add buttons fit one line. */
+[data-layout='desktop'] .pxitem .popover {
+  max-height: var(--room);
+  overflow-y: auto;
+}
+
+[data-layout='desktop'] .pxitem .attachadds .btn {
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+}
+
 /* New milestone… at the milestone list's foot. The place list's foot rows have their group heads instead. */
 [data-layout] .pkmsopt.pkfootrow {
   border-top: 1px solid var(--hairline);
@@ -258,8 +269,8 @@
   min-width: 0;
 }
 
-/* The storage used belongs to the popup; the card keeps to the item. */
-[data-layout] .pxitem .attachusage {
+/* The storage used belongs to the popup; the card keeps to the item, but says why nothing can be added. */
+[data-layout] .pxitem .attachusage:not(.full) {
   display: none;
 }
 

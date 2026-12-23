@@ -780,13 +780,31 @@ describe('Popover', () => {
     await inApp(
       <div role="dialog" aria-modal="true" aria-label="Process Inbox">
         <button>on the card</button>
-        <Popover label="Links and photos" onClose={onClose}>
+        <Popover label="Attachments" onClose={onClose}>
           <button>inside</button>
         </Popover>
       </div>,
     );
     await userEvent.click(screen.getByText('on the card'));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("keeps Tab inside when a hidden field, such as a file picker's, comes last", async () => {
+    await inApp(
+      <div>
+        <Popover label="Attachments" onClose={() => undefined}>
+          <button>Close</button>
+          <button>Add file</button>
+          <input type="file" hidden />
+        </Popover>
+        <button>behind</button>
+      </div>,
+    );
+    screen.getByText('Add file').focus();
+    await userEvent.tab();
+    expect(screen.getByText('Close')).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(screen.getByText('Add file')).toHaveFocus();
   });
 
   it('becomes a sheet on phone', async () => {

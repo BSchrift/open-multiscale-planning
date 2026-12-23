@@ -67,8 +67,12 @@ export const recordOf = (a: NewAttachment): Omit<Attachment, 'id' | 'task_id' | 
 
 type Stored = Extract<NewAttachment, { file: Blob }>;
 
-const stored = async (kind: Stored['kind'], name: string, file: Blob, type: string): Promise<Stored | string> =>
-  file.size > MAX_FILE ? tooLarge(file.size, MAX_FILE) : { kind, name, file, size: file.size, type, sha256: await sha256Base64(file) };
+async function stored(kind: Stored['kind'], name: string, source: Blob, type: string): Promise<Stored | string> {
+  if (source.size > MAX_FILE) return tooLarge(source.size, MAX_FILE);
+  // Its bytes as they are now: a file from the picker only points at one that can change, or go, before it uploads.
+  const file = new Blob([await source.arrayBuffer()], { type });
+  return { kind, name, file, size: file.size, type, sha256: await sha256Base64(file) };
+}
 
 /** A photo from the system's picker, ready to add, or why it can't be. */
 async function readPhoto(file: File): Promise<Stored | string> {
@@ -96,7 +100,7 @@ async function readFile(file: File): Promise<Stored | string> {
  * the storage used under them. It checks a photo or file against the file cap and the quota before it's added, and says
  * why when it isn't.
  */
-function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<unknown>; start?: 'link' | 'photo' | 'file' | undefined }) {
+function AddAttachment(props: { count: number; on: 'task' | 'note'; onAdd(a: NewAttachment): Promise<unknown>; start?: 'link' | 'photo' | 'file' | undefined }) {
   const { layout } = useApp();
   const { offered, usage } = useStorage();
   const [linking, setLinking] = useState(props.start === 'link');
@@ -104,6 +108,29 @@ function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<
   const problemId = useId();
   const pickers = { photo: useRef<HTMLInputElement>(null), file: useRef<HTMLInputElement>(null) };
   const linkButton = useRef<HTMLButtonElement>(null);
+  // Opened for a photo or file, its button takes focus once it's there, a press from the system's picker, unless focus
+  // has moved on from the popup itself by then.
+  const startButton = useRef<HTMLButtonElement>(null);
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !startButton.current) return;
+    started.current = true;
+    if (!document.activeElement || document.activeElement.matches('body, [role="dialog"]')) startButton.current.focus();
+  }, [offered]);
+  // What was added, for a screen reader, whose focus stays on the button. The last one takes the buttons away, so focus
+  // goes to the line that says why.
+  const [added, setAdded] = useState('');
+  const limit = useRef<HTMLParagraphElement>(null);
+  const atLimit = props.count >= MAX_PER_TASK;
+  useEffect(() => {
+    if (atLimit && added) limit.current?.focus();
+  }, [atLimit]);
+  const onAdd = async (a: NewAttachment) => {
+    setAdded('');
+    const done = (await props.onAdd(a)) !== false;
+    if (done) setAdded(`Added ${a.name}.`);
+    return done;
+  };
   // Focus goes back to Add link once its fields close, so it's never left on the page behind the popup.
   const opened = useRef(false);
   useEffect(() => {
@@ -113,7 +140,7 @@ function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<
   const btn = { size: 'compact' as const, className: 'attachadd' };
   const full = !!usage && usage.used >= usage.quota;
   const addLink = async (a: NewAttachment) => {
-    if ((await props.onAdd(a)) !== false) setLinking(false);
+    if (await onAdd(a)) setLinking(false);
   };
 
   const choose = (read: typeof readFile) => async (event: ChangeEvent<HTMLInputElement>) => {
@@ -124,17 +151,16 @@ function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<
     const a = await read(file);
     if (typeof a === 'string') return setProblem(a);
     if (usage && usage.used + a.size > usage.quota) return setProblem(storageFull(usage.used, usage.quota));
-    await props.onAdd(a);
+    await onAdd(a);
   };
 
   /** A button that opens the system's picker, and the picker's own field, which stays hidden. */
   const picker = (kind: 'photo' | 'file', label: string, accept: string, read: typeof readFile) => (
     <>
       <Button
+        ref={props.start === kind ? startButton : undefined}
         {...btn}
         type="button"
-        // Opened for a photo or file, its button takes focus, a press from the system's picker.
-        autoFocus={props.start === kind}
         disabled={full}
         aria-describedby={problem ? problemId : undefined}
         onClick={() => pickers[kind].current?.click()}
@@ -148,13 +174,18 @@ function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<
 
   return (
     <>
+      <p className="sr" aria-live="polite">
+        {added}
+      </p>
       {problem && (
         <p className="fielderr" id={problemId} role="alert">
           {problem}
         </p>
       )}
-      {props.count >= MAX_PER_TASK ? (
-        <p className="small quiet">A task can have up to {MAX_PER_TASK} attachments.</p>
+      {atLimit ? (
+        <p ref={limit} className="small quiet" tabIndex={-1}>
+          A {props.on} can have up to {MAX_PER_TASK} attachments.
+        </p>
       ) : linking ? (
         <LinkForm onAdd={addLink} onCancel={() => setLinking(false)} />
       ) : (
@@ -174,7 +205,7 @@ function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<
             )}
           </div>
           {offered && usage && (
-            <p className="small quiet attachusage">
+            <p className={`small quiet attachusage${full ? ' full' : ''}`}>
               {full ? (
                 <>
                   {storageFull(usage.used, usage.quota)}
@@ -253,7 +284,7 @@ export function Attachments(props: {
     return true;
   };
 
-  if (props.inline && rows.length === 0) return <AddAttachment count={0} onAdd={add} start={props.start} />;
+  if (props.inline && rows.length === 0) return <AddAttachment count={0} on={memoId ? 'note' : 'task'} onAdd={add} start={props.start} />;
   return (
     <section ref={section} className="attachments stack8" aria-labelledby={props.labelledBy ?? label}>
       {!props.labelledBy && (
@@ -281,7 +312,7 @@ export function Attachments(props: {
           ))}
         </ul>
       )}
-      <AddAttachment count={rows.length} onAdd={add} start={props.start} />
+      <AddAttachment count={rows.length} on={memoId ? 'note' : 'task'} onAdd={add} start={props.start} />
     </section>
   );
 }
@@ -294,8 +325,14 @@ export function DraftAttachments(props: { drafts: readonly NewAttachment[]; onCh
   const { layout } = useApp();
   const label = useId();
   const { drafts, onChange } = props;
+  const section = useRef<HTMLElement>(null);
+  // What was removed: said, and its row's button has gone, so focus goes on to Add link.
+  const [removed, setRemoved] = useState('');
+  useEffect(() => {
+    if (removed) section.current?.querySelector<HTMLElement>('.attachadds button')?.focus();
+  }, [removed, drafts.length]);
   return (
-    <section className="attachments stack8" aria-labelledby={label}>
+    <section ref={section} className="attachments stack8" aria-labelledby={label}>
       <h3 id={label} className="attachname">
         Attachments
       </h3>
@@ -314,7 +351,10 @@ export function DraftAttachments(props: { drafts: readonly NewAttachment[]; onCh
                 className={layout === 'phone' ? 'attachremove' : 'link small'}
                 type="button"
                 aria-label={`Remove ${a.name}`}
-                onClick={() => onChange(drafts.filter((d) => d !== a))}
+                onClick={() => {
+                  setRemoved(`Removed ${a.name}.`);
+                  onChange(drafts.filter((d) => d !== a));
+                }}
               >
                 {layout === 'phone' ? <Icon name="close" /> : 'Remove'}
               </button>
@@ -322,7 +362,17 @@ export function DraftAttachments(props: { drafts: readonly NewAttachment[]; onCh
           ))}
         </ul>
       )}
-      <AddAttachment count={drafts.length} onAdd={async (a) => onChange([...drafts, a])} />
+      <p className="sr" aria-live="polite">
+        {removed}
+      </p>
+      <AddAttachment
+        count={drafts.length}
+        on="task"
+        onAdd={async (a) => {
+          setRemoved('');
+          onChange([...drafts, a]);
+        }}
+      />
     </section>
   );
 }
@@ -413,6 +463,8 @@ function AttachmentRow(props: { attachment: Attachment; onRemove(): void; focus?
   const [viewing, setViewing] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
   const [local, setLocal] = useState(false);
+  // One at a time, so a second press while a file is on its way doesn't open it twice.
+  const [opening, setOpening] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const anchor = useRef<HTMLAnchorElement>(null);
   // A link just taken from the offer takes focus as its row appears.
@@ -434,8 +486,9 @@ function AttachmentRow(props: { attachment: Attachment; onRemove(): void; focus?
   useEffect(() => () => void (thumb && URL.revokeObjectURL(thumb)), [thumb]);
 
   const open = async () => {
-    if (!files) return;
+    if (!files || opening) return;
     setProblem('');
+    setOpening(true);
     try {
       const blob = await files.open(a.id);
       setLocal(true);
@@ -456,10 +509,16 @@ function AttachmentRow(props: { attachment: Attachment; onRemove(): void; focus?
             ? `Too many downloads this hour. Try again${why.from ? ` at ${formatTime(why.from, clock.zone())}` : ' later'}.`
             : "Couldn't open it. Check your connection.",
       );
+    } finally {
+      setOpening(false);
     }
   };
 
   const line = a.kind === 'link' ? { text: `Link · ${linkName(a.url ?? '')}` } : storedLine(a, state, local, clock.zone());
+  const failed = problem || (line.alert ? line.text : '');
+  // A failure that comes while the row shows is said as it does. One from before the popup opened isn't.
+  const [failedBefore] = useState(!!line.alert);
+  const fetching = opening && !local;
   const href = webAddress(a.url);
   const uploading = state?.kind === 'uploading' && a.size ? Math.min(1, state.sent / a.size) : null;
   return (
@@ -487,10 +546,20 @@ function AttachmentRow(props: { attachment: Attachment; onRemove(): void; focus?
             <span style={{ width: `${uploading * 100}%` }} />
           </span>
         )}
-        <span className={`small ${line.alert ? 'attachalert' : 'quiet'}`}>{problem || line.text}</span>
+        {failed ? (
+          <span key={failed} className="small attachalert" role={problem || !failedBefore ? 'alert' : undefined}>
+            <span className="sr">{a.name}: </span>
+            {failed}
+          </span>
+        ) : (
+          <span className="small quiet">{fetching ? 'Opening…' : line.text}</span>
+        )}
+        <span className="sr" aria-live="polite">
+          {fetching && `Opening ${a.name}`}
+        </span>
       </span>
       {(state?.kind === 'full' || state?.kind === 'tooMany') && files && (
-        <button className="link small" type="button" aria-label={`Retry uploading ${a.name}`} onClick={() => void files.retry(a.id)}>
+        <button className="link small" type="button" aria-label={`Retry uploading ${a.name}`} onClick={() => (opener.current?.focus(), void files.retry(a.id))}>
           Retry
         </button>
       )}

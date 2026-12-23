@@ -30,9 +30,25 @@ async function run<T>(mode: IDBTransactionMode, act: (files: IDBObjectStore) => 
   });
 }
 
+/** A file as Safari's private windows keep one: they refuse a Blob, and take its bytes. */
+interface Bytes {
+  bytes: ArrayBuffer;
+  type: string;
+}
+
 export const indexedDbFiles: FileStore = {
-  get: async (id) => (await run<Blob | undefined>('readonly', (files) => files.get(id))) ?? null,
-  put: async (id, file) => void (await run('readwrite', (files) => files.put(file, id))),
+  get: async (id) => {
+    const kept = await run<Blob | Bytes | undefined>('readonly', (files) => files.get(id));
+    return !kept ? null : kept instanceof Blob ? kept : new Blob([kept.bytes], { type: kept.type });
+  },
+  put: async (id, file) => {
+    try {
+      await run('readwrite', (files) => files.put(file, id));
+    } catch {
+      const kept: Bytes = { bytes: await file.arrayBuffer(), type: file.type };
+      await run('readwrite', (files) => files.put(kept, id));
+    }
+  },
   remove: async (id) => void (await run('readwrite', (files) => files.delete(id))),
   ids: async () => (await run<IDBValidKey[]>('readonly', (files) => files.getAllKeys())).map(String),
   clear: async () => void (await run('readwrite', (files) => files.clear())),

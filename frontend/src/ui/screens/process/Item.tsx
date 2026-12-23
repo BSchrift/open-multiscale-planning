@@ -248,7 +248,7 @@ export function Item(props: {
     <>
       {open === 'links' && (
         <Popover label="Attachments" onClose={() => setOpen(null)}>
-          <div className="between">
+          <div className="between attachhead">
             <h2 id={ids.links} className="strong">
               Attachments
             </h2>

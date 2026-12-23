@@ -76,7 +76,19 @@ test('a tall block shows its tags as pills, a short one none; with #work chosen 
   await expect(onDay(page, 'b5').locator('.blktags')).toHaveCount(0);
 
   await showOnly(page, phone, today(page), '#work, 2 here');
-  await expect(today(page).getByText('2 of 5 blocks', { exact: true })).toBeVisible();
+  const count = today(page).getByText('2 of 5 blocks', { exact: true });
+  await expect(count).toBeVisible();
+  if (!phone) {
+    // The slot keeps its pill whole and its parts on the title's line, with Plan today at the header's end.
+    const slot = today(page).locator('.tdhead .tagslot');
+    const parts = [today(page).getByRole('heading', { level: 1 }), slot.getByRole('button', { name: 'Tags, showing only #work' }), slot.getByRole('button', { name: 'Show all' }), count, today(page).locator('.tdhead').getByRole('button', { name: 'Plan today' })];
+    const boxes = await Promise.all(parts.map(async (el) => (await el.boundingBox())!));
+    for (const [i, b] of boxes.entries()) {
+      expect(Math.abs(b.y + b.height / 2 - boxes[0]!.y - boxes[0]!.height / 2), `part ${i} of the header, on the title's line`).toBeLessThan(12);
+      if (i) expect(b.x, `part ${i} of the header, after the one before`).toBeGreaterThanOrEqual(boxes[i - 1]!.x + boxes[i - 1]!.width);
+    }
+    expect(await slot.locator('.tagpill').first().evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= el.closest('button')!.getBoundingClientRect().right)).toBe(true);
+  }
   await expect(onDay(page, 'b4')).toHaveClass(/\bveiled\b/);
   await expect(onDay(page, 'b5')).toHaveClass(/\bveiled\b/);
   // The block under way is never veiled.

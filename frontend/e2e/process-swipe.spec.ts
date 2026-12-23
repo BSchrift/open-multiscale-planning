@@ -38,14 +38,8 @@ async function open(page: Page) {
   await watchSwipes(page);
 }
 
-/** Holds every card on its way where it is, part way across, until the page is closed. */
-const holdCards = (page: Page) =>
-  page.evaluate(() => {
-    document.addEventListener('animationstart', (e) => {
-      const el = e.target as HTMLElement;
-      if (el.classList?.contains('pxghost')) for (const a of el.getAnimations()) a.pause();
-    });
-  });
+/** Holds every card on its way where it is, half way across, until the page is closed. */
+const holdCards = (page: Page) => page.evaluate(() => void (window.holdSwipes = true));
 
 test('Mark done, by press and by key, swipes the whole card off to the right, its title struck through with Done on it', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
@@ -117,6 +111,10 @@ test('the next card takes a press at once, with cards still on their way over it
   // Undo, twice, and on again, each before the last has come back.
   await press(button(page, 'Undo and go back'), phone);
   await expect(title(page, 'Buy stamps')).toBeAttached();
+  // Undone half way off, it turns round from there.
+  const [, , off, back] = await swipes(page, 4);
+  expect(back).toMatchObject({ way: 'back', item: 'Buy stamps' });
+  expect(Math.abs(back!.at[0]! - off!.at[2]!)).toBeLessThanOrEqual(1);
   await press(button(page, 'Undo and go back'), phone);
   await expect(title(page, 'Fix the gate')).toBeAttached();
   await press(button(page, 'Skip'), phone);
@@ -124,16 +122,35 @@ test('the next card takes a press at once, with cards still on their way over it
   await expect(card(page)).toBeVisible();
 });
 
-test('in a window too short for the card, it swipes off from its top, its title and Done in sight', async ({ page }, info) => {
-  test.skip(info.project.name === 'phone', 'On phone the buttons are pinned, so the card is in sight.');
+test('the last card swipes off too, whole, over the Inbox clear check it uncovers', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
   await open(page);
-  await page.setViewportSize({ width: 1360, height: 480 });
-  await button(page, 'Mark done').click();
-  await expect(title(page, 'Fix the gate')).toBeAttached();
-  const [off] = await swipes(page, 1);
-  expect(off).toMatchObject({ item: 'Call the bank', words: 'Done' });
-  expectTravelled(off!);
+  for (const next of ['Fix the gate', 'Buy stamps', 'Read the article', 'Return the books']) {
+    await press(button(page, 'Skip'), phone);
+    await expect(title(page, next)).toBeVisible();
+  }
+  await swipes(page, 4);
+  await press(button(page, 'Mark done'), phone);
+  await expect(card(page)).toHaveCount(0);
+  const last = (await swipes(page, 5))[4]!;
+  expect(last).toMatchObject({ way: 'off', item: 'Return the books', struck: true, words: 'Done' });
+  expectTravelled(last);
+  await expect(ghosts(page)).toHaveCount(0);
 });
+
+for (const reduced of [false, true]) {
+  test(`in a window too short for the card, its title and Done are in sight as it goes${reduced ? ', or stays put with Reduce motion' : ''}, then the next title`, async ({ page }, info) => {
+    test.skip(info.project.name === 'phone', 'On phone the buttons are pinned, so the card is in sight.');
+    if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page);
+    await page.setViewportSize({ width: 1360, height: 480 });
+    await button(page, 'Mark done').click();
+    await expect(title(page, 'Fix the gate')).toBeInViewport({ ratio: 1 });
+    const [off] = await swipes(page, 1);
+    expect(off).toMatchObject({ item: 'Call the bank', words: 'Done', inSight: true });
+    if (!reduced) expectTravelled(off!);
+  });
+}
 
 test('at the largest text on phone, where all of Process scrolls, the card swipes off in sight and the next opens at its top', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'Only a phone follows the text size setting.');

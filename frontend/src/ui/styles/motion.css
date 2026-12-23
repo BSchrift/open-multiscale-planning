@@ -154,7 +154,7 @@
 }
 
 /* Phone's card has a hairline of its own, which would draw a second line inside that one. */
-.pxghost.card {
+.pxghost.card:is([data-leave], [data-enter]) {
   border-color: var(--card);
 }
 
@@ -241,10 +241,16 @@
     animation: none;
   }
 
+  /* Nor does its height ease to the next item's: shell.css gives every change a moment, which would show the old one. */
   .pxghost[data-leave] {
+    transition: none;
     outline: none;
     box-shadow: none;
     animation-name: stay;
     animation-duration: calc(var(--dur-medium) + 2 * var(--dur-fast)) !important;
+  }
+
+  .pxghost.card[data-leave] {
+    border-color: var(--hairline);
   }
 }

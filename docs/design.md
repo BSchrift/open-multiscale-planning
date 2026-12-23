@@ -165,7 +165,7 @@ controls' names says its words in full.
   - The card swipes off to the right, whole, until all of it is out of the window: the whole dialog on desktop, and on
     phone the item's card, with the progress above it and the bar below it staying put. The next card is already in its
     place under it, as in a deck, and takes input from the first frame, so quick choices never wait. The last card goes
-    over the Inbox clear check. Undo brings a card back the way it went, over the one that was showing; a key or a press
+    over the Inbox clear check. Each card opens at its top, its title in sight. Undo brings a card back the way it went, over the one that was showing; a key or a press
     puts it in its place at once.
   - It takes `--dur-medium` and twice `--dur-fast`, 440ms. Coming back it settles on `--ease`. Going off it keeps one
     speed: `--ease` covers four fifths of the way in the first quarter of the time, which is right for what comes to

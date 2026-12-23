@@ -17,10 +17,10 @@ export interface Swipe {
   ms: number;
   /** Whether it was its full size and solid the whole way. */
   whole: boolean;
-  /** Whether its title, and where it says the item went, are in sight as it starts. */
+  /** Whether its title, and where it says the item went, are in sight half way, clipped by nothing. */
   inSight: boolean;
-  /** How much of the live card sticks out below it as it starts, in pixels: none, however tall that is. */
-  sticksOut: number | null;
+  /** How much of the live card sticks out below it, in pixels: none, however tall that is. */
+  sticksOut: number;
   /** Whether anything scrolled sideways meanwhile. */
   sideways: boolean;
 }
@@ -28,10 +28,15 @@ export interface Swipe {
 declare global {
   interface Window {
     swipes: Swipe[];
+    /** Set by a test that holds each card where it is, half way. */
+    holdSwipes?: boolean;
   }
 }
 
-/** Notes each card as it starts to swipe, stopping it at each quarter of the way to see where it is, then lets it run on. */
+/**
+ * Notes each card as it starts to swipe, stopping it at each quarter of the way to see where it is, then holds it half
+ * way until the browser has drawn it there, to see how it's drawn, and lets it run on.
+ */
 export async function watchSwipes(page: Page): Promise<void> {
   await page.evaluate(() => {
     window.swipes = [];
@@ -49,45 +54,43 @@ export async function watchSwipes(page: Page): Promise<void> {
         const r = card.getBoundingClientRect();
         return { x: r.left - rest, whole: Math.abs(r.width - card.offsetWidth) < 1 && Math.abs(r.height - card.offsetHeight) < 1 && getComputedStyle(card).opacity === '1' };
       });
-      motion.currentTime = 'leave' in card.dataset ? 0 : ms - 0.01;
+      motion.currentTime = ms / 2;
       const title = card.querySelector('.pxedit > span');
-      const layout = document.querySelector('[data-layout]')!;
-      const swipe: Swipe = {
-        way: 'leave' in card.dataset ? 'off' : 'back',
-        item: title?.textContent ?? '',
-        struck: !!title && getComputedStyle(title).textDecorationLine === 'line-through',
-        words: card.querySelector('.pxwent')?.textContent ?? null,
-        at: seen.map((s) => Math.round(s.x)),
-        left: rest,
-        width: card.offsetWidth,
-        window: innerWidth,
-        ms: Math.round(ms),
-        whole: seen.every((s) => s.whole),
-        inSight: [title, card.querySelector('.pxwent')].every((el) => {
-          if (!el) return true;
-          const [r, box] = [el.getBoundingClientRect(), card.getBoundingClientRect()];
-          return r.top >= Math.max(0, box.top) && r.bottom <= Math.min(innerHeight, box.bottom);
-        }),
-        sticksOut: null,
-        sideways: layout.scrollWidth > layout.clientWidth || layout.scrollLeft !== 0 || document.documentElement.scrollWidth > innerWidth,
+      const drawn = () => {
+        const box = card.getBoundingClientRect();
+        const [top = 0, , bottom = 0] = getComputedStyle(card).clipPath.match(/-?[\d.]+px/g)?.map(parseFloat) ?? [];
+        const live = document.querySelector<HTMLElement>(card.matches('.pxcard') ? '.pxcard:not(.pxghost)' : '.pxitem:not(.pxghost)');
+        const layout = document.querySelector('[data-layout]')!;
+        window.swipes.push({
+          way: 'leave' in card.dataset ? 'off' : 'back',
+          item: title?.textContent ?? '',
+          struck: !!title && getComputedStyle(title).textDecorationLine === 'line-through',
+          words: card.querySelector('.pxwent')?.textContent ?? null,
+          at: seen.map((s) => Math.round(s.x)),
+          left: rest,
+          width: card.offsetWidth,
+          window: innerWidth,
+          ms: Math.round(ms),
+          whole: seen.every((s) => s.whole),
+          inSight: [title, card.querySelector('.pxwent')].every((el) => {
+            const r = el?.getBoundingClientRect();
+            return !r || (r.top >= Math.max(0, box.top + top) && r.bottom <= Math.min(innerHeight, box.bottom - bottom));
+          }),
+          sticksOut: (live?.offsetHeight ?? 0) - card.offsetHeight,
+          sideways: layout.scrollWidth > layout.clientWidth || layout.scrollLeft !== 0 || document.documentElement.scrollWidth > innerWidth,
+        });
+        if (window.holdSwipes) return;
+        motion.currentTime = was;
+        motion.play();
       };
-      window.swipes.push(swipe);
-      // Read as the browser draws it: once the card has taken the height of the one under it.
-      const live = document.querySelector<HTMLElement>(card.matches('.pxcard') ? '.pxcard:not(.pxghost)' : '.pxitem:not(.pxghost)')!;
-      const drawn = new ResizeObserver(() => {
-        swipe.sticksOut = live.offsetHeight - card.offsetHeight;
-        drawn.disconnect();
-      });
-      drawn.observe(live);
-      motion.currentTime = was;
-      motion.play();
+      requestAnimationFrame(() => requestAnimationFrame(drawn));
     });
   });
 }
 
 /** The cards that have swiped since watchSwipes, once there are `n`. */
 export async function swipes(page: Page, n: number): Promise<Swipe[]> {
-  await expect.poll(() => page.evaluate(() => window.swipes.filter((s) => s.sticksOut !== null).length)).toBe(n);
+  await expect.poll(() => page.evaluate(() => window.swipes.length)).toBe(n);
   return page.evaluate(() => window.swipes);
 }
 

@@ -20,11 +20,11 @@ const moves = () => typeof document.body.getAnimations === 'function';
 const movingPart = (process: HTMLElement) => (process.matches('.pxcard') && !still() ? process : process.querySelector<HTMLElement>('.pxitem'));
 
 /**
- * On phone each card opens at its top, so the one that goes is drawn from there too, in sight: at the largest text, where
- * all of Process scrolls, it may be far above the button pressed.
+ * Each card opens at its top, so the one that goes is drawn from there too, its title and where it went in sight: in a
+ * short window, or at the largest text on phone, where all of Process scrolls, they may be far above the button pressed.
  */
 function toTop(process: HTMLElement | null): void {
-  if (process?.matches('.pxflow')) for (const el of [process, process.querySelector('.pxscroll')]) if (el) el.scrollTop = 0;
+  for (const el of [process, process?.querySelector('.pxscroll')]) if (el) el.scrollTop = 0;
 }
 
 const layoutOf = (el: HTMLElement) => el.closest<HTMLElement>('[data-layout]') ?? document.body;
@@ -50,7 +50,6 @@ function copyOf(card: HTMLElement): HTMLElement {
   // In the layout, whose styles it needs, and which outlives Process as the last card goes.
   const layout = layoutOf(card);
   layout.insertBefore(copy, goingOff(layout)[0] ?? null);
-  copy.scrollTop = card.scrollTop;
   return copy;
 }
 
@@ -75,15 +74,13 @@ export function swipeOff(process: HTMLElement | null): void {
   const card = process && movingPart(process);
   if (!card || !moves()) return;
   const copy = copyOf(card);
-  // From its top, where its title and where it went are, however far down a short window was scrolled.
-  copy.scrollTop = 0;
   copy.dataset.leave = '';
   // It covers all of the card under it as it starts, however tall that is. Staying put, it covers that item and nothing
-  // of the rest of the card, but never less than where its own item went.
+  // of the rest of the card, but never less than where its own item went. After the last item there's none under it.
   const own = card.offsetHeight;
   const label = copy.querySelector('.pxwent')?.getBoundingClientRect().bottom ?? 0;
   const least = still() ? label - copy.getBoundingClientRect().top + 4 : own;
-  const fit = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => sizeTo(copy, card, Math.max(least, card.offsetHeight)));
+  const fit = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => card.isConnected && sizeTo(copy, card, Math.max(least, card.offsetHeight)));
   fit?.observe(card);
   ended(copy, () => {
     fit?.disconnect();
@@ -133,8 +130,8 @@ export function swipeBack(process: HTMLElement | null): () => void {
     mine.copies.push(back);
     if (from) back.style.setProperty('--from', `${from}px`);
     back.dataset.enter = '';
-    // The card that was showing, if it's the taller, never sticks out below the one that covers it.
-    if (showing) sizeTo(mine.copies[0]!, card, Math.min(mine.copies[0]!.offsetHeight, card.offsetHeight));
+    // It covers all of the card that was showing, however tall that is.
+    sizeTo(back, card, Math.max(...mine.copies.map((copy) => copy.offsetHeight)));
     ended(back, () => void (coming === mine && uncover()));
   };
   setTimeout(start, ms('--dur-medium'));

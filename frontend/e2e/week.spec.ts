@@ -67,9 +67,10 @@ test('week arrows reach any week and This week comes back', async ({ page }, inf
   const previous = page.getByRole('button', { name: 'Previous week' });
   if (phone) await expectTapTarget(previous);
   for (let i = 0; i < 3; i++) await previous.click();
-  await expect(weekTitled(page, phone, 'Past week')).toBeVisible();
+  // Titled by how long ago, with no line to explain it.
+  await expect(weekTitled(page, phone, '3 weeks ago')).toBeVisible();
   await expect(page.getByText('Oct 12 to 18')).toBeVisible();
-  await expect(page.getByText('Past weeks can be viewed but not changed.')).toBeVisible();
+  await expect(page.getByText('Past weeks can be viewed but not changed.')).toHaveCount(0);
   // On phone, the Today button beside the day's title.
   await (phone ? page.locator('.tdhead').getByRole('button', { name: 'Today' }) : page.getByRole('button', { name: 'This week', exact: true })).click();
   await expect(weekTitled(page, phone, 'This week')).toBeVisible();

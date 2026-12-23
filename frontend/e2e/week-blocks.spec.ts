@@ -197,8 +197,7 @@ test("a past week can be read but not changed: its blocks don't move, open their
   const errors = await openWeek(page, [...records, ...last]);
   await page.getByRole('button', { name: 'Previous week' }).click();
   // On phone, the strip on Today, which names its week so.
-  await expect(phone ? page.getByRole('region', { name: /^Past week, / }) : page.getByRole('heading', { name: 'Past week' })).toBeVisible();
-  await expect(page.getByText('Past weeks can be viewed but not changed.')).toBeVisible();
+  await expect(phone ? page.getByRole('region', { name: /^Last week, / }) : page.getByRole('heading', { name: 'Last week' })).toBeVisible();
   await expect(page.getByRole('button', { name: "Change this week's plan" })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'To schedule' })).toHaveCount(0);
 
@@ -241,7 +240,10 @@ test("a past week can be read but not changed: its blocks don't move, open their
     const analytics = page.getByRole('menuitem', { name: "See that week's analytics" });
     await expectTapTarget(analytics);
     await analytics.click();
-  } else await page.getByRole('button', { name: "See that week's analytics" }).click();
+  } else {
+    await pane(page, 'Week').getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menu', { name: 'More actions' }).getByRole('menuitem', { name: "See that week's analytics" }).click();
+  }
   const a = pane(page, 'Analytics');
   await expect(a.getByText('Oct 26 to Nov 1')).toBeVisible();
   await expect(a.getByText('Past week')).toBeVisible();

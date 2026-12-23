@@ -138,6 +138,10 @@ device's database, as a sync would apply it, so no sync is timed but `sync.first
 
 The browser loads them through `window.multiscaleApply`, which dev builds and the runner's build (`vite build --mode
 perf`) have and production bundles drop. `e2e/perf-seeds.spec.ts` checks that a year and a new account arrive whole.
+It has SQLite make its statistics again once the records are in, as a sync does: without them a tick on desktop Today
+took 26 seconds to show on five years of data in CI, and with them 1.6. To time what a person meets, also launch once
+more and let what has expired go, as below and as `openLaunched` in `e2e/perf/harness.ts` does: that tick then takes
+about 0.4.
 
 Their records carry no expiry, as an account's from before retention don't. So the first launch on them works out
 every record's expiry and removes what retention no longer keeps (`core/expiry.ts`): a fifth of a year's records, and

@@ -37,6 +37,8 @@ runs() { case "$parts" in *" $1 "*) ;; *) return 1 ;; esac; }
 if runs browser; then
   # A free port of its own, so a run started alongside this one never reuses, and loses, this run's dev server.
   export E2E_PORT="${E2E_PORT:-$(free_port)}"
+  # First, and in seconds: the motion spec at phone size on a production build, which the dev server can't stand in for.
+  npx playwright test -c e2e/built/playwright.config.ts
   npx playwright test
 fi
 if runs electron-screens; then

@@ -72,7 +72,7 @@ describe('Settings', () => {
       await renderScreen('settings', { layout });
       expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
       // Each group's title is inside its card, in this order, with what ends the account last.
-      const groups = ['Account', 'Planning', 'Google Calendar', 'Reminders', 'Appearance', ...(layout === 'desktop' ? ['Keyboard', 'Tags'] : []), 'About'];
+      const groups = ['Account', 'Planning', 'Google Calendar', 'Reminders', 'Appearance', ...(layout === 'desktop' ? ['Keyboard'] : []), 'Tags', 'About'];
       expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(groups);
       for (const h of screen.getAllByRole('heading', { level: 2 })) expect(h.closest('.card')).not.toBeNull();
       expect(within(section('Planning')).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Unavailable hours', 'Away dates']);

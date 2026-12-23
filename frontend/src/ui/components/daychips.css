@@ -13,6 +13,7 @@
 
 [data-layout] .daychipfill {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
 }
 

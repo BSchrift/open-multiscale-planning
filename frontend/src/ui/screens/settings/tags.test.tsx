@@ -286,9 +286,11 @@ describe('where Settings › Tags is', () => {
     expect(headings[headings.indexOf('Keyboard') + 1]).toBe('Tags');
   });
 
-  it('on phone: a Tags row in Settings opens its page, titled Tags', async () => {
+  it('on phone: a Tags section titled as the others are, whose row says how many and opens its page', async () => {
     const t = await renderScreen('settings', { layout: 'phone', now: NOW, seed });
-    await userEvent.click(await screen.findByRole('button', { name: 'Tags' }));
+    const group = await screen.findByRole('region', { name: 'Tags' });
+    expect(within(group).getByRole('heading', { name: 'Tags', level: 2 })).toBeVisible();
+    await userEvent.click(within(group).getByRole('button', { name: /^\d+ tags$/ }));
     await waitFor(() => expect(t.nav().route).toMatchObject({ area: 'settings', params: { page: 'tags' } }));
   });
 

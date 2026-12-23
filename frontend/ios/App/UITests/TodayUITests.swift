@@ -212,19 +212,16 @@ final class TodayUITests: ShellTestCase {
         app.tapWeb("Yes, started", until: app.startedNow("Shape the dough"))
 
         // A tap on the block that ended selects it: raised out of its lane as a card, it asks how it went. Any kind of
-        // element, as iOS types a block by whether it opens a popup. Partly opens the slider at the time left.
-        let left = app.page.sliders["Time left"]
+        // element, as iOS types a block by whether it opens a popup. Partly asks how much is left, from the hour there was,
+        // five minutes a press.
+        let fewer = app.labeled("5 minutes less")
         app.tapWeb(anyStartingWith: "Feed the starter, ", until: app.webButton("Partly"))
-        app.tapWeb("Partly", until: left)
-        XCTAssertEqual(left.value as? String, "1h")
-        // XCUITest can't set a web slider's value, so the thumb is dragged. The slider's steps are EstimateSlider.tsx's
-        // EST_STEPS: none, then every 5 minutes to 2h, then 11 longer ones, 36 in all, so 1h is step 12 of 35. It's
-        // dragged toward step 9, 45m, and may land a step or two either side.
-        let thumb = left.coordinate(withNormalizedOffset: CGVector(dx: 12.0 / 35, dy: 0.5))
-        thumb.press(forDuration: 0.2, thenDragTo: left.coordinate(withNormalizedOffset: CGVector(dx: 9.0 / 35, dy: 0.5)))
-        let set = try XCTUnwrap(left.value as? String)
-        XCTAssertTrue(["30m", "35m", "40m", "45m", "50m", "55m"].contains(set), "the slider reads \(set)")
-        app.tapWeb("Save")
+        app.tapWeb("Partly", until: fewer)
+        for left in ["55", "50", "45"] {
+            app.tap(fewer, until: app.labeled("Save \(left) minutes left"))
+        }
+        let set = "45m"
+        app.tapLabeled("Save 45 minutes left")
 
         // The rest of it waits as a card in To schedule, in the sheet behind the strip footer's count, at the top of the
         // page. The card's name says why: its line is part of the name, not text of its own.

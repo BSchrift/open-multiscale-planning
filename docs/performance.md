@@ -455,10 +455,10 @@ failing a release; real devices' numbers don't have budgets yet (Budgets, below)
 
 | Event | From | When | Attributes |
 | --- | --- | --- | --- |
-| `app.sync.count` | Web, Mac, iPhone | Each minute, with the heartbeat | `sync.count`, the sync requests the server answered since the last one, and `sync.bytes`, about the bytes of JSON they sent and received, counted before the gzip a large answer travels in, so up to about eight times what crossed the network |
-| `app.energy.sample` | Mac | Each minute, with the heartbeat, one for each kind of process | `energy.process` (main, renderer or gpu), `energy.cpu_percent` and `energy.idle_wakeups_per_s` over the minute, from Electron's `app.getAppMetrics()`, and `energy.window_visible` |
-| On `app.heartbeat` | Mac | Each minute | `device.battery.charging` (on AC power) and `device.thermal_state` |
-| On `app.heartbeat` | iPhone | Each minute | `device.battery.charging` (plugged in), `device.low_power` (Low Power Mode) and `device.thermal_state` |
+| `app.sync.count` | Web, Mac, iPhone | Every 5 minutes, with the heartbeat | `sync.count`, the sync requests the server answered since the last one; `sync.minutes`, the minutes it covers, which the API fills in as 1 for apps from before heartbeats came every 5; and `sync.bytes`, about the bytes of JSON they sent and received, counted before the gzip a large answer travels in, so up to about eight times what crossed the network |
+| `app.energy.sample` | Mac | Every 5 minutes, with the heartbeat, one for each kind of process | `energy.process` (main, renderer or gpu), `energy.cpu_percent` and `energy.idle_wakeups_per_s` since the last one, from Electron's `app.getAppMetrics()`, and `energy.window_visible` |
+| On `app.heartbeat` | Mac | Every 5 minutes | `device.battery.charging` (on AC power) and `device.thermal_state` |
+| On `app.heartbeat` | iPhone | Every 5 minutes | `device.battery.charging` (plugged in), `device.low_power` (Low Power Mode) and `device.thermal_state` |
 | `app.energy.daily` | iPhone | When MetricKit delivers a day, about once a day, in the next run | `energy.day`, the day it covers; `energy.cpu_seconds`, `energy.gpu_seconds`, `energy.cellular_bytes`, `energy.wifi_bytes`, `energy.foreground_seconds`, `energy.background_seconds`, and `energy.hang_seconds`, from MetricKit's histogram of hangs, each bucket's middle times its count |
 | `app.energy.exception` | iPhone | When MetricKit reports that iOS stopped the app for too much CPU in the background, or for writing too much to disk | `energy.exception.kind` (cpu or disk), `energy.exception.cpu_seconds` or `energy.exception.disk_bytes`, and `code.function`, the frame sampled most as its binary and offset (App+0x28a3c), never the rest of the stack |
 
@@ -485,9 +485,9 @@ alone, signed in to the stand-in API in `e2e/api.ts`, which counts the sync requ
 carry both ways. Their numbers go to `perf-data` and the performance dashboard's Battery section, one a run.
 
 - **The idle soak** (`PERF_SCENARIOS=idle`, Mac app): a year of history, signed in, with everything the first launch
-  wrote pushed, then the window closed, as its close button leaves it, for 10 of the app's own heartbeats
-  (`PERF_SOAK_MINUTES`). It counts the CPU time all the app's processes used (`getAppMetrics()`'s cumulative CPU),
-  the idle wakeups a second its own telemetry reported, summed over its processes and averaged over the minutes, and
+  wrote pushed, then the window closed, as its close button leaves it, for 10 minutes by the app's own
+  heartbeats, two of them (`PERF_SOAK_MINUTES`). It counts the CPU time all the app's processes used (`getAppMetrics()`'s cumulative CPU),
+  the idle wakeups a second its own telemetry reported, summed over its processes and averaged over the heartbeats, and
   the syncs: the 5-minute timer's two. On a macOS runner, since idle wakeups are macOS's measure.
 - **The busy minute** (`PERF_SCENARIOS=busy`, browser at both sizes and the Mac app, on Linux): capture, process three
   Inbox items with Mark done, move a block 15 minutes with the keyboard, then Sync now, each change pushed before the

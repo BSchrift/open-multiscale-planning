@@ -88,7 +88,7 @@
 }
 /* A switch is a whole tap tall, so its meta line sits up under its words. */
 .setting > .switch + .settingmeta {
-  margin-top: calc(-1 * var(--space-3));
+  margin-top: calc(-1 * var(--space-1));
 }
 .setting:focus-visible {
   outline: 2px solid var(--focus);
@@ -116,6 +116,11 @@
 [data-layout='desktop'] .setting > .estslider {
   flex: none;
   max-width: none;
+}
+/* A choice that stacks takes the row's width under its name. */
+.settingtrail:has(> .seg.stacked),
+.settingtrail > .seg.stacked {
+  width: 100%;
 }
 :root[data-text='large'] .settingtrail {
   flex-direction: column;

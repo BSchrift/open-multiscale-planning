@@ -4,8 +4,10 @@
 :where([data-layout='phone']) h2{font-size:var(--fs-body);font-weight:var(--fw-strong)}
 :where([data-layout='phone']) .small{font-size:var(--fs-meta)}
 :where([data-layout='phone']) .stack{display:flex;flex-direction:column;gap:var(--space-3)}
-/* First-run setup sits in the middle of the screen. */
+/* First-run setup fills the screen, its step from the top and its buttons at the foot. */
 :where([data-layout='phone']) .setup{flex:1 0 auto}
+/* No tab bar over it, so it ends at the foot of the screen. */
+[data-layout='phone'] .pane:has(>.setup){padding-bottom:max(var(--space-4),env(safe-area-inset-bottom))}
 :where([data-layout='phone']) .between{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3)}
 :where([data-layout='phone']) .btn.grow{flex:1}
 :where([data-layout='phone']) .card{border-radius:var(--radius-card)}

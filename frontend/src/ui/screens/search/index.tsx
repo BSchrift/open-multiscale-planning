@@ -276,7 +276,7 @@ export default function SearchScreen(props: ScreenProps) {
 
   if (phone) {
     return (
-      <div className="stack16 srpage">
+      <div className="srpage">
         <h1>Search</h1>
         {chips}
         {!empty && (results || nothing) && <div className="card srcard">{results || nothing}</div>}

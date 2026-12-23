@@ -162,6 +162,12 @@ test.describe('on phone', () => {
     await field(page).fill('allotment');
     const row = page.getByRole('listbox', { name: 'Search results' }).getByRole('option');
     await expect(row).toHaveText([/Gate code/]);
+    // The title, the chips and the results stand apart.
+    const [title, chips, card] = await Promise.all([page.getByRole('heading', { level: 1, name: 'Search' }), page.getByRole('toolbar', { name: 'Show only' }), page.locator('.srcard')].map(async (el) => (await el.boundingBox())!));
+    expect(chips!.y - title!.y - title!.height).toBeGreaterThanOrEqual(8);
+    expect(card!.y - chips!.y - chips!.height).toBeGreaterThanOrEqual(12);
+    // The placeholder keeps its words' own spacing, though the field spaces typed tags apart.
+    expect(await field(page).evaluate((el) => getComputedStyle(el, '::placeholder').wordSpacing)).toMatch(/^(0px|normal)$/);
     // The field sits above the tab bar, by the thumb.
     const fieldBox = (await field(page).boundingBox())!;
     const barBox = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;

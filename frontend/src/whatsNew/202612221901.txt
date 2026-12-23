@@ -1,0 +1,1 @@
+Pause and Resume are buttons beside Mark done now, and the ring shows the time worked as one arc.

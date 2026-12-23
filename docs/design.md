@@ -247,6 +247,23 @@ On phone a toast over a sheet sits above the sheet's last buttons, pinned or not
 **Every layer closes the same ways:** Esc, its ×, a press outside it and a drag down. With changes unsaved (`dirty`) all of
 them keep it open, say "Your changes aren't saved." over its buttons and put focus on Save; Cancel leaves without saving.
 
+### A block's question
+
+"Have you started?" and how a block went are asked in one place at a time, and never by themselves while you type or a
+layer is open.
+
+- **Desktop Today:** in the Now card. About the card's own block, the question takes the place of its buttons; about
+  another, it stands over what the card shows. Focus moves to the question's heading, never to an answer, and only when it
+  was asked for or took the place of a button that had focus.
+- **Desktop's other pages:** in the corner card. While a task or block is being placed or moved, Shift days is open or a
+  flow is, it's one line: 'Feed the starter ended · Answer'. The card and the line carry `data-dock`, so a toast sits
+  above them, and their height is the page's scroll padding, so what takes focus stops clear.
+- **Phone:** in a sheet, or on the block itself, raised on the day.
+
+Its expected answer (Yes, started; Done; Did it) is the view's one filled button. The page's own primary is outlined while
+the question is open. Without one, the fill on desktop Today goes to the Start of a block whose time has come, then to
+Start planning; on phone the floating + has it, so Start, Start early and Start planning are outlined there.
+
 ## Calendar blocks
 
 One block for every calendar, phone and desktop. The kind sets the colour; the state sets the shape, the icon and the

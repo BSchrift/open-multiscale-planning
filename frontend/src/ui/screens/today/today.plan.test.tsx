@@ -6,7 +6,7 @@ import { CALENDAR_ID, getRecord, listRecords, outcomeId, setWeekPick, weekPlanId
 import type { Writer } from '../../../core/records';
 import { fakeSync, holdDown, renderScreen } from '../../app/testing';
 import type { Harness, HarnessOptions } from '../../app/testing';
-import { ZONE, DAY, at, NOW, task, block, open, dialog, taskPopup, dinner, weekSheet } from './today-testing';
+import { ZONE, DAY, at, NOW, task, block, open, dialog, taskPopup, dinner, weekSheet, question } from './today-testing';
 
 afterEach(cleanup);
 
@@ -287,7 +287,7 @@ describe('when the week is not planned', () => {
       await block(w, 'b1', 't1', '12:00', '13:00');
     });
     expect(await screen.findByRole('region', { name: 'Plan Nov 2 to 8' })).toBeVisible();
-    expect(await dialog('Block ended')).toBeVisible();
+    expect(await question('Block ended')).toBeVisible();
   });
 
   // The prompt shows on every tab, so one that comes back as planning is skipped takes the key or tap meant for another
@@ -297,14 +297,14 @@ describe('when the week is not planned', () => {
       await work(w);
       await block(w, 'b1', 't1', '12:00', '13:00');
     });
-    await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Answer later' }));
+    await userEvent.click(within(await question('Block ended')).getByRole('button', { name: 'Answer later' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await userEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
     expect(await screen.findByText('Nov 2 to 8 not planned')).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     // Still there to answer, from the day's Review row.
     await userEvent.click(await screen.findByRole('button', { name: 'Answer' }));
-    expect(await dialog('Block ended')).toBeVisible();
+    expect(await question('Block ended')).toBeVisible();
   });
 
   it('can be skipped, leaving one line and what to do next, and Start puts it on the clock', async () => {

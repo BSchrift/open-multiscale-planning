@@ -11,6 +11,7 @@ import { _electron as electron, expect, test } from '@playwright/test';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { captureLoaded } from '../../e2e/platform';
 import { account, go, grabMouse, oneOffRow, pane, setDate, syncNow } from '../../e2e/seed';
+import { question } from '../../e2e/today';
 import { addDays, formatDate, formatTimeOfDay, formatWeekday, localDate, localToInstant, localToMs, toInstant, weekStart } from '../../src/core/dates';
 import { outcomeId, weekPlanId } from '../../src/core/records';
 import type { ElectronBridge } from '../bridge';
@@ -355,7 +356,7 @@ test("a reminder for a block near now is scheduled, and its Not done writes what
   await expect.poll(async () => (await scheduled()).map((r) => `${r.block_id} ${r.kind} ${r.at}`)).toContain(`${ending.block} block_end ${endsAt}`);
 
   await go(a.page, 'Today', /./);
-  const prompt = a.page.getByRole('dialog', { name: 'Block ended' });
+  const prompt = question(a.page, 'Block ended');
   await expect(prompt.getByText(`Sweep the porch ${run}`)).toBeVisible();
   await prompt.getByRole('button', { name: 'Not done', exact: true }).click();
   await expect.poll(() => record(a, outcomeId(ended.block))).toMatchObject({ result: 'not' });

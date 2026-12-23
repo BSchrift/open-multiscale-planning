@@ -1,0 +1,1 @@
+On desktop, Today's Now card asks whether you've started a block and how it went.

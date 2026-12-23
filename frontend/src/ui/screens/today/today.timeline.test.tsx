@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CALENDAR_ID, getRecord, listRecords, outcomeId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { ZONE, at, NOW, task, block, open, dialog, taskPopup, openFromDay, raisedCard, dinner } from './today-testing';
+import { ZONE, at, NOW, task, block, open, dialog, taskPopup, openFromDay, raisedCard, dinner, question } from './today-testing';
 
 afterEach(cleanup);
 
@@ -87,7 +87,7 @@ describe('the timeline', () => {
       expect(await within(now).findByRole('heading', { name: 'Write the report' })).toBeVisible();
       expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
       await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
-      expect(within(await dialog('Block ended')).getByText('Paint the fence')).toBeVisible();
+      expect(within(await question('Block ended')).getByText('Paint the fence')).toBeVisible();
     });
 
     it('from the quick menu, then asks how the stopped one went, Partly starting from its estimate less the time spent', async () => {
@@ -95,15 +95,15 @@ describe('the timeline', () => {
       fireEvent.contextMenu(await screen.findByRole('button', { name: /^Write the report, 4pm to 5pm/ }), { clientX: 200, clientY: 300 });
       await userEvent.click(await screen.findByRole('menuitem', { name: 'Start now' }));
       expect(await screen.findByText('Started Write the report, now 2pm to 3pm, and stopped Paint the fence.')).toBeVisible();
-      const prompt = await dialog('Block ended');
+      const prompt = await question('Block ended');
       expect(within(prompt).getByText('Paint the fence')).toBeVisible();
       expect(within(prompt).getByText('1h worked.')).toBeVisible();
       // It was stopped, so it isn't still going.
       expect(within(prompt).queryByRole('button', { name: /Still going/ })).toBeNull();
       await userEvent.click(within(prompt).getByRole('button', { name: 'Partly' }));
       // 3h estimated, 1h worked.
-      expect(within(await dialog('How much is left?')).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h');
-      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(within(await question('How much is left?')).getByText('2 hours left')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Save 2 hours left' }));
       expect(await screen.findByText('Answered Paint the fence with Partly, 2h left.')).toBeVisible();
       expect(await getRecord(t.db, 'block_outcome', outcomeId('b0'))).toMatchObject({ result: 'partly', remaining_min: 120 });
     });

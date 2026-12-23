@@ -14,6 +14,7 @@ import { defaultSlot, DRAWN_DAY, GRID, otherOffers, slotNotes } from '../../../c
 import type { Slot, Work } from '../../../core/slots';
 import { onceWhen } from '../../../core/schedule';
 import type { Minutes } from '../../../core/types';
+import { useHoldCorner } from '../../app/corner';
 import { useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
 import { opensPopup, popFor } from '../../components/blocks/BlockName';
@@ -249,6 +250,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   // One thing is placed or moved at a time, and the rest of the week holds still meanwhile.
   const placing = !!plan || !!drafted || !!movingBlock;
   const shiftOpen = shifting && isThis && !placing && !props.planning;
+  // The corner's question would cover the grid being worked on.
+  useHoldCorner(placing || shiftOpen);
   // The card to plan, over this week or the week it plans.
   const card = cardInput && !placing && !props.planning && (offset === 0 || data.week === cardWeek(clock)) ? planCard(cardInput, clock) : null;
   // While Shift days is open, what it would move is drawn dashed where it would go, and what leaves its days isn't drawn.

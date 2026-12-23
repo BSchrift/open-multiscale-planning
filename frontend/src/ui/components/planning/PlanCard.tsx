@@ -16,7 +16,8 @@ import { requestPlanningTimes, usePlanningActions, usePlanningRequest, usePlanni
 import './planning.css';
 import { Button } from '../ds/Button';
 
-export function PlanCard(props: { card: Card }) {
+/** `outlined`: another button is the view's one fill, such as the phone's + or the Start of a block whose time has come. */
+export function PlanCard(props: { card: Card; outlined?: boolean }) {
   const { card } = props;
   const p = card.planning;
   const { week } = p;
@@ -40,7 +41,7 @@ export function PlanCard(props: { card: Card }) {
   const begun = !!(p.plan?.planning_started_at || p.plan?.planning_min);
   const minutes = planning && (begun ? timeLeft(planning.estimate.minutes, p.plan?.planning_min ?? 0) : planning.estimate.minutes);
   const start = (
-    <Button variant={card.state === 'card' ? 'primary' : 'quiet'} type="button" disabled={!minutes} onClick={() => minutes && void act.start(week, minutes, card.gap)}>
+    <Button variant={card.state !== 'card' ? 'quiet' : props.outlined ? 'secondary' : 'primary'} type="button" disabled={!minutes} onClick={() => minutes && void act.start(week, minutes, card.gap)}>
       Start planning
     </Button>
   );

@@ -45,7 +45,7 @@ export function timezoneWithRoom(now = new Date()): string | undefined {
  */
 export async function putPromptsAway(page: Page): Promise<void> {
   // Block finished is the last release's name for Block ended, which compat's old bundle still shows.
-  await page.addLocatorHandler(page.getByRole('dialog', { name: /^(Block ended|Block finished|\d+ missed blocks?|\d+ blocks? to answer|Have you started\?)$/ }), (prompt) =>
+  await page.addLocatorHandler(page.locator('[role=dialog], .nowask').and(page.getByLabel(/^(Block ended|Block finished|\d+ missed blocks?|\d+ blocks? to answer|Have you started\?)$/)), (prompt) =>
     prompt.dispatchEvent('keydown', { key: 'Escape' }),
   );
 }

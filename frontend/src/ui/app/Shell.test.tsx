@@ -196,6 +196,19 @@ describe('block prompts', () => {
     await w.create('task', { kind: 'one_off', title: 'Write the report' }, 't1');
     await w.create('time_block', { task_id: 't1', start: '2026-11-02T19:00:00Z', end: '2026-11-02T20:05:00Z', tz: 'America/Chicago', started_at: '2026-11-02T19:00:00Z' }, 'b1');
   };
+  // Weekly planning, opened from Today's card on a week not planned yet.
+  const inPlanning = async () => {
+    const t = await renderApp({
+      layout: 'desktop',
+      seed: async (w) => {
+        await running(w);
+        await w.set('week_plan', weekPlanId('2026-11-02'), { finished_at: null });
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Start planning' }));
+    await screen.findByRole('region', { name: 'Plan the week' });
+    return t;
+  };
   // Moves past the block's end, and writes something so the screens read again, as the clock tick would.
   const blockEnds = (t: Awaited<ReturnType<typeof renderApp>>) => {
     t.clock.set('2026-11-02T20:06:00Z');
@@ -247,15 +260,71 @@ describe('block prompts', () => {
     await userEvent.keyboard(' and eggs');
     expect(field).toHaveFocus();
     expect(field).toHaveValue('Buy milk and eggs');
-    expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Block ended' })).toBeNull();
     await userEvent.keyboard('{Enter}');
     // Desktop shows what it saved for a moment before closing.
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull(), { timeout: 3000 });
     expect((await listRecords(t.db, 'task')).map((r) => r.title)).toContain('Buy milk and eggs');
-    // Then it shows, announced rather than taking focus, as it isn't modal.
-    const prompt = await screen.findByRole('dialog', { name: 'Block ended' });
+    // Then it shows, announced rather than taking focus, in Today's Now card.
+    const prompt = await screen.findByRole('group', { name: 'Block ended' });
     expect(await screen.findByText('Block ended: Write the report', { selector: '[role=status]' })).toBeInTheDocument();
     expect(prompt.contains(document.activeElement)).toBe(false);
+  });
+
+  it('asks in the Now card on Today and in the corner on another tab, said once between them', async () => {
+    const t = await renderApp({ layout: 'desktop', seed: running });
+    await screen.findByRole('region', { name: 'Current block' });
+    await blockEnds(t);
+    expect(await within(screen.getByRole('region', { name: 'Current block' })).findByRole('group', { name: 'Block ended' })).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
+    expect(await screen.findByText('Block ended: Write the report', { selector: '[role=status]' })).toBeInTheDocument();
+    await userEvent.click(tab('Week'));
+    await showsPane('Week');
+    const card = await screen.findByRole('dialog', { name: 'Block ended' });
+    // A toast sits above it (Toast.tsx).
+    expect(card).toHaveAttribute('data-dock');
+    expect(screen.queryByText('Block ended: Write the report', { selector: '[role=status]' })).toBeNull();
+    await userEvent.click(tab('Today'));
+    await showsPane('Today');
+    expect(await screen.findByRole('group', { name: 'Block ended' })).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
+  });
+
+  it('in the corner, is one line while a flow is open, which a press opens and the flow closing opens too', async () => {
+    const t = await inPlanning();
+    await blockEnds(t);
+    const pill = await screen.findByRole('button', { name: 'Write the report ended, Answer' });
+    expect(pill).toHaveTextContent('Write the report ended · Answer');
+    expect(pill).toHaveAttribute('data-dock');
+    expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
+    await userEvent.click(pill);
+    const card = await screen.findByRole('dialog', { name: 'Block ended' });
+    expect(card).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Write the report ended, Answer' })).toBeNull();
+  });
+
+  it('two blocks to answer wait as one line while a flow is open, rather than open their sheet over it', async () => {
+    const t = await inPlanning();
+    await act(() => t.write((w) => w.create('time_block', { task_id: 't1', start: '2026-11-02T18:00:00Z', end: '2026-11-02T18:30:00Z', tz: 'America/Chicago' }, 'b0')));
+    await blockEnds(t);
+    const pill = await screen.findByRole('button', { name: '2 blocks to answer, Answer' });
+    expect(screen.queryByRole('dialog', { name: '2 blocks to answer' })).toBeNull();
+    await userEvent.click(pill);
+    expect(await screen.findByRole('dialog', { name: '2 blocks to answer' })).toBeVisible();
+  });
+
+  it('is one line while Week shifts its days', async () => {
+    const t = await renderApp({ layout: 'desktop', seed: running });
+    await screen.findByRole('region', { name: 'Current block' });
+    await userEvent.click(tab('Week'));
+    await showsPane('Week');
+    await blockEnds(t);
+    await screen.findByRole('dialog', { name: 'Block ended' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Shift days' }));
+    expect(await screen.findByRole('button', { name: 'Write the report ended, Answer' })).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Shift days' }));
+    expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
   });
 
   it('leaves focus where it is when another device answers an open prompt', async () => {

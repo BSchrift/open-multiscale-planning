@@ -50,8 +50,8 @@ export function PlanningNow(props: { block: BlockRow; layout: Layout }) {
   const now = usePlanningNow(block);
   const grow = props.layout === 'phone' ? ' grow' : '';
   return (
-    <section className="now stack" aria-label="Current block">
-      <h2>{block.title}</h2>
+    <div className="nowmain stack">
+      <h2 tabIndex={-1}>{block.title}</h2>
       <div className="small quiet">
         {now.range}
         {now.inbox ? ` · ${now.inbox} to sort in Inbox` : ''}
@@ -62,6 +62,6 @@ export function PlanningNow(props: { block: BlockRow; layout: Layout }) {
           {now.action.label}
         </Button>
       </div>
-    </section>
+    </div>
   );
 }

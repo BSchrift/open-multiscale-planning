@@ -42,6 +42,27 @@ const blocksOf = async (t: { db: Parameters<typeof listRecords>[0] }, id: string
   (await listRecords(t.db, 'time_block')).filter((b) => b.task_id === id && !b.cancelled);
 
 describe('the card to plan', () => {
+  it("has Today's fill on desktop, until a block's Start or question takes it, and leaves it to the + on phone", async () => {
+    const filled = () => screen.queryAllByRole('button').filter((b) => b.classList.contains('pri')).map((b) => b.textContent);
+    await open({ layout: 'desktop' });
+    await card();
+    expect(filled()).toEqual(['Start planning']);
+    cleanup();
+    await open({
+      layout: 'desktop',
+      seed: async (w) => {
+        await w.create('task', { kind: 'one_off', title: 'Paint the fence' }, 't2');
+        await w.create('time_block', { task_id: 't2', start: at('2026-11-06', '09:58'), end: at('2026-11-06', '11:00'), tz: ZONE }, 'b2');
+      },
+    });
+    await card();
+    expect(filled()).toEqual(['Start']);
+    cleanup();
+    await open({ layout: 'phone' });
+    await card();
+    expect(filled()).toEqual([]);
+  });
+
   it.each(['desktop', 'phone'] as Layout[])('on %s, from Friday names next week, says what waits for it, and stands over the day', async (layout) => {
     const t = await open({ layout });
     const c = await card();

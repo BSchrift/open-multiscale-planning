@@ -282,6 +282,7 @@
    scrolls clear. */
 [data-layout='phone']:has(.toast):not(:has(.sheet)) .planning.pflow .flowbot{margin-top:calc(var(--space-16) + var(--space-2))}
 [data-layout='desktop'] .flowpane:has(.planning){scroll-padding-bottom:72px}
+[data-layout='desktop']:has([data-corner]) .flowpane:has(.planning){scroll-padding-bottom:max(72px,calc(var(--prompt,0px) + var(--space-6) + var(--space-4)))}
 @supports (anchor-name:--pickcol){
   [data-layout='desktop'] .planning .cleft{anchor-name:--pickcol}
   [data-layout='desktop']:has(.planning .cleft) .toast{position-anchor:--pickcol;left:anchor(center)}

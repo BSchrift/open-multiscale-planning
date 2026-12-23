@@ -203,6 +203,18 @@
   overflow-y: auto;
 }
 
+/* The name stays in view too, but for the large text sizes, where it scrolls so the fields have the room. */
+:root:not([data-text='large']) [data-layout='desktop'] .capsheet .capinput {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-raised);
+  background: var(--raised);
+}
+
+:root:not([data-text='large']) [data-layout='desktop'] .capsheet > form {
+  scroll-padding-top: var(--space-16);
+}
+
 /* The foot: the saved place, then the ActionBar, the adders quiet before Cancel and Save, all pinned to the palette's
    scroller as a sheet's foot is. A long place wraps above the buttons. */
 [data-layout='desktop'] .capfoot {

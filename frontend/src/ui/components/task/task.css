@@ -27,3 +27,29 @@
 [data-layout='phone'] .taskname.rowname {
   min-height: var(--tap);
 }
+
+/* A task's row with its tick (TaskRow, a ListRow): the tick stays by the title however much opens under it, and whatever
+   else a row holds beside its title's button sits over the button's stretched press area. */
+[data-layout] .tickrow > .lrowlead {
+  align-self: start;
+}
+[data-layout] .tickrow > .lrowmain {
+  justify-content: center;
+  min-height: var(--tap);
+}
+[data-layout] .tickrow .lrowmeta :is(a, button),
+[data-layout] .tickrow .lrowmeta ~ * {
+  position: relative;
+  z-index: var(--z-raised);
+}
+
+/* Its tags end the meta line. */
+[data-layout] .tickrow .lrowmeta > .tagpills {
+  margin-inline-start: var(--space-2);
+}
+
+/* In a list of only what's done, the tick is as quiet as an answer's badge. */
+[data-layout] .tickrow.past .checkcircle:checked {
+  border-color: var(--ink-3);
+  background-color: var(--ink-3);
+}

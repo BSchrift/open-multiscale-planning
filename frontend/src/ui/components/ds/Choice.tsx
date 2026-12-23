@@ -139,9 +139,18 @@ export function ChoiceField<T extends string>(props: {
  * On, it takes the chosen look with a leading done icon; off, the 3:1 line on the card. A state is a squared tag, so an
  * on toggle never reads as Done.
  */
-export function Toggle(props: { pressed: boolean; onChange(next: boolean): void; children: ReactNode; className?: string }) {
+export function Toggle(props: {
+  pressed: boolean;
+  onChange(next: boolean): void;
+  children: ReactNode;
+  className?: string;
+  /** Its name in full, where its words are short: 'April' for Apr. */
+  label?: string;
+  /** Where focus goes when its group has an error. */
+  invalid?: boolean;
+}) {
   return (
-    <button type="button" className={`toggle${props.className ? ` ${props.className}` : ''}`} aria-pressed={props.pressed} onClick={() => props.onChange(!props.pressed)}>
+    <button type="button" className={`toggle${props.className ? ` ${props.className}` : ''}`} aria-label={props.label} aria-pressed={props.pressed} data-invalid={props.invalid || undefined} onClick={() => props.onChange(!props.pressed)}>
       {props.pressed && <Icon name="done" size={16} />}
       <span>{props.children}</span>
     </button>

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 
 export const UNSAVED = "Your changes aren't saved. Save them, or Cancel to drop them.";
 export const DATE_UNSET = "This date isn't set yet. Set it, or Cancel to drop it.";
+export const DAY_UNSET = "This day isn't set yet.";
 
 /**
  * The ways out of an editor that say neither Save nor Cancel: Esc, the backdrop, a click outside, a close icon, a

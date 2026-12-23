@@ -11,7 +11,7 @@
 
 import { isBacklog } from './backlog';
 import type { Clock } from './clock';
-import { addDays, formatDate, formatWeekday, formatWeekdayLong, nowInstant, thisWeek, today, weekStart } from './dates';
+import { addDays, dayWordsMid, formatDate, formatWeekday, formatWeekdayLong, nowInstant, thisWeek, today, weekStart } from './dates';
 import { applyPlanChange, nextStretch } from './plan';
 import type { CadenceSettings, PlanChange, RecordWrite } from './plan';
 import { futureBlocks, futurePicks } from './queries';
@@ -93,8 +93,15 @@ export function bringBack(w: Writer, ids: readonly string[]): Promise<PlanChange
   });
 }
 
-/** Its line where its estimate would follow: when it comes back, as "Until Mar 1", or "No date". */
-export const untilWords = (until: LocalDate | null | undefined) => (until ? `Until ${formatDate(until)}` : 'No date');
+/**
+ * Its line where its estimate would follow: when it comes back in the short day, "Until Mon Mar 1", "Until Fri" in the
+ * six days ahead, "Until tomorrow", or "No date"; and spoken in full words, "Until Monday, March 1".
+ */
+export function untilWords(until: LocalDate | null | undefined, on: LocalDate): { text: string; spoken: string } {
+  if (!until) return { text: 'No date', spoken: 'No date' };
+  const day = dayWordsMid(until, on);
+  return { text: `Until ${day.shown}`, spoken: `Until ${day.said}` };
+}
 
 /** "Back today", then "Back since Mon" for the rest of its week, and spoken with the whole weekday. */
 export function backWords(since: LocalDate, on: LocalDate): { text: string; spoken: string } {

@@ -3,15 +3,26 @@
 
 import { useShowCompletedState } from '../app/showCompleted';
 import { useApp } from '../app/store';
+import { FoldHeader } from './ds/Layout';
 import { useToast } from './Toast';
 import type { ToastStep } from './Toast';
 import { useFocusLanding } from './useFocusLanding';
 
-/** Nothing while the list has nothing done. `list` names the list for screen readers, as a page can have several. */
-export function ShowCompleted(props: { count: number; list: string }) {
+/**
+ * Nothing while the list has nothing done. `list` names the list for screen readers, as a page can have several. With a
+ * `label`, such as One offs' Done today, it's a FoldHeader named by that and its count.
+ */
+export function ShowCompleted(props: { count: number; list: string; label?: string }) {
   const { layout } = useApp();
   const [shown, setShown] = useShowCompletedState();
   if (!props.count) return null;
+  if (props.label) {
+    return (
+      <div>
+        <FoldHeader className="showcompleted" label={props.label} count={props.count} open={shown} onToggle={() => setShown(!shown)} />
+      </div>
+    );
+  }
   const text = shown ? 'Hide done' : `Show ${props.count} done`;
   return (
     <div>
@@ -43,7 +54,7 @@ export function useTickAway(): TickAway {
   const toast = useToast();
   const land = useFocusLanding();
   return async (box, title, tick) => {
-    const list = box.closest('.taskline, .maintrow')?.parentElement;
+    const list = box.closest('.taskline, .maintrow, .lrow')?.parentElement;
     const boxes = () => [...(list?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [])];
     const all = boxes();
     // Past any that can't be ticked, such as cancelled ones.

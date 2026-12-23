@@ -453,11 +453,11 @@ export function BacklogBody(props: {
       </div>
       {laterTasks.length > 0 && (
         <section ref={foldRef} className="stack8" aria-label="Later">
-          <LaterFold count={laterTasks.length} minutes={laterTasks.reduce((sum, t) => sum + (t.estimate_min ?? 0), 0)} open={laterOpen} controls={laterId} onToggle={() => setLaterOpen(!laterOpen)} level={3} />
+          <LaterFold count={laterTasks.length} open={laterOpen} controls={laterId} onToggle={() => setLaterOpen(!laterOpen)} level={3} />
           {laterOpen && (
             <div id={laterId} className="backlogtasks" role="group" aria-label={`Later in ${list}`}>
               {laterTasks.map((t) => {
-                const until = untilWords(asLater.get(t.id)!.later_until);
+                const until = untilWords(asLater.get(t.id)!.later_until, on);
                 return (
                   <div key={t.id} className="taskline editrow backlogline">
                     <label className="taskcheck">
@@ -474,14 +474,14 @@ export function BacklogBody(props: {
                     <button
                       className="rowbtn"
                       type="button"
-                      aria-label={`Edit task ${t.title}, ${until}${t.estimate_min ? `, ${spokenMinutes(t.estimate_min)}` : ''}${t.notes ? ', has details' : ''}`}
+                      aria-label={`Edit task ${t.title}, ${until.spoken}${t.estimate_min ? `, ${spokenMinutes(t.estimate_min)}` : ''}${t.notes ? ', has details' : ''}`}
                       onClick={() => openTask(t.id)}
                     >
                       <span className="grow">
                         {t.title}
                         {t.notes && <NoteMark />}
                       </span>
-                      <span className="small quiet">{t.estimate_min ? `${until}, ${formatMinutes(t.estimate_min)}` : until}</span>
+                      <span className="small quiet">{t.estimate_min ? `${until.text}, ${formatMinutes(t.estimate_min)}` : until.text}</span>
                     </button>
                     <Button
                       ref={(b: HTMLButtonElement | null) => {
@@ -491,7 +491,7 @@ export function BacklogBody(props: {
                       variant={phone ? 'quiet' : 'link'}
                       className={phone ? undefined : 'small'}
                       type="button"
-                      aria-label={`Bring back, ${t.title}`}
+                      aria-label={`Bring back: ${t.title}`}
                       onClick={() => void bringBack(t)}
                     >
                       Bring back

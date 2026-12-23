@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { LATER_KEY } from '../../app/laterSetting';
-import { renderScreen } from '../../app/testing';
+import { renderScreen, shownText } from '../../app/testing';
 
 afterEach(() => {
   cleanup();
@@ -24,7 +24,7 @@ async function seedLater(w: Writer) {
 }
 
 const checkboxes = (within_: HTMLElement = document.body) => within(within_).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'));
-const lineOf = (title: string) => screen.getByRole('checkbox', { name: `${title} done` }).closest('.maintrow')!.querySelector('.small.quiet')!.textContent;
+const lineOf = (title: string) => shownText(screen.getByRole('checkbox', { name: `${title} done` }).closest('.lrow')!.querySelector('.lrowmeta')!);
 const laterGroup = () => screen.getByRole('region', { name: 'Later' });
 const fold = () => screen.getByRole('button', { name: /^Later, / });
 
@@ -35,7 +35,7 @@ describe('One offs with Later off', () => {
     await renderScreen('oneoffs', { seed: seedLater });
     await screen.findByText('Fix the fence');
     expect(screen.queryByRole('region', { name: 'Later' })).toBeNull();
-    expect(lineOf('Renew passport')).toBe('No date, 1h');
+    expect(lineOf('Renew passport')).toBe('Add day, 1h');
   });
 });
 
@@ -46,10 +46,9 @@ describe('One offs with Later', () => {
     await renderScreen('oneoffs', { seed: seedLater });
     await screen.findByText('Pay the gas bill');
     expect(checkboxes()).toEqual(['Pay the gas bill done', 'Renew passport done', 'Try the climbing gym done', 'Buy a rain jacket done', 'Water the plants done']);
-    expect(lineOf('Renew passport')).toBe('Back today, 1hBack today, 1 hour');
-    expect(lineOf('Try the climbing gym')).toBe('Back since ThuBack since Thursday');
-    expect(fold()).toHaveAccessibleName('Later, 2 tasks');
-    expect(fold()).toHaveTextContent('Later 2 tasks, 3h 30m');
+    expect(lineOf('Renew passport')).toBe('Add day, Back today, 1h');
+    expect(lineOf('Try the climbing gym')).toBe('Add day, Back since Thu');
+    expect(fold()).toHaveAccessibleName('Later, 2');
     expect(fold()).toHaveAttribute('aria-expanded', 'false');
     // Under Repeating, before Done tasks.
     expect(screen.getByRole('region', { name: 'Repeating' }).compareDocumentPosition(laterGroup()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -57,39 +56,39 @@ describe('One offs with Later', () => {
     await userEvent.click(fold());
     expect(fold()).toHaveAttribute('aria-expanded', 'true');
     expect(checkboxes(laterGroup())).toEqual(['Fix the fence done', 'Try the new ramen place done']);
-    expect(lineOf('Fix the fence')).toBe('Until Mar 1, 2hUntil Mar 1, 2 hours');
-    expect(lineOf('Try the new ramen place')).toBe('No date, 1h 30mNo date, 1 hour 30 minutes');
+    expect(lineOf('Fix the fence')).toBe('Until Mon Mar 1, 2027, 2h');
+    expect(lineOf('Try the new ramen place')).toBe('No date, 1h 30m');
   });
 
   it('Bring back puts a task back among the live ones with Undo, and focus moves to the next Bring back, then the heading', async () => {
     const t = await renderScreen('oneoffs', { seed: seedLater });
-    await userEvent.click(await screen.findByRole('button', { name: 'Later, 2 tasks' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Bring back, Fix the fence' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Later, 2' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Bring back: Fix the fence' }));
     expect(await screen.findByText('Brought back Fix the fence.')).toBeVisible();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Bring back, Try the new ramen place' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Bring back: Try the new ramen place' })).toHaveFocus());
     expect(await getRecord(t.db, 'task', 'fence')).toMatchObject({ later_on: null, later_until: null });
     expect(checkboxes(laterGroup())).toEqual(['Try the new ramen place done']);
-    expect(lineOf('Fix the fence')).toBe('No date, 2h');
+    expect(lineOf('Fix the fence')).toBe('Add day, 2h');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Bring back, Try the new ramen place' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Bring back: Try the new ramen place' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Later' })).toBeNull());
     await waitFor(() => expect(screen.getByRole('button', { name: 'Try the new ramen place' })).toHaveFocus());
 
     await userEvent.click(screen.getAllByRole('button', { name: 'Undo' })[0]!);
-    await waitFor(() => expect(fold()).toHaveAccessibleName('Later, 1 task'));
+    await waitFor(() => expect(fold()).toHaveAccessibleName('Later, 1'));
   });
 
   it('a Later task ticks done from its group', async () => {
     const t = await renderScreen('oneoffs', { seed: seedLater });
-    await userEvent.click(await screen.findByRole('button', { name: 'Later, 2 tasks' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Later, 2' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Fix the fence done' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'fence'))?.done_at).toBeTruthy());
-    await waitFor(() => expect(fold()).toHaveAccessibleName('Later, 1 task'));
+    await waitFor(() => expect(fold()).toHaveAccessibleName('Later, 1'));
   });
 
   it("a row's right-click offers Later with its choices, and the row goes to the group, focus to the next row", async () => {
     const t = await renderScreen('oneoffs', { seed: seedLater });
-    const row = (await screen.findByRole('checkbox', { name: 'Renew passport done' })).closest('.maintrow')!;
+    const row = (await screen.findByRole('checkbox', { name: 'Renew passport done' })).closest('.lrow')!;
     expect(fireEvent.contextMenu(row, { clientX: 200, clientY: 300 })).toBe(false);
     const menu = await screen.findByRole('menu', { name: 'Renew passport' });
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Later' }));
@@ -98,13 +97,13 @@ describe('One offs with Later', () => {
     await userEvent.click(within(choices).getByRole('menuitem', { name: 'Until Mon, Nov 9' }));
     expect(await screen.findByText('Moved Renew passport to Later.')).toBeVisible();
     expect(await getRecord(t.db, 'task', 'passport')).toMatchObject({ later_on: '2026-11-02', later_until: '2026-11-09' });
-    await waitFor(() => expect(fold()).toHaveAccessibleName('Later, 3 tasks'));
+    await waitFor(() => expect(fold()).toHaveAccessibleName('Later, 3'));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Try the climbing gym' })).toHaveFocus());
   });
 
   it('Until a date… asks for a day after today under the row', async () => {
     const t = await renderScreen('oneoffs', { seed: seedLater });
-    const row = (await screen.findByRole('checkbox', { name: 'Buy a rain jacket done' })).closest('.maintrow')!;
+    const row = (await screen.findByRole('checkbox', { name: 'Buy a rain jacket done' })).closest('.lrow')!;
     fireEvent.contextMenu(row, { clientX: 200, clientY: 300 });
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Buy a rain jacket' })).getByRole('menuitem', { name: 'Later' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Later' })).getByRole('menuitem', { name: 'Until a date…' }));
@@ -121,7 +120,7 @@ describe('One offs with Later', () => {
 
   it("isn't offered on a repeating one off", async () => {
     await renderScreen('oneoffs', { seed: seedLater });
-    const row = (await screen.findByRole('checkbox', { name: 'Water the plants done' })).closest('.maintrow')!;
+    const row = (await screen.findByRole('checkbox', { name: 'Water the plants done' })).closest('.lrow')!;
     expect(fireEvent.contextMenu(row, { clientX: 200, clientY: 300 })).toBe(true);
     expect(screen.queryByRole('menu')).toBeNull();
   });

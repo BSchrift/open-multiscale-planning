@@ -84,6 +84,8 @@ export function PageHead(props: {
   title: ReactNode;
   /** The title's element, for focus to land on (tabIndex -1). */
   titleRef?: Ref<HTMLHeadingElement>;
+  /** What the title is described by, such as the tag filter's count. */
+  describedBy?: string | undefined;
   /** The window's title, where the page's isn't plain words or a step says more: "Pick, Plan the week". */
   windowTitle?: string;
   /** A short sum beside the title: "4h 30m to place". */
@@ -114,7 +116,7 @@ export function PageHead(props: {
     <>
       <header className={`pagehead${props.className ? ` ${props.className}` : ''}`}>
         <div ref={row} className="pageheadrow">
-          <h1 ref={props.titleRef} tabIndex={-1}>
+          <h1 ref={props.titleRef} tabIndex={-1} aria-describedby={props.describedBy}>
             {props.title}
           </h1>
           {props.summary && <span className="pageheadsum">{props.summary}</span>}

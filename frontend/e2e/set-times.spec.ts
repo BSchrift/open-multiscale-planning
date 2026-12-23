@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page, TestInfo } from '@playwright/test';
-import { openSeeded, pane, readRecord, saved, startPlanningOnToday } from './seed';
+import { addOneOff, openSeeded, pane, readRecord, saved, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 import { openBlock, openStrip, waitingSheet } from './today';
 
@@ -163,21 +163,17 @@ test('a one off added with a date and a time of day lands then, said with Undo, 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: phone ? 'More' : 'One offs' }).click();
   if (phone) await page.getByRole('button', { name: /^One offs/ }).click();
   const list = pane(page, 'One offs');
-  let form = list.getByRole('form', { name: 'Add a one off' });
-  if (phone) {
-    await list.getByRole('button', { name: 'Add one off' }).click();
-    form = page.getByRole('dialog', { name: 'Add a one off' });
-  }
+  const form = await addOneOff(page);
   await form.getByLabel('Title').fill('Renew passport');
   await form.getByRole('button', { name: 'Add day' }).click();
   await form.getByLabel('Day', { exact: true }).fill('2026-12-02');
   await form.getByRole('button', { name: 'Add time' }).click();
-  await form.getByRole('button', { name: 'Set time' }).click();
+  await form.getByRole('radio', { name: 'Set time' }).click();
   await form.getByLabel('Set time', { exact: true }).fill('09:00');
   await shoot(page, info, 'oneoff-form');
   await form.getByRole('button', { name: 'Add one off' }).click();
   await expect(page.getByText('Placed Renew passport at its set time, Wed 9am.')).toBeVisible();
-  await expect(list.getByText('Dec 2, 9am, 30m')).toBeVisible();
+  await expect(list.getByRole('button', { name: 'Wed Dec 2, update day for Renew passport' })).toBeVisible();
   if (phone) return;
   // On Week, it's a block at its time, as a block placed by hand is.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();

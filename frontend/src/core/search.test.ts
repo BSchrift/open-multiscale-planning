@@ -203,6 +203,17 @@ describe('the search list', () => {
     ]);
   });
 
+  it('lists a ticked one-time task once, from the task, not again from its completion', async () => {
+    // Ticking a one off writes done_at on the task and a completion: one finish, one row.
+    await write(async (w) => {
+      await w.create('task', { kind: 'one_off', title: 'Repair the fence', done_at: '2026-11-02T10:00:00Z' }, 'repair');
+      await w.create('task_completion', { task_id: 'repair', done_at: '2026-11-02T10:00:00Z' }, 'repair:1');
+    });
+    const list = searchList(db);
+    await list.ready();
+    expect(ids(list.find('repair'))).toEqual([['done', ['repair']]]);
+  });
+
   it('finds a task made a moment ago, and lets go of one deleted, reading only the records named', async () => {
     const list = searchList(db);
     await list.ready();

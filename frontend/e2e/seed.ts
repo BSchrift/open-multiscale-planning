@@ -3,7 +3,7 @@
 
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { formatDate } from '../src/core/dates';
+import { formatDate, formatWeekday } from '../src/core/dates';
 import { GRAB_PX, HOLD_MS } from '../src/ui/components/weekgrid/holdMs';
 import type { RecordChange } from '../src/core/types';
 import { FILE, STORE } from '../src/platform/web-file';
@@ -251,17 +251,35 @@ export async function startPlanningThenUndo(page: Page) {
   await expect(page.getByText(/^Planning until /)).toHaveCount(0);
 }
 
-/** A one off's row. */
+/** A one off's row, in this build or the one before it. */
 export const oneOffRow = (page: Page, title: string) =>
-  pane(page, 'One offs').locator('.maintrow').filter({ has: page.getByRole('checkbox', { name: `${title} done` }) });
+  pane(page, 'One offs').locator('.lrow, .maintrow').filter({ has: page.getByRole('checkbox', { name: `${title} done` }) });
+
+/** Its row's day, more than six days ahead: 'Fri Nov 20', or 'Nov 20' in the build before this one. */
+export const oneOffDay = (page: Page, title: string, date: string) =>
+  oneOffRow(page, title).getByText(new RegExp(`^(${formatWeekday(date)} )?${formatDate(date)}(,|$)`));
+
+/** Add one off, and the form it opens. */
+export async function addOneOff(page: Page): Promise<Locator> {
+  await pane(page, 'One offs').getByRole('button', { name: 'Add one off' }).click();
+  const form = page.getByRole('dialog', { name: 'Add a one off' });
+  await expect(form.getByLabel('Title')).toBeFocused();
+  return form;
+}
+
+/** Takes an option of a field button's list, such as Repeats. */
+export async function choose(form: Locator, label: string, option: string): Promise<void> {
+  await form.getByRole('button', { name: new RegExp(`^${label}, `) }).click();
+  await form.page().getByRole('dialog', { name: label }).getByRole('radio', { name: option, exact: true }).click();
+}
 
 export async function setDate(page: Page, title: string, date: string) {
   await go(page, 'One offs');
-  await pane(page, 'One offs').getByRole('button', { name: `Add date for ${title}` }).click();
-  await pane(page, 'One offs').getByLabel('Date', { exact: true }).fill(date);
-  await pane(page, 'One offs').getByRole('button', { name: 'Set date' }).click();
-  // The row's line starts with the date, then its estimate if it has one.
-  await expect(oneOffRow(page, title).getByText(new RegExp(`^${formatDate(date)}(,|$)`))).toBeVisible();
+  await oneOffRow(page, title).getByRole('button', { name: /^Add (date|day) for / }).click();
+  const form = oneOffRow(page, title).getByRole('form', { name: `Dates for ${title}` });
+  await form.getByLabel(/^(Date|Day)$/).fill(date);
+  await form.getByRole('button', { name: /^(Set date|Add day)$/ }).click();
+  await expect(oneOffDay(page, title, date)).toBeVisible();
 }
 
 /**

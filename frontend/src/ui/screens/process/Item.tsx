@@ -281,7 +281,7 @@ export function Item(props: {
   );
   const dateForm = editing === 'date' && (
     <div className="pxdateform stack8">
-      <OneOffDateForm task={task} commit={(from, to) => props.save(setOnceDates(from, to))} pending={props.pending} onClose={() => setEditing(null)} />
+      <OneOffDateForm asDate task={task} commit={(from, to) => props.save(setOnceDates(from, to))} pending={props.pending} onClose={() => setEditing(null)} />
       {once && props.dated && <span className="pxdatenote">It came with this date.</span>}
     </div>
   );

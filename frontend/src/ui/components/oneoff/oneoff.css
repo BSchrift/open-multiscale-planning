@@ -1,26 +1,53 @@
 /* The one off form and date editor. Shared tokens and classes come from the app styles. */
-[data-layout] .oneoffform .oospan {
+/* The months are capsules that grow with their done icon, so they flow and wrap rather than sit in columns. */
+[data-layout] .oomonths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The form's estimate as its other sliders are: the label and the value on one line, over the track at full width. */
+[data-layout] .oneoffform > .estslider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  max-width: none;
+}
+[data-layout] .oneoffform > .estslider > label {
+  grid-area: 1 / 1;
+}
+[data-layout] .oneoffform :is(.estslider > label, .notesname) {
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+/* Add tag starts where the fields do. */
+[data-layout='desktop'] .oneoffform .tagfieldsec > .btn.plain {
+  padding-inline-start: 0;
+}
+[data-layout] .oneoffform > .estslider > .estval {
+  grid-area: 1 / 2;
+  min-width: 0;
+  text-align: end;
+}
+[data-layout] .oneoffform > .estslider > input {
+  grid-area: 2 / 1 / auto / -1;
+}
+
+/* A calendar rule: which day, then of each what under them. */
+[data-layout] .oorule {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-2);
+}
+
+[data-layout] .oorule > .oospan {
   grid-column: 1 / -1;
 }
 
-[data-layout] .oomonths {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-[data-layout='phone'] .oomonths {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-[data-layout] .oorule {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-[data-layout] .oorule select.field {
-  width: 100%;
+:root[data-text='large'] [data-layout] .oorule {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 [data-layout] .ooslider {
@@ -56,4 +83,41 @@
 [data-layout] .oonowrap > .grow {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+/* The day on a row's meta line is its control: its words in the accent's text colour at the line's size, the rest of the
+   line in ink-3. Its target reaches into the row's padding, 44pt on phone and compact on desktop, so the row doesn't grow. */
+[data-layout] .btn.plain.ooday {
+  --reach: calc((var(--tap) - 1lh) / 2);
+  --aside: var(--space-4);
+  min-height: 0;
+  margin: calc(-1 * var(--reach)) calc(-1 * var(--aside));
+  padding: var(--reach) var(--aside);
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: var(--fw-regular);
+  vertical-align: baseline;
+  white-space: normal;
+  text-align: start;
+}
+[data-layout='desktop'] .btn.plain.ooday {
+  --reach: calc((var(--tap-compact) - 1lh) / 2);
+  --aside: var(--space-1);
+}
+[data-layout] .ooday ~ .pill {
+  margin-inline-start: var(--space-2);
+}
+[data-layout] .tickrow .oodate {
+  margin-top: var(--space-2);
+}
+[data-layout='desktop'] .oodate > .row.small {
+  align-items: flex-end;
+}
+/* Each button keeps its words on one line, and the last wraps under when they don't all fit. */
+:root:not([data-text='large']) .oodate > .btnrow > .btn {
+  flex-shrink: 0;
+}
+/* At the large text sizes the editor takes the row's whole width, under its tick. */
+:root[data-text='large'] [data-layout='phone'] .tickrow .oodate {
+  margin-inline-start: calc(-1 * (var(--tap) + var(--space-3)));
 }

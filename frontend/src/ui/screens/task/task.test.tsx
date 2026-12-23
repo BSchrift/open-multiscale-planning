@@ -9,7 +9,7 @@ import { byteLength } from '../../../core/sync';
 import type { Writer } from '../../../core/records';
 import type { Fields } from '../../../core/types';
 import type { Layout } from '../../app/registry';
-import { pickFrom, renderScreen, typeTime } from '../../app/testing';
+import { chooseOption, pickFrom, renderScreen, typeTime } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
@@ -396,7 +396,7 @@ describe('the same popup wherever a task opens', () => {
     popup = await screen.findByRole('dialog', { name: 'Return the drill' });
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
     expect(buttonsIn(within(popup).getByRole('region', { name: 'Actions' }))).toEqual(['Start now', 'Mark done', 'Later', 'Schedule…']);
-    expect(within(popup).getByLabelText('Repeats')).toHaveValue('once');
+    expect(within(popup).getByRole('button', { name: "Repeats, Doesn't repeat" })).toBeInTheDocument();
     expect(filled(popup)).toEqual(['Save']);
     cleanup();
 
@@ -406,7 +406,7 @@ describe('the same popup wherever a task opens', () => {
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
     expect(buttonsIn(within(popup).getByRole('region', { name: 'Actions' }))).toEqual(['Start now', 'Mark done', 'Schedule…']);
     // A project's task can have a date, but never repeats.
-    expect(within(popup).queryByLabelText('Repeats')).toBeNull();
+    expect(within(popup).queryByRole('button', { name: /^Repeats/ })).toBeNull();
     expect(within(popup).getByRole('button', { name: 'Add day' })).toBeInTheDocument();
     expect(filled(popup)).toEqual(['Save']);
     cleanup();
@@ -630,7 +630,7 @@ describe("the popup's day, deadline and time of day", () => {
     expect(within(popup2).queryByLabelText('Start time')).toBeNull();
     await userEvent.click(within(popup2).getByRole('button', { name: 'Add time' }));
     // A one off's time is a time range unless it's set to a set time.
-    expect(within(popup2).getByRole('button', { name: 'Time range' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(popup2).getByRole('radio', { name: 'Time range' })).toHaveAttribute('aria-checked', 'true');
     expect(within(popup2).getByLabelText('Start time')).toHaveFocus();
     // A time range is a must already, so the switch goes.
     expect(within(popup2).queryByRole('switch', { name: 'Deadline' })).toBeNull();
@@ -666,7 +666,7 @@ describe("the popup's day, deadline and time of day", () => {
     const { t } = await open('o1');
     const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
     await userEvent.click(within(popup).getByRole('button', { name: 'Add time' }));
-    await userEvent.click(within(popup).getByRole('button', { name: 'Set time' }));
+    await userEvent.click(within(popup).getByRole('radio', { name: 'Set time' }));
     expect(within(popup).queryByLabelText('Start time')).toBeNull();
     fireEvent.change(within(popup).getByLabelText('Set time'), { target: { value: '09:30' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
@@ -688,8 +688,8 @@ describe("the popup's day, deadline and time of day", () => {
   it('keeps a time range and the deadline to one day: neither with an end date, and a repeat takes only a set time', async () => {
     await open('o1');
     const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
-    await userEvent.click(within(popup).getByRole('button', { name: 'Add end date' }));
-    fireEvent.change(within(popup).getByLabelText('End date'), { target: { value: '2026-11-09' } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add end day' }));
+    fireEvent.change(within(popup).getByLabelText('End day'), { target: { value: '2026-11-09' } });
     expect(within(popup).queryByRole('switch', { name: 'Deadline' })).toBeNull();
     expect(within(popup).queryByRole('button', { name: 'Add time' })).toBeNull();
     cleanup();
@@ -697,7 +697,7 @@ describe("the popup's day, deadline and time of day", () => {
     const repeat = await screen.findByRole('dialog', { name: 'Water the plants' });
     expect(within(repeat).queryByRole('button', { name: 'Add day' })).toBeNull();
     await userEvent.click(within(repeat).getByRole('button', { name: 'Add time' }));
-    expect(within(repeat).queryByRole('button', { name: 'Time range' })).toBeNull();
+    expect(within(repeat).queryByRole('radio', { name: 'Time range' })).toBeNull();
     expect(within(repeat).getByLabelText('Set time')).toHaveFocus();
   });
 
@@ -708,7 +708,7 @@ describe("the popup's day, deadline and time of day", () => {
     fireEvent.change(within(popup).getByLabelText('Day'), { target: { value: '2026-11-04' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Add time' }));
     // Only a one off has a set time.
-    expect(within(popup).queryByRole('button', { name: 'Set time' })).toBeNull();
+    expect(within(popup).queryByRole('radio', { name: 'Set time' })).toBeNull();
     fireEvent.change(within(popup).getByLabelText('End time'), { target: { value: '16:00' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved Call the bank.');
@@ -722,13 +722,13 @@ describe("the popup's dates", () => {
     const { t } = await open('o1');
     const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
     fireEvent.change(within(popup).getByLabelText('Day'), { target: { value: '2026-11-10' } });
-    await userEvent.click(within(popup).getByRole('button', { name: 'Add end date' }));
-    fireEvent.change(within(popup).getByLabelText('End date'), { target: { value: '2026-11-08' } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add end day' }));
+    fireEvent.change(within(popup).getByLabelText('End day'), { target: { value: '2026-11-08' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     // An end before the start is refused, as on One offs, and nothing is saved.
     expect(within(popup).getByRole('alert')).toHaveTextContent(/./);
     expect((await record(t, 'o1'))?.schedule).toEqual({ type: 'once', from: '2026-11-07' });
-    fireEvent.change(within(popup).getByLabelText('End date'), { target: { value: '2026-11-12' } });
+    fireEvent.change(within(popup).getByLabelText('End day'), { target: { value: '2026-11-12' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved Return the drill.')).toBeVisible();
     expect(await record(t, 'o1')).toMatchObject({ schedule: { type: 'once', from: '2026-11-10', to: '2026-11-12' }, next_due: '2026-11-10' });
@@ -739,7 +739,7 @@ describe("the popup's dates", () => {
   it('makes a one off repeat, counting from today, and opens on the rule it has, with a weekly one’s days', async () => {
     const { t } = await open('o1');
     const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
-    await userEvent.selectOptions(within(popup).getByLabelText('Repeats'), 'recurring');
+    await chooseOption('Repeats', 'Weekly', popup);
     await userEvent.click(within(within(popup).getByRole('group', { name: 'On' })).getByRole('checkbox', { name: 'Thursday' }));
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved Return the drill.');
@@ -756,8 +756,7 @@ describe("the popup's dates", () => {
       close,
     });
     const bins = await screen.findByRole('dialog', { name: 'Put the bins out' });
-    expect(within(bins).getByLabelText('Repeats')).toHaveValue('recurring');
-    expect(within(bins).getByLabelText('How often')).toHaveValue('week');
+    expect(within(bins).getByRole('button', { name: 'Repeats, Weekly' })).toBeInTheDocument();
     const on = within(bins).getByRole('group', { name: 'On' });
     expect(within(on).getAllByRole('checkbox', { checked: true }).map((c) => c.getAttribute('aria-label'))).toEqual(['Monday', 'Thursday']);
     // Saved unchanged, nothing is written and its next date stays.

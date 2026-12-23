@@ -234,7 +234,7 @@ test("what's waiting for a time is one row and one sheet; a card held there lift
     { type: 'week_pick', id: 'pick:2026-11-02:t4', fields: { week_start: '2026-11-02', task_id: 't4', minutes: 60 } },
   ]);
   const sheet = await waitingSheet(page);
-  const report = sheet.getByRole('button', { name: /^Read the Q4 report, .*, Project/ });
+  const report = sheet.getByRole('button', { name: 'Read the Q4 report', exact: true });
   await expect(report).toBeVisible();
   // Held and dragged over the day at 7pm, where nothing is.
   const hour = page.locator('.dayhr', { hasText: /^7pm$/ });

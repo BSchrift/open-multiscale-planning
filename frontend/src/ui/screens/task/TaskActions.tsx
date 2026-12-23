@@ -31,7 +31,11 @@ import { useWeekActions } from '../week/useWeekActions';
 const MENU_GAP = 8;
 const CHOOSE = 'schedule:choose';
 
-export function TaskActions(props: { task: Task }) {
+export function TaskActions(props: {
+  task: Task;
+  /** Its To schedule section is over them, with the same times, so Schedule… is left out. */
+  offered?: boolean;
+}) {
   const { task } = props;
   const { clock, layout } = useApp();
   const nav = useNav();
@@ -188,7 +192,7 @@ export function TaskActions(props: { task: Task }) {
               <Icon name="chevron-down" size={16} />
             </Button>
           ))}
-        {timed && (
+        {timed && !props.offered && (
           <Button ref={scheduleButton} size="compact" type="button" aria-haspopup="menu" aria-expanded={!!menuAt} onClick={openMenu}>
             Schedule…
           </Button>

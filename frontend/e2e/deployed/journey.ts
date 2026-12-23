@@ -109,7 +109,8 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   const card = lane.getByRole('button', { name: new RegExp(`^${title}, (30m, One off|One off, 30m), to schedule$`) });
   await expect(card).toBeVisible();
   await card.click();
-  await page.getByRole('group', { name: title }).getByRole('group', { name: 'Suggested times' }).getByRole('button').first().click();
+  // In its popup's To schedule section, or on the release before in the card's own popover.
+  await page.getByRole('group', { name: /^Suggested times/ }).getByRole('button').first().click();
   // The toast with Undo shows once the change is saved, and goes after 5 seconds. Week takes the card away only once it
   // has read the change back, which on prod's shared test user's history can take longer than that (see the expect
   // timeout in playwright.config.ts), so waiting for the card first can leave no Undo to press. As soon as Undo shows,
@@ -232,7 +233,9 @@ export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Co
   for (let left = lane.getByRole('button', { name: new RegExp(`^${checks}[^,]*, (.*, One off(, .*)?|One off, .*), to schedule$`) }); await left.count(); ) {
     const name = (await left.first().getAttribute('aria-label'))!;
     await left.first().click();
-    await page.getByRole('group', { name: name.split(', ')[0] }).getByRole('button', { name: 'Mark done' }).click();
+    // Its popup, or on the release before the card's own popover.
+    const title = name.split(', ')[0]!;
+    await page.getByRole('dialog', { name: title }).or(page.getByRole('group', { name: title })).first().getByRole('button', { name: 'Mark done' }).click();
     await expect(lane.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
 }

@@ -9,7 +9,7 @@ import type { FormEvent, ReactNode, Ref } from 'react';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useLargeText } from '../../app/largeText';
 import { useApp } from '../../app/store';
-import { LeavePopup, PopupSaves } from '../../components/blocks/BlockSection';
+import { HoldPopupSave, LeavePopup, PopupSaves } from '../../components/blocks/BlockSection';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { useFieldError } from '../../components/ds/Controls';
@@ -50,6 +50,8 @@ export function PopupShell(props: {
   // A blank name is the one error about the name; the others are about the dates.
   const tie = useFieldError(props.error);
   const head = useRef<HTMLHeadingElement>(null);
+  // A step inside, such as Partly's Save answer, takes the fill while it's open, and Save steps down.
+  const [held, setHeld] = useState(false);
 
   // After the dialog takes focus, which its own effect does first.
   useEffect(() => head.current?.focus(), []);
@@ -92,7 +94,9 @@ export function PopupShell(props: {
         </div>
         <div className="taskpopbody">
           <LeavePopup.Provider value={props.leave}>
-            <PopupSaves.Provider value={!!props.save}>{props.children}</PopupSaves.Provider>
+            <PopupSaves.Provider value={!!props.save}>
+              <HoldPopupSave.Provider value={setHeld}>{props.children}</HoldPopupSave.Provider>
+            </PopupSaves.Provider>
           </LeavePopup.Provider>
           {props.error && (
             <div className="fielderr" {...tie.message} role="alert">
@@ -111,7 +115,7 @@ export function PopupShell(props: {
               <Button type="button" onClick={props.close}>
                 Cancel
               </Button>
-              <Button ref={props.save.ref} variant="primary" type="submit">
+              <Button ref={props.save.ref} variant={held ? 'secondary' : 'primary'} type="submit">
                 Save
               </Button>
             </>

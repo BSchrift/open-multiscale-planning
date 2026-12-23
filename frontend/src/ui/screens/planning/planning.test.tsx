@@ -526,11 +526,11 @@ describe('the Review step', () => {
       expect(await screen.findByRole('dialog', { name: 'When will you plan the week after?' })).toBeVisible();
     });
 
-    it('Choose another time goes to Week to place the block, and Week comes back to this week of planning after', async () => {
+    it('Choose a time goes to Week to place the block, and Week comes back to this week of planning after', async () => {
       const t = await openPlanning({ now: SUNDAY, step: 3, params: { week: '2026-11-09' } });
       await userEvent.click(within(await screen.findByRole('region', { name: 'Next planning' })).getByRole('button', { name: 'Change when to plan the week after' }));
       const sheet = await screen.findByRole('dialog', { name: 'When will you plan the week after?' });
-      await userEvent.click(within(sheet).getByRole('button', { name: 'Choose another time' }));
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Choose a time' }));
       const route = t.nav().route;
       expect(route).toMatchObject({ area: 'week', params: { place: 'planning:week:2026-11-16' } });
       expect(planningToPlace(route.params)).toMatchObject({ for: '2026-11-16', minutes: 30, flow: '2026-11-09' });

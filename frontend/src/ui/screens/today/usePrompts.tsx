@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { instantMs, localDate } from '../../../core/dates';
 import { nextBlock } from '../../../core/blocks';
 import { checkInDue, practicesToLog, recentMissed } from '../../../core/reminders';
+import { toAnswer } from '../../../core/words';
 import { PaneShown } from '../../app/nav';
 import { requestPrompt, usePromptRequest, useSnoozes } from '../../app/reminders';
 import { useApp } from '../../app/store';
@@ -85,7 +86,7 @@ export function usePrompts(
   }
 
   const review = () => setOpen(missed.length === 1 ? { kind: 'end', id: missed[0]!.id } : { kind: 'sheet' });
-  const title = `${missed.length} ${missed.length === 1 ? 'block' : 'blocks'} to answer`;
+  const title = toAnswer(missed.length);
   // Out to the layout root, which keeps its styles: Today's pane is hidden while another tab shows, and a block
   // still asks then, so its sheet shows though the pane doesn't. shortcut: needs Today's pane mounted, true while the
   // app always opens on Today; move the prompts into the Shell if it ever opens elsewhere.

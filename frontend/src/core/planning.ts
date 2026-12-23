@@ -311,6 +311,9 @@ export function weekWaiting(
   return { need, missed: recentMissed(input.blocks, input.away, input.clock).length };
 }
 
+/** Weekly planning's steps, in order. The one it was left on is kept on each device as `planning.step.<week>`. */
+export const PLANNING_STEPS = ['Inbox', 'Pick tasks', 'Schedule', 'Review'] as const;
+
 /** The week planning's card asks about: this week, then next week from three days before it starts (Friday). */
 export const cardWeek = (clock: Clock): LocalDate => planningWeekDue(today(clock)) ?? thisWeek(clock);
 
@@ -341,6 +344,8 @@ export interface PlanCard {
   before: boolean;
   /** After time away, the missed blocks Start planning marks Missed. */
   gap: BlockRow[];
+  /** What's to sort in the Inbox. */
+  inbox: number;
 }
 
 /**
@@ -356,7 +361,7 @@ export function planCard(input: PlanCardInput, clock: Clock): PlanCard | null {
   const on = today(clock);
   const { week } = p;
   const gap = missedAfterGap(input.blocks, input.away, clock) ?? [];
-  const base = { planning: p, before: on < week, gap };
+  const base = { planning: p, before: on < week, gap, inbox: input.inbox };
   if (p.plan?.planning_skipped_at) return { ...base, state: 'skipped', title: `${formatDays(week, addDays(week, 6))} not planned`, counts: [] };
   const title = `Plan ${formatDays(on > week ? on : week, addDays(week, 6))}`;
   if (ahead) return { ...base, state: 'set', title, counts: [] };
@@ -481,7 +486,7 @@ export function planningReminder(
     title: "Next week isn't planned yet",
     // Counts only: the lock screen shows it.
     body: `About ${formatMinutes(estimate)}. ${input.counts.length ? `${input.counts.join(' · ')}. ` : ''}${formatWeekdayShort(slot.date)}, ${formatTimeOfDay(slot.start)} is free.`,
-    actions: [{ id: REMINDER_ACTION.choosePlanningTime, title: 'Choose a time', opens_app: true }],
+    actions: [{ id: REMINDER_ACTION.choosePlanningTime, title: 'Schedule…', opens_app: true }],
   };
 }
 

@@ -116,7 +116,6 @@ interface GridLaneItem {
   practice?: boolean;
   /** Its set time is taken: the warning icon leads, and alt says why. */
   warn?: boolean;
-  open?: boolean;
   onToggle?(): void;
   /** Dragging it onto a day places it there. */
   onPointerDown?(event: ReactPointerEvent<HTMLElement>): void;
@@ -368,7 +367,7 @@ export function WeekGrid(props: WeekGridProps) {
                       style={style}
                       data-tip={a.alt}
                       aria-label={a.alt}
-                      aria-expanded={a.open}
+                      aria-haspopup="dialog"
                       onPointerDown={a.onPointerDown}
                       onClick={a.onToggle}
                     >

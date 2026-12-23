@@ -403,9 +403,9 @@ describe('the week grid', () => {
 
   it('one offs waiting for a time sit in a row above the days they span', async () => {
     const toggle = vi.fn();
-    draw({ lane: [{ id: 'o1', title: 'Renew the passport', from: '2026-11-04', to: '2026-11-06', alt: 'One off: Renew the passport, Nov 4 to Nov 6', open: false, onToggle: toggle }] });
+    draw({ lane: [{ id: 'o1', title: 'Renew the passport', from: '2026-11-04', to: '2026-11-06', alt: 'One off: Renew the passport, Nov 4 to Nov 6', onToggle: toggle }] });
     const chip = screen.getByRole('button', { name: 'One off: Renew the passport, Nov 4 to Nov 6' });
-    expect(chip).toHaveAttribute('aria-expanded', 'false');
+    expect(chip).toHaveAttribute('aria-haspopup', 'dialog');
     // Across the grid's two 4px gaps between the three days.
     expect(chip.style.width).toBe('calc(300% + 8px)');
     await userEvent.click(chip);

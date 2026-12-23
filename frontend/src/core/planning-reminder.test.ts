@@ -44,7 +44,7 @@ describe('the weekly reminder', () => {
       at: at('2026-11-13', '14:00'),
       title: "Next week isn't planned yet",
       body: 'About 30m. Fri, 5pm is free.',
-      actions: [{ id: REMINDER_ACTION.choosePlanningTime, title: 'Choose a time', opens_app: true }],
+      actions: [{ id: REMINDER_ACTION.choosePlanningTime, title: 'Schedule…', opens_app: true }],
     });
   });
 

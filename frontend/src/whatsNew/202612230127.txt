@@ -1,0 +1,1 @@
+On phone, For today folds to one line as you scroll the day, and a tap opens it again.

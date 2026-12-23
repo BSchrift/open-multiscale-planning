@@ -1,0 +1,1 @@
+Tapping something in To schedule opens it, with its suggested times at the top.

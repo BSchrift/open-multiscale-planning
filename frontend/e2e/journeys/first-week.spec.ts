@@ -1,7 +1,7 @@
 import { expect, test } from '../platform';
 import { planCard, startPlanningOnToday } from '../seed';
 import { askOnBlock, showNow, waitingSheet } from '../today';
-import { addMilestones, addProject, addTasks, chicago, firstRun, jumpTo, openProject, pane, processTo, slide, start, tab, TZ } from './journey';
+import { addMilestones, addProject, addTasks, chicago, firstRun, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
 
 // From an empty first run to a planned week, then the day itself: check-in, end-of-block answers, and rescheduling.
 
@@ -144,15 +144,22 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   ended = await endOf('Write the opening scene');
   await expect(ended.getByText('Write the opening scene')).toBeVisible();
   await ended.getByRole('button', { name: 'Partly' }).click();
-  const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' });
-  await slide(left, 9, '45m');
+  const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('group', { name: 'How much is left?' });
+  // Down the estimate's steps to 45 minutes, each press checked before the next.
+  for (let i = 0; i < 40 && (await left.getByRole('status').textContent()) !== '45 minutes left'; i++) {
+    const was = await left.getByRole('status').textContent();
+    await left.getByRole('button', { name: /^Less time left/ }).click();
+    await expect(left.getByRole('status')).not.toHaveText(was ?? '');
+  }
+  await expect(left.getByRole('status')).toHaveText('45 minutes left');
   await page.getByRole('dialog', { name: 'How much is left?' }).getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Answered Write the opening scene with Partly, 45m left.')).toBeVisible();
 
   // It waits in To schedule: give it a new time. On phone, behind Today's row of what's waiting for a time.
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });
-  await lane.getByRole('button', { name: 'Write the opening scene, Partly done today, 45m left, Project, to schedule' }).click();
-  const actions = phone ? page.getByRole('dialog', { name: 'Write the opening scene' }) : page.getByRole('group', { name: 'Write the opening scene' });
+  await lane.getByRole('button', { name: 'Write the opening scene', exact: true }).click();
+  // Its name opens its popup, with its To schedule section first.
+  const actions = page.getByRole('dialog', { name: 'Write the opening scene' });
   if (phone) {
     // Placed from Today, which draws the week on phone: Thursday, chosen on the strip.
     await actions.getByRole('button', { name: 'Choose a time' }).click();

@@ -49,7 +49,7 @@ async function open(page: Page) {
 }
 
 async function planToday(page: Page, phone: boolean) {
-  if (phone) await page.getByRole('button', { name: /^(This|Next) week: \d+ to schedule/ }).click();
+  if (phone) await page.getByRole('button', { name: /\d+ (this|next) week/ }).click();
   else await page.getByRole('button', { name: 'Plan today' }).first().click();
   const plan = phone ? page.getByRole('dialog', { name: 'Plan today' }) : page.getByRole('region', { name: 'Plan today' });
   await expect(plan.getByRole('heading', { name: 'Plan today' })).toBeVisible();
@@ -101,7 +101,13 @@ test('Choose a time lowers Plan today to the day, where the block drags to any t
   let plan = await planToday(page, phone);
   await plan.getByRole('button', { name: 'Choose a time: Buy stamps' }).click();
   if (phone) await expect(page.getByRole('dialog', { name: 'Plan today' })).toHaveCount(0);
-  else await expect(plan.getByRole('group', { name: 'Placing Buy stamps' })).toBeVisible();
+  else {
+    // The placing bar over the day says what's placed, with Place here its one filled button.
+    const bar = page.getByRole('group', { name: 'Placing Buy stamps' });
+    await expect(bar).toBeVisible();
+    await expect(bar.getByText(/^One offs · \d/)).toBeVisible();
+    await expect(page.locator('.btn.pri')).toHaveText(['Place here']);
+  }
   const block = page.getByRole('slider', { name: /^Time for Buy stamps, being placed/ });
   await expect(block).toBeFocused();
   await block.evaluate((el) => el.scrollIntoView({ block: 'center' }));

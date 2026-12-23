@@ -29,7 +29,7 @@ export interface Kpi {
    * run: one per run, its percentiles from the last 14 nightly runs. build: one exact number a build.
    */
   kind: 'repeatable' | 'launch' | 'run' | 'build';
-  /** How much slower its p95 has to be, besides 10%, before the PR check calls it slower. */
+  /** How much slower its median or its p95 has to be, besides 10%, before the PR check calls it slower. */
   floorMs?: number;
   /** Kept for trends and never compared or gated: sync.push, whose wait of 2 to 10 seconds hides a slower push. */
   trendOnly?: true;

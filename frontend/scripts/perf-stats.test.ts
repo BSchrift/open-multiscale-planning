@@ -43,19 +43,19 @@ describe('the builds in turn', () => {
 describe('a change', () => {
   const base = range(40, 139);
 
-  it('is slower only when it differs, its p95 is more than 10% over, and by more than the floor', () => {
-    expect(compare(base, base.map((x) => x * 1.5), 5).verdict).toBe('slower');
+  it('is slower only when it differs, its p95 or its median is more than 10% over, and by more than the floor', () => {
+    expect(compare(base, base.map((x) => x * 1.5), 5)).toMatchObject({ verdict: 'slower', at: 'p95' });
     // 10% over but under the floor.
     expect(compare(range(1, 100), range(1, 100).map((x) => x * 1.2), 25).verdict).toBe('unchanged');
     // Within 10%.
     expect(compare(base, base.map((x) => x * 1.05), 1).verdict).toBe('unchanged');
   });
 
-  it('is slower by its median alone when asked for the median too, as the nightly asks', () => {
-    // Half its samples 40% up, and the same p95.
-    const up = base.map((x) => (x < 100 ? x * 1.4 : x));
-    expect(compare(base, up, 5).verdict).toBe('unchanged');
-    expect(compare(base, up, 5, [0.5, 0.95]).verdict).toBe('slower');
+  it('is slower by its median alone, and says so', () => {
+    // Half its samples 40% up: the median from 89 to 110, and the same p95.
+    const r = compare(base, base.map((x) => (x < 100 ? x * 1.4 : x)), 5);
+    expect(r).toMatchObject({ verdict: 'slower', at: 'p50' });
+    expect(r.change).toBeCloseTo(110 / 89 - 1);
   });
 
   it('is faster by the same rule the other way', () => {

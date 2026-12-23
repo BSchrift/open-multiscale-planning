@@ -1,9 +1,3 @@
-/* Each list is a card of rows split by hairlines. The tick's 44pt target already pads the left, as on Today. */
-[data-layout='phone'] .oneoffs .card > .tickrow,
-[data-layout='phone'] .oofinished .tickrow {
-  padding-inline-start: var(--space-2);
-}
-
 /* The page's controls end with Add one off: the title's row on desktop, a row of their own under it on phone. */
 [data-layout='phone'] .oocontrols {
   display: flex;
@@ -40,15 +34,9 @@
   margin-top: var(--space-2);
 }
 
-/* The search and the months of what's done sit in the card with its rows, which keep their own padding. */
+/* The search and the months of what's done sit in the card with its rows, on the rows' own padding. */
 [data-layout] .oofinished > .card {
-  padding: var(--space-4) 0 var(--space-2);
-}
-
-[data-layout] .oofinished > .card > :not(:has(> .tickrow)),
-[data-layout] .oofinished h3 {
-  width: auto;
-  margin-inline: var(--space-4);
+  padding: var(--space-4) var(--space-3) var(--space-2);
 }
 
 [data-layout] .oneoffs .oofinished h3 {

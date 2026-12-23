@@ -14,6 +14,7 @@ import { useApp, useMutation, useToday } from '../../app/store';
 import { DATE_UNSET, DAY_UNSET, useLeave } from '../editors/useLeave';
 import { useToast } from '../Toast';
 import './oneoff.css';
+import { ActionBar } from '../ds/ActionBar';
 import { Button } from '../ds/Button';
 import { useFieldError } from '../ds/Controls';
 import { dayMoved, oneSentence } from '../../../core/sentence';
@@ -111,11 +112,19 @@ export function OneOffDateForm(props: {
             {`End ${noun}`}
             <input className="field oodatefield" {...tie.field(!!ed.from)} type="date" min={ed.from || undefined} value={ed.to} onChange={(e) => put({ to: e.target.value })} />
           </label>
-        ) : (
-          <div>
-            <Button variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" onClick={() => put({ ranged: true })}>
-              {`Add end ${noun}`}
-            </Button>
+        ) : null}
+        {(!ed.ranged || s?.from) && (
+          <div className="ooquiet">
+            {!ed.ranged && (
+              <Button variant="quiet" size="compact" icon="plus" type="button" onClick={() => put({ ranged: true })}>
+                {`Add end ${noun}`}
+              </Button>
+            )}
+            {s?.from && (
+              <Button variant="quiet" size="compact" type="button" onClick={() => void apply(null, null)}>
+                {`Clear ${noun}`}
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -124,19 +133,17 @@ export function OneOffDateForm(props: {
           {ed.error}
         </div>
       )}
-      <div className="row btnrow">
-        <Button ref={saveRef} variant="primary" size="compact" className={phone ? 'grow' : undefined} type="submit">
-          {verb}
-        </Button>
-        {s?.from && (
-          <Button size="compact" type="button" onClick={() => void apply(null, null)}>
-            {`Clear ${noun}`}
+      <ActionBar
+        primary={
+          <Button ref={saveRef} variant="primary" size="compact" type="submit">
+            {verb}
           </Button>
-        )}
+        }
+      >
         <Button size="compact" type="button" onClick={onClose}>
           Cancel
         </Button>
-      </div>
+      </ActionBar>
     </form>
   );
 }

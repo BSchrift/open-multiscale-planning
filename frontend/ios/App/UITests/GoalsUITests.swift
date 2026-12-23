@@ -99,8 +99,9 @@ final class GoalsUITests: ShellTestCase {
         app.hideKeyboard()
         app.tapLast("Close")
         gone(title)
-        let task = app.labeled("Proof the dough, 1h")
+        let task = app.webButton("Proof the dough")
         exists(task)
+        exists(app.webText("1 hour"))
 
         // A new milestone needs a date, from the system's calendar.
         let name = app.page.textFields["Name"]
@@ -112,7 +113,7 @@ final class GoalsUITests: ShellTestCase {
         exists(app.webText("Added First loaf."))
         app.hideKeyboard()
         app.tapLast("Close")
-        exists(app.labeled("Edit milestone First loaf, due \(appDate(nextFifteenth))"))
+        exists(app.labeled("Milestone: First loaf, due \(appDate(nextFifteenth))"))
 
         // The task's popup moves it there, into a milestone that stays folded, so the task shows again only with Undo.
         // Belongs to opens a search of places in a sheet of its own; the keyboard goes before the place found is tapped,

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { colourOf, TAG_COLOURS } from '../core/tags';
 import type { TagColour, TagFilter as Filter } from '../core/tags';
-import { AnswerBadge, blockClass, BlockMarks, Button, CalendarKey, Card, Chip, ChoiceField, ConfirmQuestion, DateField, DoneCheck, Empty, Failed, FoldHeader, Icon, ICON_NAMES, ItemRow, KindMark, ListRow, Meter, Pill, Segmented, STATES as PILLS, Stepper, StepTabs, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
+import { AnswerBadge, blockClass, BlockMarks, Button, CalendarKey, Card, Checkbox, Chip, ChoiceField, ConfirmQuestion, DateField, DoneCheck, Empty, Failed, FoldHeader, Icon, ICON_NAMES, ItemRow, KindMark, ListRow, Meter, Pill, Segmented, STATES as PILLS, Stepper, StepTabs, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
 import type { BlockLook, BlockState } from '../ui/components/ds';
 import { OutcomeTag } from '../ui/components/blocks/Outcome';
 import { EstimateSlider } from '../ui/components/EstimateSlider';
@@ -15,6 +15,7 @@ import { WeekPills } from '../ui/components/ds/WeekPills';
 import { InboxClear } from '../ui/components/inbox/InboxClear';
 import { FitBar } from '../ui/components/week/FitBar';
 import type { WeekNumbers } from '../core/weekNumbers';
+import { CheckCircle, SelectRow, TaskRow } from '../ui/components/TaskRow';
 
 const ROLES = ['ground', 'card', 'raised', 'ink', 'ink-2', 'ink-3', 'line', 'accent', 'on-accent', 'accent-text', 'accent-tint', 'focus',
   'project', 'project-tint', 'project-ink', 'practice', 'practice-tint', 'practice-ink', 'oneoff', 'oneoff-tint', 'oneoff-ink', 'on-kind', 'placing',
@@ -289,6 +290,30 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         </div>
         <CalendarKey strip />
         <ConfirmQuestion question="Delete Kitchen renovation?" line="Its 4 tasks go too." yes="Yes, delete" verb="destructive" onYes={() => {}} onCancel={() => {}} />
+      </Part>
+
+      <Part title="Ticks and task rows">
+        <div className="refgrid">
+          <CheckCircle checked={false} label="Call the bank done" onChange={() => {}} />
+          <CheckCircle checked label="Fix the gate done" onChange={() => {}} />
+          <Checkbox checked={false} aria-label="Remind me" onChange={() => {}} />
+          <Checkbox checked aria-label="Ask at block end" onChange={() => {}} />
+        </div>
+        <div className="card tasklist dllist">
+          <TaskRow title="Collect the sources" kind="project" checked={false} line="Nov 12, 1h" onOpen={() => {}} onToggle={() => {}} />
+          <TaskRow
+            title="Ask the library which of the older reports can be borrowed and for how long"
+            kind="project"
+            checked={false}
+            line="30m"
+            pills={<TagPills tags={['errands', 'calls']} colourOf={tagColourOf} size="meta" />}
+            details
+            onOpen={() => {}}
+            onToggle={() => {}}
+          />
+          <TaskRow title="Post the letter" kind="one_off" checked line="Done today" onOpen={() => {}} onToggle={() => {}} />
+          <SelectRow title="Return the drill" kind="one_off" picked line="20m" onPick={() => {}} />
+        </div>
       </Part>
 
       <Tags phone={props.layout === 'phone'} />

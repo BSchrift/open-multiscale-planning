@@ -99,6 +99,7 @@
 [data-layout] .btn.plain.ooday {
   --reach: calc((var(--tap) - 1lh) / 2);
   --aside: var(--space-4);
+  position: relative;
   min-height: 0;
   margin: calc(-1 * var(--reach)) calc(-1 * var(--aside));
   padding: var(--reach) var(--aside);
@@ -113,23 +114,22 @@
   --reach: calc((var(--tap-compact) - 1lh) / 2);
   --aside: var(--space-1);
 }
-[data-layout] .ooday ~ .pill {
-  margin-inline-start: var(--space-2);
-}
-[data-layout] .tickrow .oodate {
+[data-layout] .taskline .oodate {
   margin-top: var(--space-2);
 }
 [data-layout='desktop'] .oodate > .row.small {
   align-items: flex-end;
 }
-/* Each button keeps its words on one line, and the last wraps under when they don't all fit. */
-:root:not([data-text='large']) .oodate > .btnrow > .btn {
-  flex: 0 0 auto;
+/* Add end day and Clear day, quiet beside each other under the day, then Cancel and the primary as every form ends. */
+.ooquiet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
 }
-:root:not([data-text='large']) .oodate > .btnrow > .btn.grow {
-  flex-grow: 1;
+[data-layout='desktop'] .oodate > .actionbar:not(.stacked) {
+  justify-content: flex-start;
 }
 /* At the large text sizes the editor takes the row's whole width, under its tick. */
-:root[data-text='large'] [data-layout='phone'] .tickrow .oodate {
-  margin-inline-start: calc(-1 * (var(--tap) + var(--space-3)));
+:root[data-text='large'] [data-layout='phone'] .taskline .oodate {
+  margin-inline-start: calc(-1 * (max(var(--tap), calc(1em + var(--space-2))) + var(--space-1)));
 }

@@ -486,7 +486,7 @@ p {
 
 /* A toast, on the one reverse surface: its words, its action if it has one, then ×. The words take at least 12em, so at
    the accessibility text sizes, where that's wider than the screen, the action wraps under them rather than being pushed
-   off the edge. */
+   off the edge. Short words take it too, so the toast is wide enough for its action and × beside them. */
 .toast {
   display: flex;
   flex-wrap: wrap;
@@ -497,7 +497,7 @@ p {
 
 .toastwords {
   flex: 1 1 12em;
-  min-width: 0;
+  min-width: min(12em, calc(100vw - var(--space-16)));
   overflow-wrap: break-word;
 }
 
@@ -723,14 +723,6 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-control);
   background: var(--wash);
-}
-
-[data-layout='phone'] .maintrow {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-2) 0;
-  border-top: 1px solid var(--hairline);
 }
 
 .checktarget {

@@ -931,7 +931,8 @@ test.describe('at phone size, with a real finger', () => {
     await expect(field).toBeFocused();
     await expect(field).toHaveValue('Return the books');
 
-    // A quick flick of 24px from the grabber closes it, as a tap outside does.
+    // Empty, a quick flick of 24px from the grabber closes it, as a tap outside does. With something typed it would ask.
+    await field.fill('');
     const grabber = (await sheet.locator('.grabber').boundingBox())!;
     const [gx, gy] = [grabber.x + grabber.width / 2, grabber.y + grabber.height / 2];
     await touch('touchStart', gx, gy);

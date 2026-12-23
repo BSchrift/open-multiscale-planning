@@ -47,6 +47,7 @@ import type { Slot, WorkKind } from '../../../core/slots';
 import type { Fields, LocalDate, Minutes } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import type { Layout, ScreenProps } from '../../app/registry';
+import { useLargeText } from '../../app/largeText';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
 import { DraftAttachments, recordOf } from '../../components/attachments/Attachments';
@@ -815,8 +816,11 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   };
   const leave = () => (!typed ? close() : asking ? keepOn() : setAsking(true));
   const question = asking && <ConfirmQuestion question="Discard this capture?" line={typed} yes="Yes, discard" verb="primary" onYes={close} onCancel={keepOn} />;
-  // Where it saves, said once: over Cancel and Save, or in Send to while the details are open.
-  const savesLine = !details && <span className="capsaves">{`Saves to ${savesTo}`}</span>;
+  // Where it saves, said once: over Cancel and Save, in Send to while the details are open, or in the first row of the
+  // phone's list, which needs the room above the keyboard. At the largest text it scrolls with the fields, so only Cancel
+  // and Save are pinned.
+  const large = useLargeText();
+  const savesLine = !details && !(phone && listShown) && <span className="capsaves">{`Saves to ${savesTo}`}</span>;
   // Save keeps the disabled look until there's a name; pressed then, it does nothing.
   const saveProps = {
     type: 'submit' as const,
@@ -844,7 +848,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     <div className="sheetfoot" data-dock>
       {question || (
         <>
-          {savesLine}
+          {!large && savesLine}
           {buttons}
         </>
       )}
@@ -888,6 +892,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             {detailsToggle()}
             {addDayButton()}
           </div>
+          {large && savesLine}
           {details && (
             <>
               {detailsTime}

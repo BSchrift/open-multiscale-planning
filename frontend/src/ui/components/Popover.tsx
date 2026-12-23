@@ -5,14 +5,15 @@ import { useEffect, useLayoutEffect } from 'react';
 import type { ReactNode } from 'react';
 import { useApp } from '../app/store';
 import { Sheet } from './Sheet';
+import { peekHeight } from './SearchList';
 import { useDialogFocus } from './useDialogFocus';
 
 /** The gap it keeps from the window's edge. */
 const EDGE = 16;
 
 /** The least room a list that always opens below keeps, the page scrolling to hold it: enough for Process's place list, its
- *  search and the rows at its foot whole with three places between them. */
-const LEAST = 400;
+ *  search and the rows at its foot whole with five or six places between them. */
+const LEAST = 480;
 
 function Anchored(props: { label: string; below?: boolean; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
@@ -43,6 +44,11 @@ function Anchored(props: { label: string; below?: boolean; onClose(): void; chil
       const up = !props.below && el.offsetHeight > below && el.offsetHeight <= above;
       el.classList.toggle('up', up);
       el.style.setProperty('--room', `${up ? above : props.below ? Math.max(below, LEAST) : below}px`);
+      // Its list over rows kept at its foot: measured at the height it's given, then cut across a row if more wait.
+      const list = props.below ? el.querySelector<HTMLElement>('.pkscroll') : null;
+      if (!list) return;
+      list.style.maxHeight = '';
+      if (list.scrollHeight > list.clientHeight) list.style.maxHeight = `${peekHeight(list, list.clientHeight)}px`;
     };
     measure();
     if (props.below) el.scrollIntoView?.({ block: 'nearest' });

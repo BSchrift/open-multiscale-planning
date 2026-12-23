@@ -1137,6 +1137,15 @@ button.lrowtitle:focus-visible::after {
   scroll-margin-bottom: var(--space-4);
 }
 
+/* Room under it for the page to scroll to, so it stops short of the window's edge. */
+[data-layout='desktop'] .placefield > .popover::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  width: 1px;
+  height: var(--space-4);
+}
+
 [data-layout='desktop'] .placefield .placepicker,
 [data-layout='desktop'] .placefield .pkopts {
   display: flex;

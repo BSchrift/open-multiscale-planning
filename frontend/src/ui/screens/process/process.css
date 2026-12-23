@@ -80,6 +80,13 @@
   font-size: var(--fs-label);
 }
 
+/* An icon beside words grows with them, a button's as well. */
+:root[data-text='large'] .pxflow .btn:not(.btn-icon) > .ico,
+:root[data-text='large'] .pxflow .fieldbtn > .ico {
+  width: 1em;
+  height: 1em;
+}
+
 /* An icon-only button's icon, growing with the text at its own size rather than the title's. */
 [data-layout] .pxedit .pen svg {
   width: max(var(--icon-lg), 1em);
@@ -860,7 +867,8 @@
   background: var(--raised);
   color: var(--ink);
   font-weight: var(--fw-strong);
-  white-space: nowrap;
+  max-width: calc(100vw - 2 * var(--space-4));
+  overflow-wrap: break-word;
   pointer-events: none;
   transform-origin: left center;
 }

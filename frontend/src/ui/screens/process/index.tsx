@@ -361,8 +361,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     } else el.focus();
   });
   useLayoutEffect(() => {
-    const scroll = phone && ref.current?.querySelector('.pxscroll');
-    if (scroll) scroll.scrollTop = 0;
+    if (!phone) return;
+    // The card scrolls on its own, or at the accessibility text sizes the whole of Process does.
+    for (const el of [ref.current, ref.current?.querySelector('.pxscroll')]) if (el) el.scrollTop = 0;
   }, [item?.id]);
 
   /** Puts back what an entry saved, while Process is open. True when a project made stays. */

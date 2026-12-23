@@ -47,6 +47,12 @@
   margin-left: 0;
 }
 
+/* Capture's + grows with its word. */
+:root[data-text='large'] .inboxpage .pageheadacts .btn > .ico {
+  width: 1em;
+  height: 1em;
+}
+
 /* The head's Capture is the page's own, so the floating + steps aside on the Inbox. */
 [data-layout='phone']:has(.pane[aria-hidden='false'] .inboxpage .pagehead, .pane[aria-hidden='false'] .inboxempty .pagehead) .fab {
   display: none;

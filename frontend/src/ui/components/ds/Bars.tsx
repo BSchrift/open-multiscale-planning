@@ -117,6 +117,14 @@ export function PinnedBar(props: { edge: 'top' | 'bottom'; className?: string; l
       scroller.dispatchEvent(changed);
     };
   }, [props.edge]);
+  // A foot that unpins while focus is in it, as when Delete… turns into its question at a large text size, goes to the
+  // end of the content, so that comes into view with it.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (pinned || props.edge === 'top' || !el?.contains(document.activeElement)) return;
+    const scroller = scrollerOf(el);
+    scroller.scrollTop = scroller.scrollHeight;
+  }, [pinned, props.edge]);
   return (
     <div
       ref={ref}

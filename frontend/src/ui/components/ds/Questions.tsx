@@ -29,8 +29,14 @@ export function ConfirmQuestion<T extends string>(props: {
 }) {
   const id = useId();
   const drops = dropsOrDeletes(props.yes);
+  const box = useRef<HTMLDivElement>(null);
+  // The whole question comes into view, not only the button that takes focus, which could leave its words off the top.
+  useEffect(() => {
+    box.current?.scrollIntoView?.({ block: 'nearest' });
+  }, []);
   return (
     <div
+      ref={box}
       className="confirmq"
       role="alertdialog"
       aria-labelledby={`${id}-q`}

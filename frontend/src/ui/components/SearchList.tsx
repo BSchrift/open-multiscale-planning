@@ -56,6 +56,20 @@ export const cellId = (list: string, i: number) => `${optionId(list, i)}-cell`;
 /** Whether a list is a grid: some row has a second cell. */
 export const isGrid = (groups: readonly ChoiceGroup[]) => groups.some((g) => g.choices.some((c) => c.cell));
 
+/**
+ * How tall to draw a scrolling list that has `room`: its own height where it fits, else one that cuts the last row shown
+ * across its middle, so rows under it are never missed because the list looks finished.
+ */
+export function peekHeight(box: HTMLElement, room: number): number {
+  if (box.scrollHeight <= room) return room;
+  const top = box.getBoundingClientRect().top - box.scrollTop;
+  const middles = [...box.querySelectorAll('[role="option"]')].map((row) => {
+    const r = row.getBoundingClientRect();
+    return r.top + r.height / 2 - top;
+  });
+  return Math.max(0, ...middles.filter((middle) => middle <= room)) || room;
+}
+
 /** The next row the arrows reach from `at`, passing over rows that can't be chosen; at either end it stays put. */
 export function step(choices: readonly Choice[], at: number, by: 1 | -1): number {
   for (let i = at + by; i >= 0 && i < choices.length; i += by) if (!choices[i]!.off) return i;

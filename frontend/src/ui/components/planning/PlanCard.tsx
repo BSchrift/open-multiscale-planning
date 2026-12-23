@@ -67,8 +67,11 @@ export function PlanCard(props: {
     <p className="plancounts">
       {lines.map((c, i) => (
         <span key={c}>
-          {i > 0 && ' · '}
-          <span className="nb">{c}</span>
+          {i > 0 && ' '}
+          <span className="nb">
+            {i > 0 && '· '}
+            <span>{c}</span>
+          </span>
         </span>
       ))}
     </p>

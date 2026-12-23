@@ -33,11 +33,11 @@ export function PlacingBar(props: { placing: DayPlacing }) {
         </span>
       </div>
       <div className="row">
-        <Button variant="primary" size="compact" type="button" onClick={() => props.placing.place(at)}>
-          Place here
-        </Button>
         <Button size="compact" type="button" onClick={props.placing.cancel}>
           Cancel
+        </Button>
+        <Button variant="primary" size="compact" type="button" onClick={() => props.placing.place(at)}>
+          Place here
         </Button>
       </div>
     </div>

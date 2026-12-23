@@ -3,7 +3,7 @@
 // on the screen as drawn. Nothing here waits a fixed time.
 
 import { goals, openProject } from './journeys/journey';
-import { expect, test } from './platform';
+import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { NOW, SAMPLE } from './pick-sample';
 import { openSeeded, pane, startPlanningOnToday } from './seed';
@@ -101,6 +101,9 @@ test("a change in the week's time shows by Does it fit? without moving anything 
   expect(await places()).toEqual(before);
 });
 
+/** The Mac app's window is never narrower than 900. */
+const NARROW = onMac ? 900 : 768;
+
 /** The narrowest a list row's name may be, about fifteen letters across. */
 const ROOM = 120;
 
@@ -118,7 +121,7 @@ test('in a window 768 to 1000 pixels wide, no list squeezes its rows’ names', 
       ROOM,
     );
   const check = async (where: string, names: Locator) => {
-    for (const width of [768, 820, 900, 1000]) {
+    for (const width of [768, 820, 900, 1000].filter((w) => w >= NARROW)) {
       await page.setViewportSize({ width, height: 900 });
       await expect(names.first()).toBeVisible();
       expect(await squeezed(names), `${where} at ${width}`).toEqual([]);
@@ -133,7 +136,7 @@ test('in a window 768 to 1000 pixels wide, no list squeezes its rows’ names', 
   // Plan's rows have a date after the name, which goes under a long one, inside the card.
   await nav.getByRole('button', { name: /^Plan/ }).click();
   await check('Plan', pane(page, 'Plan').getByText(LONG));
-  for (const width of [768, 1000, 1360]) {
+  for (const width of [NARROW, 1000, 1360]) {
     await page.setViewportSize({ width, height: 900 });
     const date = pane(page, 'Plan').locator('.stitemtext', { hasText: LONG }).locator('.small').first();
     const [its, card] = await date.evaluate((el) => [el, el.closest('.card')!].map((x) => x.getBoundingClientRect()).map((r) => ({ right: r.right, width: r.width })));

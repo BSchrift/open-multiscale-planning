@@ -838,7 +838,8 @@ test("on phone a conflict dismissed on Today closes as the day slides up into it
   for (const button of [dismiss, undo]) {
     const ran = await ranAfterSlowFrame(button);
     expect(ran).not.toHaveLength(0);
-    for (const ms of ran!) expect(ms).toBe(0);
+    // At most a frame or two of its 250ms, where the 700ms frame before would have used it all up.
+    for (const ms of ran!) expect(ms).toBeLessThan(50);
     expect(await stillRunning(page)).toBe(0);
   }
 

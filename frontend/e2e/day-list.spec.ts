@@ -44,7 +44,7 @@ const shots = (name: string) => `${process.env.SHOTS_DIR ?? test.info().outputDi
 test.describe('phone', () => {
   test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "the phone's list"));
 
-  test('For today is pinned under the day row, three rows then "3 more", and stays there as the day scrolls', async ({ page }) => {
+  test('For today is pinned under the day row, three rows then "3 more", and folds to its heading there as the day scrolls', async ({ page }) => {
     await open(page);
     const band = list(page);
     await expect(circles(band)).toHaveCount(3);
@@ -78,6 +78,15 @@ test.describe('phone', () => {
     await page.locator('.pane[aria-label="Today"]').evaluate((p) => p.scrollBy(0, 600));
     await expect(page.locator('.dayhr', { hasText: /^9pm$/ })).toBeInViewport();
     expect(await fits()).toBeCloseTo(top, 0);
+    // Scrolled from where the day opened, it's its heading alone, and a tap opens it again without moving the day.
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
+    await expect(circles(band)).toHaveCount(0);
+    const nine = (await page.locator('.dayhr', { hasText: /^9pm$/ }).boundingBox())!.y;
+    await expectTapTarget(fold);
+    await page.screenshot({ path: shots('phone-scrolled-light') });
+    await fold.click();
+    await expect(circles(band)).toHaveCount(3);
+    expect((await page.locator('.dayhr', { hasText: /^9pm$/ }).boundingBox())!.y).toBeCloseTo(nine, 0);
     // What the day brings into view stops clear of it: the page's scroll padding and the day's own scroll margin.
     const pane = page.locator('.pane[aria-label="Today"]');
     const pad = await pane.evaluate((p) => parseFloat(getComputedStyle(p).scrollPaddingTop));

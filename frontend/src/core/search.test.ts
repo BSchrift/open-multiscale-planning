@@ -214,6 +214,16 @@ describe('the search list', () => {
     expect(ids(list.find('repair'))).toEqual([['done', ['repair']]]);
   });
 
+  it('holds a change for a reader that heard of it before the list did', async () => {
+    // A screen's query was there first when the list is first built by it, so it hears of each change first.
+    let seen: Promise<unknown> | undefined;
+    const stop = db.subscribe(() => (seen = searchList(db).ready().then(() => ids(searchList(db).find('hinges')))));
+    await searchList(db).ready();
+    await write((w) => w.create('task', { kind: 'one_off', title: 'Oil the hinges' }, 'hinges'));
+    stop();
+    expect(await seen).toEqual([['task', ['hinges']]]);
+  });
+
   it('finds a task made a moment ago, and lets go of one deleted, reading only the records named', async () => {
     const list = searchList(db);
     await list.ready();

@@ -1,4 +1,4 @@
-// Settings > Account's Export my data, and the page Delete my account and data opens (docs/retention.md). Deleting is
+// Settings > About's Export my data, and the page Delete my account and data opens (docs/retention.md). Deleting is
 // immediate once its safeguards are through: an export offered first, what goes said plainly, a sign-in of the last few
 // minutes, and DELETE typed. The server checks the last two again.
 

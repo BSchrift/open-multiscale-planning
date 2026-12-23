@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { activeRetention } from '../../../core/retention';
 import type { Period } from '../../../core/retention';
 import type { Layout } from '../../app/registry';
-import { Card } from '../../components/ds/Layout';
+import { Card, ListRow } from '../../components/ds/Layout';
 
 const UNITS = [
   ['years', 'year'],
@@ -50,14 +50,9 @@ export function RetentionPage(props: { layout: Layout }) {
         Your history is kept for a set time, then removed from your devices and from the server. Items are removed within a few days of each
         period ending.
       </p>
-      <Card title="How long it's kept" className="stack8">
+      <Card title="How long it's kept" className="settinggroup">
         {rows.map((row) => (
-          <div key={row.title} className={props.layout === 'phone' ? 'rowline' : 'setrow'}>
-            <div className="stack8">
-              <span className="strong">{row.title}</span>
-              <span className={text}>{row.body}</span>
-            </div>
-          </div>
+          <ListRow key={row.title} title={<span className="strong">{row.title}</span>} meta={row.body} />
         ))}
       </Card>
       <Card title="Kept until you delete it" className="stack8">

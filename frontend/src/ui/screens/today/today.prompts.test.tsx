@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getRecord, listRecords, outcomeId, weekPickId } from '../../../core/records';
@@ -154,7 +154,7 @@ describe('the end-of-block prompt', () => {
       await w.create('practice', { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' }, 'pr');
       await w.create('time_block', { practice_id: 'pr', start: at('13:00'), end: at('13:30'), tz: ZONE }, 'pb');
     });
-    await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'All 30m' }));
+    await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Did it' }));
     expect(await screen.findByText('Answered Piano practice with Did it.')).toBeVisible();
     expect(t.history.next().undo).toBe('Answer');
     expect((await t.history.undo()).kind).toBe('done');
@@ -184,23 +184,23 @@ describe('the end-of-block prompt', () => {
     expect(await dialog('Block ended')).toBeVisible();
   });
 
-  it('a practice, however short, logs the time done', async () => {
+  it("a practice answers in a practice's words, each with its icon, and Some sets the time done on the shared Stepper", async () => {
     const t = await open(async (w) => {
       await w.create('practice', { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' }, 'pr');
       await w.create('time_block', { practice_id: 'pr', start: at('13:00'), end: at('13:30'), tz: ZONE }, 'pb');
     });
     const prompt = await dialog('Block ended');
     // Its name, which opens its popup, then three answers, as the missed blocks sheet and the notification give: no
-    // slider until Partly.
-    expect(within(prompt).getAllByRole('button').map((b) => b.textContent)).toEqual(['Piano practice', 'All 30m', 'Partly', 'Skipped']);
+    // slider until Some.
+    expect(within(prompt).getAllByRole('button').map((b) => b.textContent)).toEqual(['Piano practice', 'Did it', 'Some', 'Skipped']);
     expect(within(prompt).queryByRole('slider')).toBeNull();
-    await userEvent.click(within(prompt).getByRole('button', { name: 'Partly' }));
-    // From half the block, on the 5-minute steps.
-    const slider = within(prompt).getByRole('slider', { name: 'How much did you do?' });
-    expect(slider).toHaveFocus();
-    expect(slider).toHaveAttribute('aria-valuetext', '15m');
-    fireEvent.change(slider, { target: { value: '20' } });
-    await userEvent.click(within(prompt).getByRole('button', { name: 'Save' }));
+    await userEvent.click(within(prompt).getByRole('button', { name: 'Some' }));
+    // From half the block, on the 5-minute steps, in the popup's Stepper.
+    const ask = within(prompt).getByRole('group', { name: 'How much did you do?' });
+    expect(ask).toHaveFocus();
+    expect(within(ask).getByRole('status')).toHaveTextContent('15 minutes worked');
+    await userEvent.click(within(ask).getByRole('button', { name: /^More time worked/ }));
+    await userEvent.click(within(prompt).getByRole('button', { name: 'Save 20 minutes worked' }));
     expect(await screen.findByText('Answered Piano practice with Some, 20m worked.')).toBeVisible();
     expect(await getRecord(t.db, 'block_outcome', outcomeId('pb'))).toMatchObject({ result: 'done', logged_min: 20 });
   });
@@ -211,7 +211,7 @@ describe('the end-of-block prompt', () => {
       await w.create('time_block', { practice_id: 'pr', start: at('13:00'), end: at('13:30'), tz: ZONE }, 'pb');
     });
     const prompt = await dialog('Block ended');
-    await userEvent.click(within(prompt).getByRole('button', { name: 'All 30m' }));
+    await userEvent.click(within(prompt).getByRole('button', { name: 'Did it' }));
     expect(await screen.findByText('Answered Piano practice with Did it.')).toBeVisible();
     expect(await getRecord(t.db, 'block_outcome', outcomeId('pb'))).toMatchObject({ result: 'done', logged_min: 30 });
   });

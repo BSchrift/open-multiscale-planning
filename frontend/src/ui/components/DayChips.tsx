@@ -1,5 +1,6 @@
-// Days of the week as seven checkboxes, Monday first and named in full, with Every day, Weekdays and Weekends to fill
-// them in one tap. The one off form's weekly days and the practice editor's use it.
+// Days of the week as seven checkboxes, Monday first and named in full, with Every day, Weekdays and Weekends as quiet
+// buttons on one line above them to fill them in one tap. A chosen day takes Chip's chosen look. The one off form's
+// weekly days and the practice editor's use it.
 
 import { useId } from 'react';
 import type { Ref } from 'react';

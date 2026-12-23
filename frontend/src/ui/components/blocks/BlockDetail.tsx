@@ -32,7 +32,8 @@ export function BlockDetailBody(props: { block: BlockRow }) {
           {OUTCOME_WORD[block.result]}
         </div>
       )}
-      {info?.path && (
+      {info?.kind === 'practice' && <div>{['Practice', records?.objective?.title].filter(Boolean).join(' · ')}</div>}
+      {info?.path && info.kind !== 'practice' && (
         <div>
           <span className="quiet">{info.word}: </span>
           {info.path}

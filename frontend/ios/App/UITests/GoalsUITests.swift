@@ -155,7 +155,7 @@ final class GoalsUITests: ShellTestCase {
         app.tapLabeled("Different time on some days", until: days)
         app.pickTime(hour: "9", minute: "30", for: app.control(labeled: "Friday", in: days))
         // The summary as VoiceOver reads it.
-        let summary = app.webText("Summary: 15 minutes on Monday and Tuesday around 7 AM, Friday around 9:30 AM")
+        let summary = app.webText("Summary: 15 minutes on Monday and Tuesday at 7 AM, Friday at 9:30 AM")
         exists(summary)
         app.tapWeb("Save")
         // Its sessions placed at 7am on the days now left out come off, which the same toast goes on to say.
@@ -163,7 +163,7 @@ final class GoalsUITests: ShellTestCase {
 
         app.tapLabeled(startingWith: "Stretch", until: weekdays)
         exists(summary)
-        exists(app.labeled("Use the usual time, 7 AM, on Friday"))
+        exists(app.labeled("Use the set time, 7 AM, on Friday"))
 
         // Linked to a goal, it moves under it, so the place for practices with no goal goes. The toast's Undo keeps that
         // place; linked again, the place goes.

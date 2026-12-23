@@ -7,6 +7,10 @@ import { holdTimers, pass, pickFrom, renderScreen, typeTime } from '../../app/te
 import type { Harness } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
+/** Add practice's own button, which on phone sits in the sheet's pinned foot rather than in the form. */
+const addOf = (form: HTMLElement) => screen.getAllByRole<HTMLButtonElement>('button', { name: 'Add practice' }).find((b) => b.form === form)!;
+
+
 afterEach(cleanup);
 
 // The harness clock is Monday Nov 2, 2026, in Chicago. The cadence is calendar quarters: Oct 1 to Dec 31.
@@ -1103,7 +1107,7 @@ describe('Goals', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /^Write the recipe, / }));
     editor = screen.getByRole('dialog', { name: 'Edit milestone' });
-    expect(within(editor).getByRole('checkbox', { name: 'In this plan, Oct 1 to Dec 31' })).toBeChecked();
+    expect(within(editor).getByRole('switch', { name: 'In this plan, Oct 1 to Dec 31' })).toBeChecked();
     expect(within(editor).queryByRole('button', { name: 'Mark not done' })).toBeNull();
     await userEvent.click(within(editor).getByRole('button', { name: 'Mark done' }));
     expect(await screen.findByText(/Nov 2: Marked Write the recipe done\./)).toBeVisible();
@@ -1361,7 +1365,8 @@ describe('Goals', () => {
       await userEvent.click(within(popup).getByRole('button', { name: 'Pause practice' }));
       await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.state).toBe('paused'));
       expect(await screen.findByText('Paused Stretch.')).toBeVisible();
-      await userEvent.selectOptions(within(popup).getByLabelText('Goal'), 'Run a 10k');
+      await userEvent.click(within(popup).getByRole('button', { name: /^Goal, / }));
+      await userEvent.click(within(screen.getByRole('listbox', { name: 'Goal' })).getByRole('option', { name: 'Run a 10k' }));
       expect((await record(t, 'practice', 'pr1'))?.target_min).toBe(15);
       await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
       await waitFor(async () => expect(await record(t, 'practice', 'pr1')).toMatchObject({ target_min: 30, objective_id: 'g2' }));
@@ -1380,7 +1385,7 @@ describe('Goals', () => {
       await userEvent.click(within(sheet).getByRole('button', { name: 'Rename Stretch' }));
       await userEvent.clear(within(sheet).getByLabelText('Name'));
       await userEvent.type(within(sheet).getByLabelText('Name'), 'Stretch daily');
-      fireEvent.change(within(sheet).getByLabelText('Usual time'), { target: { value: '18:30' } });
+      fireEvent.change(within(sheet).getByLabelText('Starts at'), { target: { value: '18:30' } });
       expect((await record(t, 'practice', 'pr1'))?.title).toBe('Stretch');
       await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
       await waitFor(async () => expect(await record(t, 'practice', 'pr1')).toMatchObject({ title: 'Stretch daily', preferred_times: [1110] }));
@@ -1396,10 +1401,10 @@ describe('Goals', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'Add practice' }));
       const form = screen.getByRole('form', { name: 'Add practice' });
-      await userEvent.click(within(form).getByRole('button', { name: 'Add practice' }));
+      await userEvent.click(addOf(form));
       expect(within(form).getByRole('alert')).toHaveTextContent('Give it a name.');
       await userEvent.type(within(form).getByLabelText('Name'), 'Juggling');
-      await userEvent.click(within(form).getByRole('button', { name: 'Add practice' }));
+      await userEvent.click(addOf(form));
       expect(await screen.findByText('Added Juggling and placed 6 sessions at their set times.')).toBeVisible();
       const rows = await t.db.all<{ objective_id: string | null; target_min: number }>("SELECT objective_id, target_min FROM practice WHERE title = 'Juggling'");
       expect(rows).toEqual([{ objective_id: null, target_min: 30 }]);

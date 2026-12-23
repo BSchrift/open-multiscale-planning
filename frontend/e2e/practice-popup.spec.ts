@@ -59,8 +59,8 @@ async function shoot(page: Page, target: Locator, path: (theme: string) => strin
 async function expectFrame(popup: Locator, first: 'Time block' | 'Actions', phone: boolean) {
   await expect(popup).toHaveClass(/\btaskpop\b/);
   await expect(popup.getByRole('region', { name: first })).toBeVisible();
-  await expect(popup.getByLabel('Goal')).toBeVisible();
-  await expect(popup.getByRole('group', { name: 'How often' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: /^Goal / })).toBeVisible();
+  await expect(popup.getByRole('radiogroup', { name: 'How often' })).toBeVisible();
   await expect(popup.locator('.taskpopbar').getByRole('button')).toHaveText(['Drop practice', 'Cancel', 'Save']);
   if (phone) {
     for (const button of await popup.getByRole('region', { name: first }).getByRole('button').all()) await expectTapTarget(button);
@@ -81,13 +81,14 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start now', 'Mark done', 'Move to…', 'Remove from calendar', 'Change its set times']);
   await expect(popup.getByRole('heading', { name: 'Piano practice' })).toBeFocused();
   await shoot(page, popup, shot('today-calendar'));
-  await popup.getByLabel('Goal').selectOption({ label: 'Keep fit' });
+  await popup.getByRole('button', { name: 'Goal Play music' }).click();
+  await page.getByRole('menu', { name: 'Goal' }).getByRole('menuitem', { name: 'Keep fit' }).click();
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(popup).toHaveCount(0);
   await expect(page.locator('.toast')).toContainText('Changed Piano practice.');
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await openBlock(page, later, phone);
-  await expect(popup.getByLabel('Goal')).toHaveValue('g');
+  await expect(popup.getByRole('button', { name: 'Goal Play music' })).toBeVisible();
   await popup.getByRole('button', { name: 'Cancel' }).click();
 
   // The Now card's name opens it with the session under way; on phone, the block under way does.
@@ -204,7 +205,12 @@ test("the prompt that logs a session, or on phone the session asking on itself, 
   if (phone) {
     await askOnBlock(page, /^Piano practice, 1pm to 1:30pm/);
     await openBlock(page, page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Piano practice, 1pm to 1:30pm/ }), true);
-  } else await page.getByRole('dialog', { name: 'Block ended' }).getByRole('button', { name: 'Piano practice' }).click();
+  } else {
+    // Desktop's Block ended card answers in the same words, each after its icon.
+    const prompt = page.getByRole('dialog', { name: 'Block ended' });
+    await expect(prompt.getByRole('button')).toHaveText(['Piano practice', 'Did it', 'Some', 'Skipped']);
+    await prompt.getByRole('button', { name: 'Piano practice' }).click();
+  }
   const popup = page.getByRole('dialog', { name: 'Piano practice' });
   await expectFrame(popup, 'Time block', phone);
   const asks = popup.getByRole('group', { name: 'How did it go?' });

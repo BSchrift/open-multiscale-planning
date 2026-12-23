@@ -10,6 +10,10 @@ import { goToStep, readFlow, writeFlow } from './flowState';
 import type { StepKey } from './flowState';
 import { moreLine } from './moreLine';
 
+/** Add practice's own button, which on phone sits in the sheet's pinned foot rather than in the form. */
+const addOf = (form: HTMLElement) => screen.getAllByRole<HTMLButtonElement>('button', { name: 'Add practice' }).find((b) => b.form === form)!;
+
+
 afterEach(() => {
   cleanup();
   localStorage.clear();
@@ -356,7 +360,7 @@ describe('This week on Plan', () => {
       expect(projects.querySelector('.staxis')).toHaveTextContent('This week');
       expect(projects.querySelectorAll('.sttrack .stweek')).toHaveLength(2);
       expect(within(screen.getByRole('region', { name: 'Practices' })).getByRole('button', { name: /^Stretch, / })).toHaveAccessibleName(
-        'Stretch, 15m every day, around 7am · 15m of 1h 45m this week',
+        'Stretch, 15m every day, at 7am · 15m of 1h 45m this week',
       );
     });
   });
@@ -792,116 +796,68 @@ describe('Planning ahead', () => {
       expect(await screen.findByRole('textbox', { name: 'Anything to do differently this stretch? (optional)' })).toHaveValue('Fewer projects');
     });
 
-    it('shows each practice as a summary, and Edit opens its fields in place until Save or Cancel', async () => {
+    it('shows each practice as a row that opens its popup over the flow, whose Save is one of planning’s changes', async () => {
       const { t } = await flow(layout, 'practices');
       expect(await screen.findByRole('heading', { name: 'Step 2 of 5, Practices. Your practices' })).toBeVisible();
-      expect(screen.getByText('Stretch')).toBeVisible();
-      expect(screen.getByText('15m every day, around 7am')).toBeVisible();
-      expect(screen.getByText('No goal')).toBeVisible();
-      expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+      const row = screen.getByRole('button', { name: 'Stretch' });
+      expect(row).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(screen.getByText('15m every day, at 7am')).toBeVisible();
+      expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull();
 
-      await userEvent.click(screen.getByRole('button', { name: 'Edit Stretch' }));
-      const editor = screen.getByRole('group', { name: 'Edit Stretch' });
-      expect(editor).toHaveFocus();
-      const name = within(editor).getByRole('textbox', { name: 'Name' });
-      await userEvent.clear(name);
-      await userEvent.type(name, 'Stretch and breathe');
-      await userEvent.selectOptions(within(editor).getByRole('combobox', { name: 'Goal for Stretch' }), 'Run a 10k');
-      // Pause acts at once; the fields wait for Save.
-      await userEvent.click(within(editor).getByRole('button', { name: 'Pause' }));
-      await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.state).toBe('paused'));
-      expect(await record(t, 'practice', 'pr1')).toMatchObject({ title: 'Stretch' });
-      expect((await record(t, 'practice', 'pr1'))?.objective_id ?? null).toBeNull();
-      await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
+      await userEvent.click(row);
+      let popup = await screen.findByRole('dialog', { name: 'Stretch' });
+      await userEvent.click(within(popup).getByRole('button', { name: 'Rename Stretch' }));
+      await userEvent.clear(within(popup).getByLabelText('Name'));
+      await userEvent.type(within(popup).getByLabelText('Name'), 'Stretch and breathe');
+      await userEvent.click(within(popup).getByRole('button', { name: /^Goal, / }));
+      await userEvent.click(within(screen.getByRole('listbox', { name: 'Goal' })).getByRole('option', { name: 'Run a 10k' }));
+      await userEvent.click(within(popup).getByRole('button', { name: 'Weekdays' }));
+      fireEvent.change(within(popup).getByLabelText('Starts at'), { target: { value: '18:30' } });
+      await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
 
-      expect(await screen.findByText('Changed Stretch and breathe.', { selector: ':not(.sr)' })).toBeVisible();
-      expect(await record(t, 'practice', 'pr1')).toMatchObject({ title: 'Stretch and breathe', objective_id: 'g2' });
-      expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
-      expect(screen.getByText('Stretch and breathe')).toBeVisible();
-      expect(screen.getByText('Goal: Run a 10k')).toBeVisible();
-      expect(screen.getByText('Paused')).toBeVisible();
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Stretch and breathe' })).toHaveFocus());
+      const words = 'Changed Stretch and breathe to 15m every weekday, at 6:30pm';
+      expect(await screen.findByText(new RegExp(`^${words}`), { selector: ':not(.sr)' })).toBeVisible();
+      expect(await record(t, 'practice', 'pr1')).toMatchObject({ title: 'Stretch and breathe', objective_id: 'g2', days: [0, 1, 2, 3, 4], preferred_times: [1110] });
+      expect(screen.getByText('15m every weekday, at 6:30pm · Run a 10k')).toBeVisible();
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Stretch and breathe' })).toHaveFocus());
 
-      // Esc closes it with nothing changed; with changes it stays open and says so, and Cancel drops them.
-      await userEvent.click(screen.getByRole('button', { name: 'Edit Stretch and breathe' }));
+      // Esc with changes keeps the popup open and says so; Cancel drops them.
+      await userEvent.click(screen.getByRole('button', { name: 'Stretch and breathe' }));
+      popup = await screen.findByRole('dialog', { name: 'Stretch and breathe' });
+      await userEvent.click(within(popup).getByRole('button', { name: 'Weekends' }));
       await userEvent.keyboard('{Escape}');
-      expect(screen.queryByRole('group', { name: 'Edit Stretch and breathe' })).toBeNull();
-      expect(screen.getByRole('button', { name: 'Edit Stretch and breathe' })).toHaveFocus();
-      await userEvent.click(screen.getByRole('button', { name: 'Edit Stretch and breathe' }));
-      await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), ' slowly{Escape}');
-      expect(screen.getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
-      expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
-      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-      expect(screen.queryByRole('group', { name: 'Edit Stretch and breathe' })).toBeNull();
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Stretch and breathe' })).toHaveFocus());
-      expect((await record(t, 'practice', 'pr1'))?.title).toBe('Stretch and breathe');
+      expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
+      await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect((await record(t, 'practice', 'pr1'))?.days).toEqual([0, 1, 2, 3, 4]);
 
       // The save has its Undo with the rest of planning's changes.
-      await userEvent.click(undoButton('Changed Stretch and breathe.'));
+      await userEvent.click(screen.getByRole('button', { name: new RegExp(`^Undo: ${words}`) }));
       await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.title).toBe('Stretch'));
       expect((await record(t, 'practice', 'pr1'))?.objective_id ?? null).toBeNull();
     });
 
-    it('with one practice open and changed, Edit on another keeps it open and says so', async () => {
-      await flow(layout, 'practices', {
-        seed: async (w) => {
-          await seed(w);
-          await w.create('practice', { title: 'Read', target_min: 20, per: 'day', state: 'active' }, 'pr2');
-        },
-      });
-      await userEvent.click(await screen.findByRole('button', { name: 'Edit Stretch' }));
-      await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), ' daily');
-      await userEvent.click(screen.getByRole('button', { name: 'Edit Read' }));
-      expect(screen.getByRole('group', { name: 'Edit Stretch' })).toBeVisible();
-      expect(screen.getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
-      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-      await userEvent.click(screen.getByRole('button', { name: 'Edit Read' }));
-      expect(screen.getByRole('group', { name: 'Edit Read' })).toHaveFocus();
-    });
-
-    it('makes a new goal beside a practice’s goal and links it in one write, with Undo', async () => {
+    it('a paused practice says so by its name, and dropping one takes it off the list, with focus on Add practice', async () => {
       const { t } = await flow(layout, 'practices');
-      await userEvent.click(await screen.findByRole('button', { name: 'Edit Stretch' }));
-      const editor = screen.getByRole('group', { name: 'Edit Stretch' });
-      await userEvent.click(within(editor).getByRole('button', { name: 'Add goal for Stretch' }));
-      await userEvent.type(within(editor).getByRole('textbox', { name: 'Goal name' }), 'Keep fit{Enter}');
-      expect(await screen.findByText('Added goal Keep fit and linked Stretch.', { selector: ':not(.sr)' })).toBeVisible();
-      const goal = (await record(t, 'practice', 'pr1'))?.objective_id;
-      expect(await getRecord(t.db, 'objective', goal!)).toMatchObject({ title: 'Keep fit', state: 'active' });
-      expect(within(editor).getByRole('combobox', { name: 'Goal for Stretch' })).toHaveValue(goal);
-      await userEvent.click(undoButton('Added goal Keep fit and linked Stretch.'));
-      await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.objective_id).toBeNull());
-      expect((await getRecord(t.db, 'objective', goal!))?.deleted_at).toBeTruthy();
-    });
+      await userEvent.click(await screen.findByRole('button', { name: 'Stretch' }));
+      let popup = await screen.findByRole('dialog', { name: 'Stretch' });
+      await userEvent.click(within(popup).getByRole('button', { name: 'Pause practice' }));
+      await within(popup).findByRole('button', { name: 'Resume practice' });
+      await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
+      const row = await screen.findByRole('button', { name: 'Stretch, paused' });
+      expect(within(row).getByText('Paused')).toHaveClass('pill');
 
-    it('a new schedule shows in its summary on Save, and Cancel drops it', async () => {
-      const { t } = await flow(layout, 'practices');
-      await userEvent.click(await screen.findByRole('button', { name: 'Edit Stretch' }));
-      let editor = screen.getByRole('group', { name: 'Edit Stretch' });
-      await userEvent.click(within(editor).getByRole('button', { name: 'Weekdays' }));
-      fireEvent.change(within(editor).getByLabelText('Usual time'), { target: { value: '18:30' } });
-      await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('15m every weekday, around 6:30pm', { selector: ':not(.sr)' })).toBeVisible();
-      expect(await record(t, 'practice', 'pr1')).toMatchObject({ days: [0, 1, 2, 3, 4], preferred_times: [1110] });
-
-      await userEvent.click(screen.getByRole('button', { name: 'Edit Stretch' }));
-      editor = screen.getByRole('group', { name: 'Edit Stretch' });
-      await userEvent.click(within(editor).getByRole('button', { name: 'Weekends' }));
-      await userEvent.click(within(editor).getByRole('button', { name: 'Cancel' }));
-      expect(screen.getByText('15m every weekday, around 6:30pm', { selector: ':not(.sr)' })).toBeVisible();
-      expect((await record(t, 'practice', 'pr1'))?.days).toEqual([0, 1, 2, 3, 4]);
-    });
-
-    it('dropping a practice in its editor takes it off the list, with focus on Add practice', async () => {
-      const { t } = await flow(layout, 'practices');
-      await userEvent.click(await screen.findByRole('button', { name: 'Edit Stretch' }));
-      await userEvent.click(screen.getByRole('button', { name: 'Drop practice' }));
+      await userEvent.click(row);
+      popup = await screen.findByRole('dialog', { name: 'Stretch' });
+      const drop = within(popup).getByRole('button', { name: 'Drop practice' });
+      expect(drop).toHaveClass('danger');
+      await userEvent.click(drop);
       await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.state).toBe('ended'));
       expect(await screen.findByText('No practices yet.')).toBeVisible();
-      expect(screen.getByRole('button', { name: 'Add practice' })).toHaveFocus();
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Add practice' })).toHaveFocus());
     });
 
-    it('Add practice closes the form and shows the new practice as a summary, with focus on its Edit', async () => {
+    it('Add practice closes the form and shows the new practice as a row, with focus on it', async () => {
       await flow(layout, 'practices');
       const add = await screen.findByRole('button', { name: 'Add practice' });
       await userEvent.click(add);
@@ -913,12 +869,10 @@ describe('Planning ahead', () => {
       await userEvent.click(add);
       const form = screen.getByRole('form', { name: 'Add practice' });
       await userEvent.type(within(form).getByRole('textbox', { name: 'Name' }), 'Read about baking');
-      await userEvent.click(within(form).getByRole('button', { name: 'Add practice' }));
+      await userEvent.click(addOf(form));
       await waitFor(() => expect(screen.queryByRole('form', { name: 'Add practice' })).toBeNull());
-      expect(await screen.findByText('Read about baking')).toBeVisible();
-      expect(screen.getByText('30m every day, around 7am')).toBeVisible();
-      expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Read about baking' })).toHaveFocus());
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Read about baking' })).toHaveFocus());
+      expect(screen.getByText('30m every day, at 7am')).toBeVisible();
       expect(undoButton('Added practice Read about baking. Placed 6 sessions at their set times.')).toBeVisible();
     });
 

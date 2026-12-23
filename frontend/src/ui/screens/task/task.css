@@ -35,6 +35,17 @@
   font-size: var(--fs-heading);
 }
 
+/* A state pill sits straight after the name, and the close button stays at the end. */
+[data-layout] .taskpophead h2:has(+ .pill) {
+  flex: 0 1 auto;
+}
+
+[data-layout] .taskpophead > .pill {
+  flex: none;
+  align-self: center;
+  margin-right: auto;
+}
+
 [data-layout] .taskpopname {
   display: flex;
   align-items: center;

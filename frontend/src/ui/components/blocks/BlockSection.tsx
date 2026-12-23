@@ -1,7 +1,7 @@
 // A block, at the top of its task's, practice's or planning's popup when it opens from the block: when it is, how it
 // went and what it belongs to, as its details panel said, then what can be done to it. Start, or Start now for one later
 // today, for one not yet started today; Mark done for one later today or under way, and for a task's block on another
-// day or already answered, which finishes the task as from a list; Pause or Resume once the one under way has started;
+// day or already answered, which finishes the task as from a list, and Did it for a practice's under way; Pause or Resume once the one under way has started;
 // How did it go for one gone by with no answer, as the missed blocks sheet asks it, in a practice's words for a
 // practice's session, whose Some asks the time done; for planning, Start planning or Keep going, which open planning,
 // and neither Mark done nor How did it go, since finishing the plan finishes it; and
@@ -13,14 +13,13 @@ import { createContext, useContext, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { halfOfPractice, isPaused, nextBlock, partlyLeft, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
-import { dayRange, formatWeekdayLong, formatTimeOfDay, instantMs, localDate, spokenMinutes, weekday } from '../../../core/dates';
+import { dayRange, instantMs, localDate, spokenMinutes } from '../../../core/dates';
 import { planningWeekOf } from '../../../core/planning';
 import { blocksInRange } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
-import { practiceDays, practiceTime } from '../../../core/slots';
 import type { SlotContext } from '../../../core/slots';
-import type { LocalDate, Minutes, Practice } from '../../../core/types';
+import type { Minutes } from '../../../core/types';
 import { useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
 import { Menu } from '../Menu';
@@ -31,25 +30,6 @@ import { BlockStepper, CHOICES, WORDS } from './MissedSheet';
 import { useBlockCommands } from './useBlockCommands';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
-
-/**
- * "Taken off, it waits in To schedule for another time today. Next Monday it's back at 4pm.", or with no set time that
- * day, only the first sentence.
- */
-function takenOffLine(date: LocalDate, today: boolean, p: Practice | undefined): string {
-  const day = weekday(date);
-  const name = formatWeekdayLong(date);
-  const when = today ? 'today' : `on ${name}`;
-  const time = p && p.per === 'day' && practiceDays(p).includes(day) ? practiceTime(p, day) : null;
-  return `Taken off, it waits in To schedule for another time ${when}.${time === null ? '' : ` Next ${name} it's back at ${formatTimeOfDay(time)}.`}`;
-}
-
-/** Focus on the first of the practice's schedule fields in the popup around the section, to change its set times. */
-function toSchedule(from: HTMLElement | null) {
-  const target = from?.closest('[role="dialog"]')?.querySelector<HTMLElement>('.schedfields input, .schedfields button, .schedfields select');
-  target?.scrollIntoView?.({ block: 'center' });
-  target?.focus();
-}
 
 /** Where Move…'s choices open: this far below the button. */
 const MENU_GAP = 8;
@@ -82,8 +62,6 @@ export function BlockSection(props: {
   const ref = useRef<HTMLElement>(null);
   const askId = useId();
   const task = useQuery((sql) => (block.task_id ? getRecord(sql, 'task', block.task_id) : Promise.resolve(undefined)), [block.task_id]).data;
-  // A practice's session says what taking it off does, and when it's back, from the practice's own time that day.
-  const owner = useQuery((sql) => (block.practice_id ? getRecord(sql, 'practice', block.practice_id) : Promise.resolve(undefined)), [block.practice_id]).data;
   /** The time left while Partly asks for it. */
   const [left, setLeft] = useState<Minutes | null>(null);
   /** Move…'s choices, open below it. */
@@ -104,8 +82,9 @@ export function BlockSection(props: {
   // Mark done for a block still to come today, or the one under way, beside Start. One gone by has it in How did it go.
   // A task's block on another day, or answered, still finishes its task, while the task is open.
   const open = !!task && !task.done_at && !task.cancelled_at;
-  const doable = !planning && ((today && !block.result && !gone) || (!asking && open));
   const underWay = today && !block.result && !gone && !early;
+  // A practice's session is answered, Did it, only once it's under way.
+  const doable = !planning && (practice ? underWay : (today && !block.result && !gone) || (!asking && open));
   // Mark done now says when the next block is, as the Now card does.
   const day = useQuery((sql) => (underWay ? blocksInRange(sql, dayRange(date, zone)) : Promise.resolve(undefined)), [underWay, date, zone]).data;
 
@@ -205,7 +184,7 @@ export function BlockSection(props: {
           {doable && (
             <Button size="compact" type="button" pending={actions.pending} onClick={done}>
               <Icon name="done" size={16} />
-              Mark done
+              {practice ? words.done : 'Mark done'}
             </Button>
           )}
           {underWay && block.started_at && !planning && (
@@ -223,17 +202,6 @@ export function BlockSection(props: {
               Remove from calendar
             </Button>
           )}
-        </div>
-      )}
-      {practice && props.onRemove && (
-        <div className="stack8 small quiet">
-          <p>{takenOffLine(date, today, owner)}</p>
-          <div>
-            {/* The practice's popup has its schedule below this section. */}
-            <Button variant="link" className="small" type="button" onClick={() => toSchedule(ref.current)}>
-              Change its set times
-            </Button>
-          </div>
         </div>
       )}
       {moveAt && moves.length > 0 && <Menu label="Move to" entries={moves} at={moveAt} onChoose={moveTo} onClose={closeMoves} />}

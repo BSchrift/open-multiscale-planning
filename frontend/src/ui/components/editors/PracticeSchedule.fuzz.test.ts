@@ -71,14 +71,14 @@ describe('a practice schedule', () => {
     const slot = fc.tuple(fc.integer({ min: 0, max: 1380 }), fc.integer({ min: 15, max: 60 })).map(([start, length]) => ({ date: '2026-12-14', start, end: start + length }));
     fuzz(anyPractice(), slot, fc.integer({ min: 0, max: 6 }), fc.integer({ min: 0, max: 120 }), (p, s, day, wasMin) => {
       const q = keepQuestion(p, s, day as Weekday, wasMin);
-      const said = [q.what, q.question, q.replaces, ...q.choices.flatMap((c) => [c.label, c.done])].join(' ');
+      const said = [q.question, ...q.choices.flatMap((c) => [c.label, c.done])].join(' ');
       expect(said).not.toMatch(/NaN|undefined/);
     });
   });
 
   it('fixed practices', () => {
     // Once a TypeError, from a day past Sunday.
-    expect(practiceRule({ per: 'day', days: [0, 9] as Weekday[], preferred_times: [420], target_min: 30 })).toBe('30m on Mon, around 7am');
+    expect(practiceRule({ per: 'day', days: [0, 9] as Weekday[], preferred_times: [420], target_min: 30 })).toBe('30m on Mon, at 7am');
     expect(spokenMinutes(0)).toBe('0 minutes');
     // A time that isn't a time of day is left out, not said as '-1:-30 AM'.
     expect(practiceRule({ per: 'day', days: [0], preferred_times: [-30], target_min: 30 }, true)).toBe('30 minutes on Monday, any time');

@@ -2,7 +2,7 @@
 // goal field beside either that makes the goal and links it in one write. Every write goes through act, so each has
 // Undo.
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { formatDate, nowInstant } from '../../../core/dates';
 import { applyPlanChange } from '../../../core/plan';
@@ -182,61 +182,5 @@ export function GoalPicker(props: { item: Linked; goals: readonly Objective[]; a
         </div>
       )}
     </Popover>
-  );
-}
-
-/**
- * A practice's goal, as a select named for it, with + New goal after it. A pick waits for its editor's Save, as the
- * other fields do, while a new goal is made and linked at once, with Undo.
- */
-export function GoalField(props: { item: Linked; goals: readonly Objective[]; act: Act; value: string | null; onChange(goal: string | null): void }) {
-  const { item } = props;
-  const { layout } = useApp();
-  const link = useLink(props.act, props.goals);
-  const [adding, setAdding] = useState(false);
-  const selectRef = useRef<HTMLSelectElement>(null);
-  const back = () => {
-    setAdding(false);
-    setTimeout(() => selectRef.current?.focus());
-  };
-  return (
-    <div className="stack8">
-      <label className="popfield">
-        Goal
-        <select
-          ref={selectRef}
-          className="field"
-          aria-label={`Goal for ${item.title}`}
-          value={props.value ?? ''}
-          onChange={(event) => props.onChange(event.target.value || null)}
-        >
-          <option value="">No goal</option>
-          {linkable(props.goals).map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.title}
-            </option>
-          ))}
-        </select>
-      </label>
-      {adding ? (
-        <NewGoalForm
-          label="Goal name"
-          submit="Add and link"
-          onCancel={back}
-          onAdd={async (title) => {
-            const saved = await link.make(item, title);
-            if (saved) back();
-            return saved;
-          }}
-        />
-      ) : (
-        <div>
-          <button className={newGoalClass(layout)} type="button" aria-label={`Add goal for ${item.title}`} onClick={() => setAdding(true)}>
-            <Icon name="plus" size={16} />
-            Add goal
-          </button>
-        </div>
-      )}
-    </div>
   );
 }

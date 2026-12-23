@@ -3,12 +3,14 @@
 // opens the task's popup (BlockPopup). Where a session is named away from a calendar, such as the Now card, Done and the
 // prompts, it opens over the page with the same section (BlockName), and a practice's card in To schedule and its row on
 // Goals open it with no block. Top to bottom: its name, which a tap renames; the block's section, or Pause or Resume practice with no
-// block; its goal, its schedule (how often, each session's length and its time) and its notes; then Drop practice,
+// block; its goal, its schedule (how often, each session's length and its time, which a session's popup folds into one row
+// in its own words) and its notes; then Drop practice,
 // Cancel and Save. The fields save together on Save, with Undo, as the editor on Goals saves them; the actions save as
-// they go, each with its own Undo. A dropped practice shows its block and says so. Planning has no fields: it's
+// they go, each with its own Undo. A paused practice says so in a Paused pill by its name, and a dropped one shows its
+// block with a Dropped pill. Planning has no fields: it's
 // the app's own task, finished by finishing the plan, so its popup has its block's section and Close.
 
-import { useEffect } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
@@ -21,8 +23,10 @@ import { useQuery } from '../../app/store';
 import type { PopFor } from '../../components/blocks/BlockName';
 import { BlockSection } from '../../components/blocks/BlockSection';
 import { Button } from '../../components/ds/Button';
-import { GoalSelect, usePracticeActions, usePracticeDraft } from '../../components/editors/PracticeEditor';
-import { ScheduleFields } from '../../components/editors/PracticeSchedule';
+import { Icon } from '../../components/ds/Icon';
+import { Pill } from '../../components/Pill';
+import { GoalField, usePracticeActions, usePracticeDraft } from '../../components/editors/PracticeEditor';
+import { scheduleRule, ScheduleFields } from '../../components/editors/PracticeSchedule';
 import { HomeNotes } from '../notes/NoteList';
 import { TaskPopupFor } from '../task';
 import { PopupShell } from '../task/PopupShell';
@@ -57,8 +61,11 @@ async function loadPractice(sql: Sql, id: string) {
   return { practice: await getRecord(sql, 'practice', id), goals: await listRecords(sql, 'objective') };
 }
 
+/** How Save writes: planning logs the change with its own Undo. */
+type Write = NonNullable<Parameters<typeof usePracticeDraft>[1]['write']>;
+
 /** close has the fields Save wrote, for Goals, whose row moves to the practice's new goal. */
-export function PracticePopupFor(props: { id: string; close(saved?: Fields<'practice'>): void; block?: ReactNode }) {
+export function PracticePopupFor(props: { id: string; close(saved?: Fields<'practice'>): void; block?: ReactNode; write?: Write }) {
   const { id, close } = props;
   const data = useQuery((sql) => loadPractice(sql, id), [id]).data;
   // Deleted, here or on another device, it has nothing left to show.
@@ -67,18 +74,30 @@ export function PracticePopupFor(props: { id: string; close(saved?: Fields<'prac
     if (gone) close();
   }, [gone, close]);
   if (!data?.practice || gone) return null;
-  return <PracticePopup key={id} practice={data.practice} goals={data.goals} close={close} block={props.block} />;
+  return <PracticePopup key={id} practice={data.practice} goals={data.goals} close={close} block={props.block} write={props.write} />;
 }
 
-function PracticePopup(props: { practice: Practice; goals: readonly Objective[]; close(saved?: Fields<'practice'>): void; block?: ReactNode }) {
+function PracticePopup(props: { practice: Practice; goals: readonly Objective[]; close(saved?: Fields<'practice'>): void; block?: ReactNode; write?: Write | undefined }) {
   const { practice: p, close } = props;
-  const draft = usePracticeDraft(p, { onClose: close });
+  const draft = usePracticeDraft(p, { onClose: close, ...(props.write ? { write: props.write } : {}) });
   const { paused, pause, end } = usePracticeActions(p, close);
+  // Opened from a session, its schedule is one row in its own words, which opens the fields in place.
+  const [shown, setShown] = useState(false);
+  const fieldsId = useId();
+  const open = shown || !!draft.daysError;
+  const fields = (
+    <ScheduleFields
+      value={draft.form.schedule}
+      onChange={(schedule) => draft.edit({ schedule })}
+      daysError={draft.daysError}
+      mondayRef={draft.monday}
+      summary={!props.block}
+    />
+  );
   if (p.state === 'ended') {
     return (
-      <PopupShell label={p.title} name={p.title} leave={closed(close)} close={close}>
+      <PopupShell label={p.title} name={p.title} state={<Pill>Dropped</Pill>} leave={closed(close)} close={close}>
         {props.block}
-        <p className="small quiet">{p.title} was dropped. No sessions are planned, and its history stays.</p>
       </PopupShell>
     );
   }
@@ -86,11 +105,12 @@ function PracticePopup(props: { practice: Practice; goals: readonly Objective[];
     <PopupShell
       label={p.title}
       name={draft.form.title}
+      state={paused && <Pill>Paused</Pill>}
       rename={(title) => draft.edit({ title })}
       leave={draft.leave}
       close={close}
       error={draft.error}
-      remove={{ label: 'Drop practice', run: () => void end() }}
+      remove={{ label: 'Drop practice', run: () => void end(), look: 'destructive' }}
       save={{
         ref: draft.saveRef,
         submit: (event) => {
@@ -108,8 +128,18 @@ function PracticePopup(props: { practice: Practice; goals: readonly Objective[];
           </div>
         </section>
       )}
-      <GoalSelect goals={props.goals} value={draft.form.objective_id ?? ''} onChange={(id) => draft.edit({ objective_id: id || null })} />
-      <ScheduleFields value={draft.form.schedule} onChange={(schedule) => draft.edit({ schedule })} daysError={draft.daysError} mondayRef={draft.monday} />
+      <GoalField goals={props.goals} value={draft.form.objective_id ?? ''} onChange={(id) => draft.edit({ objective_id: id || null })} />
+      {props.block ? (
+        <div className="schedfold">
+          <button className="schedrow" type="button" aria-expanded={open} aria-controls={open ? fieldsId : undefined} aria-label={scheduleRule(draft.form.schedule, true)} onClick={() => setShown(!open)}>
+            <span>{scheduleRule(draft.form.schedule)}</span>
+            <Icon name={open ? 'chevron-up' : 'chevron-down'} size="text" />
+          </button>
+          {open && <div id={fieldsId}>{fields}</div>}
+        </div>
+      ) : (
+        fields
+      )}
       <HomeNotes home={{ type: 'practice', id: p.id }} />
     </PopupShell>
   );

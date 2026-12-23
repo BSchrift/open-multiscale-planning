@@ -749,7 +749,7 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   });
   const errors = await openWeek(page, [...records.filter((r) => r.id !== 'pr' && r.id !== 'b2'), run, off(3, '07:00', '07:30'), off(6, '09:30', '10:00')]);
   // A card in the sheet on phone; on desktop, a chip on Friday above the calendar.
-  const friday = phone ? 'Morning run, 30m, usually 9:30am, Practice on Friday, to schedule' : 'Morning run, Practice, 30 minutes on Friday around 9:30 AM, to schedule';
+  const friday = phone ? 'Morning run, 30m, at 9:30am, Practice on Friday, to schedule' : 'Morning run, Practice, 30 minutes on Friday at 9:30 AM, to schedule';
   // On phone, Friday on the strip, whose sheet of what's waiting holds Friday's session.
   if (phone) await (await openStrip(page)).getByRole('button', { name: /^Fri Nov 6/ }).tap();
   const lane = phone ? await waitingSheet(page) : page;

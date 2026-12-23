@@ -234,7 +234,7 @@ describe('Schedule on desktop', () => {
     // Practices are up first, so the first one is being placed without a click.
     const cur = now();
     expect(within(cur).getByRole('heading', { name: 'Morning stretch' })).toBeInTheDocument();
-    expect(within(cur).getByText('Practice, 30m on Tue and Wed, around 7am')).toBeInTheDocument();
+    expect(within(cur).getByText('Practice, 30m on Tue and Wed, at 7am')).toBeInTheDocument();
     expect(within(cur).getByText('Tue Nov 3, 7am to 7:30am (30m)')).toBeInTheDocument();
     expect(within(cur).getByText('Also this week: Wed, 7am.')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Suggested .*: use this time$/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Suggested Wed Nov 4, 7am: use this time']);
@@ -342,7 +342,7 @@ describe('Schedule on desktop', () => {
     const session = await screen.findByRole('group', { name: /^Morning stretch, Tue Nov 3, 7am to 7:30am, Practice\./ });
     fireEvent.keyDown(session, { key: 'ArrowDown' });
     const ask = await screen.findByRole('group', { name: 'Use 7:15am in future weeks too?' });
-    expect(ask).toHaveAccessibleDescription('Morning stretch moved to Tue, 7:15am.');
+    expect(ask).not.toHaveAccessibleDescription();
     // Moving a block leaves the task being placed as it was.
     expect(rowButton(/^Collect the sources/)).toHaveAttribute('aria-current', 'step');
     expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['No, just this week', 'Yes, on Tuesdays', 'Yes, on Tuesdays and Wednesdays']);
@@ -896,7 +896,7 @@ describe('Schedule on phone', () => {
     await waitFor(() => expect(session()).toBeInTheDocument());
     fireEvent.pointerDown(session(), { clientY: 300, button: 0 });
     fireEvent.pointerUp(window, { clientY: 300 });
-    expect(await screen.findByText('Practice, 30m on Tue and Wed, around 7am')).toBeInTheDocument();
+    expect(await screen.findByText('Practice, 30m on Tue and Wed, at 7am')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Use this in future weeks too?' })).toBeNull();
     // A practice's session is taken off its day, to wait in To schedule.
     expect(screen.getByRole('button', { name: 'Remove from calendar' })).toBeInTheDocument();
@@ -908,7 +908,7 @@ describe('Schedule on phone', () => {
     fireEvent.pointerMove(window, { clientY: 348 });
     fireEvent.pointerUp(window, { clientY: 348 });
     const ask = await screen.findByRole('dialog', { name: 'Use this in future weeks too?' });
-    expect(within(ask).getByRole('group', { name: 'Use 8am in future weeks too?' })).toHaveAccessibleDescription('Morning stretch moved to Tue, 8am.');
+    expect(within(ask).getByRole('group', { name: 'Use 8am in future weeks too?' })).not.toHaveAccessibleDescription();
     await userEvent.click(within(ask).getByRole('button', { name: 'No, just this week' }));
     expect(screen.queryByRole('dialog', { name: 'Use this in future weeks too?' })).toBeNull();
   });

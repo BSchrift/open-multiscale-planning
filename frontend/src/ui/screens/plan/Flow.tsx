@@ -15,11 +15,11 @@ import { recorded } from '../../../core/undo';
 import { colourOf, hereCounts, matchesFilter } from '../../../core/tags';
 import { usePlanningTime } from '../planning/usePlanningTime';
 import type { Writer } from '../../../core/records';
-import type { Fields, PlanProgress, Practice } from '../../../core/types';
+import type { Fields, PlanProgress } from '../../../core/types';
 import { useNav, useOverlay } from '../../app/nav';
 import type { Layout } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
-import { PracticeAdd, PracticeFields, practiceRule, ProjectAdd, useLeave } from '../../components/editors';
+import { PracticeAdd, practiceRule, ProjectAdd, useLeave } from '../../components/editors';
 import type { SaidChange } from '../../components/editors';
 import { SheetOnPhone } from '../../components/editors/SheetOnPhone';
 import { processWords } from '../../components/inbox/InboxList';
@@ -52,7 +52,7 @@ import {
   writeFlow,
 } from './flowState';
 import type { StepKey } from './flowState';
-import { GoalField, NewGoalForm, useAdd } from './GoalPicker';
+import { NewGoalForm, useAdd } from './GoalPicker';
 import { GoalsStep, shownGoals } from './GoalsStep';
 import { InboxStep, itemCount } from './InboxStep';
 import { FitBlock, standing } from './FitBlock';
@@ -63,6 +63,10 @@ import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { ItemRow } from '../../components/ds/Layout';
+import { KindMark } from '../../components/ds/Parts';
+import { useFocusLanding } from '../../components/useFocusLanding';
+import { PracticePopupFor } from '../practice';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
 import { StepTabs } from '../../components/ds/StepTabs';
@@ -186,86 +190,50 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
   const { data, phone, act } = props;
   const add = useAdd(act);
   const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const addRef = useRef<HTMLButtonElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
-  // The open editor's way out other than Save or Cancel, so opening another keeps its unsaved changes.
-  const leave = useRef<(() => boolean) | null>(null);
-  // The practice whose Edit takes focus once it's on screen: after Save or Cancel, or after adding, when the new one
-  // arrives.
-  const focusEdit = useRef<string | null>(null);
-  const editRef = (id: string) => (el: HTMLButtonElement | null) => {
-    if (el && focusEdit.current === id) {
-      focusEdit.current = null;
-      el.focus();
-    }
-  };
-  const close = (id: string) => {
-    focusEdit.current = id;
-    setEditing(null);
-  };
-  const edit = (id: string) => {
-    if (leave.current && !leave.current()) return;
-    focusEdit.current = null;
-    setEditing(id);
-  };
-  // The editor takes focus as it opens, in place of the Edit that opened it.
-  useEffect(() => cardRef.current?.focus(), [editing]);
+  const listRef = useRef<HTMLDivElement>(null);
+  const land = useFocusLanding();
+  const rowOf = (id: string) => listRef.current?.querySelector<HTMLElement>(`[data-task="${CSS.escape(id)}"]`);
+  // The new practice's row takes focus once it arrives, from Add practice, which has it as the form closes.
+  const added = useRef<string | null>(null);
+  useEffect(() => {
+    const row = added.current && rowOf(added.current);
+    if (!row) return;
+    added.current = null;
+    row.focus();
+  });
+  // Its popup's changes are planning's, in What changed with their Undo.
   const write = (id: string) => (build: (w: Writer) => Promise<SaidChange>) => act(`edit-${id}`, (done) => (done as SaidChange).said, build);
   const practices = data.practices.filter((p) => p.state !== 'ended');
-  const goalLine = (p: Practice) => {
-    const goal = data.objectives.find((g) => g.id === p.objective_id);
-    return goal ? `Goal: ${goal.title}` : 'No goal';
-  };
   const btn = { size: 'compact' as const };
   return (
     <div className={phone ? 'stack' : 'wrap stack'}>
       <StepHead head={props.head}>Your practices</StepHead>
-      {practices.map((p) =>
-        editing === p.id ? (
-          <div
-            key={p.id}
-            ref={cardRef}
-            className="card stack8"
-            role="group"
-            aria-label={`Edit ${p.title}`}
-            tabIndex={-1}
-            onKeyDown={(event) => event.key === 'Escape' && leave.current?.()}
-          >
-            <span className="strong">{p.title}</span>
-            <PracticeFields
-              practice={p}
-              goals={data.objectives}
-              goalField={(value, onChange) => (
-                <GoalField item={{ type: 'practice', id: p.id, title: p.title, goal: p.objective_id ?? null }} goals={data.objectives} act={act} value={value} onChange={onChange} />
-              )}
-              write={write(p.id)}
-              leaveRef={leave}
-              onClose={() => close(p.id)}
-              onEnded={() => {
-                setEditing(null);
-                addRef.current?.focus();
-              }}
-            />
-          </div>
-        ) : (
-          <div key={p.id} className="card between">
-            <div className="grow">
-              <div>
-                <span className="strong">{p.title}</span> {p.state === 'paused' && <Pill tone="grey">Paused</Pill>}
-              </div>
-              <div className="small quiet">{practiceRule(p)}</div>
-              <div className="small quiet">{goalLine(p)}</div>
-            </div>
-            <Button ref={editRef(p.id)} {...btn} type="button" aria-label={`Edit ${p.title}`} onClick={() => edit(p.id)}>
-              Edit
-            </Button>
-          </div>
-        ),
+      {practices.length > 0 ? (
+        <div ref={listRef} className="card pracrows">
+          {practices.map((p) => {
+            const goal = data.objectives.find((g) => g.id === p.objective_id)?.title;
+            return (
+              <ItemRow
+                key={p.id}
+                id={p.id}
+                title={p.title}
+                lead={<KindMark kind="practice" />}
+                meta={`${practiceRule(p)}${goal ? ` · ${goal}` : ''}`}
+                metaSaid={`${practiceRule(p, true)}${goal ? `, ${goal}` : ''}`}
+                states={[p.state === 'paused' && 'paused']}
+                marks={p.state === 'paused' && <Pill>Paused</Pill>}
+                onOpen={() => setOpen(p.id)}
+              />
+            );
+          })}
+        </div>
+      ) : (
+        <p className={phone ? 'small quiet' : 'quiet'}>No practices yet.</p>
       )}
-      {practices.length === 0 && <p className={phone ? 'small quiet' : 'quiet'}>No practices yet.</p>}
       {adding && (
-        <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onAdded={(id) => (focusEdit.current = id)} onClose={() => setAdding(false)} />
+        <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onAdded={(id) => (added.current = id)} onClose={() => setAdding(false)} />
       )}
       {/* Stays while the form is open, so closing it has somewhere to give focus back to. */}
       <div>
@@ -273,6 +241,17 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
           Add practice
         </Button>
       </div>
+      {open && (
+        <PracticePopupFor
+          id={open}
+          write={write(open)}
+          close={() => {
+            // Dropped, its row goes, so focus goes to Add practice.
+            land(() => rowOf(open) ?? addRef.current);
+            setOpen(null);
+          }}
+        />
+      )}
       <Continue phone={phone} label="Practices look right" onClick={props.onNext} />
     </div>
   );

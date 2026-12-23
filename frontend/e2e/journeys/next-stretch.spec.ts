@@ -41,7 +41,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   const add = page.getByRole('form', { name: 'Add practice' });
   await add.getByLabel('Name').fill('Read about baking');
   await add.getByRole('slider', { name: 'Each session' }).fill('15');
-  await add.getByLabel('Usual time').fill('07:30');
+  await add.getByLabel('Starts at').fill('07:30');
   await add.getByRole('button', { name: 'Add practice' }).click();
   // Set to 7:30am every day, it lands at that time from tomorrow, today's having passed.
   await expect(page.getByText('Added Read about baking and placed 6 sessions at their set times.')).toBeVisible();
@@ -102,7 +102,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await target.fill('20');
   await expect(target).toHaveAttribute('aria-valuetext', '20 minutes');
   await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(flow.getByText('20m every day, around 7:30am', { exact: true })).toBeVisible();
+  await expect(flow.getByText('20m every day, at 7:30am', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit Read about bread' })).toBeFocused();
   await next('Practices look right');
 

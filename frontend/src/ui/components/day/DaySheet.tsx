@@ -21,7 +21,7 @@ export function DaySheet(props: { day: LocalDate; rows: readonly DayListRow[]; n
       <h2 ref={head} tabIndex={-1}>
         {title}
       </h2>
-      <ul ref={list} className="dllist">
+      <ul ref={list} role="list" className="dllist">
         {listed.map(draw)}
       </ul>
       {noDay.turn}

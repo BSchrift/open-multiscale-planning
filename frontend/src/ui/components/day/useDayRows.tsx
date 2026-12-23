@@ -65,8 +65,6 @@ export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: 
     fading: listed.filter((r) => leaving.has(r.task.id)).length,
     /** The rows ticked on the day. */
     done: rows.filter((r) => r.done && !leaving.has(r.task.id)),
-    /** A row's circle, by its task's title. */
-    circle,
     /** Focuses a row's circle, by its task's title. */
     focus: (title: string) => land(() => circle(title)),
     draw: (row: DayListRow) => <DayRow key={row.task.id} row={row} today={today} leaving={leaving.has(row.task.id)} onToggle={toggle} onLeft={() => left(row.task.id)} actions={row.done ? actions && { end: actions.end } : actions} />,

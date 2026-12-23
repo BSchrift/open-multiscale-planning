@@ -5,7 +5,7 @@
 
 import { useId, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
-import { weekStart } from '../../../core/dates';
+import { weekDates, weekStart } from '../../../core/dates';
 import type { DayListRow, NoDayRow } from '../../../core/dayList';
 import { dayWords, noDaySaid } from '../../../core/dayWords';
 import type { LocalDate } from '../../../core/types';
@@ -13,10 +13,14 @@ import { useStickyState } from '../../app/store';
 import { useWeekActions } from '../../screens/week/useWeekActions';
 import { Button } from '../ds/Button';
 import { Fold } from '../ds/Fold';
+import { Icon } from '../ds/Icon';
 import { useFocusLanding } from '../useFocusLanding';
 import type { RowActions } from './DayRow';
 import { GiveDay } from './GiveDay';
 import { useDayRows } from './useDayRows';
+
+/** How soon after a press gives a task the day another there is taken as the same one, pressed twice. */
+const TWICE_MS = 400;
 
 export function useNoDay(props: {
   rows: readonly NoDayRow[];
@@ -33,6 +37,11 @@ export function useNoDay(props: {
   const act = useWeekActions();
   const land = useFocusLanding();
   const list = useRef<HTMLUListElement>(null);
+  const turn = useRef<HTMLButtonElement>(null);
+  // When a task was last given the day by a press. The rows close up under the finger as it moves, so a second press
+  // would land on another row's button, or shut the section.
+  const gaveAt = useRef(-Infinity);
+  const twice = () => performance.now() - gaveAt.current < TWICE_MS;
   const listId = useId();
   const [open, setOpen] = useStickyState('today.noDayOpen', false);
   // Opened by a press here, rather than as it was kept.
@@ -40,12 +49,18 @@ export function useNoDay(props: {
   const rows = day < today ? [] : props.rows;
   const words = dayWords(day, today);
   const said = words.said.charAt(0).toUpperCase() + words.said.slice(1);
+  // On the week's last day there's no other to give.
+  const others = weekDates(weekStart(day)).some((d) => d >= today && d !== day);
 
-  /** Once a row has gone, focus goes to the same button on the next, or the one before, or to the list's heading. */
+  /**
+   * Once a row has gone, focus goes to the same button on the next that has one, or the one before, never to a circle,
+   * where the next press would mark a task done. Then to the section's own button, or with nothing left here the list's
+   * heading.
+   */
   const moveOn = (row: DayListRow) => {
     const at = rows.findIndex((r) => r.task.id === row.task.id);
-    const to = rows[at + 1] ?? rows[at - 1];
-    land(() => (to ? (dayButton(to) ?? circle(to.task.title)) : head.current));
+    const to = rows.slice(at + 1).find((r) => r.canHaveDay) ?? rows.slice(0, at).findLast((r) => r.canHaveDay);
+    land(() => (to ? dayButton(to) : rows.length > 1 ? turn.current : head.current));
   };
   const dayButton = (row: DayListRow) => list.current?.querySelector<HTMLElement>(`[data-give="${CSS.escape(row.task.id)}"]`);
   const end = (row: DayListRow) =>
@@ -57,31 +72,36 @@ export function useNoDay(props: {
           size="compact"
           type="button"
           data-give={row.task.id}
-          aria-label={`${said}: ${row.task.title}`}
-          onClick={(e) => {
-            // The row before moves down to where this one was, so a double click would give that one the day too.
-            if (e.detail > 1) return;
+          aria-label={`${said}, add day: ${row.task.title}`}
+          // Focus goes on to the next row's: held down, Enter mustn't press that too.
+          onKeyDown={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
+          onClick={() => {
+            if (twice()) return;
+            gaveAt.current = performance.now();
             moveOn(row);
             props.onGiven?.(row.task.id);
             void act.giveDay(row.task, day, undefined, () => land(() => dayButton(row)));
           }}
         >
+          <Icon name="plus" size={16} />
           {words.shown}
         </Button>
-        <GiveDay
-          task={row.task}
-          week={weekStart(day)}
-          today={today}
-          icon
-          onGive={(to) => {
-            if (!to) return;
-            moveOn(row);
-            if (to === day) props.onGiven?.(row.task.id);
-          }}
-        />
+        {others && (
+          <GiveDay
+            task={row.task}
+            week={weekStart(day)}
+            today={today}
+            icon
+            onGive={(to) => {
+              if (!to) return;
+              moveOn(row);
+              if (to === day) props.onGiven?.(row.task.id);
+            }}
+          />
+        )}
       </>
     );
-  const { listed, circle, draw } = useDayRows(rows, today, list, head, { ...props.actions, end });
+  const { listed, draw } = useDayRows(rows, today, list, head, { ...props.actions, end });
 
   // A row just ticked is still here as it fades.
   if (!listed.length) return { turn: null, list: null, open: false, opened: false };
@@ -89,6 +109,7 @@ export function useNoDay(props: {
     turn: (
       <h3 className="dlnoday">
         <Button
+          ref={turn}
           variant="quiet"
           size="compact"
           iconEnd={open ? 'chevron-up' : 'chevron-down'}
@@ -97,17 +118,21 @@ export function useNoDay(props: {
           aria-controls={listId}
           aria-label={noDaySaid(rows.length, weekStart(day), weekStart(today))}
           onClick={() => {
+            if (twice()) return;
             setOpen(!open);
             setPressed(!open);
           }}
         >
-          No day yet <span className="dlcount">{rows.length}</span>
+          <span>
+            No day yet <span className="dlcount">{rows.length}</span>
+          </span>
         </Button>
       </h3>
     ),
     list: (
-      <Fold open={open} id={listId}>
-        <ul ref={list} className="dllist dlnodaylist">
+      // Keyed, so another fold drawn in its place as it goes isn't taken for it.
+      <Fold key="no-day" open={open} id={listId}>
+        <ul ref={list} role="list" aria-label="No day yet" className="dllist dlnodaylist">
           {listed.map(draw)}
         </ul>
       </Fold>

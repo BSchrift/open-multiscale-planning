@@ -46,7 +46,11 @@ export function DayListColumn(props: { rows: DayListRow[]; before: DayListRow[];
         <span className="sr">{count.said}</span>
       </div>
       <NewTimeRow rows={before} today={today} />
-      {listed.length > 0 && <ul className="dllist">{listed.map(draw)}</ul>}
+      {listed.length > 0 && (
+        <ul role="list" className="dllist">
+          {listed.map(draw)}
+        </ul>
+      )}
       <AddLine day={today} today={today}>
         {done.length > 0 && (
           <Button variant="quiet" size="compact" className="dldone" type="button" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
@@ -55,7 +59,9 @@ export function DayListColumn(props: { rows: DayListRow[]; before: DayListRow[];
         )}
       </AddLine>
       <Fold open={showDone && done.length > 0}>
-        <ul className="dllist">{done.map(draw)}</ul>
+        <ul role="list" className="dllist">
+          {done.map(draw)}
+        </ul>
       </Fold>
       {noDay.turn}
       {noDay.list}

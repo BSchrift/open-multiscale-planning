@@ -1,7 +1,7 @@
 // Every change Week makes, as one transaction each with its message and Undo. Both layouts share it.
 
 import { moveBlock, placeBlock, placeSession, removeBlock, skipPractice, skipSession, unscheduleBlock } from '../../../core/blocks';
-import { formatTimeOfDay, formatWeekday, formatWeekdayLong, localDate, nowInstant, weekday } from '../../../core/dates';
+import { formatTimeOfDay, formatWeekday, formatWeekdayLong, localDate, nowInstant, today, weekday } from '../../../core/dates';
 import { betweenOf, dayFields } from '../../../core/dayList';
 import type { PlanChange } from '../../../core/plan';
 import { sessionDay, weekPickId, weekPlanId } from '../../../core/records';
@@ -99,7 +99,7 @@ export function useWeekActions() {
           const fields = dayFields(date, null, { deadline: task.deadline === true, between: betweenOf(task) });
           return { writes: [...removed, { type: 'task', id: task.id, fields: await w.set('task', task.id, fields) }] };
         },
-        date ? `Moved ${task.title} to ${formatWeekdayLong(date)}, no set time` : `Removed ${task.title} from ${formatWeekdayLong(task.schedule?.type === 'once' ? task.schedule.from! : task.next_due!)}`,
+        date ? `Moved ${task.title} to ${date === today(clock) ? 'today' : formatWeekdayLong(date)}, no set time` : `Removed ${task.title} from ${formatWeekdayLong(task.schedule?.type === 'once' ? task.schedule.from! : task.next_due!)}`,
         { name: date ? 'Move' : 'Remove from day', subject: { type: 'task', id: task.id }, after: undone },
         { focusUndo: !!blockId },
       ),

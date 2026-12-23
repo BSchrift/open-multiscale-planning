@@ -52,13 +52,13 @@ export function DayListBand(props: {
   const [all, setAll] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const [pinned, setPinned] = useState(!big);
-  // Given the day from No day yet: shown besides the two rows, so each is seen to move up, till that's closed.
+  // Given the day from No day yet: shown besides the two rows, so each is seen to move up, till that's closed or empty.
   const [given, setGiven] = useState<ReadonlySet<string>>(new Set());
 
   const actions = useRowActions(day, blocks);
   const { listed, fading, done, focus, draw } = useDayRows(rows, today, band, head, actions);
   const noDay = useNoDay({ rows: noDayRows(props.noDay, blocks, day), day, today, head, actions, onGiven: (id) => setGiven((s) => new Set(s).add(id)) });
-  if (noDay.turn && !noDay.open && given.size) setGiven(new Set());
+  if (!noDay.open && given.size) setGiven(new Set());
   const drawn = !empty || day === today || !!noDay.turn;
 
   // Pinned while the day row and the list fit in a third of the screen. Where Today lands the day, and what the day brings
@@ -113,6 +113,14 @@ export function DayListBand(props: {
         {done.length} done
       </Button>
     );
+  // Under their button, and before No day yet's heading, whose rows these aren't.
+  const doneRows = (
+    <Fold key="done" open={showDone && more === 0 && done.length > 0} id={doneId}>
+      <ul role="list" className="dllist">
+        {done.map(draw)}
+      </ul>
+    </Fold>
+  );
   if (!drawn) return null;
   return (
     <section ref={band} className={`dlband${pinned ? ' pinned' : ''}${big ? ' dlbig' : ''}${empty ? ' dlempty' : ''}`} aria-labelledby={titleId}>
@@ -157,14 +165,16 @@ export function DayListBand(props: {
         </div>
         <Fold open={!folded} id={listId}>
             <NewTimeRow rows={before} today={today} />
-            {shown.length > 0 && <ul className="dllist">{shown.map(draw)}</ul>}
+            {shown.length > 0 && (
+              <ul role="list" className="dllist">
+                {shown.map(draw)}
+              </ul>
+            )}
+            {noDay.turn && doneRows}
             <AddLine day={day} today={today}>
               {noDay.turn ?? doneTurn('dldone')}
             </AddLine>
-            <Fold open={showDone && more === 0 && done.length > 0} id={doneId}>
-              <ul className="dllist">{done.map(draw)}</ul>
-            </Fold>
-            {noDay.list}
+            {noDay.turn ? noDay.list : doneRows}
         </Fold>
       </div>
       {actions.shown}

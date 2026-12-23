@@ -191,7 +191,9 @@
 }
 
 .dlnoday .dlcount {
+  margin-left: var(--space-1);
   color: var(--ink-3);
+  font-size: var(--fs-meta);
   font-weight: var(--fw-regular);
 }
 
@@ -199,13 +201,10 @@
   color: var(--ink-3);
 }
 
-/* Its rows end with the day shown and the calendar for another, both quiet, since every row has them. That leaves the name
-   less room, so the meta follows it, on the next line where it doesn't fit. */
-.dlnodaylist .dlname {
-  flex: 0 1 auto;
-}
-
+/* Its rows end with the day shown and the calendar for another, both quiet, since every row has them, the calendar's icon
+   under the meta of the day's rows above. That leaves the name less room, so its meta goes under it in every row. */
 .dlnodaylist .dlmeta {
+  flex-basis: 100%;
   margin-left: 0;
 }
 
@@ -214,14 +213,49 @@
   min-width: 0;
 }
 
-.dlnodaylist .dlgive {
+[data-layout] .dlnodaylist .dlgive {
+  gap: var(--space-1);
+  min-width: var(--tap);
   padding-inline: var(--space-2);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
   white-space: nowrap;
 }
 
 .dlnodaylist .giveday > .btn-icon {
+  margin-inline-end: calc((var(--icon-md) - var(--tap)) / 2);
   border-color: transparent;
   background: transparent;
+}
+
+[data-layout='desktop'] .dlnodaylist .giveday > .btn-icon {
+  margin-inline-end: calc((var(--icon-md) - var(--tap-compact)) / 2);
+}
+
+/* On phone, where its button is on Add task's line, a hairline parts it from the day's own tasks. */
+[data-layout='phone'] .dlnodaylist > .dlrow:first-child {
+  border-top-color: var(--hairline);
+}
+
+/* Focus coming to it as the row before goes brings it clear of the toast, which at the accessibility sizes is several
+   lines tall. */
+[data-layout='phone'] .dlnodaylist .dlgive {
+  scroll-margin-bottom: var(--space-4);
+}
+
+[data-layout='phone'] .dlbig .dlnodaylist .dlgive {
+  scroll-margin-bottom: 65vh;
+}
+
+/* There the days go under the name, starting where it does, and their icons grow with the words. */
+[data-layout] .dlbig .dlnodaylist .dlgive {
+  padding-inline-start: 0;
+}
+
+.dlbig .dlnodaylist .dlend .ico {
+  width: 1em;
+  height: 1em;
+  font-size: var(--fs-label);
 }
 
 /* A row's day (GiveDay): on desktop its calendar hangs from the row's end. */

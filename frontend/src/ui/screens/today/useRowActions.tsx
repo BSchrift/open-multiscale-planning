@@ -14,6 +14,7 @@ import type { LocalDate, Task } from '../../../core/types';
 import { useNav } from '../../app/nav';
 import { useApp } from '../../app/store';
 import { useDayTick } from '../../components/day/useDayTick';
+import { useFocusLanding } from '../../components/useFocusLanding';
 import { Menu, nativeMenu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
 import { useOpenTask } from '../../components/task/TaskName';
@@ -32,6 +33,7 @@ export function useRowActions(date: LocalDate, blocks: readonly DayBlock[]) {
   const open = useOpenTask();
   const act = useWeekActions();
   const ticks = useDayTick();
+  const land = useFocusLanding();
   const lane = useToSchedule(date);
   const { landing, takeOff, asking } = useLanding(lane?.model.blocks ?? [], lane?.week ?? weekStart(date));
   const [menu, setMenu] = useState<{ row: DayListRow; at: { x: number; y: number }; from: HTMLElement } | null>(null);
@@ -65,8 +67,12 @@ export function useRowActions(date: LocalDate, blocks: readonly DayBlock[]) {
       ? [{ id: 'move', label: 'Move to', icon: 'week' as const, submenu: [...daysOf(task), 'separator' as const, { id: 'pick', label: 'Pick a day…' }] }]
       : []),
   ];
-  const choose = (row: DayListRow, id: string) => {
+  const choose = (row: DayListRow, id: string, from: HTMLElement) => {
     const { task } = row;
+    // Done, placed or moved, the row goes: focus goes on to the next one's name, or the one before.
+    const li = from.closest('li');
+    const next = li?.nextElementSibling ?? li?.previousElementSibling;
+    if (next && id !== 'choose' && id !== 'pick') land(() => next.querySelector<HTMLElement>('.dlname'));
     if (id === 'done') void ticks.tick(row);
     else if (id === 'choose') nav.go('week', { place: task.id });
     else if (id === 'pick') open(task.id);
@@ -76,7 +82,7 @@ export function useRowActions(date: LocalDate, blocks: readonly DayBlock[]) {
     } else if (id.startsWith('day:')) void act.giveDay(task, id.slice(4));
   };
   const openMenu = (row: DayListRow, at: { x: number; y: number }, from: HTMLElement) => {
-    if (platform.showMenu) void platform.showMenu(nativeMenu(entries(row.task))).then((id) => id && choose(row, id));
+    if (platform.showMenu) void platform.showMenu(nativeMenu(entries(row.task))).then((id) => id && choose(row, id, from));
     else setMenu({ row, at, from });
   };
   const close = () => {
@@ -127,7 +133,7 @@ export function useRowActions(date: LocalDate, blocks: readonly DayBlock[]) {
             onClose={close}
             onChoose={(id) => {
               close();
-              choose(menu.row, id);
+              choose(menu.row, id, menu.from);
             }}
           />
         )}

@@ -64,17 +64,14 @@ const resume: Action = async (page) => {
 };
 
 /**
- * Still going, answered from a notification, as the main process hands it to the page: notify.action. Its block goes back
- * to an hour first, so it's as the notification says, as the app checks, and doesn't grow with each answer.
+ * Still going, answered from a notification, as the main process hands it to the page: notify.action. The notification
+ * names the block's times, which the app checks, and each answer makes the block half an hour longer.
  */
 const answer = (apps: ReadonlyMap<Page, ElectronApplication>): Action =>
   async function answer(page) {
     const reminder_id = await page.evaluate(async (id) => {
-      const { db } = window.multiscaleElectron as ElectronBridge;
-      const [block] = await db.all('SELECT start, task_id FROM time_block WHERE id = ?', [id]);
-      const end = new Date(Date.parse(String(block!.start)) + 3_600_000).toISOString();
-      await db.run('UPDATE time_block SET "end" = ? WHERE id = ?', [end, id]);
-      return [id, 'block_end', block!.start, end, block!.task_id].join(' ');
+      const [block] = await (window.multiscaleElectron as ElectronBridge).db.all('SELECT * FROM time_block WHERE id = ?', [id]);
+      return [id, 'block_end', block!.start, block!.end, block!.task_id].join(' ');
     }, ANSWER_BLOCK);
     const response = { reminder_id, block_id: ANSWER_BLOCK, action_id: 'still_going' };
     await apps.get(page)!.evaluate(({ BrowserWindow }, r) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('notification:response', r)), response);
@@ -83,7 +80,7 @@ const answer = (apps: ReadonlyMap<Page, ElectronApplication>): Action =>
   };
 
 for (const scenario of DATA_SCENARIOS) {
-  test(`${scenario}: capture, the shortcut, screens, resume, heap, popup, Process, drag, notifications, planning and starts`, async () => {
+  test(`${scenario}: capture, the shortcut, screens, resume, heap, popup, Process, drag, planning, notifications and starts`, async () => {
     const data = await dataFolder(scenario);
     const builds = [];
     for (const target of macTargets()) {
@@ -99,7 +96,9 @@ for (const scenario of DATA_SCENARIOS) {
     await interleave(builds, resume, false);
     await interleaveShortcut(builds);
     for (const { page, results } of builds) results.add('mem.heap', [await heapMb(page)]);
-    for (const action of [popup, processStep, drag, answer(new Map(builds.map((b) => [b.page, b.app]))), plan]) await interleaveLater(builds, action, false);
+    for (const action of [popup, processStep, drag, plan]) await interleaveLater(builds, action, false);
+    // At most 30, as a launch KPI has, so its block, tomorrow's, ends in the next night.
+    await interleaveLater(builds, answer(new Map(builds.map((b) => [b.page, b.app]))), false, Math.min(30, SAMPLES));
     for (const { app } of builds) await app.close();
 
     // Starts, from the launch to Today interactive: the first launch of a pair after the data folder was last opened,

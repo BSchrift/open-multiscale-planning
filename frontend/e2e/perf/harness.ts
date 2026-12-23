@@ -355,13 +355,13 @@ export async function interleave(builds: { page: Page; results: Results }[], act
  * long as a capture. A base from before then has no marks for them, so it's left out, and this checkout's numbers come
  * with nothing to compare.
  */
-export async function interleaveLater(builds: { page: Page; results: Results }[], action: Action, phone: boolean) {
+export async function interleaveLater(builds: { page: Page; results: Results }[], action: Action, phone: boolean, samples = Math.ceil(SAMPLES / 3)) {
   const marked = [];
   for (const build of builds) {
     if (build.results.target === 'this' || (await marks(build.page, action, phone))) marked.push(build);
     else console.log(`${action.name}: ${build.results.target} is from before its marks`);
   }
-  await interleave(marked, action, phone, Math.ceil(SAMPLES / 3), Math.ceil(WARMUP / 4));
+  await interleave(marked, action, phone, samples, Math.ceil(WARMUP / 4));
 }
 
 /** Whether a build makes the action's measures. */

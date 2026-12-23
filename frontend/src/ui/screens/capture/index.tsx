@@ -884,7 +884,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       <Sheet label="Capture" onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
         <form ref={form} className={`stack capform${listShown ? ' listing' : ''}`} onSubmit={submit}>
           <PinnedBar edge="top" className="caphead">
-            <SheetHead title="Capture" onClose={close} />
+            {/* At the largest text the × keeps the head to one line, so the name and Save both fit above the keyboard. */}
+            <SheetHead title="Capture" onClose={close} close={large ? 'icon' : 'word'} />
           </PinnedBar>
           <input
             id={ids.field}

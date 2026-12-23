@@ -94,6 +94,23 @@
   padding: var(--space-2) var(--space-4) 0;
 }
 
+:root[data-text='large'] [data-layout='phone'] .caphead > .sheethead {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root[data-text='large'] [data-layout='phone'] .caphead > .sheethead > .grabber {
+  grid-column: 1 / -1;
+}
+
+:root[data-text='large'] [data-layout='phone'] .caphead > .sheethead > h2 {
+  grid-column: 1;
+  text-align: start;
+}
+
+:root[data-text='large'] [data-layout='phone'] .caphead > .sheethead > .sheetclose {
+  grid-column: 2;
+}
+
 /* The foot runs edge to edge too, and takes the sheet's bottom padding. */
 [data-layout='phone'] .sheet:has(> .capform > .capfootp) {
   padding-bottom: 0;
@@ -260,6 +277,11 @@
   margin: 0 calc(-1 * var(--space-4));
   overflow-y: auto;
   border-block: 1px solid var(--hairline);
+}
+
+/* At the largest text a match takes two lines and its own room above and under them. */
+:root[data-text='large'] [data-layout='phone'] .capform > .pkopts {
+  min-height: calc(2 * var(--lh-label) + var(--space-8));
 }
 
 /* A title wraps rather than being cut short, so it can be read whole at the larger text sizes. */

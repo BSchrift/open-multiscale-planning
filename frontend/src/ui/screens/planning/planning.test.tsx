@@ -72,7 +72,7 @@ describe('the planning frame', () => {
     const save = within(row).getByRole('button', { name: 'Save and exit' });
     expect(save).not.toHaveClass('pri');
     expect(save).not.toHaveClass('plain');
-    const add = within(row).getByRole('button', { name: 'Add a task, one off, milestone or project' });
+    const add = await within(row).findByRole('button', { name: 'Add a task, one off, milestone or project' });
     // Outlined, since it adds: not the bare look of an icon button that only opens or moves.
     expect(add).toHaveClass('btn-icon');
     expect(add).not.toHaveClass('bare');

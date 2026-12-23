@@ -78,7 +78,7 @@ test('with no cadence, Plan your first stretch asks how often first, and the fir
   expect(errors).toEqual([]);
 });
 
-test("planned without a cadence, the stretch starts in three days, Finish says to plan whenever you like, and its toast's Undo takes the plan back", async ({ page }, info) => {
+test("planned without a cadence, the stretch starts in three days, Finish says to plan whenever you like, and its toast's Undo takes the plan back", async ({ page }) => {
   const errors = await open(page, [...records, noCadence]);
   await fromMenu(page, 'Plan without a cadence');
   await expect(heading(page, 'Step 1 of 5, Goals. Are these still your goals?')).toBeFocused();

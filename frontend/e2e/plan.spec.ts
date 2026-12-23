@@ -152,7 +152,7 @@ test('plans the next stretch: a milestone in by name and by dragging, then Finis
   expect(errors).toEqual([]);
 });
 
-test('never planned, plans this stretch from today, its end changed, then the next comes as before', async ({ page }, info) => {
+test('never planned, plans this stretch from today, its end changed, then the next comes as before', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await openPlan(page, records);

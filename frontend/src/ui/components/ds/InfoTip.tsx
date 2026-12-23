@@ -88,10 +88,11 @@ function Tip(props: { id: string; label: string; button: HTMLElement; onClose(ba
       set('maxHeight', Math.max(room, 0));
       const x = Math.max(inset('Left'), Math.min(at.left, right - el.offsetWidth));
       const y = Math.max(inset('Top'), Math.min(up ? at.top - GAP - el.offsetHeight : at.bottom + GAP, bottom - el.offsetHeight));
-      // From where it's drawn now: a sheet part way through a slide places what's fixed inside it from its own corner.
-      const now = el.getBoundingClientRect();
-      set('left', (parseFloat(el.style.left) || 0) + x - now.left);
-      set('top', (parseFloat(el.style.top) || 0) + y - now.top);
+      // From the corner what's fixed here is placed from, which the layer behind it fills: the window's, or a sheet's own
+      // part way through a slide.
+      const corner = el.previousElementSibling!.getBoundingClientRect();
+      set('left', x - corner.left);
+      set('top', y - corner.top);
       frame = requestAnimationFrame(place);
     };
     place();

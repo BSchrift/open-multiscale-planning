@@ -116,8 +116,11 @@ for (const [name, { on, words, show }] of Object.entries(TIPS)) {
     await expect(scope).toBeVisible();
     await expect(button).toBeFocused();
 
-    // Its own button, under what takes a press outside.
+    // Its own button, under what takes a press outside. With reduced motion, it's by its button just the same.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await button.click();
+    await expect(tip).toBeVisible();
+    await expectInWindow(page, tip);
     const at = (await button.boundingBox())!;
     await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
     await expect(tip).toHaveCount(0);

@@ -61,6 +61,8 @@
   text-align: left;
   overflow-wrap: break-word;
   animation: infotip-in var(--dur-fast) var(--ease);
+  /* It keeps to its button at once, with reduced motion too, which gives everything a transition of a moment. */
+  transition: none;
 }
 
 .infotip:focus {

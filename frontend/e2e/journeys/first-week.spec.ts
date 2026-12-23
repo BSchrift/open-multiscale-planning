@@ -1,6 +1,6 @@
 import { expect, test } from '../platform';
 import { planCard, startPlanningOnToday } from '../seed';
-import { askOnBlock, showNow, waitingSheet } from '../today';
+import { askOnBlock, closeWaiting, showNow, waitingSheet } from '../today';
 import { addMilestones, addProject, addTasks, chicago, firstRun, jumpTo, openProject, pane, processTo, slide, start, tab, TZ } from './journey';
 
 // From an empty first run to a planned week, then the day itself: check-in, end-of-block answers, and rescheduling.
@@ -164,6 +164,8 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
     const time = (await toast.textContent())!.replace('Placed Write the opening scene, Thu Nov 5, ', '');
     // Still to come, so a slider on Thursday's day.
     await expect(page.getByRole('slider', { name: new RegExp(`^Write the opening scene, ${time} to `) })).toBeVisible();
+    // The sheet it was chosen in comes back, so the next can be placed.
+    await closeWaiting(page);
   } else {
     await lane.getByRole('button', { name: 'Write the opening scene, Partly done today, 45m left, Project, to schedule' }).click();
     await page.getByRole('group', { name: 'Suggested times for Write the opening scene' }).getByRole('button').first().click();

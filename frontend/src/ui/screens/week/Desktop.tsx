@@ -450,7 +450,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     (offset === 0 || offset === 1) && !placing
       ? weekPlan?.finished_at
         ? { label: `Change ${name}'s plan`, run: () => nav.openFlow('planning', { week: data.week, step: 'schedule' }) }
-        : !card || card.state === 'set'
+        : cardInput && (!card || card.state === 'set')
           ? { label: begun ? 'Keep going' : 'Start planning', run: () => void planning.start(data.week) }
           : null
       : null;

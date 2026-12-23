@@ -108,14 +108,6 @@
   font-size: var(--fs-label);
 }
 
-[data-layout] .inboxtick input {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
 /* On phone each control is a full tap target, the project picker takes its own row, and the other two share the next. */
 [data-layout='phone'] .inboxbar .link {
   min-width: var(--tap);
@@ -123,11 +115,6 @@
 
 [data-layout='phone'] .inboxlist > .inboxtick {
   padding-right: var(--space-4);
-}
-
-[data-layout='phone'] .inboxtick input {
-  width: 22px;
-  height: 22px;
 }
 
 [data-layout='phone'] .inboxsend {

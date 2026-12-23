@@ -151,8 +151,9 @@ export function OneOffDateForm(props: {
 /**
  * The day on a one off's meta line, as a quiet button that opens its editor, and the editor for under the row: null for
  * a repeat or a finished one. Closing puts focus back on the button. Its name is the words it shows, then what it does.
+ * more: words follow it on the line, so it ends with the comma before them, which then never starts a line of its own.
  */
-export function useOneOffDay(task: Task): { control: ReactNode; editor: ReactNode } {
+export function useOneOffDay(task: Task, more = false): { control: ReactNode; editor: ReactNode } {
   const today = useToday();
   const [open, setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -175,7 +176,10 @@ export function useOneOffDay(task: Task): { control: ReactNode; editor: ReactNod
         aria-label={`${day ? `${day.shown}, ${verb.toLowerCase()}` : verb} for ${task.title}`}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        {day?.shown ?? verb}
+        <span>
+          {day?.shown ?? verb}
+          {more && <span className="oocomma">,</span>}
+        </span>
       </Button>
     ),
     editor: open && <OneOffDateForm task={task} onClose={close} />,

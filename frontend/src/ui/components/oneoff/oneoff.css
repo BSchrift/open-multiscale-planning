@@ -110,6 +110,10 @@
   white-space: normal;
   text-align: start;
 }
+/* The large text sizes need its room for the day. */
+:root[data-text='large'] .oocomma {
+  display: none;
+}
 [data-layout='desktop'] .btn.plain.ooday {
   --reach: calc((var(--tap-compact) - 1lh) / 2);
   --aside: var(--space-1);
@@ -125,6 +129,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--space-4);
+}
+[data-layout] .ooquiet > .btn {
+  text-align: start;
 }
 [data-layout='desktop'] .oodate > .actionbar:not(.stacked) {
   justify-content: flex-start;

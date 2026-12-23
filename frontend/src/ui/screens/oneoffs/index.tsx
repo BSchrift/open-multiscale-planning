@@ -204,7 +204,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
             <h2 className="foldhead">
               <span id={repeatingId}>Repeating</span> <span className="foldcount">{repeating.length}</span>
             </h2>
-            <div className="card">{list(repeating)}</div>
+            <div className="card tasklist dllist">{list(repeating)}</div>
           </section>
         )}
         {laterRows.length > 0 && (

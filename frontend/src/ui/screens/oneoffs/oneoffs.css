@@ -11,9 +11,10 @@
   margin-inline-start: auto;
 }
 
-/* The slot measures itself, so it says how wide it is to wrap by: its Tags button, or with tags chosen the whole line. */
+/* The slot measures itself, so it says how wide it is to wrap by: its Tags button, or with tags chosen the whole line.
+   From 40pt text Tags and Add one off are wider than the phone together, and take a line each. */
 [data-layout='phone'] .oocontrols > .tagslot {
-  flex: 1 1 5em;
+  flex: 1 1 4.2em;
 }
 [data-layout='phone'] .oocontrols > .tagslot:has(.tagcount) {
   flex-basis: 100%;
@@ -41,4 +42,9 @@
 
 [data-layout] .oneoffs .oofinished h3 {
   margin-top: var(--space-2);
+}
+
+/* With no Add task on its line, Done today starts where the page's other folds do. */
+.oneoffs .taskfoot > .tasksdone {
+  margin-left: 0;
 }

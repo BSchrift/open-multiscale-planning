@@ -124,10 +124,9 @@
 
 /* On phone, Search is a page: the results in a card, and the field low above the tab bar, by the thumb, or above the
    keyboard while it's up. */
-/* Room under the results for the field, which grows with the text. It fades in as it shows, as the dialog does. */
+/* Room under the results for the field, which grows with the text. */
 [data-layout='phone'] .srpage {
   padding-bottom: calc(2 * var(--lh-body) + var(--space-8));
-  animation: srin var(--dur-medium) var(--ease);
 }
 
 /* A title wraps rather than end in an ellipsis. */

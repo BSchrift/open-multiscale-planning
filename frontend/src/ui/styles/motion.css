@@ -134,11 +134,11 @@
   animation: screen-out var(--dur-slow) var(--ease) both;
 }
 
-/* What a page floats on the window, such as Inbox's Process button, keeps its place on the page while the page moves.
+/* What a page floats on the window, Inbox's Process button and Search's field, keeps its place on the page while it moves.
    Moving, the page holds it from the top of what it scrolls rather than from the window, so it's put back by the
    page's scroll, which motion.ts sets on it (--scrolled). */
-.pane[data-enter] .tray,
-.pane[data-leave] .tray {
+.pane[data-enter] :is(.tray, .srdock),
+.pane[data-leave] :is(.tray, .srdock) {
   translate: 0 var(--scrolled);
 }
 

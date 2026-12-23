@@ -223,40 +223,49 @@ p {
   bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 16px);
 }
 
-/* The page scrolls behind the bar, so the ground fills its margins, beside it and down to the foot of the screen, and
-   the page shows only above it: two solid shadows, 16px wider each way, one down past the home indicator. */
-[data-layout='phone'] .tabs {
-  position: absolute;
-  inset: auto 0 0;
-  z-index: var(--z-nav);
-  box-shadow: var(--shadow-1), 0 var(--space-4) 0 var(--space-4) var(--ground), 0 var(--space-12) 0 var(--space-4) var(--ground);
+/* Search's circle stands at the tab bar's end, as iOS puts a search tab, and the bar leaves it room. It's as tall as the
+   bar: a button's padding, icon, gap and words, or its least height (phone.css), then the bar's own padding and edges. */
+[data-layout='phone'] :is(.tabs, .tabsearch) {
+  --bar: calc(max(50px, 3 * var(--space-1) + var(--icon-lg) + 1.2 * var(--fs-caption)) + 2 * var(--space-1) + 2px);
+  --circle: calc(var(--bar) + var(--space-2));
 }
 
-/* Search's circle at the tab bar's end, as iOS puts a search tab, as tall as the bar, which leaves it room. */
+/* The page scrolls behind the bar and the circle, so the ground fills round both and down to the foot of the screen, and
+   the page shows only above them: two solid shadows, 16px wider each way, one down past the home indicator, and the same
+   two again as far along as the circle goes. */
 [data-layout='phone'] .tabs {
-  right: calc(60px + var(--space-2));
+  position: absolute;
+  inset: auto var(--circle) 0 0;
+  z-index: var(--z-nav);
+  box-shadow:
+    var(--shadow-1),
+    0 var(--space-4) 0 var(--space-4) var(--ground),
+    0 var(--space-12) 0 var(--space-4) var(--ground),
+    var(--circle) var(--space-4) 0 var(--space-4) var(--ground),
+    var(--circle) var(--space-12) 0 var(--space-4) var(--ground);
 }
 
 [data-layout='phone'] .tabsearch {
   position: absolute;
   right: var(--space-4);
   bottom: max(var(--space-2), env(safe-area-inset-bottom));
-  z-index: calc(var(--z-raised) + 3);
+  z-index: var(--z-nav);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 60px;
-  height: 60px;
+  width: var(--bar);
+  height: var(--bar);
+  padding: 0;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-circle);
-  background: var(--card);
+  background: var(--raised);
   color: var(--ink-2);
   box-shadow: var(--shadow-1);
 }
 
 [data-layout='phone'] .tabsearch[aria-current='page'] {
   background: var(--accent-tint);
-  color: var(--project-ink);
+  color: var(--accent-text);
 }
 
 [data-layout='phone'] .tabsearch svg {

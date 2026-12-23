@@ -163,19 +163,37 @@ test("phone: the page doesn't show beside or under the floating tab bar as it sc
   await tabButton(page, 'Inbox').click();
   const inbox = pane(page, 'Inbox');
   await expect(inbox.getByText('Thing to sort 12')).toBeAttached();
-  const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
   const view = page.viewportSize()!;
-  // Beside the bar, clear of its rounded corners, and under it to the foot of the screen.
-  const beside = { x: 0, y: bar.y + 20, width: bar.x, height: bar.height - 40 };
-  const under = { x: 0, y: bar.y + bar.height, width: view.width, height: view.height - bar.y - bar.height };
-  const looks = async () => Promise.all([beside, under].map((clip) => page.screenshot({ clip, animations: 'disabled' })));
-  const before = await looks();
-  for (const top of [120, 240]) {
-    await inbox.evaluate((el, y) => el.scrollTo({ top: y }), top);
-    await expect.poll(() => inbox.evaluate((el) => el.scrollTop)).toBe(top);
-    const now = await looks();
-    expect(now[0]!.equals(before[0]!), `beside the bar, scrolled to ${top}`).toBe(true);
-    expect(now[1]!.equals(before[1]!), `under the bar, scrolled to ${top}`).toBe(true);
+  // At the usual and the largest text, with a home button and with a home indicator, which WebKit here has no way to add.
+  for (const colorScheme of ['light', 'dark'] as const) {
+    for (const [body, foot] of [[17, 8], [17, 34], [53, 34], [53, 8]] as const) {
+      const at = `${colorScheme}, ${body}pt text, ${foot}px below the bar`;
+      await page.emulateMedia({ colorScheme });
+      await textSize(page, body);
+      await page.addStyleTag({ content: `[data-layout='phone'] .tabs { margin-bottom: ${foot}px !important; } [data-layout='phone'] .tabsearch { bottom: ${foot}px !important; }` });
+      await inbox.evaluate((el) => el.scrollTo({ top: 0 }));
+      await settled(page);
+      const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
+      const circle = (await page.getByRole('button', { name: 'Search', exact: true }).boundingBox())!;
+      expect(bar.y + bar.height, at).toBeCloseTo(view.height - foot, 0);
+      // Search's circle at the bar's end stands level with it, as tall as it is.
+      expect([Math.round(circle.y), Math.round(circle.height), Math.round(circle.width)], at).toEqual([bar.y, bar.height, bar.height].map(Math.round));
+      // Beside the bar, clear of its rounded corners: before it, and after it round Search's circle; and under both to the
+      // foot of the screen.
+      const beside = { x: 0, y: bar.y + 20, width: bar.x, height: bar.height - 40 };
+      const after = { ...beside, x: bar.x + bar.width, width: view.width - bar.x - bar.width };
+      const under = { x: 0, y: bar.y + bar.height, width: view.width, height: view.height - bar.y - bar.height };
+      const looks = async () => Promise.all([beside, after, under].map((clip) => page.screenshot({ clip, animations: 'disabled' })));
+      const before = await looks();
+      for (const top of [120, 240]) {
+        await inbox.evaluate((el, y) => el.scrollTo({ top: y }), top);
+        await expect.poll(() => inbox.evaluate((el) => el.scrollTop)).toBe(top);
+        const now = await looks();
+        for (const [i, where] of ['beside the bar', "beside the bar and Search's circle", 'under the bar'].entries()) {
+          expect(now[i]!.equals(before[i]!), `${where}, scrolled to ${top}, ${at}`).toBe(true);
+        }
+      }
+    }
   }
 });
 

@@ -622,7 +622,7 @@
 /* The whole head drags the sheet, so the phone doesn't scroll it instead. */
 .sheethead.phone {
   touch-action: none;
-  grid-template-columns: minmax(var(--tap), 1fr) auto minmax(var(--tap), 1fr);
+  grid-template-columns: minmax(var(--tap), 1fr) minmax(0, auto) minmax(max-content, 1fr);
 }
 
 .sheethead.phone h2 {

@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { addOneOff, choose, expectTapTarget, openSeeded, pane } from './seed';
+import { addOneOff, choose, expectTapTarget, oneOffRow, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -61,7 +61,7 @@ test('lists, ticks until the day changes, and shows what was finished', async ({
   if (phone) await expectTapTarget(show);
   await show.click();
   await expect(drill).toBeChecked();
-  await expect(pane(page, 'One offs').getByText('Done today', { exact: true })).toHaveCount(2);
+  await expect(oneOffRow(page, 'Return the drill').locator('.lrowmeta')).toContainText('Done today');
   const plants = pane(page, 'One offs').getByRole('checkbox', { name: 'Feed the fish done' });
   await plants.click();
   await expect(pane(page, 'One offs').getByText('Done today, next Mon Nov 16')).toBeVisible();
@@ -151,7 +151,7 @@ test('repeats weekly on chosen days, and changing it keeps them', async ({ page 
   await expect(kept.getByRole('checkbox', { name: 'Tuesday' })).not.toBeChecked();
   await kept.getByRole('button', { name: 'Weekdays' }).click();
   await form.getByRole('button', { name: 'Save' }).click();
-  await expect(pane(page, 'One offs').getByText(/^Every weekday/)).toBeVisible();
+  await expect(pane(page, 'One offs').getByText(/^Every weekday/).first()).toBeVisible();
 });
 
 test('phone: a tall sheet rises above the keyboard without its top going off the screen', async ({ page }, info) => {

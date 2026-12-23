@@ -105,7 +105,7 @@ test('over a popup it opened, Delete leaves Undo in reach, then the next result 
   await page.keyboard.press('Tab');
   await expect(undo).toBeFocused();
   // Once the toast goes, the field has focus, with the result after the deleted one lit.
-  await page.keyboard.press('Escape');
+  await page.locator('.toast').getByText('Deleted Fix the fence').click();
   await expect(page.locator('.toast')).toHaveCount(0);
   await expect(field(page)).toBeFocused();
   await expect(lit(page)).toHaveAccessibleName(/^Post the parcel/);

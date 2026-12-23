@@ -173,7 +173,7 @@ test('a one off added with a date and a time of day lands then, said with Undo, 
   await shoot(page, info, 'oneoff-form');
   await form.getByRole('button', { name: 'Add one off' }).click();
   await expect(page.getByText('Placed Renew passport at its set time, Wed 9am.')).toBeVisible();
-  await expect(list.getByRole('button', { name: 'Wed Dec 2, update day for Renew passport' })).toBeVisible();
+  await expect(list.getByRole('button', { name: 'Wed, update day for Renew passport' })).toBeVisible();
   if (phone) return;
   // On Week, it's a block at its time, as a block placed by hand is.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();

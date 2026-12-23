@@ -80,7 +80,7 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(popup).toHaveCount(0);
   await expect(toast(page).getByText('Saved Return the drill.')).toBeVisible();
-  await expect(pane(page, 'One offs').getByText(/^Nov 4 to Nov 6/)).toBeVisible();
+  await expect(pane(page, 'One offs').getByRole('button', { name: 'Wed to Fri, update day for Return the drill' })).toBeVisible();
 
   // Mark done stays in the popup, as a block's does, with Undo putting the task back.
   await row.click();

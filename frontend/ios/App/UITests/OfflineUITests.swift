@@ -236,7 +236,7 @@ extension SignedInUITests {
         app.launchLoaded()
         // Still here, once, and the launch's sync sends it.
         openInbox(app, until: app.webButton(title))
-        XCTAssertEqual(app.page.buttons.matching(NSPredicate(format: "label == %@", title)).count, 1)
+        XCTAssertEqual(app.webButtons("label == %@", title).count, 1)
         _ = try once([title], on: other)
         delete(title, in: app, from: other)
     }

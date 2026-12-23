@@ -49,9 +49,9 @@ final class InboxUITests: ShellTestCase {
         app.type("Keep the house", into: name)
         app.putTheKeyboardAway()
         app.tapLabeled("Put \"Fix the gate\" in this goal", until: app.labeled("Make it a goal"))
-        app.tapLabeled("Keep it on this card to file next", until: app.labeled("Add goal"))
-        app.tapLabeled("Add goal")
-        exists(app.webText("Added Keep the house."))
+        // The form has the same name as its button.
+        app.tapLabeled("Keep it on this card to file next", until: app.webButton("Add goal"))
+        app.tapWeb("Add goal", until: app.webText("Added Keep the house."))
         app.tapLabeled("Skip")
         exists(app.webText("Skipped Fix the gate."))
 

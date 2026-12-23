@@ -197,7 +197,7 @@ final class RemindersUITests: ShellTestCase {
     @discardableResult
     private func ring(_ action: String, of title: String, in app: XCUIApplication, growing: Bool = false,
                       file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-        let ring = app.page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS ' spent, '", "\(action), ")).firstMatch
+        let ring = app.page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS ' worked, '", "\(action), ")).firstMatch
         if growing { app.tapWeb(anyStartingWith: "Now, \(title), ", until: ring, file: file, line: line) }
         return ring
     }

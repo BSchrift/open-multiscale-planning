@@ -51,7 +51,8 @@ final class GoalsUITests: ShellTestCase {
         app.tap(restore, until: app.webText("Restored Draft ten chapters."))
 
         // Back on Goals as it was left, the goal still open.
-        let goalName = app.page.textFields["Goal name"]
+        // Its field's name says which goal, after the words it's labelled with.
+        let goalName = app.page.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Goal name, '")).firstMatch
         app.tapWeb("Rename Write a book", until: goalName)
         app.replaceText(in: goalName, with: "Write two books\n")
         exists(app.webText("Renamed to Write two books."))
@@ -280,7 +281,7 @@ private extension XCUIApplication {
      * same name, and a question asked in place, such as Drop's, has a Cancel after its dialog's own.
      */
     func tapLast(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
-        let named = page.buttons.matching(NSPredicate(format: "label == %@", label))
+        let named = webButtons("label == %@", label)
         MultiscaleUITests.exists(named.firstMatch, file: file, line: line)
         named.element(boundBy: named.count - 1).tap()
     }

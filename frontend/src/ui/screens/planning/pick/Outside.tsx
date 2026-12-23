@@ -27,8 +27,8 @@ export function useOutside(view: PickView, week: LocalDate) {
   // Each goal's backlog group, closed until opened, and each Later group, One offs' and a backlog's.
   const [backlogs, setBacklogs] = useState<Record<string, boolean>>({});
   const [later, setLater] = useState<Record<string, boolean>>({});
-  // Each project under Other projects opened this visit, which stays open.
-  const [quiet, setQuiet] = useState<Record<string, boolean>>({});
+  // Each project under Other projects closed this visit, until the toggle shows them all.
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
   // What showed by itself this visit stays, so nothing leaves under the pointer once it stops needing you.
   const seen = useRef(new Set<string>());
   for (const p of view.projects) {
@@ -50,8 +50,8 @@ export function useOutside(view: PickView, week: LocalDate) {
     /** A row the toggle or a fold showed, which focus can be moved to. */
     revealed: (s: PickProject, g: PickGroup) => filter && (!own(s) || foldable(s, g)),
     setFold: (s: PickProject, g: PickGroup, to: boolean) => setFolds((f) => ({ ...f, [foldKey(s, g)]: to })),
-    quietOpen: (projectId: string) => !!quiet[projectId],
-    openQuiet: (projectId: string) => setQuiet((q) => ({ ...q, [projectId]: true })),
+    closed: (projectId: string) => !!closed[projectId],
+    toggleClosed: (projectId: string) => setClosed((c) => ({ ...c, [projectId]: !c[projectId] })),
     backlogOpen: (goalId: string) => !!backlogs[goalId],
     toggleBacklog: (goalId: string) => setBacklogs((b) => ({ ...b, [goalId]: !b[goalId] })),
     laterOpen: (fold: string) => !!later[fold],
@@ -61,6 +61,7 @@ export function useOutside(view: PickView, week: LocalDate) {
     toggle: () => {
       setOpen(!open);
       setFolds({});
+      if (!open) setClosed({});
       setSaid(open ? '' : `Showing ${plural(n, 'more task', 'more tasks')}, in date order: ${where.map((w) => `${w.n} in ${w.title}`).join(', ')}.`);
     },
   };

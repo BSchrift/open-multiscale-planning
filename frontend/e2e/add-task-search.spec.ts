@@ -59,8 +59,6 @@ async function backInTitle(title: Locator, typed: string) {
 test("Pick's + Task finds the tasks you have, its project first; the week chip adds one, and a popup comes back to the form", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openPick(page);
-  // With no aim and nothing that needs you, the draft starts under Other projects, and opens in place.
-  await page.getByRole('button', { name: 'Show Finish the first draft, 4 tasks', exact: true }).click();
   if (phone) {
     await page.getByRole('button', { name: 'Add a task, one off, milestone or project' }).click();
     await page.getByRole('button', { name: 'Task in Finish the first draft' }).click();

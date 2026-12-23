@@ -273,6 +273,14 @@ describe('the week grid', () => {
     expect(t.onChange).toHaveBeenLastCalledWith('b1', { date: '2026-11-05', start: 18 * 60, end: 19 * 60 + 15 });
   });
 
+  it("ends a block's name on a whole line, never through one", () => {
+    draw({ editing: true });
+    const el = block(/^Write the report/);
+    // An hour while editing has room for two lines of 15px, and 6px is left under them.
+    expect(el.style.getPropertyValue('--lines')).toBe('2');
+    expect(el.style.getPropertyValue('--rest')).toBe('6px');
+  });
+
   it('opens a block on click when not editing, and drags nothing', () => {
     const t = draw();
     fireEvent.click(screen.getByRole('button', { name: /Write the report/ }));

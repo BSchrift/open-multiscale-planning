@@ -182,6 +182,14 @@ export const COLUMN_GAP = 4;
 const EDGE_MIN = 16;
 // Under two lines tall, a block's name keeps to one, cut with an ellipsis rather than through its letters.
 const SHORT_PX = 36;
+/** A line of a block's name (caption size at the grid's 1.25), and a block's edges and padding over and under its lines. */
+const LINE_PX = 15;
+const INSET_PX = 4;
+/** How many whole lines a block has room for, and what's left under them, for weekgrid.css. */
+function linesIn(height: number) {
+  const lines = Math.max(1, Math.floor((height - INSET_PX) / LINE_PX));
+  return { '--lines': lines, '--rest': `${Math.max(0, height - INSET_PX - lines * LINE_PX)}px` } as CSSProperties;
+}
 // A band row holds a chip of two lines (week-07 A2), so more names show whole.
 const LANE_ROW = 40;
 // A time range's rail is at least a one-line row tall.
@@ -500,7 +508,7 @@ export function WeekGrid(props: WeekGridProps) {
                   const railed = railedAt(date, at);
                   const h = y(at.end) - y(at.start);
                   const lane = laneOf.get(b.id);
-                  const style = { top: y(at.start), height: Math.max(BLOCK_MIN_PX, h), ...lane?.style };
+                  const style = { top: y(at.start), height: Math.max(BLOCK_MIN_PX, h), ...linesIn(h), ...lane?.style };
                   // Its full name and time, with what's off about it, for when the box cuts them.
                   const tipText = `${b.title}, ${slotRange(at)}${b.note ? `. ${b.note}` : ''}`;
                   const when = `${dayName(at.date)}, ${formatTimeOfDay(at.start)} to ${formatTimeOfDay(at.end)}`;

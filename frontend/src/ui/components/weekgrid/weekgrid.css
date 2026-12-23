@@ -9,6 +9,10 @@
 /* One line, in the middle of the least a block is drawn, 24px. */
 [data-layout] .ev.short { padding-top: 0; padding-bottom: 0; line-height: 1.83; white-space: nowrap; text-overflow: ellipsis; }
 [data-layout] .ev.short > .evx { margin-top: var(--space-1); }
+/* A name longer than its block ends on a whole line, never through the middle of one: --lines fit, and --rest is what's
+   left under them. A block to change wraps its name around its controls, so what's left is covered instead. */
+[data-layout='desktop'] .ev:not(.short) > .blktitle:only-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); overflow: hidden; overflow-wrap: break-word; }
+[data-layout='desktop'] .ev.evdrag.s-planned:not(.short)::before { content: ''; position: absolute; inset: auto 0 0; height: var(--rest); background: linear-gradient(var(--kt), var(--kt)), var(--card); pointer-events: none; }
 /* A day gone by, or today: its heading says what was finished and opens Done on that day. */
 [data-layout] .colhead.dnhead { display: block; width: 100%; border: 0; border-radius: var(--radius-block); background: transparent; color: inherit; font: inherit; font-size: var(--fs-meta); text-align: left; cursor: pointer; }
 [data-layout] .colhead.dnhead:hover { background: var(--wash); }

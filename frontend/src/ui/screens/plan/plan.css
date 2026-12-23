@@ -73,6 +73,11 @@
   padding: var(--space-1) 0;
 }
 
+/* One offs' edge is dotted, as on their blocks and in weekly planning. */
+[data-layout] .planflow .mhead {
+  border-left-style: dotted;
+}
+
 [data-layout='desktop'] .planflow .plankey {
   margin-top: var(--space-2);
 }

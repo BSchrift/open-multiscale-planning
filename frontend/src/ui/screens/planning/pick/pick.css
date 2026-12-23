@@ -91,11 +91,12 @@
 :where([data-layout]) .planning .ovline .ovw{display:flex;align-items:center;gap:var(--space-2);color:var(--ink);font-weight:var(--fw-strong)}
 :where([data-layout]) .planning .ovline .ovw .ico{flex:none;color:var(--danger)}
 :where([data-layout]) .ovsteps{flex-wrap:wrap;gap:var(--space-2)}
-:where([data-layout]) .ovrow{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;padding:var(--space-2) 0;border-top:1px solid var(--hairline)}
-:where([data-layout]) .ovrow>.checkbox{justify-self:center;margin:var(--space-3) 0 0}
+/* The tick and the diamond sit on the name's first line, at any text size. */
+:where([data-layout]) .ovrow{display:grid;grid-template-columns:44px auto minmax(0,1fr);align-items:start;padding:var(--space-2) 0;border-top:1px solid var(--hairline);font-size:var(--fs-label);line-height:var(--lh-label)}
+:where([data-layout]) .ovrow>.checkbox{justify-self:center;margin:max(var(--space-3),calc((1lh - var(--icon-lg)) / 2)) 0 0}
+:where([data-layout]) .ovrow>.msdia{margin:calc((max(var(--tap),1lh) - var(--space-2)) / 2) var(--space-2) 0 0}
 :where([data-layout]) .ovrow .ovw{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
-:where([data-layout]) .ovrow .ovtitle{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2)}
-:where([data-layout]) .ovrow .ovtitle .msdia{margin:0}
+:where([data-layout]) .ovrow .ovtitle{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2)}
 :where([data-layout]) .ovrow .ovname{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap);color:var(--ink);font-size:var(--fs-label);text-align:left}
 :where([data-layout]) .ovrow .ovpast{display:flex;align-items:center;gap:var(--space-1);color:var(--warn)}
 /* Each project's aim on its heading, as in Planned. */

@@ -230,4 +230,4 @@
 /* At the accessibility text sizes a milestone's date drops under its name. */
 [data-layout='phone'] .flowpane.big .plitem{flex-wrap:wrap}
 [data-layout='phone'] .flowpane.big .plitem .plname{flex:1 0 100%}
-[data-layout='phone'] .flowpane.big .plitem .pldate{margin-left:var(--space-4)}
+[data-layout='phone'] .flowpane.big .plitem .pldate{flex:0 1 auto;margin-left:var(--space-6);text-align:start;white-space:normal}

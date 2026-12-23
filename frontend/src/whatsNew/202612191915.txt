@@ -1,0 +1,1 @@
+Process shows where an item went beside its progress bar, clear of the next item's title.

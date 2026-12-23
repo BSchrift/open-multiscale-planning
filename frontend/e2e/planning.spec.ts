@@ -159,7 +159,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
 });
 
 // Process over planning's Inbox step leaves each card on its picture, as it does from the Inbox: a copy of the item
-// shrinks as a chip with the place's name grows where it was, then both go. With Reduce motion nothing moves, but the
+// shrinks while a chip with the place's name shows in the top bar, beside the progress bar, then both go. With Reduce motion nothing moves, but the
 // copy still fades and the chip still fades in, holds and fades out, rather than going before it shows.
 for (const reduced of [false, true]) {
   test(`Process in planning's Inbox step shows where each item went${reduced ? ', by fades alone with Reduce motion' : ''}`, async ({ page }, info) => {
@@ -181,7 +181,7 @@ for (const reduced of [false, true]) {
           }
           if (n.classList.contains('pxleave')) {
             const style = getComputedStyle(n);
-            seen.chip = { text: n.textContent, animation: style.animationName, seconds: parseFloat(style.animationDuration) };
+            seen.chip = { text: n.textContent, animation: style.animationName, seconds: parseFloat(style.animationDuration), inTopBar: !!n.closest('.pxtop'), besideBar: (n.parentElement?.querySelector('.pxbar')?.getBoundingClientRect().width ?? 0) >= 30 };
           }
         }
       }).observe(document.body, { childList: true, subtree: true });
@@ -190,7 +190,7 @@ for (const reduced of [false, true]) {
     await expect(card.getByRole('heading', { level: 1 })).not.toHaveText(first);
     await expect.poll(() => page.evaluate(() => (window as unknown as { leaves: object }).leaves)).toEqual({
       copy: { text: first, moves: !reduced, fades: 0 },
-      chip: { text: 'One offs', animation: reduced ? 'pxleavefade' : 'pxleave', seconds: 0.44 },
+      chip: { text: 'One offs', animation: reduced ? 'pxleavefade' : 'pxleave', seconds: 0.44, inTopBar: true, besideBar: true },
     });
     // Both go once they've played.
     await expect(page.locator('.pxghost, .pxleave')).toHaveCount(0);

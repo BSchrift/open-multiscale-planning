@@ -989,6 +989,57 @@
   background: none;
 }
 
+/* In the top bar after the progress bar, which gives it room while it shows: never over the next item. Capped, so a long
+   place name stays on the bar's line. */
+[data-layout] .pxtop > .pxleave {
+  position: static;
+  flex: 0 0 auto;
+  max-width: 35%;
+  overflow: hidden;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--fs-meta);
+  text-overflow: ellipsis;
+  transform-origin: center;
+}
+
+[data-layout] .pxtop > .pxleave-done {
+  padding: 0;
+}
+
+/* A long place name ends in an ellipsis where the bar's line cuts it. */
+[data-layout] .pxtop > .pxleave > .pxleavetext {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Phone: the top bar wraps, so the chip grows from nothing into what its line has left rather than taking one of its own.
+   The progress bar stays beside it, shorter; for a chip with words the count, which says what the bar does, steps aside. */
+:root:not([data-text='large']) [data-layout='phone'] .pxtop:has(> .pxleave) > .pxbar {
+  min-width: var(--space-8);
+}
+
+:root:not([data-text='large']) [data-layout='phone'] .pxtop:has(> .pxleave:not(.pxleave-done)) > .pxcount {
+  display: none;
+}
+
+/* At the large text sizes the bar already takes several lines, so the chip goes on the first, after Close, where there's
+   room, and nothing moves. */
+:root[data-text='large'] .pxtop > .btn:first-child {
+  order: -2;
+}
+
+:root[data-text='large'] .pxtop > .pxleave {
+  order: -1;
+}
+
+[data-layout='phone'] .pxtop > .pxleave {
+  flex: 100 1 0;
+  min-width: 0;
+  max-width: max-content;
+}
+
 @keyframes pxleave {
   0% {
     opacity: 0;

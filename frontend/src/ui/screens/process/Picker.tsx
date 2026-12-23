@@ -15,7 +15,7 @@ import type { KeyboardEvent, MutableRefObject, ReactNode, RefObject } from 'reac
 import type { HomeKind } from '../../components/editors';
 import { LateWarning, lateSaid } from '../../components/LateWarning';
 import { matcher } from '../../../core/search';
-import { count, mark } from '../../components/SearchList';
+import { count, mark, peekHeight } from '../../components/SearchList';
 import { Sheet } from '../../components/Sheet';
 import type { Destination, PickGroup } from './data';
 import { Icon } from '../../components/ds/Icon';
@@ -210,14 +210,18 @@ export function Picker(props: {
     const foot = list.querySelector<HTMLElement>('.pkfoot')?.offsetHeight ?? 0;
     const held = below < foot + LEAST_PLACES;
     list.toggleAttribute('data-held', held);
-    list.style.setProperty('--places', `${below - foot - 2}px`);
-    if (!held) return;
-    // As tall as the card gets, less its top row and the field, each with 8px, the list's borders and 16px under it.
-    const card = list.closest<HTMLElement>('.pxcard');
+    // Drawn as tall as it can be first: held, that opens the card to its full height, to measure what it leaves.
     list.style.setProperty('--places', '100vh');
-    const room = (card?.clientHeight ?? 0) - (card?.querySelector<HTMLElement>('.pxtop')?.offsetHeight ?? 0) - at.height - foot - 34;
-    list.style.setProperty('--places', `${Math.max(LEAST_PLACES, room)}px`);
-    list.scrollIntoView?.({ block: 'nearest' });
+    let room = below - foot - 2;
+    if (held) {
+      // The card's height less its top row and the field, each with 8px, the list's borders and 16px under it.
+      const card = list.closest<HTMLElement>('.pxcard');
+      const top = card?.querySelector<HTMLElement>('.pxtop')?.offsetHeight ?? 0;
+      room = Math.max(LEAST_PLACES, (card?.clientHeight ?? 0) - top - at.height - foot - 34);
+    }
+    const places = list.querySelector<HTMLElement>('.pkplaces');
+    if (places) list.style.setProperty('--places', `${peekHeight(places, Math.min(room, window.innerHeight / 2))}px`);
+    if (held) list.scrollIntoView?.({ block: 'nearest' });
   }, [open, phone]);
   // The lit row stays in view as the arrows move it.
   useEffect(() => {

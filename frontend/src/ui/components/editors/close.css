@@ -358,13 +358,15 @@
 [data-layout] .plsearch .ico {
   position: absolute;
   left: var(--space-3);
+  width: max(var(--icon-md), 1em);
+  height: max(var(--icon-md), 1em);
   color: var(--ink-3);
   pointer-events: none;
 }
 
 [data-layout] .plsearch .field {
   width: 100%;
-  padding-left: calc(var(--space-3) + var(--icon-md) + var(--space-2));
+  padding-left: calc(var(--space-3) + max(var(--icon-md), 1em) + var(--space-2));
 }
 
 /* Above the close dialog's sheet on phone, its scrim with it. */

@@ -398,8 +398,9 @@ describe('Process on desktop', () => {
     await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.click(picker());
-    // Room below: 768 - 140, less the list's 6px gap and 16px from the window's edge; the places take what the foot leaves.
-    expect(box().style.getPropertyValue('--places')).toBe('404px');
+    // Room below: 768 - 140, less the list's 6px gap and 16px from the window's edge; the places take what the foot leaves,
+    // up to half the window.
+    expect(box().style.getPropertyValue('--places')).toBe('384px');
     expect(box()).not.toHaveAttribute('data-held');
     // Lower in the window, below still holds the foot and three rows: it stays below.
     field = { top: 370, bottom: 410 };

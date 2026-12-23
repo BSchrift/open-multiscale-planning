@@ -29,7 +29,7 @@ import { ShowCompleted } from '../../components/ShowCompleted';
 import { FinishedTasks } from './FinishedTasks';
 import { oneOffList } from './rows';
 import './oneoffs.css';
-import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
+import { Button, Fold, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { TagPills } from '../../components/ds/TagPill';
 
 export default function OneOffsScreen({ layout }: ScreenProps) {
@@ -205,8 +205,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
         {laterRows.length > 0 && (
           <section ref={foldRef} className="oogroup" aria-label="Later">
             <LaterFold count={laterRows.length} minutes={laterMinutes} open={laterOpen} controls={laterId} onToggle={() => setLaterOpen(!laterOpen)} />
-            {laterOpen && (
-              <div className="card" id={laterId}>
+            <Fold open={laterOpen} id={laterId} className="card">
                 {laterRows.map((row) => (
                   <LaterRow
                     key={row.task.id}
@@ -219,8 +218,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
                     onBringBack={() => void bringBack(row)}
                   />
                 ))}
-              </div>
-            )}
+            </Fold>
           </section>
         )}
         <div className="sr" role="status">

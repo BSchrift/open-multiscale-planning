@@ -22,6 +22,7 @@ import { Pill } from '../../components/Pill';
 import { useOpenTask } from '../../components/task/TaskName';
 import { axisMonths, axisPercent } from '../../components/TimelineBar';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 import { usePlanningActions } from '../../components/planning/usePlanning';
 import { useStretchPlanning } from '../../components/planning/useStretchPlanning';
@@ -234,11 +235,9 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
                 </span>
               )}
             </button>
-            {isOpen && (
-              <div className="stdetail">
-                <ProjectBody plan={row.plan} ctx={ctx} goals={data.objectives} colourOf={(tag) => colourOf(tag, data.settings)} />
-              </div>
-            )}
+            <Fold open={isOpen} className="stdetail">
+              <ProjectBody plan={row.plan} ctx={ctx} goals={data.objectives} colourOf={(tag) => colourOf(tag, data.settings)} />
+            </Fold>
           </div>
         );
       })}
@@ -460,7 +459,9 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
               </button>
             )}
           </div>
-          {about && <p className="small quiet">A stretch is the time between planning ahead. Projects keep their own dates, and changing this never moves one.</p>}
+          <Fold open={about}>
+            <p className="small quiet">A stretch is the time between planning ahead. Projects keep their own dates, and changing this never moves one.</p>
+          </Fold>
         </>
       )}
       {editing ? (

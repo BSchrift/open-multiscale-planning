@@ -123,6 +123,14 @@ export async function settled(page: Page): Promise<void> {
 }
 
 /**
+ * Waits until a change of screen has stopped moving: the page shown has slid in and the page left has gone. Pages slide
+ * as the screen changes (app/motion.ts), so a page measured, or pressed at a point measured, before then is part way.
+ */
+export async function screenStill(page: Page): Promise<void> {
+  await expect(page.locator('.pane[data-enter], .pane[data-leave]')).toHaveCount(0);
+}
+
+/**
  * Checks nothing, such as a sticky bar, draws over an element: at points across it, near its edges and in its middle, the
  * browser's hit is it or inside it. Scrolled into view first, as in a popover taller than its room.
  */
@@ -191,6 +199,7 @@ export async function go(page: Page, label: string, heading: string | RegExp = l
   // Inbox carries its count.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: new RegExp(`^${label}( \\d+)?$`) }).click();
   await expect(pane(page, label).getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+  await screenStill(page);
 }
 
 /**

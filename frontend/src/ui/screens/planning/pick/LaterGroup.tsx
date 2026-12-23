@@ -5,6 +5,7 @@
 import { useId } from 'react';
 import { plural } from '../../../../core/words';
 import { Icon } from '../../../components/ds/Icon';
+import { Fold } from '../../../components/ds/Fold';
 import type { ListProps } from './Cards';
 import type { PickTask } from './model';
 import { PickRow } from './PickRow';
@@ -30,15 +31,13 @@ export function LaterGroup(props: ListProps & { fold: string; rows: PickTask[]; 
         <span className="strong">Later</span>
         <span className="small quiet">{props.counts}</span>
       </button>
-      <div id={id}>
-        {shown && (
+      <Fold open={shown} id={id}>
           <ul className="picklist">
             {rows.map((r) => (
               <PickRow key={r.c.task.id} {...props} row={r} />
             ))}
           </ul>
-        )}
-      </div>
+      </Fold>
     </div>
   );
 }

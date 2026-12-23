@@ -161,7 +161,16 @@
   --dur-medium: 200ms;
   --dur-slow: 250ms;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* How far a surface moving in or out travels: every such slide or lift is multiplied by it, and reduced motion sets
+     it to 0, leaving the fade. */
+  --motion-distance: 1;
   --pt: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-distance: 0;
+  }
 }
 
 /* Dark: the system's unless Light was chosen in Settings, or Dark when chosen. The two blocks must stay the same

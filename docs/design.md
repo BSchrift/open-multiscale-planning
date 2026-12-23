@@ -121,7 +121,9 @@ controls' names says its words in full.
 - **Layers, lowest first:** `--z-raised` (a lift within a component), `--z-sticky`, `--z-nav`, `--z-overlay` (scrims
   and sheets), `--z-dialog`, `--z-toast`.
 - **Motion:** `--dur-fast` (120ms: hover and press), `--dur-medium` (200ms: things that appear), `--dur-slow` (250ms:
-  sheets), on one curve, `--ease`. With `prefers-reduced-motion`, fades only. The exceptions follow a finger:
+  sheets and pages), on one curve, `--ease`, a fast start that settles. Every slide's distance is multiplied by
+  `--motion-distance`, 1, and 0 with `prefers-reduced-motion`. With `prefers-reduced-motion`, layers fade only, and
+  sections and screens change at once (below). The exceptions follow a finger:
   swiping from day to day settles by a spring from the finger's speed, with the values in `swipePhysics.ts`, and with
   `prefers-reduced-motion` the day changes as the finger lifts. A swipe that carries the day into the week beside slides
   the phone's week strip there in `--dur-slow` as the day passes halfway; with `prefers-reduced-motion` it switches. A
@@ -129,6 +131,36 @@ controls' names says its words in full.
   its own so a move paints nothing. Let go past 80px, or flicked down from 16px, it carries on out of sight and closes;
   let go short of that, or while pushing it back up, it springs back. Both go on the day swipe's spring from the
   finger's speed. With `prefers-reduced-motion` it closes or settles as the finger lifts (`dragToClose.ts`).
+- **Sections and screens:** one way each, in `styles/motion.css`, for every screen.
+  - A section that opens in place (`Fold`, below) eases its height open from nothing and back in `--dur-slow`, the
+    duration of larger surfaces, its content fading in `--dur-medium`, both on `--ease`. The content keeps its own
+    height and is revealed, never squeezed. A section taller than the window opens and closes at once, since most of
+    what moved would be out of sight. Closed from inside, as by a Cancel in it, focus goes to the button that turns it.
+  - Done tasks that Show N done brings among the others fade in where they go, in that list only; Hide done takes them
+    away at once.
+  - As the screen changes it slides, in `--dur-slow` on `--ease`, the way the navigation went, which `nav.tsx` works
+    out from the change itself: a page pushed, back, or a tab's place in the tab bar or the sidebar. Only the page area
+    moves; the tab bar, the sidebar and the header stay put, and nothing shows outside the page area or scrolls
+    sideways.
+    - Into a page, as a project's from its goal, or one opened from Search, the new page pushes in from the right edge
+      over the page left, with `--shadow-2` at its edge. The page left moves 30% of the way left and dims a little under
+      it. Back reverses this: the page leaving slides off to the right over the page shown again, which comes back from
+      30% left, brightening.
+    - Between tabs, the new page comes in from the side its tab is on: from the right for a tab further right in the tab
+      bar or further down the sidebar, and from the left for one the other way. It pushes the page left out the other
+      side, edge to edge, so the pages read as sitting side by side in the tabs' order. Neither dims, so a tab change
+      never looks like going into a page.
+    - The new page is the live page from its first frame, so it takes a tap straight away. Focus, the scroll and what a
+      screen reader hears change with the screen, never after the motion.
+    - The page left stays drawn until the new one has come in, on its own layer, with what it floats, such as Inbox's
+      Process button, moving with it. It's out of reach and read by nothing; a page that back takes away stays as a
+      still copy.
+    - A page whose code or data is still loading, which draws nothing, comes in once it has drawn something, the page
+      left holding still meanwhile. If that takes longer than `--dur-medium`, the page is just there.
+    - A change made while pages still move, such as a second tap, carries each page on from where it has got to: a tab
+      gone back to turns around, and a page still leaving keeps leaving with the next change.
+  - With `prefers-reduced-motion` a section opens and closes at once, rows show at once, and the screen changes at
+    once.
 
 ## Focus
 
@@ -276,6 +308,13 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   (`DurationPickerPlugin.swift`, in the raised colour and accent): hours to 99 and minutes in fives, each stop setting
   the time as the slider does; a tap outside, VoiceOver's escape or Esc closes it and focus comes back to the value. An
   app installed before the wheel keeps the field.
+- **`Fold`**: a section that opens and closes in place under the button that turns it, `<Fold open={open}
+  id={listId}>...</Fold>`, with the button's `aria-expanded={open}` and `aria-controls={listId}`. The button says the
+  change at once; the content stays drawn as it closes, as it last was while open, but inert, so nothing in it can be
+  reached, then it's hidden and gone. Its content is there as it opens, so focus can go into it straight away. A second
+  tap while it moves turns it back from where it is. `className` goes on the box that holds the content, as on the
+  element the content was in. `as="span"` draws it in spans, for a line inside a button that shows only while its
+  section is shut or open. It draws nothing of its own, so the reference page doesn't hold it; its component test does.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
   opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
   (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
@@ -368,6 +407,10 @@ and screen-reader names. A state word is what a thing is called once the verb ha
     token colour;
   - a looping animation, such as the spinner, which has a period rather than a duration;
   - a size between two text styles that follows the window, such as the clock's `clamp()`.
+  It also keeps motion to one way: a section's height opening (`grid-template-rows`), rows arriving in a list and the
+  pages sliding in and out are set only in `styles/motion.css`, where a slide's distance multiplies by `--motion-distance`
+  and each thing that moves is named again in the `prefers-reduced-motion` block, so nothing there moves with reduced
+  motion.
 - `styles/verbs.test.ts`: the words above. No retired verb (such as Finish outside planning, Completed, Met,
   Cancelled, Discontinue, Archive, Take off or Move date) in any text, label, screen-reader name, title or toast in
   the web app, the Mac app's menus or the iPhone's widgets, and every control's screen-reader name starts with the words

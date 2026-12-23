@@ -13,6 +13,7 @@ import { DATE_UNSET, useLeave } from '../editors/useLeave';
 import { useToast } from '../Toast';
 import './oneoff.css';
 import { Button } from '../ds/Button';
+import { Fold } from '../ds/Fold';
 import { useFieldError } from '../ds/Controls';
 
 interface Editing {
@@ -155,7 +156,9 @@ export function OneOffDates(props: { task: Task; onSave?(): void }) {
           {label}
         </Button>
       </div>
-      {open && <OneOffDateForm task={task} {...(props.onSave ? { onSave: props.onSave } : {})} onClose={close} />}
+      <Fold open={open}>
+        <OneOffDateForm task={task} {...(props.onSave ? { onSave: props.onSave } : {})} onClose={close} />
+      </Fold>
     </>
   );
 }

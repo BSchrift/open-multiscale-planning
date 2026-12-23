@@ -77,6 +77,36 @@ describe('the stylesheet rules', () => {
     expect(cssViolations('components/ds/tags.css', '.tag-red { --pill-ink: var(--tag-red); --pill-fill: var(--tag-red-fill); }')).toEqual([]);
   });
 
+  // design.md: a fold and a screen change move one way everywhere, so their motion lives in styles/motion.css alone.
+  it("report a fold's or a screen's motion outside the shared motion stylesheet", () => {
+    const css = `.a { transition: grid-template-rows var(--dur-medium) var(--ease); }
+      .pane[data-enter] { animation: fade var(--dur-medium) var(--ease) both; }
+      .row[data-arrive] { animation: fade var(--dur-medium) var(--ease) both; }
+      .b { transition: opacity var(--dur-fast) var(--ease); }`;
+    expect(rules(cssViolations('screens/a.css', css))).toEqual([
+      'shared: transition: grid-template-rows var(--dur-medium) var(--ease)',
+      'shared: animation: fade var(--dur-medium) var(--ease) both',
+      'shared: animation: fade var(--dur-medium) var(--ease) both',
+    ]);
+  });
+
+  // With reduced motion a fold opens and a screen changes at once, so each motion there says how it goes with reduced
+  // motion, rather than leaning on shell.css's reset, which shortens transitions rather than taking them away.
+  it('report a shared motion with no reduced-motion form', () => {
+    const css = `.foldbox { transition: grid-template-rows var(--dur-medium) var(--ease); }
+      .pane[data-enter] { animation: screen-in var(--dur-medium) var(--ease) both; }
+      .pane[data-enter='back'] { animation-name: screen-back; }
+      @media (prefers-reduced-motion: reduce) { .foldbox, .pane[data-enter] { transition: none; animation: none; } }`;
+    expect(rules(cssViolations('styles/motion.css', css))).toEqual(["reduced: .pane[data-enter='back']"]);
+  });
+
+  // A slide is multiplied by --motion-distance, which reduced motion sets to 0, as every layer's is.
+  it('report a shared slide not multiplied by --motion-distance', () => {
+    const css = `@keyframes screen-in { from { opacity: 0; transform: translateX(var(--space-6)); } }
+      @keyframes screen-back { from { transform: translateX(calc(-1 * var(--space-6) * var(--motion-distance))); } }`;
+    expect(rules(cssViolations('styles/motion.css', css))).toEqual(['distance: transform: translateX(var(--space-6))']);
+  });
+
   it('leave the tokens file and comments alone', () => {
     expect(cssViolations('styles/tokens.css', ':root { --ink: #1e2126; }')).toEqual([]);
     expect(cssViolations('a.css', '/* gap: 6px; color: #fff */ .a { color: var(--ink); }')).toEqual([]);

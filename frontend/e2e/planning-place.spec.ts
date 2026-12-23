@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, grabMouse, openSeeded, pane, planCard } from './seed';
+import { expectTapTarget, grabMouse, openSeeded, pane, planCard, screenStill } from './seed';
 import type { Seed } from './seed';
 import { openStrip, todayRead } from './today';
 
@@ -86,6 +86,8 @@ test('Choose another time: the block waits on the calendar to drag beside what i
   const { errors, sheet } = await openSheet(page, phone);
   await sheet.getByRole('button', { name: 'Choose another time' }).click();
   await expect(sheet).toHaveCount(0);
+  // Placing is a page of its own, which slides in.
+  await screenStill(page);
   let when: string;
   if (phone) {
     await expect(page.getByText('Placing Plan the week of Nov 9, 30m')).toBeVisible();

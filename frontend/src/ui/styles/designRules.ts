@@ -52,24 +52,79 @@ function ruleFor(prop: string, value: string): string | null {
   return null;
 }
 
-/** Each declaration outside tokens.css that takes a raw value instead of a token. */
+/** Each block in a stylesheet: what comes before its brace, such as a selector or an at-rule, and where it runs. */
+function blocksOf(text: string): { head: string; start: number; end: number }[] {
+  const blocks: { head: string; start: number; end: number }[] = [];
+  const open: { head: string; start: number }[] = [];
+  let from = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '{') open.push({ head: text.slice(from, i).trim(), start: i });
+    else if (text[i] === '}') {
+      const block = open.pop();
+      if (block) blocks.push({ ...block, end: i });
+    } else if (text[i] !== ';') continue;
+    from = i + 1;
+  }
+  return blocks;
+}
+
+const MOTION = /^(transition|animation)(-name|-property|-duration|-timing-function)?$/;
+const REDUCED = /prefers-reduced-motion:\s*reduce/;
+// A fold's height, rows arriving in a list and a screen change move one way, from the shared motion stylesheet only.
+const SHARED_MOTION = /(^|\/)styles\/motion\.css$/;
+const selectorsOf = (head: string) => head.split(',').map((s) => s.trim().replace(/\s+/g, ' '));
+
+/**
+ * Each declaration outside tokens.css that takes a raw value instead of a token; a fold's or a screen's motion outside
+ * the shared motion stylesheet; and in it, a motion with no reduced-motion form or a slide not multiplied by
+ * --motion-distance.
+ */
 export function cssViolations(file: string, css: string): Violation[] {
   if (file.endsWith('tokens.css')) return [];
   // Blank out comments, keeping their newlines, so line numbers stay true.
   const text = css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
+  const blocks = blocksOf(text);
+  const around = (at: number) => blocks.filter((b) => b.start < at && at < b.end).sort((a, b) => a.start - b.start);
+  const shared = SHARED_MOTION.test(file);
+  const lineOf = (at: number) => text.slice(0, at).split('\n').length;
   const found: Violation[] = [];
+  const unreduced: { selector: string; line: number }[] = [];
   for (const m of text.matchAll(/([\w-]+)\s*:\s*([^;{}]+)(?=[;}])/g)) {
     // A selector such as a:hover isn't a declaration: declarations follow { or ; on their own.
     // Read back a character at a time: copying the file so far for each of its declarations took seconds over the app.
     let start = m.index;
     while (start > 0 && /\s/.test(text[start - 1]!)) start--;
     if (text[start - 1] !== '{' && text[start - 1] !== ';') continue;
+    const [prop, value] = [m[1]!.toLowerCase(), m[2]!.trim()];
+    const line = lineOf(m.index);
     // A tag's colour is only ever inside its pill, so only the pill's stylesheet reads the tag colours.
-    const tagColour = /var\(--tag-/.test(m[2]!) && !/(^|\/)components\/ds\/tags\.css$/.test(file);
-    const rule = tagColour ? 'tag' : ruleFor(m[1]!.toLowerCase(), m[2]!);
-    if (rule) found.push({ file, line: text.slice(0, m.index).split('\n').length, rule, text: `${m[1]}: ${m[2]!.trim()}` });
+    const tagColour = /var\(--tag-/.test(value) && !/(^|\/)components\/ds\/tags\.css$/.test(file);
+    const rule = tagColour ? 'tag' : ruleFor(prop, value);
+    if (rule) found.push({ file, line, rule, text: `${m[1]}: ${value}` });
+    const heads = around(m.index).map((b) => b.head);
+    const selector = heads.at(-1) ?? '';
+    const moves = MOTION.test(prop) && value !== 'none';
+    if (!shared && moves && (/grid-template-rows/.test(value) || /\[data-(enter|leave|arrive)\b/.test(selector))) {
+      found.push({ file, line, rule: 'shared', text: `${m[1]}: ${value}` });
+    }
+    if (!shared) continue;
+    if (heads.some((h) => h.startsWith('@keyframes'))) {
+      if (prop === 'transform' && /translate/.test(value) && !/var\(--motion-distance\)/.test(value) && !/translate[XY]?\(0\)/.test(value)) {
+        found.push({ file, line, rule: 'distance', text: `transform: ${value}` });
+      }
+    } else if (moves && !heads.some((h) => REDUCED.test(h))) {
+      for (const one of selectorsOf(selector)) unreduced.push({ selector: one, line });
+    }
   }
-  return found;
+  // In the shared motion stylesheet, each rule that moves something says how it goes with reduced motion.
+  const reduced = new Set(blocks.filter((b) => around(b.start).some((a) => REDUCED.test(a.head))).flatMap((b) => selectorsOf(b.head)));
+  const said = new Set<string>();
+  for (const { selector, line } of unreduced) {
+    if (reduced.has(selector) || said.has(selector)) continue;
+    said.add(selector);
+    found.push({ file, line, rule: 'reduced', text: selector });
+  }
+  return found.sort((a, b) => a.line - b.line);
 }
 
 const GLYPHS = /[›‹▾▸✓×✕•★]/g;

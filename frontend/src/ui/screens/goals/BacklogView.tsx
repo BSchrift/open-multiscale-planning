@@ -37,7 +37,7 @@ import { useOpenTask } from '../../components/task/TaskName';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { useToast } from '../../components/Toast';
 import { useHoldToMove } from './ProjectView';
-import { Button, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
+import { Button, Fold, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
 import { TagPills } from '../../components/ds/TagPill';
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -454,8 +454,8 @@ export function BacklogBody(props: {
       {laterTasks.length > 0 && (
         <section ref={foldRef} className="stack8" aria-label="Later">
           <LaterFold count={laterTasks.length} minutes={laterTasks.reduce((sum, t) => sum + (t.estimate_min ?? 0), 0)} open={laterOpen} controls={laterId} onToggle={() => setLaterOpen(!laterOpen)} level={3} />
-          {laterOpen && (
-            <div id={laterId} className="backlogtasks" role="group" aria-label={`Later in ${list}`}>
+          <Fold open={laterOpen} id={laterId}>
+            <div className="backlogtasks" role="group" aria-label={`Later in ${list}`}>
               {laterTasks.map((t) => {
                 const until = untilWords(asLater.get(t.id)!.later_until);
                 return (
@@ -500,7 +500,7 @@ export function BacklogBody(props: {
                 );
               })}
             </div>
-          )}
+          </Fold>
         </section>
       )}
       {menu && (

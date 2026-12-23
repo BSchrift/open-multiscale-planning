@@ -108,6 +108,58 @@ test('answers the overdue question and adds and edits tasks on a project', async
   expect(errors).toEqual([]);
 });
 
+test('a project\'s Add task goes to Project end, unless Add to milestone puts the task under one, which × takes back', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await openGoals(page);
+  await openProject(page, phone);
+  await page.getByRole('button', { name: 'Add task', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: 'Add task' });
+  const title = editor.getByLabel('Title');
+  const to = editor.getByRole('button', { name: 'Add to milestone' });
+  const choice = editor.getByRole('combobox', { name: 'Milestone' });
+  const off = editor.getByRole('button', { name: 'Remove from milestone' });
+  await expect(choice).toHaveCount(0);
+  if (phone) await expectTapTarget(to);
+
+  // Shown by a tap or a key, the choice has focus; × gives it back, and neither adds the task.
+  await title.fill('Buy flour');
+  if (phone) await to.click();
+  else await to.press('Enter');
+  await expect(choice).toBeFocused();
+  if (phone) {
+    await expectTapTarget(choice);
+    await expectTapTarget(off);
+  }
+  await choice.selectOption('First loaf');
+  if (phone) await off.click();
+  else {
+    await page.keyboard.press('Tab');
+    await expect(off).toBeFocused();
+    await page.keyboard.press('Enter');
+  }
+  await expect(to).toBeFocused();
+  await expect(choice).toHaveCount(0);
+  await title.press('Enter');
+  await expect(editor.getByText('Added Buy flour.')).toBeVisible();
+
+  // Under a milestone, and the next one starts at Project end again.
+  await title.fill('Buy a banneton');
+  await to.click();
+  await choice.selectOption('First loaf');
+  await title.press('Enter');
+  await expect(editor.getByText('Added Buy a banneton.')).toBeVisible();
+  await expect(to).toBeVisible();
+  await to.click();
+  await expect(choice).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Each group a task went to is open to show it.
+  await expect(page.getByRole('group', { name: 'Project end, due Dec 15' }).getByText('Buy flour')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'First loaf tasks' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: /^Edit task Buy a banneton, 1h/ })).toBeVisible();
+});
+
 test('adds a goal and a project, finishes it after asking, and restores it from Archived', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openGoals(page);

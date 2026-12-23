@@ -241,7 +241,14 @@ final class InboxUITests: ShellTestCase {
         exists(time)
         app.tapLabeled("Add details", until: app.labeled("Hide details"))
         pick("Bake a sourdough loaf", in: "Send to", of: app)
-        pick("A starter that rises", in: "Milestone", of: app)
+        // Without one, the task goes to the project's end. Add to milestone shows the choice with focus on it, which may
+        // open iOS's menu too.
+        let toMilestone = app.labeled("Add to milestone")
+        exists(toMilestone)
+        let menu = option("A starter that rises", of: app)
+        let off = app.labeled("Remove from milestone")
+        XCTAssertTrue(app.tapWitnessed(toMilestone, until: { off.exists || menu.exists }), "Add to milestone showed no choice")
+        pick("A starter that rises", in: "Milestone", of: app, listed: menu.waitForExistence(timeout: 3))
         // The field's label says where it saves.
         let sending = field("Capture to Bake a sourdough loaf, A starter that rises", in: app)
         exists(sending)
@@ -328,13 +335,16 @@ final class InboxUITests: ShellTestCase {
 
     /// Chooses in a select named by a visible label, as choose(_:in:) does in one named by its aria-label alone, since
     /// the label's own text can carry the same name.
-    private func pick(_ option: String, in label: String, of app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let select = last(label, in: app, file: file, line: line)
-        app.tap(select, file: file, line: line)
+    private func pick(_ choice: String, in label: String, of app: XCUIApplication, listed: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+        if !listed { app.tap(last(label, in: app, file: file, line: line), file: file, line: line) }
+        app.tap(option(choice, of: app), file: file, line: line)
+        reads(last(label, in: app, file: file, line: line), choice, file: file, line: line)
+    }
+
+    /// An option of a select, as iOS lists it in its menu.
+    private func option(_ label: String, of app: XCUIApplication) -> XCUIElement {
         let types = [XCUIElement.ElementType.button, .menuItem, .cell].map(\.rawValue)
-        let item = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", option, types)).firstMatch
-        app.tap(item, file: file, line: line)
-        reads(select, option, file: file, line: line)
+        return app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", label, types)).firstMatch
     }
 
     /**

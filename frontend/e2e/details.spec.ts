@@ -274,6 +274,10 @@ test("Capture shows Time under the name, and Add details opens under it with Sen
   const top = async (l: Locator) => (await l.boundingBox())!.y;
   const order = [capture.getByRole('slider', { name: 'Estimate' }), capture.getByLabel('Send to')];
   await capture.getByLabel('Send to').selectOption({ label: 'Report' });
+  const toMilestone = capture.getByRole('button', { name: 'Add to milestone' });
+  if (phone) await expectTapTarget(toMilestone);
+  await toMilestone.click();
+  if (phone) await expectTapTarget(capture.getByRole('button', { name: 'Remove from milestone' }));
   order.push(capture.getByRole('combobox', { name: 'Milestone' }), capture.getByRole('textbox', { name: 'Description' }));
   await capture.getByRole('combobox', { name: 'Milestone' }).selectOption({ label: 'Drafts' });
   const tops = [];

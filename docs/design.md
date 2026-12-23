@@ -251,6 +251,9 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   toggle the pills while one has focus.
 - **`Segmented`**: two or three views of one thing, such as Calendar and List.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
+- **`MilestoneField`**: a new task's milestone, in the forms that add one to a project and in Capture's details. It
+  starts as Add to milestone, a quiet button with a plus, since a task with none goes to Project end; pressed, it's the
+  milestones to choose from, with × (Remove from milestone) at the end of their line. Focus goes with each press.
 - **Sliders**: `EstimateSlider` sets a time estimate or an aim. Every `<input type="range">` takes one look from
   `shell.css`: a 6px `--line` track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under
   3:1. The hour slider in Settings draws its own two handles.

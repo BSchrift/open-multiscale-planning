@@ -1798,6 +1798,7 @@ describe('Pick tasks: this stretch first', () => {
     await userEvent.click(within(kitchen).getByRole('button', { name: 'Add task to Kitchen renovation' }));
     const form = within(kitchen).getByRole('form', { name: 'New task in Kitchen renovation' });
     await userEvent.type(within(form).getByRole('combobox', { name: 'Title' }), 'Ask for a quote');
+    await userEvent.click(within(form).getByRole('button', { name: 'Add to milestone' }));
     await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Milestone' }), 'Book the fitters');
     await userEvent.click(within(form).getByRole('button', { name: 'Add to Nov 2 to 8' }));
     await userEvent.click(within(form).getByRole('button', { name: 'Add' }));
@@ -1887,7 +1888,7 @@ describe('Pick tasks: adding while you pick', () => {
   const tasksNamed = async (t: { db: Parameters<typeof getRecord>[0] }, title: string) =>
     (await listRecords(t.db, 'task')).filter((x) => x.title === title && !x.deleted_at);
 
-  it('+ Task at a card’s foot adds a task under the last milestone used, in this week, with Undo that deletes it', async () => {
+  it('+ Task at a card’s foot adds a task to Project end, or under the milestone chosen, in this week, with Undo that deletes it', async () => {
     const t = await openPlanning({ step: 1, seed: seedWeek });
     const report = await screen.findByRole('region', { name: 'Write the report' });
     expect(within(report).getByRole('button', { name: 'Add milestone to Write the report' })).toBeInTheDocument();
@@ -1899,13 +1900,17 @@ describe('Pick tasks: adding while you pick', () => {
     expect(within(form).getByRole('group', { name: 'Add to a week' })).toBeInTheDocument();
     expect(within(form).getByRole('button', { name: 'Add to Nov 2 to 8' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(form).getByRole('button', { name: 'Add to Nov 9 to 15' })).toHaveAttribute('aria-pressed', 'false');
+    // No milestone to start with, though the project's next one is open.
+    expect(within(form).queryByRole('combobox', { name: 'Milestone' })).toBeNull();
+    await userEvent.click(within(form).getByRole('button', { name: 'Add to milestone' }));
     await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Milestone' }), 'Draft chapters');
     await userEvent.type(title, 'Outline chapter three{Enter}');
     expect(await screen.findByText('Added Outline chapter three to Draft chapters, 1h in this week.')).toBeInTheDocument();
     const [added] = await tasksNamed(t, 'Outline chapter three');
     expect(added).toMatchObject({ project_id: 'report', milestone_id: 'm2', estimate_min: 60 });
     expect(await minutesOf(t, added!.id)).toBe(60);
-    // Enter adds and keeps the field open for the next one.
+    // Enter adds and keeps the field open for the next one, which starts with no milestone again.
+    expect(within(form).queryByRole('combobox', { name: 'Milestone' })).toBeNull();
     expect(title).toHaveValue('');
     expect(title).toHaveFocus();
     expect(await within(report).findByRole('button', { name: '1h this week: Outline chapter three' })).toBeInTheDocument();
@@ -1915,14 +1920,15 @@ describe('Pick tasks: adding while you pick', () => {
 
     await userEvent.click(within(form).getByRole('button', { name: 'Add to Nov 2 to 8' }));
     await userEvent.type(title, 'Make the index{Enter}');
-    expect(await screen.findByText('Added Make the index to Draft chapters.')).toBeInTheDocument();
+    expect(await screen.findByText('Added Make the index to Write the report.')).toBeInTheDocument();
     const [index] = await tasksNamed(t, 'Make the index');
+    expect(index!.milestone_id).toBeNull();
     expect(await minutesOf(t, index!.id)).toBeNull();
 
     // The week after, by its dates: the same pick, dated a week later.
     await userEvent.click(within(form).getByRole('button', { name: 'Add to Nov 9 to 15' }));
     await userEvent.type(title, 'Check the references{Enter}');
-    expect(await screen.findByText('Added Check the references to Draft chapters, 1h in Nov 9 to 15.')).toBeInTheDocument();
+    expect(await screen.findByText('Added Check the references to Write the report, 1h in Nov 9 to 15.')).toBeInTheDocument();
     const [refs] = await tasksNamed(t, 'Check the references');
     expect(await minutesOf(t, refs!.id)).toBeNull();
     expect(await nextMinutesOf(t, refs!.id)).toBe(60);
@@ -1930,9 +1936,9 @@ describe('Pick tasks: adding while you pick', () => {
     expect(within(report).queryByRole('form', { name: 'New task in Write the report' })).toBeNull();
     expect(within(report).getByRole('button', { name: 'Add task to Write the report' })).toHaveFocus();
 
-    // The milestone starts on the last one used.
+    // Opened again, it doesn't remember the last milestone used.
     await userEvent.click(within(report).getByRole('button', { name: 'Add task to Write the report' }));
-    expect(within(report).getByRole('combobox', { name: 'Milestone' })).toHaveDisplayValue('Draft chapters');
+    expect(within(report).getByRole('button', { name: 'Add to milestone' })).toBeInTheDocument();
   });
 
   it('+ Milestone adds one tagged to this stretch, with an optional date, then opens the task form with it chosen', async () => {
@@ -2087,7 +2093,7 @@ describe('Pick tasks: adding while you pick', () => {
       await userEvent.keyboard('{ArrowRight}{Enter}');
       await waitFor(async () => expect(await minutesOf(t, 'b1')).not.toBeNull());
       await userEvent.keyboard('{ArrowLeft}{Enter}');
-      await waitFor(() => expect(t.nav().overlay).toEqual({ area: 'task', params: { task: 'b1', here: 'm:m1' } }));
+      await waitFor(() => expect(t.nav().overlay).toEqual({ area: 'task', params: { task: 'b1', here: 'p:report' } }));
     });
 
     it('+ One off lists One offs first, and the popup a task opens comes back to the form', async () => {

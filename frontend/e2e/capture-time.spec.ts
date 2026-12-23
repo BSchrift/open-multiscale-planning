@@ -448,6 +448,7 @@ test('desktop with a long project and milestone in Send to and the row open: Can
   await dayAndTime(page, '2026-12-01', '15:00');
   await sheet(page).getByRole('button', { name: 'Add details' }).click();
   await sheet(page).getByRole('combobox', { name: 'Send to' }).selectOption('Kitchen renovation');
+  await sheet(page).getByRole('button', { name: 'Add to milestone' }).click();
   await sheet(page).getByRole('combobox', { name: 'Milestone' }).selectOption('Order the cabinets');
   await sheet(page).getByRole('button', { name: 'Hide details' }).click();
   await expect(sheet(page).getByText('Saves to Kitchen renovation, Order the cabinets')).toBeVisible();

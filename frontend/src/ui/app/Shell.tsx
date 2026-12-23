@@ -202,8 +202,8 @@ const READY_LINE = 'Installs when Multiscale quits or your Mac restarts.';
 /**
  * An update that needs the Mac app replaced, at the foot of the sidebar, since a login-item app is rarely quit and
  * Settings alone would hide it for weeks: on today's apps, the new app to install by hand; on an app that replaces
- * itself, a ready update to restart into. Its button is secondary, since it shows over every page's own primary, and its ×
- * hides it until the app next opens. Its text goes into a status region that's always there, once, as it appears.
+ * itself, a ready update to restart into. Its button is secondary, since it shows over every page's own primary, and Skip
+ * for now under it hides it until the app next opens. Its text goes into a status region that's always there, once, as it appears.
  */
 function UpdateNotice(props: { updates: Updater }) {
   const { updates } = props;
@@ -225,22 +225,7 @@ function UpdateNotice(props: { updates: Updater }) {
       </div>
       {kind && (
         <div className="updnote">
-          <div className="updhead">
-            <span className="strong">{title}</span>
-            <Button
-              variant="icon"
-              size="compact"
-              icon="close"
-              label="Close update notice"
-              type="button"
-              onClick={(event) => {
-                // The button goes with the notice, so focus goes to the page someone was on.
-                event.currentTarget.closest('nav')?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
-                setClosed(true);
-                setSaid('Hidden until Multiscale next opens.');
-              }}
-            />
-          </div>
+          <span className="strong">{title}</span>
           <span className="small">{line}</span>
           {kind === 'ready' ? (
             <Button size="compact" type="button" busy={restarting} onClick={() => {
@@ -255,6 +240,19 @@ function UpdateNotice(props: { updates: Updater }) {
               How to update
             </Button>
           )}
+          <Button
+            variant="quiet"
+            size="compact"
+            type="button"
+            onClick={(event) => {
+              // The button goes with the notice, so focus goes to the page someone was on.
+              event.currentTarget.closest('nav')?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+              setClosed(true);
+              setSaid('Hidden until Multiscale next opens.');
+            }}
+          >
+            Skip for now
+          </Button>
         </div>
       )}
       {howTo && download && <HowToUpdate download={download} onClose={() => setHowTo(false)} />}

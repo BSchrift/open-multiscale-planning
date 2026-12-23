@@ -1,1 +1,1 @@
-Close the Mac app's update notice with its ×.
+Hide the Mac app's update notice with Skip for now, until Multiscale next opens.

@@ -246,9 +246,13 @@ function Calendar(props: { first: First }) {
   );
   return (
     <Group title="Google Calendar">
-      {gone ? (
-        <SettingRow name={<Pill tone="red">Not synced</Pill>} meta={CALENDAR_ERRORS.calendar_revoked} trailing={connect} />
-      ) : calendar?.connected ? (
+      {gone && (
+        <div className="attn warn">
+          <span role="status">{CALENDAR_ERRORS.calendar_revoked}</span>
+          {connect}
+        </div>
+      )}
+      {calendar?.connected ? (
         <SettingRow
           name="Connected. Blocks go to your Time blocks calendar."
           meta={calendar.synced_at && `Last pushed ${when(calendar.synced_at, clock)}`}
@@ -266,9 +270,9 @@ function Calendar(props: { first: First }) {
           }
         />
       ) : (
-        <SettingRow name="Not connected." trailing={connect} />
+        <SettingRow name="Not connected." trailing={!gone && connect} />
       )}
-      {sync && calendar?.connected && !gone && confirming && (
+      {sync && calendar?.connected && confirming && (
         <div className="setting stack8">
           <p>Your blocks stay here, and the Time blocks calendar is removed from Google. You can connect again any time.</p>
           <div className="btnrow">

@@ -19,7 +19,7 @@ async function open(page: Page) {
   return errors;
 }
 
-test('first run counts its steps and Back returns to each, and Capture puts the first thought in the Inbox rather than making a goal', async ({ page }, info) => {
+test('first run counts its steps and Back returns to each, and Add to Inbox puts the first thought in the Inbox rather than making a goal', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page);
   const counter = page.getByText(/^Step \d of \d$/);
@@ -38,7 +38,7 @@ test('first run counts its steps and Back returns to each, and Capture puts the 
   const field = page.getByRole('textbox', { name: 'A goal or a thought' });
   await expect(field).toBeFocused();
   const goal = page.getByRole('button', { name: 'Add goal' });
-  const capture = page.getByRole('button', { name: 'Capture' });
+  const capture = page.getByRole('button', { name: 'Add to Inbox' });
   // Nothing to add until something's typed.
   await expect(goal).toBeDisabled();
   await expect(capture).toBeDisabled();

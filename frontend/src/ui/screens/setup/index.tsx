@@ -174,7 +174,7 @@ export default function Screen(props: ScreenProps) {
           />
           <div className="btnrow">
             <Button type="button" disabled={!written} onClick={() => done('capture')}>
-              Capture
+              Add to Inbox
             </Button>
           </div>
           {footer(

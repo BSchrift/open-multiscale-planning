@@ -616,7 +616,7 @@ describe('Settings', () => {
       expect(screen.queryByRole('radiogroup', { name: 'Work' })).toBeNull();
     });
 
-    it('once Google access was removed, reads Not synced, with Connect the one action and first', async () => {
+    it('once Google access was removed, says so first in the card, with Connect in the warning', async () => {
       const sync = fakeSync();
       const t = await renderScreen('settings', {
         sync,
@@ -627,12 +627,12 @@ describe('Settings', () => {
       });
       await syncState(t, '2026-11-02T19:30:00Z', null);
       const cal = await screen.findByRole('region', { name: 'Google Calendar' });
-      expect(await within(cal).findByText('Not synced')).toHaveClass('p-r');
-      expect(within(cal).getByText('Google access was removed.')).toBeVisible();
-      expect(within(cal).queryByText(/^Connected\./)).toBeNull();
-      const connect = within(cal).getByRole('button', { name: 'Connect' });
-      expect(within(cal).getAllByRole('button')).toEqual([connect]);
+      const warning = (await within(cal).findByText('Google access was removed.')).closest<HTMLElement>('.attn')!;
+      const connect = within(warning).getByRole('button', { name: 'Connect' });
+      expect(within(cal).getAllByRole('button')[0]).toBe(connect);
       expect(connect).toHaveClass('pri');
+      expect(within(cal).getByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible();
+      expect(within(cal).getByRole('button', { name: 'Disconnect' })).toBeVisible();
       await userEvent.click(connect);
       expect(sync.connectCalendar).toHaveBeenCalledOnce();
     });

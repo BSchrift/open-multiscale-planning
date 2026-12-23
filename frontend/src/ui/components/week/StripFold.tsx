@@ -69,6 +69,8 @@ export function StripFold(props: {
     let openedAt = 0;
     let frame = 0;
     let lastHalf: boolean | null = null;
+    // The day row's height, which grows with the text size.
+    let rowH = fd.offsetHeight || undefined;
 
     // Where the day row docks: the bottom of the week row, in the page's scroll.
     const dockAt = () => row.getBoundingClientRect().bottom - pane.getBoundingClientRect().top + pane.scrollTop;
@@ -84,7 +86,7 @@ export function StripFold(props: {
       else slim.setAttribute('aria-hidden', 'true');
     };
     const paint = (p: number) => {
-      const f = foldPaint(p);
+      const f = foldPaint(p, rowH);
       bg.style.transform = `scaleY(${f.rowScale})`;
       card.style.transform = `scaleY(${f.rowScale})`;
       card.style.opacity = String(f.cardOpacity);
@@ -194,8 +196,14 @@ export function StripFold(props: {
     // text size: Today's pill for blocks to answer, and where focus brings something into view.
     const band = () => pane.style.setProperty('--fold-band', `${foldedBand(pane)}px`);
     band();
-    const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(band);
+    const onSize = () => {
+      band();
+      rowH = fd.offsetHeight || undefined;
+      paint(shown);
+    };
+    const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onSize);
     sizes?.observe(slim);
+    sizes?.observe(fd);
     const first = progress();
     paint(first);
     capAt(first);

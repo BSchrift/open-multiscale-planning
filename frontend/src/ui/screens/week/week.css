@@ -147,7 +147,8 @@
 /* The head: the week's name and figures with the page's actions at the row's end, then the arrows round the range. The
    actions wrap whole to their own line, end-aligned, and never run on straight after the figures. */
 [data-layout='desktop'] .wkhead { display: grid; gap: var(--space-1); }
-[data-layout='desktop'] .wktitlerow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); }
+/* As tall without actions as with them, so the arrows under it stay put from week to week. */
+[data-layout='desktop'] .wktitlerow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); min-height: var(--tap); }
 [data-layout='desktop'] .wkname { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); min-width: 0; }
 [data-layout='desktop'] .wkname .weeksum { color: var(--ink-3); font-size: var(--fs-meta); line-height: var(--lh-meta); }
 [data-layout='desktop'] .wkacts { flex: none; max-width: 100%; margin-left: auto; }
@@ -162,7 +163,7 @@
 [data-layout] .kinddot.k-project { background: var(--project); }
 [data-layout] .kinddot.k-practice { background: var(--practice); }
 [data-layout] .kinddot.k-oneoff { background: var(--oneoff); }
-[data-layout='desktop'] .wktools { flex: none; margin-left: auto; gap: var(--space-2); }
+[data-layout='desktop'] .wkbar > .wkkey { flex: none; margin-left: auto; }
 [data-layout] .wkkey { position: relative; }
 /* week-02 A: the placing bar sticks to the top of the pane, opaque, a hairline only while stuck. */
 [data-layout='desktop'] .wkplacebar { position: sticky; top: calc(-1 * var(--space-6)); z-index: var(--z-sticky); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid transparent; border-radius: var(--radius-card); background: var(--card); box-shadow: var(--shadow-1); }

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SlotContext } from '../../../core/slots';
 import { holdDown } from '../../app/testing';
-import { WeekGrid } from './WeekGrid';
+import { linesIn, WeekGrid } from './WeekGrid';
 import type { GridBlock, WeekGridProps } from './WeekGrid';
 
 afterEach(cleanup);
@@ -51,6 +51,14 @@ describe('the week grid', () => {
     draw({ blocks: [{ ...report, end: report.start + 120 }, { ...piano, end: piano.start + 15 }] });
     expect(screen.getByRole('button', { name: /Piano practice/ })).toHaveClass('short');
     expect(screen.getByRole('button', { name: /Write the report/ })).not.toHaveClass('short');
+  });
+
+  it('gives a longer block as many whole lines as fit it, fewer at a larger text size', () => {
+    draw({ blocks: [{ ...report, end: report.start + 120 }, { ...piano, end: piano.start + 60 }] });
+    // 32px an hour: two hours hold four lines of 15px, and one hour under two, so its name keeps to one.
+    expect(screen.getByRole('button', { name: /Write the report/ }).style.getPropertyValue('--lines')).toBe('4');
+    expect(screen.getByRole('button', { name: /Piano practice/ })).toHaveClass('short');
+    expect(linesIn(64, 'larger')).toBe(2);
   });
 
   it('draws seven days with their free time, blocks in their colours, and calendar events behind', () => {

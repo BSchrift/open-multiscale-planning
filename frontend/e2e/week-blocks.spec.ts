@@ -241,9 +241,8 @@ test("a past week can be read but not changed: its blocks don't move, open their
     await expectTapTarget(analytics);
     await analytics.click();
   } else {
-    // On desktop, in Week's ⋯.
-    await pane(page, 'Week').getByRole('button', { name: 'More' }).click();
-    await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: "See that week's analytics" }).click();
+    // On desktop, a button of its own, the one thing Week's ⋯ would hold.
+    await pane(page, 'Week').getByRole('button', { name: "See that week's analytics" }).click();
   }
   const a = pane(page, 'Analytics');
   await expect(a.getByText('Oct 26 to Nov 1')).toBeVisible();

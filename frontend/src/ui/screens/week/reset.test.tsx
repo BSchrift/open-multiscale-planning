@@ -37,9 +37,9 @@ async function planned(w: Writer) {
 const open = (options: HarnessOptions = {}) => renderScreen('week', { zone: ZONE, seed: planned, ...options });
 const more = () => screen.findByRole('button', { name: 'More' });
 /** Reset is in the header's ⋯. */
-async function reset(name = "Reset this week's plan…") {
+async function reset() {
   await userEvent.click(await more());
-  await userEvent.click(screen.getByRole('menuitem', { name }));
+  await userEvent.click(screen.getByRole('menuitem', { name: "Reset this week's plan…" }));
 }
 
 // On phone the week is Today's, whose menu resets it: those are in today/weekOnToday.test.tsx.
@@ -51,8 +51,10 @@ describe("Reset this week's plan, on desktop", () => {
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
     await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
     await screen.findByRole('heading', { name: 'Last week' });
-    await userEvent.click(await more());
-    expect(screen.queryByRole('menuitem', { name: /^Reset/ })).toBeNull();
+    // The one thing left for its menu is a button of its own.
+    expect(screen.getByRole('button', { name: "See that week's analytics" })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Reset/ })).toBeNull();
   });
 
   it('is not there with nothing planned: only what has already happened', async () => {
@@ -116,7 +118,8 @@ describe("Reset this week's plan, on desktop", () => {
     });
     await more();
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
-    await reset("Reset next week's plan…");
+    // The one thing its menu would hold, so a button.
+    await userEvent.click(await screen.findByRole('button', { name: "Reset next week's plan…" }));
     const dialog = screen.getByRole('alertdialog', { name: "Reset next week's plan?" });
     expect(dialog).toHaveAccessibleDescription('Takes out 1 picked task.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, reset' }));

@@ -391,6 +391,9 @@
   --mark: min(calc(64 * var(--pt)), 96px);
   --radius-card: 14px;
   --meter-h: 8px;
+  /* The week strip's day row on Today (StripFold.tsx): four of its capped Caption lines, a figure on two among them, and
+     room for the day's shape, whatever the text size. */
+  --strip-row: calc(4 * min(calc(16 * var(--pt)), calc(16px * 23 / 17)) + 36px);
 }
 
 /* Bars of fixed columns, the tab bar, a flow's steps and the week strip, take Caption only as far as its size at the

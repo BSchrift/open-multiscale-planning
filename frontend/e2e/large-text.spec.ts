@@ -43,9 +43,9 @@ const week: Seed[] = [
   block('b8', 8, '10:00', '11:30'),
 ];
 
-async function open(page: Page) {
+async function open(page: Page, extra: readonly Seed[] = []) {
   await page.clock.install({ time: new Date(at(2, '14:10')) });
-  await openSeeded(page, week);
+  await openSeeded(page, [...week, ...extra]);
   await todayRead(page, true);
 }
 
@@ -69,7 +69,11 @@ const spills = (controls: Locator) =>
 for (const width of [390, 375]) {
   test(`at ${width}pt wide, each day of Today's week strip keeps its free time inside it at the accessibility text sizes`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
-    await open(page);
+    // Thursday has a task on its list and a session to schedule too, so its column holds all a day can.
+    await open(page, [
+      { type: 'task', id: 'o', fields: { kind: 'one_off', title: 'Renew the passport', estimate_min: 30, schedule: { type: 'once', from: '2026-11-05', to: '2026-11-05' }, next_due: '2026-11-05' } },
+      { type: 'practice', id: 'pr', fields: { title: 'Piano practice', target_min: 30, per: 'day', days: [3], state: 'active' } },
+    ]);
     for (const body of [28, 53]) {
       await textSize(page, body);
       // Today opens at the current time with the strip folded into its slim bar, so it's opened at each size.
@@ -80,6 +84,8 @@ for (const width of [390, 375]) {
       await expect(days.first()).toHaveAccessibleName(/, \d+ hours?( \d+ minutes)? free/);
       expect(await spills(days), `at ${body}pt`).toEqual([]);
       for (const day of await days.all()) await expectTapTarget(day);
+      // The day's shape keeps its room, under a count and a clock and over free time on two lines.
+      for (const shape of await days.locator('.wshape').all()) expect((await shape.boundingBox())!.height, `at ${body}pt`).toBeGreaterThanOrEqual(20);
     }
   });
 

@@ -1,10 +1,10 @@
-// Week on desktop: the title row with the week's summary and its actions, the week arrows under it, the zoom and Key,
-// and the grid with To schedule above it. Its cards drag onto a day, or open with suggested times. A block opens its popup, its task's, practice's or
+// Week on desktop: the title row with the week's summary and its actions, the week arrows under it, each kind's time and
+// Key, and the grid with To schedule above it. Its cards drag onto a day, or open with suggested times. A block opens its popup, its task's, practice's or
 // planning's, with the block's section at its top. A planned week's plan changes in planning, opened on Schedule. One
 // thing at a time waits on the grid to drag, resize or move with the keys, with Place here or Move here above it: a
 // task from Find a time, a card's Choose a time, a block's Move… Choose a time, or planning from Choose another time,
-// which the week arrows carry to another week. Zoom out and Zoom in above the grid step its hours as Today's calendar
-// does.
+// which the week arrows carry to another week. Zoom out and Zoom in, in the corner over the grid's hours, step them
+// as Today's calendar does.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
@@ -463,6 +463,13 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
         ...(resetShown(data, offset, clock.now()) ? ['separator' as const, { id: 'reset', label: `Reset ${name}'s plan…` }] : []),
       ];
   if (moreEntries[0] === 'separator') moreEntries.shift();
+  const runMore = (id: string) => {
+    if (id === 'analytics') nav.go('analytics', { week: data.week });
+    else if (id === 'next') void planning.start(addWeeks(model.current, 1));
+    else if (id === 'reset') setResetAsking(true);
+  };
+  // A menu that would hold one item is that item's button instead.
+  const lone = moreEntries.length === 1 && moreEntries[0] !== 'separator' ? moreEntries[0] : null;
   // Neither changes until Shift days is applied, so the week's figures and what waits step aside while it's open.
   const summary = !placing && !shiftOpen && offset >= 0;
   const n = model.numbers;
@@ -477,7 +484,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   const movingCtx: SlotContext | null = movingBlock ? { ...model.ctx, placed: model.ctx.placed.filter((x) => x.id !== movingBlock.id) } : null;
 
   return (
-    <div className="wide stack16 week">
+    <div className="wide stack24 week">
       <header className="wkhead">
         <div className="wktitlerow">
           <div className="wkname">
@@ -495,7 +502,12 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                 {slot.label}
               </Button>
             )}
-            {moreEntries.length > 0 && (
+            {lone && (
+              <Button ref={moreBtn} type="button" onClick={() => runMore(lone.id)}>
+                {lone.label}
+              </Button>
+            )}
+            {moreEntries.length > 1 && (
               <Button
                 ref={moreBtn}
                 variant="icon"
@@ -519,9 +531,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                   // The confirm gives focus back to ⋯, as the item that opened it goes with the menu.
                   moreBtn.current?.focus();
                   setMoreAt(null);
-                  if (id === 'analytics') nav.go('analytics', { week: data.week });
-                  else if (id === 'next') void planning.start(addWeeks(model.current, 1));
-                  else if (id === 'reset') setResetAsking(true);
+                  runMore(id);
                 }}
                 onClose={() => {
                   setMoreAt(null);
@@ -536,7 +546,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
           <WeekArrows
             week={props.week}
             current={model.current}
-            label={<span className="wkwhen">{[props.label, props.planningAt].filter(Boolean).join(' · ')}</span>}
+            label={<span className="wkwhen">{props.label}</span>}
+            after={props.planningAt && <span>{props.planningAt}</span>}
             {...(plan ? { first: model.current, last: weekStart(plan.last) } : {})}
             onWeek={(to) => props.goWeek(to, plan && planAt ? { ...planAt, date: addDays(planAt.date, diffDays(props.week, to)) } : undefined)}
           />
@@ -553,13 +564,10 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
       {planningFor && <PlanningTimes for={planningFor} name={planningFor === model.current ? 'this week' : 'next week'} onClose={() => setPlanningFor(null)} />}
       {checking && missed.length > 0 && <MissedSheet blocks={missed} onClose={() => setChecking(false)} />}
 
-      {/* Each kind's time in words, with the zoom and Key at its end, directly above the grid. */}
+      {/* Each kind's time in words, with Key at its end, directly above the grid. */}
       <div className="wkbar">
         {summary && <KindWords numbers={n} />}
-        <div className="row wktools">
-          <ZoomButtons zoom={props.zoom} onZoom={props.onZoom} />
-          <WeekKey placing={placing} />
-        </div>
+        <WeekKey placing={placing} />
       </div>
 
       {plan && planAt && (
@@ -659,6 +667,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
             <HoldWeekGrid
               ctx={model.ctx}
               zoom={props.zoom}
+              corner={<ZoomButtons zoom={props.zoom} onZoom={props.onZoom} />}
               blocks={gridBlocks}
               info={model.info}
               done={{ finished: props.finished, open: props.openDone }}

@@ -28,6 +28,11 @@ describe("the week strip's fold on the phone's Today", () => {
     expect(foldPaint(0.49).folded).toBe(false);
   });
 
+  it('folds a row made taller by large text to the same slim bar, under the 72pt it scrolls', () => {
+    expect(foldPaint(1, 122).rowScale * 122).toBeCloseTo(56);
+    expect(122 - 56).toBeLessThan(FOLD);
+  });
+
   it('settles a stop half folded to the nearer end, and leaves one at either end', () => {
     expect(settleTo(129 + 20, 129)).toBe(129);
     expect(settleTo(129 + 50, 129)).toBe(129 + 72);

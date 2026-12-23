@@ -34,15 +34,16 @@
 [data-layout] .wmarks {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-1);
   color: var(--ink-2);
 }
 
-/* How many tasks are on a day's list with no time, under its date. */
+/* How many tasks are on a day's list with no time, under its date. The icon's own margin keeps its figure closer to it
+   than to a clock beside them. */
 [data-layout] .wtasks {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
   color: var(--ink-2);
   font-size: var(--fs-caption);
   line-height: var(--lh-caption);
@@ -99,7 +100,7 @@
   top: 0;
   z-index: var(--z-sticky);
   flex: none;
-  height: 100px;
+  height: var(--strip-row);
   margin-inline: calc(-1 * var(--space-4));
   pointer-events: none;
 }
@@ -130,7 +131,7 @@
 [data-layout='phone'] .sfbg {
   left: 0;
   right: 0;
-  height: 100px;
+  height: var(--strip-row);
   background: var(--ground);
   will-change: transform;
 }
@@ -138,7 +139,7 @@
 [data-layout='phone'] .sfcard {
   left: var(--space-4);
   right: var(--space-4);
-  height: 100px;
+  height: var(--strip-row);
   border-left: 1px solid var(--hairline);
   border-right: 1px solid var(--hairline);
   background: var(--card);
@@ -204,9 +205,9 @@
   }
 }
 
-/* Shorter than Week's days, so the day row fits its 100pt: each day's shape takes what's left of its button. */
+/* Shorter than Week's days, so the day row fits: each day's shape takes what's left of its button. */
 [data-layout='phone'] .sfdays .wday {
-  height: 96px;
+  height: calc(var(--strip-row) - var(--space-1));
   line-height: var(--lh-caption);
 }
 
@@ -228,7 +229,7 @@
   min-height: 132px;
 }
 
-/* The row keeps its height as its words grow, so the gaps give way first. */
+/* The gaps give way to the day's shape. */
 :root[data-text='large'] [data-layout='phone'] .sfdays .wday {
   gap: 0;
 }

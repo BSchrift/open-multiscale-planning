@@ -6,12 +6,13 @@
 // stays drawn, out of reach, until the new one has come in. Each ends with nothing left running and focus where it was
 // or on the new page, the page takes taps while it comes in, nothing scrolls sideways, and with reduced motion nothing
 // runs at all. No fixed waits: each waits on the motion's own end, or holds it where the test looks.
-import { chooseFromMenu, expect, onMac, test } from './platform';
+import { actMidSlide, chooseFromMenu, expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openSeeded, pane, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
+test.beforeEach(({ page }) => actMidSlide(page));
 
 const NOW = new Date('2026-11-02T20:00:00Z'); // Monday 2pm
 

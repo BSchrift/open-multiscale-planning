@@ -1,4 +1,4 @@
-import { expect, test } from './platform';
+import { actMidSlide, expect, test } from './platform';
 import type { Page, Route } from '@playwright/test';
 // By pane rather than by content, so this keeps working whatever each screen goes on to render.
 import { openSeeded, pane, settled, textSize } from './seed';
@@ -101,6 +101,7 @@ test('desktop: the first Tab shows Skip to content, which takes focus past the n
 // On the iPhone a tab's code loads as it's first tapped. Slow to arrive, and tapped past, each tab still ends drawn.
 test('screens whose code is slow to arrive, tapped through quickly, each end drawn', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "the phone's tabs");
+  await actMidSlide(page);
   const held: Route[] = [];
   let holding = true;
   await page.route(/\/src\/ui\/(screens\/(plan|inbox|goals)\/|app\/MorePage)/, (route) => (holding ? void held.push(route) : route.continue()));
@@ -128,7 +129,7 @@ const busy: Seed[] = [
 /** The controls and words of the page shown that lie under the + button, its page scrolled to the end. */
 const underCapture = (page: Page) =>
   page.evaluate(() => {
-    const visible = document.querySelector<HTMLElement>('.pane:not([hidden])')!;
+    const visible = document.querySelector<HTMLElement>('.pane[aria-hidden="false"]')!;
     for (const el of [visible, ...visible.querySelectorAll<HTMLElement>('*')]) if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop = el.scrollHeight;
     const fab = document.querySelector('.fab')!.getBoundingClientRect();
     return [...visible.querySelectorAll<HTMLElement>('button, a, input, select, textarea, h1, h2, h3, p, li, [role="button"]')]

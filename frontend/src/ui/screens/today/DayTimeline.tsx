@@ -540,9 +540,13 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const nowSaid = isToday && !cur && (nextUp || events.length) ? freeOrBusy(events, nextUp && localDate(nextUp.start, zone) === data.date ? nextUp.start : null, clock.now(), zone) : null;
   const nowWords = nowSaid && (nowSaid.busy || nowSaid.until !== null) ? nowSaid.shown : undefined;
   const slotMin = (NOW_SLOT_PX * 60) / ph / 2;
-  const inSlot = (i: { from: number; to: number }) => i.from < nowMin + slotMin && nowMin - slotMin < i.to;
-  const nowShown =
-    !!nowWords && !pd?.big && !gaps.some((g) => g.now) && !blockItems.some((i) => inSlot({ from: i.from, to: Math.max(i.to, i.from + drawnMin) })) && !rails.some((r) => inSlot({ from: r.start, to: r.start + (RAIL_ROW_PX * 60) / ph }));
+  const fixed = [...blockItems.map((i) => ({ from: i.from, to: Math.max(i.to, i.from + drawnMin) })), ...rails.map((r) => ({ from: r.start, to: r.start + (RAIL_ROW_PX * 60) / ph }))];
+  // Centred on the line, or, where a block gone by reaches it, straight under that block, as when it's just been finished.
+  const reaching = fixed.filter((i) => i.from < nowMin && nowMin - slotMin < i.to);
+  const wordsFrom = reaching.length ? Math.max(nowMin, ...reaching.map((i) => i.to)) : nowMin - slotMin;
+  const wordsBelow = reaching.length ? ((wordsFrom - nowMin) * ph) / 60 : undefined;
+  const inSlot = (i: { from: number; to: number }) => i.from < wordsFrom + 2 * slotMin && wordsFrom < i.to;
+  const nowShown = !!nowWords && !pd?.big && (wordsBelow ?? 0) <= BLOCK_MIN_PX && !gaps.some((g) => g.now) && !fixed.some(inSlot);
   // As wide as the words can be, in the caption's size they're drawn in.
   const nowSlot = nowShown ? `calc(var(--fs-caption) * ${(nowWords.length * 0.55).toFixed(1)} + var(--space-4))` : undefined;
   const calendar = (
@@ -585,7 +589,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         ))}
         {/* Before the blocks, so it passes behind them and never strikes through the one under way. Only its dot is
             drawn in front. */}
-        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} minutes={nowMin} words={nowWords} drawn={nowShown} />}
+        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} minutes={nowMin} words={nowWords} drawn={nowShown} below={wordsBelow} />}
         {/* Before the blocks too, so its outline passes behind one drawn past its end. */}
         {drag?.ghost && (
           <div className={`cev ${phone ? 'ghost' : 'ev-ghost'} ${blockClass('project', 'suggested')}`} style={{ top: y(drag.ghost.start), height: y(drag.ghost.end) - y(drag.ghost.start), left: '4px', right: '4px', zIndex: 'auto' }} aria-hidden="true">

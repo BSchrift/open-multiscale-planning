@@ -74,6 +74,23 @@ describe('Today on phone', () => {
     expect(screen.getAllByText('Free until 12:30pm')).toHaveLength(1);
   });
 
+  it('with a block just gone by, the words sit straight under it rather than over it, however short it was', async () => {
+    await open(day, { layout: 'phone', now: at('10:00') });
+    const line = await screen.findByRole('img', { name: 'Now, 10am, free until 3pm' });
+    expect(line.querySelector<HTMLElement>('.nowfree')!.style.top).toBe('0px');
+    cleanup();
+    await open(
+      async (w) => {
+        await day(w);
+        await block(w, 'b3', 't1', '10:28', '10:30');
+      },
+      { layout: 'phone', now: at('10:30') },
+    );
+    // Two minutes, drawn 24px tall from 10:28 at 72px an hour.
+    const short = await screen.findByRole('img', { name: 'Now, 10:30am, free until 3pm' });
+    expect(parseFloat(short.querySelector<HTMLElement>('.nowfree')!.style.top)).toBeCloseTo(21.6);
+  });
+
   it('only a tap grows the block Today selects: the next one, tapped, is the card with Start early and Details', async () => {
     await open(day, { layout: 'phone', now: at('08:20') });
     await userEvent.click(await raisedCard());

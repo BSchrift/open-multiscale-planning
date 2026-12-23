@@ -12,6 +12,8 @@ export function NowLine(props: {
   words?: string | undefined;
   /** Whether the words are drawn, not only said. */
   drawn?: boolean;
+  /** Drawn this far under the line, clear of a block that reaches it, rather than centred on it. */
+  below?: number | undefined;
 }) {
   const { words } = props;
   const said = `Now, ${formatTimeOfDay(props.minutes)}${words ? `, ${words.charAt(0).toLowerCase()}${words.slice(1)}` : ''}`;
@@ -19,7 +21,7 @@ export function NowLine(props: {
     <div className="nowline" style={{ top: props.top }} role="img" aria-label={said}>
       <i />
       {words && props.drawn && (
-        <span className="nowfree" aria-hidden="true">
+        <span className="nowfree" aria-hidden="true" style={props.below === undefined ? undefined : { top: props.below, transform: 'none' }}>
           {words}
         </span>
       )}

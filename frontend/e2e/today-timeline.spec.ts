@@ -3,7 +3,7 @@
 
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, grabMouse, openSeeded, settled as screensLoaded, touchDrag, withClockStill } from './seed';
+import { expectCaptureFits, expectTapTarget, grabMouse, openSeeded, settled as screensLoaded, touchDrag, withClockStill } from './seed';
 import { openBlock, phoneView, showNow, todayRead } from './today';
 import type { Seed } from './seed';
 
@@ -508,6 +508,31 @@ test('a press held on empty time drafts an hour there with a ring, and Capture o
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect(saved).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('on desktop, Capture beside a draft stays in the window with Cancel and Save in view, however much is filled in', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'On phone Capture is a sheet under the draft');
+  // A laptop's window, a smaller one, and the smallest the Mac app's goes.
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 720],
+    [900, 600],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await open(page, [planned, report, block('b1', { task_id: 't1' }, '16:00', '17:00')]);
+    await settled(page);
+    // Held until the draft is there, as a person holds it.
+    const at = await pressOnDay(page, '17:50', false);
+    await expect(page.locator('.cev.holddraft')).toBeVisible();
+    await letGo(page, at, false);
+    const capture = page.getByRole('dialog', { name: 'Capture' });
+    await expect(capture.getByText('Today, 5:45pm to 6:45pm')).toBeVisible();
+    await page.keyboard.type('Book dentist');
+    await capture.getByRole('button', { name: 'Add details' }).click();
+    await capture.getByRole('textbox', { name: 'Description' }).fill(Array.from({ length: 40 }, (_, i) => `Question ${i + 1}.`).join('\n'));
+    await expectCaptureFits(page);
+    await page.screenshot({ path: info.outputPath(`capture-beside-${width}x${height}.png`) });
+  }
 });
 
 test('on desktop, a new task\'s draft moves with the mouse while Capture is open on it, its bottom edge changes its length, and Save puts it there', async ({ page }, info) => {

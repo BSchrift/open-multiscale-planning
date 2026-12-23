@@ -150,6 +150,24 @@ export async function expectOnTop(target: Locator): Promise<void> {
   expect(covered, 'what the browser hits on it').toBe('nothing over it');
 }
 
+/**
+ * Capture's sheet is inside the window, with Cancel and Save whole in it wherever its fields are scrolled to, and its
+ * first and last fields scroll clear of them.
+ */
+export async function expectCaptureFits(page: Page): Promise<void> {
+  const sheet = page.getByRole('dialog', { name: 'Capture' });
+  const inside = () => sheet.evaluate((e) => ({ top: e.getBoundingClientRect().top >= 0, bottom: e.getBoundingClientRect().bottom <= innerHeight }));
+  await expect.poll(inside, { message: 'Capture is inside the window' }).toEqual({ top: true, bottom: true });
+  const foot = async () => {
+    for (const name of ['Cancel', 'Save']) await expect(sheet.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+  };
+  for (const field of [sheet.getByRole('combobox', { name: /^Capture to/ }), sheet.getByRole('region', { name: 'Attachments' }).getByRole('button', { name: 'Add link' })]) {
+    await field.focus();
+    await expectOnTop(field);
+    await foot();
+  }
+}
+
 /** At an accessibility text size, as the iPhone app's text follows the phone's setting; read as the app comes back from Settings, where it's changed. */
 export async function textSize(page: Page, body: number): Promise<void> {
   await page.addStyleTag({ content: `[data-layout='phone'] { --pt: calc(${body}px / 17) !important; }` });

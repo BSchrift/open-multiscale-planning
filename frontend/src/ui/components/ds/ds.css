@@ -384,16 +384,17 @@
 
 .seg.stacked > button,
 :root[data-text='large'] .seg > button {
+  flex: none;
   min-height: var(--tap);
   padding: var(--space-2) var(--space-3);
-  border-color: var(--line);
+  border: var(--border-hairline) solid var(--line);
   background: var(--card);
   color: var(--ink);
   text-align: left;
 }
 
 .seg.stacked > button[aria-checked='true'],
-:root[data-text='large'] .seg > button[aria-checked='true'] {
+:root[data-text='large'] .seg > button:is([aria-checked='true'], [aria-pressed='true']) {
   border-color: var(--accent-text);
   background: var(--accent-tint);
   color: var(--accent-text);
@@ -750,6 +751,29 @@
   font-weight: var(--fw-strong);
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+
+/* At the large text sizes on phone the value has a line of its own over the two buttons, which share the width, so no
+   word of it is under one. */
+:root[data-text='large'] [data-layout='phone'] .stepper {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+}
+
+:root[data-text='large'] [data-layout='phone'] .stepval {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  width: auto;
+}
+
+:root[data-text='large'] [data-layout='phone'] .stepper .btn-icon {
+  grid-row: 2;
+}
+
+:root[data-text='large'] [data-layout='phone'] .stepper .btn-icon .ico {
+  width: max(var(--icon-lg), 1em);
+  height: max(var(--icon-lg), 1em);
 }
 
 /* FoldHeader: label, count as Meta, then the chevron straight after in --ink-3, with no box. */

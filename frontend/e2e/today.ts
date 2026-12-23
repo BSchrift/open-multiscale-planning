@@ -21,6 +21,20 @@ export async function todayRead(page: Page, phone?: boolean): Promise<void> {
   else await expect(page.getByRole('region', { name: 'To schedule' }).getByText(/^(Everything this week is on the calendar\.|Nothing waiting for today\.|\d+ · )/)).toBeVisible();
 }
 
+/**
+ * A block's question: in Today's Now card on desktop, a group; in a sheet on phone, or the corner of desktop's other
+ * screens, a dialog.
+ */
+export const question = (page: Page, name: string): Locator => page.getByRole('dialog', { name, exact: true }).or(page.getByRole('group', { name, exact: true }));
+
+/** Sets a question's amount with its minus or plus, a press at a time, each value checked before the next. */
+export async function stepTo(asking: Locator, way: 'Less' | 'More', values: readonly string[]): Promise<void> {
+  for (const value of values) {
+    await asking.getByRole('button', { name: new RegExp(`^${way} time (left|worked)`) }).click();
+    await expect(asking.getByText(value, { exact: true })).toBeVisible();
+  }
+}
+
 /** The block under way, or the next: desktop's Now card, or on phone the block raised on the day. */
 export function nowCard(page: Page, phone: boolean): Locator {
   return phone ? page.locator('.cev.raised:not(.settling)') : page.getByRole('region', { name: 'Current block' });
@@ -169,5 +183,5 @@ export async function askOnBlock(page: Page, name: RegExp): Promise<Locator> {
 export async function answerLater(page: Page): Promise<void> {
   await expect(page.locator('[data-layout]')).toHaveCount(1);
   if ((await page.locator('[data-layout="phone"]').count()) > 0) return todayRead(page, true);
-  await page.getByRole('dialog', { name: 'Block ended' }).getByRole('button', { name: 'Answer later' }).click();
+  await question(page, 'Block ended').getByRole('button', { name: 'Answer later' }).click();
 }

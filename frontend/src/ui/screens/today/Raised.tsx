@@ -1,6 +1,7 @@
 // The selected block on the phone's day, raised out of its lane as a card over both lane edges: what it can do now, one
-// tap each. The block in progress shows its time left, the ring (a tap pauses) and Mark done now and Stop for now; one
-// that ended unanswered asks how it went; the next shows Start early; any other offers Move. Details opens the one
+// tap each. The block in progress shows its time left, the ring of time worked, and Mark done now, Stop for now and Pause;
+// one that ended unanswered asks how it went, with Done filled while the + is away; the next shows Start early; any other
+// offers Move, its answer first on its meta line. Beside the +, which is the view's one filled button, none is filled. Details opens the one
 // popup every block opens. The card's text repeats its block's name, which screen readers have already heard from the
 // block just before it, so only its buttons are read.
 // Only a tap grows a block into the card. One Today selects by itself keeps to its own times and lane, with one line:
@@ -17,14 +18,15 @@ import { requestPrompt, STILL_GOING_MIN } from '../../app/reminders';
 import { useApp, useNow } from '../../app/store';
 import { formatRange, KIND_WORD } from '../../components/blocks/describe';
 import type { BlockKind } from '../../components/blocks/describe';
-import { answerFor, WORDS } from '../../components/blocks/MissedSheet';
+import { answerFor, choiceOf, WORDS } from '../../components/blocks/MissedSheet';
 import { useBlockActions } from '../../components/blocks/useBlockActions';
+import { AnswerBadge } from '../../components/ds/AnswerBadge';
 import { BlockMarks } from '../../components/ds/Block';
 import type { BlockLook, BlockState } from '../../components/ds/Block';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import type { useBlockCommands } from '../../components/blocks/useBlockCommands';
-import { MiniRing, SpentRing } from './NowCard';
+import { MiniRing, PauseButton, SpentRing } from './NowCard';
 import { usePlanningNow } from './PlanningNow';
 import type { Raise } from './selection';
 
@@ -155,7 +157,7 @@ export function CardBody(props: CardProps) {
     return (
       <>
         <div className="rcmeta" aria-hidden="true">
-          <Icon name="no-answer" size={16} />
+          <Icon name="no-answer" size="text" />
           Ended at {formatTime(block.ended_at ?? block.end, zone)}
         </div>
         {title}
@@ -164,16 +166,16 @@ export function CardBody(props: CardProps) {
         </div>
         <div className="rcans">
           <Button variant="primary" type="button" pending={asked.pending} onClick={() => answer('done')}>
-            <Icon name="done" size={16} />
+            <Icon name="done" size="text" />
             {words.done}
           </Button>
           {/* Partly asks how much is left, or for a practice how much was done, as the end of a block does. */}
           <Button type="button" onClick={() => requestPrompt(block.id)}>
-            <Icon name="partly" size={16} />
+            <Icon name="partly" size="text" />
             {words.partly}
           </Button>
           <Button type="button" pending={asked.pending} onClick={() => answer('not')}>
-            <Icon name="not-done" size={16} />
+            <Icon name="not-done" size="text" />
             {words.not}
           </Button>
         </div>
@@ -190,7 +192,7 @@ export function CardBody(props: CardProps) {
         </div>
         {title}
         <div className="rcacts">
-          <Button variant="primary" type="button" className="grow" pending={actions.pending} onClick={() => void actions.startEarly(block)}>
+          <Button type="button" className="grow" pending={actions.pending} onClick={() => void actions.startEarly(block)}>
             Start early
           </Button>
           {details}
@@ -198,11 +200,22 @@ export function CardBody(props: CardProps) {
       </>
     );
   }
+  const choice = choiceOf(block);
   return (
     <>
       <div className="rcmeta" aria-hidden="true">
-        {range}, {KIND_WORD[props.kind]}
+        {/* Its answer first, as its block in the lane says it, which the card covers. */}
+        {choice && (
+          <>
+            <AnswerBadge answer={choice === 'not' ? 'notdone' : choice} />
+            <span>{WORDS[block.practice_id ? 'practice' : 'task'][choice]} ·</span>
+          </>
+        )}
+        <span>
+          {range}, {KIND_WORD[props.kind]}
+        </span>
       </div>
+      {choice === 'partly' && <div className="rcshare" aria-hidden="true" />}
       {title}
       <div className="rcacts">
         {props.onMove && (
@@ -259,7 +272,7 @@ export function InLane(props: CardProps) {
     return (
       <div className="rcline">
         {title}
-        <button className={`${mini} go`} type="button" disabled={actions.pending} onClick={() => void actions.startEarly(block)}>
+        <button className={mini} type="button" disabled={actions.pending} onClick={() => void actions.startEarly(block)}>
           Start early
         </button>
       </div>
@@ -317,7 +330,7 @@ function NowBody(props: Parts) {
             </div>
           )}
         </div>
-        {started && <SpentRing block={block} now={now} phone onToggle={toggle} />}
+        {started && <SpentRing block={block} now={now} />}
       </div>
       <div className="rcacts">
         {started ? (
@@ -329,13 +342,12 @@ function NowBody(props: Parts) {
               <Button type="button" className="grow" pending={actions.pending} onClick={() => requestPrompt(block.id, true)}>
                 Stop for now
               </Button>
-            ) : (
-              props.details
-            )}
+            ) : null}
+            <PauseButton paused={paused} className="grow" onToggle={toggle} />
           </>
         ) : (
           <>
-            <Button variant="primary" type="button" className="grow" pending={actions.pending} onClick={() => void actions.start(block)}>
+            <Button type="button" className="grow" pending={actions.pending} onClick={() => void actions.start(block)}>
               Start
             </Button>
             {next ? (

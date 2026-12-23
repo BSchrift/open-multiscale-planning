@@ -14,13 +14,8 @@ final class TodayBlocksUITests: ShellTestCase {
         app.tapWeb("Start", until: started)
         // The block began a minute before the seed and runs an hour, so under an hour is left.
         XCTAssertNotNil(started.label.range(of: ", 5[0-9] minutes left$", options: .regularExpression), "the block says \(started.label)")
-        // The card's ring fills as the time goes, and its name says by how much: a point of an hour's block is about 35
-        // seconds.
-        let ring = app.labeled(startingWith: "Pause, ")
-        exists(ring)
-        let first = ring.label
-        let filling = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in ring.exists && ring.label != first }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [filling], timeout: patience), .completed, "the ring stayed at \(first)")
+        // Its card has Pause as a button beside Mark done now.
+        exists(app.labeled("Pause"))
 
         // Mark done now frees the time until the next block, which the toast and the day's now line name alike.
         let marked = app.labeled(startingWith: "Marked ")
@@ -100,11 +95,11 @@ final class TodayBlocksUITests: ShellTestCase {
     func testTheRingOnTheBlockUnderWayPausesAndResumesItEachWithAToastWhoseUndoTakesItBack() {
         let app = launchApp(seed: "Seed soon", toastsStay: true)
 
-        // The block under way keeps to its own times, its ring small and silent, until a tap grows it into its card, where
-        // the ring is Pause or Resume. The key to the ring is on desktop's Now card only.
+        // The block under way keeps to its own times, its ring small and silent, until a tap grows it into its card,
+        // which has Pause or Resume as a button.
         exists(app.startedNow("Proof the loaf"))
-        let pause = app.labeled(startingWith: "Pause, ")
-        let resume = app.labeled(startingWith: "Resume, ")
+        let pause = app.labeled("Pause")
+        let resume = app.labeled("Resume")
         // Its name starts with the Now it shows.
         app.tapWeb(anyStartingWith: "Now, Proof the loaf, ", until: pause)
 
@@ -140,12 +135,10 @@ final class TodayBlocksUITests: ShellTestCase {
         let end = words(of: resumed, after: "ending at ")
         let proof = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Now, Proof the loaf, ' AND label CONTAINS %@", " to \(end), ")).firstMatch
         exists(proof)
-        // Under way again, it's back within its own times; tapped, its card's ring says the minutes worked: the 22 before
-        // the pause, give or take one. Resume counts the pause in whole minutes, to the nearest, so the seconds between
-        // the seed and the Resume decide which: a Resume 38 seconds after it counted 38 minutes 38 seconds as 39, and the
-        // ring said 21 minutes worked.
-        let spent = app.page.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", "Pause, 2[123] minutes worked, .*")).firstMatch
-        app.tap(proof, until: spent)
+        // Under way again, it's back within its own times, with the 28 minutes it had left, give or take one: Resume counts
+        // the pause in whole minutes, to the nearest. Tapped, its card has Pause again.
+        XCTAssertNotNil(proof.label.range(of: ", 2[789] minutes left", options: .regularExpression), "the block says \(proof.label)")
+        app.tap(proof, until: app.labeled("Pause"))
 
         // That runs into the next block, which the row over the day says, and the shift moves that block to start where
         // the resumed one now ends. The row is above the day, at the top of the page.

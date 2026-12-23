@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import { currentBlock } from '../../../core/blocks';
 import { formatDayLong, instantMs, thisWeek } from '../../../core/dates';
 import { perf } from '../../../core/perf';
 import { useDrawn, useDrawnMark } from '../../app/drawn';
@@ -19,7 +20,7 @@ import { useCalendarCall } from '../settings/useCalendarCall';
 import { loadToday, todayCard } from './data';
 import type { TodayData } from './data';
 import { DayTimeline } from './DayTimeline';
-import { NowCard } from './NowCard';
+import { AskCard, NowCard } from './NowCard';
 import { NotesToday } from '../notes/NoteList';
 import { DayListColumn } from './DayListColumn';
 import { beforeThisWeek, dayList } from '../../../core/dayList';
@@ -90,7 +91,7 @@ function Head(props: { date: string; title: string; action?: ReactNode }) {
   const head = (
     <div>
       <div className={layout === 'phone' ? 'small quiet' : 'date'}>{formatDayLong(props.date)}</div>
-      <h1>{props.title}</h1>
+      <h1 tabIndex={-1}>{props.title}</h1>
     </div>
   );
   return props.action ? (
@@ -109,7 +110,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   const { clock, layout, sync } = useApp();
   const land = useFocusLanding();
   useDrawnMark('today', true, data);
-  const { prompt, missed } = usePrompts(data, props.putAway, { quiet: props.toSchedule });
+  const { prompt, ask, missed } = usePrompts(data, props.putAway, { quiet: props.toSchedule });
   const { call } = useCalendarCall();
   const [panel, setPanel] = useState<'shift' | 'plan' | null>(null);
   // The times Plan today offers, which the day draws dashed beside it.
@@ -151,8 +152,13 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   const card = todayCard(data, clock);
   const shown = card && !(covered && card.planning.week === data.planning.next.week) ? card : null;
   const stretchShown = !shown && !!stretch && stretchRow(stretch, clock);
+  const current = currentBlock(data.blocks, clock);
   // An unplanned day with nothing on it but planning that's over offers Next up, as an empty day does.
   const work = data.blocks.some((b) => b.task_kind !== 'planning' || (!b.ended_at && instantMs(b.end) > clock.now()));
+
+  // One filled button: the Start of a block whose time has come, before the one that starts planning. A question open
+  // takes it from both (shell.css).
+  const startDue = !!current && !current.started_at;
 
   // The day's tasks with no time, in a column beside the day, where Plan today goes while it's open.
   const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock);
@@ -169,17 +175,20 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
     <div className={`wrap stack24 today${listRows.length || before.length || planning ? ' dlgrid' : ''}`}>
       <Head date={data.date} title="Today" action={planButton} />
       {planning && <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />}
-      {shown && <PlanCard card={shown} />}
+      {shown && <PlanCard card={shown} outlined={startDue} />}
       <Alerts alerts={alerts} />
       {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
       {unplanned && !work ? (
-        <NextUp data={data} />
+        <>
+          {ask && <AskCard ask={ask} />}
+          <NextUp data={data} />
+        </>
       ) : (
-        <NowCard blocks={data.blocks} layout={layout} />
+        <NowCard blocks={data.blocks} layout={layout} ask={ask} />
       )}
       {/* The column beside the day in a wide window, and under the lead card in a narrower one (today.css). */}
       {!planning && <DayListColumn rows={listRows} before={before} today={data.date} />}
-      {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
+      {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} outlined={startDue} onGone={(after) => land(() => firstControl(after))} />}
       <ToSchedule date={data.date} onPlan={planToday} missed={missed} landing={props.toSchedule} />
       <NotesToday />
       {placing ? (

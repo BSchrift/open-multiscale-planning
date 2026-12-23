@@ -54,6 +54,12 @@ export function answerFor(b: BlockRow, choice: Choice, minutes: Minutes): BlockA
   return choice === 'partly' ? { result: 'partly', remaining_min: minutes } : { result: choice };
 }
 
+/** The answer a block has, as its three buttons name it: a practice that logged less than its length got Some. */
+export function choiceOf(b: BlockRow): Choice | null {
+  const some = b.practice_id && b.result === 'done' && b.logged_min != null && b.logged_min < workMinutes(b);
+  return some ? 'partly' : (b.result ?? null);
+}
+
 /** A block's minutes, left or worked, in the one Stepper. */
 export function BlockStepper(props: { block: BlockRow; value: Minutes; onChange(minutes: Minutes): void }) {
   const { block, value, onChange } = props;

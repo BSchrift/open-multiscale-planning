@@ -239,7 +239,7 @@ describe("a block's quick menu", () => {
     });
     rightClick(await screen.findByRole('button', { name: /^Write the report, 11am to 12pm/ }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Partly…' }));
-    expect(await screen.findByLabelText('Time left')).toBeVisible();
+    expect(await screen.findByRole('group', { name: 'Time left: Write the report' })).toBeVisible();
   });
 
   it("in the Mac app, macOS draws the menu in its title case, and the item chosen there acts", async () => {

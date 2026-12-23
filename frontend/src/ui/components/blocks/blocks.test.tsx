@@ -41,7 +41,7 @@ describe('a block action pressed twice runs once', () => {
       await w.create('time_block', { task_id: 't1', start: at(13, 50), end: at(15), tz: ZONE }, 'b1');
       await block(w, 'b2', 't2', 16, 17);
     });
-    const prompt = await screen.findByRole('dialog', { name: 'Have you started?' });
+    const prompt = await screen.findByRole('group', { name: 'Have you started?' });
     doubleClick(within(prompt).getByRole('button', { name: 'Do next block instead' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect((await getRecord(t.db, 'time_block', 'b1'))?.task_id).toBe('t2');
@@ -49,7 +49,7 @@ describe('a block action pressed twice runs once', () => {
 
   it("in the end-of-block prompt's Still going", async () => {
     const t = await open((w) => block(w, 'b1', 't1', 12, 13));
-    const prompt = await screen.findByRole('dialog', { name: 'Block ended' });
+    const prompt = await screen.findByRole('group', { name: 'Block ended' });
     doubleClick(within(prompt).getByRole('button', { name: 'Still going, add 30m' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect((await getRecord(t.db, 'time_block', 'b1'))?.end).toBe(at(13, 30));

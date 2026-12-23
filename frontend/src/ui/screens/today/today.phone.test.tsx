@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
+import { answerBlock } from '../../../core/blocks';
 import { getRecord, listRecords, outcomeId, setWeekPick, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { holdDown, renderApp, renderScreen } from '../../app/testing';
@@ -36,8 +37,65 @@ describe('Today on phone', () => {
     await waitFor(() => expect(document.querySelector('.cev.raised:not(.settling)')).not.toHaveClass('inlane'));
     const card = await raisedCard();
     expect(card).toHaveTextContent('Next in 40 min, 9am to 10am');
+    // The floating + is the view's one filled button.
+    expect(within(card).getByRole('button', { name: 'Start early' })).not.toHaveClass('pri');
     expect(within(card).getByRole('button', { name: 'Open' })).toBeVisible();
     expect(screen.getByRole('slider', { name: /^Write the report, 9am to 10am/ })).toHaveAccessibleName(/Selected\.$/);
+  });
+
+  /** Taps the block, and hands back the card it's raised as. */
+  const raise = async (name: RegExp) => {
+    await userEvent.click(await screen.findByRole('button', { name }));
+    await waitFor(() => expect(document.querySelector('.cev.raised:not(.settling)')).not.toHaveClass('inlane'));
+    return raisedCard();
+  };
+
+  it('a selected block that has gone by says its answer first, with a thin bar for Partly', async () => {
+    await open(
+      async (w) => {
+        await day(w);
+        await answerBlock(w, 'b1', { result: 'partly', remaining_min: 60 }, { now: () => Date.parse(at('10:05')), zone: () => ZONE });
+      },
+      { layout: 'phone' },
+    );
+    const card = await raise(/Write the report, 9am to 10am/);
+    expect(card.querySelector('.rcmeta')).toHaveTextContent(/^Partly ·\s*9am to 10am, Project$/);
+    expect(card.querySelector('.rcmeta .ansbadge')).toHaveClass('b-partly');
+    expect(card.querySelector('.rcshare')).toBeInTheDocument();
+  });
+
+  it("a practice's session that logged less than its length says Some, and one in full Did it", async () => {
+    await open(
+      async (w) => {
+        await w.create('practice', { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' }, 'pr');
+        await w.create('time_block', { practice_id: 'pr', start: at('09:00'), end: at('09:30'), tz: ZONE }, 'pb');
+        await w.create('time_block', { practice_id: 'pr', start: at('11:00'), end: at('11:30'), tz: ZONE }, 'pc');
+        const then = { now: () => Date.parse(at('11:35')), zone: () => ZONE };
+        await answerBlock(w, 'pb', { result: 'done', logged_min: 15 }, then);
+        await answerBlock(w, 'pc', { result: 'done', logged_min: 30 }, then);
+      },
+      { layout: 'phone' },
+    );
+    expect((await raise(/Piano practice, 9am to 9:30am/)).querySelector('.rcmeta')).toHaveTextContent(/^Some ·/);
+    await userEvent.click(screen.getByRole('button', { name: /Piano practice, 11am to 11:30am/ }));
+    await waitFor(() => expect(document.querySelector('.cev.raised:not(.settling) .rcmeta')).toHaveTextContent(/^Did it ·/));
+  });
+
+  it('the block under way has Pause as a button beside Mark done now and Stop for now, and its ring is only a meter', async () => {
+    const t = await open(
+      async (w) => {
+        await task(w, 't1', 'Write the report');
+        await block(w, 'b1', 't1', '13:00', '15:00', { started_at: at('13:00') });
+      },
+      { layout: 'phone' },
+    );
+    const card = await raise(/^Now, Write the report/);
+    expect(within(card).getAllByRole('button').map((b) => b.textContent)).toEqual(['Mark done now', 'Stop for now', 'Pause']);
+    expect(within(card).getAllByRole('button').filter((b) => b.classList.contains('pri'))).toEqual([]);
+    expect(within(card).getByRole('meter', { name: 'Time worked' })).toHaveAttribute('aria-valuetext', '1 hour worked of 2 hours planned');
+    await userEvent.click(within(card).getByRole('button', { name: 'Pause' }));
+    expect(await within(card).findByRole('button', { name: 'Resume' })).toHaveFocus();
+    expect((await getRecord(t.db, 'time_block', 'b1'))?.paused_at).toBe(NOW);
   });
 
   it("the next block Today selects keeps to its own lane beside another calendar's event, or another block", async () => {

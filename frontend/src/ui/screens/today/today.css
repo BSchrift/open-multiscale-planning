@@ -14,6 +14,8 @@
 [data-layout='desktop'] .today .attn, [data-layout='desktop'] .today > .panel { border-radius: var(--radius-card); }
 [data-layout='phone'] .today .attn, [data-layout='phone'] .today > .panel, [data-layout='phone'] .shiftwarn { border-radius: var(--radius-card); }
 [data-layout='phone'] .today > .panel { padding: var(--space-4); }
+/* One gap between Today's sections: To schedule's own, on Week's grid, would add to it. */
+[data-layout='desktop'] .today > .tosched { margin-bottom: 0; }
 /* A section's label sits on the ground above its card of rows. */
 [data-layout] .today > section > h3 { color: var(--ink-2); }
 [data-layout='phone'] .today > section > h3 { font-size: var(--fs-label); }
@@ -46,33 +48,23 @@
 /* A one off's dates open on a line of their own, under Find a time and Change date. */
 [data-layout] .oorow > .oodate { flex-basis: 100%; }
 
-/* The time-spent ring sits in the Now card's top corner, clear of the title, and is Pause and Resume. Its 64px is the
-   tap target, past 44pt. Paused, it and the countdown turn grey, and the sign inside turns to a blue triangle. */
-[data-layout] .now.timed { position: relative; }
-[data-layout] .now.timed > :first-child, [data-layout] .now.timed > h2 { padding-right: calc(var(--space-16) + var(--space-2)); }
-[data-layout] .spentring { position: absolute; top: 15px; right: 15px; width: 64px; height: 64px; padding: 0; border: 0; border-radius: var(--radius-circle); background: transparent; color: var(--ink); cursor: pointer; }
-[data-layout='desktop'] .spentring { top: 19px; right: 19px; }
+[data-layout] .nowacts[hidden] { display: none; }
+/* What the card shows, under a question about another block when one is asked. */
+[data-layout] .nowask ~ .nowmain { padding-top: var(--space-4); border-top: 1px solid var(--hairline); }
+[data-layout] .nowask h3 { color: var(--ink); font-size: var(--fs-body); line-height: var(--lh-body); }
+/* The ring of time worked sits in the Now card's top corner, clear of the title: one arc in --accent over a thin track in
+   --line, each 3:1 or more on the card. Paused, it and the countdown turn grey. */
+[data-layout] .nowmain.timed { position: relative; }
+[data-layout] .nowmain.timed > :first-child, [data-layout] .nowmain.timed > h2 { padding-right: calc(var(--space-16) + var(--space-2)); }
+[data-layout] .spentring { position: absolute; top: 0; right: 0; width: 64px; height: 64px; color: var(--ink); }
+[data-layout] .nowask ~ .nowmain .spentring { top: var(--space-4); }
 [data-layout] .spentring > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-[data-layout] .spentring circle, [data-layout] .nowkey circle { fill: none; stroke-width: 7; }
-[data-layout] .nowkey circle { stroke-width: 3; }
-[data-layout] .now .rtrack, [data-layout] .raised .rtrack { stroke: var(--wash); }
-[data-layout] .now .rfill, [data-layout] .raised .rfill { stroke: var(--accent-text); transition: stroke-dasharray var(--dur-slow) var(--ease), stroke var(--dur-slow); }
-[data-layout] .spentring.paused .rfill { stroke: var(--ink-3); }
+[data-layout] :is(.spentring, .miniring) circle { fill: none; }
+[data-layout] :is(.spentring, .miniring) .rtrack { stroke: var(--line); stroke-width: 2; }
+[data-layout] :is(.spentring, .miniring) .rfill { stroke: var(--accent); stroke-width: 7; stroke-linecap: round; transition: stroke-dasharray var(--dur-slow) var(--ease), stroke var(--dur-slow); }
+[data-layout] :is(.spentring, .miniring).paused .rfill { stroke: var(--ink-3); }
 [data-layout] .spentring.paused .rmid { color: var(--ink-3); }
-[data-layout] .rmid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); font-size: var(--fs-meta); font-weight: var(--fw-strong); line-height: 1; }
-[data-layout] .now .sign, [data-layout] .raised .sign { flex: none; width: 10px; height: 10px; }
-[data-layout] .now .sign .bars, [data-layout] .raised .sign .bars { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
-[data-layout] .now .sign .play, [data-layout] .raised .sign .play { fill: var(--accent-text); }
-[data-layout] .nowlabel { display: flex; align-items: center; gap: var(--space-1); }
-/* The ⓘ keeps the label's line height: its target overhangs it rather than pushing the countdown down. */
-[data-layout] .nowinfo { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-1)); padding: 0; border: 0; border-radius: var(--radius-circle); background: transparent; color: var(--accent-text); }
-[data-layout='phone'] .nowinfo { width: 44px; height: 44px; margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-3)); }
-[data-layout] .nowinfo svg {width: var(--icon-md);height: var(--icon-md)}
-[data-layout] .nowkey { display: grid; gap: var(--space-2); margin: var(--space-2) 0; padding: var(--space-3) var(--space-4); border: 1.5px solid var(--hairline); border-radius: var(--radius-control); background: var(--card); font-size: var(--fs-label); }
-[data-layout] .nowkeyrow { display: flex; align-items: center; gap: var(--space-2); }
-[data-layout] .nowkey svg, [data-layout] .nowkey .sign { flex: none; width: 16px; height: 16px; }
-[data-layout] .nowkey .sign { box-sizing: border-box; padding: var(--space-1); }
-[data-layout] .nowkey svg:first-child:not(.sign) { transform: rotate(-90deg); }
+[data-layout] .rmid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: var(--fs-meta); font-weight: var(--fw-strong); line-height: 1; }
 
 /* The first two lines of the block's description, without their marks. */
 [data-layout] .nownotes {
@@ -86,12 +78,12 @@
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
-/* Clear of the time-spent ring in the card's corner. */
-[data-layout] .now.timed > .nownotes { padding-right: calc(var(--space-16) + var(--space-2)); }
+/* Clear of the ring in the card's corner. */
+[data-layout] .nowmain.timed > .nownotes { padding-right: calc(var(--space-16) + var(--space-2)); }
 
 /* The task's links, one to a line with the link icon. */
 [data-layout] .nowlinks { display: grid; margin: 0; padding: 0; list-style: none; }
-[data-layout] .now.timed > .nowlinks { padding-right: calc(var(--space-16) + var(--space-2)); }
+[data-layout] .nowmain.timed > .nowlinks { padding-right: calc(var(--space-16) + var(--space-2)); }
 [data-layout] .nowlinks li { display: flex; align-items: center; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
 [data-layout] .nowlinks svg { flex: none; width: var(--icon-sm); height: var(--icon-sm); color: var(--ink-3); }
 
@@ -202,22 +194,29 @@
 /* The next block's Start early and an ended block's How did it go?, on its line: compact, and a chip in the caption's size
    on a block too short for that. Each is pressed from 44pt around it, past the block's edges if need be. */
 [data-layout='phone'] .rcmini { position: relative; flex: none; min-height: 0; padding: var(--space-1) var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--card); color: var(--ink); font: inherit; font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: var(--fw-strong); white-space: nowrap; cursor: pointer; }
-[data-layout='phone'] .rcmini.go { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 [data-layout='phone'] .rcmini.chip { padding-block: 0; border: 0; border-radius: var(--radius-pill); font-size: var(--fs-caption); line-height: var(--lh-caption); }
 [data-layout='phone'] .rcmini::before { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, var(--tap)); height: max(100%, var(--tap)); transform: translate(-50%, -50%); }
 [data-layout='phone'] .miniring { flex: none; width: var(--icon-md); height: var(--icon-md); transform: rotate(-90deg); }
-[data-layout='phone'] .miniring circle { fill: none; stroke-width: 9; }
-[data-layout='phone'] .miniring.paused .rfill { stroke: var(--ink-3); }
+[data-layout='phone'] .miniring .rtrack { stroke-width: 5; }
+[data-layout='phone'] .miniring .rfill { stroke-width: 11; }
 [data-layout='phone'] .cev.raised.settling { z-index: calc(var(--z-raised) + 1); pointer-events: none; }
 [data-layout='phone'] .rcin { display: flex; flex-direction: column; gap: var(--space-1); }
 [data-layout='phone'] .rcmeta { display: flex; align-items: center; gap: var(--space-1); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 [data-layout='phone'] .rctitle { overflow: hidden; color: var(--ink); font-size: var(--fs-heading); line-height: var(--lh-heading); font-weight: var(--fw-strong); white-space: nowrap; text-overflow: ellipsis; }
+/* How much of a block answered Partly got done, as its block in the lane fills half: a thin bar, so nothing's filled behind
+   the card's buttons. */
+[data-layout='phone'] .cev.raised.s-partly { background: var(--card); }
+[data-layout='phone'] .rcshare { height: var(--space-1); border-radius: var(--radius-pill); background: linear-gradient(90deg, var(--kc) 50%, var(--wash) 50%); }
 [data-layout='phone'] .rcnow { display: flex; align-items: center; gap: var(--space-2); }
 [data-layout='phone'] .rcnowtxt { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-1); min-width: 0; }
 [data-layout='phone'] .raised .spentring { position: relative; top: auto; right: auto; flex: none; width: calc(var(--tap) + var(--space-2)); height: calc(var(--tap) + var(--space-2)); }
-[data-layout='phone'] .raised .rmid { gap: 0; font-size: var(--fs-caption); }
+[data-layout='phone'] .raised .rmid { font-size: var(--fs-caption); }
 [data-layout='phone'] .rcacts { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
 [data-layout='phone'] .rcacts .btn { flex: 1 1 0; min-width: 0; padding-inline: var(--space-2); }
+/* Three buttons, as on the block under way: each keeps its words on one line, and the last goes under the others where all
+   three don't fit. */
+[data-layout='phone'] .rcacts:has(> .btn:nth-child(3)) { flex-wrap: wrap; }
+[data-layout='phone'] .rcacts > .btn:is(:nth-child(3), :has(~ .btn:nth-child(3))) { flex: 1 1 auto; white-space: nowrap; }
 [data-layout='phone'] .rcans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }
 [data-layout='phone'] .rclink { align-self: flex-start; padding-inline: 0; }
 [data-layout='phone'] .rcans .btn { gap: var(--space-1); min-width: 0; padding-inline: var(--space-1); white-space: nowrap; }
@@ -462,3 +461,17 @@
 [data-layout='desktop'] .ptday .dragblock:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 [data-layout='desktop'] .ptday .rz { position: absolute; right: 0; bottom: -6px; display: flex; align-items: center; justify-content: center; width: 32px; height: 12px; cursor: ns-resize; }
 [data-layout='desktop'] .ptday .rz i { display: block; width: 24px; height: 6px; border-radius: var(--radius-block); background: currentColor; border: 1px solid var(--card); }
+
+/* The raised card at the large text sizes: its line of times wraps rather than cut one, the name takes two lines before it
+   cuts, its buttons stack full width in their order, and the ring grows with its figure. */
+:root[data-text='large'] [data-layout='phone'] .rcmeta { display: block; white-space: normal; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta > :is(svg, .ansbadge) { display: inline-flex; margin-inline-end: 0.2em; vertical-align: -0.15em; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta > .blknow { display: inline; margin-inline-end: 0.25em; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta > span:not(:last-child, .ansbadge) { margin-inline-end: 0.25em; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta .live { width: 0.3em; height: 0.3em; margin-inline-end: 0.2em; vertical-align: 0.2em; }
+:root[data-text='large'] [data-layout='phone'] .rctitle { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+:root[data-text='large'] [data-layout='phone'] .rcnow { flex-wrap: wrap; }
+:root[data-text='large'] [data-layout='phone'] :is(.rcacts, .rcans) { display: flex; flex-direction: column; align-items: stretch; }
+:root[data-text='large'] [data-layout='phone'] :is(.rcacts, .rcans) > .btn { flex: none; width: 100%; white-space: normal; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta :is(.ansbadge, .blknow) svg { width: max(var(--icon-sm), 1em); height: max(var(--icon-sm), 1em); }
+:root[data-text='large'] [data-layout='phone'] .raised .spentring { width: calc(3.4 * var(--fs-caption)); height: calc(3.4 * var(--fs-caption)); }

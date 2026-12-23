@@ -16,6 +16,11 @@ export const DAY = '2026-11-02';
 export const at = (time: string, date = DAY) => instantAt(date, time, ZONE);
 export const NOW = at('14:00');
 
+/**
+ * Reminders with the check-in off, so a block well under way and not started shows the Now card's own buttons rather
+ * than "Have you started?" in their place (today.prompts.test.tsx asks).
+ */
+export const noCheckIn = (w: Writer) => w.create('settings', { reminders: { block_start: true, check_in: false, check_in_delay_min: 5, block_end: true } }, 'settings');
 export const planned = (w: Writer) => w.create('week_plan', { week_start: DAY, finished_at: at('08:00') }, weekPlanId(DAY));
 export const task = (w: Writer, id: string, title: string, extra: Record<string, unknown> = {}) =>
   w.create('task', { kind: 'project', project_id: 'p', title, estimate_min: 180, ...extra }, id);
@@ -78,3 +83,11 @@ export const raisedCard = () =>
 
 export const dinner = (w: Writer) =>
   w.create('calendar', { connected: true, events: [{ id: 'e1', calendar: 'g1', title: 'Quiz night', start: at('16:00'), end: at('16:30') }] }, 'calendar');
+
+/** A block's question: in the Now card on desktop, a group; in the corner or a sheet, a dialog. */
+export const question = (name: string) =>
+  waitFor(() => {
+    const found = [...screen.queryAllByRole('group', { name }), ...screen.queryAllByRole('dialog', { name })];
+    expect(found).toHaveLength(1);
+    return found[0]!;
+  });

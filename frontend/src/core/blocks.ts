@@ -36,7 +36,7 @@ export function nextBlock(blocks: readonly BlockRow[], clock: Clock): BlockRow |
 type Timed = Pick<TimeBlock, 'start' | 'end' | 'started_at' | 'ended_at' | 'paused_at' | 'paused_min'>;
 
 /**
- * Where Partly's slider starts: the estimate less this block, or the block's own length once that's used up. Stopped
+ * Where Partly's time left starts: the estimate less this block, or the block's own length once that's used up. Stopped
  * early, when it ended or at `stoppedAt`, the block counts only the time spent on it by then.
  */
 export function partlyLeft(

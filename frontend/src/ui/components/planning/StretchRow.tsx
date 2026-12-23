@@ -16,7 +16,8 @@ import { Icon } from '../ds/Icon';
 
 const SOON_MS = 15 * 60_000;
 
-export function StretchRow(props: { stretch: Stretch; first: boolean; onGone(after: Element | null): void }) {
+/** `outlined`: as the card to plan's. */
+export function StretchRow(props: { stretch: Stretch; first: boolean; outlined?: boolean; onGone(after: Element | null): void }) {
   const { stretch, first } = props;
   const p = { stretch, first };
   const { clock, layout } = useApp();
@@ -37,6 +38,7 @@ export function StretchRow(props: { stretch: Stretch; first: boolean; onGone(aft
   const name = first ? 'your first stretch' : 'the next stretch';
   const when = first ? `Ends ${formatDate(stretch.end)} · ` : `${formatDate(stretch.start)} to ${formatDate(stretch.end)} · `;
   const btn = phone ? ' planbtn' : '';
+  const main = props.outlined ? 'secondary' : 'primary';
   return (
     <section ref={ref} className={phone ? 'now stack planrow' : 'card stack8 planrow'} aria-label={title}>
       <div className="between">
@@ -59,12 +61,12 @@ export function StretchRow(props: { stretch: Stretch; first: boolean; onGone(aft
       <div className={phone ? 'stack8' : 'row'}>
         {best &&
           (soon ? (
-            <Button variant="primary" className={btn} type="button" aria-label="Start now: planning" onClick={() => void act.start(p, minutes)}>
+            <Button variant={main} className={btn} type="button" aria-label="Start now: planning" onClick={() => void act.start(p, minutes)}>
               Start now
             </Button>
           ) : (
             <Button
-              variant="primary" className={btn}
+              variant={main} className={btn}
               type="button"
               aria-label={`Schedule for ${shortTime(best)}: planning`}
               pending={act.pending}
@@ -73,7 +75,7 @@ export function StretchRow(props: { stretch: Stretch; first: boolean; onGone(aft
               Schedule for {shortTime(best)}
             </Button>
           ))}
-        <Button variant={best ? 'secondary' : 'primary'} className={btn} type="button" aria-label={`Choose a time to plan ${name}`} onClick={() => setChoosing(true)}>
+        <Button variant={best ? 'secondary' : main} className={btn} type="button" aria-label={`Choose a time to plan ${name}`} onClick={() => setChoosing(true)}>
           Choose a time
         </Button>
       </div>

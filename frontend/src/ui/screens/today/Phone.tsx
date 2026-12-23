@@ -370,8 +370,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               </div>
             )}
             {panel?.kind === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
-            {shownCard && <PlanCard card={shownCard} />}
-            {stretchShown && <StretchRow stretch={stretchPlan.stretch} first={stretchPlan.first} onGone={onGone} />}
+            {shownCard && <PlanCard card={shownCard} outlined />}
+            {stretchShown && <StretchRow stretch={stretchPlan.stretch} first={stretchPlan.first} outlined onGone={onGone} />}
             <NotesRow />
           </>
         ),

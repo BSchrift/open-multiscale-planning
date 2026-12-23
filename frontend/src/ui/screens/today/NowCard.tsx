@@ -1,14 +1,16 @@
-// The block in progress with its countdown and time-spent ring, or the next one with Start early. The ring is also
-// Pause and Resume: a tap stops the countdown and the ring together, and the sign inside says which a tap will do. On
-// desktop, P does the same.
+// The block in progress with its countdown and its time worked as a ring, or the next one with Start early. Pause and
+// Resume are a button, which stops the countdown and the ring together. On desktop, P does the same.
 // During a task's block the card also shows the first lines of its description, its links, which open in the browser,
 // and how many photos it has. The block's name opens its popup: a task's, or a practice's with the block's section at
 // its top.
 // Once a task's block is started, it can end early either way: Mark done now, or Stop for now, which asks how much is
 // left, as Partly at the end does. A practice's block has only Mark done now, which already logs just the time spent,
 // and a practice has no time left to place.
+// On desktop a block's question is asked here too (usePrompts.tsx): "Have you started?" in place of the block's buttons, and
+// how another block went over them.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
 import { webAddress } from '../../../core/attachments';
 import { currentBlock, isPaused, nextBlock, pauseWords, ringFill, timeLeftMs, timeSpentMs } from '../../../core/blocks';
 import { formatTime, instantMs, spokenMinutes } from '../../../core/dates';
@@ -20,12 +22,13 @@ import type { Layout } from '../../app/registry';
 import { useProcessKeys } from '../../app/processKeys';
 import { requestPrompt } from '../../app/reminders';
 import { useApp, useNow, useQuery } from '../../app/store';
-import { busy } from '../../components/blocks/BlockPrompts';
+import { AskingContext, busy } from '../../components/blocks/BlockPrompts';
 import { formatRange } from '../../components/blocks/describe';
 import { useBlockActions } from '../../components/blocks/useBlockActions';
 import { BlockName } from '../../components/blocks/BlockName';
-import { capText, keyshortcuts } from '../process/Keys';
+import { keyshortcuts } from '../process/Keys';
 import { PlanningNow } from './PlanningNow';
+import type { CardAsk } from './usePrompts';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 
@@ -44,40 +47,20 @@ function Countdown(props: { block: BlockRow; now: number }) {
 }
 
 
-/** What a tap on the ring does: two bars to pause, a triangle to resume. */
-function Sign(props: { paused: boolean }) {
+const R = 27;
+const C = 2 * Math.PI * R;
+/** The time worked as one arc from the top, over a thin track. */
+function Arc(props: { block: BlockRow; now: number }) {
+  const fill = Math.max(0, Math.min(1, ringFill(props.block, props.now)));
   return (
-    <svg className="sign" viewBox="0 0 12 12" aria-hidden="true">
-      {props.paused ? <path className="play" d="M3 1.5L10.5 6L3 10.5Z" /> : <path className="bars" d="M4 2V10M8 2V10" />}
-    </svg>
+    <>
+      <circle className="rtrack" cx="32" cy="32" r={R} />
+      {/* A round cap draws a dot at nothing worked, so there's no arc then. */}
+      {fill > 0 && <circle className="rfill" cx="32" cy="32" r={R} strokeDasharray={`${(fill * C).toFixed(2)} ${C.toFixed(2)}`} />}
+    </>
   );
 }
 
-const R = 27;
-const C = 2 * Math.PI * R;
-/**
- * The ring in twelve segments, like a clock's hours, so it never reads as the week-fit meter's smooth ring. The track
- * draws them all; the fill as many as a share covers, the last one partly. Lengths rather than pathLength, which older
- * WebKit ignores on circles.
- */
-const SEGMENTS = 12;
-const gap = (length: number) => length / 48;
-const segments = (length: number) => `${(length / SEGMENTS - gap(length)).toFixed(2)} ${gap(length).toFixed(2)}`;
-function dash(share: number, length: number): string {
-  const step = length / SEGMENTS;
-  const filled = Math.max(0, Math.min(1, share)) * length;
-  const out: string[] = [];
-  for (let k = 0; k < SEGMENTS && filled > k * step; k++) {
-    const part = Math.min(step - gap(length), filled - k * step);
-    out.push(part.toFixed(2), (k === SEGMENTS - 1 || part < step - gap(length) ? length : gap(length)).toFixed(2));
-  }
-  return out.length ? out.join(' ') : `0 ${length.toFixed(2)}`;
-}
-
-/**
- * The ring, which fills toward the block's end, and the control that pauses and resumes it. It never disables while
- * saving, which would drop its focus to the page; a tap that lands meanwhile finds Pause or Resume already done.
- */
 /**
  * The ring alone, small and silent, beside the same said in words: the block in progress on the phone's Today, drawn
  * within its own times until a tap shows its actions.
@@ -85,88 +68,85 @@ function dash(share: number, length: number): string {
 export function MiniRing(props: { block: BlockRow; now: number }) {
   return (
     <svg className={`miniring${isPaused(props.block) ? ' paused' : ''}`} viewBox="0 0 64 64" aria-hidden="true">
-      <circle className="rtrack" cx="32" cy="32" r={R} strokeDasharray={segments(C)} />
-      <circle className="rfill" cx="32" cy="32" r={R} strokeDasharray={dash(ringFill(props.block, props.now), C)} />
+      <Arc {...props} />
     </svg>
   );
 }
 
-export function SpentRing(props: { block: BlockRow; now: number; phone: boolean; onToggle(): void }) {
-  const [keysOn] = useProcessKeys();
+/**
+ * The time worked, as a ring that fills toward the block's end: a meter whose whole is the time worked and the time left,
+ * so it agrees with the countdown. Pause is the button beside Mark done now, never the ring.
+ */
+export function SpentRing(props: { block: BlockRow; now: number }) {
   const { block, now } = props;
-  const paused = isPaused(block);
-  const spent = Math.floor(timeSpentMs(block, now) / MINUTE_MS);
-  const fill = ringFill(block, now);
-  const percent = Math.round(fill * 100);
-  // The name says what a tap does first, then the time spent, which the ring doesn't show, and the percent it does.
-  const label = `${paused ? 'Resume' : 'Pause'}, ${spokenMinutes(spent)} worked, ${percent}% of the block`;
+  const spent = timeSpentMs(block, now);
+  const worked = Math.floor(spent / MINUTE_MS);
+  const whole = Math.max(worked, Math.round((spent + timeLeftMs(block, now)) / MINUTE_MS));
   return (
-    <button
-      type="button"
-      className={`spentring${paused ? ' paused' : ''}`}
-      aria-label={label}
-      aria-keyshortcuts={props.phone ? undefined : keyshortcuts('P', keysOn)}
-      onClick={props.onToggle}
+    <div
+      className={`spentring${isPaused(block) ? ' paused' : ''}`}
+      role="meter"
+      aria-label="Time worked"
+      aria-valuemin={0}
+      aria-valuenow={worked}
+      aria-valuemax={whole}
+      aria-valuetext={`${spokenMinutes(worked)} worked of ${spokenMinutes(whole)} planned`}
     >
       <svg viewBox="0 0 64 64" aria-hidden="true">
-        <circle className="rtrack" cx="32" cy="32" r={R} strokeDasharray={segments(C)} />
-        <circle className="rfill" cx="32" cy="32" r={R} strokeDasharray={dash(fill, C)} />
+        <Arc block={block} now={now} />
       </svg>
       <span className="rmid" aria-hidden="true">
-        {percent}%
-        <Sign paused={paused} />
+        {Math.round(ringFill(block, now) * 100)}%
       </span>
-    </button>
+    </div>
   );
 }
 
-/** The label over the countdown, with the ⓘ that opens the key to the ring inside the card. */
-function ClockLabel(props: { block: BlockRow; now: number; phone: boolean }) {
+/** Pause or Resume, with its icon, for the block under way. One button, so a press keeps focus as its words change. */
+export function PauseButton(props: { paused: boolean; className?: string; keys?: string; onToggle(): void }) {
+  return (
+    <Button type="button" icon={props.paused ? 'play' : 'pause'} className={props.className} aria-keyshortcuts={props.keys} onClick={props.onToggle}>
+      {props.paused ? 'Resume' : 'Pause'}
+    </Button>
+  );
+}
+
+/** The label over the countdown: in progress, or paused and for how long. */
+function ClockLabel(props: { block: BlockRow; now: number }) {
   const { block, now } = props;
-  const [open, setOpen] = useState(false);
-  const [keysOn] = useProcessKeys();
-  const keyId = useId();
   const paused = isPaused(block);
   const pausedFor = paused ? Math.floor((now - instantMs(block.paused_at!)) / MINUTE_MS) : 0;
+  return <div className="small quiet">{!paused ? 'In progress, time left' : pausedFor ? `Paused for ${pauseWords(pausedFor)}` : 'Paused'}</div>;
+}
+
+/** The card, with a question over what it shows when it's about another block, such as one that has just ended. */
+export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout; ask?: CardAsk | null }) {
+  const { ask } = props;
+  const { clock } = useApp();
+  const own = !!ask && currentBlock(props.blocks, clock)?.id === ask.blockId;
+  const asked = ask && (
+    <AskingContext.Provider value={{ place: own ? 'own' : 'above', key: ask.key, said: ask.said }}>{ask.node}</AskingContext.Provider>
+  );
   return (
-    <>
-      <div className="small quiet nowlabel">
-        {!paused ? 'In progress, time left' : pausedFor ? `Paused for ${pauseWords(pausedFor)}` : 'Paused'}
-        <button
-          type="button"
-          className="nowinfo"
-          aria-label="What the ring means"
-          aria-expanded={open}
-          aria-controls={keyId}
-          onClick={() => setOpen((o) => !o)}
-        >
-          <Icon name="info" />
-        </button>
-      </div>
-      {open && (
-        <div id={keyId} className="nowkey" role="group" aria-label="Key">
-          <div className="nowkeyrow">
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <circle className="rtrack" cx="8" cy="8" r="6" strokeDasharray={segments(2 * Math.PI * 6)} />
-              <circle className="rfill" cx="8" cy="8" r="6" strokeDasharray={dash(0.38, 2 * Math.PI * 6)} />
-            </svg>
-            Time worked, filling toward the end
-          </div>
-          <div className="nowkeyrow">
-            <Sign paused={false} />
-            {props.phone ? 'Tap the ring to pause the countdown' : `Tap the ring or press ${capText('P', keysOn)} to pause the countdown`}
-          </div>
-          <div className="nowkeyrow">
-            <Sign paused />
-            Resume, and the end moves later
-          </div>
-        </div>
-      )}
-    </>
+    <section className="now stack" aria-label="Current block">
+      {!own && asked}
+      <NowBlock {...props} asked={own ? asked : null} />
+    </section>
   );
 }
 
-export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) {
+/** The question on its own card, on a day with no Now card. */
+export function AskCard(props: { ask: CardAsk }) {
+  const { ask } = props;
+  return (
+    <section className="now stack" aria-label="Block to answer">
+      <AskingContext.Provider value={{ place: 'above', key: ask.key, said: ask.said }}>{ask.node}</AskingContext.Provider>
+    </section>
+  );
+}
+
+/** The block in progress, or the next one. `asked`: the question about it, in place of its buttons. */
+function NowBlock(props: { blocks: readonly BlockRow[]; layout: Layout; asked: ReactNode }) {
   const { blocks, layout } = props;
   const { clock } = useApp();
   const now = useNow(1000);
@@ -186,7 +166,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
   const glance = details?.task?.notes ? notesLines(details.task.notes, 2) : [];
   const links = details?.attached.filter((a) => a.kind === 'link') ?? [];
   const photos = (details?.attached.length ?? 0) - links.length;
-  // The ring's tap, and P on desktop: the same action, so the same toast and take-back. P alone only once Settings turns
+  // Pause and Resume, and P on desktop: the same action, so the same toast and take-back. P alone only once Settings turns
   // single keys on, as Process's, since speech input can type it (WCAG 2.1.4); Option or Alt with P either way.
   const [keysOn] = useProcessKeys();
   const keysAlone = useRef(keysOn);
@@ -226,8 +206,9 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
           Stop for now
         </Button>
       ) : null;
+    const pause = toggle && <PauseButton paused={paused} className={phone ? 'grow' : undefined} keys={phone ? undefined : keyshortcuts('P', keysOn)} onToggle={toggle} />;
     return (
-      <section className={`now stack${started ? ' timed' : ''}`} aria-label="Current block">
+      <div className={`nowmain stack${started ? ' timed' : ''}`}>
         <div className="small quiet">Now, {formatRange(cur.start, cur.end, zone)}</div>
         <h2 ref={head} tabIndex={-1}>
           <BlockName block={cur} />
@@ -253,63 +234,54 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
           </ul>
         )}
         {photos > 0 && <div className="small quiet">{photos === 1 ? '1 photo' : `${photos} photos`}</div>}
-        {toggle && <SpentRing block={cur} now={now} phone={phone} onToggle={toggle} />}
+        {started && <SpentRing block={cur} now={now} />}
         {started && (
           <div>
-            <ClockLabel block={cur} now={now} phone={phone} />
+            <ClockLabel block={cur} now={now} />
             <Countdown block={cur} now={now} />
             {paused && <div className="small quiet">Ends at {formatTime(cur.end, zone)} unless you resume.</div>}
           </div>
         )}
-        {phone && started && (
-          <div className="row">
-            {markDone}
-            {stop}
-          </div>
-        )}
-        {(!phone || !started) && (
-          <div className="row">
-            {!started && (
-              <>
-                <Button variant="primary" className={phone ? ' grow' : ''} type="button" pending={actions.pending} onClick={() => thenFocus(actions.start(cur))}>
-                  Start
+        {props.asked}
+        {/* Out of sight while a question takes their place, so the one that asked it gets focus back. */}
+        <div className="row btnrow nowacts" hidden={!!props.asked}>
+          {!started && (
+            <>
+              <Button variant={phone ? 'secondary' : 'primary'} className={phone ? 'grow' : undefined} type="button" pending={actions.pending} onClick={() => thenFocus(actions.start(cur))}>
+                Start
+              </Button>
+              {next && (
+                <Button type="button" pending={actions.pending} onClick={() => thenFocus(actions.swap(cur, next))}>
+                  Do next block instead
                 </Button>
-                {next && (
-                  <Button type="button" pending={actions.pending} onClick={() => thenFocus(actions.swap(cur, next))}>
-                    Do next block instead
-                  </Button>
-                )}
-              </>
-            )}
-            {!phone && markDone}
-            {!phone && stop}
-          </div>
-        )}
-      </section>
+              )}
+            </>
+          )}
+          {(!phone || started) && markDone}
+          {stop}
+          {pause}
+        </div>
+      </div>
     );
   }
 
   if (next) {
     const free = `Free until ${formatTime(next.start, zone)}`;
     return (
-      <section className="now stack" aria-label="Current block">
+      <div className="nowmain stack">
         <div className="small quiet">{phone ? `${free}. Next:` : free}</div>
         <h2 ref={head} tabIndex={-1}>
           {!phone && 'Next: '}
           <BlockName block={next} />
         </h2>
         <div className="row">
-          <Button variant={phone ? 'primary' : 'secondary'} type="button" pending={actions.pending} onClick={() => thenFocus(actions.startEarly(next))}>
+          <Button type="button" pending={actions.pending} onClick={() => thenFocus(actions.startEarly(next))}>
             Start early
           </Button>
         </div>
-      </section>
+      </div>
     );
   }
 
-  return (
-    <section className="now stack" aria-label="Current block">
-      <div className="small quiet">Nothing else planned today.</div>
-    </section>
-  );
+  return <div className="nowmain small quiet">Nothing else planned today.</div>;
 }

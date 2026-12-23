@@ -4,7 +4,7 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { deleteFromProcess, processTo } from './journeys/journey';
-import { openSeeded } from './seed';
+import { openSeeded, textSize } from './seed';
 import type { Seed } from './seed';
 import { expectTravelled, swipes, watchSwipes } from './swipes';
 
@@ -59,7 +59,12 @@ test('Mark done, by press and by key, swipes the whole card off to the right, it
   await expect(ghosts(page)).toHaveCount(0);
 
   if (!phone) {
-    await page.keyboard.press('Alt+f');
+    // Held down, the key does it once.
+    await page.keyboard.down('Alt');
+    await page.keyboard.down('f');
+    await page.keyboard.down('f');
+    await page.keyboard.up('f');
+    await page.keyboard.up('Alt');
     await expect(title(page, 'Buy stamps')).toBeVisible();
     const second = (await swipes(page, 2))[1]!;
     expect(second).toMatchObject({ way: 'off', item: 'Fix the gate', struck: true, words: 'Done' });
@@ -117,6 +122,39 @@ test('the next card takes a press at once, with cards still on their way over it
   await press(button(page, 'Skip'), phone);
   await expect(title(page, 'Buy stamps')).toBeVisible();
   await expect(card(page)).toBeVisible();
+});
+
+test('in a window too short for the card, it swipes off from its top, its title and Done in sight', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'On phone the buttons are pinned, so the card is in sight.');
+  await open(page);
+  await page.setViewportSize({ width: 1360, height: 480 });
+  await button(page, 'Mark done').click();
+  await expect(title(page, 'Fix the gate')).toBeAttached();
+  const [off] = await swipes(page, 1);
+  expect(off).toMatchObject({ item: 'Call the bank', words: 'Done' });
+  expectTravelled(off!);
+});
+
+test('at the largest text on phone, where all of Process scrolls, the card swipes off in sight and the next opens at its top', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'Only a phone follows the text size setting.');
+  await open(page);
+  await textSize(page, 53);
+  await button(page, 'Mark done').tap();
+  await expect(title(page, 'Fix the gate')).toBeInViewport({ ratio: 1 });
+  // Nor does the toast cover it, and once the buttons scroll into view it sits above them.
+  const toast = page.locator('.toast');
+  await expect(toast).toBeInViewport({ ratio: 1 });
+  const [heading, said] = [(await title(page, 'Fix the gate').boundingBox())!, (await toast.boundingBox())!];
+  expect(said.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+  const [off] = await swipes(page, 1);
+  expect(off).toMatchObject({ way: 'off', item: 'Call the bank', words: 'Done' });
+  expectTravelled(off!);
+  await expect(ghosts(page)).toHaveCount(0);
+  await button(page, 'Undo and go back').scrollIntoViewIfNeeded();
+  await expect.poll(async () => (await toast.boundingBox())!.y + (await toast.boundingBox())!.height - (await card(page).locator('.pxthumb').boundingBox())!.y).toBeLessThanOrEqual(0);
+  await button(page, 'Undo and go back').tap();
+  await expect(title(page, 'Call the bank')).toBeInViewport({ ratio: 1 });
+  expectTravelled((await swipes(page, 2))[1]!);
 });
 
 test('with Reduce motion on nothing travels: the item stays put a moment with where it went on it, and Undo is at once', async ({ page }, info) => {

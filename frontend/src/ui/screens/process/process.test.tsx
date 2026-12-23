@@ -1136,7 +1136,7 @@ describe('Process on desktop', () => {
     await userEvent.click(within(card()).getByRole('option', { name: 'On its own, In Notes, no home' }));
     await userEvent.click(btn('Save as a note'));
     await screen.findByRole('heading', { name: 'Read the article' });
-    expect(went()).toEqual({ item: 'Fix the gate', words: 'In Notes', look: 'pxwent pxwent-note', icon: 'note' });
+    expect(went()).toEqual({ item: 'Fix the gate', words: 'Notes', look: 'pxwent pxwent-note', icon: 'note' });
     // Skip goes the same way, saying the item is still in the Inbox by its look: the inbox icon and a dashed edge.
     await userEvent.click(btn('Skip'));
     await screen.findByRole('heading', { name: 'Buy stamps' });
@@ -1221,6 +1221,23 @@ describe('Process on desktop', () => {
     await waitFor(() => expect(m.ghosts().some((g) => 'enter' in g.dataset)).toBe(true));
     t.unmount();
     expect(m.ghosts().some((g) => 'enter' in g.dataset)).toBe(false);
+  });
+
+  it("takes a card still coming back out of the way of a key, so what's typed shows, and a held key does nothing again", async () => {
+    const m = swiping();
+    await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(btn('Skip'));
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    await m.land();
+    await userEvent.click(btn('Undo and go back'));
+    await waitFor(() => expect(m.ghosts()).toHaveLength(2));
+    fireEvent.keyDown(title(), { key: 'ƒ', code: 'KeyF', altKey: true, repeat: true });
+    expect(m.ghosts()).toHaveLength(2);
+    expect(title()).toHaveTextContent('Call the bank');
+    await userEvent.keyboard('p');
+    expect(m.ghosts()).toEqual([]);
+    expect(card()).not.toHaveAttribute('data-under');
   });
 
   it('with reduced motion moves nothing: the item stays put a moment with where it went on it, the rest of the card already the next one', async () => {

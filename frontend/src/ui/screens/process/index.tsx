@@ -73,7 +73,7 @@ import type { Destination, ProcessData } from './data';
 import { LaterChooser, LaterSheet } from './Later';
 import { homeName, ONE_OFFS, Picker, placeKey, placeName } from './Picker';
 import type { Place } from './Picker';
-import { clearStill, land, swipeBack, swipeOff } from './swipe';
+import { swipeBack, swipeOff, uncover } from './swipe';
 import type { Went } from './Went';
 import './process.css';
 import { Button } from '../../components/ds/Button';
@@ -262,8 +262,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const changes = log;
     return () => {
       live.current = false;
-      land();
-      clearStill();
       pushed.current = changes.current.map((l) => l.change);
       changes.current = [];
       for (const change of pushed.current) shared.push(change);
@@ -326,6 +324,15 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [listing, setListing] = useState(false);
   // Where the item has just gone, on its card as that swipes off (swipe.ts).
   const [went, setWent] = useState<Went | null>(null);
+  // A key or a press, before anything acts on it, uncovers the live card, and so does closing.
+  useEffect(() => {
+    const on = (event: Event) => (event as KeyboardEvent).repeat || uncover();
+    for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, on, true);
+    return () => {
+      for (const type of ['keydown', 'pointerdown']) window.removeEventListener(type, on, true);
+      uncover();
+    };
+  }, []);
   // Starts the card Undo brings back moving, once it's drawn with its record.
   const comeBack = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
@@ -513,6 +520,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         setEditing(null);
         setNaming(false);
         setListing(false);
+        setDelAsk(false);
       });
       swipeOff(ref.current);
       setWent(null);
@@ -759,7 +767,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     // Like a goal's backlog, it leaves the place carried to the next card as it was.
     void commit(run, () => ({ sorted: s.sorted + 1 }), () => `${added()}${cameOff()}`, {
       change: { name: 'Later', words: added },
-      went: { look: 'one_off', text: 'Later, in One offs' },
+      went: { look: 'one_off', text: 'Later in One offs' },
     });
   };
   const closeLater = () => {
@@ -802,7 +810,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       closing((w) => saveAsNote(w, item.id, clock, home)),
       () => ({ sorted: s.sorted + 1 }),
       () => `${saved()}${s.week ? " Notes aren't added to the week." : ''}${cameOff()}`,
-      { change: { name: 'Save as a note', words: saved }, went: { look: 'note', text: home ? option.label : 'In Notes' } },
+      { change: { name: 'Save as a note', words: saved }, went: { look: 'note', text: home ? option.label : 'Notes' } },
     );
   };
   const closeNoting = () => {
@@ -870,6 +878,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     if (k === 'z' && single) return run(undo);
     if (!item) return;
     if (!single) return;
+    // Held down, a key does what it does once, never to each card in turn.
+    if (event.repeat) return event.preventDefault();
     const keys: Record<string, () => unknown> = {
       e: () => setEditing('title'),
       s: skip,

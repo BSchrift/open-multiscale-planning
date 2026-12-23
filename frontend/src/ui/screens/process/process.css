@@ -338,6 +338,13 @@
   box-shadow: var(--shadow-2);
 }
 
+/* At the accessibility text sizes each card opens at its top, its buttons out of sight below, so the toast sits at the
+   foot of the screen, clear of the title, until they scroll into view. */
+[data-layout='phone']:has(.pxflow.big):not(:has(.sheet)) .toast:not([data-docked]) {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom) + var(--space-2));
+}
+
 /* Where it goes: one searchable field. Its list opens under it on desktop, and in a sheet on phone. */
 [data-layout] .pkrow {
   display: flex;
@@ -959,7 +966,8 @@
 }
 
 /* Where the item went (Went.tsx), on its card as that swipes off: under the title, on Time's row, so nothing on the card
-   shifts, and at its left, the last of it to go out of sight. Its kind's look, or the look of the state it's in now. */
+   shifts, and at its left, the last of it to go out of sight. A kind's edge and tint, as its blocks have, or else an
+   icon. What would change the item goes, as it's handled. */
 [data-layout] .pxhead {
   position: relative;
 }
@@ -973,7 +981,6 @@
   gap: var(--space-2);
   max-width: 100%;
   padding: var(--space-2) var(--space-3);
-  border-left: 3px solid var(--line);
   border-radius: var(--radius-control);
   background: var(--wash);
   color: var(--ink);
@@ -982,35 +989,35 @@
   font-weight: var(--fw-strong);
 }
 
-[data-layout] .pxitem:has(.pxwent) > .estslider {
+[data-layout] .pxitem:has(.pxwent) :is(.estslider, .pen, .pxdesc > .btn) {
   visibility: hidden;
 }
 
+[data-layout] :is(.pxwent-project, .pxwent-one_off, .pxwent-practice, .pxwent-skip) {
+  border-left: var(--edge) solid var(--project);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+
 [data-layout] .pxwent-project {
-  border-left-color: var(--project);
   background: var(--project-tint);
   color: var(--project-ink);
 }
 
 [data-layout] .pxwent-one_off {
-  border-left: 3px dotted var(--oneoff);
+  border-left: var(--edge) dotted var(--oneoff);
   background: var(--oneoff-tint);
   color: var(--oneoff-ink);
 }
 
 [data-layout] .pxwent-practice {
-  border-left: 3px double var(--practice);
+  border-left: var(--edge) double var(--practice);
   background: var(--practice-tint);
   color: var(--practice-ink);
 }
 
-[data-layout] .pxwent-goal {
-  border-left-color: var(--ink-2);
-}
-
 /* Still in the Inbox, in the Inbox's look. */
 [data-layout] .pxwent-skip {
-  border-left: 3px dashed var(--ink-3);
+  border-left: var(--edge) dashed var(--ink-3);
 }
 
 /* The tag filter's slot in the top bar, where the count is: at rest only its quiet Tags button. It takes the room its

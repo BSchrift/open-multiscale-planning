@@ -164,17 +164,19 @@ controls' names says its words in full.
 - **Process's cards:** one swipe from item to item, whatever was chosen, in `styles/motion.css` (`process/swipe.ts`).
   - The card swipes off to the right, whole, until all of it is out of the window: the whole dialog on desktop, and on
     phone the item's card, with the progress above it and the bar below it staying put. The next card is already in its
-    place under it, as in a deck, and takes input from the first frame, so quick choices never wait. Undo brings the
-    card back the way it went, over the card that was showing.
+    place under it, as in a deck, and takes input from the first frame, so quick choices never wait. The last card goes
+    over the Inbox clear check. Undo brings a card back the way it went, over the one that was showing; a key or a press
+    puts it in its place at once.
   - It takes `--dur-medium` and twice `--dur-fast`, 440ms. Coming back it settles on `--ease`. Going off it keeps one
     speed: `--ease` covers four fifths of the way in the first quarter of the time, which is right for what comes to
     rest in sight, but a card that leaves would be gone before anyone saw it go. It's the only thing that does.
+  - `--shadow-3` and a 1px `--line` lift it off the card under it, which is the same colour.
   - Under its title the card says where its item went: the place's name in its kind's look (a project's solid edge, One
     offs' dotted one, a backlog with the goal icon, a note with the note icon), the kind it became, or its state:
     Skipped, with the Inbox's dashed edge and icon, Deleted, or Done, with the badge and the title struck through.
   - A card whose item stays on it, as when a goal is made and the item kept to file next, doesn't move.
   - With `prefers-reduced-motion` nothing travels: the item stays put for as long, with where it went on it, the rest of
-    the card already the next one's, then goes at once. Undo changes the card at once.
+    the card already the next one's, then goes at once, or sooner on a key or a press. Undo changes the card at once.
 
 ## Focus
 

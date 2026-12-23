@@ -139,23 +139,40 @@
 /* Process's cards (screens/process/swipe.ts): the one just handled swipes off to the right, whole, until all of it is out
    of the window, and the next one is there under it. Undo brings it back the way it went. Coming back it settles on
    --ease as everything does. Going off it keeps one speed: --ease covers four fifths of the way in the first quarter of
-   the time, so a card that never comes to rest in sight would be gone before it was seen to go. A hairline and a shadow
-   lift it off the card under it, which is the same colour. */
+   the time, so a card that never comes to rest in sight would be gone before it was seen to go. A line and a shadow lift
+   it off the card under it, which is the same colour. */
 .pxghost[data-leave] {
   --to: calc(100vw - var(--at) + var(--space-12));
-  box-shadow: 0 0 0 1px var(--hairline), var(--shadow-3);
+  box-shadow: 0 0 0 1px var(--line), var(--shadow-3);
   animation: screen-out calc(var(--dur-medium) + 2 * var(--dur-fast)) linear both;
 }
 
 .pxghost[data-enter] {
   --from: calc(100vw - var(--at) + var(--space-12));
-  box-shadow: 0 0 0 1px var(--hairline), var(--shadow-3);
+  box-shadow: 0 0 0 1px var(--line), var(--shadow-3);
   animation: screen-in calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) both;
 }
 
+/* Phone's card has a hairline of its own, which would draw a second line inside that one. */
+.pxghost.card {
+  border-color: var(--card);
+}
+
+/* Where shadows aren't drawn, or are too faint to tell one card from the other. */
+@media (forced-colors: active), (prefers-contrast: more) {
+  .pxghost:is([data-leave], [data-enter]) {
+    outline: var(--border-hairline) solid currentColor;
+  }
+}
+
+/* The last card goes over the Inbox clear check, as over any next card. */
+:root:has(.clearveil) .pxghost[data-leave] {
+  z-index: calc(var(--z-toast) + 1);
+}
+
 /* A copy starts as the card stood: what fades in as it's drawn, such as the filled button's words, doesn't again. */
-.pxghost * {
-  animation: none !important;
+[data-layout] .pxghost[inert] * {
+  animation: none;
 }
 
 /* The live card, in its place and taking input, unseen until its copy has come back over the card that was showing. */
@@ -225,8 +242,9 @@
   }
 
   .pxghost[data-leave] {
-    overflow: clip;
+    outline: none;
     box-shadow: none;
-    animation: stay calc(var(--dur-medium) + 2 * var(--dur-fast)) linear both !important;
+    animation-name: stay;
+    animation-duration: calc(var(--dur-medium) + 2 * var(--dur-fast)) !important;
   }
 }

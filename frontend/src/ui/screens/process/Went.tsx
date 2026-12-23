@@ -7,11 +7,11 @@ import type { IconName } from '../../components/ds/Icon';
 
 export interface Went {
   look: 'project' | 'one_off' | 'practice' | 'goal' | 'backlog' | 'note' | 'skip' | 'done' | 'delete';
-  /** The place's name, "In Notes", the kind it became, or its state. */
+  /** The place's name, the kind it became, or its state. */
   text: string;
 }
 
-const ICONS: Partial<Record<Went['look'], IconName>> = { backlog: 'goals', note: 'note', skip: 'inbox', delete: 'bin' };
+const ICONS: Partial<Record<Went['look'], IconName>> = { goal: 'goals', backlog: 'goals', note: 'note', skip: 'inbox', delete: 'bin' };
 
 export function WentLabel(props: { went: Went }) {
   const { look, text } = props.went;

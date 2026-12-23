@@ -548,6 +548,11 @@
   padding: 0;
 }
 
+/* Its title stays level with This stretch's beside it, whatever Open Week's height. */
+[data-layout] .stweekcard > .cardhead {
+  align-items: flex-start;
+}
+
 /* The overdue count's pill sits on the counts' line, and under it where there's no room. */
 [data-layout] .stcounts {
   display: flex;

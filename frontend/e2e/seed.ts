@@ -161,11 +161,16 @@ export async function expectCaptureFits(page: Page): Promise<void> {
   const foot = async () => {
     for (const name of ['Cancel', 'Save']) await expect(sheet.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
   };
+  await foot();
+  // Its fields are read once Add details has finished unfolding, which uncovers them a frame at a time.
+  await expect(sheet.locator('.foldbox[data-moving]')).toHaveCount(0);
   for (const field of [sheet.getByRole('combobox', { name: /^Capture to/ }), sheet.getByRole('region', { name: 'Attachments' }).getByRole('button', { name: 'Add link' })]) {
     await field.focus();
     await expectOnTop(field);
     await foot();
   }
+  // And once it has finished growing.
+  await expect.poll(inside, { message: 'Capture is still inside the window' }).toEqual({ top: true, bottom: true });
 }
 
 /** At an accessibility text size, as the iPhone app's text follows the phone's setting; read as the app comes back from Settings, where it's changed. */

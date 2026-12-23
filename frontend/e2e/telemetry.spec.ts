@@ -47,12 +47,15 @@ test('signed in, it reports every 5 minutes the syncs it made and their bytes', 
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   await expect.poll(() => api.syncs).toBe(1);
   const reported = () => api.events.filter((event) => event.name === 'app.sync.count');
-  // The counts add up to the syncs whose answers reached the app, once the last one's batch has gone: never more, never fewer.
-  await stepsUntil(page, () => sending, () => total(reported(), 'sync.count') === api.syncs);
+  // The counts add up to the syncs whose answers reached the app, never more and never fewer, but for the newest: the
+  // app's own sync timer comes round with the heartbeat, every 5 minutes, so that sync can be in the next report.
+  const missing = () => api.syncs - total(reported(), 'sync.count');
+  for (const reports of [1, 2, 3]) {
+    await stepsUntil(page, () => sending, () => reported().length >= reports);
+    expect([0, 1], `after report ${reports}`).toContain(missing());
+  }
   // Each request and reply, as JSON.
   expect(total(reported(), 'sync.bytes')).toBeGreaterThan(40);
-  // Left idle, the next one adds only the syncs the app's own timer made, and each says how many minutes it covers.
-  const before = reported().length;
-  await stepsUntil(page, () => sending, () => reported().length > before && total(reported(), 'sync.count') === api.syncs);
+  // Each says how many minutes it covers.
   expect(reported().every((event) => event.attributes['sync.minutes'] === 5)).toBe(true);
 });

@@ -2,18 +2,9 @@ html,
 body {
   height: 100%;
   margin: 0;
-  background: transparent;
+  background: #fff;
   color: #1e2126;
   font: 18px system-ui, -apple-system, sans-serif;
-}
-
-/* The popover material blurs what's behind; under Reduce transparency or Increase contrast the panel is opaque, as text
-   on the material can fall short of 4.5:1 against what shows through. */
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  html,
-  body {
-    background: #fff;
-  }
 }
 
 body {
@@ -55,6 +46,7 @@ input::placeholder {
 @media (prefers-color-scheme: dark) {
   html,
   body {
+    background: #1e2126;
     color: #f1f1ed;
   }
 
@@ -64,12 +56,5 @@ input::placeholder {
 
   [data-problem] {
     color: #f3a59f;
-  }
-}
-
-@media (prefers-color-scheme: dark) and (prefers-reduced-transparency: reduce), (prefers-color-scheme: dark) and (prefers-contrast: more) {
-  html,
-  body {
-    background: #1e2126;
   }
 }

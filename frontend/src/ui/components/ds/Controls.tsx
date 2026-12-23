@@ -1,13 +1,20 @@
-// The design system's smaller controls (docs/design.md): a toggle chip, a switch, a segmented control and a labelled
+// The design system's smaller controls (docs/design.md): a toggle chip, which grows with its words and leads with a done
+// icon when it's on, a switch, a segmented control and a labelled
 // text field. Each keeps the native element and its keyboard behaviour; the look is in ds.css.
 
 import { useId } from 'react';
 import type { ComponentPropsWithRef, ReactNode } from 'react';
+import { Icon } from './Icon';
 
-/** A toggle chip, such as a day or a filter: a button that says whether it's on. */
+/** A toggle chip, such as a filter: a button that says whether it's on, and shows it in the chosen look. */
 export function Chip(props: Omit<ComponentPropsWithRef<'button'>, 'type'> & { pressed: boolean }) {
-  const { pressed, className, ...rest } = props;
-  return <button {...rest} type="button" className={`chip${className ? ` ${className}` : ''}`} aria-pressed={pressed} />;
+  const { pressed, className, children, ...rest } = props;
+  return (
+    <button {...rest} type="button" className={`chip${className ? ` ${className}` : ''}`} aria-pressed={pressed}>
+      {pressed && <Icon name="done" size={16} />}
+      {children}
+    </button>
+  );
 }
 
 /** An on-off setting, such as Add to this week: a switch named by its label, the track and thumb drawn beside it. */
@@ -53,6 +60,7 @@ export function Segmented<T extends string>(props: {
     <div className={props.wide ? 'seg segwide' : 'seg'} role="group" aria-label={props.label}>
       {props.options.map(([value, text]) => (
         <button key={value} type="button" aria-pressed={props.value === value} onClick={() => props.onChange(value)}>
+          {props.value === value && <Icon name="done" size={16} />}
           {text}
         </button>
       ))}

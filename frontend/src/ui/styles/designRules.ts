@@ -1,7 +1,8 @@
 // The design system's rules, as checks over the source: stylesheets take every raw value from tokens.css, a tag's
 // colour is read only by the pill's own stylesheet, and
 // components draw icons with the SVG set and buttons with the shared Button, and a field's error has an id for its field
-// to name. docs/design.md explains the rules;
+// to name. partViolations finds what a screen still builds by hand though components/ds has a part for it; the ones left
+// from before the parts are counted in designRules.left.json, and none can be added. docs/design.md explains the rules;
 // designRules.test.ts runs them over the app. Test-only: nothing in the app imports this.
 
 import { parseAst } from 'vite';
@@ -119,6 +120,78 @@ export function tsxViolations(file: string, source: string): Violation[] {
         const end = (cls as { end?: number }).end ?? cls.start;
         found.push({ file, line: at(node.start), rule: 'fielderr', text: source.slice(cls.start, end), start: node.start });
       }
+    }
+    for (const [key, value] of Object.entries(node)) if (key !== 'type') visit(value);
+  };
+  visit(parseAst(source, { lang: 'tsx' } as never));
+  return found.sort((a, b) => a.start - b.start).map(({ start: _, ...v }) => v);
+}
+
+/** Where the kinds' colours belong: blocks and their edges, KindMark, Meter, Timeline and the calendar's key. */
+const KIND_CSS = /(^|\/)components\/ds\/(?:block|parts)\.css$/;
+const KIND_COLOUR = /var\(--(?:project|practice|oneoff)(?:-tint|-ink)?\)/;
+/** Words a control is held back by while something runs. */
+const BUSY = /^(?:busy|pending|saving|working|checking|syncing)$/i;
+/** A list's row built by hand, by the classes the screens gave them. */
+const ROW = /(^|\s)(?:taskrow|planrow|setrow|nrow|maintrow|inboxrow|taskline|backlogline|trow|schedrow|clrow)(\s|$)/;
+
+/**
+ * Each toast action other than Undo, and the lasting way to the same thing: the toast goes, so it can't be the only one.
+ * A new one is added here with its path.
+ */
+export const TOAST_ACTIONS: Record<string, string> = {
+  "What's New": "Help › What's New",
+  Connect: "Settings' Google Calendar card",
+  'Choose a time': "the task's To schedule section",
+};
+
+const attr = (node: Node, name: string) => (node.attributes as Node[]).find((a) => a.type === 'JSXAttribute' && (a.name as { name?: string }).name === name);
+const names = (node: unknown): string[] =>
+  Array.isArray(node) ? node.flatMap(names) : isNode(node) ? [...(node.type === 'Identifier' ? [String(node.name)] : []), ...Object.values(node).flatMap(names)] : [];
+
+/** What a screen builds by hand that a part in components/ds draws, and the kinds' colours and the tint out of place. */
+export function partViolations(file: string, source: string): Violation[] {
+  if (/(^|\/)(?:components\/(?:ds\/|Pill|Sheet|Menu|Popover|Toast|SearchList)|styles\/tokens)/.test(file) && !file.endsWith('.css')) return [];
+  if (file.endsWith('.css')) {
+    if (file.endsWith('tokens.css')) return [];
+    const text = source.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
+    return text.split('\n').flatMap((line, i) => {
+      const out: Violation[] = [];
+      const add = (rule: string, found: string) => out.push({ file, line: i + 1, rule, text: found });
+      for (const m of line.match(new RegExp(KIND_COLOUR, 'g')) ?? []) if (!KIND_CSS.test(file)) add('kind', m);
+      for (const m of line.match(/var\(--accent-tint\)/g) ?? []) add('tint', m);
+      for (const m of line.match(/attr\(data-tip\)/g) ?? []) add('tip', m);
+      return out;
+    });
+  }
+  const found: (Violation & { start: number })[] = [];
+  const add = (node: Node, rule: string, text: string) => found.push({ file, line: source.slice(0, node.start).split('\n').length, rule, text, start: node.start });
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (!isNode(node)) return;
+    if (node.type === 'JSXElement') {
+      const open = node.openingElement as Node;
+      const tag = String((open.name as { name?: string }).name ?? '');
+      const cls = strings(attr(open, 'className')?.value).join(' ');
+      const own = /^[a-z]/.test(tag);
+      if (own && attr(open, 'title')) add(node, 'tip', `<${tag} title>`);
+      const off = attr(open, 'disabled');
+      if (off && names(off.value).some((n) => BUSY.test(n))) add(node, 'busy', `<${tag} disabled={…}>`);
+      if (tag === 'label' && attr(open, 'htmlFor')) add(node, 'label', '<label htmlFor>');
+      if (tag === 'h1') add(node, 'head', '<h1>');
+      if (tag === 'Sheet' && !attr(open, 'title')) add(node, 'sheethead', '<Sheet> with no title');
+      if (tag === 'select') add(node, 'select', '<select>');
+      if (own && ROW.test(cls)) add(node, 'row', `<${tag} className="${cls.trim()}">`);
+      const buttons = (node.children as Node[]).filter((c) => c.type === 'JSXElement' && ((c.openingElement as Node).name as { name?: string }).name === 'Button');
+      if (own && /(^|\s)row(\s|$)/.test(cls) && buttons.length > 1) add(node, 'buttonrow', `<${tag} className="${cls.trim()}">`);
+      if (tag === 'Button' && (node.children as Node[]).some((c) => /^\s*Yes, /.test(c.type === 'JSXText' ? String(c.value) : c.type === 'JSXExpressionContainer' ? strings(c.expression)[0] ?? '' : ''))) add(node, 'confirm', '<Button>Yes, …');
+    }
+    // toast.show(…, { action: { label: 'Connect', … } })
+    if (node.type === 'Property' && (node.key as { name?: string }).name === 'action' && isNode(node.value) && node.value.type === 'ObjectExpression') {
+      const keys = (node.value.properties as Node[]).filter((p) => p.type === 'Property');
+      const label = keys.find((p) => (p.key as { name?: string }).name === 'label');
+      const words = label && strings(label.value)[0];
+      if (words && keys.some((p) => (p.key as { name?: string }).name === 'run') && /\bstay\b/.test(source.slice(node.start, node.start + 400)) && !(words in TOAST_ACTIONS)) add(node, 'toastaction', words);
     }
     for (const [key, value] of Object.entries(node)) if (key !== 'type') visit(value);
   };

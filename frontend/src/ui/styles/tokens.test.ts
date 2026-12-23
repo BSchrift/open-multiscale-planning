@@ -20,12 +20,12 @@ const themes = {
   chosenDark: block(":root[data-theme='dark']"),
 };
 
-// The 27 colour roles, as docs/design.md lists them. A new one means a new role in the design, not a new shade.
+// The 26 colour roles, as docs/design.md lists them. A new one means a new role in the design, not a new shade.
 const ROLES = [
   'ground', 'card', 'raised',
   'ink', 'ink-2', 'ink-3',
   'line',
-  'accent', 'on-accent', 'accent-text', 'accent-tint', 'focus',
+  'accent', 'on-accent', 'accent-text', 'focus',
   'project', 'project-tint', 'project-ink', 'practice', 'practice-tint', 'practice-ink', 'oneoff', 'oneoff-tint', 'oneoff-ink', 'on-kind', 'placing',
   'danger', 'warn', 'ok', 'ink-action',
 ];
@@ -34,7 +34,8 @@ const DERIVED: [string, string, number, string?][] = [
   ['hairline', 'ink', 0.11],
   ['wash', 'ink', 0.07],
   ['pressed', 'ink', 0.13],
-  ['accent-hover', 'ink', 0.18, 'accent'],
+  ['accent-tint', 'accent', 0.08, 'card'],
+  ['accent-hover', 'card', 0.18, 'accent'],
   ['danger-tint', 'danger', 0.14],
   ['warn-tint', 'warn', 0.14],
   ['ok-tint', 'ok', 0.14],
@@ -43,9 +44,11 @@ const DERIVED: [string, string, number, string?][] = [
 const EFFECTS = ['shadow-1', 'shadow-2', 'shadow-3', 'scrim', 'check'];
 // Roles under the name of their job: [name, the role it names]. Set once, in :root, they follow the theme.
 const ALIASES: [string, string][] = [
-  ['chosen-fill', 'accent-tint'],
-  ['chosen-edge', 'accent-text'],
+  ['chosen-fill', 'card'],
+  ['chosen-edge', 'accent'],
   ['chosen-ink', 'accent-text'],
+  ['current-ink', 'ink'],
+  ['current-rule', 'ink'],
   ['disabled-ink', 'ink-3'],
   ['disabled-edge', 'hairline'],
 ];
@@ -146,24 +149,23 @@ const PAIRS: [string, string, number][] = [
 
 // [text, a translucent surface, the opaque one under it, the least contrast it needs]: the pairs drawn on a raised
 // sheet, menu or popover, or straight on the ground, rather than on a card.
+const TRANSLUCENT = new Set(['wash', 'pressed', 'danger-tint', 'warn-tint', 'ok-tint', 'placing-tint']);
 const OVER: [string, string, string, number][] = [
-  // A row under the pointer or pressed, in a menu, a popover or a sheet, with its meta text.
-  ...['ink', 'ink-2', 'ink-3', 'accent-text'].map((fg): [string, string, string, number] => [fg, 'wash', 'raised', BODY]),
-  ...['ink', 'ink-2'].map((fg): [string, string, string, number] => [fg, 'pressed', 'raised', BODY]),
-  ['danger', 'danger-tint', 'raised', BODY],
-  ['ok', 'ok-tint', 'raised', BODY],
-  ['warn', 'warn-tint', 'raised', BODY],
+  // Every pair above that's on the card, or on a wash or a tint over it, again on a raised sheet. Not --ink-3 on
+  // --pressed, as on main: in dark it's 3.9:1 there, so a row pressed on a sheet says its meta in --ink-2.
+  ...PAIRS.filter(([fg, bg]) => TRANSLUCENT.has(bg) && !(fg === 'ink-3' && bg === 'pressed')).map(([fg, bg, least]): [string, string, string, number] => [fg, bg, 'raised', least]),
   ['warn', 'warn-tint', 'ground', BODY],
   ['ink-3', 'wash', 'ground', BODY],
-  // A quiet button on phone is a wash capsule, its words in --accent-text, on a card, the ground or a raised sheet.
-  ...['card', 'ground'].map((under): [string, string, string, number] => ['accent-text', 'wash', under, BODY]),
+  // A quiet button is a wash capsule, and --pressed under the pointer, on a card, the ground or a raised sheet.
+  ...['card', 'ground', 'raised'].flatMap((under) => ['wash', 'pressed'].map((bg): [string, string, string, number] => ['accent-text', bg, under, BODY])),
 ];
+const ON_RAISED = PAIRS.filter(([, bg]) => bg === 'card').map(([fg, , least]): [string, string, number] => [fg, 'raised', least]);
 
 describe('the colour tokens', () => {
-  it('are the 27 roles, the 16 tag colours, the colours derived from the roles and the shadows, in dark under the same names', () => {
+  it('are the 26 roles, the 16 tag colours, the colours derived from the roles and the shadows, in dark under the same names', () => {
     const aliases = ALIASES.map(([name]) => `--${name}`);
     const colours = [...light.keys()].filter(
-      (name) => !/^--(font|fw-|fs-|lh-|space-|pad-|gap-|radius-|border-|edge|tap|commit-|icon-|mark|hour-|z-|dur-|ease|pt)/.test(name) && !aliases.includes(name),
+      (name) => !/^--(font|fw-|fs-|lh-|space-|pad-|gap-|radius-|border-|edge|tap|commit-|icon-|mark|hour-|trail|z-|dur-|ease|pt)/.test(name) && !aliases.includes(name),
     );
     expect(colours.sort()).toEqual([...colourNames].sort());
     expect([...themes.dark.keys()].sort()).toEqual(colours.sort());
@@ -235,6 +237,15 @@ describe('the colour tokens', () => {
       }
     });
 
+    // An accent in a kind's colour makes a button read as project work.
+    it("keep the accent apart from every kind's colour", () => {
+      const kinds = ['project', 'practice', 'oneoff'].map(raw);
+      for (const accent of ['accent', 'accent-text', 'accent-tint']) expect(kinds, `--${accent}`).not.toContain(raw(accent));
+      // Ink, so the primary is the strongest thing in a view, and the focus ring, a colour of its own, shows on it.
+      expect([raw('accent'), raw('accent-text')]).toEqual([raw('ink'), raw('ink')]);
+      expect(raw('focus')).not.toBe(raw('accent'));
+    });
+
     // Two roles closer than that can't be told apart, so one of them is a shade nobody can choose between.
     it('keep roles apart by ΔE 5, unless one is the other', () => {
       const close = ROLES.flatMap((a, i) =>
@@ -256,7 +267,7 @@ describe('the colour tokens', () => {
       });
     }
 
-    it.each(PAIRS)('%s on %s meets %s:1', (fg, bg, least) => {
+    it.each([...PAIRS, ...ON_RAISED])('%s on %s meets %s:1', (fg, bg, least) => {
       const surface = colour(bg);
       expect(contrast(over(parse(raw(fg)), surface), surface)).toBeGreaterThanOrEqual(least);
     });
@@ -348,9 +359,20 @@ describe('the scales', () => {
     for (const body of [17, 23, 53]) expect(at(phone.get('--fs-display')!, body / 17)).toBeCloseTo(at(phone.get('--fs-title')!, body / 17) + 12, 5);
   });
 
+  // Larger is Body 23: the title and Display grow by Title 1's share there, so neither runs ahead of the words under it.
+  it("grow desktop titles on the same curve, Display with them", () => {
+    const curve = (name: string, body: number) => at(light.get(name)!, body / 15) / at(light.get(name)!, 1);
+    const phone = (body: number) => at(block("[data-layout='phone']").get('--fs-title')!, body / 15) / 28;
+    for (const body of [15, 19, 23]) {
+      expect(curve('--fs-title', body)).toBeCloseTo(phone(body), 1);
+      expect(curve('--fs-display', body)).toBeCloseTo(phone(body), 1);
+    }
+  });
+
   it('space cards, sections and stacks by job, from the steps', () => {
     expect([...light.keys()].filter((n) => /^--(pad|gap)-/.test(n))).toEqual(['--pad-card', '--gap-section', '--gap-stack']);
-    for (const name of ['--pad-card', '--gap-section', '--gap-stack']) expect(light.get(name)).toMatch(/^var\(--space-\d+\)$/);
+    // The stack's gap is the gap between a form's fields: 12px.
+    expect(['--pad-card', '--gap-section', '--gap-stack'].map((name) => light.get(name))).toEqual(['var(--space-4)', 'var(--space-6)', 'var(--space-3)']);
     expect(block("[data-layout='phone']").get('--gap-section')).toBe('var(--space-4)');
   });
 

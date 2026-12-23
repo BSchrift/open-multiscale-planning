@@ -107,9 +107,7 @@ describe.each(['desktop', 'phone'] as const)('Capture offers a web address as a 
     await userEvent.type(await screen.findByRole('combobox', { name: 'Capture to Inbox' }), `Read ${SLEEP} before bed`);
     await userEvent.click(offer('sleepfoundation.org')!);
     await userEvent.click(screen.getByRole('button', { name: 'Add day' }));
-    const day = screen.getByLabelText<HTMLInputElement>('Day');
-    fireEvent.change(day, { target: { value: '2026-12-03' } });
-    fireEvent.focusOut(day);
+    fireEvent.change(document.querySelector('input[type="date"]')!, { target: { value: '2026-12-03' } });
     await userEvent.click(save());
     await waitFor(async () =>
       expect(await listRecords(t.db, 'task')).toMatchObject([

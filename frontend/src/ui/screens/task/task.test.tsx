@@ -52,7 +52,7 @@ describe('the task popup', () => {
     it(`shows the task top to bottom, with focus on its name (${layout})`, async () => {
       await open('t1', { layout });
       const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
-      expect(popup).toHaveAttribute('aria-modal', 'true');
+      expect(popup).toHaveAttribute('data-layer');
       expect(popup).toHaveClass('taskpop');
       // Read as the heading, so the phone's keyboard stays down until a field is tapped.
       await waitFor(() => expect(within(popup).getByRole('heading', { name: 'Draft the summary' })).toHaveFocus());

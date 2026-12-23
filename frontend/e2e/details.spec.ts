@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectBelongs, expectTapTarget, go, openSeeded, pane, sendTo } from './seed';
 import { closeWaiting, nowCard, openBlock, phoneView, waitingSheet } from './today';
@@ -295,7 +295,7 @@ test("Capture shows Time under the name, and Add details opens under it with Sen
   }
   const top = async (l: Locator) => (await l.boundingBox())!.y;
   await sendTo(page, 'Report, Drafts');
-  const order = [capture.getByRole('slider', { name: 'Time estimate' }), capture.getByRole('button', { name: 'Send to', exact: true }), capture.getByRole('textbox', { name: 'Description' })];
+  const order = [capture.getByRole('slider', { name: 'Time estimate' }), capture.getByRole('button', { name: /^Send to, / }), capture.getByRole('textbox', { name: 'Description' })];
   const tops = [];
   for (const l of order) tops.push(await top(l));
   expect(tops).toEqual([...tops].sort((a, b) => a - b));

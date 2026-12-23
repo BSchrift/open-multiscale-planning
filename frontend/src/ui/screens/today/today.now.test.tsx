@@ -251,7 +251,7 @@ describe('the Now card', () => {
         editable.setAttribute('contenteditable', 'true');
         const dialog = document.createElement('div');
         dialog.setAttribute('role', 'dialog');
-        dialog.setAttribute('aria-modal', 'true');
+        dialog.setAttribute('data-layer', '1');
         dialog.append(document.createElement('button'));
         for (const [holder, field] of [
           [document.createElement('input'), null],

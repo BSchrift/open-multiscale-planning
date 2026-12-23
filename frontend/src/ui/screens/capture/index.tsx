@@ -50,7 +50,6 @@ import type { Layout, ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
 import { DraftAttachments, recordOf } from '../../components/attachments/Attachments';
-import { dragToClose } from '../../components/dragToClose';
 import { dayWord } from '../../components/blocks/describe';
 import type { NewAttachment } from '../../components/attachments/Attachments';
 import { keepFocus, LinkOffer } from '../../components/attachments/LinkOffer';
@@ -72,9 +71,10 @@ import { Switch } from '../../components/ds/Controls';
 import { TimeFields } from '../../components/TimeFields';
 import type { TimeChoice } from '../../components/TimeFields';
 import { Icon } from '../../components/ds/Icon';
-import { SendTo } from './SendTo';
 import { useOwnFinder, useTaskSearch } from './TaskSearch';
+import { PlacePicker } from '../../components/ds/PlacePicker';
 import type { Place, PlaceGroup } from '../../components/ds/PlacePicker';
+import { FieldButton, FormRow } from '../../components/ds/Form';
 
 const ONE_OFFS = 'oneoffs';
 /** A goal's backlog in the Send to choice: `b:<goal id>`. */
@@ -190,7 +190,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const toast = useToast();
   const { platform, clock } = useApp();
   const projects = useQuery((sql) => listRecords(sql, 'project'), []).data?.filter((p) => p.state === 'active' && !isBacklog(p)) ?? [];
-  const goals = useQuery((sql) => listRecords(sql, 'objective'), []).data?.filter((g) => g.state !== 'archived') ?? [];
+  const goals = useQuery((sql) => listRecords(sql, 'objective'), []).data?.filter((g) => g.state !== 'archived').sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity)) ?? [];
   const [text, setText] = useState('');
   const finder = slot ? slot.finder : props.finder;
   // While the finder places a task, which may first ask about a block it lands on, Capture stands aside.
@@ -386,7 +386,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // VoiceOver reads it and no picker covers the sheet, or Day when there's no start. After Add day or Add time, the field
   // it shows; after Clear day or Clear time, the Add button it brings back, so a keyboard carries on from there.
   const refs = {
-    day: useRef<HTMLInputElement>(null),
+    day: useRef<HTMLButtonElement>(null),
     starts: useRef<HTMLInputElement>(null),
     addTime: useRef<HTMLButtonElement>(null),
     from: useRef<HTMLInputElement>(null),
@@ -571,34 +571,39 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   };
 
   // Send to's places, as PlacePicker groups them: Inbox and One offs, then each goal over its projects, their open
-  // milestones and its backlog, then the projects with no goal. A place's id is its Send to, or m: and its milestone.
+  // milestones and its own tasks, then the projects with no goal. A place's id is its Send to, or m: and its milestone.
   const withMilestones = (p: { id: string; title: string }): Place[] => [
     { id: p.id, name: p.title, kind: 'project' },
     ...milestones.filter((m) => m.project_id === p.id).map((m): Place => ({ id: `m:${m.id}`, name: m.title, kind: 'project', depth: 1 })),
   ];
+  const loose = projects.filter((p) => !goals.some((g) => g.id === p.objective_id));
   const placeGroups: PlaceGroup[] = [
     { places: [{ id: '', name: 'Inbox', kind: 'inbox' }, { id: ONE_OFFS, name: 'One offs', kind: 'oneoff' }] },
     ...goals.map((g) => ({
       label: g.title,
       places: [...projects.filter((p) => p.objective_id === g.id).flatMap(withMilestones), { id: `${BACKLOG}${g.id}`, name: 'No project', kind: 'project' as const }],
     })),
-    ...(projects.some((p) => !goals.some((g) => g.id === p.objective_id)) ? [{ label: 'Projects', places: projects.filter((p) => !goals.some((g) => g.id === p.objective_id)).flatMap(withMilestones) }] : []),
+    ...(loose.length ? [{ label: 'No goal', places: loose.flatMap(withMilestones) }] : []),
   ];
   const sendTo = (
-    <SendTo
-      phone={phone}
-      groups={placeGroups}
-      chosen={milestone ? `m:${milestone}` : where}
-      name={place}
-      kind={!where ? 'inbox' : where === ONE_OFFS ? 'oneoff' : 'project'}
-      onPick={(id) => {
-        const m = id.startsWith('m:') ? milestones.find((x) => `m:${x.id}` === id) : undefined;
-        const next = m ? m.project_id : id;
-        if (next !== where) setWeek(null);
-        setWhere(next);
-        setMilestone(m ? m.id : '');
-      }}
-    />
+    <FormRow label="Send to">
+      {(field) => (
+        <PlacePicker
+          label="Send to"
+          groups={placeGroups}
+          chosen={milestone ? `m:${milestone}` : where}
+          value={place}
+          field={field}
+          onPick={(id) => {
+            const m = milestones.find((x) => `m:${x.id}` === id);
+            const next = m ? m.project_id : id;
+            if (next !== where) setWeek(null);
+            setWhere(next);
+            setMilestone(m ? m.id : '');
+          }}
+        />
+      )}
+    </FormRow>
   );
   const weekPills = weekable && <WeekPills className="stacked capweek" value={week} onChange={setWeek} />;
   // The search: the new task first, then the tasks you have that match, which details fold away, as they're only for a
@@ -850,12 +855,19 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // The foot: Cancel and Save in an ActionBar, pinned to the scroller's foot, the adders quiet before them on desktop.
   // Cancel closes it as a tap outside or a drag down does, and takes away a draft waiting on the calendar.
   const saveButton = (
-    <Button variant="primary" size="compact" type="submit" onPointerDown={saveTapped} {...(described ? { 'aria-describedby': described } : {})}>
+    // Off until there's a name, and still focusable; pressed then, it does nothing.
+    <Button
+      variant="primary"
+      type="submit"
+      {...(phone ? {} : { keys: 'Enter' })}
+      {...(typed ? { onPointerDown: saveTapped } : { 'aria-disabled': true, onClick: (e) => e.preventDefault() })}
+      {...(described ? { 'aria-describedby': described } : {})}
+    >
       Save
     </Button>
   );
   const cancel = (
-    <Button size="compact" type="button" onClick={close}>
+    <Button type="button" {...(phone ? {} : { keys: 'Escape' })} onClick={close}>
       Cancel
     </Button>
   );
@@ -866,19 +878,17 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       // Listing on its own, it may rise higher above the keyboard; a draft's sheet keeps clear of the draft above it.
       <Sheet label="Capture" onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
         <form ref={form} className={`stack capform${listShown ? ' listing' : ''}`} onSubmit={submit}>
-          {/* The sheet's head, its grabber, title and Close, which drags the sheet down to close it from anywhere but Close. */}
-          <div className="caphead" onPointerDown={(e) => !(e.target as Element).closest('button') && dragToClose(e, close)}>
-            <SheetHead title={`Capture to ${place}`} id={ids.head} onClose={close} />
-          </div>
-          {held}
+          <PinnedBar edge="top" className="caphead">
+            <SheetHead title="Capture" onClose={close} />
+          </PinnedBar>
           <input
             id={ids.field}
             className="field"
-            aria-labelledby={ids.head}
+            aria-label={`Capture to ${place}`}
             autoFocus
             maxLength={MAX_TITLE}
             value={text}
-            placeholder="What's on your mind?"
+            placeholder="Type a thought"
             {...combo}
             ref={nameRef}
             onFocus={opened}
@@ -890,6 +900,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
               typedIn('title');
             }}
           />
+          {held}
           {offer}
           {linkLines}
           {list}
@@ -910,6 +921,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             </>
           )}
           <PinnedBar edge="bottom" className="capfootp">
+            {!details && <span className="capsaves">Saves to {savesTo}</span>}
             <ActionBar secondary={cancel} primary={saveButton} />
           </PinnedBar>
         </form>
@@ -929,7 +941,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       onMouseDown={(e) => (onDraft(e) ? e.preventDefault() : e.target === e.currentTarget && !text.trim() && close())}
     >
       <DesktopSheet fade={fade} onClose={close} {...(slot?.anchor ? { anchor: slot.anchor } : {})}>
-        <form ref={form} onSubmit={submit}>
+        <form ref={form} className="capform" onSubmit={submit}>
           <input
             className="capinput"
             autoFocus
@@ -953,20 +965,20 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
           {offer}
           {linkLines}
           {list}
-          {(time || row) && (
-            <div className="capgrid">
-              {time && <div className="captime">{time}</div>}
+          {!saved && (time || row || details) && (
+            <div className="stack capbody">
+              {time}
               {row}
-            </div>
-          )}
-          {rowLines}
-          {details && !saved && (
-            <div className="capdetails">
-              {detailsTime}
-              {sendTo}
-              {weekPills}
-              {description}
-              {attachments}
+              {rowLines}
+              {details && (
+                <>
+                  {detailsTime}
+                  {sendTo}
+                  {weekPills}
+                  {description}
+                  {attachments}
+                </>
+              )}
             </div>
           )}
           <PinnedBar edge="bottom" className="capfoot">
@@ -981,7 +993,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             </span>
             {!saved && (
               <>
-                <span className="capsaves">Saves to {savesTo}</span>
+                {!details && <span className="capsaves">Saves to {savesTo}</span>}
                 <ActionBar quiet={<>{detailsToggle()}{addDayButton()}</>} secondary={cancel} primary={saveButton} />
               </>
             )}
@@ -1027,7 +1039,7 @@ function ScheduleRow(props: {
   today: LocalDate;
   describedBy: string;
   refs: {
-    day: RefObject<HTMLInputElement | null>;
+    day: RefObject<HTMLButtonElement | null>;
     starts: RefObject<HTMLInputElement | null>;
     addTime: RefObject<HTMLButtonElement | null>;
     from: RefObject<HTMLInputElement | null>;
@@ -1043,9 +1055,9 @@ function ScheduleRow(props: {
   onClearDay(): void;
 }) {
   const { fields, refs } = props;
-  const dateId = useId();
+  const picker = useRef<HTMLInputElement>(null);
   const described = props.describedBy ? { 'aria-describedby': props.describedBy } : {};
-  const field = (name: 'date' | 'at' | 'from' | 'to') => ({
+  const field = (name: 'at' | 'from' | 'to') => ({
     name,
     value: fields[name],
     ...described,
@@ -1056,32 +1068,34 @@ function ScheduleRow(props: {
   const deadline = fields.kind === 'none' && <Switch checked={fields.deadline} onChange={props.onDeadline} label="Deadline" />;
   return (
     <div className="capsched">
-      <div className="stack8 whenfield">
-        <label className="small quiet" htmlFor={dateId}>
-          Day
-        </label>
-        <div className="whenline">
-          {/* The day in words, Today, Tomorrow or Thu Dec 3, under the field itself, which is pressed and read and opens
-              the platform's own picker. */}
-          <span className="field dayfield">
-            <span className="daywords" aria-hidden="true">
-              {isDay(fields.date) ? dayWord(fields.date, props.today) : 'Choose a day'}
-            </span>
-            <Icon name="calendar" size={16} />
-            <input
-              id={dateId}
-              className="dayinput"
-              type="date"
-              min={props.today}
-              ref={refs.day}
-              {...field('date')}
-              onClick={(e) => showPicker(e.currentTarget)}
-              onKeyDown={(e) => e.key === ' ' && (e.preventDefault(), showPicker(e.currentTarget))}
-            />
-          </span>
-          <Button variant="chrome" size="compact" icon="close" label="Clear day" type="button" onClick={props.onClearDay} />
-        </div>
-      </div>
+      {/* The day in words, Today, Tomorrow or Thu Dec 3, over the platform's own picker, whose every pick is a whole day. */}
+      <FormRow label="Day" className="whenfield">
+        {(row) => (
+          <div className="whenline">
+            <div className="daypick">
+              <FieldButton
+                label="Day"
+                value={isDay(fields.date) ? dayWord(fields.date, props.today) : 'Choose a day'}
+                empty={!isDay(fields.date)}
+                icon="calendar"
+                buttonRef={refs.day}
+                field={{ ...row, ...described }}
+                onOpen={() => picker.current && showPicker(picker.current)}
+              />
+              <input
+                ref={picker}
+                type="date"
+                tabIndex={-1}
+                aria-hidden="true"
+                min={props.today}
+                value={fields.date}
+                onChange={(e) => props.onSettle({ ...fields, date: e.target.value })}
+              />
+            </div>
+            <Button variant="icon" size="compact" icon="close" label="Clear day" type="button" onClick={props.onClearDay} />
+          </div>
+        )}
+      </FormRow>
       {fields.kind === 'none'
         ? isDay(fields.date) && (
             <div className="whenadd">
@@ -1099,7 +1113,6 @@ function ScheduleRow(props: {
               onEnd={props.onEnd}
               describedBy={props.describedBy}
               onClear={props.onClearTime}
-              compact
             />
           )}
       {deadline && <div className="capdeadline">{deadline}</div>}
@@ -1110,9 +1123,11 @@ function ScheduleRow(props: {
 /** Opens the platform's own date picker, where it has one for a press. */
 function showPicker(input: HTMLInputElement) {
   try {
-    input.showPicker?.();
+    input.showPicker();
   } catch {
-    // Not from a press, or not allowed here: the field still takes the press itself.
+    // An engine from before showPicker opens its own from a press on the field.
+    input.focus();
+    input.click();
   }
 }
 
@@ -1139,7 +1154,7 @@ function DesktopSheet(props: { fade: boolean; onClose(): void; anchor?(): DOMRec
     el.style.top = `${Math.max(BESIDE_PX, Math.min(y, innerHeight - h - BESIDE_PX))}px`;
   });
   return (
-    <div ref={ref} className={`capsheet${props.fade ? ' fade' : ''}`} role="dialog" aria-modal="true" aria-label="Capture" tabIndex={-1}>
+    <div ref={ref} className={`capsheet${props.fade ? ' fade' : ''}`} role="dialog" aria-label="Capture" tabIndex={-1}>
       {props.children}
     </div>
   );

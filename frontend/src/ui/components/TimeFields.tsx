@@ -35,8 +35,6 @@ export function TimeFields(props: {
   /** What Ends at is described by, as the start is. */
   describedBy?: string | undefined;
   onClear(): void;
-  /** Desktop Capture's compact buttons, as its fields are. */
-  compact?: boolean;
 }) {
   const ids = { start: useId(), end: useId(), length: useId(), from: useId(), to: useId() };
   const [endShown, setEndShown] = useState(false);
@@ -51,21 +49,21 @@ export function TimeFields(props: {
   // own slider may be off screen, as at the top of the task popup on phone.
   const to = fieldTime(props.end);
   const length = started && to !== null ? formatMinutes(to - fieldTime(start)!) : null;
-  const clear = <Button variant="chrome" size={props.compact ? 'compact' : 'default'} icon="close" label="Clear time" type="button" onClick={props.onClear} />;
+  const clear = <Button variant="icon" size="compact" icon="close" label="Clear time" type="button" onClick={props.onClear} />;
   return (
     <div className="stack8 whenfield">
-      <span className="small quiet">Time</span>
+      <span className="fieldlabel">Time</span>
       {props.onKind && <Segmented wide label="Time" options={TIME_KINDS} value={props.kind} onChange={props.onKind} />}
       {props.kind === 'at' ? (
         <>
           <div className={endShown ? 'whenline labelled two' : 'whenline labelled'}>
-            <label className="small quiet" htmlFor={ids.start}>
+            <label className="fieldlabel" htmlFor={ids.start}>
               Starts at
             </label>
             <input id={ids.start} className="field" type="time" step={900} {...props.fields.start} />
             {endShown && (
               <>
-                <div className="small quiet whenlabel">
+                <div className="fieldlabel whenlabel">
                   <label htmlFor={ids.end}>Ends at</label>
                   {length && (
                     <>

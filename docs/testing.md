@@ -10,6 +10,7 @@ gets named in it. [test-strategy.md](test-strategy.md) has the strategy and the 
 | Suite | Where | Platforms | Runs |
 | --- | --- | --- | --- |
 | Screens | `frontend/e2e/*.spec.ts` | Web desktop (Chromium, 1360 by 1000) and web phone (WebKit, iPhone 13) | `scripts/e2e.sh browser`, CI's e2e-browser, every PR and push to main |
+| Screens in the Mac app | `frontend/e2e/*.spec.ts`, the same files | Mac app (Electron, real main process, preload and SQLite), its window at 1360 by 1000 | `scripts/e2e.sh electron-screens`, CI's e2e-electron-screens (project `desktop`, four shards), every PR and push to main. Each spec takes its desktop branches; [Screens in the Mac app](#screens-in-the-mac-app) lists what's skipped there and why |
 | Journeys | `frontend/e2e/journeys/` | Web desktop, web phone and the Mac app | The browser's in e2e-browser; the Mac app's in e2e-electron (project `journeys`), every PR and push to main |
 | Two devices on the local stack | `frontend/e2e/stack/` | Web desktop | `scripts/e2e.sh stack`, CI's e2e-stack, every PR and push to main |
 | The Mac app's own | `frontend/electron/e2e/` | Mac app (Electron, real main process, preload and SQLite) | `scripts/e2e.sh electron`, CI's e2e-electron (project `mac`), every PR and push to main |
@@ -45,13 +46,60 @@ history journey also hands the page each of the database's answers 80 ms after t
 its longer history. Week read in three rounds there missed the 15 seconds, as on prod on 26 November; in one, it
 doesn't (`history-checks.test.ts` checks Week sends every statement at once).
 
-**One suite, several platforms.** A spec that imports `test` and `expect` from `frontend/e2e/platform.ts` runs on the
-Mac app too when `frontend/electron/playwright.config.ts` runs it: `page` is then the window of a freshly launched app
-on a data folder of its own, with the test's time zone and colour scheme. The journeys do this. A spec that seeds
-records needs the dev build's seed hook, which the Mac app's production bundle doesn't have, so the seeded screen specs
-run in the browser only; the journeys start from an empty first run, so they run on both. A journey added to
-`frontend/e2e/journeys/` runs on the Mac app with no further change; open the app at `home` from `platform.ts` rather
-than `/`.
+**One suite, several platforms.** Every screen spec and journey imports `test` and `expect` from
+`frontend/e2e/platform.ts`, so it runs on the Mac app too when `frontend/electron/playwright.config.ts` runs it: `page`
+is then the window of a freshly launched app on a data folder of its own, so each test starts at first-run setup as a
+browser context does, with the test's time zone, colour scheme and window size, and `context` is the app's. A spec
+that takes `test` from `@playwright/test` instead gets a plain Chromium page there, so it would pass without testing the
+Mac app. The journeys run in the `journeys` project and the screen specs in the `desktop` project.
+
+### Screens in the Mac app
+
+The `desktop` project runs every screen spec in `frontend/e2e/` in the Mac app, at the browser's desktop size. It's
+named `desktop`, so each spec takes the branches it takes in the browser's desktop project, and its phone-only tests
+skip as they do there. Its window is the app's real window, sized to 1360 by 1000; the virtual display CI gives it is
+larger than that. On a screen too small for a size a spec asks for, as a laptop's is for 1000 tall, the window is as
+large as the screen allows and the rest of the size is emulated. A size under the app's smallest window, 900 by 600,
+fails, so a spec that checks a narrower window runs it at 900 in the Mac app or stops short of it there.
+
+- **One app at a time.** Two apps on one display take the window focus from each other, which ends a drag part way, so
+  the config runs one worker and CI splits the project across four runners instead.
+
+- **The build.** `npm run e2e:electron` builds the web bundle with `vite build --mode e2e`, the release build plus the
+  hooks the specs seed and read records through (`multiscaleSeed`, `multiscaleRecord`, `multiscaleApply` and
+  `multiscaleLoadScreens` in `src/main.tsx`), and the main process with its e2e stand-ins. The app serves it from its
+  own scheme, as it ships. `page.goto('/')` opens the app's home there, since `platform.ts` resolves a relative address
+  against the project's `baseURL`, as a browser context does.
+- **What the test stands in for.** macOS's own menus, which a test can't click: `chooseFromMenu` picks the next one's
+  item and `menuShown` reads what it held, as for a Today block's menu, a day row's, and Process's More and Add
+  details. The system's browser: a link the app opens outside itself is kept for the
+  test (`openedInBrowser`, `opensOutside`) rather than opened on the computer running it. Notifications aren't shown on
+  its screen; `electron/e2e/desktop.spec.ts` checks they reach macOS. Electron's save dialog for a download:
+  `downloads` sets the place. Sign-in goes to the app's keychain (`signIn` in `e2e/api.ts`), and `saved` and
+  `savedFile` read the file the main process writes. The quit dialog for an editor's unsaved changes, when a test ends
+  with one open: the app quits anyway.
+- **The content security policy** is off for these tests, since `page.clock` needs eval in every window. The Mac app's
+  own spec checks the policy holds on every main screen without it.
+- **Skipped in the Mac app,** each with its reason in the spec: the browser build's storage (`storage.spec.ts`), its
+  notifications from a tab (`web-notifications.spec.ts`), screens' code fetched over the network (`offline.spec.ts`), a
+  second tab (`web.spec.ts`), the OPFS history the performance runner launches on (`perf-seeds.spec.ts`), the design
+  system's reference page, which only the dev server serves (`reference.spec.ts`), and phone-sized pages with a finger,
+  which only Chromium's own pages take (`week-pinch.spec.ts`, `week-swipe.spec.ts`, and the Capture sheet's flick in
+  `inbox.spec.ts`).
+
+**Test first in the Mac app.** One spec, or one test, natively on a Mac, with no virtual display:
+
+```sh
+cd frontend
+npm run e2e:electron -- --project=desktop today.spec.ts -g "the Now card"   # a desktop screen spec in the Mac app
+npm run e2e:electron -- --project=mac -g "Edit › Undo"                      # the Mac app's own
+```
+
+Each run builds the web bundle and the main process again first, which takes about a second, so what runs is always
+what's in the checkout, with nothing to go stale. On an Apple silicon Mac, one test of `today.spec.ts` took 2.7 to 3.0
+seconds from the command to its result, build included, whether just after a change to the app or run again (19 and
+21 December); the first run in a new checkout also downloads Electron. On Linux, put `xvfb-run -a` in front, as CI
+does.
 
 ## Feature matrix
 
@@ -87,7 +135,10 @@ Each feature area has its own page, so changes to different areas don't touch th
 ## Not covered yet, and why
 
 - **The iPhone column** is what's on main. PR #178 adds an iPhone test for each main path (Goals, Inbox and Process, planning, reminders, Today, Week, Done, Analytics, Settings); update the column when it lands.
-- **Seeded screens on the Mac app.** The Mac app runs the journeys, not the seeded screen specs, since its production bundle has no seed hook. Its rows say "missing" where no journey or Mac spec reaches the feature. A journey that adds a feature to the Mac column is the cheapest way to fill one.
+- **The Mac app's own, still untested end to end:** starting with its window hidden when opened at login, saying so and
+  quitting when it can't start, updating itself, Move to Applications, a second copy opened from a disk image, and a
+  link held until the page is ready ([testing/mac-app.md](testing/mac-app.md)). Each needs a way into the main process
+  the e2e build doesn't have yet, or a signed build.
 - **Phone in the stack layer.** Two-device sync, photos and Google Calendar run at desktop size only; the phone's screens for them are the same components.
 - **Over-the-air updates and the Updates prompt** only appear in builds with a release feed, which the local layer doesn't have. `electron/updates.test.ts` and `src/core/updates.test.ts` cover the logic.
 - **Away dates' effect** (reminders muted, pace and reliability leaving them out) has component tests (`settings.test.tsx`, `today.prompts.test.tsx`) but no end-to-end test.
@@ -101,8 +152,6 @@ Each feature area has its own page, so changes to different areas don't touch th
   `today.quickMenu.test.tsx` only. The e2e specs open the menu and list the items.
 - **Week's "Schedule both at the same time?"** has component tests (`week.test.tsx`) but no e2e drop of a block onto
   another, at either size. Today's is reached by arrow keys only.
-- **Hold to create on the Mac app**: no journey holds on empty time, so the Mac column is missing for Today, Week and
-  the Schedule step.
 - **Offline and network interruption** have their own suites (browser, stack, Mac app, iPhone).
 
 ## When the iPhone tests run

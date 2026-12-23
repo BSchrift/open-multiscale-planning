@@ -10,7 +10,6 @@ import type { QueueRow } from '../../../core/queries';
 import { busyEvents, queueItems } from '../../../core/queue';
 import { backOnList } from '../../../core/dayList';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
-import { isSignedIn, syncStatus } from '../../../core/sync';
 import type { LocalDate, Task, WeekPick, WeekPlan } from '../../../core/types';
 import type { WeekData } from '../week/data';
 
@@ -57,7 +56,6 @@ export async function loadToday(sql: Sql, clock: Clock) {
     calendar: calendar ?? null,
     sources,
     connected: !!calendar?.connected,
-    signedIn: isSignedIn(await syncStatus(sql)),
     queue: waitingQueue(await needsNewTime(sql), plans, picks, tasks, clock),
     picks,
     inbox: await inboxCount(sql),

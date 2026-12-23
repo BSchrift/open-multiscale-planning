@@ -1,7 +1,7 @@
 // Adding to next week from Process, Capture, and in Pick to the week after the one planned, named by its dates: the same
 // week pick dated a week later, so that week's planning opens with the task already picked. At desktop and phone size.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { processTo } from './journeys/journey';
 import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
@@ -151,7 +151,6 @@ test("Capture's Add details offers the weeks once Send to is One offs, and the t
   await expect(next).toHaveAttribute('aria-pressed', 'true');
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
   else {
-    await expect(capture.getByText('Saves to One offs, next week')).toBeVisible();
     await capture.getByRole('combobox', { name: 'Capture to One offs' }).press('Enter');
   }
   await expect(phone ? page.locator('.toast') : capture.getByRole('status')).toContainText('Saved to One offs, next week');

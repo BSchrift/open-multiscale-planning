@@ -1,103 +1,89 @@
 /* Capture: what the shared styles don't cover. */
 
-[data-layout='desktop'] .capfield {
+/* The fields under the name, each with its label above it: Time estimate, then Capture's own Day, Time and Deadline
+   (.capsched), then what Add details shows. */
+[data-layout='desktop'] .capbody {
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+.capsched {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-3);
 }
 
-[data-layout='desktop'] .capfield select {
-  min-height: 36px;
-  max-width: 300px;
-}
-
-/* Time estimate under the name, then Capture's own Day, Time and Deadline (.capsched), in one grid in the details'
-   type: the labels in a column of their own, every control starting at one edge in the next, and the estimate's value,
-   Clear day and Clear time ending at the sheet's, so nothing moves as Day and Time come and go. Each part's own boxes
-   give way to the grid's (display: contents): those are only wrappers, so nothing a screen reader reads goes. */
-[data-layout='desktop'] .capgrid {
+/* Time estimate's label over its slider, as every other field's is, the value ending the label's line. */
+[data-layout] .capform .estslider {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: 0 var(--space-4) var(--space-3);
-  font-size: var(--fs-meta);
-  color: var(--ink-3);
+  gap: 0 var(--space-3);
+  max-width: none;
 }
 
-[data-layout='desktop'] .capgrid :is(.captime, .estslider, .capsched, .whenfield, .capdeadline) {
-  display: contents;
+[data-layout] .capform .estslider > label {
+  grid-area: 1 / 1;
+  max-width: none;
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
 }
 
-[data-layout='desktop'] .capgrid :is(.whenline, .whenadd, .seg) {
-  grid-column: 2 / -1;
+[data-layout] .capform .estslider > .estval {
+  grid-area: 1 / 2;
 }
 
-/* The slider's track from the column's edge, as the fields are, without the browser's own margin. */
-[data-layout='desktop'] .capgrid .estslider > input {
+[data-layout] .capform .estslider > input {
+  grid-area: 2 / 1 / auto / -1;
+  min-width: 0;
   margin-inline: 0;
 }
 
-/* The Deadline switch on the grid's columns: its label with the others, its track where the fields start. */
-[data-layout='desktop'] .capgrid .switch {
+/* The platform's date picker hangs from the Day button, which is what's seen and pressed. */
+.daypick {
+  position: relative;
   display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  color: inherit;
-  font-size: inherit;
 }
 
-[data-layout='desktop'] .capgrid .switchtrack {
-  margin-left: 0;
+.daypick > input {
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }
 
-/* Add details opens as one column: Send to and Milestone side by side, then the description. On a draft, Time first. */
-[data-layout='desktop'] .capdetails {
-  flex-direction: column;
-  flex-wrap: nowrap;
+/* On phone the sheet's head runs edge to edge, up over the sheet's padding. */
+[data-layout='phone'] .sheet:has(> .capform > .caphead) {
+  padding-top: 0;
 }
 
-[data-layout='desktop'] .capdetails .estslider {
-  flex: none;
-  max-width: none;
-}
-
-[data-layout='desktop'] .capplace {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2) var(--space-4);
-}
-
-[data-layout='desktop'] .capplace .capfield select {
-  width: 100%;
-  max-width: none;
-}
-
-[data-layout='desktop'] .capdetails .notesarea {
-  color: var(--ink);
-  font-size: var(--fs-body);
-}
-
-/* On phone the sheet's head, SheetHead's grabber, title and Close, drags it down to close it (components/dragToClose.ts):
-   from its top edge and across its width, and never scrolling the sheet instead. It stays at the top as the sheet
-   scrolls, as it does with the keyboard up and the details open, so the drag is always in reach. */
 [data-layout='phone'] .caphead {
-  position: sticky;
-  /* Up over the sheet's padding, flush with its top edge. */
-  top: calc(-1 * var(--space-4));
-  z-index: var(--z-raised);
-  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
+  margin-inline: calc(-1 * var(--space-4));
   padding: var(--space-2) var(--space-4) 0;
-  background: var(--raised);
-  touch-action: none;
-  -webkit-user-select: none;
-  user-select: none;
+}
+
+/* The foot runs edge to edge too, and takes the sheet's bottom padding. */
+[data-layout='phone'] .sheet:has(> .capform > .capfootp) {
+  padding-bottom: 0;
+}
+
+[data-layout='phone'] .capfootp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--space-4));
+  padding: var(--space-3) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
 }
 
 /* On phone Cancel and Save, an ActionBar in a PinnedBar, stay at the foot of the sheet, in reach with the details open,
    and share its width. */
-[data-layout='phone'] .capfootp .actionbar:not([data-text='large']) .btn {
+[data-layout='phone'] .capfootp .actionslot {
   flex: 1 1 0;
+}
+
+[data-layout='phone'] .capfootp .actionslot > .btn {
+  width: 100%;
 }
 
 /* From a hold on a calendar, or Capture's own day and time: the day and time, then what it overlaps or why it moved. A
@@ -162,14 +148,6 @@
   padding-left: var(--space-6);
 }
 
-/* Capture's own Day and Time, laid out as the popup's (TimeFields.tsx, shell.css .whenfield): on phone one under the
-   other, each labelled above. */
-[data-layout='phone'] .capsched {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
 /* The Deadline switch the sheet's width, its track at the end, as the sheet's other switches are. */
 [data-layout='phone'] .capdeadline {
   display: flex;
@@ -183,15 +161,6 @@
 
 [data-layout='phone'] .capform .link {
   text-align: start;
-}
-
-/* On desktop the fields are compact, in the details' type. */
-[data-layout='desktop'] .capsched .field {
-  width: auto;
-  min-height: var(--tap-compact);
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--fs-label);
-  color: var(--ink);
 }
 
 /* A sheet's fit: never taller than the window below where it opens, or the window beside a draft. The form scrolls and
@@ -230,7 +199,7 @@
 }
 
 /* On its own, Time follows the list, and a line keeps rows scrolled under it from running into it. */
-[data-layout='desktop'] .capsheet .pkopts ~ .capgrid {
+[data-layout='desktop'] .capsheet .pkopts ~ .capbody {
   padding-top: var(--space-3);
   border-top: 1px solid var(--hairline);
 }
@@ -279,87 +248,6 @@
   [data-layout='desktop'] .capsheet {
     transition: none;
   }
-}
-
-/* Day: the day in words in the field's box, with the calendar icon, over the date field itself, which takes the press
-   and opens the platform's picker. */
-.dayfield {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.daywords {
-  min-width: 0;
-  overflow-wrap: break-word;
-}
-
-.dayfield > .ico {
-  flex: none;
-  color: var(--ink-3);
-}
-
-.dayinput {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.dayinput:focus-visible {
-  outline: none;
-}
-
-.dayfield:has(> .dayinput:focus-visible) {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-/* Send to: the place with its kind's mark in the field's box, and the place list under it on desktop. */
-.sendtofield {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: var(--tap);
-  color: var(--ink);
-  font: inherit;
-  text-align: start;
-}
-
-[data-layout='desktop'] .sendtofield {
-  min-height: var(--tap-compact);
-}
-
-.sendtofield > span {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: break-word;
-}
-
-.sendtofield > .kindmark {
-  flex: none;
-  margin-right: 0;
-}
-
-.sendtobelow {
-  margin-top: var(--space-1);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-control);
-  background: var(--card);
-}
-
-.sendtobelow .placelist {
-  max-height: min(296px, 40vh);
-  overflow-y: auto;
 }
 
 /* The foot's saved place: Meta in --ink-3, its own line above the buttons. */

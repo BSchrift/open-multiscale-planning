@@ -19,7 +19,7 @@ import type { TimeChoice } from '../ui/components/TimeFields';
 const ROLES = ['ground', 'card', 'raised', 'ink', 'ink-2', 'ink-3', 'line', 'accent', 'on-accent', 'accent-text', 'accent-tint', 'focus',
   'project', 'project-tint', 'project-ink', 'practice', 'practice-tint', 'practice-ink', 'oneoff', 'oneoff-tint', 'oneoff-ink', 'on-kind', 'placing',
   'danger', 'warn', 'ok', 'ink-action', 'hairline', 'wash', 'pressed', 'danger-tint', 'warn-tint', 'ok-tint', 'placing-tint',
-  'chosen-fill', 'chosen-edge', 'disabled-ink', 'disabled-edge'];
+  'chosen-fill', 'chosen-edge', 'current-rule', 'disabled-ink', 'disabled-edge'];
 const STYLES = ['display', 'title', 'heading', 'body', 'label', 'meta', 'caption'];
 const KINDS: BlockLook[] = ['project', 'practice', 'oneoff', 'planning', 'inbox', 'event', 'info'];
 const STATES: BlockState[] = ['planned', 'now', 'done', 'partly', 'notdone', 'goneby', 'placing', 'drop', 'suggested'];

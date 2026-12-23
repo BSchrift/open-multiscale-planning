@@ -1,6 +1,6 @@
 // Goal backlogs: a goal's tasks that aren't part of a project, on Goals, at desktop and phone sizes.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, readRecord, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';

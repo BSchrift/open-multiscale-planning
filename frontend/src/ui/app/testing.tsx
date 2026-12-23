@@ -354,19 +354,19 @@ export async function renderApp(options: HarnessOptions & { initial?: Route } = 
  * own: "Learn to bake bread, No project" is a goal's backlog, "Paint the fence, Primer on" a milestone.
  */
 export async function sendTo(name: string): Promise<void> {
-  await userEvent.click(screen.getByRole('button', { name: 'Send to' }));
-  const list = within(screen.getByRole('dialog', { name: 'Send to' })).getByRole('group', { name: 'Send to' });
-  const own = name.split(', ').at(-1)!;
-  const group = name.includes(', ') ? within(list).queryByRole('list', { name: name.split(', ')[0] }) : null;
-  await userEvent.click((group ? within(group) : within(list)).getAllByRole('button', { name: own })[0]!);
+  await userEvent.click(screen.getByRole('button', { name: /^Send to, / }));
+  const list = within(screen.getByRole('dialog', { name: 'Send to' })).getByRole('listbox', { name: 'Send to' });
+  // A goal's own tasks are under the goal's name; a milestone's name is its own, under its project.
+  const [of, own] = name.includes(', ') ? [name.split(', ')[0]!, name.split(', ').at(-1)!] : [null, name];
+  const group = own === 'No project' ? within(list).getByRole('group', { name: of! }) : list;
+  await userEvent.click(within(group).getByRole('option', { name: new RegExp(`^${own}(, project)?$`) }));
 }
 
 /** The places Send to's list holds, in order, by name; the list is closed again after. */
 export async function sendToPlaces(): Promise<string[]> {
-  await userEvent.click(screen.getByRole('button', { name: 'Send to' }));
-  const list = within(screen.getByRole('dialog', { name: 'Send to' })).getByRole('group', { name: 'Send to' });
-  const names = within(list)
-    .getAllByRole('button')
+  await userEvent.click(screen.getByRole('button', { name: /^Send to, / }));
+  const names = within(screen.getByRole('dialog', { name: 'Send to' }))
+    .getAllByRole('option')
     .map((b) => b.textContent ?? '');
   await userEvent.keyboard('{Escape}');
   return names;

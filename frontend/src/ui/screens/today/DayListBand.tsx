@@ -42,8 +42,12 @@ export function DayListBand(props: {
   // Scrolled since the day opened, or since its heading was tapped, so it's its heading alone.
   const [scrolled, setScrolled] = useState(false);
   const shut = folded || scrolled;
-  /** Its height open, whose room it keeps on the page while it's shut by a scroll, so the day under it stays put. */
+  /** Its height as it was shut by a scroll, whose room it keeps on the page meanwhile, so the day under it stays put. */
   const whole = useRef(0);
+  const shutNow = useRef(shut);
+  shutNow.current = shut;
+  /** The page's scroll where it was last opened, or where its day was last landed on. A little way from there it's still open. */
+  const openedAt = useRef(0);
   const [all, setAll] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const [pinned, setPinned] = useState(!big);
@@ -75,6 +79,7 @@ export function DayListBand(props: {
   useEffect(() => {
     const pane = band.current?.closest<HTMLElement>('.pane');
     if (!pane) return;
+    openedAt.current = pane.scrollTop;
     let frame = 0;
     const look = () => {
       const el = band.current;
@@ -83,8 +88,13 @@ export function DayListBand(props: {
       // More than the gap it sits at under what's above it.
       const stuck = el.classList.contains('pinned') && el.getBoundingClientRect().top > above + ROW_GAP;
       // Never over what has focus, which would go with its row (WCAG 2.4.11).
-      if (!stuck || landed()) setScrolled(false);
-      else if (!el.contains(document.activeElement)) setScrolled(true);
+      if (!stuck || landed()) {
+        openedAt.current = pane.scrollTop;
+        setScrolled(false);
+      } else if (!shutNow.current && !el.contains(document.activeElement) && Math.abs(pane.scrollTop - openedAt.current) > ROW_GAP) {
+        whole.current = el.offsetHeight;
+        setScrolled(true);
+      }
     };
     const onScroll = () => {
       cancelAnimationFrame(frame);
@@ -99,7 +109,6 @@ export function DayListBand(props: {
   useLayoutEffect(() => {
     const el = band.current;
     if (!el) return;
-    if (!shut) whole.current = el.offsetHeight;
     el.style.marginBottom = scrolled && !folded ? `${Math.max(0, whole.current - el.offsetHeight)}px` : '';
   });
 
@@ -125,6 +134,7 @@ export function DayListBand(props: {
               aria-expanded={!shut}
               aria-controls={listId}
               onClick={() => {
+                openedAt.current = band.current?.closest('.pane')?.scrollTop ?? 0;
                 setScrolled(false);
                 setFolded(!shut);
               }}

@@ -2,7 +2,7 @@
 // more", ticked in place; "For tomorrow" on the day after; and at the accessibility text sizes, scrolling with the page,
 // folded. Today has its list with nothing on it too, open on Add task, which opens Capture on that day.
 
-import { expect, test } from './platform';
+import { actMidSlide, expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectOnTop, expectTapTarget, openSeeded, pane, readRecord, screenStill, seed, settled } from './seed';
 import type { Seed } from './seed';
@@ -435,7 +435,8 @@ test.describe('phone', () => {
     await nav.getByRole('button', { name: 'Plan' }).tap();
     await expect(pane(page, 'Plan')).toBeVisible();
     await screenStill(page);
-    // Stopped half way through its slide, then let on.
+    // Stopped half way through its slide, where it's measured and tapped, then let on.
+    await actMidSlide(page);
     await nav.getByRole('button', { name: 'Today' }).tap();
     await page.waitForFunction(() => document.querySelector('.pane[aria-label="Today"][data-enter]')?.getAnimations().some((a) => a.playState === 'running'));
     const slides = (to: 'pause' | 'play') =>

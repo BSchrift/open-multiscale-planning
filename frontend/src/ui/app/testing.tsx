@@ -82,12 +82,17 @@ export interface Harness extends RenderResult {
   history: UndoHistory;
 }
 
-// The app loads the code of Capture, a task's popup and the More tab as soon as it has drawn, so a tap opens them at
-// once. Tests start from there.
-const loadedAhead = Promise.all([AREAS.capture.Screen, AREAS.task.Screen, MorePage].map((s) => s.preload?.()));
+// Every screen's code, and what the shell loads once it has drawn, loaded before a file's first test starts. Otherwise the
+// first test to need one waits on that load too, which on a busy machine takes longer than a find waits, or the test
+// itself has.
+await Promise.all([
+  ...[...Object.values(AREAS).map((a) => a.Screen), MorePage].map((s) => s.preload?.()),
+  import('./setTimesRun'),
+  import('./WhatsNew'),
+  import('./widgets'),
+]);
 
 async function prepare(options: HarnessOptions) {
-  await loadedAhead;
   const clock = fixedClock(options.now ?? '2026-11-02T20:00:00Z', options.zone ?? 'America/Chicago');
   const platform: TestPlatform = Object.assign(
     await createTestPlatform(),
@@ -219,9 +224,6 @@ export async function renderScreen(
 ): Promise<Harness> {
   const layout = options.layout ?? 'desktop';
   const { Screen } = AREAS[area];
-  // Its code loaded first, as the screens loaded ahead are: otherwise the first test in a file, or the one picked out by
-  // name, waits on that load longer than a find waits.
-  await Screen.preload?.();
   return renderInApp(
     <Screen params={options.params ?? {}} layout={layout} presentation={options.presentation ?? 'page'} close={options.close ?? (() => undefined)} />,
     options,

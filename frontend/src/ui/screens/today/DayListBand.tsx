@@ -1,7 +1,9 @@
 // The phone's list of the day's tasks with no time, under the strip's day row: "For today", then "For tomorrow" and
-// "For Fri". Pinned there, so it stays in view as the day scrolls, while it and the day row fit in a third of the
-// screen: two rows and Add task, then "3 more" on the heading's line. Past that, or at the accessibility text sizes, it
-// scrolls with the page and opens folded. Ticked rows fold away under "N done". Its heading folds it, kept on this
+// "For Fri". Pinned there, so it stays in view as the day scrolls, when it and the day row fit in a third of the screen as
+// it's drawn: two rows and Add task, then "3 more" on the heading's line. Its rows changing under it, by a tick, its Undo
+// or a task added, leave it pinned, up to half the space under the day row, so the page never moves for them; "3 more" and
+// "1 done" hold it to the third again. Past that, or at the accessibility text sizes, it scrolls with the page and opens
+// folded. Ticked rows fold away under "N done". Its heading folds it, kept on this
 // device. On Today, what's left from before this week is one row above the list that opens planning, counted in the
 // heading. Today has its list with nothing on it too, open on Add task; a coming day's shows once it has something.
 
@@ -37,40 +39,68 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
   const [all, setAll] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const [pinned, setPinned] = useState(!big);
+  // Whether it's held to a third of the screen: as it's first drawn, shown again from behind another tab, scrolled to with
+  // the page at its top, and once "3 more" or "1 done" opens it. And whether a tap opened it, so its heading stays in view.
+  const third = useRef(true);
+  const opened = useRef(false);
+  const opens = () => {
+    third.current = true;
+    opened.current = true;
+  };
 
-  // Pinned while the day row and the list fit in a third of the screen. Where Today lands the day, and what the day brings
-  // into view, stop clear of it then (--day-list).
+  // Where Today lands the day, and what the day brings into view, stop clear of the list while it's pinned (--day-list).
   useLayoutEffect(() => {
     const el = band.current;
     const pane = el?.closest<HTMLElement>('.pane');
     if (!el || !pane) return;
+    const foldBand = () => parseFloat(getComputedStyle(pane).getPropertyValue('--fold-band')) || 0;
+    let was = !big;
+    let over = false;
     const measure = () => {
-      // Out of sight, as behind another tab, there's nothing to measure, and it stays as it was.
-      if (!el.offsetHeight) return;
-      const fold = parseFloat(getComputedStyle(pane).getPropertyValue('--fold-band')) || 0;
+      // Out of sight, as behind another tab, there's nothing to measure, and it stays as it was until it shows again.
+      if (!el.offsetHeight) return void (third.current = true);
+      const fold = foldBand();
       // Less what's on its way out: a ticked row as it fades, with the row after it already showing, and "1 done" as it
-      // closes. Unpinned for that half second, the list would take the page with it.
+      // closes.
       const going = [...el.querySelectorAll<HTMLElement>('.dlrow.leaving, .foldbox[data-shut]')].reduce((sum, part) => sum + part.offsetHeight, 0);
-      const fits = !big && fold + el.offsetHeight - going <= window.innerHeight / 3;
+      const height = el.offsetHeight - going;
+      over = fold + height > window.innerHeight / 3;
+      const fits = !big && (!over || (was && !third.current && height <= (window.innerHeight - fold) / 2));
       setPinned(fits);
       pane.style.setProperty('--day-list', `${fits ? el.offsetHeight : 0}px`);
+      // What a tap opens is held to the third until it has eased open.
+      if (!el.querySelector('.foldbox[data-moving]')) {
+        third.current = false;
+        if (fits === was) opened.current = false;
+      }
+      was = fits;
     };
     measure();
     const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
     sizes?.observe(el);
+    // With the page at its top the list is in its own place, where unpinning it moves nothing.
+    const onScroll = () => {
+      if (!was || !over) return;
+      const stuck = pane.getBoundingClientRect().top + parseFloat(getComputedStyle(pane).paddingTop) + foldBand();
+      if (el.getBoundingClientRect().top <= stuck + 1) return;
+      third.current = true;
+      measure();
+    };
+    pane.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', measure);
     return () => {
       sizes?.disconnect();
+      pane.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', measure);
       pane.style.removeProperty('--day-list');
     };
   }, [big]);
 
-  // Grown past a third of the screen, by "3 more", "1 done" or, on a small phone, a task added from it, it unpins, and its
-  // heading comes back from under the day row.
+  // Unpinned by what a tap opened, its heading comes back from under the day row. Grown past half the space under the day
+  // row by its rows, it just goes back to its own place, and the page stays where it is.
   useLayoutEffect(() => {
-    if (!pinned && (all || showDone || band.current?.contains(document.activeElement))) head.current?.scrollIntoView?.({ block: 'nearest' });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!pinned && opened.current) head.current?.scrollIntoView?.({ block: 'nearest' });
+    opened.current = false;
   }, [pinned]);
 
   const actions = useRowActions(day);
@@ -94,7 +124,10 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
               aria-label={`${title}, ${count.said}`}
               aria-expanded={!folded}
               aria-controls={listId}
-              onClick={() => setFolded(!folded)}
+              onClick={() => {
+                opened.current = folded;
+                setFolded(!folded);
+              }}
             >
               <span id={titleId} className="dlt">
                 {title}
@@ -114,6 +147,7 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
               type="button"
               onClick={() => {
                 const first = listed[shown.length];
+                opens();
                 setAll(true);
                 if (first) focus(first.task.title);
               }}
@@ -127,7 +161,7 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
             {shown.length > 0 && <ul className="dllist">{shown.map(draw)}</ul>}
             <AddLine day={day} today={today}>
               {done.length > 0 && more === 0 && (
-                <Button variant="quiet" className="dldone" type="button" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+                <Button variant="quiet" className="dldone" type="button" aria-expanded={showDone} onClick={() => (showDone || opens(), setShowDone(!showDone))}>
                   {done.length} done
                 </Button>
               )}

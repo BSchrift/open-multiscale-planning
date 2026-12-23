@@ -3,9 +3,8 @@
 // work, and still inside a field, so each shows with what it needs: ⌥ on a Mac, Alt+ elsewhere.
 
 import { keyText } from '../../components/Menu';
-import { keyFace } from '../../components/ds/Button';
+import { keyFace, Keys } from '../../components/ds/Button';
 import { Sheet } from '../../components/Sheet';
-import { Button } from '../../components/ds/Button';
 
 /** A key as aria-keyshortcuts names it: alone too once Settings makes single keys work. */
 export const keyshortcuts = (k: string, alone: boolean) => (alone ? `${k} Alt+${k}` : `Alt+${k}`);
@@ -27,9 +26,6 @@ export function Legend(props: { keys: readonly (readonly [cap: string, label: st
   );
 }
 
-/** The keys whose caps are a glyph or short word, as a screen reader should say them. */
-const SAID: Record<string, string> = { '↩': 'Return', esc: 'Escape' };
-
 /** Every key, in four groups: the item, where it goes, finishing it, and around the card. */
 export function AllKeys(props: { cap(k: string): string; week: readonly [key: string, label: string][]; later?: boolean; onClose(): void }) {
   const { cap } = props;
@@ -48,12 +44,12 @@ export function AllKeys(props: { cap(k: string): string; week: readonly [key: st
         ['↩', 'Choose a place, then add it'],
         ...props.week.map(([k, label]): [string, string] => [cap(k), label]),
         [cap('U'), 'Change the milestone'],
-        [cap('M'), 'New milestone'],
+        [cap('M'), 'Add milestone'],
         [cap('B'), 'A goal, no project'],
         [`${cap('1')} to 9`, 'A goal, in the list of goals'],
         [cap('K'), 'Save as a note'],
-        [cap('P'), 'New practice'],
-        [cap('G'), 'New goal'],
+        [cap('P'), 'Add practice'],
+        [cap('G'), 'Add goal'],
       ],
     ],
     [
@@ -68,21 +64,15 @@ export function AllKeys(props: { cap(k: string): string; week: readonly [key: st
     [
       'Around the card',
       [
-        [cap('Z'), 'Undo and go back'],
-        [undo, 'Undo and go back'],
+        [cap('Z'), 'Undo'],
+        [undo, 'Undo'],
         [cap('H'), 'All keys'],
         ['esc', 'Close a list or form'],
       ],
     ],
   ];
   return (
-    <Sheet label="All keys" className="pxallkeys" onClose={props.onClose}>
-      <div className="between">
-        <h2>All keys</h2>
-        <Button type="button" onClick={props.onClose}>
-          Close
-        </Button>
-      </div>
+    <Sheet title="All keys" className="pxallkeys" onClose={props.onClose}>
       <div className="pxkeygroups">
         {groups.map(([title, keys]) => (
           <section key={title} aria-label={title}>
@@ -91,16 +81,7 @@ export function AllKeys(props: { cap(k: string): string; week: readonly [key: st
               {keys.map(([k, what]) => (
                 <div key={`${k} ${what}`}>
                   <dt>
-                    <kbd className="keycap">
-                      {SAID[k] ? (
-                        <>
-                          <span aria-hidden="true">{keyFace(k)}</span>
-                          <span className="sr">{SAID[k]}</span>
-                        </>
-                      ) : (
-                        k
-                      )}
-                    </kbd>
+                    <Keys keys={k} cap />
                   </dt>
                   <dd>{what}</dd>
                 </div>

@@ -214,8 +214,10 @@
   gap: var(--space-1);
 }
 
-.tagfieldsec > label {
+.tagfieldsec > :is(label, span:first-child:not(.sr)) {
+  color: var(--ink-2);
   font-size: var(--fs-label);
+  line-height: var(--lh-label);
 }
 
 .tagfield {
@@ -321,7 +323,7 @@
   overflow: hidden;
 }
 
-/* The pill gives way first; "or 2 more" keeps its words, except at the accessibility sizes (below). */
+/* The pill gives way first; "or 2 more" keeps its words. */
 .tagfilterbtn .tagpill {
   flex: 0 1 auto;
 }
@@ -340,16 +342,27 @@
   height: max(var(--icon-sm), 1em);
 }
 
-/* At the accessibility text sizes the button takes a line of its own, its pills still on one line, and Show all and
-   the count wrap under it. The slot measures itself in its own text's size. */
+/* At the accessibility text sizes the button takes a line of its own, its pills whole and wrapping inside it, and Show all
+   and the count wrap under it. The slot measures itself in its own text's size. */
 @container (max-width: 15em) {
   .tagslotwrap {
     flex-basis: 100%;
     max-width: 100%;
   }
 
-  .tagfilterbtn .tagjoin {
+  .tagfilterbtn.pills {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  .tagfilterbtn .tagpill {
+    white-space: normal;
+  }
+
+  .tagfilterbtn :is(.tagjoin, .tagname) {
     flex: 0 1 auto;
+    overflow: visible;
+    overflow-wrap: break-word;
   }
 }
 
@@ -451,7 +464,7 @@
 
 /* The row the arrow keys lit: shown only once an arrow is pressed. */
 .tagrow.lit {
-  background: var(--accent-tint);
+  background: var(--wash);
   box-shadow: inset 4px 0 0 var(--accent);
 }
 

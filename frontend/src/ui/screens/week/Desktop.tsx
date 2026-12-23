@@ -436,7 +436,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                 draft={planAt}
                 work={{ kind: 'project' }}
                 model={model}
-                problem={late ? `Too late: plan it by ${dayName(plan.last)}.` : undefined}
+                problem={late ? `Plan it by ${dayName(plan.last)}.` : undefined}
                 hint="Hold the block, then drag it anywhere, or use the arrow keys and Enter. The week arrows take it to another week. Hold its bottom edge and drag to change its length."
                 onPlace={() => void placePlanning()}
                 onCancel={cancelPlanning}
@@ -518,7 +518,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                   {/* Schedule places the week's picks and practices, not work that didn't get done. */}
                   {model.cards.some((x) => !x.carried) && (
                     <Button size="compact" type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
-                      Schedule one at a time
+                      Schedule…
                     </Button>
                   )}
                 </div>

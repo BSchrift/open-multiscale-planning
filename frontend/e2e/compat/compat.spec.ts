@@ -77,7 +77,6 @@ function consoleErrors(page: Page, errors: string[], name: Bundle) {
   });
 }
 
-// Either bundle's words, where the glossary renamed one: the old bundle's until a release brings the new.
 /**
  * Process on one Inbox item: the row's own Process button where the bundle has one, else its menu's Process, as a row
  * from the Inbox head changes on opens its popup.
@@ -90,7 +89,9 @@ async function processOne(page: Page, name: RegExp) {
   await page.getByRole('menu', { name: title }).getByRole('menuitem', { name: 'Process' }).click();
 }
 
-const either = (old: string, now: string) => new RegExp(`^(?:${[old, now].map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
+// Either bundle's words, where the glossary renamed one: the old bundle's until a release brings the new. Some take
+// more than two, where words changed in more than one release.
+const either = (...words: string[]) => new RegExp(`^(?:${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
 
 /** Ticks a one off, which then waits behind Show done. A failed save shows in the errors. */
 async function tick(page: Page, title: string, errors: string[]) {
@@ -103,10 +104,13 @@ async function expectTicked(page: Page, title: string) {
   await go(page, 'One offs');
   const box = pane(page, 'One offs').getByRole('checkbox', { name: `${title} done` });
   await expect(box).toHaveCount(0);
-  await pane(page, 'One offs').getByRole('button', { name: /^Show \d+ (completed|done) in One offs$/ }).click();
+  await pane(page, 'One offs').getByRole('button', { name: /^(Show \d+ (completed|done) in One offs|Done today, \d+)$/ }).click();
   await expect(box).toBeChecked();
-  await pane(page, 'One offs').getByRole('button', { name: /^Hide (completed|done) in One offs$/ }).click();
+  await pane(page, 'One offs').getByRole('button', { name: /^(Hide (completed|done) in One offs|Done today, \d+)$/ }).click();
 }
+
+/** A planning step: a button in the old bundle's nav, a tab in the new one's tablist. */
+const step = (page: Page, name: RegExp) => page.locator('[aria-label="Planning steps"] > button').filter({ hasText: name });
 
 const dated = (page: Page, title: string, date: string) => oneOffRow(page, title).getByText(new RegExp(`^${formatDate(date)}(,|$)`));
 
@@ -126,14 +130,21 @@ function house(run: string, dates: { start: string; end: string; due: string }) 
 
 type House = ReturnType<typeof house>['titles'];
 
-/** Marks the fence done from its settings, which cancels its open task. */
+/**
+ * Marks the fence done from its settings, which cancels its open task. This app asks in a dialog where the task goes,
+ * and Drop task cancels it, as older apps' question did.
+ */
 async function finishFence(page: Page, h: House) {
   const project = await openProject(page, false, h.goal, h.fence);
   await project.getByRole('button', { name: 'Project settings' }).click();
   const dialog = page.getByRole('dialog', { name: 'Project settings' });
   await dialog.getByRole('button', { name: /^(Finish|Mark done)$/ }).click();
-  await dialog.getByRole('button', { name: /^Yes, (finish|mark done)$/ }).click();
-  await expect(page.getByText(either('Finished. Open tasks cancelled.', `Marked ${h.fence} done. Open tasks dropped.`))).toBeVisible();
+  await page.getByRole('button', { name: /^Yes, (finish|mark done)$/ }).click();
+  const drop = page.getByRole('button', { name: 'Drop task' });
+  const said = page.getByText(either('Finished. Open tasks cancelled.', `Marked ${h.fence} done. Open tasks dropped.`, `Marked ${h.fence} done. Dropped 1 task.`, `Marked ${h.fence} done and dropped 1 task.`));
+  await expect(drop.or(said)).toBeVisible();
+  if (await drop.isVisible()) await drop.click();
+  await expect(said).toBeVisible();
 }
 
 /** Restores the fence from Archived, and finds the task finishing it cancelled open again. */
@@ -144,7 +155,7 @@ async function restoreFence(page: Page, h: House) {
   await page.getByRole('button', { name: `Restore ${h.fence}` }).click();
   await expect(page.getByText(either(`${h.fence} restored.`, `Restored ${h.fence}.`))).toBeVisible();
   const project = await openProject(page, false, h.goal, h.fence);
-  await expect(project.getByRole('button', { name: `Edit task ${h.task}, 1h` })).toBeVisible();
+  await expect(project.getByRole('button', { name: `${h.task}, 1h` })).toBeVisible();
 }
 
 /** Pauses or resumes the shed from its settings. Resuming moves its end by the days it was paused. */
@@ -366,10 +377,10 @@ test.describe('one device', () => {
     await processOne(page, /^(Assign|Process) Order more coffee beans$/);
     const card = page.getByRole('dialog', { name: 'Process Inbox' });
     await page.getByRole('combobox', { name: 'Where it goes' }).click();
-    await card.getByRole('option', { name: /^New practice/ }).click();
-    await card.getByRole('form', { name: 'New practice' }).getByRole('textbox', { name: 'Name' }).fill('Brew coffee at home');
+    await card.getByRole('option', { name: /^(New|Add) practice/ }).click();
+    await card.getByRole('form', { name: /^(New|Add) practice$/ }).getByRole('textbox', { name: 'Name' }).fill('Brew coffee at home');
     await card.getByRole('button', { name: 'Make it a practice' }).click();
-    await expect(page.locator('.toast')).toContainText('Order more coffee beans is now the practice Brew coffee at home.');
+    await expect(page.locator('.toast').getByText(either('Order more coffee beans is now the practice Brew coffee at home.', 'Made Order more coffee beans the practice Brew coffee at home.'))).toBeVisible();
     await card.getByRole('button', { name: /^(Exit|Close)$/ }).click();
     await openFinished();
     await expect(finished().getByRole('button', { name: 'Became the practice Brew coffee at home' })).toBeVisible();
@@ -403,7 +414,7 @@ test.describe('one device', () => {
     await context.addCookies([bundle('new')]);
     let page = await launch(context, 'new', errors);
     await openSeeded(page, week);
-    await go(page, 'Done', 'Wednesday, Nov 4');
+    await go(page, 'Done', /^Wednesday,? Nov 4$/);
     const done = pane(page, 'Done');
     await done.getByRole('button', { name: 'Add something you did' }).click();
     const field = done.getByRole('textbox', { name: 'What you did' });
@@ -412,7 +423,7 @@ test.describe('one device', () => {
     await slider.focus();
     for (let i = 0; i < 6; i++) await slider.press('ArrowRight');
     await field.press('Enter');
-    await expect(page.locator('.toast')).toContainText('Added Fixed the garden gate to Done on Wednesday, Nov 4.');
+    await expect(page.locator('.toast').getByText(either('Added Fixed the garden gate to Done on Wednesday, Nov 4.', 'Added Fixed the garden gate to Done on Wednesday Nov 4.'))).toBeVisible();
     await everyScreen(page);
 
     // It fails its trial. The bundle before has no way to add one, and needs none to show it: an ordinary finished one
@@ -447,13 +458,13 @@ test.describe('one device', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('combobox', { name: 'Where it goes' })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.locator('.toast')).toContainText('Saved Look up a bike repair shop as a note on Finish the first draft.');
+    await expect(page.locator('.toast').getByText(either('Saved Look up a bike repair shop as a note on Finish the first draft.', "Saved Look up a bike repair shop to Finish the first draft's notes."))).toBeVisible();
     await expect(card.getByRole('heading', { level: 1, name: 'Order more coffee beans' })).toBeVisible();
     await page.getByRole('combobox', { name: 'Where it goes' }).click();
     await card.getByRole('option', { name: /^Save as a note…/ }).click();
     await card.getByRole('option', { name: 'On its own, In Notes, no home' }).click();
     await card.getByRole('button', { name: 'Save as a note' }).click();
-    await expect(page.locator('.toast')).toContainText('Saved Order more coffee beans in Notes.');
+    await expect(page.locator('.toast').getByText(either('Saved Order more coffee beans in Notes.', 'Saved Order more coffee beans to Notes.'))).toBeVisible();
     // A one off finished now, so the bundle before has a finished task to list beside the notes' items. The week's
     // ladder, finished the day before, won't do: built for staging, both bundles keep a closed task 23 minutes
     // (config/retention.yaml), so the relaunch's expiry pass removes it, and One offs then hides Finished tasks.
@@ -462,7 +473,7 @@ test.describe('one device', () => {
     await pane(page, 'Notes').getByRole('button', { name: /^Look up a bike repair shop/ }).click();
     await page.getByRole('dialog', { name: /^Note: / }).getByLabel(/Show it on Today on/).fill('2026-11-04');
     await page.getByRole('dialog', { name: /^Note: / }).getByRole('button', { name: 'Save' }).click();
-    await expect(page.locator('.toast')).toContainText('Saved Look up a bike repair shop.');
+    await expect(page.locator('.toast').getByText(either('Saved Look up a bike repair shop.', 'Changed Look up a bike repair shop.'))).toBeVisible();
     await pane(page, 'Notes').getByRole('button', { name: /^Order more coffee beans/ }).click();
     await page.getByRole('dialog', { name: /^Note: / }).getByRole('button', { name: 'Delete note' }).click();
     await expect(page.locator('.toast')).toContainText('Deleted Order more coffee beans.');
@@ -503,23 +514,23 @@ test.describe('one device', () => {
     await openSeeded(page, [...week, dated]);
     // The update shows its date on the project page, warned as after its milestone.
     await openProject(page, false, 'Write a book', 'Finish the first draft');
-    await expect(page.getByRole('button', { name: 'Edit task Order the cover proofs, Nov 27, 1h, due after Half the chapters (Nov 20)' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Order the cover proofs, Nov 27, 1h, due after Half the chapters (Nov 20)' })).toBeVisible();
     await everyScreen(page);
 
     // The bundle before reads no date on a project task, and its popup's Save keeps the one there.
     page = await relaunch(page, 'old', errors);
     await everyScreen(page);
     await openProject(page, false, 'Write a book', 'Finish the first draft');
-    await page.getByRole('button', { name: /^Edit task Order the cover proofs/ }).click();
+    await page.getByRole('button', { name: /^(Edit task )?Order the cover proofs/ }).click();
     const popup = page.locator('.sheet.taskpop');
     await popup.getByRole('button', { name: 'Rename Order the cover proofs' }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill('Order the cover proofs early');
     await popup.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Saved Order the cover proofs early.')).toBeVisible();
+    await expect(page.getByText(either('Saved Order the cover proofs early.', 'Changed Order the cover proofs early.'))).toBeVisible();
 
     page = await relaunch(page, 'new', errors);
     await openProject(page, false, 'Write a book', 'Finish the first draft');
-    await expect(page.getByRole('button', { name: /^Edit task Order the cover proofs early, Nov 27, 1h/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Order the cover proofs early, Nov 27, 1h/ })).toBeVisible();
     await everyScreen(page);
     expect(errors).toEqual([]);
   });
@@ -624,7 +635,7 @@ test.describe('one device', () => {
     let page = await launch(context, 'new', errors);
     const passport: Seed = { type: 'task', id: 'pass', fields: { kind: 'one_off', title: 'Renew passport', estimate_min: 30, schedule: { type: 'once', from: '2026-11-05' }, next_due: '2026-11-05', time: 540 } };
     await openSeeded(page, [...week, passport]);
-    await expect(page.getByText('Placed Renew passport at its set time, Thu 9am.')).toBeVisible();
+    await expect(page.getByText(either('Placed Renew passport at its set time, Thu 9am.', 'Placed Renew passport at its set time, Thu, 9am.'))).toBeVisible();
     expect(await readRecord(page, 'time_block', 'due:pass:2026-11-05')).toMatchObject({ start: at(5, '09:00'), end: at(5, '09:30') });
 
     // The bundle before moves it to Friday with its own date control, which writes only the dates.
@@ -674,14 +685,13 @@ test.describe('one device', () => {
     await context.addCookies([bundle('new')]);
     let page = await launch(context, 'new', errors);
     await openSeeded(page, week);
-    const steps = () => page.getByRole('navigation', { name: 'Planning steps' });
     const plan = async () => {
       await go(page, 'Plan');
       await planStretch(page, pane(page, 'Plan'));
     };
     // The update keeps planning's step on the device as a key, beside the number the bundle before reads.
     await plan();
-    await steps().getByRole('button', { name: /Inbox/ }).click();
+    await step(page, /Inbox/).click();
     await expect(page.getByRole('heading', { name: /Give each item a home$/ })).toBeVisible();
     await page.getByRole('button', { name: 'Save and exit' }).click();
 
@@ -689,8 +699,8 @@ test.describe('one device', () => {
     page = await relaunch(page, 'old', errors);
     await plan();
     await expect(page.getByRole('heading', { name: /What will you reach by Dec 31\?$/ })).toBeVisible();
-    await expect(steps().getByRole('button', { name: /Projects/ })).toHaveAttribute('aria-current', 'step');
-    await steps().getByRole('button', { name: /Practices/ }).click();
+    await expect(step(page, /Projects/)).toHaveClass(/\bon\b/);
+    await step(page, /Practices/).click();
     await expect(page.getByRole('heading', { name: /Your practices$/ })).toBeVisible();
     await page.getByRole('button', { name: 'Save and exit' }).click();
 
@@ -698,7 +708,7 @@ test.describe('one device', () => {
     page = await relaunch(page, 'new', errors);
     await plan();
     await expect(page.getByRole('heading', { name: /Your practices$/ })).toBeVisible();
-    await expect(steps().getByRole('button', { name: /Practices/ })).toHaveAttribute('aria-current', 'step');
+    await expect(step(page, /Practices/)).toHaveClass(/\bon\b/);
     expect(errors).toEqual([]);
   });
 
@@ -799,12 +809,12 @@ test.describe('one device', () => {
     await everyScreen(page);
     await setDate(page, 'Renew the passport', '2026-11-20');
     await openProject(page, false, 'Write a book', 'Finish the first draft');
-    await page.getByRole('button', { name: /^Edit task Outline chapter six/ }).click();
+    await page.getByRole('button', { name: /^(Edit task )?Outline chapter six/ }).click();
     const popup = page.locator('.sheet.taskpop');
     await popup.getByRole('button', { name: 'Rename Outline chapter six' }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill('Outline chapters six and seven');
     await popup.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Saved Outline chapters six and seven.')).toBeVisible();
+    await expect(page.getByText(either('Saved Outline chapters six and seven.', 'Changed Outline chapters six and seven.'))).toBeVisible();
     await go(page, 'Inbox');
     await processOne(page, /^(Assign|Process) Buy a bike lock$/);
     await processTo(page, false, 'One offs');
@@ -955,7 +965,7 @@ test.describe('one device', () => {
     await popup.getByRole('button', { name: 'Rename Try the ramen place' }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill('Try the new ramen place');
     await popup.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Saved Try the new ramen place.')).toBeVisible();
+    await expect(page.getByText(either('Saved Try the new ramen place.', 'Changed Try the new ramen place.'))).toBeVisible();
     await setDate(page, 'Try the climbing gym', '2026-11-20');
     expect(await readRecord(page, 'task', 'ramen')).toMatchObject({ title: 'Try the new ramen place', next_due: null, ...mark });
     expect(await readRecord(page, 'task', 'gym')).toMatchObject({ next_due: '2026-11-20', ...mark });
@@ -1425,7 +1435,7 @@ test('an old and a new device of one user: planning begun on the new one is no t
 
   // The new device begins planning and shares how far it got, a field the old one doesn't know.
   await plan(newDevice.page);
-  await newDevice.page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Goals/ }).click();
+  await step(newDevice.page, /Goals/).click();
   await newDevice.page.getByRole('button', { name: /^(Goals look right|Continue without goals)$/ }).click();
   await expect(newDevice.page.getByRole('heading', { name: /^Step \d of \d, Practices\./ })).toBeVisible();
   await newDevice.page.getByRole('button', { name: 'Save and exit' }).click();
@@ -1433,7 +1443,7 @@ test('an old and a new device of one user: planning begun on the new one is no t
 
   // The old device plans and finishes as it always has.
   await plan(oldDevice.page);
-  await oldDevice.page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Finish/ }).click();
+  await step(oldDevice.page, /Finish/).click();
   await oldDevice.page.getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(oldDevice.page.getByText(/^Your plan for .* is set\.$/)).toBeVisible();
   for (const d of [oldDevice, newDevice]) await syncNow(d.page);

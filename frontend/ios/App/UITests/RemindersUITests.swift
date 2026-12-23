@@ -48,14 +48,15 @@ final class RemindersUITests: ShellTestCase {
         onToday(app.labeled(startingWith: "Partly, Shape the dough, 10:50am to 11:20am, Project."), in: app) { app.tapWeb("Save") }
 
         // Bake the loaf's check-in, with no block after it that day to trade with. Skip takes its block off the day, and
-        // the task waits in To schedule for a new time: the sheet behind the count at the foot of the week's strip. The
+        // the task waits in To schedule for a new time: the sheet behind the count at the foot of the week's strip, through
+        // the link at the end of the Plan today the count opens on today. The
         // count is 2, as what's left of Shape the dough after its Partly waits there too, as a card of its own. Its name
         // says first which week it counts, as the strip above it shows.
         back(after: answer("Skip, choose a new time later", alsoOffering: ["Yes, started", "Ask again in 10 minutes"], notOffering: ["Start", "Do next block instead"], in: app), in: app)
         gone(app.labeled(startingWith: "Bake the loaf, 11:30am to 12pm, Project."))
         scrollTodayToTop(app)
         let waiting = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Bake the loaf, ' AND label ENDSWITH ', to schedule'")).firstMatch
-        app.tapWeb(anyStartingWith: "This week: 2 to schedule", until: waiting)
+        app.openToSchedule(app.webElement(startingWith: "This week: 2 to schedule"), until: waiting)
     }
 
     func testTheCheckInDelayDecidesWhenItsNotificationComesThenAskAgainNextBlockYesStartedAndStillGoingTakeEffect() {
@@ -188,7 +189,7 @@ final class RemindersUITests: ShellTestCase {
     }
 
     /**
-     * The ring of the block under way, named for what a tap does: "Pause, 20 minutes spent, 25% of the block", or
+     * The ring of the block under way, named for what a tap does: "Pause, 20 minutes worked, 25% of the block", or
      * Resume. It's on the block's card, which a tap on the block grows it into. After a launch the block isn't grown, so
      * `growing` taps it, by its name, which starts with the Now it shows; once grown, it stays so through the answers
      * below, and a tap on it then would open its popup.
@@ -196,7 +197,7 @@ final class RemindersUITests: ShellTestCase {
     @discardableResult
     private func ring(_ action: String, of title: String, in app: XCUIApplication, growing: Bool = false,
                       file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-        let ring = app.page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS ' spent, '", "\(action), ")).firstMatch
+        let ring = app.page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS ' worked, '", "\(action), ")).firstMatch
         if growing { app.tapWeb(anyStartingWith: "Now, \(title), ", until: ring, file: file, line: line) }
         return ring
     }

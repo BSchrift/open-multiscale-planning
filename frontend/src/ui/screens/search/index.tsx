@@ -47,7 +47,7 @@ const HEADINGS: Record<Group['kind'], string> = { task: 'Tasks', note: 'Notes', 
 const ALL_WORDS: Record<Group['kind'], (n: number) => string> = {
   task: (n) => `Show all ${n} tasks`,
   note: (n) => `Show all ${n} notes`,
-  done: (n) => `Show all ${n} done`,
+  done: (n) => `All ${n} done`,
   place: (n) => `Show all ${n} goals and projects`,
 };
 const NONE: readonly string[] = [];

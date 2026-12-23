@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DayListRow } from './dayList';
-import { dayListTitle, dayWords, listCount, minutesSaid, rowWords, whenWords } from './dayWords';
+import { dayListTitle, listCount, rowWords, whenWords } from './dayWords';
 import type { Task } from './types';
+import { spokenMinutes } from './dates';
 
 const WED = '2026-12-09';
 const row = (extra: Partial<DayListRow> = {}, task: Partial<Task> = {}): DayListRow => ({
@@ -67,11 +68,11 @@ describe('listCount', () => {
   });
 });
 
-describe('minutesSaid', () => {
+describe('spokenMinutes', () => {
   it('says minutes and hours in words', () => {
-    expect(minutesSaid(1)).toBe('1 minute');
-    expect(minutesSaid(60)).toBe('1 hour');
-    expect(minutesSaid(150)).toBe('2 hours 30 minutes');
+    expect(spokenMinutes(1)).toBe('1 minute');
+    expect(spokenMinutes(60)).toBe('1 hour');
+    expect(spokenMinutes(150)).toBe('2 hours 30 minutes');
   });
 });
 
@@ -96,16 +97,5 @@ describe('whenWords', () => {
   it('says nothing for no day or a repeat', () => {
     expect(whenWords({}, WED)).toBeNull();
     expect(whenWords({ schedule: { type: 'recurring', every: 1, unit: 'week', anchor: WED } }, WED)).toBeNull();
-  });
-});
-
-describe('dayWords', () => {
-  it('says a day as one short form: today, tomorrow, the weekday alone in the six days ahead, then weekday and date', () => {
-    expect(dayWords(WED, WED)).toEqual({ shown: 'Today', said: 'today' });
-    expect(dayWords('2026-12-10', WED)).toEqual({ shown: 'Tomorrow', said: 'tomorrow' });
-    expect(dayWords('2026-12-14', WED)).toEqual({ shown: 'Mon', said: 'Monday' });
-    expect(dayWords('2026-12-15', WED)).toEqual({ shown: 'Tue', said: 'Tuesday' });
-    expect(dayWords('2026-12-16', WED)).toEqual({ shown: 'Wed Dec 16', said: 'Wednesday Dec 16' });
-    expect(dayWords('2027-01-01', WED)).toEqual({ shown: 'Fri Jan 1', said: 'Friday Jan 1' });
   });
 });

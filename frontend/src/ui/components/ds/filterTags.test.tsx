@@ -49,7 +49,7 @@ it.each([
   [0, () => screen.findByRole('heading', { level: 2, name: /^Inbox/ })],
   [1, () => screen.findByRole('heading', { level: 2, name: /^Pick tasks/ })],
   [2, () => screen.findByRole('button', { name: 'Continue to review' })],
-])("Plan your week's step %i draws without waiting for the tag list, then reads it", async (step, drawn) => {
+])("Plan the week's step %i draws without waiting for the tag list, then reads it", async (step, drawn) => {
   // The Inbox with an item, since an empty one passes to Pick tasks; Schedule with nothing picked, which says so and moves on.
   const withInbox = async (w: Writer) => {
     await seedWeek(w);

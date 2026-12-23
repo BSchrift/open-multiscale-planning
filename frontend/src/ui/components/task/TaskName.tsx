@@ -12,10 +12,11 @@ export function useOpenTask() {
   return useCallback((id: string, note?: string) => openOverlay('task', note ? { task: id, note } : { task: id }), [openOverlay]);
 }
 
+/** Named by its title then what its mark shows: 'Collect the sources, has details'. `label` says more, as a row with states does. */
 export function TaskName(props: { id: string; title: string; details?: boolean; className?: string; label?: string; note?: string }) {
   const open = useOpenTask();
   return (
-    <button className={`taskname${props.className ? ` ${props.className}` : ''}`} type="button" aria-label={props.label} onClick={() => open(props.id, props.note)}>
+    <button className={`taskname${props.className ? ` ${props.className}` : ''}`} type="button" data-task={props.id} aria-haspopup="dialog" aria-label={props.label ?? (props.details ? `${props.title}, has details` : undefined)} onClick={() => open(props.id, props.note)}>
       {props.title}
       {props.details && <NoteMark />}
     </button>

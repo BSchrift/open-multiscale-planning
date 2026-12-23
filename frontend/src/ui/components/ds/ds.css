@@ -71,7 +71,7 @@
   color: var(--card);
 }
 
-/* Quiet: a text button, for the least of the actions in a place. */
+/* Quiet: a text button, for a press that opens something. Strong, so its words read as a button without an outline. */
 .btn.plain {
   border-color: transparent;
   background: transparent;
@@ -97,9 +97,9 @@
   color: var(--ink-2);
 }
 
-/* The chrome icon button: page chrome such as the menu, the week and day arrows, the zoom pair, More and a sheet's
-   close. No outline: the wash on hover and --pressed on press say it's a button. */
-.btn.chrome {
+/* The icon button: the menu, the week and day arrows, the zoom pair, More and a sheet's close. No outline: the wash on
+   hover and --pressed on press say it's a button, and its tooltip its name. */
+.btn.bare {
   border-color: transparent;
   background: transparent;
   color: var(--ink-2);
@@ -112,13 +112,13 @@
 }
 
 /* Increase Contrast and iOS Button Shapes outline the buttons that have no edge of their own. */
-:root[data-button-shapes] .btn:is(.plain, .chrome):not(.pills) {
+:root[data-button-shapes] .btn:is(.plain, .bare):not(.pills) {
   border-color: var(--line);
   padding-inline: var(--space-3);
 }
 
 @media (prefers-contrast: more) {
-  .btn:is(.plain, .chrome):not(.pills) {
+  .btn:is(.plain, .bare):not(.pills) {
     border-color: var(--line);
     padding-inline: var(--space-3);
   }
@@ -132,6 +132,15 @@
 [data-layout='desktop'] .btn.sm.btn-icon {
   min-width: var(--tap-compact);
   padding: 0;
+}
+
+/* One height to a bar: beside a primary, every button takes its height, on both layouts. */
+[data-layout] .btnrow:has(> .btn.pri) > .btn.sm {
+  min-height: var(--tap);
+}
+
+[data-layout] .btnrow:has(> .btn.pri) > .btn.sm.btn-icon {
+  min-width: var(--tap);
 }
 
 /* Hover and press lay the ink over whatever the button is, so every kind darkens (or, in dark, lightens) alike. */
@@ -151,7 +160,7 @@
 
 /* Disabled (aria-disabled, so it stays in the Tab order): no fill, its words and icon in --disabled-ink, its own shape,
    and a --disabled-edge hairline only where it draws an edge at rest. Busy keeps its look. */
-.btn[aria-disabled='true']:not([aria-busy='true']),
+.btn[aria-disabled='true']:not([aria-busy='true'], [data-saving]),
 .btn:disabled {
   border-color: var(--disabled-edge);
   background: transparent;
@@ -159,12 +168,12 @@
   cursor: default;
 }
 
-.btn:is(.plain, .chrome)[aria-disabled='true']:not([aria-busy='true']) {
+.btn:is(.plain, .bare)[aria-disabled='true']:not([aria-busy='true'], [data-saving]) {
   border-color: transparent;
 }
 
 /* A link that can't act yet keeps its underline, in the disabled ink. */
-:where([data-layout]) .link[aria-disabled='true'] {
+:where([data-layout]) .link[aria-disabled='true']:not([data-saving]) {
   color: var(--disabled-ink);
   cursor: default;
 }
@@ -196,35 +205,38 @@
   display: none;
 }
 
-/* The one tooltip, on the toast's inverse recipe: --ink fill, --card text, Caption. */
-.tipwrap {
-  position: relative;
-  display: inline-flex;
-  min-width: 0;
-}
-
+/* The one tooltip (Tooltip.tsx): a raised surface with Caption words, over everything. Its edge reaches over the gap to
+   its control, so the pointer crosses to it without it going. */
 .tooltip {
-  position: absolute;
-  bottom: calc(100% + var(--space-1));
-  left: 50%;
-  z-index: calc(var(--z-raised) + 8);
+  position: fixed;
+  z-index: var(--z-toast);
   width: max-content;
-  max-width: min(320px, calc(100vw - 2 * var(--space-4)));
+  max-width: min(320px, calc(100vw - 2 * var(--space-2)));
   padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-block);
-  background: var(--ink);
-  color: var(--card);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+  color: var(--ink);
   font-size: var(--fs-caption);
   line-height: var(--lh-caption);
   font-weight: var(--fw-regular);
   text-align: left;
   white-space: normal;
   overflow-wrap: break-word;
-  transform: translateX(-50%);
+  animation: tooltip-in var(--dur-fast) var(--ease);
 }
 
-.tooltip[hidden] {
-  display: none;
+.tooltip::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--space-1) - 1px);
+}
+
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* A toggle chip: a day or a filter. On, it takes the accent's tint and a 3:1 boundary. */
@@ -253,6 +265,7 @@
   background: var(--accent-tint);
   color: var(--accent-text);
   font-weight: var(--fw-strong);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text);
 }
 
 /* Off, as a day gone by: sunk into the page, its words muted. */
@@ -299,7 +312,12 @@
   border-radius: var(--radius-circle);
   background: var(--card);
   box-shadow: var(--shadow-1);
-  transition: transform var(--dur-fast) var(--ease);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .switchthumb {
+    transition: transform var(--dur-fast) var(--ease);
+  }
 }
 
 .switch[aria-checked='true'] .switchtrack {
@@ -349,6 +367,7 @@
   background: var(--accent-tint);
   color: var(--accent-text);
   font-weight: var(--fw-strong);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text);
 }
 
 /* The stacked form, for options longer than a few words and for every Segmented at the large text sizes: no track, each
@@ -396,7 +415,7 @@
   font-weight: var(--fw-regular);
 }
 
-/* A field button: the value in the field's box, a chevron at its end. */
+/* A field button: the whole value in the field's box, its icon at the end: a chevron for a list, the calendar for a day. */
 .fieldbtn {
   display: flex;
   align-items: center;
@@ -410,18 +429,168 @@
   min-height: var(--tap-compact);
 }
 
-.fieldbtn > span {
+.fieldvalue {
+  flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: break-word;
+}
+
+.fieldbtn .kindmark {
+  margin-right: 0;
 }
 
 .fieldbtn .ico {
   color: var(--ink-2);
 }
 
+/* The platform's date picker opens from here, so it hangs from the field; the button over it is what's seen and pressed. */
+.datepick,
+.placefield {
+  position: relative;
+}
+
+.datepicker {
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A choice's list: the menu's look on desktop, a sheet's rows of at least a tap on phone. */
+.choices:focus {
+  outline: none;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap-compact);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-block);
+  cursor: pointer;
+}
+
+[data-layout='phone'] .choice {
+  min-height: var(--tap);
+}
+
+.choice[aria-selected='true'] {
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 var(--border-emphasis) var(--accent-text);
+  font-weight: var(--fw-strong);
+}
+
+/* The row the keys or the pointer are on. */
+.choice.lit:not([aria-selected='true']) {
+  background: var(--wash);
+  box-shadow: inset var(--edge) 0 0 var(--accent);
+}
+
+.choice.lit[aria-selected='true'] {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+}
+
 .fieldhelp {
   color: var(--ink-3);
   font-size: var(--fs-meta);
+}
+
+/* An item's row: the lead, its title and meta, then one action. The title button's press area is stretched over the row, under
+   the controls beside it. */
+.itemrow {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-4);
+}
+
+.itemrow + .itemrow {
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+.itemlead,
+.itemtrail {
+  position: relative;
+  z-index: var(--z-raised);
+  display: inline-flex;
+  align-items: center;
+}
+
+.itemmain {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.itemtitle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  text-align: left;
+}
+
+.itemtitle > span:first-child {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.itemtitle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+[data-layout='desktop'] .itemrow:hover {
+  background: var(--wash);
+}
+
+.itemrow:has(> .itemmain > .itemtitle:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.itemtitle:focus-visible {
+  outline: none;
+}
+
+.itemmeta {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
+.itemrow.isdone .itemtitle > span:first-child {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+/* An empty list's one line. */
+.empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.empty > p {
+  color: var(--ink-3);
+  font-size: var(--fs-body);
 }
 
 /* A list row: title and meta, then one column for trailing icons. */
@@ -456,11 +625,24 @@
   color: var(--ink-3);
 }
 
+/* A card's title and actions, inside it. Its rows run edge to edge, so the head is what's padded, unless the card is. */
 .cardhead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-1);
+}
+
+.cardhead > h2 {
+  min-width: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}
+
+.card:is(.stack, .stack8) > .cardhead {
+  padding: 0;
 }
 
 /* DoneCheck: the clear check, a ring and a tick drawn in --ok, or with the ring quiet. */
@@ -512,6 +694,20 @@
   gap: var(--space-2);
 }
 
+/* ActionBar stacked, for large text or a container too narrow for its words on one line: a line each, full width. */
+.actionbar {
+  justify-content: flex-end;
+}
+
+.btnrow.stacked {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.btnrow.stacked > * {
+  width: 100%;
+}
+
 /* ConfirmQuestion: the question an ellipsis control asks before it acts, in place. */
 .confirmq {
   display: flex;
@@ -536,15 +732,21 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  max-width: 100%;
 }
 
 .stepper .btn-icon {
+  flex: none;
   min-width: max(var(--tap), 2em);
   min-height: max(var(--tap), 2em);
 }
 
+/* Its width steadies the buttons as the value changes, and gives way to them at the largest text. */
 .stepval {
-  min-width: 4em;
+  flex: 0 1 auto;
+  width: max-content;
+  min-width: 0;
+  padding-inline: var(--space-1);
   font-weight: var(--fw-strong);
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -628,6 +830,11 @@
 
 .meterfill.k-oneoff {
   background: var(--oneoff);
+}
+
+/* What a change not yet made would add. */
+.meterfill.extra {
+  background: var(--pressed);
 }
 
 .meterfill.k-accent {
@@ -744,5 +951,5 @@
 
 .keyswatch.s-suggested {
   border: var(--border-emphasis) dashed var(--accent);
-  background: var(--accent-tint);
+  background: var(--project-tint);
 }

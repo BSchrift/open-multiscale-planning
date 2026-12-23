@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, readRecord, seed } from './seed';
 import type { Seed } from './seed';
@@ -43,11 +43,11 @@ async function reload(page: Page, phone: boolean) {
   await goSettings(page, phone);
 }
 
-test("the browser's Settings has each section in order, Keyboard and Tags on desktop alone, and ends with a link to the source code", async ({ page }, info) => {
+test('Settings has each section in order, Keyboard and Tags on desktop alone, Capture shortcut in the Mac app alone, and ends with a link to the source code', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
-  // Capture shortcut and Updates are the apps'.
-  const sections = ['Account', 'Unavailable hours', 'Planning cadence', 'Google Calendar', 'Away dates', 'Reminders', 'Appearance', ...(phone ? [] : ['Keyboard', 'Tags']), 'Data retention', 'Diagnostics'];
+  // Capture shortcut is the Mac app's, and Updates a signed app's.
+  const sections = ['Account', 'Unavailable hours', 'Planning cadence', 'Google Calendar', 'Away dates', 'Reminders', 'Appearance', ...(phone ? [] : ['Keyboard', 'Tags']), ...(onMac ? ['Capture shortcut'] : []), 'Data retention', 'Diagnostics'];
   await expect(settings(page).getByRole('heading', { level: 2 })).toHaveText(sections);
   const source = settings(page).getByRole('link', { name: 'Source code' });
   await expect(source).toHaveAttribute('href', 'https://github.com/BSchrift/open-multiscale-planning');
@@ -161,7 +161,7 @@ test('Google Calendar, signed out: Connect asks for a sign-in, and Disconnect as
   const connect = cal.getByRole('button', { name: 'Connect' });
   if (phone) await expectTapTarget(connect);
   await connect.click();
-  await expect(page.locator('.toast')).toContainText('Sign in first.');
+  await expect(page.locator('.toast')).toContainText("Couldn't reach Google Calendar: you're signed out.");
   await expect(cal.getByText('Not connected.')).toBeVisible();
 
   // Connected on another device: the record arrives by sync.
@@ -180,7 +180,7 @@ test('Google Calendar, signed out: Connect asks for a sign-in, and Disconnect as
   // Signed out, Disconnect can't reach Google, so it says so and stays connected.
   await disconnect.click();
   await cal.getByRole('button', { name: 'Disconnect Google Calendar' }).click();
-  await expect(page.locator('.toast')).toContainText('Sign in first.');
+  await expect(page.locator('.toast')).toContainText("Couldn't reach Google Calendar: you're signed out.");
   await expect(cal.getByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible();
   expect(errors).toEqual([]);
 });

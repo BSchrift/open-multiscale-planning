@@ -17,7 +17,6 @@ import type { InboxRow } from '../../../core/queries';
 import { tagsShown } from '../../../core/tags';
 import type { TagColour, TagFilter } from '../../../core/tags';
 import { recorded } from '../../../core/undo';
-import { useLargeText } from '../../app/largeText';
 import { useApp, useMutation, useToday } from '../../app/store';
 import { dayWord, formatRange } from '../blocks/describe';
 import { TaskName, useOpenTask } from '../task/TaskName';
@@ -59,13 +58,12 @@ export function InboxList(props: {
   lead?(selecting: boolean): ReactNode;
   /** The page's own controls after Select, while not selecting. */
   trail?: ReactNode;
-  /** What goes between the Select row and the rows, such as desktop's Process button. */
+  /** What goes between the Select row and the rows while not selecting, such as desktop's Process button. */
   under?: ReactNode;
 }) {
   const { phone, onOpen, colourOf, filter = null } = props;
   const rows = datedFirst(props.rows);
   const land = useFocusLanding();
-  const large = useLargeText();
   const [selecting, setSelecting] = useState(false);
   // The row whose Delete… is asking, in its place.
   const [asking, setAsking] = useState<string | null>(null);
@@ -198,9 +196,6 @@ export function InboxList(props: {
     leave();
   };
 
-  // At the large text sizes only Add to… stays pinned over the rows: the count, Select all and Cancel scroll with them,
-  // and Delete… goes after them, as a form's Delete goes last.
-  const apart = selecting && large;
   const bar = (
     <div className="inboxbar">
       {props.lead?.(selecting)}
@@ -225,20 +220,11 @@ export function InboxList(props: {
   );
   return (
     <>
-      {apart ? (
-        <div ref={top}>
-          {bar}
-          <div className="inboxsel">
-            <SelectBar selected={selected} total={rows.length} phone={phone} onDone={done} part="add" />
-          </div>
-        </div>
-      ) : (
-        <div ref={top} className={selecting ? 'inboxsel' : undefined}>
-          {bar}
-          {selecting && <SelectBar selected={selected} total={rows.length} phone={phone} onDone={done} />}
-        </div>
-      )}
-      {props.under}
+      <div ref={top} className={selecting ? 'inboxsel' : undefined}>
+        {bar}
+        {selecting && <SelectBar selected={selected} total={rows.length} onDone={done} />}
+      </div>
+      {!selecting && props.under}
       {rows.length > 0 && <div ref={list} className="card inboxlist">
         {rows.map((i) => {
           // An item already on the calendar says when, which says its length too, in place of its estimate; one given a
@@ -279,7 +265,7 @@ export function InboxList(props: {
           }
           if (asking === i.id) {
             return (
-              <div key={i.id} className="inboxrow inboxasking" data-id={i.id}>
+              <div key={i.id} className="inboxasking" data-id={i.id}>
                 <ConfirmQuestion
                   question={`Delete ${i.title}?`}
                   line={i.block_start ? 'It goes from the Inbox, and its block comes off the calendar.' : 'It goes from the Inbox.'}
@@ -315,11 +301,6 @@ export function InboxList(props: {
           );
         })}
       </div>}
-      {apart && (
-        <div className="inboxafter">
-          <SelectBar selected={selected} total={rows.length} phone={phone} onDone={done} part="delete" />
-        </div>
-      )}
       {menu && <Menu label={menu.row.title} entries={MENU} at={menu.at} onChoose={choose} onClose={closeMenu} />}
     </>
   );

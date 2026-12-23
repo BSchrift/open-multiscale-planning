@@ -50,6 +50,12 @@
   min-width: 0;
 }
 
+/* A long word in the name breaks inside the card. */
+[data-layout] :is(.pxhead > h1, .pxedit, .pxedit > span:first-child) {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
 [data-layout] .pxedit {
   display: inline-flex;
   align-items: center;
@@ -322,12 +328,6 @@
   padding-bottom: calc(var(--space-16) + var(--space-8));
 }
 
-/* A dialog, on the floating recipe: raised, with a 1px edge that lifts it off the scrim where shadows don't show. */
-[data-layout='desktop'] .pxcard {
-  border: var(--border-hairline) solid var(--line);
-  background: var(--raised);
-}
-
 [data-layout='desktop'] .pxcard {
   max-height: 100%;
 }
@@ -384,9 +384,14 @@
   box-shadow: none;
 }
 
-/* The list hangs over the card's edge rather than scrolling inside it. */
-[data-layout='desktop'] .pxcard:has(.pklist) {
+/* The list hangs over the card's edge rather than scrolling inside it, unless the window is too short for it there. */
+[data-layout='desktop'] .pxcard:has(.pklist:not([data-held])) {
   overflow: visible;
+}
+
+[data-layout] .pklist[data-held] {
+  position: static;
+  margin-top: var(--space-2);
 }
 
 [data-layout] .pkfield > svg {
@@ -464,9 +469,7 @@
 [data-layout] .pkval {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
 }
 
 [data-layout] .pkgoal {
@@ -509,23 +512,11 @@
 }
 
 [data-layout] .pkone {
-  color: var(--oneoff-ink);
+  color: var(--ink);
   font-weight: var(--fw-strong);
 }
 
-[data-layout] .pkdot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: var(--radius-block);
-  background: var(--oneoff);
-}
-
-[data-layout] .pkdot.pkproj {
-  background: var(--project);
-}
-
-/* Every row's leading mark in one slot, so the names line up: a kind's dot, or the foot's icons. */
+/* Every row's leading mark in one slot, so the names line up: a kind's mark, or the foot's icons. */
 [data-layout] .pkmark {
   flex: none;
   display: inline-flex;
@@ -574,21 +565,8 @@
 
 /* On desktop the projects scroll under the field while the foot, with every other home, stays in view. */
 [data-layout='desktop'] .pklist .pkopts {
-  max-height: var(--room, none);
-  overflow-y: auto;
-  padding: 0;
-}
-
-/* With more room above the field than below, it opens above. */
-[data-layout='desktop'] .pklist[data-up] {
-  top: auto;
-  bottom: calc(100% + 6px);
-}
-
-/* Too short a window for the foot and the projects both: the whole list scrolls as one. */
-[data-layout='desktop'] .pklist[data-short] .pkplaces {
   max-height: none;
-  overflow: visible;
+  padding: 0;
 }
 
 /* The places take what the window leaves under the field beside the foot (Picker.tsx's --places), up to half of it. */
@@ -649,7 +627,7 @@
   font-size: var(--fs-meta);
 }
 
-/* A goal's backlog: the goals in place of the picker on desktop, numbered for their keys, and a sheet of them on phone. */
+/* A goal's backlog: the goals in place of the picker on desktop, numbered for their keys. */
 [data-layout] .pxbacklogs {
   display: flex;
   flex-direction: column;
@@ -657,7 +635,7 @@
   padding: var(--space-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-control);
-  background: var(--accent-tint);
+  background: var(--card);
 }
 
 [data-layout] .pxbacklogrows {
@@ -673,42 +651,7 @@
   text-align: left;
 }
 
-[data-layout] .pxbacklogpick {
-  display: flex;
-  flex-direction: column;
-  margin: 0 calc(-1 * var(--space-4));
-}
-
-[data-layout] .pxbacklogpick .pickrow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 56px;
-  padding: var(--space-2) var(--space-4);
-  border: 0;
-  border-top: 1px solid var(--hairline);
-  background: transparent;
-  color: var(--ink);
-  text-align: left;
-}
-
-[data-layout] .pxbacklogpick .pickrow[aria-pressed='true'] {
-  background: var(--accent-tint);
-  box-shadow: inset 4px 0 0 var(--accent);
-}
-
-/* A hollow ring, as a backlog has on Goals, where a project has its filled square. */
-[data-layout] .pxbacklogpick .kring {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--project);
-  border-radius: var(--radius-circle);
-}
-
-[data-layout] .pxbacklogs .lineblock,
-[data-layout] .pxbacklogpick .lineblock {
+[data-layout] .pxbacklogs .lineblock {
   display: block;
 }
 
@@ -781,12 +724,9 @@
   flex: none;
 }
 
-[data-layout] .pxgo {
-  width: 100%;
-}
-
 /* The one filled button at the size and type of every other: a tap tall, in the Label style. */
 [data-layout] .pxgo {
+  width: 100%;
   min-height: var(--tap);
   font-size: var(--fs-label);
 }
@@ -944,20 +884,21 @@
   white-space: nowrap;
 }
 
-/* With Later there are four choices, two by two in slots that stay put for the whole run. At the accessibility text
-   sizes the bar follows the card, and the row wraps as it does without Later. */
+/* With Later there are four choices, two by two beside Undo's icon in slots that stay put for the whole run. At the
+   accessibility text sizes the bar follows the card, and the row wraps as it does without Later. */
 [data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts.pxacts4 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: auto 1fr 1fr;
 }
 
-[data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts.pxacts4 .btn {
+[data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts.pxacts4 .pxundo {
+  grid-row: span 2;
+  align-self: stretch;
+  height: auto;
+}
+
+[data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts.pxacts4 .btn:not(.btn-icon) {
   white-space: normal;
-}
-
-/* Undo at the top bar's end, after the progress. */
-[data-layout] .pxtop > .pxundo {
-  flex: none;
 }
 
 /* While a field on the card has the keyboard up, the bar steps out of the way. */
@@ -1009,7 +950,12 @@
   white-space: nowrap;
   pointer-events: none;
   transform-origin: left center;
-  animation: pxleave calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) forwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout] .pxleave {
+    animation: pxleave calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) forwards;
+  }
 }
 
 [data-layout] .pxleave-project {
@@ -1073,8 +1019,7 @@
    the chip away before it ever showed. */
 @media (prefers-reduced-motion: reduce) {
   [data-layout] .pxleave {
-    animation-name: pxleavefade;
-    animation-duration: calc(var(--dur-medium) + 2 * var(--dur-fast)) !important;
+    animation: pxleavefade calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) forwards !important;
   }
 }
 

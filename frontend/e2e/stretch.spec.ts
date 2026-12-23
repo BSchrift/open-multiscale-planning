@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { historyChanges } from '../src/core/history-testing';
 import { expectTapTarget, openSeeded, openWithHistory, pane, readRecord } from './seed';
@@ -21,7 +21,7 @@ const records: Seed[] = [
 const planned: Seed = { type: 'settings', id: 'settings', fields: { plan_stretch: { last_planned: '2026-10-01' } } };
 const noCadence: Seed = { type: 'settings', id: 'settings', fields: { plan_cadence: null } };
 
-const steps = (page: Page) => page.getByRole('navigation', { name: 'Planning steps' });
+const steps = (page: Page) => page.getByRole('tablist', { name: 'Planning steps' });
 const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { name });
 /** A step's main button: in the bar along the bottom on phone. */
 const main = (page: Page, phone: boolean, name: string) => (phone ? page.locator('.flowbot').getByRole('button', { name, exact: true }) : page.getByRole('button', { name, exact: true }));
@@ -84,13 +84,13 @@ test("planned without a cadence, the stretch starts in three days, Finish says t
   await fromMenu(page, 'Plan without a cadence');
   await expect(heading(page, 'Step 1 of 5, Goals. Are these still your goals?')).toBeFocused();
   await expect(page.getByText('Planning for: Nov 5 to Feb 5')).toBeVisible();
-  await steps(page).getByRole('button', { name: /Finish/ }).click();
+  await steps(page).getByRole('tab', { name: /Finish/ }).click();
   await expect(heading(page, /Ready for Nov 5 to Feb 5$/)).toBeFocused();
   await expect(page.getByText('Plan again whenever you like.')).toBeVisible();
   await (phone ? page.locator('.flowdock').getByRole('button', { name: 'Finish' }) : page.getByRole('button', { name: 'Finish', exact: true })).click();
 
   const toast = page.locator('.toast');
-  await expect(toast).toContainText('Your plan for Nov 5 to Feb 5 is set.');
+  await expect(toast).toContainText('Planned Nov 5 to Feb 5.');
   const next = page.getByRole('region', { name: 'Next stretch, Nov 5 to Feb 5' });
   await expect(next).toContainText('First loaf');
   // The first plan this device has made: Undo puts back settings that had no stretch at all.
@@ -134,8 +134,8 @@ test('turning the schedule off says there will be no stretches after this one; C
   const change = () => fromMenu(page, 'Change planning cadence');
   await change();
   const editor = page.getByRole('group', { name: 'Change planning cadence' });
-  const scheduled = editor.getByRole('checkbox', { name: 'Remind me to plan on a schedule' });
-  if (phone) await expectTapTarget(scheduled.locator('xpath=ancestor::label'));
+  const scheduled = editor.getByRole('switch', { name: 'Plan on a cadence' });
+  if (phone) await expectTapTarget(scheduled);
   await scheduled.uncheck();
   await expect(editor.getByText('No stretches or reminders after Dec 31.', { exact: true })).toBeVisible();
   await expect(editor.getByRole('combobox', { name: 'How often' })).toHaveCount(0);
@@ -150,7 +150,7 @@ test('turning the schedule off says there will be no stretches after this one; C
   await scheduled.uncheck();
   await editor.getByRole('button', { name: 'Save' }).click();
   // With no schedule this stretch runs to its end, and the next is planned whenever you like.
-  await expect(page.getByText('Planning is no longer on a schedule.')).toBeVisible();
+  await expect(page.getByText('Turned off planning on a cadence.')).toBeVisible();
   await expect(stretchCard(page).getByRole('heading', { name: 'Oct 1 to Dec 31' })).toBeVisible();
   await expect(stretchCard(page)).toContainText('Ends Thu Dec 31');
   await expect(stretchCard(page)).not.toContainText('Calendar quarters');
@@ -176,17 +176,17 @@ test('the step arrows move between steps, and Finish names the steps not looked 
   await (phone ? main(page, phone, 'Goals look right') : page.getByRole('button', { name: 'Next step' })).click();
   await expect(heading(page, /^Step 2 of 5, Practices/)).toBeVisible();
 
-  await steps(page).getByRole('button', { name: /Finish/ }).click();
+  await steps(page).getByRole('tab', { name: /Finish/ }).click();
   await expect(heading(page, /^Step 5 of 5, Finish/)).toBeFocused();
   if (!phone) await expect(page.getByRole('button', { name: 'Next step' })).toBeDisabled();
   await expect(page.getByText('Not looked at: Projects and Inbox.')).toBeVisible();
   await page.getByRole('button', { name: 'Look now' }).click();
   await expect(heading(page, 'Step 3 of 5, Projects. What will you reach by Mar 31?')).toBeFocused();
-  await steps(page).getByRole('button', { name: /Finish/ }).click();
+  await steps(page).getByRole('tab', { name: /Finish/ }).click();
   await expect(page.getByText('Not looked at: Inbox.')).toBeVisible();
   await page.getByRole('button', { name: 'Look now' }).click();
   await expect(heading(page, /^Step 4 of 5, Inbox/)).toBeFocused();
-  await steps(page).getByRole('button', { name: /Finish/ }).click();
+  await steps(page).getByRole('tab', { name: /Finish/ }).click();
   await expect(page.getByText(/^Not looked at/)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -195,13 +195,13 @@ test("Finish and plan the week sets the plan and opens weekly planning at its In
   const phone = info.project.name === 'phone';
   const errors = await open(page, [...records, planned, { type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Rake the leaves' } }]);
   await fromMenu(page, 'Plan the next stretch early');
-  await steps(page).getByRole('button', { name: /Finish/ }).click();
+  await steps(page).getByRole('tab', { name: /Finish/ }).click();
   await main(page, phone, 'Finish and plan the week').click();
 
   const toast = page.locator('.toast');
-  await expect(toast).toContainText('Your plan for Jan 1 to Mar 31 is set.');
+  await expect(toast).toContainText('Planned Jan 1 to Mar 31.');
   // Its Inbox wasn't sorted in this planning, so the week starts there, its tab counting the item.
-  await expect(steps(page).locator('[aria-current="step"]')).toHaveText(phone ? 'Inbox1' : '1. Inbox1');
+  await expect(steps(page).locator('[aria-selected="true"]')).toHaveText(phone ? 'Inbox1' : '1. Inbox1');
   await expect(page.getByRole('button', { name: 'Process 1 item' })).toBeVisible();
   await toast.getByRole('button', { name: 'Undo' }).click();
   await expect(toast).toHaveCount(0);
@@ -223,7 +223,7 @@ test('a first plan begun on another device continues at its step, and from Finis
   await stretchCard(page).getByRole('button', { name: 'Keep planning the stretch' }).click();
   await expect(page.locator('.welcome').getByText('Welcome back. You were on Inbox.')).toBeVisible();
   await expect(heading(page, /^Step 4 of 5, Inbox/)).toBeFocused();
-  await steps(page).getByRole('button', { name: /Finish/ }).click();
+  await steps(page).getByRole('tab', { name: /Finish/ }).click();
   await expect(heading(page, 'Step 5 of 5, Finish. Ready for Nov 1 to Dec 31')).toBeFocused();
 
   await page.getByRole('button', { name: 'Save and exit' }).click();
@@ -257,7 +257,7 @@ test('on a five-year history, with Inbox and Week open behind it, Save and exit 
   if (await wayIn.count()) await wayIn.click();
   else await fromMenu(page, 'Plan the next stretch early');
   for (const step of ['Goals', 'Practices', 'Projects', 'Inbox', 'Finish']) {
-    await steps(page).getByRole('button', { name: new RegExp(`^(\\d\\. )?${step}`) }).click();
+    await steps(page).getByRole('tab', { name: new RegExp(`^(\\d\\. )?${step}`) }).click();
     await expect(heading(page, new RegExp(`^Step \\d of \\d, ${step}\\.`))).toBeVisible(loading);
   }
   await page.getByRole('button', { name: 'Save and exit' }).click();

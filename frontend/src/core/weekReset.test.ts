@@ -10,7 +10,7 @@ import { instantAt } from './time-testing';
 import { hasReset, resetWeek, weekReset } from './weekReset';
 import { openTestDb } from '../platform/node-sqlite';
 
-// The week of Nov 16, reset on Wednesday, Nov 18 at 10am, in Chicago.
+// The week of Nov 16, reset on Wednesday Nov 18 at 10am, in Chicago.
 const ZONE = 'America/Chicago';
 const WEEK = '2026-11-16';
 const NEXT = '2026-11-23';

@@ -134,7 +134,7 @@ function remindersFor(
   const out: Reminder[] = [];
   if (isPlanning(block)) {
     if (block.started_at || !settings.block_start) return [];
-    const body = `${formatTime(block.start, zone)} to ${formatTime(end, zone)}.${inbox ? ` ${inbox} in your Inbox.` : ''}`;
+    const body = `${formatTime(block.start, zone)} to ${formatTime(end, zone)}.${inbox ? ` ${inbox} to sort in Inbox.` : ''}`;
     const actions = offering(PLANNING_ACTIONS, canTrade(block.start));
     return [{ id: startId(block.id), kind: 'block_start', block_id: block.id, at: block.start, title: name, body, actions }];
   }

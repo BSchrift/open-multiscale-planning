@@ -95,7 +95,7 @@ function LaterSheet(props: Props & { later: Task[]; onClose(): void }) {
   const untouched = parked.filter(since);
   const undated = parked.filter((t) => !since(t) && !t.later_until);
   const oldest = untouched.map((t) => since(t)!).sort()[0];
-  const line = (t: Task) => [untilWords(t.later_until, on), minutesLeft(t) ? formatMinutes(minutesLeft(t)) : ''].filter(Boolean).join(', ');
+  const line = (t: Task) => [untilWords(t.later_until), minutesLeft(t) ? formatMinutes(minutesLeft(t)) : ''].filter(Boolean).join(', ');
 
   const answer = (t: Task, how: Answer, group: 'untouched' | 'undated') => {
     const at = (group === 'untouched' ? untouched : undated).indexOf(t);
@@ -107,7 +107,7 @@ function LaterSheet(props: Props & { later: Task[]; onClose(): void }) {
         root.current?.querySelector<HTMLElement>('h3[tabindex]') ??
         root.current?.querySelector<HTMLElement>('h2'),
     );
-    const text = how === 'keep' ? `Kept ${t.title}.` : how === 'back' ? `Brought ${t.title} back to One offs.` : `Deleted ${t.title}.`;
+    const text = how === 'keep' ? `Kept ${t.title}.` : how === 'back' ? `Brought back ${t.title}.` : `Deleted ${t.title}.`;
     void act(`later-${t.id}`, text, (w) =>
       how === 'keep'
         ? applyPlanChange(w, {
@@ -144,7 +144,6 @@ function LaterSheet(props: Props & { later: Task[]; onClose(): void }) {
         </Button>
         <Button
           {...btn}
-          variant="icon"
           icon="bin"
           type="button"
           data-answer={`delete-${group}`}

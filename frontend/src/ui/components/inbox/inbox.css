@@ -87,8 +87,7 @@
   padding-top: calc(var(--space-4) + var(--space-1));
 }
 
-[data-layout] .inboxacts,
-[data-layout] .inboxsend {
+[data-layout] .inboxacts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -105,12 +104,6 @@
 
 [data-layout] .inboxtick .inboxlines {
   flex: 1;
-}
-
-[data-layout='desktop'] .inboxsend .field {
-  min-height: 36px;
-  padding: var(--space-1) var(--space-3);
-  font-size: var(--fs-label);
 }
 
 [data-layout] .inboxtick input {
@@ -130,24 +123,9 @@
   height: 22px;
 }
 
-[data-layout='phone'] .inboxsend {
-  flex: 1 1 100%;
-  flex-wrap: nowrap;
-}
-
-[data-layout='phone'] .inboxsend .field {
-  flex: 1;
-  min-width: 0;
-}
-
-/* On phone the two actions share the bar evenly: Add to…'s button inside its picker's wrapper as well. */
-[data-layout='phone'] .inboxacts > .btn,
-[data-layout='phone'] .inboxacts > .inboxaddto {
+/* On phone the two actions share the bar evenly. */
+[data-layout='phone'] .inboxacts > .btn {
   flex: 1 1 0;
-}
-
-[data-layout='phone'] .inboxacts > .inboxaddto > .btn {
-  width: 100%;
 }
 
 /* A question takes the whole bar or row in place of what it asks about. */
@@ -161,54 +139,23 @@
   border-top: 1px solid var(--hairline);
 }
 
-/* At the large text sizes, Delete… goes after the rows. */
-[data-layout] .inboxafter {
-  display: flex;
+/* At the large text sizes the bar scrolls away with the rows, each of its controls on a line of its own. */
+:root[data-text='large'] .inboxsel {
+  position: static;
+  padding-top: 0;
 }
 
-/* Add to…'s place picker: One offs, then each goal's projects under its name. */
-[data-layout] .inboxaddto {
-  position: relative;
+:root[data-text='large'] :is(.inboxsel .inboxbar, .inboxacts) {
+  flex-direction: column;
+  align-items: stretch;
 }
 
-[data-layout] .placelist {
-  max-height: min(360px, 50vh);
-  overflow-y: auto;
+:root[data-text='large'] .inboxsel .inboxtoggle {
+  margin-left: 0;
 }
 
-[data-layout] .placelist > ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-[data-layout] .placegroup {
-  padding: var(--space-2) var(--space-2) var(--space-1);
-  color: var(--ink-2);
-  font-size: var(--fs-meta);
-  font-weight: var(--fw-strong);
-}
-
-[data-layout] .placeopt {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: var(--tap);
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-block);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  [data-layout] .placeopt:hover {
-    background: var(--wash);
-  }
+:root[data-text='large'] .inboxacts > .btn {
+  flex: none;
 }
 
 /* The whole row opens the item's popup, as its name does; a ring shows on it when its name has keyboard focus. */
@@ -303,16 +250,6 @@
   outline-offset: -2px;
 }
 
-/* Desktop's Process at the row's end: quiet, in ink-2, turning accent on hover and focus. */
-[data-layout='desktop'] .inboxrow > .btn.plain {
-  color: var(--ink-2);
-  font-weight: var(--fw-regular);
-}
-
-[data-layout='desktop'] .inboxrow > .btn.plain:is(:hover, :focus-visible) {
-  color: var(--accent-text);
-}
-
 /* An empty Inbox (InboxClear.tsx): the quiet clear check and "Inbox clear" in the Heading style. */
 .inboxclear {
   display: flex;
@@ -322,8 +259,8 @@
   font-weight: var(--fw-strong);
 }
 
-.inboxclear p {
-  margin: 0;
+.inboxclear h2 {
+  font-size: inherit;
 }
 
 /* Centred in the room the page gives it, its words wrapping at large text. */

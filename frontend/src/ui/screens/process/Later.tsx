@@ -24,14 +24,22 @@ function choicesOf(settings: CadenceSettings, today: LocalDate): Choice[] {
   const [none, week, stretch] = laterChoices(settings, today);
   return [
     { until: null, title: none!.label },
-    { until: week!.until, title: untilWords(week!.until, today), sub: 'Next week' },
-    ...(stretch ? [{ until: stretch.until, title: untilWords(stretch.until, today), sub: 'Next stretch' }] : []),
+    { until: week!.until, title: week!.label, sub: 'Next week' },
+    ...(stretch
+      ? [
+          {
+            until: stretch.until,
+            title: untilWords(stretch.until),
+            sub: 'Next stretch',
+          },
+        ]
+      : []),
     { until: 'date', title: 'Until a date…' },
   ];
 }
 
-/** Each choice is named by the words it shows, as the menu's items read. */
-const nameOf = (c: Choice) => (c.sub ? `${c.title}, ${c.sub.toLowerCase()}` : c.title);
+/** Each choice is named by the words it shows. */
+const nameOf = (c: Choice) => (c.sub ? `${c.title}, ${c.sub}` : c.title);
 
 interface Props {
   settings: CadenceSettings;
@@ -161,13 +169,7 @@ export function LaterSheet(props: Props & { onClose(): void }) {
   const off = useId();
   const [dating, setDating] = useState(false);
   return (
-    <Sheet label="Later" describedBy={props.dateOff ? off : undefined} onClose={props.onClose}>
-      <div className="between">
-        <h2>Later</h2>
-        <Button type="button" onClick={props.onClose}>
-          Close
-        </Button>
-      </div>
+    <Sheet title="Later" describedBy={props.dateOff ? off : undefined} onClose={props.onClose}>
       <DateOff id={off} when={props.dateOff} />
       <div className="pxlaterrows">
         {choices.map((c) => (

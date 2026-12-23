@@ -50,13 +50,13 @@ export function NextUp(props: { data: TodayData; onStarted?(): void }) {
                 <div className="small quiet">{sub(t)}</div>
               </div>
               {phone && (
-                <Button type="button" aria-label={`Start ${t.title}`} disabled={start.pending} onClick={() => void start.run(t.id).then(props.onStarted)}>
+                <Button type="button" aria-label={`Start ${t.title}`} pending={start.pending} onClick={() => void start.run(t.id).then(props.onStarted)}>
                   Start
                 </Button>
               )}
             </div>
             {!phone && (
-              <Button size="compact" type="button" aria-label={`Start ${t.title}`} disabled={start.pending} onClick={() => void start.run(t.id)}>
+              <Button size="compact" type="button" aria-label={`Start ${t.title}`} pending={start.pending} onClick={() => void start.run(t.id)}>
                 Start
               </Button>
             )}

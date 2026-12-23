@@ -67,7 +67,7 @@ export function StretchRow(props: { stretch: Stretch; first: boolean; onGone(aft
               variant="primary" className={btn}
               type="button"
               aria-label={`Schedule for ${shortTime(best)}: planning`}
-              disabled={act.pending}
+              pending={act.pending}
               onClick={() => void act.schedule(p, best).then(gone())}
             >
               Schedule for {shortTime(best)}

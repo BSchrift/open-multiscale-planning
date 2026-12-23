@@ -293,8 +293,8 @@ function TagRow(props: {
           {name}
           <Icon name="chevron-down" size={16} />
         </button>
-        <Button variant="icon" size={size} type="button" label={`Rename tag ${tag}`} icon="pen" data-pen={tag} onClick={props.onEdit} />
-        <Button variant="icon" size={size} type="button" label={`Delete tag ${tag}`} icon="bin" onClick={props.onDelete} />
+        <Button size={size} type="button" label={`Rename tag ${tag}`} icon="pen" data-pen={tag} onClick={props.onEdit} />
+        <Button size={size} type="button" label={`Delete tag ${tag}`} icon="bin" onClick={props.onDelete} />
         {props.colourOpen && (
           <ColourMenu
             tag={tag}

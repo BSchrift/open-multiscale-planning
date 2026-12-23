@@ -143,7 +143,7 @@ describe('Inbox on phone', () => {
       await userEvent.type(within(popup).getByRole('textbox', { name: 'Name' }), 'Fix the side gate');
       await userEvent.type(within(popup).getByRole('textbox', { name: 'Description' }), 'Hinges from the **shed**');
       await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Saved Fix the side gate.')).toBeVisible();
+      expect(await screen.findByText('Changed Fix the side gate.')).toBeVisible();
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(await getRecord(t.db, 'task', 'i2')).toMatchObject({ kind: 'inbox', title: 'Fix the side gate', notes: 'Hinges from the **shed**' });
       // Still in the Inbox, now with the mark for a task with details.
@@ -168,7 +168,7 @@ describe('Inbox on phone', () => {
     await userEvent.click(await screen.findByRole('option', { name: 'One offs' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add to One offs' }));
     // Process closes itself on the last item, and focus goes to the Inbox's heading, since its button has gone.
-    expect(await screen.findByText('Inbox clear', { selector: '.inboxclear p' })).toBeInTheDocument();
+    expect(await screen.findByText('Inbox clear', { selector: '.inboxclear h2' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Inbox', level: 1 })).toHaveFocus());
     expect(document.querySelector('.clearveil')).toHaveTextContent('Inbox clear1 item processed');
@@ -187,7 +187,7 @@ describe('Inbox on phone', () => {
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'i1'))?.kind).toBe('inbox'));
     // The list is back and the check gone, and focus, lost with the Undo button, goes to Process.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Process 1 item' })).toHaveFocus());
-    expect(screen.queryByText('Inbox clear', { selector: '.inboxclear p' })).toBeNull();
+    expect(screen.queryByText('Inbox clear', { selector: '.inboxclear h2' })).toBeNull();
   });
 });
 
@@ -332,6 +332,7 @@ describe('Inbox select mode', () => {
     await w.create('project', { title: 'Japan trip', state: 'active' }, 'p1');
     await w.create('project', { title: 'Paint the house', state: 'paused' }, 'p2');
     await w.create('project', { title: 'Old garden', state: 'finished' }, 'p3');
+    await w.create('objective', { title: 'Keep fit', state: 'active' }, 'g1');
     await w.create('task', { kind: 'inbox', title: 'Book the flights' }, 'i1');
     await w.create('task', { kind: 'inbox', title: 'Renew the passport' }, 'i2');
     await w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i3');
@@ -386,14 +387,16 @@ describe('Inbox select mode', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
     await userEvent.click(box('Book the flights'));
     await userEvent.click(box('Renew the passport'));
-    // Nothing on the page says send: Add to… opens the places, One offs at the top, then active and paused projects.
+    // Nothing on the page says send: Add to… opens the app's one place list, One offs at the top, then each goal's own
+    // tasks, then active and paused projects.
     await userEvent.click(screen.getByRole('button', { name: 'Add to…' }));
     const places = screen.getByRole('dialog', { name: 'Add to' });
-    expect(within(places).getAllByRole('button').map((o) => o.getAttribute('aria-label'))).toEqual(['One offs', 'Japan trip', 'Paint the house']);
+    const listed = () => within(places).getAllByRole('option').map((o) => o.getAttribute('aria-label'));
+    expect(listed()).toEqual(['One offs', 'Keep fit, No project', 'Japan trip', 'Paint the house']);
     expect(places.querySelectorAll('.kindmark')).toHaveLength(3);
-    await userEvent.type(within(places).getByRole('searchbox', { name: 'Search projects or One offs' }), 'jap');
-    expect(within(places).getAllByRole('button').map((o) => o.getAttribute('aria-label'))).toEqual(['Japan trip']);
-    await userEvent.click(within(places).getByRole('button', { name: 'Japan trip' }));
+    await userEvent.type(within(places).getByRole('combobox', { name: 'Search places' }), 'jap');
+    expect(listed()).toEqual(['Japan trip']);
+    await userEvent.click(within(places).getByRole('option', { name: 'Japan trip' }));
 
     expect(await screen.findByText('Added 2 items to Japan trip.')).toBeVisible();
     expect(await where(t)).toEqual(['project', 'project', 'inbox', 'inbox']);
@@ -412,7 +415,7 @@ describe('Inbox select mode', () => {
     const t = await renderScreen('inbox', { seed: many, layout: 'phone' });
     const toOneOffs = async () => {
       await userEvent.click(screen.getByRole('button', { name: 'Add to…' }));
-      await userEvent.click(within(await screen.findByRole('dialog', { name: 'Add to' })).getByRole('button', { name: 'One offs' }));
+      await userEvent.click(within(await screen.findByRole('dialog', { name: 'Add to' })).getByRole('option', { name: 'One offs' }));
     };
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
     await userEvent.click(box('Buy stamps'));
@@ -429,6 +432,16 @@ describe('Inbox select mode', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Renew the passport' })).toHaveFocus());
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await where(t)).toEqual(['inbox', 'inbox', 'inbox', 'one_off']));
+  });
+
+  it("adds the selected items to a goal's own tasks", async () => {
+    const t = await renderScreen('inbox', { seed: many });
+    await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
+    await userEvent.click(box('Book the flights'));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to…' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Keep fit, No project' }));
+    expect(await screen.findByText('Added 1 item to Keep fit, No project.')).toBeVisible();
+    expect(await getRecord(t.db, 'task', 'i1')).toMatchObject({ kind: 'project', project_id: 'backlog:g1' });
   });
 
   it('asks before deleting, as Process does, then deletes them all with one Undo', async () => {
@@ -454,21 +467,6 @@ describe('Inbox select mode', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(rows()).toHaveLength(4));
     expect(await where(t)).toEqual(['inbox', 'inbox', 'inbox', 'inbox']);
-  });
-
-  it('at the accessibility text sizes, pins only Add to…, and puts Delete… after the rows', async () => {
-    await renderScreen('inbox', { seed: many, layout: 'phone' });
-    await screen.findByText('Buy stamps');
-    document.querySelector<HTMLElement>('[data-layout]')!.style.fontSize = '28px';
-    act(() => void document.dispatchEvent(new Event('visibilitychange')));
-    await userEvent.click(screen.getByRole('button', { name: 'Select' }));
-    const pinned = document.querySelector('.inboxsel')!;
-    expect(within(pinned as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(['Add to…']);
-    // The count, Select all and Cancel scroll with the rows.
-    expect(pinned.contains(screen.getByRole('button', { name: 'Cancel' }))).toBe(false);
-    const del = screen.getByRole('button', { name: 'Delete…' });
-    expect(document.querySelector('.inboxlist')!.compareDocumentPosition(del) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    document.querySelector<HTMLElement>('[data-layout]')!.style.fontSize = '';
   });
 
   it('drops an item from the selection when it leaves the Inbox some other way', async () => {

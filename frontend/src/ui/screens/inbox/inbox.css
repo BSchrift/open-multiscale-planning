@@ -1,16 +1,21 @@
 /* Inbox: what the shared styles and its list don't cover. */
 
 /* Room for the docked Process button, so it never covers the last row: the button's height as drawn (--tray, from the
-   page), which grows with the text, or its least height (52px) until the page has measured it, and 20px under the row. */
+   page), which grows with the text, or its least height until the page has measured it, and 20px under the row. */
 [data-layout='phone'] .inboxdocked {
-  padding-bottom: calc(var(--tray, calc(var(--space-12) + var(--space-1))) + var(--space-4) + var(--space-1));
+  padding-bottom: calc(var(--tray, var(--tap)) + var(--space-4) + var(--space-1));
 }
 
-/* Process's bar takes the width the + leaves it, on an opaque backing so no row shows around it, and the + steps aside
-   for it; Capture is then the last button of the row under the title. */
+/* Process's bar takes the page's width, and the + steps aside for it; Capture is then the last button of the row under
+   the title. The ground fills its margins down to the tab bar, which it sits behind, as two solid shadows, so no row
+   shows around it. */
 [data-layout='phone'] .inboxdocked > .tray.go {
   right: var(--space-4);
-  box-shadow: var(--shadow-2), 0 0 0 var(--space-2) var(--ground);
+  z-index: calc(var(--z-nav) - 1);
+  justify-content: center;
+  min-height: var(--tap);
+  border-radius: var(--radius-control);
+  box-shadow: 0 var(--space-2) 0 var(--space-4) var(--ground), 0 var(--space-6) 0 var(--space-4) var(--ground);
 }
 
 [data-layout='phone']:has(.pane[aria-hidden='false'] .inboxdocked > .tray.go) .fab {
@@ -46,10 +51,10 @@
 }
 
 /* Capture ends the row under the title on phone. */
-[data-layout='phone'] .inboxbar > .btn.icon:last-child {
+[data-layout='phone'] .inboxbar > .btn-icon:last-child {
   margin-left: auto;
 }
 
-[data-layout='phone'] .inboxbar > .inboxtoggle:has(+ .btn.icon) {
+[data-layout='phone'] .inboxbar > .inboxtoggle:has(+ .btn-icon) {
   margin-left: 0;
 }

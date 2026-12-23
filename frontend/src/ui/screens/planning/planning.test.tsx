@@ -15,13 +15,13 @@ afterEach(cleanup);
 describe('the planning frame', () => {
   it('has four steps as tabs with arrows, starting at the Inbox', async () => {
     await openPlanning({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1') });
-    const steps = await screen.findByRole('navigation', { name: 'Planning steps' });
-    expect(within(steps).getAllByRole('button').map((b) => b.textContent)).toEqual(['1. Inbox1', '2. Pick tasks', '3. Schedule', '4. Review']);
-    expect(within(steps).getByRole('button', { name: '1. Inbox, 1 item' })).toHaveAttribute('aria-current', 'step');
+    const steps = await screen.findByRole('tablist', { name: 'Planning steps' });
+    expect(within(steps).getAllByRole('tab').map((b) => b.textContent)).toEqual(['1. Inbox1', '2. Pick tasks', '3. Schedule', '4. Review']);
+    expect(within(steps).getByRole('tab', { name: '1. Inbox, 1 item' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('button', { name: 'Previous step' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Next step' }));
-    expect(within(steps).getByRole('button', { name: '2. Pick tasks' })).toHaveAttribute('aria-current', 'step');
-    await userEvent.click(within(steps).getByRole('button', { name: '4. Review' }));
+    expect(within(steps).getByRole('tab', { name: '2. Pick tasks' })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(within(steps).getByRole('tab', { name: '4. Review' }));
     expect(screen.getByRole('button', { name: 'Next step' })).toBeDisabled();
   });
 
@@ -74,23 +74,23 @@ describe('the planning frame', () => {
 
   it('takes focus on opening, and keeps it on the current step when a step’s own button moves on', async () => {
     await openPlanning({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1') });
-    const steps = await screen.findByRole('navigation', { name: 'Planning steps' });
-    await waitFor(() => expect(within(steps).getByRole('button', { name: '1. Inbox, 1 item' })).toHaveFocus());
+    const steps = await screen.findByRole('tablist', { name: 'Planning steps' });
+    await waitFor(() => expect(within(steps).getByRole('tab', { name: '1. Inbox, 1 item' })).toHaveFocus());
     await userEvent.click(await screen.findByRole('button', { name: 'Continue to picking tasks' }));
-    await waitFor(() => expect(within(steps).getByRole('button', { name: '2. Pick tasks' })).toHaveFocus());
+    await waitFor(() => expect(within(steps).getByRole('tab', { name: '2. Pick tasks' })).toHaveFocus());
     await userEvent.click(screen.getByRole('button', { name: 'Next step' }));
     expect(screen.getByRole('button', { name: 'Next step' })).toHaveFocus();
   });
 
   it('on phone, the header is Save and exit with the week, then Does it fit, then the steps right above the step, on every step', async () => {
     await openPlanning({ layout: 'phone', seed: (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1') });
-    const steps = await screen.findByRole('navigation', { name: 'Planning steps' });
+    const steps = await screen.findByRole('tablist', { name: 'Planning steps' });
     const top = steps.closest('.flowtop')!;
     const save = within(top as HTMLElement).getByRole('button', { name: 'Save and exit' });
     // Quiet: the step's Continue is the filled button.
     expect(save).toHaveClass('plain');
     for (const name of ['Inbox, 1 item', 'Pick', 'Schedule, nothing to decide', 'Review']) {
-      await userEvent.click(within(steps).getByRole('button', { name }));
+      await userEvent.click(within(steps).getByRole('tab', { name }));
       const week = within(top as HTMLElement).getByRole('group', { name: 'Change week' });
       expect(week).toHaveTextContent('Nov 2 to 8');
       const fit = await within(top as HTMLElement).findByRole('button', { name: /^Does it fit\?/ });
@@ -106,7 +106,7 @@ describe('the planning frame', () => {
 
   it('on desktop, the header is the title with Save and exit, then the week with Does it fit, then the steps', async () => {
     await openPlanning({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1') });
-    const steps = await screen.findByRole('navigation', { name: 'Planning steps' });
+    const steps = await screen.findByRole('tablist', { name: 'Planning steps' });
     const title = screen.getByRole('heading', { level: 1, name: 'Plan the week' });
     const save = screen.getByRole('button', { name: 'Save and exit' });
     expect(save).toHaveClass('plain');
@@ -121,7 +121,7 @@ describe('the planning frame', () => {
 
   it('resumes the step it was left on', async () => {
     await openPlanning({ step: 3 });
-    expect(await screen.findByRole('button', { name: '4. Review' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByRole('tab', { name: '4. Review' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('on phone has tappable steps, a Continue button that names the next step, and Capture, which Pick makes Add', async () => {
@@ -132,21 +132,21 @@ describe('the planning frame', () => {
         await w.create('task', { kind: 'one_off', title: 'Paint the fence', estimate_min: 90, schedule: { type: 'once', from: '2026-11-04' } }, 'o1');
       },
     });
-    const steps = await screen.findByRole('navigation', { name: 'Planning steps' });
+    const steps = await screen.findByRole('tablist', { name: 'Planning steps' });
     // Named for screen readers, as on desktop, though phone has no room to show it.
     expect(screen.getByRole('heading', { level: 1, name: 'Plan the week' })).toHaveClass('sr');
-    expect(within(steps).getAllByRole('button').map((b) => b.textContent)).toEqual(['Inbox1', 'Pick', 'Schedule1', 'Review']);
+    expect(within(steps).getAllByRole('tab').map((b) => b.textContent)).toEqual(['Inbox1', 'Pick', 'Schedule1', 'Review']);
     await userEvent.click(screen.getByRole('button', { name: 'Continue to picking tasks' }));
-    expect(within(steps).getByRole('button', { name: 'Pick' })).toHaveAttribute('aria-current', 'step');
+    expect(within(steps).getByRole('tab', { name: 'Pick' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('button', { name: 'Continue to scheduling' })).toBeInTheDocument();
     // On Pick, + adds where you are, and Task to Inbox keeps capture one tap away.
     await userEvent.click(await screen.findByRole('button', { name: 'Add a task, one off, milestone or project' }));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', { name: 'Task to Inbox' }));
     expect(t.nav().overlay?.area).toBe('capture');
-    // On Schedule, + is New task at a time; back on Inbox it captures again.
-    await userEvent.click(within(steps).getByRole('button', { name: 'Schedule, 1 to place' }));
-    expect(await screen.findByRole('button', { name: 'New task' })).toBeInTheDocument();
-    await userEvent.click(within(steps).getByRole('button', { name: 'Inbox, 1 item' }));
+    // On Schedule, + is Add task at a time; back on Inbox it captures again.
+    await userEvent.click(within(steps).getByRole('tab', { name: 'Schedule, 1 to place' }));
+    expect(await screen.findByRole('button', { name: 'Add task' })).toBeInTheDocument();
+    await userEvent.click(within(steps).getByRole('tab', { name: 'Inbox, 1 item' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Capture a task' }));
     expect(t.nav().overlay?.area).toBe('capture');
   });
@@ -169,12 +169,12 @@ describe('the planning frame', () => {
   it('opens on Schedule when asked to, for the week it is given', async () => {
     // Even with nothing to place, since changing a planned week starts there.
     await openPlanning({ params: { week: '2026-11-02', step: 'schedule' } });
-    expect(await screen.findByRole('button', { name: '3. Schedule, nothing to decide' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByRole('tab', { name: '3. Schedule, nothing to decide' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('opens on Pick tasks when stretch planning has just sorted the Inbox, even where it was left elsewhere', async () => {
     await openPlanning({ step: 3, params: { step: 'pick' } });
-    expect(await screen.findByRole('button', { name: '2. Pick tasks' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByRole('tab', { name: '2. Pick tasks' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('on a device that has not pulled yet, what opening fills in never overwrites another device’s removed pick', async () => {
@@ -206,14 +206,14 @@ describe('Does it fit?', () => {
   it('stays under the steps on every step, and shows each change beside it', async () => {
     await openPlanning({ step: 1, seed: seedWeek });
     // Paint the fence is dated this week, so it starts picked: 1h 30m of the 98h left.
-    await waitFor(() => expect(fit()).toHaveTextContent('1h 30m planned · 96h 30m free of 98h'));
+    await waitFor(() => expect(fit()).toHaveTextContent('1h 30m planned · 96h 30m free'));
     await userEvent.click(screen.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }));
-    await waitFor(() => expect(fit()).toHaveTextContent('3h 30m planned · 94h 30m free of 98h'));
+    await waitFor(() => expect(fit()).toHaveTextContent('3h 30m planned · 94h 30m free'));
     const delta = within(fit()).getByText('+2h');
     expect(delta).toHaveAttribute('aria-hidden', 'true');
     for (const step of [/^1\. Inbox/, /^3\. Schedule/, '4. Review']) {
-      await userEvent.click(within(screen.getByRole('navigation', { name: 'Planning steps' })).getByRole('button', { name: step }));
-      await waitFor(() => expect(fit()).toHaveTextContent('3h 30m planned · 94h 30m free of 98h'));
+      await userEvent.click(within(screen.getByRole('tablist', { name: 'Planning steps' })).getByRole('tab', { name: step }));
+      await waitFor(() => expect(fit()).toHaveTextContent('3h 30m planned · 94h 30m free'));
     }
   });
 
@@ -226,7 +226,7 @@ describe('Does it fit?', () => {
     await waitFor(() => expect(fit()).toHaveTextContent('101h 30m planned · 3h 30m over'));
     expect(within(fit()).getByText('3h 30m over')).toHaveClass('over');
     expect(within(fit()).getByText('3h 30m over').querySelector('[data-icon="warning"]')).not.toBeNull();
-    expect(fit().querySelector('.fitring')).toHaveClass('over');
+    expect(fit().querySelector('.fitmeter')).toHaveClass('over');
     expect(within(fit()).queryByText(/stays on its project/)).toBeNull();
   });
 
@@ -236,9 +236,9 @@ describe('Does it fit?', () => {
       await w.create('task', { kind: 'one_off', title: 'Paint the house', estimate_min: 5000, schedule: { type: 'once', from: '2026-11-03' } }, 'o9');
     };
     await openPlanning({ step: 0, seed: near });
-    await waitFor(() => expect(fit()).toHaveTextContent('Nearly full · 84h 50m planned · 13h 10m free of 98h'));
+    await waitFor(() => expect(fit()).toHaveTextContent('Nearly full · 84h 50m planned · 13h 10m free'));
     expect(within(fit()).getByText(/^Nearly full/)).toHaveClass('weeknearly');
-    expect(fit().querySelector('.fitring')).toHaveClass('nearly');
+    expect(fit().querySelector('.fitmeter')).toHaveClass('nearly');
   });
 
   it('on phone, sits in the top bar, and on every step opens what it is worked out from', async () => {
@@ -248,11 +248,11 @@ describe('Does it fit?', () => {
     };
     await openPlanning({ step: 3, layout: 'phone', seed: withDayTask });
     // The task given Thursday counts at its estimate, as a day task.
-    const open = await screen.findByRole('button', { name: 'Does it fit? 2h 15m planned, 95h 45m free of 98h' });
+    const open = await screen.findByRole('button', { name: 'Does it fit? 2h 15m planned, 95h 45m free' });
     expect(open.closest('.flowtop')).not.toBeNull();
     for (const step of ['Pick', /^Inbox/]) {
-      await userEvent.click(screen.getByRole('button', { name: step }));
-      await userEvent.click(screen.getByRole('button', { name: 'Does it fit? 2h 15m planned, 95h 45m free of 98h' }));
+      await userEvent.click(screen.getByRole('tab', { name: step }));
+      await userEvent.click(screen.getByRole('button', { name: 'Does it fit? 2h 15m planned, 95h 45m free' }));
       const sheet = await screen.findByRole('dialog', { name: 'Does it fit?' });
       expect(within(sheet).getByText('2h 15m')).toBeInTheDocument();
       const rows = within(sheet)
@@ -289,7 +289,7 @@ describe('the Inbox step', () => {
 
   it('says Inbox clear beside a small quiet check, in line with the step, when the Inbox is empty', async () => {
     await openPlanning();
-    await userEvent.click(await screen.findByRole('button', { name: '1. Inbox, nothing to decide' }));
+    await userEvent.click(await screen.findByRole('tab', { name: '1. Inbox, nothing to decide' }));
     const clear = (await screen.findByText('Inbox clear')).closest('.inboxclear')!;
     expect(clear).toHaveClass('inline');
     expect(clear.querySelector('svg.doneck.quiet')).toHaveAttribute('aria-hidden', 'true');
@@ -319,7 +319,7 @@ describe('the Inbox step', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Return the library books' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Call the bank' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add to…' }));
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Add to' })).getByRole('button', { name: 'One offs' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Add to' })).getByRole('option', { name: 'One offs' }));
     expect(await screen.findByText('Added 2 items to One offs.')).toBeVisible();
     expect((await getRecord(t.db, 'task', 'i3'))?.kind).toBe('one_off');
     expect(await screen.findByRole('button', { name: 'Process 1 item' })).toBeInTheDocument();
@@ -360,7 +360,7 @@ describe('the Review step', () => {
     expect(rows).toEqual(['Write the report0m of 4hNot reached', 'Learn to bake bread0m of 2hNot reached']);
     const waiting = screen.getByRole('region', { name: 'To schedule' });
     expect(within(waiting).getByText('Collect the sources · 2h')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Does it fit?' })).toHaveTextContent('3h 30m planned · 94h 30m free of 98h');
+    expect(screen.getByRole('region', { name: 'Does it fit?' })).toHaveTextContent('3h 30m planned · 94h 30m free');
     // One figure for the week's time, and no second meter.
     expect(screen.queryByRole('region', { name: "How this week's time is used" })).toBeNull();
   });
@@ -418,10 +418,10 @@ describe('the Review step', () => {
   it('Place now opens Schedule, and a day opens Schedule on that day', async () => {
     await openPlanning({ step: 3, layout: 'phone', seed: review });
     await userEvent.click(within(await screen.findByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Place now' }));
-    expect(await screen.findByRole('button', { name: /^Schedule/, current: 'step' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(await screen.findByRole('tab', { name: /^Schedule/, selected: true })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Review' }));
     await userEvent.click(within(await screen.findByRole('region', { name: 'Week by day' })).getByRole('button', { name: 'Fri Nov 6: 0m planned' }));
-    expect(await screen.findByRole('button', { name: /^Schedule/, current: 'step' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: /^Schedule/, selected: true })).toBeInTheDocument();
     expect(within(screen.getByRole('group', { name: 'Compare days' })).getByRole('button', { pressed: true })).toHaveAccessibleName(/^Fri Nov 6/);
   });
 
@@ -433,7 +433,7 @@ describe('the Review step', () => {
     expect(within(next).getByText('Mon Nov 9, 2pm')).toBeVisible();
     expect(await blocksOf(t.db, 'planning:week:2026-11-09')).toEqual([]);
     await userEvent.click(screen.getByRole('button', { name: 'Finish plan' }));
-    expect(await screen.findByText('Week planned. Next planning Mon Nov 9, 2pm.')).toBeVisible();
+    expect(await screen.findByText('Planned the week and scheduled the next planning for Mon Nov 9, 2pm.')).toBeVisible();
     await waitFor(() => expect(close).toHaveBeenCalled());
     expect((await getRecord(t.db, 'week_plan', weekPlanId('2026-11-02')))?.finished_at).toBe('2026-11-02T20:00:00Z');
     expect(await blocksOf(t.db, 'planning:week:2026-11-09')).toMatchObject([{ start: '2026-11-09T20:00:00Z', end: '2026-11-09T20:30:00Z' }]);
@@ -456,7 +456,7 @@ describe('the Review step', () => {
     const finish = await screen.findByRole('button', { name: 'Finish plan' });
     expect(screen.queryByRole('region', { name: 'Next planning' })).toBeNull();
     await userEvent.click(finish);
-    expect(await screen.findByText('Week planned.')).toBeVisible();
+    expect(await screen.findByText('Planned the week.')).toBeVisible();
     expect(await blocksOf(t.db, 'planning:week:2026-11-09')).toEqual([]);
   });
 
@@ -471,7 +471,7 @@ describe('the Review step', () => {
     });
     expect(within(await screen.findByRole('region', { name: 'Next planning' })).getByText('Sun Nov 8, 4pm')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Finish plan' }));
-    expect(await screen.findByText('Week planned.')).toBeVisible();
+    expect(await screen.findByText('Planned the week.')).toBeVisible();
     expect((await blocksOf(t.db, 'planning:week:2026-11-09')).map((b) => b.id)).toEqual(['p9']);
   });
 
@@ -479,10 +479,10 @@ describe('the Review step', () => {
     it('counts the minutes you were active, and closing the flow adds them to the week with when it began', async () => {
       const close = vi.fn();
       const t = await openPlanning({ params: { week: '2026-11-09' }, close });
-      await userEvent.click(await screen.findByRole('button', { name: '4. Review' }));
+      await userEvent.click(await screen.findByRole('tab', { name: '4. Review' }));
       // Active for 3 minutes, then away for 15: only 5 of those count.
       t.clock.set('2026-11-02T20:03:00Z');
-      await userEvent.click(screen.getByRole('button', { name: '2. Pick tasks' }));
+      await userEvent.click(screen.getByRole('tab', { name: '2. Pick tasks' }));
       t.clock.set('2026-11-02T20:18:00Z');
       await userEvent.click(screen.getByRole('button', { name: 'Save and exit' }));
       await waitFor(async () =>
@@ -500,12 +500,12 @@ describe('the Review step', () => {
       await screen.findByRole('button', { name: 'Finish plan' });
       t.clock.set('2026-11-02T20:04:00Z');
       await userEvent.click(screen.getByRole('button', { name: 'Finish plan' }));
-      expect(await screen.findByText('Week planned in 4m.')).toBeVisible();
+      expect(await screen.findByText('Planned the week in 4m.')).toBeVisible();
     });
   });
 
   describe("Review's next planning row", () => {
-    // Sunday, Nov 8 at 5:05pm in Chicago, planning the week of Nov 9.
+    // Sunday Nov 8 at 5:05pm in Chicago, planning the week of Nov 9.
     const SUNDAY = '2026-11-08T23:05:00Z';
 
     it('offers the same time a week on, and shows with the rest of Review, so Finish plan under it never moves as it loads', async () => {
@@ -551,10 +551,10 @@ describe('the Review step', () => {
 
     it('Finish plan ahead of its block finishes the task and frees the block, with Undo', async () => {
       const close = vi.fn();
-      // Sunday, Nov 8 at 5pm in Chicago.
+      // Sunday Nov 8 at 5pm in Chicago.
       const t = await openPlanning({ step: 3, params: { week: '2026-11-09' }, close, seed: seed({ start: '2026-11-08T23:00:00Z', end: '2026-11-08T23:30:00Z' }) });
       await userEvent.click(await screen.findByRole('button', { name: 'Finish plan' }));
-      expect(await screen.findByText('Week planned. Sun 5pm is free again. Next planning Mon Nov 9, 2pm.')).toBeVisible();
+      expect(await screen.findByText('Planned the week, removed its Sun, 5pm block and scheduled the next planning for Mon Nov 9, 2pm.')).toBeVisible();
       expect((await getRecord(t.db, 'task', PLAN))?.done_at).toBe('2026-11-02T20:00:00Z');
       expect((await getRecord(t.db, 'time_block', 'p1'))?.cancelled).toBe(true);
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -581,8 +581,8 @@ describe('the Review step', () => {
 });
 
 describe('steps with nothing to decide', () => {
-  const steps = () => screen.getByRole('navigation', { name: 'Planning steps' });
-  const tab = (name: string) => within(steps()).getByRole('button', { name });
+  const steps = () => screen.getByRole('tablist', { name: 'Planning steps' });
+  const tab = (name: string) => within(steps()).getByRole('tab', { name });
   const inboxItem = (w: Writer) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1');
   // Paint the fence is dated this week, so it starts picked, with its 1h 30m still to place.
   const fence = (w: Writer) => w.create('task', { kind: 'one_off', title: 'Paint the fence', estimate_min: 90, schedule: { type: 'once', from: '2026-11-04' } }, 'o1');
@@ -593,7 +593,7 @@ describe('steps with nothing to decide', () => {
 
   it('opens on Pick tasks with an empty Inbox, whose tab is muted with no number and still opens', async () => {
     await openPlanning();
-    expect(await screen.findByRole('button', { name: '2. Pick tasks' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByRole('tab', { name: '2. Pick tasks' })).toHaveAttribute('aria-selected', 'true');
     expect(tab('1. Inbox, nothing to decide')).toHaveClass('none');
     expect(tab('1. Inbox, nothing to decide')).toHaveTextContent(/^1\. Inbox$/);
     await userEvent.click(tab('1. Inbox, nothing to decide'));
@@ -602,27 +602,27 @@ describe('steps with nothing to decide', () => {
 
   it('opens on the Inbox while it has items, its tab counting them', async () => {
     await openPlanning({ seed: inboxItem });
-    const inbox = await screen.findByRole('button', { name: '1. Inbox, 1 item' });
-    expect(inbox).toHaveAttribute('aria-current', 'step');
+    const inbox = await screen.findByRole('tab', { name: '1. Inbox, 1 item' });
+    expect(inbox).toHaveAttribute('aria-selected', 'true');
     expect(inbox).toHaveTextContent('1. Inbox1');
     expect(inbox).not.toHaveClass('none');
   });
 
   it('passes a kept Inbox step once the Inbox has emptied, and a phone opens the same', async () => {
     await openPlanning({ step: 0 });
-    expect(await screen.findByRole('button', { name: '2. Pick tasks' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByRole('tab', { name: '2. Pick tasks' })).toHaveAttribute('aria-selected', 'true');
     cleanup();
     await openPlanning({ step: 0, layout: 'phone' });
-    expect(await screen.findByRole('button', { name: 'Pick' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByRole('tab', { name: 'Pick' })).toHaveAttribute('aria-selected', 'true');
     expect(tab('Inbox, nothing to decide')).toHaveTextContent(/^Inbox$/);
   });
 
   it('counts an item captured mid-plan on the Inbox tab, and stays on the step', async () => {
     const t = await openPlanning({ step: 3 });
-    await screen.findByRole('button', { name: '1. Inbox, nothing to decide' });
+    await screen.findByRole('tab', { name: '1. Inbox, nothing to decide' });
     await t.write(inboxItem);
-    expect(await screen.findByRole('button', { name: '1. Inbox, 1 item' })).not.toHaveClass('none');
-    expect(tab('4. Review')).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByRole('tab', { name: '1. Inbox, 1 item' })).not.toHaveClass('none');
+    expect(tab('4. Review')).toHaveAttribute('aria-selected', 'true');
   });
 
   it('counts an item another device captured, once it syncs', async () => {
@@ -631,10 +631,10 @@ describe('steps with nothing to decide', () => {
     await transact(other, fixedClock('2026-11-02T19:00:00Z', 'America/Chicago'), inboxItem);
     await runSync(other, server.send);
     const t = await openPlanning();
-    expect(await screen.findByRole('button', { name: '2. Pick tasks' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByRole('tab', { name: '2. Pick tasks' })).toHaveAttribute('aria-selected', 'true');
     await runSync(t.db, server.send);
-    expect(await screen.findByRole('button', { name: '1. Inbox, 1 item' })).toBeInTheDocument();
-    expect(tab('2. Pick tasks')).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByRole('tab', { name: '1. Inbox, 1 item' })).toBeInTheDocument();
+    expect(tab('2. Pick tasks')).toHaveAttribute('aria-selected', 'true');
   });
 
   it('moves on to Pick tasks once Process files the last item, with focus on its heading', async () => {
@@ -648,31 +648,31 @@ describe('steps with nothing to decide', () => {
     // One filed: Process closing with an item left stays on the Inbox.
     await t.write((w) => w.set('task', 'i1', { kind: 'one_off' }));
     act(() => t.nav().closeOverlay());
-    expect(await screen.findByRole('button', { name: '1. Inbox, 1 item' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByRole('tab', { name: '1. Inbox, 1 item' })).toHaveAttribute('aria-selected', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Process 1 item' }));
     await t.write((w) => w.set('task', 'i2', { kind: 'one_off' }));
     act(() => t.nav().closeOverlay());
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Pick tasks for the week' })).toHaveFocus());
-    expect(tab('2. Pick tasks')).toHaveAttribute('aria-current', 'step');
+    expect(tab('2. Pick tasks')).toHaveAttribute('aria-selected', 'true');
     expect(tab('1. Inbox, nothing to decide')).toBeInTheDocument();
   });
 
   it('counts the picks still to place on the Schedule tab, and Pick tasks continues to scheduling', async () => {
     await openPlanning({ seed: fence });
-    expect(await screen.findByRole('button', { name: '3. Schedule, 1 to place' })).toHaveTextContent('3. Schedule1');
+    expect(await screen.findByRole('tab', { name: '3. Schedule, 1 to place' })).toHaveTextContent('3. Schedule1');
     await userEvent.click(await screen.findByRole('button', { name: 'Continue to scheduling' }));
-    expect(tab('3. Schedule, 1 to place')).toHaveAttribute('aria-current', 'step');
+    expect(tab('3. Schedule, 1 to place')).toHaveAttribute('aria-selected', 'true');
   });
 
   it('passes Schedule when every pick has a time: its tab is muted, and Pick tasks continues to review', async () => {
     await openPlanning({ seed: fenceOnCalendar });
-    expect(await screen.findByRole('button', { name: '3. Schedule, nothing to decide' })).toHaveClass('none');
+    expect(await screen.findByRole('tab', { name: '3. Schedule, nothing to decide' })).toHaveClass('none');
     await userEvent.click(await screen.findByRole('button', { name: 'Continue to review' }));
     expect(await screen.findByRole('button', { name: 'Finish plan' })).toBeInTheDocument();
-    expect(tab('4. Review')).toHaveAttribute('aria-current', 'step');
+    expect(tab('4. Review')).toHaveAttribute('aria-selected', 'true');
     // It still opens.
     await userEvent.click(tab('3. Schedule, nothing to decide'));
-    expect(tab('3. Schedule, nothing to decide')).toHaveAttribute('aria-current', 'step');
+    expect(tab('3. Schedule, nothing to decide')).toHaveAttribute('aria-selected', 'true');
   });
 
   it('on phone, Pick tasks continues to review when Schedule has nothing to place', async () => {

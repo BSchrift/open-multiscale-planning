@@ -1,8 +1,8 @@
 // Select mode's actions: Add to…, whose place picker has One offs at its top, and Delete…, which asks first, as Process
-// does to one. Each action is one transaction with one Undo in the toast. At the large text sizes the list shows them
-// apart (part): Add to… pinned over the rows, Delete… after them, as a form's Delete goes last.
+// does to one. Each action is one transaction with one Undo in the toast.
 
 import { useRef, useState } from 'react';
+import { fileToBacklog } from '../../../core/backlog';
 import { sendInboxItems } from '../../../core/inbox';
 import type { PlanChange } from '../../../core/plan';
 import type { InboxRow } from '../../../core/queries';
@@ -14,11 +14,12 @@ import { useUndoable } from '../useUndoable';
 import { Button } from '../ds/Button';
 import { ConfirmQuestion } from '../ds/Parts';
 import { AddTo } from './AddTo';
+import type { AddPlace } from './AddTo';
 
 const items = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
 
-export function SelectBar(props: { selected: readonly InboxRow[]; total: number; phone: boolean; onDone(gone: readonly string[]): void; part?: 'add' | 'delete' }) {
-  const { selected, phone, part } = props;
+export function SelectBar(props: { selected: readonly InboxRow[]; total: number; onDone(gone: readonly string[]): void }) {
+  const { selected } = props;
   const { clock } = useApp();
   const land = useFocusLanding();
   // Each action comes back with what it wrote, for the undo history.
@@ -36,7 +37,8 @@ export function SelectBar(props: { selected: readonly InboxRow[]; total: number;
     const done = await withUndo((w) => fn(w, ids), message, { name, subject }, { focusUndo: ids.length === props.total });
     if (done) props.onDone(ids);
   };
-  const add = (place: { id: string | null; name: string }) => void apply((w, ids) => sendInboxItems(w, ids, place.id), `Added ${items(n)} to ${place.name}.`, 'Add');
+  const add = (place: AddPlace) =>
+    void apply((w, ids) => (place.goal ? fileToBacklog(w, place.goal, ids, clock) : sendInboxItems(w, ids, place.project ?? null)), `Added ${items(n)} to ${place.name}.`, 'Add');
   const remove = () => void apply((w, ids) => deleteTasks(w, ids, clock), `Deleted ${items(n)}.`, 'Delete');
   // The question takes the button's place with focus on its Cancel, and Cancel puts focus back on Delete….
   const ask = (on: boolean) => {
@@ -61,12 +63,10 @@ export function SelectBar(props: { selected: readonly InboxRow[]; total: number;
   }
   return (
     <div ref={bar} className="inboxacts">
-      {part !== 'delete' && <AddTo disabled={n === 0 || pending} phone={phone} onAdd={add} />}
-      {part !== 'add' && (
-        <Button variant="destructive" size={phone ? 'default' : 'compact'} type="button" data-delete disabled={n === 0} onClick={() => ask(true)}>
-          Delete…
-        </Button>
-      )}
+      <AddTo disabled={n === 0} pending={pending} onAdd={add} />
+      <Button variant="destructive" size="compact" type="button" data-delete disabled={n === 0} onClick={() => ask(true)}>
+        Delete…
+      </Button>
     </div>
   );
 }

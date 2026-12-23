@@ -117,14 +117,14 @@ export async function busyMinute(page: Page, api: StandIn, phone: boolean): Prom
     await expect(page.locator('.toast').last()).toContainText(`Marked ${title} done.`);
     await synced(api, start + 2 + i);
   }
-  await card.getByRole('button', { name: 'Close', exact: true }).click();
+  await card.getByRole('button', { name: 'Close' }).click();
 
   await nav.getByRole('button', { name: 'Today' }).click();
   const drawn = page.getByRole(phone ? 'slider' : 'button', { name: new RegExp(`^${BLOCK_TASK}, `) });
   await drawn.scrollIntoViewIfNeeded();
   await drawn.focus();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByText(new RegExp(`^${BLOCK_TASK} is now `))).toBeVisible();
+  await expect(page.getByText(new RegExp(`^Moved ${BLOCK_TASK} to `))).toBeVisible();
   await synced(api, start + 5);
 
   await syncNow(page, phone);

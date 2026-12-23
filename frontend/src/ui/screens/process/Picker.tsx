@@ -6,9 +6,9 @@
 // only when no place matches does one move to the top and take the light. Picking a project or One offs, by Enter or a tap, only chooses where the item goes: closed, the field shows that
 // place and the card's filled button adds the item there; a goal's No project adds it there at once. A foot row opens its
 // own chooser or form. The list never opens by itself. On desktop it opens as a popover under the field, capped at the
-// window less its gutters so the foot stays whole while the places scroll, and above the field only when below can't
-// hold the foot and a few places; with too little room either way, the whole list scrolls as one. On phone the field is a
-// button that opens it in a sheet, ready to search, where the foot follows the projects.
+// window less its gutters so the foot stays whole while the places scroll; with too little room for that, the card
+// scrolls to hold it. On phone the field is a button that opens it in a sheet, ready to search, where the foot follows
+// the projects.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, MutableRefObject, ReactNode, RefObject } from 'react';
@@ -18,7 +18,6 @@ import { matcher } from '../../../core/search';
 import { count, mark } from '../../components/SearchList';
 import { Sheet } from '../../components/Sheet';
 import type { Destination, PickGroup } from './data';
-import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { KindMark } from '../../components/ds/Parts';
 
@@ -60,11 +59,11 @@ type Row =
 /** What the foot rows that aren't a new home say. */
 const SOMEWHERE = { note: 'Save as a note…' } as const;
 /** The words each kind of save is found by besides its name, and One offs' (the full-text search spec). */
-const SAVE_WORDS: Record<Foot, string> = { note: `${SOMEWHERE.note} notes`, project: 'New project', practice: 'New practice', goal: 'New goal' };
+const SAVE_WORDS: Record<Foot, string> = { note: `${SOMEWHERE.note} notes`, project: 'Add new project', practice: 'Add new practice', goal: 'Add new goal' };
 const ONE_OFFS_WORDS = 'One offs one off oneoff';
 /** The keys that open a foot row from anywhere on the card. A new project has none: the list is its way in. */
 const FOOT_KEYS: Partial<Record<Foot, string>> = { note: 'K', practice: 'P', goal: 'G' };
-/** On desktop, the least room for places beside the foot before the list opens above the field instead: about three rows. */
+/** On desktop, the least room for places beside the foot before the card scrolls to hold the list: about three rows. */
 const LEAST_PLACES = 132;
 
 export function Picker(props: {
@@ -197,9 +196,8 @@ export function Picker(props: {
     if (q === null && field && document.activeElement === field) field.select();
   }, [q, shownKey]);
   // On desktop the open list is a popover under the field, capped at the window less its gutters: the foot stays whole
-  // and the places scroll in what's left. Only when below can't hold the foot and a few places, and above has more room,
-  // does it open above. When neither can, the places stop scrolling on their own and the whole list scrolls, so every
-  // row can be reached.
+  // and the places scroll in what's left. When below can't hold the foot and a few places, it takes its place in the
+  // card instead, which scrolls to hold it, so it never covers the item.
   // shortcut: measured once, as it opens, so typing or resizing while it's open keeps that room; measure again if
   // someone hits that.
   useLayoutEffect(() => {
@@ -208,15 +206,11 @@ export function Picker(props: {
     const at = list.parentElement!.getBoundingClientRect();
     // The list's 6px gap from the field, and 16px from the window's edge.
     const below = window.innerHeight - at.bottom - 22;
-    const above = at.top - 22;
     const foot = list.querySelector<HTMLElement>('.pkfoot')?.offsetHeight ?? 0;
-    const need = foot + LEAST_PLACES;
-    const up = below < need && above > below;
-    const room = Math.max(0, up ? above : below);
-    list.toggleAttribute('data-up', up);
-    list.toggleAttribute('data-short', room < need);
-    list.style.setProperty('--room', `${room}px`);
-    list.style.setProperty('--places', `${Math.max(0, room - foot - 2)}px`);
+    const held = below < foot + LEAST_PLACES;
+    list.toggleAttribute('data-held', held);
+    list.style.setProperty('--places', `${held ? LEAST_PLACES : below - foot - 2}px`);
+    if (held) list.scrollIntoView?.({ block: 'nearest' });
   }, [open, phone]);
   // The lit row stays in view as the arrows move it.
   useEffect(() => {
@@ -240,7 +234,7 @@ export function Picker(props: {
   const footWords = (f: Foot) => {
     if (f === 'note') return SOMEWHERE[f];
     const made = homeName(f, typed, props.item);
-    return typed ? `New ${f} “${made.name}”` : `New ${f}`;
+    return typed ? `Add ${f} “${made.name}”` : `Add ${f}`;
   };
   const labelOf = (row: Row) => (row.kind === 'own' ? (props.ownNote ?? null) : !first || row.kind === 'project' ? null : LABELS[row.kind === 'one' ? 'one' : row.foot]);
   const option = (row: Row) => {
@@ -468,13 +462,7 @@ export function Picker(props: {
           {sameSaid}
         </div>
         {open && (
-          <Sheet label={LABEL} tall className="pksheet" onClose={reset}>
-            <div className="between">
-              <h2>{LABEL}</h2>
-              <Button type="button" onClick={reset}>
-                Close
-              </Button>
-            </div>
+          <Sheet title={LABEL} tall className="pksheet" onClose={reset}>
             <div className="pkfield">
               <Icon name="search" />
               {field({ placeholder: PLACEHOLDER, autoFocus: true })}

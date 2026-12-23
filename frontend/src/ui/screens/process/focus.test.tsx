@@ -77,5 +77,5 @@ it('focus lands in Add to on the card a step goes to, even when its save finishe
   await userEvent.click(picker());
   await userEvent.click(within(card()).getByRole('option', { name: 'One offs' }));
   await step('Add to One offs', 'Fix the gate');
-  await step('Undo and go back', 'Call the bank');
+  await step('Undo', 'Call the bank');
 });

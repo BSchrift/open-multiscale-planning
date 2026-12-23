@@ -1,7 +1,7 @@
 // Later on One offs, at desktop and phone size: set from a task's popup until a date, folded into the closed Later
 // group, then back at the top on that day; and the group by keyboard alone, with focus after Bring back. The device
 // setting that shows Later is on for these (ui/app/laterSetting.ts).
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, saved } from './seed';
 import type { Seed } from './seed';

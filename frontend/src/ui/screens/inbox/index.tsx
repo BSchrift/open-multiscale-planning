@@ -85,16 +85,16 @@ export default function Screen(props: ScreenProps) {
 
   if (phone) {
     // While Process's bar shows, the + steps aside for it, so the row under the title ends with Capture.
-    const capture = n > 0 && <Button variant="icon" icon="plus" label="Capture" type="button" onClick={() => nav.openOverlay('capture')} />;
+    const capture = n > 0 && <Button icon="plus" label="Capture" type="button" onClick={() => nav.openOverlay('capture')} />;
     return (
       <div className="stack inboxdocked" style={tray ? ({ '--tray': `${tray}px` } as CSSProperties) : undefined}>
         {title}
         <InboxList rows={shown} phone onOpen={process} colourOf={tagColour} filter={filter} lead={(selecting) => !selecting && slot} trail={capture} />
         {nothing}
         {n > 0 && (
-          <button ref={start} className="tray go" type="button" aria-label={startName} onClick={() => process()}>
+          <Button ref={start} variant="primary" className="tray go" type="button" label={startName} onClick={() => process()}>
             {startText}
-          </button>
+          </Button>
         )}
       </div>
     );

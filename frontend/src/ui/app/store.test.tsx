@@ -122,16 +122,25 @@ describe('useQuery', () => {
 
   // A sync ends by writing when it last synced. Throwing away the read that lands in kept a change made just before from
   // showing until every screen had read again, which on a long history took seconds (e2e/stack/history-journey.spec.ts).
-  it("shows a read that only the sync's status changed during, then reads again", async () => {
+  // Reading again for it took as long, for a query that doesn't read the sync's status, and the next change, such as an
+  // Undo, waited behind that read and was drawn two reads later: 15 seconds on the five-year journey.
+  it.each([
+    ["reads the sync's status", true, 2],
+    ["doesn't read the sync's status", false, 1],
+  ])("shows a read that only the sync's status changed during, and reads again only for a query that %s", async (_, status, readsAfter) => {
     let gate: Promise<void> | null = null;
     let reads = 0;
     function Gated() {
-      const { data } = useQuery(async (sql) => {
-        reads++;
-        const titles = (await listRecords(sql, 'task')).map((t) => t.title).join(',');
-        if (gate) await gate;
-        return titles;
-      }, []);
+      const { data } = useQuery(
+        async (sql) => {
+          reads++;
+          const titles = (await listRecords(sql, 'task')).map((t) => t.title).join(',');
+          if (gate) await gate;
+          return titles;
+        },
+        [],
+        { status },
+      );
       return <div data-testid="titles">{data ?? 'none yet'}</div>;
     }
     const platform = await setup(<Gated />);
@@ -146,7 +155,70 @@ describe('useQuery', () => {
     gate = new Promise(() => undefined);
     act(() => open());
     await waitFor(() => expect(screen.getByTestId('titles').textContent).toBe('Paint the fence'));
-    expect(reads).toBe(before + 2);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(reads).toBe(before + readsAfter);
+  });
+
+  // On the five-year journey an Undo's read waited behind the rest of the card to plan's read of the move before it, which
+  // the Undo had made stale (e2e/stack/history-journey.spec.ts).
+  it('stops the rest of a read a change lands in, so the read of that change waits behind none of it', async () => {
+    let gate: Promise<void> | null = null;
+    let atGate!: () => void;
+    let ran = 0;
+    function Stepped() {
+      const { data } = useQuery(async (sql) => {
+        const titles = (await listRecords(sql, 'task')).map((t) => t.title).join(',');
+        if (gate) {
+          atGate();
+          await gate;
+        }
+        // Then one statement after another, as Today reads. One stopped answers with no rows, without running.
+        for (let i = 0; i < 5; i++) ran += (await sql.all('SELECT 1')).length;
+        return titles;
+      }, []);
+      return <div data-testid="titles">{data ?? 'none yet'}</div>;
+    }
+    const platform = await setup(<Stepped />);
+    await waitFor(() => expect(screen.getByTestId('titles').textContent).toBe(''));
+    let open!: () => void;
+    gate = new Promise((resolve) => (open = resolve));
+    const waiting = new Promise<void>((resolve) => (atGate = resolve));
+    const before = ran;
+    await act(() => transact(platform.db, clock, (w) => w.create('task', { kind: 'inbox', title: 'A' })));
+    await waiting;
+    await act(() => transact(platform.db, clock, (w) => w.create('task', { kind: 'inbox', title: 'B' })));
+    gate = null;
+    act(() => open());
+    await waitFor(() => expect(screen.getByTestId('titles').textContent).toBe('A,B'));
+    expect(ran - before).toBe(5);
+  });
+
+  it("reads a sync's status change only where the query reads the status", async () => {
+    const reads = { status: 0, records: 0 };
+    function Counted(props: { status: boolean }) {
+      const key = props.status ? 'status' : 'records';
+      const { data } = useQuery(
+        async (sql) => {
+          reads[key]++;
+          return (await listRecords(sql, 'task')).length;
+        },
+        [],
+        { status: props.status },
+      );
+      return <div data-testid={key}>{data ?? 'none yet'}</div>;
+    }
+    const platform = await setup(
+      <>
+        <Counted status />
+        <Counted status={false} />
+      </>,
+    );
+    await waitFor(() => expect(screen.getByTestId('records').textContent).toBe('0'));
+    await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('0'));
+    const before = { ...reads };
+    act(() => platform.db.notifyChanged({ source: 'status' }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(reads).toEqual({ status: before.status + 1, records: before.records });
   });
 
   // Panes stay mounted behind the tab showing. Every screen reading every change through the database's one queue left
@@ -257,7 +329,7 @@ describe('useMutation', () => {
     }
     const platform = await setup(<Bad />);
     await userEvent.click(screen.getByText('go'));
-    await screen.findByText("Couldn't save that. Try again.");
+    await screen.findByText("Couldn't save your change.");
     expect(await platform.db.all('SELECT * FROM records')).toEqual([]);
     spy.mockRestore();
   });

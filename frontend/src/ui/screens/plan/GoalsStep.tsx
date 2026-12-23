@@ -75,7 +75,7 @@ function Rename(props: { goal: Objective; phone: boolean; onSave(title: string):
   return (
     <form className="stack8 grow" aria-label={`Rename ${props.goal.title}`} onSubmit={submit} onKeyDown={(event) => event.key === 'Escape' && props.onDone()}>
       <div className="row">
-        <input maxLength={MAX_TITLE} className="field grow" aria-label="Goal name" {...tie.field()} autoFocus value={name} onChange={(event) => (setName(event.target.value), setError(''))} />
+        <input maxLength={MAX_TITLE} className="field grow" aria-label={`Goal name, ${props.goal.title}`} {...tie.field()} autoFocus value={name} onChange={(event) => (setName(event.target.value), setError(''))} />
         <Button {...btn} variant="primary" type="submit">
           Save
         </Button>
@@ -380,7 +380,7 @@ export function GoalsStep(props: {
     void setGoal(g, fields, text);
   };
   const notNowFields = { state: 'not_now' as const, not_now_until: askAgain };
-  const notNowText = (g: Objective) => `${g.title}: not now, asking again ${formatDate(askAgain)}.`;
+  const notNowText = (g: Objective) => `Moved ${g.title} to Not now, asking again ${formatDate(askAgain)}.`;
 
   // In the project colour its blocks have on the week, with the status the Goals page gives it.
   const block = (plan: ProjectPlan, g: Objective) => {
@@ -508,7 +508,7 @@ export function GoalsStep(props: {
         )}
         {backlogBlock(g, asks)}
         {!has && <div className="small quiet">No practices or projects</div>}
-        {late > 0 && <div className="small overtext">{plural(late, 'project')} late</div>}
+        {late > 0 && <div className="small overtext">{plural(late, 'project')} overdue</div>}
         {asks && (
           <div className="row" role="group" aria-label={`Still a goal: ${g.title}?`}>
             <span className="small quiet grow">Nothing active. Still a goal?</span>
@@ -560,7 +560,7 @@ export function GoalsStep(props: {
       {later && <OneOffsLater oneOffs={data.oneOffs} touches={data.touches} on={on} act={act} clock={ctx.clock} />}
       {newOpen || goals.length === 0 ? (
         <NewGoalForm
-          label="New goal"
+          label="Goal name"
           submit="Add goal"
           autoFocus={goals.length > 0}
           onAdd={async (title) => !!(await add.goal(title))}
@@ -569,7 +569,7 @@ export function GoalsStep(props: {
       ) : (
         <div>
           <Button ref={newRef} {...btn} icon="plus" type="button" onClick={() => setNewOpen(true)}>
-            New goal
+            Add goal
           </Button>
         </div>
       )}

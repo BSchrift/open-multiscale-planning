@@ -1,14 +1,14 @@
 // To schedule, on both layouts: work in the week waiting for a time, as cards that drag onto a day or open their
 // suggested times.
 
-import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, today, weekday, weekStart } from '../../../core/dates';
+import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, spokenMinutes, today, weekday, weekStart } from '../../../core/dates';
 import { whySaid } from '../../../core/setTimes';
 import { practiceTime } from '../../../core/slots';
 import type { Slot, SlotContext } from '../../../core/slots';
 import { useApp } from '../../app/store';
 import { dragCard } from '../../components/weekgrid';
 import { KIND_WORD } from '../../components/blocks/describe';
-import { DAY_NAMES, sayMinutes, sayTime } from '../../components/editors/PracticeSchedule';
+import { DAY_NAMES, sayTime } from '../../components/editors/PracticeSchedule';
 import { TaskName } from '../../components/task/TaskName';
 import { useOpenPractice } from '../../components/blocks/BlockName';
 import { dayName } from '../../components/weekgrid';
@@ -38,8 +38,8 @@ const sessionDay = (item: LaneItem) => {
  *  line and dates. */
 export function laneWords(item: LaneItem): string {
   const s = sessionDay(item);
-  if (s && item.why) return `${sayMinutes(item.length)} on ${DAY_NAMES[s.day]}, ${sayTime(item.why.time)} ${item.why.why}`;
-  if (s) return `${sayMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? '' : ` around ${sayTime(s.time)}`}`;
+  if (s && item.why) return `${spokenMinutes(item.length)} on ${DAY_NAMES[s.day]}, ${sayTime(item.why.time)} ${item.why.why}`;
+  if (s) return `${spokenMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? '' : ` around ${sayTime(s.time)}`}`;
   if (item.practice || item.carried) return item.line.replace(' · ', ', ');
   const when = datesText(item.dates);
   const why = item.why ? `, ${sayTime(item.why.time)} ${item.why.why}` : '';
@@ -144,7 +144,7 @@ export function LaneActions(props: {
     <>
       <div>
         {/* A task's name opens its popup, and a practice's opens its own, with no block yet. */}
-        <div className="strong mhead">
+        <div className="strong">
           {item.task ? (
             <TaskName className="rowname" id={item.task.id} title={item.title} details={!!item.task.notes} />
           ) : item.practice ? (
@@ -172,11 +172,11 @@ export function LaneActions(props: {
         <div className={layout === 'phone' ? 'stack8' : 'row'} role="group" aria-label={`Suggested times for ${item.title}`}>
           {item.offers.map((o, i) => (
             <Button key={`${o.date}${o.start}`} {...btn} variant={i === 0 ? 'primary' : 'secondary'} type="button" onClick={() => props.onPlace(o)}>
-              {o.date > lastDay ? dayName(o.date) : dayName(o.date).slice(0, 3)} {formatTimeOfDay(o.start)} to {formatTimeOfDay(o.end)}
+              {o.date > lastDay ? dayName(o.date) : dayName(o.date).slice(0, 3)}, {formatTimeOfDay(o.start)} to {formatTimeOfDay(o.end)}
             </Button>
           ))}
           {item.offers.length === 0 && (
-            <p className="small">{s ? `No open time on ${DAY_NAMES[s.day]}. Drag it to any time.` : 'No open time fits it this week. Drag it to any time.'}</p>
+            <p className="small">{s ? `No open time on ${DAY_NAMES[s.day]}.` : 'No open time this week.'}</p>
           )}
         </div>
       )}

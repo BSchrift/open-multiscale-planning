@@ -3,7 +3,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { chooseFromMenu, home, onMac } from '../platform';
-import { pane } from '../seed';
+import { drawn, pane } from '../seed';
 
 export { pane };
 
@@ -57,6 +57,7 @@ export async function tab(page: Page, phone: boolean, name: string) {
     await nav.getByRole('button', { name: new RegExp(`^${name}`) }).click();
   }
   await expect(pane(page, name).getByRole('heading').first()).toBeVisible();
+  await drawn(page);
 }
 
 /** Sets an estimate or aim slider to a step: 5-minute steps to 2h, so 12 is 1h and 18 is 1h 30m. */
@@ -139,7 +140,7 @@ export async function addTasks(page: Page | Locator, milestone: string, tasks: r
   }
   await editor.getByRole('button', { name: 'Close' }).click();
   await expect(editor).toHaveCount(0);
-  for (const t of tasks) await expect(page.getByRole('button', { name: `Edit task ${t.title}, ${t.estimate}` })).toBeVisible();
+  for (const t of tasks) await expect(page.getByRole('button', { name: `${t.title}, ${t.estimate}` })).toBeVisible();
 }
 
 /**
@@ -165,13 +166,17 @@ export async function processTo(page: Page, phone: boolean, place: string) {
   }
 }
 
-/** Delete…: its own button in the phone's thumb bar, in More's menu on desktop. The question that follows is the caller's. */
+/**
+ * Delete…: its own button in the phone's thumb bar, in More's menu on desktop, macOS's own in the Mac app. The question
+ * that follows is the caller's.
+ */
 export async function deleteFromProcess(page: Page) {
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   const own = card.getByRole('button', { name: 'Delete…', exact: true });
   if (await own.count()) return own.click();
+  await chooseFromMenu(page, 'Delete');
   await card.getByRole('button', { name: /^More for / }).click();
-  await page.getByRole('menuitem', { name: 'Delete…' }).click();
+  if (!onMac) await page.getByRole('menuitem', { name: 'Delete…' }).click();
 }
 
 /** Opens Process's place list, under the field on desktop and in its sheet on phone, and chooses a row in it. */

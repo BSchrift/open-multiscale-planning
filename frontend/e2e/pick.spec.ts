@@ -1,10 +1,10 @@
 // Pick tasks, this stretch first, at desktop and phone size: every way a task could go unseen, walked on the proposal's
 // sample week, and the toggle that shows what's outside this stretch in place.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { NOW, SAMPLE } from './pick-sample';
-import { expectOnTop, expectTapTarget, openSeeded, readRecord, startPlanningOnToday } from './seed';
+import { arrived, expectOnTop, expectTapTarget, openSeeded, readRecord, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -19,7 +19,7 @@ async function openPick(page: Page, records: readonly Seed[] = SAMPLE, now = NOW
 }
 
 const project = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-const row = (page: Page, title: string) => page.locator('li', { has: page.getByRole('button', { name: `Edit task ${title}`, exact: true }) });
+const row = (page: Page, title: string) => page.locator('li', { has: page.getByRole('button', { name: `${title}`, exact: true }) });
 
 test('walks every way a task could go unseen, and the toggle shows the rest in place', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
@@ -40,9 +40,9 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
     await line.click();
   }
 
-  // 4. Behind pace outside this stretch: shown with the reason, its tasks folded and counted, no estimate too (10).
+  // 4. Behind outside this stretch: shown with the reason, its tasks folded and counted, no estimate too (10).
   const guitar = project(page, 'Learn the guitar');
-  await expect(guitar.getByRole('heading', { level: 3 })).toContainText('Behind pace');
+  await expect(guitar.getByRole('heading', { level: 3 })).toContainText('Behind');
   await expect(guitar.getByRole('button', { name: 'Show 3 tasks in Learn the guitar, outside this stretch: Learn three songs, by Jan 31, 1h 30m, 1 with no estimate' })).toBeVisible();
 
   // 9. New since the stretch was planned: shown whole, tagged.
@@ -64,7 +64,7 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   // 5. A task that needs a new time is in one group above the projects, once, answered on its row.
   const group = page.getByRole('region', { name: 'Needs a new time' });
   const measure = group.locator('li[data-task="k3"]');
-  await expect(measure).toContainText('Kitchen renovation · Missed Thu Nov 12 · 1h');
+  await expect(measure).toContainText('Kitchen renovation · Not done Thu Nov 12 · 1h');
   const thisWeek = measure.getByRole('button', { name: 'Add to Nov 16 to 22' });
   await expect(thisWeek).toBeVisible();
   await expect(measure.getByRole('button', { name: 'Drop Measure the walls' })).toBeVisible();
@@ -96,7 +96,7 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   // 11. One offs always show, and what's still in the Inbox is counted, with a way back.
   const oneOffs = project(page, 'One offs');
   await expect(oneOffs.getByRole('heading', { level: 4 })).toHaveText(['This week', 'Not picked']);
-  await expect(oneOffs).toContainText('2 still in your Inbox. Sort them to pick them here.');
+  await expect(oneOffs).toContainText('2 to sort in Inbox.');
 
   // 12. One number before Continue, and Show lists them by reason.
   // An overdue milestone counts once: its tasks aren't counted again as overdue.
@@ -170,10 +170,10 @@ test('walk case 3: a milestone added here is tagged to this stretch, reads "by D
     await page.getByRole('button', { name: 'Add a task, one off, milestone or project' }).click();
     await page.getByRole('button', { name: 'Milestone in Sort the photo albums' }).click();
   } else await report.getByRole('button', { name: 'Add milestone to Write the quarterly report' }).click();
-  const form = page.getByRole('form', { name: /^New milestone in / });
+  const form = page.getByRole('form', { name: /^Add milestone to / });
   await form.getByRole('textbox', { name: 'Milestone name' }).fill('Print and bind');
   await form.getByRole('button', { name: 'Add' }).click();
-  const tasks = page.getByRole('form', { name: /^New task in / });
+  const tasks = page.getByRole('form', { name: /^Add task to / });
   await tasks.getByRole('combobox', { name: 'Title' }).fill('Get a print quote');
   // The week planned, named by its dates, is on to start: off, the task isn't added to it.
   const planned = tasks.getByRole('group', { name: 'Add to a week' }).getByRole('button').first();
@@ -232,6 +232,7 @@ test('Change aims fits the window, and Save stays in reach while its aims scroll
   } else await page.getByRole('button', { name: 'Change aims for this week' }).click();
   const aims = page.getByRole('dialog', { name: 'Aims for this week' });
   await expect(aims.getByRole('slider').first()).toBeVisible();
+  await arrived(aims);
   const box = (await aims.boundingBox())!;
   expect(box.y, 'the popover starts in the window').toBeGreaterThanOrEqual(0);
   expect(box.y + box.height, 'the popover ends in the window').toBeLessThanOrEqual(page.viewportSize()!.height);
@@ -314,7 +315,7 @@ test("a task's time popover starts with no day, and Add day and Add time give it
     await page.emulateMedia({ colorScheme: 'light' });
   }
   await pop.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Collect the sources, Wed, 2pm to 4pm.')).toBeVisible();
+  await expect(page.getByText('Changed Collect the sources to Wed, 2pm to 4pm.')).toBeVisible();
   // Undo takes the day and time off the task. Read from the database: the popover takes the row as it was when opened, and
   // opened at once after Undo, on a slow runner, before Pick had read the change back.
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -360,4 +361,22 @@ test('at the largest text the days and times fit the popover', async ({ page }, 
   }
   await pop.getByLabel('Start time').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${process.env.SHOTS_DIR ?? info.outputDir}/phone-pick-day-largest-text-light.png` });
+});
+
+test("on phone, Pick tasks' heading is drawn as a heading: in the ink colour, in line with the step under it", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the phone's step header");
+  await openPick(page);
+  const heading = page.getByRole('heading', { name: 'Pick tasks', exact: true });
+  // Its header shares a class name with a search list's group labels, which are small, grey and inset.
+  const [colour, ink] = await heading.evaluate((h) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--ink)';
+    h.after(probe);
+    const both = [getComputedStyle(h).color, getComputedStyle(probe).color];
+    probe.remove();
+    return both;
+  });
+  expect(colour, 'the heading is in the ink colour').toBe(ink);
+  const left = (await heading.boundingBox())!.x;
+  expect(left, 'the heading starts where the Show buttons do').toBe((await page.getByRole('group', { name: 'Show' }).boundingBox())!.x);
 });

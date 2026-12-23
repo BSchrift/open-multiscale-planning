@@ -524,6 +524,7 @@ function start() {
   };
   powerMonitor.on('resume', wake);
   powerMonitor.on('unlock-screen', wake);
+  app.on('accessibility-support-changed', (_event, on) => mainWindow.webContents.send('screen-reader', on));
   // Each minute, with telemetry's heartbeat: Electron measures CPU and idle wakeups since it was last asked.
   handleFrom(main, 'energy:sample', () => ({
     power: { charging: !powerMonitor.isOnBatteryPower(), thermal: powerMonitor.getCurrentThermalState() },
@@ -634,6 +635,9 @@ function start() {
     if (bundles && web.root !== WEB_ROOT) bundles.confirm(web.build);
   });
 
+  ipcMain.on('screen-reader:get', (event) => {
+    event.returnValue = app.isAccessibilitySupportEnabled();
+  });
   ipcMain.on('app:signin-uri', (event) => {
     event.returnValue = `${__BUILD__.scheme}://auth/callback`;
   });

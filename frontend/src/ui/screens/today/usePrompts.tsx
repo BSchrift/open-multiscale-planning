@@ -85,7 +85,7 @@ export function usePrompts(
   }
 
   const review = () => setOpen(missed.length === 1 ? { kind: 'end', id: missed[0]!.id } : { kind: 'sheet' });
-  const title = `Check in on ${missed.length} missed ${missed.length === 1 ? 'block' : 'blocks'}`;
+  const title = `${missed.length} ${missed.length === 1 ? 'block' : 'blocks'} to answer`;
   // Out to the layout root, which keeps its styles: Today's pane is hidden while another tab shows, and a block
   // still asks then, so its sheet shows though the pane doesn't. shortcut: needs Today's pane mounted, true while the
   // app always opens on Today; move the prompts into the Shell if it ever opens elsewhere.

@@ -105,7 +105,7 @@ function WhatsNewSheet(props: { lines: readonly WhatsNewEntry[]; onClose(): void
         ))}
       </ul>
       <Button variant="primary" type="button" onClick={props.onClose}>
-        Got it
+        Close
       </Button>
     </Sheet>
   );

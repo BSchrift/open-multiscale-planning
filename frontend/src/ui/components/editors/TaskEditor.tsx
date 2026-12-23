@@ -130,7 +130,7 @@ export function TaskEditor(props: {
         }}
         group={plan ? plan.project.title : backlog ? backlogTitle(backlog.goalTitle) : ''}
         place={plan ? (milestone ? `m:${milestone}` : `p:${plan.project.id}`) : backlog ? `b:${backlog.goalId}` : ''}
-        newWords="New task"
+        newWords="Add task"
         chip={props.chip}
         tie={tie.field()}
       />

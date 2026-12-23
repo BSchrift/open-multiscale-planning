@@ -154,7 +154,7 @@ export function TagFilter(props: {
           aria-expanded={open}
           aria-keyshortcuts="Alt+T"
           label={filter ? `Tags, showing ${filter.tags.length === 1 ? 'only ' : ''}${tagsNamed(filter)}` : 'Tags, showing all'}
-          title="Show only a tag (⌥T)"
+          data-tip="Show only a tag (⌥T)"
           onClick={() => (open ? close() : setOpen(true))}
         >
           {held ?? 'Tags'}

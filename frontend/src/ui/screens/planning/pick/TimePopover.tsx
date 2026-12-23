@@ -68,7 +68,7 @@ function WeekCalendar(props: { days: readonly LocalDate[]; today: LocalDate; val
             }}
           >
             <span className="pickcalwd">{formatWeekday(d)[0]}</span>
-            <span className="pickcalnum">{Number(d.slice(8))}</span>
+            <span className={d === props.today ? 'pickcalnum todayfig' : 'pickcalnum'}>{Number(d.slice(8))}</span>
           </button>
         ))}
       </div>

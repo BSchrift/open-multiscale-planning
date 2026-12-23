@@ -41,7 +41,7 @@ backends.
 ```mermaid
 flowchart TB
   L6["<b>Against a deployment</b><br/>staging and prod, from the release pipeline<br/>deployed web app suite: 14 tests in 2 specs, at desktop and phone<br/>plus the integration, smoke, feed, sync, cross-version, retention and history suites"]
-  L5["<b>Native apps</b><br/>iPhone XCUITest: 66 tests in 11 classes, two builds<br/>Mac app on Electron: 30 tests in 4 specs, plus the 6 journeys<br/>widgets: 84 Swift tests and 12 renders at every text size"]
+  L5["<b>Native apps</b><br/>iPhone XCUITest: 66 tests in 11 classes, two builds<br/>Mac app on Electron: 41 tests in 4 specs of its own,<br/>the 539 desktop screen tests, and the 6 journeys<br/>widgets: 84 Swift tests and 12 renders at every text size"]
   L4["<b>Browser end to end</b><br/>screens and journeys: 464 tests in 90 specs, each in desktop Chromium and phone WebKit<br/>two devices on the local stack: 30 tests in 8 specs, and the five-year journey<br/>the last release beside this one: 29 tests"]
   L3["<b>Integration</b><br/>Go black-box suite: 101 tests against Docker stand-ins<br/>for DynamoDB, SSM, sign-in and Google"]
   L2["<b>Component</b><br/>Vitest in jsdom: 2,468 tests in 110 files under src/ui"]
@@ -61,7 +61,7 @@ flowchart TB
 | Browser screens and journeys | 464 tests in 90 specs, listed once for desktop and once for phone | `npx playwright test --list --reporter=json` in `frontend`, per project |
 | Two devices on the local stack | 30 tests in 8 specs, and the five-year journey | `npx playwright test -c e2e/stack/playwright.config.ts --list`, with `LOCAL_API_URL` set |
 | The last release beside this one | 29 tests in 1 spec | `npx playwright test -c e2e/compat/playwright.config.ts --list` |
-| Mac app | 30 tests in 4 specs, and the 6 journeys again | `npx playwright test -c electron/playwright.config.ts --list` |
+| Mac app | 41 tests in 4 specs of its own, the browser's 539 desktop screen tests in 95 specs, and the 6 journeys again | `npx playwright test -c electron/playwright.config.ts --list`, per project |
 | Against a deployment | 14 web app tests in 2 specs, at desktop and phone, and on staging the history project | `npx playwright test -c e2e/deployed/playwright.config.ts --list`, with a placeholder target |
 | iPhone | 66 XCUITest methods in 11 classes, beside a shared base class | `git grep -hP '^\s*func test\w*\(' -- frontend/ios/App/UITests` |
 | iPhone widgets | 96 tests: 84 in `WidgetCoreTests`, 12 renders in `WidgetUITests` | `git grep -cP '^\s*(@Test\|func test\w*\()' -- frontend/ios/App/MultiscaleWidgets` |
@@ -137,7 +137,7 @@ release pipeline, **nightly** a nightly run. A dash means the layer doesn't appl
 | Layer | Web desktop | Web phone | Mac app | iPhone | Widgets | Backend |
 | --- | --- | --- | --- | --- | --- | --- |
 | Unit and property | Vitest, core and UI: PR | the same code: PR | Vitest on `electron/`, and the core database tests under Electron's runtime: PR | shared core: PR | Swift package tests: PR when the widgets change, main | Go tests and fuzz seeds: PR; fuzzing: nightly |
-| Screens, end to end | Chromium at 1360 by 1000: PR | WebKit at iPhone 13 size: PR | Electron's own specs and the journeys: PR | XCUITest, extensions off and on: PR when the change reaches the iPhone, main | renders at every text size: PR when the widgets change, main | — |
+| Screens, end to end | Chromium at 1360 by 1000: PR | WebKit at iPhone 13 size: PR | Electron's own specs, every desktop screen spec and the journeys: PR | XCUITest, extensions off and on: PR when the change reaches the iPhone, main | renders at every text size: PR when the widgets change, main | — |
 | Two devices syncing | local stack: PR | — | two Mac apps on the local stack: PR | — | — | Go integration on Docker stand-ins: PR |
 | The last release beside this one | local stack: PR; staging: pipeline | — | — | — | — | — |
 | Staging's short retention | local stack: PR; staging: nightly | — | — | — | — | retention suite: nightly |
@@ -147,19 +147,20 @@ release pipeline, **nightly** a nightly run. A dash means the layer doesn't appl
 | Battery | busy minute: nightly | busy minute: nightly | busy minute and idle soak: nightly | — | — | — |
 
 The feature pages under [testing/](testing/) record, for each feature, whether end-to-end tests cover it on each
-platform. Counting their cells on 13 December 2026, leaving out cells marked n/a or covered by unit tests alone (the
+platform. Counting their cells on 21 December 2026, leaving out cells marked n/a or covered by unit tests alone (the
 widgets' page lists its 20 features by layer instead, and the Mac app's own page adds its features to the Mac column):
 
 | Platform | Covered | Partly | Missing |
 | --- | --- | --- | --- |
-| Web desktop | 238 | 6 | 3 |
-| Web phone | 238 | 10 | 13 |
-| Mac app | 76 | 20 | 164 |
-| iPhone | 55 | 16 | 206 |
+| Web desktop | 253 | 9 | 3 |
+| Web phone | 268 | 13 | 14 |
+| Mac app | 245 | 13 | 46 |
+| iPhone | 57 | 26 | 233 |
 
-The Mac app runs the journeys, not the seeded screen specs, since its production bundle has no seed hook, and the
-iPhone has one XCUITest class per main path rather than one test per feature. [testing.md](testing.md#not-covered-yet-and-why)
-lists the gaps and why.
+The Mac app runs the browser's desktop screen specs on a test build of its own bundle, so its column follows web
+desktop's, but for what it skips ([Screens in the Mac app](testing.md#screens-in-the-mac-app)) and what only the stack
+or the last release's bundle covers. The iPhone has one XCUITest class per main path rather than one test per feature.
+[testing.md](testing.md#not-covered-yet-and-why) lists the gaps and why.
 
 ## From push to prod
 
@@ -210,6 +211,7 @@ the wait for a runner, from `gh run list --workflow ci.yml --status success` and
 | e2e-compat | yes | `scripts/e2e.sh compat`: the last release's web bundle beside this one | 4.0 min | 4.3 min |
 | e2e-staging-retention | yes | `RETENTION=staging scripts/e2e.sh stack compat`: both with staging's retention of minutes | 10.5 min | 11.8 min |
 | e2e-electron | yes | `scripts/e2e.sh electron`: the Mac app's own specs and the journeys, under xvfb | 4.3 min | 4.5 min |
+| e2e-electron-screens | no | `scripts/e2e.sh electron-screens`: the desktop screen specs in the Mac app, under xvfb, in four shards of one app at a time | 4.7 min, its longest shard on 21 December | — |
 | ios-simulator (NO) | no | `make test-ios` with the extensions off, on macOS | 30.4 min | 33.5 min |
 | ios-simulator (YES) | no | `make test-ios` with the extensions on, on macOS | 34.5 min | 39.5 min |
 | ios | no | one result for both builds | seconds | seconds |
@@ -237,6 +239,8 @@ gantt
   e2e-stack             :after f, 8m
   e2e-electron          :after f, 4m
   e2e-compat            :after f, 4m
+  section Not required, Linux
+  e2e-electron-screens  :after f, 5m
   section Not required, macOS
   ios-simulator YES     :after f, 35m
   ios-simulator NO      :after f, 30m

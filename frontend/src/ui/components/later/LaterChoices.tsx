@@ -3,8 +3,8 @@
 // the writes, each with its toast and Undo.
 
 import { useState } from 'react';
-import { addDays, today } from '../../../core/dates';
-import { bringBack, laterChoices, setLater, untilWords } from '../../../core/later';
+import { addDays, formatDate, today } from '../../../core/dates';
+import { bringBack, laterChoices, setLater } from '../../../core/later';
 import { getSettings } from '../../../core/records';
 import type { LocalDate, Task } from '../../../core/types';
 import { recorded } from '../../../core/undo';
@@ -43,7 +43,6 @@ export const laterEntries = (choices: readonly LaterChoice[]): MenuEntry[] => [.
  */
 export function LaterSheet(props: { choices: readonly LaterChoice[]; onChoose(id: string): void; onClose(): void }) {
   const [none, week, stretch] = props.choices;
-  const day = useToday();
   const row = (id: string, label: string, hint?: string) => (
     <button key={id} className="laterrow" type="button" aria-label={hint ? `${label}, ${hint.toLowerCase()}` : undefined} onClick={() => props.onChoose(id)}>
       {label}
@@ -60,8 +59,8 @@ export function LaterSheet(props: { choices: readonly LaterChoice[]; onChoose(id
       </div>
       <div className="laterrows">
         {none && row(none.id, none.label)}
-        {week && row(week.id, untilWords(week.until, day), 'Next week')}
-        {stretch?.until && row(stretch.id, untilWords(stretch.until, day), 'Next stretch')}
+        {week && row(week.id, week.label, 'Next week')}
+        {stretch?.until && row(stretch.id, `Until ${formatDate(stretch.until)}`, 'Next stretch')}
         {row(UNTIL_A_DATE, 'Until a date…')}
       </div>
     </Sheet>

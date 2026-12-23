@@ -5,7 +5,7 @@ final class DoneUITests: ShellTestCase {
     func testFromTodaysLineToDoneABlockNotMarkedYetIsMarkedDoneWithUndoThenADayGoneByOnTodaysStripAndMoreOpenDone() {
         // Read before the launch, which shifts the app's clock to the same 10am.
         let today = appToday()
-        let todayTitle = written(today, "EEEE, MMM d")
+        let todayTitle = written(today, "EEEE MMM d")
         let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today)!
         let lastMonday = Calendar.current.date(byAdding: .day, value: -7, to: monday(of: today))!
         let app = launchApp(seed: "Seed done", toastsStay: true)
@@ -24,7 +24,7 @@ final class DoneUITests: ShellTestCase {
         // Mark how it went asks the missed blocks question, and the answer's toast has Undo.
         let mark = app.labeled("Mark how it went: Shape the dough")
         let done = app.labeled("Done: Shape the dough")
-        let said = app.webText("Shape the dough: done.")
+        let said = app.webText("Answered Shape the dough with Done.")
         app.tap(mark, until: done)
         app.tap(done, until: said)
         app.tapLabeled("Undo", until: mark)
@@ -39,8 +39,8 @@ final class DoneUITests: ShellTestCase {
         exists(app.labeled("Shape the dough"))
 
         // A day back has nothing done, and Next day comes back to today, the last day there is.
-        app.tapLabeled("Previous day", until: app.labeled(written(yesterday, "EEEE, MMM d")))
-        exists(app.labeled("Nothing done on \(written(yesterday, "EEEE"))"))
+        app.tapLabeled("Previous day", until: app.labeled(written(yesterday, "EEEE MMM d")))
+        exists(app.labeled("Nothing done on \(written(yesterday, "EEEE"))."))
         app.tapLabeled("Next day", until: app.labeled(todayTitle))
         XCTAssertFalse(app.labeled("Next day").isEnabled, "Next day goes past today")
 
@@ -53,7 +53,7 @@ final class DoneUITests: ShellTestCase {
         let heading = app.labeled("Done on \(written(lastMonday, "EEE MMM d")): nothing done")
         app.tapLabeled("Previous week", until: heading)
         app.tap(heading, until: app.labeled("Back to Today"))
-        exists(app.labeled(written(lastMonday, "EEEE, MMM d")))
+        exists(app.labeled(written(lastMonday, "EEEE MMM d")))
         app.tapLabeled("Back to Today")
 
         // Done lives under More, whose row says the day so far. The tree can hold More as first read, before its lines
@@ -83,7 +83,7 @@ final class AnalyticsUITests: ShellTestCase {
         exists(app.labeled("Analytics"))
         exists(app.labeled(weekLabel(monday)))
         exists(app.labeled("This week, so far"))
-        exists(app.labeled("Learn to bake bread: 1h delivered of 2h planned"))
+        exists(app.labeled("Learn to bake bread: 1h worked of 2h planned"))
         exists(app.labeled("Project tasks: 1 done, 0 partly, 1 not done"))
         XCTAssertFalse(app.labeled("Next week").isEnabled, "Next week goes past this week")
 
@@ -120,7 +120,7 @@ private func monday(of date: Date) -> Date {
     Calendar.current.date(byAdding: .day, value: -((Calendar.current.component(.weekday, from: date) + 5) % 7), to: date)!
 }
 
-/// A date as the app writes it, in English whatever the Simulator's language: "Friday, Nov 13" is EEEE, MMM d.
+/// A date as the app writes it, in English whatever the Simulator's language: "Friday Nov 13" is EEEE MMM d.
 private func written(_ date: Date, _ format: String) -> String {
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")

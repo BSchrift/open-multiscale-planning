@@ -11,12 +11,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { webAddress } from '../../../core/attachments';
 import { currentBlock, isPaused, nextBlock, pauseWords, ringFill, timeLeftMs, timeSpentMs } from '../../../core/blocks';
-import { formatTime, instantMs } from '../../../core/dates';
+import { formatTime, instantMs, spokenMinutes } from '../../../core/dates';
 import { notesLines } from '../../../core/notes';
 import { taskAttachments } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
-import { plural } from '../../../core/words';
 import type { Layout } from '../../app/registry';
 import { useProcessKeys } from '../../app/processKeys';
 import { requestPrompt } from '../../app/reminders';
@@ -44,12 +43,6 @@ function Countdown(props: { block: BlockRow; now: number }) {
   );
 }
 
-/** '22 minutes', '1 hour 4 minutes', for screen readers, which read '1h 4m' letter by letter. */
-export function spoken(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return [h ? plural(h, 'hour') : '', m || !h ? plural(m, 'minute') : ''].filter(Boolean).join(' ');
-}
 
 /** What a tap on the ring does: two bars to pause, a triangle to resume. */
 function Sign(props: { paused: boolean }) {
@@ -106,7 +99,7 @@ export function SpentRing(props: { block: BlockRow; now: number; phone: boolean;
   const fill = ringFill(block, now);
   const percent = Math.round(fill * 100);
   // The name says what a tap does first, then the time spent, which the ring doesn't show, and the percent it does.
-  const label = `${paused ? 'Resume' : 'Pause'}, ${spoken(spent)} spent, ${percent}% of the block`;
+  const label = `${paused ? 'Resume' : 'Pause'}, ${spokenMinutes(spent)} worked, ${percent}% of the block`;
   return (
     <button
       type="button"
@@ -157,7 +150,7 @@ function ClockLabel(props: { block: BlockRow; now: number; phone: boolean }) {
               <circle className="rtrack" cx="8" cy="8" r="6" strokeDasharray={segments(2 * Math.PI * 6)} />
               <circle className="rfill" cx="8" cy="8" r="6" strokeDasharray={dash(0.38, 2 * Math.PI * 6)} />
             </svg>
-            Time spent, filling toward the end
+            Time worked, filling toward the end
           </div>
           <div className="nowkeyrow">
             <Sign paused={false} />
@@ -223,13 +216,13 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
     const started = !!cur.started_at;
     const paused = isPaused(cur);
     const markDone = (
-      <Button type="button" className={phone ? 'grow' : undefined} disabled={actions.pending} onClick={() => void actions.markDoneNow(cur, next)}>
+      <Button type="button" className={phone ? 'grow' : undefined} pending={actions.pending} onClick={() => void actions.markDoneNow(cur, next)}>
         Mark done now
       </Button>
     );
     const stop =
       started && cur.task_id ? (
-        <Button type="button" className={phone ? 'grow' : undefined} disabled={actions.pending} onClick={() => requestPrompt(cur.id, true)}>
+        <Button type="button" className={phone ? 'grow' : undefined} pending={actions.pending} onClick={() => requestPrompt(cur.id, true)}>
           Stop for now
         </Button>
       ) : null;
@@ -278,11 +271,11 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
           <div className="row">
             {!started && (
               <>
-                <Button variant="primary" className={phone ? ' grow' : ''} type="button" disabled={actions.pending} onClick={() => thenFocus(actions.start(cur))}>
+                <Button variant="primary" className={phone ? ' grow' : ''} type="button" pending={actions.pending} onClick={() => thenFocus(actions.start(cur))}>
                   Start
                 </Button>
                 {next && (
-                  <Button type="button" disabled={actions.pending} onClick={() => thenFocus(actions.swap(cur, next))}>
+                  <Button type="button" pending={actions.pending} onClick={() => thenFocus(actions.swap(cur, next))}>
                     Do next block instead
                   </Button>
                 )}
@@ -306,7 +299,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
           <BlockName block={next} />
         </h2>
         <div className="row">
-          <Button variant={phone ? 'primary' : 'secondary'} type="button" disabled={actions.pending} onClick={() => thenFocus(actions.startEarly(next))}>
+          <Button variant={phone ? 'primary' : 'secondary'} type="button" pending={actions.pending} onClick={() => thenFocus(actions.startEarly(next))}>
             Start early
           </Button>
         </div>

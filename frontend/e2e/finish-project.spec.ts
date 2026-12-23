@@ -1,0 +1,112 @@
+// Mark done or Drop on a project with open tasks, at desktop and phone sizes: the same dialog, a sheet on phone, from
+// Pick's card, stretch planning's Overdue and the project's past-end panel, with a place for each task and one Undo.
+
+import { expect, test } from './platform';
+import type { Locator, Page } from '@playwright/test';
+import { openSeeded, planStretch, readRecord, startPlanningOnToday } from './seed';
+import type { Seed } from './seed';
+
+test.use({ timezoneId: 'America/Los_Angeles' });
+
+// Monday Dec 7, 10am Pacific, this week not yet planned. Kitchen renovation ended Nov 30 with four tasks open.
+const NOW = new Date('2026-12-07T18:00:00Z');
+const SHOTS = process.env.E2E_SHOTS;
+
+const task = (id: string, project: string, milestone: string | null, title: string, estimate: number, extra: Record<string, unknown> = {}): Seed => ({
+  type: 'task',
+  id,
+  fields: { kind: 'project', project_id: project, milestone_id: milestone, title, estimate_min: estimate, ...extra },
+});
+const records: Seed[] = [
+  { type: 'settings', id: 'settings', fields: { plan_stretch: { last_planned: '2026-10-01' } } },
+  { type: 'objective', id: 'home', fields: { title: 'Home', state: 'active' } },
+  { type: 'project', id: 'kitchen', fields: { objective_id: 'home', title: 'Kitchen renovation', state: 'active', start: '2026-09-01', end: '2026-11-30' } },
+  { type: 'milestone', id: 'fitters', fields: { project_id: 'kitchen', title: 'Book the fitters' } },
+  task('k0', 'kitchen', null, 'Strip the old units', 600, { done_at: '2026-10-10T15:00:00Z' }),
+  task('k1', 'kitchen', null, 'Measure the walls', 60),
+  task('k2', 'kitchen', null, 'Get three quotes', 90),
+  task('k3', 'kitchen', 'fitters', 'Visit the showroom', 120),
+  task('k4', 'kitchen', 'fitters', 'Ask neighbours for fitter recommendations', 30),
+  { type: 'project', id: 'shed', fields: { objective_id: 'home', title: 'Build the garden shed', state: 'active', start: '2026-09-01', end: '2027-04-30' } },
+  { type: 'milestone', id: 'base', fields: { project_id: 'shed', title: 'Lay the base', due: '2027-02-06' } },
+  task('s1', 'shed', 'base', 'Draw the plans', 120),
+];
+
+/** Opens a task's row's list of places and picks one. */
+async function place(page: Page, dialog: Locator, title: string, option: string) {
+  await dialog.getByRole('button', { name: new RegExp(`^${title},`) }).click();
+  await page.getByRole('listbox', { name: 'Places' }).getByRole('option', { name: option }).click();
+}
+
+test('Mark project done on Pick sends each task where it was chosen, and one Undo puts it all back', async ({ page }, info) => {
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, records);
+  await startPlanningOnToday(page);
+  // With nothing in the Inbox, planning opens on Pick tasks.
+  await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Mark project done' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Mark Kitchen renovation done?' });
+  await expect(dialog.getByRole('heading', { name: 'Mark Kitchen renovation done?' })).toBeFocused();
+  await expect(dialog).toContainText('4 open tasks, 5h');
+  await place(page, dialog, 'Measure the walls', 'Mark done');
+  await place(page, dialog, 'Get three quotes', 'Home, No project');
+  await place(page, dialog, 'Visit the showroom', 'Lay the base, in Build the garden shed');
+  await place(page, dialog, 'Ask neighbours for fitter recommendations', 'Delete');
+  await expect(dialog.getByRole('button', { name: 'All 4 tasks, Mixed' })).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/finish-mixed-${info.project.name}.png` });
+  await dialog.getByRole('button', { name: 'Yes, mark done' }).click();
+  await expect(page.getByText('Marked Kitchen renovation done, moved 2 tasks, marked 1 done and deleted 1.')).toBeVisible();
+  expect((await readRecord(page, 'project', 'kitchen'))?.state).toBe('finished');
+  expect(await readRecord(page, 'task', 'k1')).toHaveProperty('done_at');
+  expect(await readRecord(page, 'task', 'k2')).toMatchObject({ project_id: 'backlog:home' });
+  expect(await readRecord(page, 'task', 'k3')).toMatchObject({ project_id: 'shed', milestone_id: 'base' });
+  expect(await readRecord(page, 'task', 'k4')).toHaveProperty('deleted_at');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(async () => (await readRecord(page, 'project', 'kitchen'))?.state).toBe('active');
+  expect(await readRecord(page, 'task', 'k3')).toMatchObject({ project_id: 'kitchen', milestone_id: 'fitters' });
+  expect((await readRecord(page, 'task', 'k4'))?.deleted_at).toBeNull();
+});
+
+test("Drop project in stretch planning's Overdue sends All 4 tasks to One offs", async ({ page }) => {
+  await page.clock.install({ time: NOW });
+  // This week is planned, so Plan offers the next stretch.
+  await openSeeded(page, [...records, { type: 'week_plan', id: 'week:2026-12-07', fields: { week_start: '2026-12-07', finished_at: '2026-12-07T16:00:00Z' } }]);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
+  await planStretch(page);
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: /Projects/ }).click();
+  await page.getByRole('button', { name: 'Drop project: Kitchen renovation' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Drop Kitchen renovation?' });
+  await dialog.getByRole('button', { name: 'All 4 tasks, Choose' }).click();
+  await page.getByRole('listbox', { name: 'Places' }).getByRole('option', { name: 'One offs' }).click();
+  await dialog.getByRole('button', { name: 'Yes, drop' }).click();
+  await expect(page.getByText('Dropped Kitchen renovation and moved 4 tasks to One offs.').first()).toBeVisible();
+  expect((await readRecord(page, 'project', 'kitchen'))?.state).toBe('dropped');
+  for (const id of ['k1', 'k2', 'k3', 'k4']) expect(await readRecord(page, 'task', id)).toMatchObject({ kind: 'one_off', project_id: null });
+});
+
+test("Mark done on the project's past-end panel asks where the tasks still on Choose go, then closes with them there", async ({ page }) => {
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, records);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
+  await page.getByRole('button', { name: /^Home/ }).first().click();
+  await page.getByRole('button', { name: /^Kitchen renovation/ }).first().click();
+  const panel = page.locator('.panel', { has: page.getByRole('button', { name: 'Drop', exact: true }) }).first();
+  await panel.getByRole('button', { name: 'Mark done', exact: true }).click();
+  // Named by its heading, which the follow-up changes.
+  const dialog = page.getByRole('dialog', { name: /^(Mark Kitchen renovation done|Where do these 2 tasks go)\?$/ });
+  await place(page, dialog, 'Measure the walls', 'Mark done');
+  await place(page, dialog, 'Visit the showroom', 'Inbox');
+  await dialog.getByRole('button', { name: 'Yes, mark done' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Where do these 2 tasks go?' })).toBeFocused();
+  const yes = dialog.getByRole('button', { name: 'Yes, mark done' });
+  await expect(yes).toHaveAttribute('aria-disabled', 'true');
+  expect((await readRecord(page, 'project', 'kitchen'))?.state).toBe('active');
+  await dialog.getByRole('button', { name: 'Both tasks, Choose' }).click();
+  await page.getByRole('listbox', { name: 'Places' }).getByRole('option', { name: 'Home, No project' }).click();
+  await expect(yes).not.toHaveAttribute('aria-disabled');
+  await yes.click();
+  await expect(page.getByText('Marked Kitchen renovation done, moved 3 tasks and marked 1 done.')).toBeVisible();
+  expect(await readRecord(page, 'task', 'k3')).toMatchObject({ kind: 'inbox', project_id: null });
+  expect(await readRecord(page, 'task', 'k4')).toMatchObject({ project_id: 'backlog:home', moved_from: 'fitters' });
+});

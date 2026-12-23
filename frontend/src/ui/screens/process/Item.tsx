@@ -188,7 +188,7 @@ export function Item(props: {
     const tidied = tidyTitle(task.title, found);
     if (!(await props.save({ link_offers_answered: answered, ...(tidied !== task.title ? { title: tidied } : {}) }))) return;
     toLinks.current = true;
-    toast.show('Link added.', { undo: props.undo, ...(tidied !== task.title ? { spoken: `Name: ${tidied}.` } : {}) });
+    toast.show(`Added a link to ${tidied}.`, { undo: props.undo });
   };
   const dismissLink = async (found: FoundLink) => {
     root.current?.querySelector<HTMLElement>('input[type="range"]')?.focus();

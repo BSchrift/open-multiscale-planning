@@ -76,8 +76,6 @@ const BACKLOG = 'b:';
 /** How long desktop shows what it saved before it fades and closes. */
 const SAVED_MS = 700;
 const FADE_MS = 120;
-/** How long typing pauses before a screen reader hears the count, so it isn't talked over by each key's. */
-const SAY_MS = 500;
 /** How long the day and time rest before a screen reader hears the line, so a wheel turning isn't read at each step. */
 const SAY_WHEN_MS = 600;
 
@@ -349,14 +347,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const described = sched ? [whenText && ids.when, clash && ids.overlap, rowNote && ids.note].filter(Boolean).join(' ') : '';
   // The phone's line, which takes focus, reads itself and then what it overlaps or why it moved.
   const lineDescribed = [clash && ids.overlap, rowNote && ids.note].filter(Boolean).join(' ');
-  // A day and time in the name, offered while the row is closed, and only placed once taken. Read once typing pauses, so
-  // the line changes once rather than coming and going with each key; taking it reads the name as it is then.
-  const [rested, setRested] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setRested(text), SAY_MS);
-    return () => clearTimeout(timer);
-  }, [text]);
-  const found = !slot && !sched && !saved ? findWhen(rested, earliest) : null;
+  // A day and time in the name, offered while the row is closed, and only placed once taken. Read at each key, so the
+  // offer shows as soon as it's typed; a screen reader hears it once typing pauses, through the task list's status line.
+  const found = !slot && !sched && !saved ? findWhen(text, earliest) : null;
   const offered = found && found.words !== timeDismissed && offerWords(found, today);
   const offerAction = found?.deadline ? 'Add this deadline' : 'Add this day and time';
 
@@ -524,28 +517,29 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     const dated = dayAlone ? { ...fields, ...dayFields(dayAlone, null, { between, deadline }) } : fields;
     const done = await save.run(answered.length ? { ...dated, link_offers_answered: answered.slice(-MAX_ANSWERED) } : dated, [...drafts, ...taken], at, chosenWeek);
     if (done === undefined) return perf.cancel('capture.save');
-    const { waiting, kept, task, undo } = done;
+    const { kept, task, undo } = done;
     for (const [id, file] of kept) await platform.files.put(id, file);
     if (at || dayAlone) {
-      const word = dayAlone && dayWord(dayAlone, today);
+      // In the middle of a sentence: 'tomorrow', but 'Thu Dec 3'.
+      const on = (date: LocalDate) => dayWord(date, today).replace(/^To(day|morrow)$/, 'to$1');
       const message = at
-        ? `Saved to ${place}, ${at.date === today ? '' : `${dayWord(at.date, today)}, `}${slotRange(at)}`
+        ? `Saved ${title} to ${place}, ${at.date === today ? '' : `${on(at.date)}, `}${slotRange(at)}.`
         : deadline
-          ? `Saved to ${place}, due ${dueDay(dayAlone!, today)}`
-          : `Saved to ${place}, ${word === 'Today' || word === 'Tomorrow' ? word.toLowerCase() : word}${between ? `, ${betweenWords(between)}` : ''}`;
+          ? `Saved ${title} to ${place}, due ${dueDay(dayAlone!, today)}.`
+          : `Saved ${title} to ${place}, ${on(dayAlone!)}${between ? `, ${betweenWords(between)}` : ''}.`;
       const step = { name: 'Save', subject: { type: 'task' as const, id: task }, ...undo };
       if (slot) toast.show(message, { step });
       else {
         // The control that saved goes with Capture, so focus moves to Undo, which holds the toast until the next tap,
         // and a screen reader hears what was placed, and beside what.
         const beside = at && weekCtx && firstOverlap(at, weekCtx)?.title;
-        toast.show(message, { step, focusUndo: true, spoken: beside ? `${title}, beside ${beside}.` : `${title}.` });
+        toast.show(message, { step, focusUndo: true, ...(beside ? { spoken: `It's beside ${beside}.` } : {}) });
       }
       perf.stopAfterPaint('capture.save');
       close();
       return;
     }
-    const message = where ? `Saved to ${savesTo}` : phone ? 'Saved to Inbox' : `Saved to Inbox, ${waiting} waiting`;
+    const message = `Saved ${title} to ${where ? savesTo : 'Inbox'}.`;
     const step = { name: 'Save', subject: { type: 'task' as const, id: task }, ...undo };
     if (phone) {
       toast.show(message, { step });
@@ -608,7 +602,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // field is cleared. Matches are only found while the list can show.
   const typed = text.trim();
   const [listed, setListed] = useState(false);
-  const newWords = where ? `New task in ${place}` : 'New Inbox task';
+  const newWords = `Add task to ${where ? place : 'Inbox'}`;
   const pick = async (key: string) => {
     if (!finder || picking) return;
     setPicking(true);
@@ -854,7 +848,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   if (phone) {
     return (
       // Listing on its own, it may rise higher above the keyboard; a draft's sheet keeps clear of the draft above it.
-      <Sheet label="Capture" onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
+      <Sheet label="Capture" ownTop onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
         <form ref={form} className={`stack capform${listShown ? ' listing' : ''}`} onSubmit={submit}>
           {/* Its top, the grabber and the heading, drags the sheet down to close it. */}
           <div className="capgrab" onPointerDown={(e) => dragToClose(e, close)}>
@@ -870,7 +864,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             autoFocus
             maxLength={MAX_TITLE}
             value={text}
-            placeholder="What's on your mind?"
+            placeholder="Type a thought"
             {...combo}
             ref={nameRef}
             onFocus={opened}

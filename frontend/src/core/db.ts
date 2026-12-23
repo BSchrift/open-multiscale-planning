@@ -55,6 +55,8 @@ export interface DbChange {
 }
 
 const tagVersions = new WeakMap<Sql, number>();
+// Each Db.reading's database.
+const readingFrom = new WeakMap<Sql, Db>();
 
 /**
  * How many changes there have been to a database that may have changed its tags, for queries.cachedTagList. Undefined
@@ -62,6 +64,11 @@ const tagVersions = new WeakMap<Sql, number>();
  */
 export function tagsVersion(sql: Sql): number | undefined {
   return tagVersions.get(sql);
+}
+
+/** The database a Db.reading reads, for what screens share across reads; any other Sql as it is. */
+export function sharedSql(sql: Sql): Sql {
+  return readingFrom.get(sql) ?? sql;
 }
 
 export interface Db extends Sql {
@@ -73,6 +80,12 @@ export interface Db extends Sql {
   subscribe(listener: (change: DbChange) => void): () => void;
   /** Tells subscribers that records changed. records.ts calls it after each commit. */
   notifyChanged(change: DbChange): void;
+  /**
+   * Reads that stop once `signal` aborts: each statement still waiting its turn then answers as an empty database would,
+   * with no rows, without running, and the queue goes on to the next. It doesn't fail, as a query can start statements
+   * it never awaits once one before them fails, whose failures would go unhandled.
+   */
+  reading(signal: AbortSignal): Sql;
   close(): Promise<void>;
 }
 
@@ -114,6 +127,8 @@ async function rollback(driver: SqlDriver): Promise<void> {
  * order, ahead of reads still waiting: every change has every mounted screen read again, and on a long history a save
  * queued behind those reads waited seconds for them (Save and exit, on prod's shared test user). A read already under
  * way finishes first. A read is many statements, which writes could already come between, so none relies on its order.
+ * A screen's read that a change has made stale stops (Db.reading), so its statements still waiting don't hold up the
+ * reads of that change: on a long history they kept an Undo from showing for seconds (e2e/stack/history-journey.spec.ts).
  */
 export function createDb(driver: SqlDriver): Db {
   const sql = bind(driver);
@@ -137,7 +152,8 @@ export function createDb(driver: SqlDriver): Db {
       lane.push(() => new Promise<T>((started) => started(work())).then(resolve, reject));
       if (!busy) next();
     });
-  const read = <T>(work: () => Promise<T>) => enqueue(reads, work);
+  const read = <T>(work: () => Promise<T>, stopped?: { signal: AbortSignal; answer: T }) =>
+    enqueue(reads, async () => (stopped?.signal.aborted ? stopped.answer : work()));
   const write = <T>(work: () => Promise<T>) => enqueue(writes, work);
 
   const db: Db = {
@@ -171,6 +187,15 @@ export function createDb(driver: SqlDriver): Db {
           console.error('Change listener failed', err);
         }
       }
+    },
+    reading(signal) {
+      const reader: Sql = {
+        all: <T>(s: string, p?: Params) => read(() => sql.all<T>(s, p), { signal, answer: [] as T[] }),
+        get: <T>(s: string, p?: Params) => read(() => sql.get<T>(s, p), { signal, answer: undefined as T | undefined }),
+        run: (s, p) => db.run(s, p),
+      };
+      readingFrom.set(reader, db);
+      return reader;
     },
     close: () => read(() => driver.close()),
   };

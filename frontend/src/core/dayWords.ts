@@ -3,7 +3,7 @@
 
 import { betweenOf } from './dayList';
 import type { DayListRow } from './dayList';
-import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, formatWeekdayLong, isDay } from './dates';
+import { addDays, dayWords, formatMinutes, formatTimeOfDay, formatWeekday, formatWeekdayLong, isDay, spokenMinutes } from './dates';
 import type { LocalDate, Minutes, Task } from './types';
 
 /** "For today", "For tomorrow", then "For Fri". */
@@ -11,13 +11,6 @@ export function dayListTitle(day: LocalDate, today: LocalDate): string {
   return day === today ? 'For today' : day === addDays(today, 1) ? 'For tomorrow' : `For ${formatWeekday(day)}`;
 }
 
-/** '15 minutes', '1 hour', '2 hours 30 minutes'. */
-export function minutesSaid(minutes: Minutes): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  const part = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
-  return [h ? part(h, 'hour') : '', m || !h ? part(m, 'minute') : ''].filter(Boolean).join(' ');
-}
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -64,7 +57,7 @@ export function rowWords(row: DayListRow, today: LocalDate): RowWords {
     default: {
       if (row.task.time != null) return { meta: formatTimeOfDay(row.task.time), said: `at ${formatTimeOfDay(row.task.time)}`, ...none };
       const minutes = minutesOf(row);
-      return minutes ? { meta: formatMinutes(minutes), said: minutesSaid(minutes), ...none } : { meta: '', said: '', ...none };
+      return minutes ? { meta: formatMinutes(minutes), said: spokenMinutes(minutes), ...none } : { meta: '', said: '', ...none };
     }
   }
 }
@@ -83,19 +76,8 @@ export function listCount(rows: readonly DayListRow[]): { shown: string; said: s
   const unknown = open.filter((r) => !minutesOf(r)).length;
   const tasks = `${open.length} task${open.length === 1 ? '' : 's'}`;
   const shown = total ? `${open.length} · ${formatMinutes(total)}${unknown ? '+' : ''}` : `${open.length}`;
-  const said = [tasks, total ? minutesSaid(total) : '', unknown ? (unknown === open.length ? 'not estimated' : `${unknown} not estimated`) : ''].filter(Boolean).join(', ');
+  const said = [tasks, total ? spokenMinutes(total) : '', unknown ? (unknown === open.length ? 'not estimated' : `${unknown} not estimated`) : ''].filter(Boolean).join(', ');
   return { shown, said };
-}
-
-/**
- * A day in the app's one short form, as a row's meta says it: 'Today', 'Tomorrow', 'Fri' in the six days ahead, else
- * 'Fri Dec 18'; said in full. Later's choices and its rows say the day this way too (later.ts untilWords).
- */
-export function dayWords(d: LocalDate, today: LocalDate): { shown: string; said: string } {
-  if (d === today) return { shown: 'Today', said: 'today' };
-  if (d === addDays(today, 1)) return { shown: 'Tomorrow', said: 'tomorrow' };
-  if (d > today && d < addDays(today, 7)) return { shown: formatWeekday(d), said: formatWeekdayLong(d) };
-  return { shown: `${formatWeekday(d)} ${formatDate(d)}`, said: `${formatWeekdayLong(d)} ${formatDate(d)}` };
 }
 
 /**

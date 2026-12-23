@@ -4,14 +4,14 @@
 // the row at that time. On phone at the largest text it scrolls as one list, with no sideways scroll, its words inside
 // its controls and its targets whole.
 
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
 
-// Thursday, Nov 19, 2026, 8:30am in Chicago, six hours behind UTC.
+// Thursday Nov 19, 2026, 8:30am in Chicago, six hours behind UTC.
 const at = (day: number, time: string) => {
   const [h, m] = time.split(':').map(Number);
   return new Date(Date.UTC(2026, 10, day, h! + 6, m ?? 0)).toISOString().replace('.000Z', 'Z');
@@ -231,7 +231,8 @@ test('a choice keeps focus while its tap saves, nothing dims, and its row says w
 
 test("in a narrow desktop window, Plan today takes the day list's place without narrowing the day", async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'a desktop window');
-  await page.setViewportSize({ width: 800, height: 900 });
+  // The Mac app's window is never narrower than 900, its narrowest.
+  await page.setViewportSize({ width: onMac ? 900 : 800, height: 900 });
   const errors = await open(page);
   const day = page.getByRole('region', { name: "Today's timeline" });
   const before = (await day.boundingBox())!.width;

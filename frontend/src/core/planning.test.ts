@@ -25,7 +25,7 @@ import { fakeSyncServer } from './sync-testing';
 import { instantAt } from './time-testing';
 import { openTestDb } from '../platform/node-sqlite';
 
-// The week of Nov 16 is planned from Friday, Nov 13, in Chicago.
+// The week of Nov 16 is planned from Friday Nov 13, in Chicago.
 const ZONE = 'America/Chicago';
 const WEEK = '2026-11-16';
 const ID = weekPlanningId(WEEK);

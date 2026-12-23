@@ -11,7 +11,7 @@ import { applyRemote, parse, same, transact } from './records';
 import type { Fields } from './types';
 import { checkUndo, mergeWrites, recorded } from './undo';
 import { openTestDb } from '../platform/node-sqlite';
-import { fc, fuzz, fuzzAsync, fuzzRuns, jsonValue, PROTOTYPE_KEYS } from '../test/fuzz';
+import { fc, fuzz, fuzzAsync, jsonValue, PROTOTYPE_KEYS } from '../test/fuzz';
 
 const NOW = Date.parse('2026-11-02T15:00:00Z');
 const clock = fixedClock(NOW);
@@ -103,7 +103,7 @@ describe('undo properties', () => {
         if (changed) expect(result).toBe('changed');
         else expect(result).toEqual({ writes: reverse.writes });
       },
-      { runs: fuzzRuns(30) },
+      { runs: 30 },
     );
   });
 
@@ -121,7 +121,7 @@ describe('undo properties', () => {
           expect(canon(restored[f] ?? null)).toBe(canon(original[f] ?? null));
         }
       },
-      { runs: fuzzRuns(30) },
+      { runs: 30 },
     );
   });
 

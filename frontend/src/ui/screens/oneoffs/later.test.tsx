@@ -57,7 +57,7 @@ describe('One offs with Later', () => {
     await userEvent.click(fold());
     expect(fold()).toHaveAttribute('aria-expanded', 'true');
     expect(checkboxes(laterGroup())).toEqual(['Fix the fence done', 'Try the new ramen place done']);
-    expect(lineOf('Fix the fence')).toBe('Until Mon Mar 1, 2hUntil Mon Mar 1, 2 hours');
+    expect(lineOf('Fix the fence')).toBe('Until Mar 1, 2hUntil Mar 1, 2 hours');
     expect(lineOf('Try the new ramen place')).toBe('No date, 1h 30mNo date, 1 hour 30 minutes');
   });
 
@@ -94,8 +94,8 @@ describe('One offs with Later', () => {
     const menu = await screen.findByRole('menu', { name: 'Renew passport' });
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Later' }));
     const choices = await screen.findByRole('menu', { name: 'Later' });
-    expect(within(choices).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['No date', 'Until Mon Nov 9, next week', 'Until Fri Jan 1, next stretch', 'Until a date…']);
-    await userEvent.click(within(choices).getByRole('menuitem', { name: 'Until Mon Nov 9, next week' }));
+    expect(within(choices).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['No date', 'Until Mon Nov 9', 'Until Jan 1, next stretch', 'Until a date…']);
+    await userEvent.click(within(choices).getByRole('menuitem', { name: 'Until Mon Nov 9' }));
     expect(await screen.findByText('Moved Renew passport to Later.')).toBeVisible();
     expect(await getRecord(t.db, 'task', 'passport')).toMatchObject({ later_on: '2026-11-02', later_until: '2026-11-09' });
     await waitFor(() => expect(fold()).toHaveAccessibleName('Later, 3 tasks'));
@@ -186,9 +186,9 @@ describe("Later in a one off's popup", () => {
     const popup = await screen.findByRole('dialog', { name: /Buy a rain jacket/ });
     await userEvent.click(within(popup).getByRole('button', { name: 'Later' }));
     const sheet = await screen.findByRole('dialog', { name: 'Later' });
-    expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(['Close', 'No date', 'Until Mon Nov 9Next week', 'Until Fri Jan 1Next stretch', 'Until a date…']);
+    expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(['Close', 'No date', 'Until Mon Nov 9Next week', 'Until Jan 1Next stretch', 'Until a date…']);
     expect(within(sheet).getByRole('button', { name: 'Until Mon Nov 9, next week' })).toBeInTheDocument();
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Until Fri Jan 1, next stretch' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Until Jan 1, next stretch' }));
     await waitFor(async () => expect(await getRecord(t.db, 'task', 'jacket')).toMatchObject({ later_until: '2027-01-01' }));
     expect(screen.queryByRole('dialog', { name: 'Later' })).toBeNull();
   });

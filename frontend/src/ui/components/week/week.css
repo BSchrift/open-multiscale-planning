@@ -199,13 +199,37 @@
   line-height: var(--lh-caption);
 }
 
+[data-layout='phone'] .wstrip {
+  gap: 1px;
+}
+
 /* At the larger text sizes a day's hours and its minutes take a line each, rather than run into the next day's. */
 [data-layout='phone'] .wstrip :is(.barcollabel, .barcolsecond) {
+  flex: none;
+  overflow: visible;
   white-space: normal;
 }
 
-:root[data-text='large'] [data-layout='phone'] .wday.sched {
+[data-layout='phone'] .wday[aria-pressed='true']:not(.tight) .barcollabel {
+  font-weight: var(--fw-regular);
+}
+
+/* Today's disc is no wider than fits beside the day's letter on a 375pt phone, where a wider one wrapped under it. */
+[data-layout='phone'] .wstrip .todayfigure {
+  min-width: 1.5em;
+  margin-block: -0.25em;
+  padding-inline: 0.2em;
+  line-height: 1.5;
+}
+
+/* The row keeps its height as its words grow, so the gaps give way first. */
+:root[data-text='large'] [data-layout='phone'] .sfdays .wday {
+  gap: 0;
+}
+
+[data-layout='phone'] .wday.sched {
   height: auto;
+  min-height: 132px;
 }
 
 [data-layout='phone'] .sfdays .wshape {
@@ -330,6 +354,16 @@
   flex: 1 1 100%;
   min-height: var(--tap);
   padding: 0;
+}
+
+/* The chevron stays at the row's end at large text, as the words stop growing. */
+:root[data-text='large'] [data-layout='phone'] .lrow.sfwait {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root[data-text='large'] [data-layout='phone'] .lrow.sfwait > .lrowtrail {
+  grid-column: 2;
+  justify-self: end;
 }
 
 [data-layout='phone'] .sfwait .lrowtitle {

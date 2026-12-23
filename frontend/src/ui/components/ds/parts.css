@@ -522,6 +522,20 @@ button.lrowtitle:focus-visible::after {
   background: var(--oneoff);
 }
 
+/* A day's planned time in the week strip's shape, and its key, in the kind's colour. */
+.barcol .sl.planned,
+.skey.planned {
+  background: var(--project);
+}
+
+.barcol .sl.planned.practice {
+  background: var(--practice);
+}
+
+.barcol .sl.planned.maint {
+  background: var(--oneoff);
+}
+
 .barcollabel,
 .barcolsecond {
   max-width: 100%;

@@ -47,9 +47,6 @@
 :where([data-layout='phone']) .sl{display:block;height:2px;margin:0}
 :where([data-layout='phone']) .sl.free{background:var(--wash)}
 :where([data-layout='phone']) .sl.closed{background:transparent}
-:where([data-layout='phone']) .sl.planned{background:var(--accent)}
-:where([data-layout='phone']) .sl.planned.practice{background:var(--practice)}
-:where([data-layout='phone']) .sl.planned.maint{background:var(--oneoff)}
 :where([data-layout='phone']) .sl.busy{background:var(--line)}
 :where([data-layout='phone']) .wday .barcollabel{font-size:var(--fs-caption);white-space:nowrap;font-variant-numeric:tabular-nums}
 :where([data-layout='phone']) .tlrow{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 var(--space-2);align-items:start;margin-bottom:var(--space-1)}
@@ -72,7 +69,6 @@
 :where([data-layout='phone']) .keyitem{white-space:nowrap}
 :where([data-layout='phone']) .skey{display:inline-block;width:10px;height:10px;margin:0 var(--space-1) 0 var(--space-2);border-radius:var(--radius-block);vertical-align:-1px;background:var(--line)}
 :where([data-layout='phone']) .skey:first-child{margin-left:0}
-:where([data-layout='phone']) .skey.planned{background:var(--accent)}
 :where([data-layout='phone']) .skey.busy{background:var(--line)}
 :where([data-layout='phone']) .skey.free{background:var(--wash)}
 /* Nothing is drawn there, so its key is an outline. */

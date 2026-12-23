@@ -310,7 +310,7 @@ test("with the week to plan, Today opens with the card to plan just under the fo
 test('in the evening, with nothing left on the day, Today opens at the top, what got done in view', async ({ page }) => {
   // Paint the fence ended at 5pm and still asks how it went, so Today stays on today.
   await page.clock.install({ time: new Date(at(2, '20:00')) });
-  await openSeeded(page, records);
+  await openSeeded(page, [...records, { type: 'task', id: 'dishes', fields: { kind: 'one_off', title: 'Wash the dishes', done_at: at(2, '18:30') } }]);
   await todayRead(page, true);
   await expect(page.locator('.doneline')).toBeInViewport();
   await expect(heading(page)).toBeInViewport();

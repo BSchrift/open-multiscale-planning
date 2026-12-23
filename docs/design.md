@@ -277,6 +277,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **Sliders**: `EstimateSlider` sets a time estimate or an aim. Every `<input type="range">` takes one look from
   `shell.css`: a 6px `--line` track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under
   3:1. The hour slider in Settings draws its own two handles.
+- **`Said`** (`components/Said.tsx`): short words shown with their full words for a screen reader, in text that names no
+  control: "4h 30m" as 4 hours 30 minutes.
 - **`Card`**: a section card named by its heading at Heading size, with one meta line under it and one trailing action
   beside it: `<Card title="To schedule" meta="3 to place" action={<Button variant="quiet">Plan today</Button>}>`.
   Padded at `--pad-card`; a card whose rows run edge to edge pads only its head. No card inside a card.
@@ -537,6 +539,14 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 - **Drop practice is in the practice's popup,** never in a session's menu, where it could read as skipping today.
 - **A block's answers are answers, not verbs:** Done, Partly and Not done for work; Did it, Some and Skipped for a
   practice.
+
+## What got done
+
+One line says what a day came to, on Today, Week's day headings, More, Done and the widgets: "4 done · 4h 30m worked",
+from `doneLine` in `core/counts.ts`, which counts the rows Done draws (`doneRows`): `counts.test.tsx` presses every way in
+and fails when what it said isn't what it opened. Done counts what Done's Done card lists, so a block answered Done that finishes nothing
+adds its time only. Each part is there only when there is some, and with neither there's no line. An amount against a total
+names both: "50m worked of 3h 30m a week".
 
 ## Do and don't
 

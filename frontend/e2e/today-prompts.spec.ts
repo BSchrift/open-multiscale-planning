@@ -101,7 +101,7 @@ test('free time before the next block offers Start early, which moves that block
   expect(errors).toEqual([]);
 });
 
-test('Mark done now with nothing after says the time spent and that nothing else is planned, and Undo brings the block back', async ({ page }, info) => {
+test('Mark done now with nothing after says the time worked and what got done today, and Undo brings the block back', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, report, block('b1', 't1', '13:38', '14:38', { started_at: at('13:38') })]);
   const now = await showNow(page, phone);
@@ -109,7 +109,11 @@ test('Mark done now with nothing after says the time spent and that nothing else
   await left();
   await now.getByRole('button', { name: 'Mark done now' }).click();
   await expect(page.getByText('Marked done after 22m. Nothing else planned today.')).toBeVisible();
-  if (!phone) await expect(now.getByText('Nothing else planned today.')).toBeVisible();
+  // Nothing's left on the day, so the Now card gives way to what got done.
+  if (!phone) {
+    await expect(now).toHaveCount(0);
+    await expect(page.locator('.doneline')).toBeVisible();
+  }
   await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Write the report, 1:38pm to 2:38pm, Project\. Done\./ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -137,7 +141,11 @@ test('Stop for now asks how much is left, ends the block with that, and Undo bri
   if (phone) for (const button of [save, prompt.getByRole('button', { name: 'Not done' })]) await expectTapTarget(button);
   await save.click();
   await expect(page.getByText('Stopped after 22m. Added to To schedule.')).toBeVisible();
-  if (!phone) await expect(now.getByText('Nothing else planned today.')).toBeVisible();
+  // Nothing's left on the day, so the Now card gives way to what got done.
+  if (!phone) {
+    await expect(now).toHaveCount(0);
+    await expect(page.locator('.doneline')).toBeVisible();
+  }
   await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Partly, Write the report, 1:38pm to 2:38pm, Project\./ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Undo' }).click();

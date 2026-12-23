@@ -144,7 +144,7 @@ extension WidgetState {
             let inbox = inbox.map { $0 == 0 ? " Inbox is empty." : " \($0) in Inbox." } ?? ""
             return "Today. Nothing planned today.\(week)\(inbox)"
         case .finished:
-            return "Today. Nothing else planned today. \(countsSaid).\(tomorrowSaid.map { " \($0)." } ?? "")"
+            return "Today. Nothing else planned today.\(finishedSaid)\(tomorrowSaid.map { " \($0)." } ?? "")"
         case .now, .start, .paused, .free:
             let free = mode == .free ? nextToday.map { " Free until \(time($0.start))." } ?? "" : ""
             let rows = day(limit: limit).rows.map { " \($0.said)." }.joined()

@@ -24,7 +24,7 @@ export function meterWords(m: { value: number; total: number; valueWord: string;
  * projects, practices and one offs in that order with a 2px gap in the surface's colour between them, and says each
  * one's amount. It's one role=meter, named by what it measures, valued 0 to its total (past full, the value for both, so
  * it reads full), with its words, valueWord after the first number and totalWord after the second, spoken in full. The
- * line under the bar shows them short, with `note` after it, such as what's free. `bare` leaves the line out, for a bar
+ * line over the bar shows them short, after its label when it's `named`, with `note` after it, such as what's free. `bare` leaves the line out, for a bar
  * beside words that say the same, and gives the track a 1px line. `current` marks the one on view in a set.
  */
 export function Meter(props: {
@@ -43,6 +43,8 @@ export function Meter(props: {
   /** More about it after its line, short and in full: what's left free. */
   note?: { shown: string; said: string };
   bare?: boolean;
+  /** Draws its label before its line, for a list of meters, each named by what it measures. */
+  named?: boolean;
   current?: boolean;
   className?: string;
 }) {
@@ -64,6 +66,7 @@ export function Meter(props: {
     >
       {!props.bare && (
         <span className="meterline" aria-hidden="true">
+          {props.named && <span className="metername">{props.label}</span>}
           {words.shown}
           {props.note && <> · {props.note.shown}</>}
         </span>

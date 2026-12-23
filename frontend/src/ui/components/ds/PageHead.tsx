@@ -90,6 +90,10 @@ export function PageHead(props: {
   summary?: ReactNode;
   /** One line under the title: a date or a range, never a description, or TimeNav. */
   meta?: ReactNode;
+  /** What the whole page is seen by, before its actions: a tag filter, or a Segmented such as Week | This stretch. */
+  controls?: ReactNode;
+  /** The id of words that describe the page, such as what its filter shows. */
+  describedBy?: string | undefined;
   actions?: readonly PageAction[];
   /** Opens Capture: on phone the first action, on every main page. */
   onCapture?(): void;
@@ -114,23 +118,26 @@ export function PageHead(props: {
     <>
       <header className={`pagehead${props.className ? ` ${props.className}` : ''}`}>
         <div ref={row} className="pageheadrow">
-          <h1 ref={props.titleRef} tabIndex={-1}>
+          <h1 ref={props.titleRef} tabIndex={-1} aria-describedby={props.describedBy}>
             {props.title}
           </h1>
           {props.summary && <span className="pageheadsum">{props.summary}</span>}
-          <div className="pageheadacts">
-            {phone && props.onCapture && (
-              <Button type="button" icon="plus" onClick={props.onCapture}>
-                Capture
-              </Button>
-            )}
-            {shown.map((a) => (
-              <Button key={a.id} type="button" icon={shown.every((s) => s.icon) ? a.icon : undefined} onClick={a.run}>
-                {a.label}
-              </Button>
-            ))}
-            <MoreMenu label={phone ? 'Page menu' : 'More actions'} actions={rest} />
-          </div>
+          {props.controls && <div className="pageheadcontrols">{props.controls}</div>}
+          {(actions.length > 0 || (phone && props.onCapture)) && (
+            <div className="pageheadacts">
+              {phone && props.onCapture && (
+                <Button type="button" icon="plus" onClick={props.onCapture}>
+                  Capture
+                </Button>
+              )}
+              {shown.map((a) => (
+                <Button key={a.id} type="button" icon={shown.every((s) => s.icon) ? a.icon : undefined} onClick={a.run}>
+                  {a.label}
+                </Button>
+              ))}
+              <MoreMenu label={phone ? 'Page menu' : 'More actions'} actions={rest} />
+            </div>
+          )}
         </div>
         {props.meta && <div className="pageheadmeta">{props.meta}</div>}
       </header>

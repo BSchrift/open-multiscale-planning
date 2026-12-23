@@ -156,8 +156,8 @@ test('Done and One offs: a long name and a long link wrap inside the name, the t
   await open('Done');
   const done = pane(page, 'Done');
   const row = (name: string) => done.locator('.donerow').filter({ hasText: name });
-  const parts = (r: Locator) => [r.locator('.donetime'), r.locator('.doneend > b')];
-  const name = (r: Locator) => r.locator('.donewhat .rowname');
+  const parts = (r: Locator) => [r.locator('.lrowtime'), r.locator('.doneend > b')];
+  const name = (r: Locator) => r.locator('.lrowtitle');
   await expect(row('Buy paint')).toBeVisible();
   await expectFirstLine(row(LONG), row('Buy paint'), parts, name);
   await expectFirstLine(row(URL_NAME), row('Buy paint'), parts, name);

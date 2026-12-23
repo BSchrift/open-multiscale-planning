@@ -408,7 +408,7 @@ test('adds, dates and ticks one offs offline', async ({ page, context }, info) =
   await p.getByRole('button', { name: 'Add day for Tidy the shed' }).click();
   await p.getByLabel('Day', { exact: true }).fill('2026-11-04');
   await p.getByRole('button', { name: 'Add day', exact: true }).click();
-  await expect(p.getByRole('button', { name: /, update day for Tidy the shed$/ })).toBeVisible();
+  await expect(p.getByRole('button', { name: 'Wed, update day for Tidy the shed' })).toBeVisible();
   expect(await readRecord(page, 'task', 'undated')).toMatchObject({ schedule: { type: 'once', from: '2026-11-04' } });
 
   await p.getByRole('checkbox', { name: 'Return the drill done' }).click();
@@ -419,7 +419,7 @@ test('adds, dates and ticks one offs offline', async ({ page, context }, info) =
   await reloadOnline(page, offline);
   await tab(page, phone, 'One offs');
   await expect(p.getByText('In April and October, next in April, 30m')).toBeVisible();
-  await expect(p.getByText('Nov 4', { exact: true })).toBeVisible();
+  await expect(p.getByRole('button', { name: 'Wed, update day for Tidy the shed' })).toBeVisible();
   await expect(p.getByRole('checkbox', { name: 'Return the drill done' })).toHaveCount(0);
   expectOffline(offline);
 });

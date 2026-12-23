@@ -136,20 +136,31 @@ export default function SearchScreen(props: ScreenProps) {
 
   // Back from a task's or a note's popup, the field has focus again, with the same row lit; if that row has gone, as
   // after Delete task, the lit place now holds the result after it (or before it, when it was last). A toast's Undo,
-  // given focus by the change, keeps it: the field takes focus back once the toast lets it go, by Undo, Esc or going.
+  // given focus by the change, keeps it: the field takes focus back once the toast goes, or lets it go to nothing.
   useEffect(() => {
     if (opened) return;
     const live = document.querySelector('[data-live]');
-    if (!live?.contains(document.activeElement)) input.current?.focus();
-    const regain = () =>
-      requestAnimationFrame(() => {
-        if (!document.activeElement || document.activeElement === document.body) input.current?.focus();
-      });
+    const inToast = (el: Element | null) => (el && live?.contains(el) ? el : null);
+    let held = inToast(document.activeElement);
+    if (!held) input.current?.focus();
+    const regain = () => {
+      const from = held;
+      // After the toast's own turn, which would put focus on the control Tab came from.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const at = document.activeElement;
+          if (!at || at === document.body || (from && !from.isConnected && !inToast(at))) input.current?.focus();
+        }),
+      );
+    };
+    const moved = (event: FocusEvent) => void (held = inToast(event.target as Element));
     const changes = typeof MutationObserver === 'undefined' ? null : new MutationObserver(regain);
     if (live) changes?.observe(live, { childList: true, subtree: true });
+    document.addEventListener('focusin', moved);
     document.addEventListener('focusout', regain);
     return () => {
       changes?.disconnect();
+      document.removeEventListener('focusin', moved);
       document.removeEventListener('focusout', regain);
     };
   }, [opened]);

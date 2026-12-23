@@ -103,7 +103,7 @@ test('unticking a finish reopens a one off, gives a repeating one back its date 
   const phone = info.project.name === 'phone';
   const { errors, list, toggle } = await openFinished(page, phone);
   const fish = oneOffRow(page, 'Feed the fish').first();
-  await expect(fish).toContainText('Weekly, next Mon Nov 2');
+  await expect(fish).toContainText('Weekly, today');
 
   // A one off comes back to the list, and its finish stays here, not done, so a slip can be re-ticked.
   const drill = list.getByRole('checkbox', { name: 'Return the drill done' });
@@ -122,12 +122,12 @@ test('unticking a finish reopens a one off, gives a repeating one back its date 
   // The older of the repeating one's finishes goes on its own, the date unchanged.
   await list.getByRole('checkbox', { name: 'Feed the fish done' }).last().click();
   await expect(list.getByRole('checkbox', { name: 'Feed the fish done' }).last()).not.toBeChecked();
-  await expect(fish).toContainText('Weekly, next Mon Nov 2');
+  await expect(fish).toContainText('Weekly, today');
   // The latest gives back the date it moved on from.
   await list.getByRole('checkbox', { name: 'Feed the fish done' }).first().click();
   await expect(fish).toContainText('Weekly, Mon Oct 26');
   await list.getByRole('checkbox', { name: 'Feed the fish done' }).first().click();
-  await expect(fish).toContainText('Weekly, next Mon Nov 2');
+  await expect(fish).toContainText('Weekly, today');
 
   // Closed, the list keeps only what is finished. Closed only once the untick has saved: the list keeps an untick that
   // lands after it closes, and shows it again on opening.

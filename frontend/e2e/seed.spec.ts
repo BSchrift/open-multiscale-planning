@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import { expectTapTarget, openSeeded } from './seed';
 
 test('seeded records reach the screens without a reload', async ({ page }) => {

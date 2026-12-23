@@ -1,6 +1,6 @@
 // Filing into a goal's backlog from Capture and from a task's Belongs to, at desktop and phone sizes.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import { belongsTo, openSeeded, readRecord } from './seed';
 import type { Seed } from './seed';
 

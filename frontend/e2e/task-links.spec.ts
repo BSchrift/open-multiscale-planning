@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, opensOutside, test } from './platform';
 import type { Page } from '@playwright/test';
 import { addDetail, openProject, processTo } from './journeys/journey';
 import { openSeeded, startPlanningOnToday } from './seed';
@@ -30,9 +30,8 @@ async function expectLink(page: Page, shot?: string) {
   if (shot) await page.screenshot({ path: shot, animations: 'disabled' });
   // The address is answered here, so the test reaches no real site.
   await page.context().route('https://bank.example.com/**', (route) => route.fulfill({ body: 'Loan rates' }));
-  const opened = page.waitForEvent('popup');
-  await link.click();
-  const tab = await opened;
+  const tab = await opensOutside(page, link);
+  if (!tab) return;
   await tab.waitForLoadState();
   expect(tab.url()).toBe('https://bank.example.com/loans');
   await tab.close();
@@ -91,9 +90,8 @@ test('desktop: the Now card lists the task’s links, each opening outside the a
   await expect(link).toHaveAttribute('href', 'https://bank.example.com/loans');
   await page.screenshot({ path: info.outputPath('now-card-link-desktop.png'), animations: 'disabled' });
   await page.context().route('https://bank.example.com/**', (route) => route.fulfill({ body: 'Loan rates' }));
-  const opened = page.waitForEvent('popup');
-  await link.click();
-  const tab = await opened;
+  const tab = await opensOutside(page, link);
+  if (!tab) return;
   await tab.waitForLoadState();
   expect(tab.url()).toBe('https://bank.example.com/loans');
 });

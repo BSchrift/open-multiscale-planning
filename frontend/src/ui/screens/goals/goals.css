@@ -495,3 +495,8 @@
   font: inherit;
   color: inherit;
 }
+
+/* The phone's adders are capsules, so they keep off the rules above and below them. */
+[data-layout='phone'] .goaladds {
+  padding-block: var(--space-3);
+}

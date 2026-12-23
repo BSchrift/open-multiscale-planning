@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { historyChanges } from '../src/core/history-testing';
 import { expectTapTarget, openSeeded, openWithHistory, pane, readRecord } from './seed';

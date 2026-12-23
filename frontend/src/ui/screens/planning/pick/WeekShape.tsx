@@ -28,7 +28,7 @@ export function AimMeter(props: { aim: AimRow }) {
   return (
     <>
       <span className="mmeter" role="img" aria-label={w.alt}>
-        {/* Short of its aim, or past it, is calm blue, never amber or red, which say how full the week is. Green is met. */}
+        {/* Short of its aim, or past it, is the calm accent, never amber or red, which say how full the week is. Green is met. */}
         <span className={`mfill ${props.aim.got > props.aim.aim && !props.aim.skipped ? 'calm' : w.cls || 'calm'}`} style={{ width: `${props.aim.pct}%` }} />
         <span className="mtick" style={{ left: `${props.aim.tickPct}%` }} />
       </span>

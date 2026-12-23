@@ -1,13 +1,10 @@
-// A goal's backlog as the item's place. On desktop, B or Goal backlog swaps the picker for "Which goal?",
-// where a goal's number, or a click, adds the item there, and Back or Esc puts the picker back. On phone, Goal backlog
-// opens a sheet of goals with the last one used already chosen, so filing a run of items for one goal is two taps each.
-// The button says where the item goes, never just "Send". An item with a date says, before a goal is picked, that the
-// date comes off, since backlog tasks have none.
+// A goal's backlog as the item's place, from B on desktop: it swaps the picker for "Which goal?", where a goal's number,
+// or a click, adds the item there, and Back or Esc puts the picker back. (In the place list, each goal's No project adds
+// it at once, on both layouts.) The button says where the item goes, never just "Send". An item with a date says, before
+// a goal is picked, that the date comes off, since backlog tasks have none.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { backlogTitle } from '../../../core/backlog';
-import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/ds/Button';
 
 export interface BacklogGoal {
@@ -107,38 +104,5 @@ export function BacklogChooser(props: {
         ))}
       </div>
     </div>
-  );
-}
-
-/** Phone: a sheet of goals, the last one used already chosen. It's only shown, never saved. */
-export function BacklogSheet(props: { goals: readonly BacklogGoal[]; dateOff: string | null; last: string; onAdd(goalId: string): void; onClose(): void }) {
-  const { goals, onAdd, onClose } = props;
-  const [chosen, setChosen] = useState(goals.some((g) => g.id === props.last) ? props.last : '');
-  const goal = goals.find((g) => g.id === chosen);
-  const off = useId();
-  return (
-    <Sheet label="Which goal?" tall describedBy={props.dateOff ? off : undefined} onClose={onClose}>
-      <div className="between">
-        <h2>Which goal?</h2>
-        <Button type="button" onClick={onClose}>
-          Close
-        </Button>
-      </div>
-      <DateOff id={off} when={props.dateOff} />
-      <div className="pxbacklogpick">
-        {goals.map((g) => (
-          <button key={g.id} className="pickrow" type="button" aria-pressed={g.id === chosen} onClick={() => setChosen(g.id)}>
-            <span className="kring" aria-hidden="true" />
-            <span className="grow">
-              <span className="strong lineblock">{g.title}</span>
-              <span className="small quiet lineblock">{tasksLine(g.open)}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-      <Button variant="primary" type="button" disabled={!goal} onClick={() => goal && onAdd(goal.id)}>
-        {goal ? `Add to ${backlogTitle(goal.title)}` : 'Choose a goal first'}
-      </Button>
-    </Sheet>
   );
 }

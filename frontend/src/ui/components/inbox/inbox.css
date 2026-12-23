@@ -43,17 +43,39 @@
   border-top: 0;
 }
 
-/* Select mode. Above the list: Select, or while selecting Select all, the count and Cancel, then the actions, kept in
-   view on a long list. */
+/* Select mode. Above the list: the page's own controls, such as its title and Tags, then Select, or while selecting
+   Select all, the count and Cancel, then the actions, kept in view on a long list. */
 [data-layout] .inboxbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 
+[data-layout] .inboxbar > h1 {
+  margin-right: var(--space-2);
+}
+
+/* On phone the page fills its pane, so on a short Inbox, Process and Select's bar still sit at the screen's foot, just
+   above the tab bar, where a long one pins them. They reach into the pane's padding by as much as their pinned place
+   does (see parts.css). */
+[data-layout='phone'] .pane > .inboxpage {
+  flex: 1 0 auto;
+}
+
+[data-layout='phone'] .inboxpage > .pinnedbar[data-pinned='bottom']:not([data-unpinned]) {
+  margin-top: auto;
+  margin-bottom: calc(var(--space-2) - (var(--space-16) + var(--space-6) + var(--space-1)));
+}
+
+/* In the page head's slot the tag filter gives way to Select all and Cancel only down to about its button's width, in
+   its own text's size, then takes a line of its own, rather than squeezing the button until its words spill out. */
+[data-layout] .inboxpage .pageheadslot > .tagslot {
+  flex-basis: 7em;
+}
+
 [data-layout] .inboxcount {
-  flex: 1;
-  text-align: center;
+  flex: none;
   font-weight: var(--fw-strong);
 }
 
@@ -61,29 +83,7 @@
   margin-left: auto;
 }
 
-/* Stuck, it sits at the very top of the page, its own padding covering the page's, so no row shows above it. */
-[data-layout] .inboxsel {
-  position: sticky;
-  z-index: calc(var(--z-raised) + 1);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-bottom: var(--space-2);
-  background: var(--ground);
-}
-
-[data-layout='desktop'] .inboxsel {
-  top: calc(-1 * var(--space-6));
-  padding-top: var(--space-6);
-}
-
-[data-layout='phone'] .inboxsel {
-  top: -20px;
-  padding-top: calc(var(--space-4) + var(--space-1));
-}
-
-[data-layout] .inboxacts,
-[data-layout] .inboxsend {
+[data-layout] .inboxacts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -102,51 +102,46 @@
   flex: 1;
 }
 
-[data-layout='desktop'] .inboxsend .field {
-  min-height: 36px;
-  padding: var(--space-1) var(--space-3);
-  font-size: var(--fs-label);
-}
-
-[data-layout] .inboxtick input {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
-/* On phone each control is a full tap target, the project picker takes its own row, and the other two share the next. */
-[data-layout='phone'] .inboxbar .link {
-  min-width: var(--tap);
-}
-
 [data-layout='phone'] .inboxlist > .inboxtick {
   padding-right: var(--space-4);
 }
 
-[data-layout='phone'] .inboxtick input {
-  width: 22px;
-  height: 22px;
-}
-
-[data-layout='phone'] .inboxsend {
+/* A question takes the whole bar or row in place of what it asks about. */
+[data-layout] .inboxacts > .confirmq,
+[data-layout] .inboxasking > .confirmq {
   flex: 1 1 100%;
-  flex-wrap: nowrap;
 }
 
-[data-layout='phone'] .inboxsend .field {
-  flex: 1;
-  min-width: 0;
+[data-layout] .inboxlist > .inboxasking {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--hairline);
 }
 
-[data-layout='phone'] .inboxacts > .btn {
-  flex: 1 1 0;
+/* Add to…'s list, over its button at the bar's end on desktop. */
+[data-layout] .inboxaddto {
+  position: relative;
 }
 
-/* Delete's question takes its own line, over its two answers. */
-[data-layout='phone'] .inboxacts > .strong {
-  flex: 1 1 100%;
+[data-layout='desktop'] .inboxaddto > .qpop {
+  right: 0;
+  left: auto;
+}
+
+/* The bar's buttons take the width beside the count, or at the large text sizes the whole of it. */
+[data-layout] .inboxacts > .actionbar {
+  flex: 1 1 auto;
+}
+
+[data-layout] .inboxacts > .actionbar:has([data-stacked]) {
+  flex-basis: 100%;
+}
+
+[data-layout] .inboxacts [data-stacked] :is(.actionslot, .inboxaddto, .btn) {
+  width: 100%;
+}
+
+[data-layout] .inboxacts [data-stacked] .inboxaddto {
+  display: block;
 }
 
 /* The whole row opens the item's popup, as its name does; a ring shows on it when its name has keyboard focus. */
@@ -167,6 +162,11 @@
   border-radius: var(--radius-block);
 }
 
+/* One ring: the row's, so the name drops its own. */
+[data-layout] .inboxrow.whole .rowname:focus-visible {
+  outline: none;
+}
+
 /* Desktop: the name with the pencil after it on its line, and an estimate under the name. */
 [data-layout] .rowmain {
   display: grid;
@@ -183,8 +183,10 @@
   grid-row: 2;
 }
 
-/* An item already on the calendar says when, after the calendar icon. */
+/* An item already on the calendar says when, after the calendar icon, as tall as its words. */
 [data-layout] .inboxmeta > span > .ico {
+  width: max(var(--icon-sm), 1em);
+  height: max(var(--icon-sm), 1em);
   margin-right: var(--space-1);
   vertical-align: -3px;
 }
@@ -234,16 +236,6 @@
 [data-layout='phone'] .inboxlist > .inboxrow:has(> .sr:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
-}
-
-/* Desktop's Process at the row's end: quiet, in ink-2, turning accent on hover and focus. */
-[data-layout='desktop'] .inboxrow > .btn.plain {
-  color: var(--ink-2);
-  font-weight: var(--fw-regular);
-}
-
-[data-layout='desktop'] .inboxrow > .btn.plain:is(:hover, :focus-visible) {
-  color: var(--accent-text);
 }
 
 /* An empty Inbox (InboxClear.tsx): the quiet clear check and "Inbox clear" in the Heading style. */

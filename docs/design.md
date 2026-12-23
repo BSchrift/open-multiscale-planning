@@ -360,6 +360,10 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   state, such as New, takes a `tone` and no mark. A block's answer is an AnswerBadge and its word, never a Pill.
 - **`Keycap`**: a key as a cap: `<Keycap keys="Alt+Space" read />`. On a button Button draws it, hidden from screen
   readers, which get aria-keyshortcuts; `read`, where the keys are the content, says them in words, "Option Space".
+- **`Checkbox`**: a tick that chooses something, such as a row in Select or an option in a form, never work done, which is the
+  check circle's. A box in `--line` on `--radius-block`, as tall as its label's text and at least 20px, filled with the accent
+  under a tick, its label or its row the target: `<Checkbox checked={on} onChange={...} />`. The system's own square shows only
+  with forced colours.
 - **`ActionBar`**: a view's buttons, `quiet`, `secondary` and one `primary`, in that order, every one at the primary's
   height. Where they don't fit side by side, which it measures, or at an accessibility text size, they stack full width
   with the primary first. It renders them in the order drawn, never by CSS order, so focus and reading order match.

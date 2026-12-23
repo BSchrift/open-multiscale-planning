@@ -717,6 +717,8 @@ describe("a task's placed block made shorter in Schedule", () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Tue Nov 3,/ }));
     const placed = await screen.findByRole('slider', { name: /^Paint the fence\./ });
     vi.spyOn(t.db, 'transaction').mockRejectedValueOnce(new Error('disk full'));
+    // The failed save is logged, as it should be.
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     // jsdom has no layout, so the day is as tall as it's drawn, 48px an hour: its bottom edge 24px up is half an hour.
     holdDown(placed.querySelector('.rz')!, { clientY: 300 });
     fireEvent.pointerMove(window, { clientY: 276 });

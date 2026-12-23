@@ -2,6 +2,22 @@
    imports this, so the page's first load doesn't carry it. What every screen needs is in ds.css. Every value comes from
    tokens.css. */
 
+/* PageHead's slot: the page's own controls, on the title row on desktop and on the row under it on phone. */
+.pageheadslot {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* On phone a pinned foot sits just above the tab bar, as the docked tray did. A sticky bar stops at its pane's padding,
+   which clears the tab bar and the home indicator and leaves room for that tray, so the bar drops into the tray's room. */
+[data-layout='phone'] .pane .pinnedbar[data-pinned='bottom']:not([data-unpinned]) {
+  bottom: calc(var(--space-2) - (var(--space-16) + var(--space-6) + var(--space-1)));
+}
+
 /* PageHead: the title row, with the date slot and the actions at its end. */
 .pagehead {
   display: flex;
@@ -1112,10 +1128,74 @@ button.lrowtitle:focus-visible::after {
   width: 100%;
 }
 
+/* On desktop the field's list takes the room under it (Popover.tsx's --room): the places scroll, and the rows for what isn't
+   one stay whole at its foot. */
+[data-layout='desktop'] .placefield > .popover {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--room);
+  scroll-margin-bottom: var(--space-4);
+}
+
+/* Room under it for the page to scroll to, so it stops short of the window's edge. */
+[data-layout='desktop'] .placefield > .popover::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  width: 1px;
+  height: var(--space-4);
+}
+
+[data-layout='desktop'] .placefield .placepicker,
+[data-layout='desktop'] .placefield .pkopts {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: none;
+}
+
+[data-layout='desktop'] .placefield .pkopts.haspinned {
+  overflow: visible;
+}
+
+[data-layout='desktop'] .placefield .pkscroll {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+[data-layout='desktop'] .placefield .pkpinned {
+  flex: none;
+}
+
+/* Every row's leading mark in one slot, so the names line up, with the group's name over the marks. */
+.placelead {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: max(var(--icon-md), 1em);
+}
+
+.placelead > .kindmark {
+  margin: 0;
+}
+
+.placelead > .ico {
+  width: max(var(--icon-sm), 1em);
+  height: max(var(--icon-sm), 1em);
+}
+
 .placename {
   flex: 1 1 0;
   min-width: 0;
   overflow-wrap: break-word;
+}
+
+.placehint {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
 }
 
 [data-layout] .pkopt.placeopt.depth1 {

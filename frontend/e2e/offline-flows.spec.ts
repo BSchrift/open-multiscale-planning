@@ -1,6 +1,6 @@
 import { expect, onMac, test } from './platform';
 import type { BrowserContext, Page } from '@playwright/test';
-import { deleteFromProcess, goals, tab } from './journeys/journey';
+import { deleteFromProcess, goals, placeSearch, tab } from './journeys/journey';
 import { everyScreenLoaded, expectSaved, goOffline, reloadOnline, SCREEN_URLS } from './offline';
 import type { Offline } from './offline';
 import { grabMouse, openSeeded, pane, planPrompt, planStretch, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
@@ -71,7 +71,7 @@ test('every main screen opens offline for the first time, once the app has loade
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 1 item' }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   await expect(card.getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
-  await card.getByRole('button', { name: 'Exit' }).click();
+  await card.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(card).toHaveCount(0);
   await tab(page, phone, 'Today');
   await startPlanningOnToday(page);
@@ -85,7 +85,7 @@ test('captures to the Inbox offline', async ({ page, context }, info) => {
   const offline = await openOffline(page, context, [{ type: 'task', fields: { kind: 'inbox', title: 'Call the bank' } }]);
 
   await tab(page, phone, 'Inbox');
-  await (phone ? page.getByRole('button', { name: 'Capture a task' }) : nav(page).getByRole('button', { name: /Capture/ })).click();
+  await (phone ? pane(page, 'Inbox').getByRole('button', { name: 'Capture', exact: true }) : nav(page).getByRole('button', { name: /Capture/ })).click();
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Return the books');
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
@@ -120,18 +120,17 @@ test('processes the Inbox offline: a home for each item, Undo, and Delete', asyn
   const addTo = async (typed: string, option: string) => {
     const add = card.getByRole('button', { name: `Add to ${option.split(',')[0]}${option.endsWith('and to this week') ? ' and this week' : ''}`, exact: true });
     if (!phone) {
-      const field = page.getByRole('combobox', { name: 'Where it goes' });
+      const field = await placeSearch(page);
       await field.fill(typed);
-      await expect(page.getByRole('option', { name: option })).toHaveAttribute('aria-selected', 'true');
       // Enter picks it, and a second Enter adds the item there.
       await field.press('Enter');
-      await expect(add).toBeVisible();
-      return field.press('Enter');
+      await expect(add).toBeFocused();
+      return page.keyboard.press('Enter');
     }
     await card.getByRole('button', { name: /^Where it goes/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Where it goes' });
-    await sheet.getByRole('combobox', { name: 'Where it goes' }).fill(typed);
-    await sheet.getByRole('option', { name: option }).click();
+    await sheet.getByRole('combobox', { name: 'Search places' }).fill(typed);
+    await sheet.getByRole('option', { name: option.split(',')[0] }).first().click();
     await add.click();
   };
 
@@ -182,8 +181,9 @@ test('plans the week offline, through each step: Inbox, Pick, Schedule and Revie
     await card.getByRole('button', { name: /^Where it goes/ }).click();
     await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: 'Write the report' }).click();
   } else {
-    await page.getByRole('combobox', { name: 'Where it goes' }).fill('report');
-    await page.getByRole('combobox', { name: 'Where it goes' }).press('Enter');
+    const field = await placeSearch(page);
+    await field.fill('report');
+    await field.press('Enter');
   }
   await card.getByRole('button', { name: 'Add to Write the report', exact: true }).click();
   await expect(card).toHaveCount(0);

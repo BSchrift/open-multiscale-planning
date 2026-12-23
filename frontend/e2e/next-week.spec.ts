@@ -47,7 +47,7 @@ test('processes an item to next week, then plans next week and finds it already 
   // The next card starts with neither on.
   await expect(card(page).getByRole('heading', { name: 'Fix the gate', level: 1 })).toBeVisible();
   await expect(next).toHaveAttribute('aria-pressed', 'false');
-  if (phone) await card(page).getByRole('button', { name: 'Exit' }).click();
+  if (phone) await card(page).getByRole('button', { name: 'Close', exact: true }).click();
   else {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
@@ -74,22 +74,22 @@ test('processes an item to next week, then plans next week and finds it already 
   expect(errors).toEqual([]);
 });
 
-test('Option+N chooses Next week from the place field, types nothing there, and says what it chose', async ({ page }, info) => {
+test('Option+N chooses Next week from the place field, leaves focus there, and says what it chose', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'Keys are for the desktop card.');
   const errors = await processInbox(page, false);
-  const field = page.getByRole('combobox', { name: 'Where it goes' });
+  const field = card(page).getByRole('button', { name: 'Where it goes, Choose a place' });
   await expect(field).toBeFocused();
   await page.keyboard.press('Alt+KeyN');
   await expect(card(page).getByRole('button', { name: 'Add to next week' })).toHaveAttribute('aria-pressed', 'true');
   await expect(card(page).locator('.pxweeksaid')).toHaveText('Next week');
-  await expect(field).toHaveValue('');
+  await expect(field).toBeFocused();
   await page.keyboard.press('Alt+KeyW');
   await expect(card(page).getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'true');
   await expect(card(page).getByRole('button', { name: 'Add to next week' })).toHaveAttribute('aria-pressed', 'false');
   await expect(card(page).locator('.pxweeksaid')).toHaveText('This week');
   await page.keyboard.press('Alt+KeyW');
   await expect(card(page).locator('.pxweeksaid')).toHaveText('No week');
-  await expect(field).toHaveValue('');
+  await expect(field).toBeFocused();
   expect(errors).toEqual([]);
 });
 

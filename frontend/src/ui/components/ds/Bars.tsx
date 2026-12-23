@@ -41,10 +41,12 @@ export function ActionBar(props: { primary?: ReactNode; secondary?: ReactNode; q
     : ([['quiet', props.quiet], ['secondary', props.secondary], ['primary', props.primary]] as const);
   return (
     <div className={`actionbar${props.commit ? ' commit' : ''}${props.className ? ` ${props.className}` : ''}`}>
-      {/* There from the start, empty, so a message put in it is said. */}
-      <p className="actionmsg" role="alert">
-        {props.message}
-      </p>
+      {/* In a bar that takes one it's there from the start, empty, so a message put in it is said. */}
+      {'message' in props && (
+        <p className="actionmsg" role="alert">
+          {props.message}
+        </p>
+      )}
       <div ref={row} className="actionbtns" data-stacked={stacked ? '' : undefined}>
         {slots.map(([key, slot]) => slot && <div key={key} className="actionslot">{slot}</div>)}
       </div>
@@ -92,7 +94,8 @@ export function PinnedBar(props: { edge: 'top' | 'bottom'; className?: string; l
       scroller.style.setProperty('--pinned-top', `${heads ? head : 0}px`);
       scroller.style.setProperty('--pinned-bottom', `${foot ? feet : 0}px`);
       scroller.style.scrollPaddingTop = 'calc(var(--pinned-top, 0px) + var(--space-2))';
-      scroller.style.scrollPaddingBottom = 'calc(var(--pinned-bottom, 0px) + var(--space-2))';
+      // On phone a page scrolls behind the floating tab bar, which its feet sit above.
+      scroller.style.scrollPaddingBottom = `calc(var(--pinned-bottom, 0px) + ${scroller.matches('.pane') ? 'var(--pane-end, 0px)' : '0px'} + var(--space-2))`;
     };
     const scrolled = () => setUnder(scroller.scrollTop > 0);
     if (props.edge === 'top') scroller.addEventListener('scroll', scrolled, { passive: true });
@@ -115,6 +118,14 @@ export function PinnedBar(props: { edge: 'top' | 'bottom'; className?: string; l
       scroller.dispatchEvent(changed);
     };
   }, [props.edge]);
+  // A foot that unpins while focus is in it, as when Delete… turns into its question at a large text size, goes to the
+  // end of the content, so that comes into view with it.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (pinned || props.edge === 'top' || !el?.contains(document.activeElement)) return;
+    const scroller = scrollerOf(el);
+    scroller.scrollTop = scroller.scrollHeight;
+  }, [pinned, props.edge]);
   return (
     <div
       ref={ref}

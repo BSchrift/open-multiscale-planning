@@ -1,13 +1,12 @@
 // Process: one Inbox item at a time, added to a project or One offs from one searchable field, whose list also holds a
 // goal's backlog, a note and the new homes: a project, practice or goal. Every choice commits at once and keeps its exact reverse, so Undo can step back as
 // far as you like, and a toast says what each did, with Undo. Once Process closes, each change it made and didn't undo
-// joins the window's undo history, in order. The desktop card and the phone card differ: on phone the field sits low,
+// joins the window's undo history, in order. The desktop page and the phone card differ: on phone the field sits low,
 // in thumb reach, and its list opens in a sheet, as does the form for a new home.
 //
-// A goal's backlog takes an item too: B, or A goal's backlog in the list, swaps the picker for the goals on desktop, and
-// opens a sheet of them on phone. With Later on this device, L or Later, after Mark done, sends it to One offs as Later,
-// in the same way: its choices of when it comes back in place of the picker, or a sheet of them (Later.tsx). Not with a
-// project in the picker. K, or Save as a note, asks where the note lives, Attach note to, in one search over
+// A goal's backlog takes an item too: its No project in the list, under the goal, adds it there at once, and on desktop B
+// swaps the picker for the goals. With Later on this device, L or Later sends it to One offs as Later, whatever place the
+// picker holds: its choices of when it comes back in place of the picker, or a sheet of them (Later.tsx). K, or Save as a note, asks where the note lives, Attach note to, in one search over
 // goals, projects and practices with On its own first: in place of the picker on desktop, in a sheet on phone. The home
 // picked there only chooses where the item goes, shown in the place field; the filled button, or Enter, saves the note.
 //
@@ -25,7 +24,7 @@
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
-import { addWeeks, formatDate, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
+import { addWeeks, formatDate, formatDays, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
 import { backlogTitle, fileToBacklog } from '../../../core/backlog';
 import { setLater } from '../../../core/later';
 import { applyPlanChange, dueAfter, effectiveDue, msReached, sortedMilestones } from '../../../core/plan';
@@ -60,28 +59,32 @@ import type { MenuEntry } from '../../components/Menu';
 import { dayDraft, emptyDraft, oneOffFields } from '../../components/oneoff';
 import { useDialogFocus } from '../../components/useDialogFocus';
 import { useToast } from '../../components/Toast';
-import { BacklogChooser, BacklogSheet } from './BacklogChooser';
+import { BacklogChooser } from './BacklogChooser';
 import { loadProcess } from './data';
 import { Milestones } from './Milestones';
 import type { MilestoneChoice } from './Milestones';
 import { dayWord, formatRange } from '../../components/blocks/describe';
 import { Item } from './Item';
-import { AllKeys, capText, keyshortcuts, Legend } from './Keys';
+import { AllKeys, capText, keyFace, keyshortcuts, Legend } from './Keys';
 import type { Editing } from './Item';
 import type { Destination, ProcessData } from './data';
 import { LaterChooser, LaterSheet } from './Later';
 import { leave, LeaveMark } from './Leave';
 import type { Leaving, Look } from './Leave';
-import { homeName, ONE_OFFS, Picker, placeKey, placeName } from './Picker';
+import { ONE_OFFS, Picker, placeKey, placeName } from './Picker';
 import type { Place } from './Picker';
 import './process.css';
 import { Button } from '../../components/ds/Button';
+import { FlowFrame } from '../../components/ds/FlowFrame';
+import { useWindowTitle } from '../../components/ds/PageHead';
+import { ConfirmQuestion } from '../../components/ds/Questions';
 import { WeekPills } from '../../components/ds/WeekPills';
 import type { WeekChoice } from '../../components/ds/WeekPills';
 import { nothingTagged, tagsNamed, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { Sheet } from '../../components/Sheet';
 import { HomeList, useHomes } from '../notes/HomePicker';
 import type { HomeOption } from '../notes/HomePicker';
+import { oneSentence } from '../../../core/sentence';
 
 export default function Screen(props: ScreenProps) {
   const { stretchStart, stretchEnd } = props.params;
@@ -130,8 +133,8 @@ interface Entry {
   step: Step;
   reverse: PlanChange | null;
   home?: HomeUndo;
-  /** The item's title then, for the toast once it's back. */
-  title: string;
+  /** What its toast said, for the one that says it's undone. */
+  words: string;
   /** Each change it saved, as the undo history takes them once Process closes. */
   changes: UndoStep[];
 }
@@ -164,15 +167,8 @@ function keyOf(event: ReactKeyboardEvent): string {
 
 /** What the toast says once a home is made: made and kept on the card, or what the item became. */
 function homeLine(home: Home, item: string, goal: string | null): string {
-  if (home.keep) return `Created ${home.title}${goal ? `, under ${goal}` : ''}.`;
-  return `${item} is now ${home.title === item ? `a ${home.kind}` : `the ${home.kind} ${home.title}`}.`;
-}
-
-/** What the toast says once a home is undone, or kept because another device has put tasks in it since. */
-function undoneLine(home: HomeUndo, kept: boolean): string {
-  const back = home.left ? ` ${home.item} is back.` : '';
-  if (kept) return `Kept ${home.title}, it has other tasks now.${back}`;
-  return `Undone: ${home.goal ? `${home.goal} and ` : ''}${home.title} removed.${back}`;
+  if (home.keep) return `Added ${home.title}${goal ? ` under ${goal}` : ''}.`;
+  return `Made ${item} ${home.title === item ? `a ${home.kind}` : `the ${home.kind} ${home.title}`}.`;
 }
 
 function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | undefined }) {
@@ -221,9 +217,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [form, setForm] = useState<{ kind: HomeKind; name?: string; keep: boolean; opener: string } | null>(null);
   // The goal picked last, where the next form starts.
   const [lastGoal, setLastGoal] = useState('');
-  // Choosing a goal's backlog: the goals in place of the picker on desktop, a sheet on phone.
+  // Choosing a goal's backlog from B: the goals in place of the picker, on desktop.
   const [choosing, setChoosing] = useState(false);
-  const [lastBacklog, setLastBacklog] = useState('');
   // Later's choices of when it comes back: in place of the picker on desktop, a sheet on phone.
   const laterOn = useLater();
   const [latering, setLatering] = useState(false);
@@ -239,12 +234,12 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // The item whose card that focus waits for, when a step moves to another card: the effects of a render from before the
   // step, run once its save is in, would otherwise focus the card being left, which then goes and takes focus with it.
   const refocusFor = useRef<string | undefined>(undefined);
+  useWindowTitle('Process Inbox');
   const titleRef = useRef<HTMLElement | null>(null);
   const pickRef = useRef<HTMLElement | null>(null);
   const addRef = useRef<HTMLButtonElement | null>(null);
   const dateRef = useRef<HTMLButtonElement | null>(null);
   const detailsRef = useRef<HTMLButtonElement | null>(null);
-  const cancelRef = useRef<HTMLButtonElement | null>(null);
   // Where focus goes back to once the delete question is answered no: More, or wherever Option D was pressed.
   const backRef = useRef<HTMLElement | null>(null);
   // A toast's Undo can come after Process has closed, or after the step it reports has been stepped back over.
@@ -282,7 +277,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const near = day === 'Today' || day === 'Tomorrow';
   const onCalendar = block && `On the calendar ${near ? day!.toLowerCase() : day}, ${formatRange(block.start, block.end, zone)}.`;
   const blockAt = block && `${day === 'Today' ? '' : ` ${near ? day!.toLowerCase() : `on ${day}`}`} at ${formatTime(block.start, zone)}`;
-  const stays = block ? ` Its block${blockAt} stays.` : '';
+  const stays = block && `Kept its block${blockAt}.`;
   /** Runs what closes the item, noting whether that took its block off. */
   let freed = false;
   const closing = (run: (w: Writer) => Promise<PlanChange>) => async (w: Writer) => {
@@ -290,7 +285,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     freed = reverse.writes.some((r) => r.type === 'time_block');
     return reverse;
   };
-  const cameOff = () => (freed ? ` Its block${blockAt} came off the calendar.` : '');
+  const cameOff = () => freed && `Removed its block${blockAt}.`;
   const est = s.est ?? current?.estimate_min ?? item?.estimate_min ?? 0;
   const itemEdits = (item && edits[item.id]) || [];
   const [editing, setEditing] = useState<Editing>(null);
@@ -309,11 +304,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const carriedPlace = !firstRun && s.last !== null && cleared !== item?.id ? placeOf(s.last) : undefined;
   const shown = note ? undefined : picked !== undefined ? picked : s.made ? placeOf(s.made.id) : carriedPlace;
   const carried = !note && picked === undefined && !s.made && carriedPlace !== undefined;
-  // Later sends the item to One offs, so not while a project or a note is chosen for it.
-  const canLater = laterOn && !!item && !note && !shown;
+  // Later sends the item to One offs as Later over any place or note chosen for it, so it keeps its slot for the whole run
+  // and nothing moves under the thumb.
+  const canLater = laterOn && !!item;
   useEffect(() => setLatering(false), [item?.id]);
-  // What's typed in the place field, which a new practice or goal from P or G is named by.
-  const typedRef = useRef('');
   // The milestone picked in the project the picker holds, for this item, else the one suggested.
   const [msPick, setMsPick] = useState<{ itemId: string; projectId: string; choice: MilestoneChoice } | null>(null);
   // The milestone each project's last item went under in this run, null for none.
@@ -325,6 +319,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [leaving, setLeaving] = useState<Leaving | null>(null);
   const leaves = useRef(0);
 
+  // A new home's form with changes stays and says so (HomeForm).
+  const leaveForm = useRef<(() => void) | null>(null);
   const closeForm = () => {
     refocus.current = form?.opener ?? null;
     setForm(null);
@@ -339,7 +335,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   };
   const ref = useDialogFocus<HTMLDivElement>(() => {
     if (noting) closeNoting();
-    else if (form) closeForm();
+    else if (form) (leaveForm.current ?? closeForm)();
     else if (editing) closeEditing();
     else if (delAsk) cancelDelete();
     // From Add to a project just made, or from its milestones, back into the picker to put the item somewhere else.
@@ -351,7 +347,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   useEffect(() => {
     const to = refocus.current;
     if (!to || form || (refocusFor.current !== undefined && refocusFor.current !== item?.id)) return;
-    const targets: Record<string, RefObject<HTMLElement | null>> = { pick: pickRef, add: addRef, date: dateRef, card: ref, more: moreRef, cancel: cancelRef, back: backRef };
+    const targets: Record<string, RefObject<HTMLElement | null>> = { pick: pickRef, add: addRef, date: dateRef, card: ref, more: moreRef, back: backRef };
     const el = !item || to === 'title' ? titleRef.current : (targets[to]?.current ?? (to === 'date' ? detailsRef.current : null));
     if (!el) return;
     refocus.current = null;
@@ -365,8 +361,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     } else el.focus();
   });
   useLayoutEffect(() => {
-    const scroll = phone && ref.current?.querySelector('.pxscroll');
-    if (scroll) scroll.scrollTop = 0;
+    if (!phone) return;
+    // The card scrolls on its own, or at the accessibility text sizes the whole of Process does.
+    for (const el of [ref.current, ref.current?.querySelector('.pxscroll')]) if (el) el.scrollTop = 0;
   }, [item?.id]);
 
   /** Puts back what an entry saved, while Process is open. True when a project made stays. */
@@ -397,7 +394,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const done = await edit.run(id, fields);
     if (!done) return false;
     for (const reverse of done.reverse.writes) keepReverse(id, reverse);
-    const words = `Saved ${fields.title ?? name}.`;
+    const words = `Changed ${fields.title ?? name}.`;
     log.current.push({ item: id, change: { name: 'Save', words, subject: { type: 'task', id }, ...done, ...(control ? { control } : {}) } });
     return true;
   };
@@ -433,7 +430,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       log.current = log.current.filter((l) => l.item !== item.id);
       setEditing(null);
       refocus.current = 'pick';
-      return toast.show(`${item?.title} is back as it arrived.`);
+      return toast.show(`Put ${item?.title} back as it arrived.`);
     }
     if (!back) return;
     busy.current = true;
@@ -449,7 +446,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     setNaming(false);
     refocus.current = 'pick';
     refocusFor.current = queue[back.step.idx]?.id;
-    toast.show(back.home ? undoneLine(back.home, kept) : `${back.title} is back.`);
+    toast.show(back.home && kept ? `Undid: Added ${back.home.item} to ${back.home.title}, kept as it has other tasks now.` : `Undid: ${back.words}`);
   };
   const undoRef = useRef(undo);
   undoRef.current = undo;
@@ -513,10 +510,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           step: prev.step,
           reverse: { writes: [...(reverse?.writes ?? []), ...(prev.reverse?.writes ?? [])] },
           home: { ...merged, left: true },
-          title: prev.title,
+          words: prev.words,
           changes: [...prev.changes, ...changes],
         }
-      : { step: s, reverse, title: name, changes, ...(options.home ? { home: options.home() } : {}) };
+      : { step: s, reverse, words: says(), changes, ...(options.home ? { home: options.home() } : {}) };
     setHistory((h) => [...(merged ? h.slice(0, -1) : h), entry]);
     setS(step);
     setDelAsk(false);
@@ -544,7 +541,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const done = step.sorted + step.closed;
     const left = queue.length - done;
     const items = `${done} ${done === 1 ? 'item' : 'items'} processed`;
-    if (left > 0) toast.check(items, `${left} still in your Inbox`, false);
+    if (left > 0) toast.check(items, `${left} to sort`, false);
     else toast.check('Inbox clear', items, true, INBOX_CHECK);
     close();
   };
@@ -645,8 +642,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       return `Added ${latest?.title ?? name} to ${where}${s.week ? ` ${weekWords}` : ''}.`;
     };
     const says = () => {
-      const repeatGoes = dest && latest && isRepeating(latest) ? " Repeats stay with One offs, so it won't repeat." : '';
-      return `${added()}${repeatGoes}${stays}`;
+      return oneSentence(added(), dest && latest && isRepeating(latest) && 'Stopped it repeating.', stays);
     };
     const change = { name: 'Add', words: added };
     return commit(run, () => ({ sorted: s.sorted + 1, last: placeKey(dest) }), says, { change, merge: !!made, look: () => ({ look: dest ? 'project' : 'one_off', text: placeName(dest) }) }).then((done) => {
@@ -676,8 +672,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     });
     const says = () =>
       filing
-        ? `Added ${name} to ${backlogTitle(home.title)}${s.week ? `, ${weekWords}` : ''}.${once ? ' Tasks with no project have no date, so its date was cleared.' : ''}${stays}`
-        : `${homeLine(home, name, goal)}${cameOff()}`;
+        ? oneSentence(`Added ${name} to ${backlogTitle(home.title)}${s.week ? `, ${weekWords}` : ''}.`, once && 'Cleared its date.', stays)
+        : oneSentence(homeLine(home, name, goal), cameOff());
     const done = await commit(
       run,
       () =>
@@ -702,7 +698,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       },
     );
     if (!done || !made) return false;
-    if (filing) setLastBacklog(made.id);
     // The picker holds a project just made, over a place picked before it.
     if (home.keep && made.type === 'project') setPick(null);
     if (home.kind !== 'goal') setLastGoal(made.goal ?? (home.goal && 'id' in home.goal ? home.goal.id : ''));
@@ -721,13 +716,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       return s.week ? addToWeek(w, minutes, filed) : filed;
     };
     const added = () => `Added ${name} to ${backlogTitle(goal.title)}${s.week ? `, ${weekWords}` : ''}.`;
-    const says = () => `${added()}${once ? ' Tasks with no project have no date, so its date was cleared.' : ''}${stays}`;
+    const says = () => oneSentence(added(), once && 'Cleared its date.', stays);
     setChoosing(false);
     const change = { name: 'Add', words: added };
-    return commit(run, () => ({ sorted: s.sorted + 1 }), says, { change, look: () => ({ look: 'backlog', text: backlogTitle(goal.title) }) }).then((done) => {
-      if (done) setLastBacklog(goalId);
-      return done;
-    });
+    return commit(run, () => ({ sorted: s.sorted + 1 }), says, { change, look: () => ({ look: 'backlog', text: backlogTitle(goal.title) }) });
   };
   const closeChooser = () => {
     setChoosing(false);
@@ -744,9 +736,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       const marked = await setLater(w, [item.id], until, clock);
       return { writes: [...marked.writes, ...filed.writes] };
     });
-    const added = () => `Added ${name} to Later in One offs.`;
+    const added = () => `Moved ${name} to Later.`;
     // Like a goal's backlog, it leaves the place carried to the next card as it was.
-    void commit(run, () => ({ sorted: s.sorted + 1 }), () => `${added()}${cameOff()}`, {
+    void commit(run, () => ({ sorted: s.sorted + 1 }), () => oneSentence(added(), cameOff()), {
       change: { name: 'Later', words: added },
       look: () => ({ look: 'one_off', text: 'Later, in One offs' }),
     });
@@ -757,19 +749,14 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   };
 
   const openForm = (kind: HomeKind, name?: string, keep = false) => setForm({ kind, opener: 'pick', keep, ...(name !== undefined ? { name } : {}) });
-  /** A new practice or goal from its key, named by what's typed in the place field, as its row in the list is. */
-  const openHome = (kind: 'practice' | 'goal') => {
-    const made = homeName(kind, typedRef.current, name);
-    openForm(kind, made.name, made.keep);
-  };
 
-  const skip = () => item && void commit(null, () => ({}), () => `Skipped ${name}. It stays in your Inbox.`, { look: () => ({ look: 'skip' }) });
+  const skip = () => item && void commit(null, () => ({}), () => `Skipped ${name}.`, { look: () => ({ look: 'skip' }) });
   // Done finishes the item as any task finishes, so Done lists it; Delete asks first and leaves no trace there.
   // shortcut: an item that repeats, which only a field-by-field merge from another device can make, fails to finish as
   // done and says so; give Done a repeat's own finish if that ever turns up.
   const markDone = () =>
     item &&
-    void commit(closing((w) => closeTask(w, item.id, 'done', clock)), () => ({ closed: s.closed + 1 }), () => `Marked ${name} done.${cameOff()}`, {
+    void commit(closing((w) => closeTask(w, item.id, 'done', clock)), () => ({ closed: s.closed + 1 }), () => oneSentence(`Marked ${name} done.`, cameOff()), {
       change: { name: 'Mark done', words: () => `Marked ${name} done.` },
       look: () => ({ look: 'done' }),
     });
@@ -786,11 +773,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     if (!item) return;
     const home: MemoHome | null = option.home;
     setNoting(false);
-    const saved = () => `Saved ${name} ${home ? `as a note on ${option.label}` : 'in Notes'}.`;
+    const saved = () => `Saved ${name} to ${home ? `${option.label}'s notes` : 'Notes'}.`;
     void commit(
       closing((w) => saveAsNote(w, item.id, clock, home)),
       () => ({ sorted: s.sorted + 1 }),
-      () => `${saved()}${s.week ? " Notes aren't added to the week." : ''}${cameOff()}`,
+      () => oneSentence(saved(), cameOff()),
       { change: { name: 'Save as a note', words: saved }, look: () => ({ look: 'note', text: home ? option.label : 'In Notes' }) },
     );
   };
@@ -801,6 +788,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const chooseNote = (option: HomeOption) => {
     if (item) setNoteTo({ itemId: item.id, option });
     closeNoting();
+    // On to the filled button, so Enter saves it there.
+    refocus.current = 'add';
   };
   // A week key says what it did, for a screen reader whose focus is elsewhere, such as in the place field.
   const [weekSaid, setWeekSaid] = useState('');
@@ -810,14 +799,24 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     setWeekSaid(next ? (weekNames?.[next === 'next' ? 1 : 0] ?? (next === 'this' ? 'This week' : 'Next week')) : 'No week');
   };
 
-  // More, from its button: macOS's own menu in the Mac app, else the app's Menu below it on desktop, a sheet on phone.
-  const keyFor = (k: string) => (keysOn ? k : `Alt+${k}`);
-  const moreEntries: MenuEntry[] = [{ id: 'delete', label: 'Delete…', icon: 'bin', tone: 'danger', shortcut: keyFor('D') }, 'separator', { id: 'keys', label: 'All keys', shortcut: keyFor('H') }];
+  // More: macOS's own menu in the Mac app, else the app's Menu below its button, a sheet on phone. It holds Later and
+  // Delete…, so the row under the card is three on every card: Skip, Mark done and More.
+  const keyFor = (k: string) => (phone ? {} : { shortcut: keysOn ? k : `Alt+${k}` });
+  const moreEntries: MenuEntry[] = [
+    ...(canLater ? [{ id: 'later', label: 'Later', ...keyFor('L') }] : []),
+    ...(phone ? [] : [{ id: 'keys', label: 'All keys', ...keyFor('H') }]),
+    'separator',
+    { id: 'delete', label: 'Delete…', tone: 'danger', ...keyFor('D') },
+  ];
+  const chooseMore = (id: string | null | undefined) => {
+    if (id === 'delete') return askDelete();
+    if (id === 'keys') return openAllKeys();
+    if (id !== 'later') return;
+    setMore(false);
+    setLatering(true);
+  };
   const openMore = (from: HTMLElement) => {
-    if (!phone && platform.showMenu) {
-      void platform.showMenu(nativeMenu(moreEntries)).then((id) => (id === 'delete' ? askDelete() : id === 'keys' ? setAllKeys(true) : undefined));
-      return;
-    }
+    if (!phone && platform.showMenu) return void platform.showMenu(nativeMenu(moreEntries)).then(chooseMore);
     moreAt.current = below(from);
     setMore(true);
   };
@@ -836,8 +835,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const full = useFullBar(phone, ref);
   const big = useLargeText();
 
-  // Single keys need the device setting, since speech input can type them; with Option or Alt they always work, in Add
-  // to as well, where letters only search. Never while a form or the delete question is open, and never on a phone.
+  // Single keys need the device setting, since speech input can type them; with Option or Alt they always work. Never in
+  // a field, such as the place list's search, while a form or the delete question is open, or on a phone.
   const onKeyDown = (event: ReactKeyboardEvent) => {
     if (form || phone || allKeys) return;
     const target = event.target as HTMLElement;
@@ -845,17 +844,14 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     if (target.closest('.tagpicker')) return;
     const k = keyOf(event);
     const command = event.metaKey || event.ctrlKey;
-    const inPicker = target === pickRef.current;
     const run = (fn: () => unknown) => {
       event.preventDefault();
       setMore(false);
       fn();
     };
-    if (delAsk && !command && ((k === 'd' && (keysOn || event.altKey)) || (k === 'enter' && target.tagName !== 'BUTTON'))) return run(remove);
-    // In Add to, Cmd or Ctrl and Z steps back only while nothing is typed, else it's the field's own undo.
-    if (delAsk || (isField(target) && !(inPicker && (event.altKey || (command && !target.dataset.typed))))) return;
+    if (delAsk || isField(target)) return;
     if (command) return k === 'z' && !event.shiftKey && !event.altKey ? run(undo) : undefined;
-    const single = event.altKey || (keysOn && !inPicker);
+    const single = event.altKey || keysOn;
     if (k === 'z' && single) return run(undo);
     if (!item) return;
     if (!single) return;
@@ -863,11 +859,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       e: () => setEditing('title'),
       s: skip,
       f: markDone,
-      // Asked with focus on the card, as from More, so Enter says yes there rather than adding from the place field.
       d: () => askDelete(target),
       h: () => setAllKeys(true),
-      p: () => openHome('practice'),
-      g: () => openHome('goal'),
+      p: () => openForm('practice'),
+      g: () => openForm('goal'),
       k: () => setNoting(true),
       ...(tagsReadable ? { t: addTags } : {}),
       ...(data.backlogs.length ? { b: () => setChoosing(true) } : {}),
@@ -906,7 +901,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const keyed = (k: string) => (phone ? {} : { 'aria-keyshortcuts': keyshortcuts(k, keysOn) });
   const keycap = (k: string) => (
     <kbd className="keycap" aria-hidden="true">
-      {cap(k)}
+      {keyFace(cap(k))}
     </kbd>
   );
   // Planning a stretch, weekly planning comes next, so the week isn't offered. Otherwise the pills choose the week: this
@@ -919,11 +914,20 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       </span>
     </>
   );
+  // The way out keeps what's typed in an open title, date or description, as every move on does.
+  const leaveProcess = async () => {
+    if (pending.current && !(await pending.current())) return;
+    close();
+  };
+  // Inside a planning flow, week or stretch, the way out goes back to it, with what's being planned beside it.
+  const planned = stretch ? formatDays(stretch.start, stretch.end) : planning && formatWeekRange(planning);
   const exit = (
-    <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" onClick={close}>
-      {stretch ? 'Back to planning' : 'Exit'}
+    <Button size="compact" type="button" onClick={() => void leaveProcess()}>
+      {planned ? 'Back to planning' : 'Close'}
     </Button>
   );
+  // At the top row's end on both layouts, its icon alone, outlined since it changes something.
+  const undoButton = <Button variant="icon" outlined icon="undo" label="Undo" className="pxundo" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} {...keyed('Z')} />;
   // A goal's backlog takes no date, which its chooser says before a goal is picked.
   const once = onceOf(current);
   const dateOff = once ? onceWhen(once) : null;
@@ -960,6 +964,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       end={data.end}
       onSave={addHome}
       onClose={closeForm}
+      leaveRef={leaveForm}
     />
   );
   // Under a project the picker holds, its milestones.
@@ -984,27 +989,24 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     <Picker
       // Its own key beside the form's: a fresh field, with nothing typed, for each item.
       key={`pick ${item.id}`}
-      phone={phone}
       groups={data.groups}
       value={shown}
       note={note ? (note.home ? `Note on ${note.label}` : 'Note, on its own') : undefined}
       carried={carried}
       onClear={() => setCleared(item.id)}
-      first={firstRun ? { last: placeOf(lastKey) } : null}
       item={name}
-      backlogs={data.backlogs.length > 0}
-      later={laterOn}
-      tag={s.week ? { text: weekNames ? (s.week === 'next' ? `+ ${afterSaid}` : '+ the plan') : s.week === 'next' ? '+ next week' : '+ this week', says: weekWords } : null}
-      fieldRef={pickRef}
-      typedRef={typedRef}
-      keys={phone ? undefined : { shortcut: (k) => keyshortcuts(k, keysOn), cap }}
+      ownLists={data.backlogs}
+      ownNote={dateOff && `Its date, ${dateOff}, comes off.`}
       late={lateFor}
-      onAdd={() => (note ? saveNote(note) : shown !== undefined && void send(shown))}
+      fieldRef={pickRef}
+      cap={phone ? undefined : cap}
       onPick={(place) => {
         setNoteTo(null);
         setPick({ itemId: item.id, key: placeKey(place) });
+        // On to the filled button, so Enter adds it there.
+        refocus.current = 'add';
       }}
-      onBacklog={() => setChoosing(true)}
+      onOwnList={(id) => void file(id)}
       onNote={() => setNoting(true)}
       onNew={openForm}
     />
@@ -1034,8 +1036,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     pickRef.current?.focus();
     pickRef.current?.click();
   };
+  // One filled button in the view: while the delete question or an editor is open, its Yes or Save takes the fill.
+  const stepsDown = delAsk || naming || editing === 'title' || editing === 'notes' || editing === 'date';
   const goButton = item && (
-    <Button ref={addRef} variant="primary" className="pxgo" type="button" {...(phone ? {} : { 'aria-keyshortcuts': 'Enter' })} onClick={() => (note ? saveNote(note) : shown === undefined ? openPicker() : void send(shown))}>
+    <Button ref={addRef} variant={stepsDown ? 'secondary' : 'primary'} className="pxgo" type="button" {...(phone ? {} : { 'aria-keyshortcuts': 'Enter' })} onClick={() => (note ? saveNote(note) : shown === undefined ? openPicker() : void send(shown))}>
       {/* Drawn again when the label changes, which fades it in place. */}
       <span key={goLabel} className="pxgolabel">
         {goLabel}
@@ -1071,7 +1075,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           keepReverse(current.id, reverse);
           // One added is a change for the undo history too, which has only to find it still there. One removed has its own
           // toast's Undo.
-          const change = { name: 'Save', words: `Saved ${name}.`, subject: { type: 'task' as const, id: current.id }, reverse: { writes: [reverse] } };
+          const change = { name: 'Save', words: `Changed ${name}.`, subject: { type: 'task' as const, id: current.id }, reverse: { writes: [reverse] } };
           if (reverse.fields.deleted_at) log.current.push({ item: current.id, change: { ...change, wrote: [{ ...reverse, fields: { deleted_at: null } }] } });
         }}
         undo={() => void undoRef.current()}
@@ -1087,34 +1091,36 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     setMore(false);
     setDelAsk(true);
     backRef.current = from;
-    // On desktop, on the card itself, where Enter says yes and Esc no; a phone has neither, so its Cancel. No puts focus
-    // back on More, or where Option D was pressed.
-    refocus.current = phone ? 'cancel' : 'card';
+    // The question puts focus on its Cancel, so a stray Enter cancels. No puts focus back on Delete… or More, or where
+    // Option D was pressed.
+    refocus.current = null;
   };
   const cancelDelete = () => {
     setDelAsk(false);
     refocus.current = backRef.current?.isConnected ? 'back' : 'more';
   };
-  // Outlined, as every choice but the one filled button is.
+  // In the choices' slot: Yes, delete is the view's one filled button while it asks.
   const deleteAsk = (
-    <span className={phone ? 'pxacts' : 'row pxchoices'} role="alert">
-      <span className="strong grow">Delete this item?</span>
-      <Button variant="destructive" size="compact" type="button" onClick={remove}>
-        Yes, delete
-      </Button>
-      <Button ref={cancelRef} size="compact" type="button" onClick={cancelDelete}>
-        Cancel
-      </Button>
-    </span>
+    <ConfirmQuestion
+      question={`Delete ${name}?`}
+      line={block ? `It goes from the Inbox, and its block${blockAt} comes off the calendar.` : 'It goes from the Inbox.'}
+      yes="Yes, delete"
+      onYes={remove}
+      onCancel={cancelDelete}
+    />
   );
-  const moreButton = (
+  // On phone with Later off, a menu of one item would be that item, so Delete… takes More's slot.
+  const moreButton = phone && !canLater ? (
+    <Button ref={moreRef} variant="destructive" size="compact" type="button" onClick={(event) => askDelete(event.currentTarget)}>
+      Delete…
+    </Button>
+  ) : (
     <Button
       ref={moreRef}
       size="compact"
-      icon="more"
       type="button"
       aria-label={`More for ${name}`}
-      aria-haspopup={phone ? 'dialog' : 'menu'}
+      aria-haspopup="menu"
       aria-expanded={more}
       onClick={(event) => openMore(event.currentTarget)}
     >
@@ -1122,15 +1128,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     </Button>
   );
   const markDoneButton = (
-    <Button size="compact" icon="done" type="button" {...keyed('F')} onClick={markDone}>
+    <Button size="compact" type="button" {...keyed('F')} onClick={markDone}>
       Mark done
     </Button>
   );
-  const laterButton = canLater && (
-    <Button size="compact" type="button" {...keyed('L')} onClick={() => setLatering(true)}>
-      Later
-    </Button>
-  );
+  const moreMenu = more && <Menu label={`More for ${name}`} entries={moreEntries} at={moreAt.current} onChoose={chooseMore} onClose={closeMore} />;
   const skipButton = (
     <Button size="compact" type="button" {...keyed('S')} onClick={skip}>
       Skip
@@ -1179,11 +1181,13 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       <div ref={ref} className={big ? 'pxflow big' : 'pxflow'} role="dialog" aria-label="Process Inbox" aria-describedby={slotted ? statusId : undefined} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className="pxtop">
           {exit}
+          {planned && <span className="small quiet pxplanning">{`Planning ${planned}`}</span>}
           {slot}
           {counter}
           <span className="pxbar" aria-hidden="true">
             <span style={{ width: `${pct}%` }} />
           </span>
+          {item && undoButton}
         </div>
         {item ? (
           <>
@@ -1197,41 +1201,21 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
               {delAsk ? (
                 deleteAsk
               ) : (
-                // With Later, its four choices sit two by two.
-                <div className={laterButton ? 'pxacts pxacts4' : 'pxacts'}>
-                  {/* Four with icons don't fit a phone's width, so Undo keeps only its icon. */}
-                  <Button variant="icon" outlined label="Undo and go back" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" />
+                // One row of three on every card: Later and Delete… are in More.
+                <div className="pxacts">
                   {skipButton}
                   {markDoneButton}
-                  {laterButton}
                   {moreButton}
                 </div>
               )}
             </div>
-            {choosing && <BacklogSheet goals={data.backlogs} dateOff={dateOff} last={lastBacklog} onAdd={(id) => void file(id)} onClose={closeChooser} />}
             {latering && <LaterSheet settings={data.settings} today={today} dateOff={dateOff} onLater={toLater} onClose={closeLater} />}
             {noting && attachList && (
-              <Sheet label="Attach note to" tall className="pksheet" onClose={closeNoting}>
-                <div className="between">
-                  <h2>Attach note to</h2>
-                  <Button type="button" onClick={closeNoting}>
-                    Close
-                  </Button>
-                </div>
+              <Sheet label="Attach note to" title="Attach note to" tall className="pksheet" onClose={closeNoting}>
                 {attachList}
               </Sheet>
             )}
-            {more && (
-              <Sheet label={`More for ${name}`} onClose={() => setMore(false)}>
-                <h2>More</h2>
-                <Button variant="destructive" icon="bin" type="button" onClick={() => askDelete()}>
-                  Delete…
-                </Button>
-                <Button type="button" onClick={() => setMore(false)}>
-                  Cancel
-                </Button>
-              </Sheet>
-            )}
+            {moreMenu}
             {homeForm}
           </>
         ) : (
@@ -1242,86 +1226,74 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     );
   }
 
-  const legend: (readonly [string, string])[] = delAsk
-    ? [
-        ['↩', 'Yes, delete'],
-        ['esc', 'Cancel'],
-      ]
-    : [
-        ['↩', note ? 'Save' : shown === undefined ? 'Choose' : 'Add'],
-        [cap('S'), 'Skip'],
-        [cap('F'), 'Mark done'],
-        ...(canLater ? [[cap('L'), 'Later'] as const] : []),
-        [cap('Z'), 'Undo'],
-        [cap('H'), 'All keys'],
-      ];
+  const legend: (readonly [string, string])[] = [
+    ['↩', note ? 'Save' : shown === undefined ? 'Choose' : 'Add'],
+    [cap('S'), 'Skip'],
+    [cap('F'), 'Mark done'],
+    ...(canLater ? [[cap('L'), 'Later'] as const] : []),
+    [cap('Z'), 'Undo'],
+    [cap('H'), 'All keys'],
+  ];
   return (
-    // A press on the veil around the card closes Process, as Exit does.
-    <div className="pxwrap" onMouseDown={(event) => event.target === event.currentTarget && close()}>
-      <div
-        ref={ref}
-        className="pxcard"
-        role="dialog"
-       
-        aria-label="Process Inbox"
-        aria-describedby={slotted ? statusId : undefined}
-        tabIndex={-1}
-        onKeyDownCapture={onEnter}
-        onKeyDown={onKeyDown}
-        onFocus={(event) => setInField(isField(event.target))}
-      >
-        <div className="pxtop">
-          <Button size="compact" type="button" label="Undo and go back" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" {...keyed('Z')}>
-            Undo
-          </Button>
-          {slot}
-          {counter}
-          <span className="pxbar" aria-hidden="true">
-            <span style={{ width: `${pct}%` }} />
-          </span>
-          {stretch && <span className="small quiet">{`Planning ${formatDate(stretch.start)} to ${formatDate(stretch.end)}`}</span>}
-          {exit}
+    // A page in the shared flow frame, not a dialog over the Inbox: nothing around it to press. It still takes the layer
+    // stack's focus and inert, through useDialogFocus.
+    <div
+      ref={ref}
+      className="pxpage"
+      role="dialog"
+      aria-label="Process Inbox"
+      aria-describedby={slotted ? statusId : undefined}
+      tabIndex={-1}
+      onKeyDownCapture={onEnter}
+      onKeyDown={onKeyDown}
+      onFocus={(event) => setInField(isField(event.target))}
+    >
+      <FlowFrame exit={exit} title="Process Inbox" titleAs="div" dates={planned && `Planning ${planned}`} steps={[]} step="" onStep={() => {}}>
+        <div className="pxcard">
+          <div className="pxtop">
+            {slot}
+            {counter}
+            <span className="pxbar" aria-hidden="true">
+              <span style={{ width: `${pct}%` }} />
+            </span>
+            {undoButton}
+          </div>
+          {item ? (
+            <>
+              {itemCard()}
+              {homeForm || chooser || noter || laterChooser || (
+                <>
+                  <h2 className="pxask">Where does it go?</h2>
+                  {picker}
+                  {placeLine}
+                  {goButton}
+                  <div className="pxfoot">
+                    {/* While it asks, Enter follows focus and the keys rest, so their line goes. */}
+                    {delAsk ? (
+                      deleteAsk
+                    ) : (
+                      <>
+                        <div className="row pxchoices">
+                          {skipButton}
+                          {markDoneButton}
+                          {moreButton}
+                        </div>
+                        {/* In an editor Return saves it and its field takes every other key, so their line goes too. */}
+                        {!stepsDown && <Legend keys={legend} />}
+                      </>
+                    )}
+                  </div>
+                </>
+              )}
+            </>
+          ) : (
+            ended
+          )}
+          {moreMenu}
+          {allKeysSheet}
+          {leaveMark}
         </div>
-        {item ? (
-          <>
-            {itemCard()}
-            {homeForm || chooser || noter || laterChooser || (
-              <>
-                <h2 className="pxask">Where does it go?</h2>
-                {picker}
-                {placeLine}
-                {goButton}
-                <div className="pxfoot">
-                  {delAsk ? (
-                    deleteAsk
-                  ) : (
-                    <div className="row pxchoices">
-                      {skipButton}
-                      {markDoneButton}
-                      {laterButton}
-                      {moreButton}
-                    </div>
-                  )}
-                  <Legend keys={legend} />
-                </div>
-              </>
-            )}
-          </>
-        ) : (
-          ended
-        )}
-        {more && (
-          <Menu
-            label={`More for ${name}`}
-            entries={moreEntries}
-            at={moreAt.current}
-            onChoose={(id) => (id === 'delete' ? askDelete() : openAllKeys())}
-            onClose={closeMore}
-          />
-        )}
-        {allKeysSheet}
-        {leaveMark}
-      </div>
+      </FlowFrame>
     </div>
   );
 }

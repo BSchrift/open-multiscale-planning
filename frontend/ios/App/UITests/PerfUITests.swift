@@ -126,7 +126,7 @@ final class PerfUITests: XCTestCase {
             app.tapWeb("Mark done")
             exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Marked \(title) done.")).firstMatch)
         }
-        app.tapWeb("Exit")
+        app.tapWeb("Close")
         // A tap grows the block into a card with Start early and Details, which opens its popup, where Move… is. The tap
         // is on the block's left, clear of the Start early it shows on itself.
         let block = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Shape the loaf, '")).firstMatch

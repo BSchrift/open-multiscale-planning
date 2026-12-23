@@ -2,6 +2,7 @@
 
 /* Phone: the flow sits on the ground, where the usual track would vanish. */
 [data-layout='phone'] .pxbar {
+  min-width: var(--space-8);
   background: var(--hairline);
 }
 
@@ -50,6 +51,12 @@
   min-width: 0;
 }
 
+/* A long word in the name breaks inside the card. */
+[data-layout] :is(.pxhead > h1, .pxedit, .pxedit > span:first-child) {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
 [data-layout] .pxedit {
   display: inline-flex;
   align-items: center;
@@ -63,18 +70,27 @@
   color: inherit;
   font: inherit;
   text-align: left;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; min-width: 0;
 }
 
 [data-layout] .pxedit .pen {
   flex: none;
   display: inline-flex;
   color: var(--ink-3);
+  font-size: var(--fs-label);
 }
 
-[data-layout='desktop'] .pxedit .pen svg {
-  width: var(--icon-lg);
-  height: var(--icon-lg);
+/* An icon beside words grows with them, a button's as well. */
+:root[data-text='large'] .pxflow .btn:not(.btn-icon) > .ico,
+:root[data-text='large'] .pxflow .fieldbtn > .ico {
+  width: 1em;
+  height: 1em;
+}
+
+/* An icon-only button's icon, growing with the text at its own size rather than the title's. */
+[data-layout] .pxedit .pen svg {
+  width: max(var(--icon-lg), 1em);
+  height: max(var(--icon-lg), 1em);
 }
 
 @media (hover: hover) {
@@ -101,14 +117,9 @@
 [data-layout='phone'] .pxedit .pen {
   align-items: center;
   justify-content: center;
-  width: var(--tap);
-  height: var(--tap);
+  min-width: var(--tap);
+  min-height: var(--tap);
   margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) calc(-1 * var(--space-1)) 0;
-}
-
-[data-layout='phone'] .pxedit .pen svg {
-  width: var(--icon-md);
-  height: var(--icon-md);
 }
 
 /* The title being edited: a field of the title's own size. */
@@ -146,10 +157,10 @@
   gap: var(--space-2);
 }
 
-[data-layout] .pxchip svg {
+[data-layout] :is(.pxchip, .pxwhen) svg {
   flex: none;
-  width: var(--icon-sm);
-  height: var(--icon-sm);
+  width: max(var(--icon-sm), 1em);
+  height: max(var(--icon-sm), 1em);
 }
 
 [data-layout] .pxdatenote {
@@ -306,29 +317,79 @@
   flex: none;
 }
 
-/* Phone: the place line keeps two lines' height whether or not there's anything to say, the milestone and Change (a
-   44pt target), then what Add will change, so the thumb bar never changes height within a run. */
+/* Phone: the place line takes room only when it has something to say, the milestone and Change, then what Add will
+   change; the choices under it keep their slots whatever it holds. */
 [data-layout='phone'] .pxline {
-  min-height: calc(var(--tap) + var(--space-2) + var(--lh-meta));
+  min-height: 0;
 }
 
-/* Desktop: the card sits at the top, as tall as it needs, leaving a band at the foot of the window for the toast. */
-[data-layout='desktop'] .pxwrap {
-  align-items: flex-start;
+[data-layout='phone'] .pxline:has(> .pxlinemain:empty) {
+  display: none;
+}
+
+/* Desktop: Process is a page in the shared flow frame, opaque over the window, with nothing around it to press. Its card
+   is a page card, as tall as it needs, with a band under it for the toast. */
+[data-layout='desktop'] .pxpage {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dialog);
+  overflow-y: auto;
+  background: var(--ground);
+}
+
+[data-layout='desktop'] .pxpage > .flowframe {
   padding-bottom: calc(var(--space-16) + var(--space-8));
 }
 
-[data-layout='desktop'] .pxcard {
-  max-height: 100%;
+/* The head runs the window's width, its contents over the card's column. */
+[data-layout='desktop'] .pxpage .frametop {
+  padding-inline: var(--space-6);
 }
 
-/* More's menu over the card: its catch for a press outside comes over the card too, so that press only closes it. */
-[data-layout='desktop']:has(.pxwrap) .menucatch {
+[data-layout='desktop'] .pxpage .frametop > * {
+  width: 100%;
+  max-width: 992px;
+  margin-inline: auto;
+}
+
+[data-layout='desktop'] .pxpage .flowpanel {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding-inline: var(--space-6);
+}
+
+[data-layout='desktop'] .pxpage .pxcard {
+  max-height: none;
+  overflow: visible;
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
+
+/* More's menu over the page: its catch for a press outside comes over the page too, so that press only closes it. */
+[data-layout='desktop']:has(.pxpage) .menucatch {
   z-index: var(--z-dialog);
 }
 
-[data-layout='desktop']:has(.pxwrap) .toast {
-  box-shadow: var(--shadow-2);
+/* Undo ends the top row. */
+[data-layout] .pxtop > .pxundo {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Where it goes: the shared place field, and Same as last beside it, which clears a place carried. */
+[data-layout] .pxwhere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+[data-layout] .pxwhere > .placefield {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 /* Phone: Process has no tab bar, so the toast sits just above the thumb bar (data-dock), in reach and clear of what's
@@ -336,20 +397,6 @@
 [data-layout='phone']:has(.pxflow):not(:has(.sheet)) .toast {
   min-height: 56px;
   box-shadow: var(--shadow-2);
-}
-
-/* Where it goes: one searchable field. Its list opens under it on desktop, and in a sheet on phone. */
-[data-layout] .pkrow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: var(--space-2) var(--space-3);
-}
-
-[data-layout] .pkwrap {
-  position: relative;
-  flex: 1 1 340px;
-  min-width: 0;
 }
 
 [data-layout] .pkfield {
@@ -368,21 +415,10 @@
   box-shadow: 0 0 0 1px var(--accent);
 }
 
-/* On phone the field is a button, ringed only when reached from a keyboard. */
-[data-layout='phone'] .pkphone > .pkfield:focus:not(:focus-visible) {
-  border-color: var(--line);
-  box-shadow: none;
-}
-
-/* The list hangs over the card's edge rather than scrolling inside it. */
-[data-layout='desktop'] .pxcard:has(.pklist) {
-  overflow: visible;
-}
-
 [data-layout] .pkfield > svg {
   flex: none;
-  width: var(--icon-md);
-  height: var(--icon-md);
+  width: max(var(--icon-md), 1em);
+  height: max(var(--icon-md), 1em);
 }
 
 /* A chevron that says the field opens a list. */
@@ -413,30 +449,6 @@
   outline: none;
 }
 
-[data-layout] .pksize {
-  display: inline-grid;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-[data-layout] .pksize[data-value] {
-  flex: 0 1 auto;
-}
-
-[data-layout] .pksize[data-value]::after {
-  content: attr(data-value);
-  grid-area: 1 / 1;
-  overflow: hidden;
-  visibility: hidden;
-  white-space: pre;
-  font-weight: var(--fw-strong);
-}
-
-[data-layout] .pksize > input {
-  grid-area: 1 / 1;
-  width: 100%;
-}
-
 /* The place shown, before anything is typed over it; one carried from the item before at regular weight, as it's said. */
 [data-layout] .pkfield input:not([data-typed]) {
   font-weight: var(--fw-strong);
@@ -454,9 +466,7 @@
 [data-layout] .pkval {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
 }
 
 [data-layout] .pkgoal {
@@ -476,19 +486,6 @@
   font-size: var(--fs-heading);
 }
 
-[data-layout] .pklist {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(100% + 6px);
-  z-index: calc(var(--z-raised) + 5);
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--card);
-  box-shadow: var(--shadow-3);
-}
-
 [data-layout] .pkopt .pkgoal {
   margin-left: auto;
   font-size: var(--fs-meta);
@@ -498,24 +495,7 @@
   margin-left: var(--space-3);
 }
 
-[data-layout] .pkone {
-  color: var(--oneoff-ink);
-  font-weight: var(--fw-strong);
-}
-
-[data-layout] .pkdot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: var(--radius-block);
-  background: var(--oneoff);
-}
-
-[data-layout] .pkdot.pkproj {
-  background: var(--project);
-}
-
-/* Every row's leading mark in one slot, so the names line up: a kind's dot, or the foot's icons. */
+/* Every row's leading mark in one slot, so the names line up: a kind's mark, or the foot's icons. */
 [data-layout] .pkmark {
   flex: none;
   display: inline-flex;
@@ -523,17 +503,6 @@
   justify-content: center;
   width: var(--icon-lg);
   color: var(--ink-2);
-}
-
-/* In a person's first runs, a few words on One offs and the foot's rows. */
-[data-layout] .pklabel {
-  color: var(--ink-3);
-  font-size: var(--fs-meta);
-  font-weight: var(--fw-regular);
-}
-
-[data-layout] .pkopt .pkkey {
-  margin-left: auto;
 }
 
 /* Same as last: the place last used, on its row in a first run, and in the field once it carries, where it clears. */
@@ -562,60 +531,12 @@
   margin-left: var(--space-2);
 }
 
-/* On desktop the projects scroll under the field while the foot, with every other home, stays in view. */
-[data-layout='desktop'] .pklist .pkopts {
-  max-height: var(--room, none);
-  overflow-y: auto;
-  padding: 0;
-}
-
-/* With more room above the field than below, it opens above. */
-[data-layout='desktop'] .pklist[data-up] {
-  top: auto;
-  bottom: calc(100% + 6px);
-}
-
-/* Too short a window for the foot and the projects both: the whole list scrolls as one. */
-[data-layout='desktop'] .pklist[data-short] .pkplaces {
-  max-height: none;
-  overflow: visible;
-}
-
-[data-layout='desktop'] .pkplaces {
-  max-height: min(296px, 32vh);
-  padding: var(--space-1) 0;
-  overflow-y: auto;
-}
-
-[data-layout='desktop'] .pkfoot {
-  padding-bottom: var(--space-1);
-  border-top: 1px solid var(--hairline);
-}
-
 /* A goal's backlog says what filing there changes, before a goal is picked. */
 [data-layout] .pxdateoff {
   margin: 0;
   color: var(--ink-2);
   font-size: var(--fs-meta);
   line-height: var(--lh-meta);
-}
-
-[data-layout='phone'] .pkphone {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-/* The field, and once a place carries, Same as last beside it, which clears it. */
-[data-layout='phone'] .pkfieldrow {
-  display: flex;
-  align-items: stretch;
-  gap: var(--space-2);
-}
-
-[data-layout='phone'] .pkfieldrow .pkfield {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 
 [data-layout='phone'] .pkclear {
@@ -638,7 +559,7 @@
   font-size: var(--fs-meta);
 }
 
-/* A goal's backlog: the goals in place of the picker on desktop, numbered for their keys, and a sheet of them on phone. */
+/* A goal's backlog: the goals in place of the picker on desktop, numbered for their keys. */
 [data-layout] .pxbacklogs {
   display: flex;
   flex-direction: column;
@@ -646,7 +567,7 @@
   padding: var(--space-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-control);
-  background: var(--accent-tint);
+  background: var(--card);
 }
 
 [data-layout] .pxbacklogrows {
@@ -662,42 +583,7 @@
   text-align: left;
 }
 
-[data-layout] .pxbacklogpick {
-  display: flex;
-  flex-direction: column;
-  margin: 0 calc(-1 * var(--space-4));
-}
-
-[data-layout] .pxbacklogpick .pickrow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 56px;
-  padding: var(--space-2) var(--space-4);
-  border: 0;
-  border-top: 1px solid var(--hairline);
-  background: transparent;
-  color: var(--ink);
-  text-align: left;
-}
-
-[data-layout] .pxbacklogpick .pickrow[aria-pressed='true'] {
-  background: var(--accent-tint);
-  box-shadow: inset 4px 0 0 var(--accent);
-}
-
-/* A hollow ring, as a backlog has on Goals, where a project has its filled square. */
-[data-layout] .pxbacklogpick .kring {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--project);
-  border-radius: var(--radius-circle);
-}
-
-[data-layout] .pxbacklogs .lineblock,
-[data-layout] .pxbacklogpick .lineblock {
+[data-layout] .pxbacklogs .lineblock {
   display: block;
 }
 
@@ -770,13 +656,11 @@
   flex: none;
 }
 
+/* The one filled button at the size and type of every other: a tap tall, in the Label style. */
 [data-layout] .pxgo {
   width: 100%;
-}
-
-[data-layout='desktop'] .pxgo {
-  min-height: 56px;
-  font-size: var(--fs-heading);
+  min-height: var(--tap);
+  font-size: var(--fs-label);
 }
 
 /* The label fades in place as it changes, so nothing jumps. */
@@ -920,37 +804,21 @@
   flex: 1 1 auto;
 }
 
-[data-layout='phone'] .pxgo {
-  min-height: 48px;
-}
-
-/* Each choice as wide as its words, so Mark done keeps to one line beside Skip and More; at the largest text sizes the
-   row wraps rather than pushing More off the screen. */
+/* Three equal slots, the same on every card; at the accessibility text sizes the row wraps rather than pushing More off
+   the screen. */
 [data-layout='phone'] .pxthumb .pxacts {
   flex-wrap: wrap;
+}
+
+[data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
 }
 
 [data-layout='phone'] .pxthumb .pxacts .btn:not(.btn-icon) {
   flex: 1 1 auto;
   padding-inline: var(--space-3);
   white-space: nowrap;
-}
-
-/* With Later there are four choices, two by two beside Undo's icon, so none drops to a row of its own in the pinned
-   bar. At the accessibility text sizes the bar follows the card, and the row wraps as it does without Later. */
-[data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts.pxacts4 {
-  display: grid;
-  grid-template-columns: auto 1fr 1fr;
-}
-
-[data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts.pxacts4 .btn-icon {
-  grid-row: span 2;
-  align-self: stretch;
-  height: auto;
-}
-
-[data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts.pxacts4 .btn:not(.btn-icon) {
-  white-space: normal;
 }
 
 /* While a field on the card has the keyboard up, the bar steps out of the way. */
@@ -967,7 +835,7 @@
 
 /* Made into a home: the new kind's edge and tint, before it shrinks. */
 [data-layout] .pxghost-home {
-  border-left: 3px solid var(--project);
+  border-left: var(--edge) solid var(--project);
   background: var(--project-tint);
 }
 
@@ -994,15 +862,21 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  border-left: 3px solid var(--line);
+  border-left: var(--edge) solid var(--line);
   border-radius: var(--radius-control);
-  background: var(--wash);
+  background: var(--raised);
   color: var(--ink);
   font-weight: var(--fw-strong);
-  white-space: nowrap;
+  max-width: calc(100vw - 2 * var(--space-4));
+  overflow-wrap: break-word;
   pointer-events: none;
   transform-origin: left center;
-  animation: pxleave calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) forwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout] .pxleave {
+    animation: pxleave calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) forwards;
+  }
 }
 
 [data-layout] .pxleave-project {
@@ -1012,7 +886,7 @@
 }
 
 [data-layout] .pxleave-one_off {
-  border-left: 3px dotted var(--oneoff);
+  border-left: var(--edge) dotted var(--oneoff);
   background: var(--oneoff-tint);
   color: var(--oneoff-ink);
 }
@@ -1066,8 +940,7 @@
    the chip away before it ever showed. */
 @media (prefers-reduced-motion: reduce) {
   [data-layout] .pxleave {
-    animation-name: pxleavefade;
-    animation-duration: calc(var(--dur-medium) + 2 * var(--dur-fast)) !important;
+    animation: pxleavefade calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) forwards !important;
   }
 }
 

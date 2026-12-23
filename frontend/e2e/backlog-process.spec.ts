@@ -33,21 +33,15 @@ test("files Inbox items to a goal's backlog in two keys or two taps, with Undo",
   const phone = info.project.name === 'phone';
   await openProcess(page, phone);
   if (phone) {
-    // At the foot of the place list, in its sheet.
-    await card(page).getByRole('button', { name: /^Where it goes/ }).click();
-    const opener = page.getByRole('option', { name: /^A goal, no project…/ });
-    await expectTapTarget(opener);
-    await opener.click();
-    const sheet = page.getByRole('dialog', { name: 'Which goal?' });
-    await sheet.getByRole('button', { name: /^Learn to bake bread/ }).click();
-    for (const target of [sheet.getByRole('button', { name: /^Stay fit/ }), sheet.getByRole('button', { name: 'Add to Learn to bake bread, No project' })]) await expectTapTarget(target);
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/process-backlog-phone.png` });
-    await sheet.getByRole('button', { name: 'Add to Learn to bake bread, No project' }).click();
-    await expect(card(page).getByRole('heading', { name: 'Order rye flour', level: 1 })).toBeVisible();
-    // The same goal again: two taps.
-    await card(page).getByRole('button', { name: /^Where it goes/ }).click();
-    await page.getByRole('option', { name: /^A goal, no project…/ }).click();
-    await page.getByRole('dialog', { name: 'Which goal?' }).getByRole('button', { name: 'Add to Learn to bake bread, No project' }).click();
+    // Each goal's No project is in the place list under the goal, in its sheet: one tap adds the item there.
+    for (let i = 0; i < 2; i++) {
+      await card(page).getByRole('button', { name: /^Where it goes/ }).click();
+      const own = page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: 'No project, Learn to bake bread' });
+      await expectTapTarget(own);
+      if (SHOTS && i === 0) await page.screenshot({ path: `${SHOTS}/process-backlog-phone.png` });
+      await own.click();
+      if (i === 0) await expect(card(page).getByRole('heading', { name: 'Order rye flour', level: 1 })).toBeVisible();
+    }
   } else {
     // Keys work with Option or Alt until Settings makes them work alone.
     await page.keyboard.press('Alt+KeyB');
@@ -95,8 +89,8 @@ async function shots(page: Page, name: string, phone: boolean, inView?: Locator)
 test("a new goal made from Process takes the item into its backlog, with one Undo", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openProcess(page, phone);
-  await fromPlaceList(page, phone, 'New goal');
-  const form = page.getByRole('form', { name: 'New goal' });
+  await fromPlaceList(page, phone, 'Add goal');
+  const form = page.getByRole('form', { name: 'Add goal' });
   await form.getByRole('textbox', { name: 'Name' }).fill('Bake for friends');
   const filing = form.getByRole('checkbox', { name: 'Put "Buy a banneton" in this goal' });
   await expect(filing).toBeChecked();

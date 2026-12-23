@@ -353,6 +353,20 @@
   }
 }
 
+/* The chosen tags under the plain Tags button: removable pills, whole and wrapping, then Show all and the count. */
+.tagchosen {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.tagchosen > .tagcount {
+  margin-left: auto;
+}
+
 .tagslot .tagcount {
   color: var(--ink-3);
   font-size: var(--fs-meta);

@@ -545,6 +545,7 @@ describe('a Google consent finished in the browser', () => {
     const listeners = new Set<(outcome: string) => void>();
     const sync = {
       syncNow: vi.fn(async () => undefined),
+      settled: async () => {},
       onCalendarConnect: (listener: (outcome: string) => void) => {
         listeners.add(listener);
         return () => void listeners.delete(listener);

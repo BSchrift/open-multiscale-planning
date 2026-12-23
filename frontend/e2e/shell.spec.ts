@@ -120,7 +120,7 @@ test('screens whose code is slow to arrive, tapped through quickly, each end dra
 const busy: Seed[] = [
   { type: 'project', id: 'p', fields: { title: 'The book', state: 'active', start: '2026-10-01', end: '2026-12-31', weekly_aim: 240 } },
   ...Array.from({ length: 12 }, (_, i): Seed => ({ type: 'task', id: `t${i}`, fields: { kind: 'project', project_id: 'p', title: `Write chapter ${i + 1}`, estimate_min: 60 } })),
-  ...Array.from({ length: 12 }, (_, i): Seed => ({ type: 'task', id: `i${i}`, fields: { kind: 'inbox', title: `Thing to sort ${i + 1}` } })),
+  ...Array.from({ length: 16 }, (_, i): Seed => ({ type: 'task', id: `i${i}`, fields: { kind: 'inbox', title: `Thing to sort ${i + 1}` } })),
   { type: 'objective', id: 'g', fields: { title: 'Write a book', state: 'active' } },
 ];
 
@@ -160,7 +160,7 @@ test("phone: the page doesn't show beside or under the floating tab bar as it sc
   await openSeeded(page, busy);
   await tabButton(page, 'Inbox').click();
   const inbox = pane(page, 'Inbox');
-  await expect(inbox.getByText('Thing to sort 12')).toBeAttached();
+  await expect(inbox.getByText('Thing to sort 16')).toBeAttached();
   const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
   const view = page.viewportSize()!;
   // Beside the bar, clear of its rounded corners, and under it to the foot of the screen.

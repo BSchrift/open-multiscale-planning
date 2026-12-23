@@ -143,13 +143,22 @@ export async function addTasks(page: Page | Locator, milestone: string, tasks: r
 }
 
 /**
+ * Opens Process's place list from its field and returns the list's search. In the release before this one the field is
+ * itself the search on desktop.
+ */
+export async function placeSearch(page: Page) {
+  const card = page.getByRole('dialog', { name: 'Process Inbox' });
+  await card.getByRole('button', { name: /^Where it goes/ }).or(card.getByRole('combobox', { name: 'Where it goes' })).click();
+  return page.getByRole('combobox', { name: /^(Search places|Where it goes)$/ });
+}
+
+/**
  * Adds the item on Process's card to a project or One offs: picked by typing and Enter on desktop, then added with a
  * second Enter; picked in the sheet on phone, then added with Add to.
  */
 export async function processTo(page: Page, phone: boolean, place: string) {
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
-  if (phone) await card.getByRole('button', { name: /^Where it goes/ }).click();
-  const picker = page.getByRole('combobox', { name: 'Where it goes' });
+  const picker = await placeSearch(page);
   // Cleared first: typed over the place it already shows, the field would see no change and open no list to pick from.
   await picker.clear();
   await picker.fill(place);
@@ -161,26 +170,24 @@ export async function processTo(page: Page, phone: boolean, place: string) {
   } else {
     await picker.press('Enter');
     await expect(add).toBeVisible();
-    await picker.press('Enter');
+    await page.keyboard.press('Enter');
   }
 }
 
 /**
- * Delete, from Process's More: the app's menu on desktop, macOS's own in the Mac app, a sheet on phone. The question
- * that follows is the caller's.
+ * Delete…, from Process's More: the app's menu, macOS's own in the Mac app, a sheet on phone. The question that follows is
+ * the caller's.
  */
 export async function deleteFromProcess(page: Page) {
+  const card = page.getByRole('dialog', { name: 'Process Inbox' });
   await chooseFromMenu(page, 'Delete');
-  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^More for / }).click();
-  if (onMac) return;
-  await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();
+  await card.getByRole('button', { name: /^More for / }).click();
+  if (!onMac) await page.getByRole('menuitem', { name: 'Delete…' }).click();
 }
 
 /** Opens Process's place list, under the field on desktop and in its sheet on phone, and chooses a row in it. */
-export async function fromPlaceList(page: Page, phone: boolean, row: string) {
-  const card = page.getByRole('dialog', { name: 'Process Inbox' });
-  if (phone) await card.getByRole('button', { name: /^Where it goes/ }).click();
-  else await page.getByRole('combobox', { name: 'Where it goes' }).click();
+export async function fromPlaceList(page: Page, _phone: boolean, row: string) {
+  await placeSearch(page);
   await page.getByRole('listbox', { name: 'Places' }).getByRole('option', { name: row }).first().click();
 }
 

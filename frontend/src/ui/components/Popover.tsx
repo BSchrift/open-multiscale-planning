@@ -5,12 +5,17 @@ import { useEffect, useLayoutEffect } from 'react';
 import type { ReactNode } from 'react';
 import { useApp } from '../app/store';
 import { Sheet } from './Sheet';
+import { peekHeight } from './SearchList';
 import { useDialogFocus } from './useDialogFocus';
 
 /** The gap it keeps from the window's edge. */
 const EDGE = 16;
 
-function Anchored(props: { label: string; onClose(): void; children: ReactNode }) {
+/** The least room a list that always opens below keeps, the page scrolling to hold it: enough for Process's place list, its
+ *  search and the rows at its foot whole with five or six places between them. */
+const LEAST = 480;
+
+function Anchored(props: { label: string; below?: boolean; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   const { onClose } = props;
   useEffect(() => {
@@ -36,15 +41,21 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
       const anchor = el.offsetParent?.getBoundingClientRect();
       const below = Math.max(0, window.innerHeight - (anchor?.bottom ?? 0) - EDGE);
       const above = Math.max(0, (anchor?.top ?? 0) - EDGE);
-      const up = el.offsetHeight > below && el.offsetHeight <= above;
+      const up = !props.below && el.offsetHeight > below && el.offsetHeight <= above;
       el.classList.toggle('up', up);
-      el.style.setProperty('--room', `${up ? above : below}px`);
+      el.style.setProperty('--room', `${up ? above : props.below ? Math.max(below, LEAST) : below}px`);
+      // Its list over rows kept at its foot: measured at the height it's given, then cut across a row if more wait.
+      const list = props.below ? el.querySelector<HTMLElement>('.pkscroll') : null;
+      if (!list) return;
+      list.style.maxHeight = '';
+      if (list.scrollHeight > list.clientHeight) list.style.maxHeight = `${peekHeight(list, list.clientHeight)}px`;
     };
     measure();
+    if (props.below) el.scrollIntoView?.({ block: 'nearest' });
     const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
     sized?.observe(el);
     return () => sized?.disconnect();
-  }, [ref]);
+  }, [ref, props.below]);
   return (
     <div ref={ref} className="panel stack8 qpop popover" role="dialog" aria-label={props.label} tabIndex={-1}>
       {props.children}
@@ -52,8 +63,11 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
   );
 }
 
-/** `titled` gives its sheet on phone a head with the label and Close, for one whose content has no heading of its own. */
-export function Popover(props: { label: string; titled?: boolean; onClose(): void; children: ReactNode }) {
+/**
+ * `titled` gives its sheet on phone a head with the label and Close, for one whose content has no heading of its own.
+ * `below` keeps it under its anchor on desktop, never over what's above: the page scrolls to hold it.
+ */
+export function Popover(props: { label: string; titled?: boolean; below?: boolean; onClose(): void; children: ReactNode }) {
   const { layout } = useApp();
   if (layout === 'phone') {
     return (

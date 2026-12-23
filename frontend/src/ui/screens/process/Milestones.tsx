@@ -1,6 +1,6 @@
 // The milestone of the project Process's picker holds, as one line on the place line: "Under Make a starter, due Nov 6",
 // then Change. Change, or Option U from anywhere on the card, opens the milestone list in a popover, a sheet on phone: a
-// search, the open milestones with their dates, the chosen one lit, No milestone, and New milestone… at the foot, which
+// search, the open milestones with their dates, the chosen one lit, No milestone, and Add milestone… at the foot, which
 // opens a name field in place of the line, as Option M does. One is always chosen, the suggestion at first; none is ever
 // required.
 
@@ -86,8 +86,8 @@ export function Milestones(props: {
           maxLength={MAX_TITLE}
           ref={field}
           className="field"
-          aria-label="New milestone name"
-          placeholder="New milestone name"
+          aria-label="Milestone name"
+          placeholder="Milestone name"
           autoFocus
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -150,7 +150,7 @@ export function Milestones(props: {
   );
 }
 
-/** The milestone list: a search over the open milestones, then No milestone and New milestone…, the chosen one lit. */
+/** The milestone list: a search over the open milestones, then No milestone and Add milestone…, the chosen one lit. */
 function MilestoneList(props: Parameters<typeof Milestones>[0] & { onClose(): void; onNew(): void }) {
   const { milestones, chosen } = props;
   const [q, setQ] = useState('');
@@ -198,9 +198,9 @@ function MilestoneList(props: Parameters<typeof Milestones>[0] & { onClose(): vo
       run: props.onNew,
       choice: row(
         'new',
-        'New milestone…',
+        'Add milestone…',
         <>
-          <span className="grow">New milestone…</span>
+          <span className="grow">Add milestone…</span>
           {props.keys && props.keys.cap}
         </>,
         false,

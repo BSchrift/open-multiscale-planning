@@ -50,9 +50,11 @@ describe.each(['desktop', 'phone'] as const)('tags in the Inbox, on %s', (layout
     await renderScreen('inbox', { seed, layout });
     await screen.findByText('Book the car service');
     const heading = screen.getByRole('heading', { name: 'Inbox', level: 1 });
-    // After the title on its line on desktop, on its own row under it on phone.
+    // In the page head's slot: on the title's row on desktop; on phone on the row under it, which it shares with Select.
     const slot = (await findSlotButton()).closest('.tagslot')!;
-    expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : heading.nextElementSibling).toBe(layout === 'desktop' ? true : slot);
+    const bar = slot.closest('.pageheadslot')!;
+    expect(bar.contains(screen.getByRole('button', { name: 'Select' }))).toBe(true);
+    expect(!!bar.closest('.pageheadrow')?.contains(heading)).toBe(layout === 'desktop');
     expect(screen.getByRole('button', { name: 'Process 7 items' })).toBeInTheDocument();
 
     await userEvent.click(slotButton());
@@ -117,7 +119,8 @@ describe.each(['desktop', 'phone'] as const)('tags in the Inbox, on %s', (layout
     await userEvent.click(screen.getByRole('button', { name: 'Select' }));
     await userEvent.click(screen.getByRole('button', { name: 'Select all shown (3)' }));
     expect(screen.getByText('3 selected')).toHaveAttribute('role', 'status');
-    await userEvent.click(screen.getByRole('button', { name: 'Make one offs' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to…' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'One offs' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'i3'))?.kind).toBe('one_off'));
     expect((await getRecord(t.db, 'task', 'i1'))?.kind).toBe('one_off');
     expect((await getRecord(t.db, 'task', 'i4'))?.kind).toBe('inbox');

@@ -59,28 +59,20 @@ test('capture, process each item to its place, then one offs across the week', a
   await processTo(page, phone, 'One offs');
   await expect(page.locator('.toast')).toContainText('Added Return the library books to One offs, for Nov 6.');
 
-  // To One offs with no date. A first run carries nothing: on desktop, Enter on the card opens the list on the place last
-  // used, for Enter to choose it and Enter to add it.
+  // To One offs with no date. A first run carries nothing.
   await expect(card.getByRole('heading', { name: 'Pay the water bill' })).toBeVisible();
-  if (phone) await processTo(page, phone, 'One offs');
-  else {
-    await card.focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('option', { name: /^One offs.*same as last/ })).toHaveAttribute('aria-selected', 'true');
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('Enter');
-  }
+  await processTo(page, phone, 'One offs');
   await expect(page.locator('.toast')).toContainText('Added Pay the water bill to One offs.');
 
   // A practice of its own, made from its card: the item becomes it, and leaves the Inbox.
   await expect(card.getByRole('heading', { name: 'Stretch every morning' })).toBeVisible();
-  await fromPlaceList(page, phone, 'New practice');
-  const practice = phone ? page.getByRole('dialog', { name: 'New practice' }) : card.getByRole('form', { name: 'New practice' });
+  await fromPlaceList(page, phone, 'Add practice');
+  const practice = phone ? page.getByRole('dialog', { name: 'Add practice' }) : card.getByRole('form', { name: 'Add practice' });
   await expect(practice.getByRole('textbox', { name: 'Name' })).toHaveValue('Stretch every morning');
   await practice.getByRole('button', { name: 'Change time' }).click();
   await practice.getByRole('slider', { name: 'Target' }).fill('15');
   await practice.getByRole('button', { name: 'Make it a practice' }).click();
-  await expect(page.locator('.toast')).toContainText('Stretch every morning is now a practice.');
+  await expect(page.locator('.toast')).toContainText('Made Stretch every morning a practice.');
 
   // And the bin, after asking.
   await expect(card.getByRole('heading', { name: 'An old idea to let go' })).toBeVisible();

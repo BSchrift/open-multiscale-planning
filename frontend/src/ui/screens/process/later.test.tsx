@@ -12,7 +12,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-// The harness clock is Monday Nov 2, 2pm in Chicago; with the default cadence the next stretch starts Jan 1.
+// Moved the start of The harness clock is Monday Nov 2, 2pm in Chicago; with the default cadence the next stretch to Jan 1.
 async function seed(w: Writer) {
   await w.create('objective', { title: 'Learn to bake bread', state: 'active' }, 'g1');
   await w.create(
@@ -45,14 +45,19 @@ const open = (layout: 'desktop' | 'phone' = 'desktop', more: (w: Writer) => Prom
 const card = () => screen.getByRole('dialog', { name: 'Process Inbox' });
 const title = () => screen.getByRole('heading', { level: 1 });
 const btn = (name: string | RegExp) => within(card()).getByRole('button', { name });
-const picker = () => screen.getByRole('combobox', { name: 'Where it goes' });
+const picker = () => screen.getByRole('button', { name: /^Where it goes, / });
+/** Later, from More's menu. */
+const pressLater = async () => {
+  await userEvent.click(btn(/^More for /));
+  await userEvent.click(screen.getByRole('menuitem', { name: /^Later/ }));
+};
 const legend = () => [...card().querySelectorAll('.pxlegend > span')].map((k) => k.textContent);
 const choices = () => within(card()).getByRole('group', { name: 'Later, in One offs' });
 const toast = () => document.querySelector<HTMLElement>('.toast');
 const first = () => screen.findByRole('heading', { name: 'Try the new climbing gym', level: 1 }, { timeout: 5000 });
 
 describe('Later in Process, desktop', () => {
-  it("is a choice after Mark done, with its key in the legend, and nothing at all while the device's setting is off", async () => {
+  it("is in More, with its key in the legend, and nothing at all while the device's setting is off", async () => {
     await open();
     await first();
     expect(within(card()).queryByRole('button', { name: 'Later' })).toBeNull();
@@ -69,9 +74,8 @@ describe('Later in Process, desktop', () => {
       within(row as HTMLElement)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Skip', 'Mark done', 'Later', 'More']);
-    expect(btn('Later')).toHaveAttribute('aria-keyshortcuts', 'Alt+L');
-    expect(legend()).toEqual(['↩Choose', 'Alt+SSkip', 'Alt+FMark done', 'Alt+LLater', 'Alt+ZUndo', 'Alt+HAll keys']);
+    ).toEqual(['Skip', 'Mark done', 'More']);
+    expect(legend()).toEqual(['Choose', 'Alt+SSkip', 'Alt+FMark done', 'Alt+LLater', 'Alt+ZUndo', 'Alt+HAll keys']);
   });
 
   it(
@@ -82,9 +86,8 @@ describe('Later in Process, desktop', () => {
       keysOn();
       const t = await open();
       await first();
-      expect(btn('Later')).toHaveAttribute('aria-keyshortcuts', 'L Alt+L');
       fireEvent.keyDown(title(), { key: 'l', code: 'KeyL' });
-      expect(screen.queryByRole('combobox', { name: 'Where it goes' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Where it goes, / })).toBeNull();
       const rows = within(choices())
         .getAllByRole('button')
         .filter((b) => b.dataset.later);
@@ -100,7 +103,7 @@ describe('Later in Process, desktop', () => {
           level: 1,
         }),
       ).toBeInTheDocument();
-      expect(toast()).toHaveTextContent('Added Try the new climbing gym to Later in One offs.');
+      expect(toast()).toHaveTextContent('Moved Try the new climbing gym to Later.');
       expect(await getRecord(t.db, 'task', 'i1')).toMatchObject({
         kind: 'one_off',
         project_id: null,
@@ -126,10 +129,10 @@ describe('Later in Process, desktop', () => {
     fireEvent.keyDown(title(), { key: '¬', code: 'KeyL', altKey: true });
     fireEvent.keyDown(choices(), { key: 'Escape' });
     await waitFor(() => expect(picker()).toHaveFocus());
-    await userEvent.click(btn('Later'));
+    await pressLater();
     await userEvent.click(within(choices()).getByRole('button', { name: /^Back/ }));
     await waitFor(() => expect(picker()).toHaveFocus());
-    await userEvent.click(btn('Later'));
+    await pressLater();
     fireEvent.keyDown(choices(), { key: '2', code: 'Digit2', altKey: true });
     await screen.findByRole('heading', { name: 'Book a haircut', level: 1 });
     expect(await getRecord(t.db, 'task', 'i1')).toMatchObject({
@@ -142,7 +145,7 @@ describe('Later in Process, desktop', () => {
     laterOn();
     const t = await open();
     await first();
-    await userEvent.click(btn('Later'));
+    await pressLater();
     await userEvent.click(within(choices()).getByRole('button', { name: 'Until a date…' }));
     const day = within(choices()).getByLabelText('Until');
     await waitFor(() => expect(day).toHaveFocus());
@@ -155,7 +158,7 @@ describe('Later in Process, desktop', () => {
     });
   });
 
-  it('takes off a date the item came with, as it says, and is not offered with a project chosen', async () => {
+  it('takes off a date the item came with, as it says, and stays in More with a project chosen', async () => {
     laterOn();
     const t = await open('desktop', (w) =>
       w.set('task', 'i1', {
@@ -164,7 +167,7 @@ describe('Later in Process, desktop', () => {
       }),
     );
     await first();
-    await userEvent.click(btn('Later'));
+    await pressLater();
     for (const row of within(choices())
       .getAllByRole('button')
       .filter((b) => b.dataset.later))
@@ -180,13 +183,13 @@ describe('Later in Process, desktop', () => {
 
     await userEvent.type(picker(), 'Paint the fence{Enter}');
     expect(btn('Add to Paint the fence')).toBeInTheDocument();
-    expect(within(card()).queryByRole('button', { name: 'Later' })).toBeNull();
+    // Later stays with a place chosen, and sends the item to Later over it.
+    expect(legend()).toContain('Alt+LLater');
     fireEvent.keyDown(title(), { key: '¬', code: 'KeyL', altKey: true });
-    expect(within(card()).queryByRole('group', { name: 'Later, in One offs' })).toBeNull();
-    expect(legend()).not.toContain('Alt+LLater');
+    expect(within(card()).getByRole('group', { name: 'Later, in One offs' })).toBeInTheDocument();
   });
 
-  it("lists L in All keys, and says what a goal's backlog is, in a person's first runs, by the words Later leaves it", async () => {
+  it("lists L in All keys, and names a goal's own list once", async () => {
     laterOn();
     localStorage.setItem('multiscale.processRuns', '0');
     await open();
@@ -194,7 +197,7 @@ describe('Later in Process, desktop', () => {
     fireEvent.keyDown(title(), { key: '˙', code: 'KeyH', altKey: true });
     const sheet = screen.getByRole('dialog', { name: 'All keys' });
     const done = within(sheet).getByRole('region', { name: 'Done with it' });
-    expect([...done.querySelectorAll('.pxkeys > div')].map((r) => r.textContent?.replace(/^\S+?(?=[A-Z][a-z])/, ''))).toEqual([
+    expect([...done.querySelectorAll('.pxkeys dd')].map((r) => r.textContent)).toEqual([
       'Skip',
       'Mark done',
       'Later',
@@ -202,23 +205,23 @@ describe('Later in Process, desktop', () => {
     ]);
     await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     await userEvent.click(picker());
-    expect(screen.getByRole('option', { name: 'A goal, no project…' })).toHaveAccessibleDescription('A goal, no project');
+    // A goal's own list is named once, under its goal.
+    expect(screen.getAllByRole('option', { name: /^No project, / })).toHaveLength(1);
   });
 });
 
 describe('Later in Process, phone', () => {
-  it('sits with Skip, Mark done and More two by two, and opens a sheet of the choices, each of which adds it', async () => {
+  it('is in More, beside Skip and Mark done, and opens a sheet of the choices, each of which adds it', async () => {
     laterOn();
     const t = await open('phone');
     await first();
     const acts = card().querySelector('.pxacts')!;
-    expect(acts).toHaveClass('pxacts4');
     expect(
       within(acts as HTMLElement)
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label') ?? b.textContent),
-    ).toEqual(['Undo and go back', 'Skip', 'Mark done', 'Later', 'More for Try the new climbing gym']);
-    await userEvent.click(btn('Later'));
+    ).toEqual(['Skip', 'Mark done', 'More for Try the new climbing gym']);
+    await pressLater();
     const sheet = await screen.findByRole('dialog', { name: 'Later' });
     expect([...sheet.querySelectorAll('.pxlaterrow')].map((b) => b.getAttribute('aria-label'))).toEqual([
       'No date',
@@ -239,10 +242,10 @@ describe('Later in Process, phone', () => {
     });
   });
 
-  it('keeps the three choices on one row while the setting is off', async () => {
+  it("has Delete… in More's slot while the setting is off", async () => {
     await open('phone');
     await first();
-    expect(card().querySelector('.pxacts')).not.toHaveClass('pxacts4');
-    expect(within(card()).queryByRole('button', { name: 'Later' })).toBeNull();
+    expect(btn('Delete…')).toBeInTheDocument();
+    expect(within(card()).queryByRole('button', { name: /^More for / })).toBeNull();
   });
 });

@@ -122,7 +122,7 @@ test('a 200-character title with nowhere to break stays inside its card', async 
   await page.locator('.pane[aria-hidden="false"]').getByRole('button', { name: 'Process 1 item' }).click();
   await expectContained(page, 'the Process card', page.getByRole('dialog', { name: 'Process Inbox' }));
   await page.screenshot({ path: info.outputPath('process.png'), fullPage: true });
-  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Exit' }).click();
+  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Close', exact: true }).click();
 
   await tab('Plan');
   await expectContained(page, 'Plan');

@@ -19,6 +19,8 @@ export function TagPill(props: {
   selected?: boolean;
   /** Whole and wrapping inside the pill at large text sizes, as in the Tags field, rather than cut with an ellipsis. */
   whole?: boolean;
+  /** Its remove button in the Tab order, where nothing else removes it from the keyboard, as in the tag filter. */
+  removable?: 'tab';
 }) {
   const { tag, onRemove } = props;
   const size = onRemove ? 'label' : (props.size ?? 'label');
@@ -30,7 +32,7 @@ export function TagPill(props: {
         #{tag}
       </span>
       {onRemove && (
-        <button type="button" className="tagx" tabIndex={-1} aria-label={`Remove tag ${tag}`} onClick={onRemove}>
+        <button type="button" className="tagx" tabIndex={props.removable === 'tab' ? undefined : -1} aria-label={`Remove tag ${tag}`} onClick={onRemove}>
           <Icon name="close" size={16} />
         </button>
       )}

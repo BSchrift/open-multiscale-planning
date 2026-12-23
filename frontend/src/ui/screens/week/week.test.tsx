@@ -182,6 +182,8 @@ describe('a block landing on another as it moves, on desktop', () => {
     const t = await open({ seed });
     const ask = await step();
     vi.spyOn(t.db, 'transaction').mockRejectedValueOnce(new Error('disk full'));
+    // The failed save is logged, as it should be.
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     await userEvent.click(within(ask).getByRole('button', { name: 'Replace' }));
     await waitFor(() => expect(screen.getByText("Couldn't save that. Try again.")).toBeVisible());
     expect((await block('b1')(t))?.start).toBe(at('18:00', TUE));

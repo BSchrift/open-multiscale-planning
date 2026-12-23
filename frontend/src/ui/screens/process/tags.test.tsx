@@ -168,13 +168,13 @@ describe('tags on the card, on desktop', () => {
     await userEvent.keyboard('{Escape}');
 
     // The card's Undo puts the item back as it arrived.
-    await userEvent.click(btn('Undo and go back'));
+    await userEvent.click(btn('Undo'));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'i2'))?.tags ?? null).toBeNull());
 
     // Filed, it keeps its tags.
-    await userEvent.click(btn('Undo and go back'));
+    await userEvent.click(btn('Undo'));
     expect(title()).toHaveTextContent('Book the car service');
-    await userEvent.type(within(card()).getByRole('combobox', { name: 'Where it goes' }), 'One offs{Enter}{Enter}');
+    await userEvent.type(within(card()).getByRole('button', { name: /^Where it goes, / }), 'One offs{Enter}{Enter}');
     await waitFor(async () => expect(await getRecord(t.db, 'task', 'i1')).toMatchObject({ kind: 'one_off', tags: ['errands', 'calls'] }));
   });
 
@@ -239,5 +239,21 @@ describe('tags on the card, on phone', () => {
     expect(screen.queryByRole('dialog', { name: 'Tags' })).toBeNull();
     expect(pills()).toEqual(['#errands']);
     expect(btn('Add tag')).toBeInTheDocument();
+  });
+});
+
+describe.each(['desktop', 'phone'] as const)('an item with tags and a description, on %s', (layout) => {
+  it('shows its Tags field once, also after its title is edited', async () => {
+    const both = async (w: Writer) => {
+      await w.create('task', { kind: 'inbox', title: 'Fix the gate', tags: ['home', 'weekend'], notes: 'The latch sticks; get a new hinge too.' }, 'i1');
+      await w.create('task', { kind: 'inbox', title: 'Buy stamps' }, 'i2');
+    };
+    await open({ layout, seed: both });
+    await screen.findByText('The latch sticks; get a new hinge too.', undefined, { timeout: 5000 });
+    expect(card().querySelectorAll('.pxitem .tagfieldsec')).toHaveLength(1);
+    await userEvent.click(within(title()).getByRole('button'));
+    await userEvent.type(within(card()).getByRole('textbox', { name: 'Title' }), ' latch{Enter}');
+    await within(card()).findByRole('heading', { name: 'Fix the gate latch', level: 1 });
+    expect(card().querySelectorAll('.pxitem .tagfieldsec')).toHaveLength(1);
   });
 });

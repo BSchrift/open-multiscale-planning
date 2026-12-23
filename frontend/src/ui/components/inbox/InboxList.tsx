@@ -1,14 +1,15 @@
 // What's waiting in the Inbox, in added order with those given a day first, as rows of one card that end clean: the whole
 // row opens the item's popup, to rename it, write its description or Process it. Process for one item is also a long
-// press on phone or a right-click on desktop, whose menu has Process, Open and Delete, and on desktop a quiet Process at
-// the row's end; on phone a button only screen readers reach says the same, since WebKit doesn't reliably offer custom
-// actions on web content. Select ticks many items and gives them all a home at once, so a long Inbox takes a few actions
-// rather than a card each. The Inbox, the Plan screen and planning's Inbox step show it. Given colourOf, each row's tags
-// show at the end of its meta line; with the tag filter on, the rows given are the ones shown, so Select all reaches only
-// those, and says so.
+// press on phone or a right-click on desktop, whose menu has Process, Open and Delete…, which asks in place; on phone a
+// swipe, and a button only screen readers reach, say the same, since WebKit doesn't reliably offer custom actions on web
+// content. Select ticks many items and gives them all a home at once, so a long Inbox takes a few actions rather than a
+// card each: Select all and Cancel at the top, and the count, Add to… and Delete… in a bar pinned to the foot. A page
+// can put its own controls before Select (lead), or draw the Select row in its own head (head). The Inbox, the Plan
+// screen and planning's Inbox step show it. Given colourOf, each row's tags show at the end of its meta line; with the
+// tag filter on, the rows given are the ones shown, so Select all reaches only those, and says so.
 
 import { useRef, useState } from 'react';
-import type { MouseEvent, PointerEvent } from 'react';
+import type { MouseEvent, PointerEvent, ReactNode } from 'react';
 import { formatMinutes, localDate } from '../../../core/dates';
 import { whenWords } from '../../../core/dayWords';
 import { deleteTasks } from '../../../core/tasks';
@@ -28,7 +29,10 @@ import { HOLD_MS, SLOP_PX, swallowClick } from '../weekgrid';
 import { SelectBar } from './SelectBar';
 import './inbox.css';
 import { Button } from '../ds/Button';
+import { Checkbox } from '../ds/Checkbox';
 import { Icon } from '../ds/Icon';
+import { PinnedBar } from '../ds/Bars';
+import { ConfirmQuestion } from '../ds/Questions';
 import { TagPills } from '../ds/TagPill';
 
 /** How far a row is swiped before letting go opens Process: two tap targets, past any wobble of a scroll. */
@@ -37,7 +41,8 @@ const SWIPE_PX = 88;
 const MENU: readonly MenuEntry[] = [
   { id: 'process', label: 'Process' },
   { id: 'open', label: 'Open' },
-  { id: 'delete', label: 'Delete', tone: 'danger' },
+  'separator',
+  { id: 'delete', label: 'Delete…', tone: 'danger' },
 ];
 
 /** What the Process button says; with tags chosen it counts what shows, and its name says which tags, as the slot above does. */
@@ -52,11 +57,21 @@ export function InboxList(props: {
   onOpen(id: string): void;
   colourOf?(tag: string): TagColour;
   filter?: TagFilter | null;
+  /** The page's own controls at the start of the Select row, such as its title and tag filter; drawn even with no rows. */
+  lead?(selecting: boolean): ReactNode;
+  /** The page's own controls after Select, while not selecting. */
+  trail?: ReactNode;
+  /** Draws the Select row's controls in the page's own head, such as PageHead's slot. */
+  head?(controls: ReactNode): ReactNode;
+  /** What goes between the Select row and the rows while not selecting, such as desktop's Process button. */
+  under?: ReactNode;
 }) {
   const { phone, onOpen, colourOf, filter = null } = props;
   const rows = datedFirst(props.rows);
   const land = useFocusLanding();
   const [selecting, setSelecting] = useState(false);
+  // The row whose Delete… is asking, in its place.
+  const [asking, setAsking] = useState<string | null>(null);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   // The row whose menu is open, where it opens, and the row's name to give focus back to.
   const [menu, setMenu] = useState<{ row: InboxRow; at: { x: number; y: number }; from: HTMLElement | null } | null>(null);
@@ -71,7 +86,7 @@ export function InboxList(props: {
   const remove = useMutation(async (w, id: string) => recorded(w.sql, await deleteTasks(w, [id], clock)));
   const zone = clock.zone();
   const today = useToday();
-  if (rows.length === 0) return null;
+  if (rows.length === 0 && !props.lead && !props.head) return null;
 
   // Anywhere on the row opens the popup, as its name does; its own buttons do their own thing.
   const openRow = (event: MouseEvent, id: string) => {
@@ -132,16 +147,29 @@ export function InboxList(props: {
     menu?.from?.focus();
     setMenu(null);
   };
-  const choose = async (id: string) => {
+  const rowEl = (id: string | undefined) => [...(list.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((el) => el.dataset.id === id);
+  const choose = (id: string) => {
     const row = menu?.row;
     setMenu(null);
     if (!row) return;
     if (id === 'process') return onOpen(row.id);
     if (id === 'open') return openTask(row.id);
+    // Asks in place, focus on its Cancel.
+    setAsking(row.id);
+  };
+  const cancelDelete = (id: string) => {
+    setAsking(null);
+    land(() => rowEl(id)?.querySelector<HTMLElement>('.rowname'));
+  };
+  const deleteRow = async (row: InboxRow) => {
+    const at = rows.indexOf(row);
+    const next = rows[at + 1] ?? rows[at - 1];
     const done = await remove.run(row.id);
+    setAsking(null);
     if (!done) return;
-    // With nothing left in the list, Undo is the one place left for focus.
-    toast.show(`Deleted ${row.title}.`, { step: { name: 'Delete', subject: { type: 'task', id: row.id }, ...done }, focusUndo: rows.length === 1 });
+    // Focus goes on to the next row; with nothing left in the list, Undo is the one place left for it.
+    if (next) land(() => rowEl(next.id)?.querySelector<HTMLElement>('.rowname'));
+    toast.show(`Deleted ${row.title}.`, { step: { name: 'Delete', subject: { type: 'task', id: row.id }, ...done }, focusUndo: !next });
   };
 
   // Only items still in the Inbox count, so one given a home elsewhere meanwhile drops out.
@@ -173,28 +201,28 @@ export function InboxList(props: {
     leave();
   };
 
+  const controls = (
+    <>
+      {props.lead?.(selecting)}
+      {selecting && (
+        <Button variant="quiet" size={phone ? 'default' : 'compact'} type="button" onClick={() => setTicked(new Set(rows.map((i) => i.id)))}>
+          {filter ? `Select all shown (${rows.length})` : 'Select all'}
+        </Button>
+      )}
+      {/* One button that changes its words, so focus stays on it either way. */}
+      {rows.length > 0 && (
+        <Button variant="quiet" size={phone ? 'default' : 'compact'} className="inboxtoggle" type="button" data-toggle onClick={toggleSelect}>
+          {selecting ? 'Cancel' : 'Select'}
+        </Button>
+      )}
+      {!selecting && props.trail}
+    </>
+  );
   return (
     <>
-      <div ref={top} className={selecting ? 'inboxsel' : undefined}>
-        <div className="inboxbar">
-          {selecting && (
-            <>
-              <button className="link" type="button" onClick={() => setTicked(new Set(rows.map((i) => i.id)))}>
-                {filter ? `Select all shown (${rows.length})` : 'Select all'}
-              </button>
-              <span className="inboxcount" role="status">
-                {selected.length} selected
-              </span>
-            </>
-          )}
-          {/* One button that changes its words, so focus stays on it either way. */}
-          <button className="link inboxtoggle" type="button" data-toggle onClick={toggleSelect}>
-            {selecting ? 'Cancel' : 'Select'}
-          </button>
-        </div>
-        {selecting && <SelectBar selected={selected} total={rows.length} phone={phone} onDone={done} />}
-      </div>
-      <div ref={list} className="card inboxlist">
+      <div ref={top}>{props.head ? props.head(controls) : <div className="inboxbar">{controls}</div>}</div>
+      {!selecting && props.under}
+      {rows.length > 0 && <div ref={list} className="card inboxlist">
         {rows.map((i) => {
           // An item already on the calendar says when, which says its length too, in place of its estimate; one given a
           // day or hours says those.
@@ -224,7 +252,7 @@ export function InboxList(props: {
           if (selecting) {
             return (
               <label key={i.id} className={`inboxrow inboxtick${phone ? ' phone' : ''}`} data-id={i.id}>
-                <input type="checkbox" aria-label={i.title} checked={ticked.has(i.id)} onChange={() => tick(i.id)} />
+                <Checkbox aria-label={i.title} checked={ticked.has(i.id)} onChange={() => tick(i.id)} />
                 <span className="inboxlines">
                   <span className="rowname">{i.title}</span>
                   {meta && <span className="small quiet inboxmeta">{meta}</span>}
@@ -232,8 +260,19 @@ export function InboxList(props: {
               </label>
             );
           }
-          // The name, its estimate and Process are cells of one grid, so Process centres on the name's line, not on the
-          // name and estimate together.
+          if (asking === i.id) {
+            return (
+              <div key={i.id} className="inboxasking" data-id={i.id}>
+                <ConfirmQuestion
+                  question={`Delete ${i.title}?`}
+                  line={i.block_start ? 'It goes from the Inbox, and its block comes off the calendar.' : 'It goes from the Inbox.'}
+                  yes="Yes, delete"
+                  onYes={() => void deleteRow(i)}
+                  onCancel={() => cancelDelete(i.id)}
+                />
+              </div>
+            );
+          }
           const name = <TaskName id={i.id} title={i.title} details={!!i.has_notes} className={phone ? 'rowname inboxname' : 'rowname'} />;
           const estimate = meta && <span className="small quiet inboxest inboxmeta">{meta}</span>;
           return phone ? (
@@ -253,14 +292,16 @@ export function InboxList(props: {
                 {name}
                 {estimate}
               </div>
-              <Button variant="quiet" size="compact" type="button" aria-label={`Process ${i.title}`} onClick={() => onOpen(i.id)}>
-                Process
-              </Button>
             </div>
           );
         })}
-      </div>
-      {menu && <Menu label={menu.row.title} entries={MENU} at={menu.at} onChoose={(id) => void choose(id)} onClose={closeMenu} />}
+      </div>}
+      {selecting && (
+        <PinnedBar edge="bottom" className="inboxselbar" label="Selected items">
+          <SelectBar selected={selected} total={rows.length} onDone={done} />
+        </PinnedBar>
+      )}
+      {menu && <Menu label={menu.row.title} entries={MENU} at={menu.at} onChoose={choose} onClose={closeMenu} />}
     </>
   );
 }

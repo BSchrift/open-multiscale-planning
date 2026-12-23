@@ -46,15 +46,15 @@ test('Process takes an address: the link and the site’s name, and its Undo tak
   }
   await add.click();
   await expect(card(page).getByRole('heading', { name: 'Read sleepfoundation.org before bed', level: 1 })).toBeVisible();
-  await expect(toast(page)).toContainText('Link added.');
+  await expect(toast(page)).toContainText('Added a link to Read sleepfoundation.org before bed.');
   await expect(card(page).getByRole('button', { name: 'Links and photos, 1 link' })).toBeFocused();
   // The description's address is next.
   await expect(card(page).getByRole('button', { name: 'Add this link: cdc.gov' })).toBeVisible();
 
   // The card's Undo puts the item back as it arrived, link and all, and only then would it step back.
-  const undo = card(page).getByRole('button', { name: phone ? 'Undo' : 'Undo and go back' });
+  const undo = card(page).getByRole('button', { name: 'Undo' });
   await undo.click();
-  await expect(toast(page)).toContainText(`${NAME} is back as it arrived.`);
+  await expect(toast(page)).toContainText(`Put ${NAME} back as it arrived.`);
   await expect(card(page).getByRole('heading', { name: NAME, level: 1 })).toBeVisible();
   await expect(card(page).getByRole('button', { name: /^Links and photos/ })).toHaveCount(0);
   await expect(add).toBeVisible();
@@ -70,7 +70,7 @@ test('Process dismisses an address, and the popup then never offers it', async (
   await expect(card(page).getByRole('button', { name: 'Add this link: cdc.gov' })).toBeVisible();
   await card(page).getByRole('button', { name: 'Skip' }).click();
   await expect(card(page).getByRole('heading', { name: 'Buy stamps', level: 1 })).toBeVisible();
-  await card(page).getByRole('button', { name: 'Exit' }).click();
+  await card(page).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(card(page)).toHaveCount(0);
 
   await row(page).click();

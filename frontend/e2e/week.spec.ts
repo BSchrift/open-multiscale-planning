@@ -768,8 +768,8 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   await page.screenshot({ path: info.outputPath(`week-practice-${info.project.name}.png`), fullPage: !phone });
   await friday.click();
   const popup = page.getByRole('dialog', { name: 'Morning run' });
-  // On phone its row stands for Tuesday's session too.
-  await expect(popup.getByRole('heading', { name: phone ? 'To schedule 2 sessions left · 30m each' : 'To schedule 30m · usually 9:30am' })).toBeVisible();
+  // On phone its row stands for Monday's and Tuesday's sessions too.
+  await expect(popup.getByRole('heading', { name: phone ? 'To schedule 3 sessions left · 30m each' : 'To schedule 30m · usually 9:30am' })).toBeVisible();
   await popup.getByRole('button', { name: 'Fri, 9:30am: Morning run' }).click();
   await expect(page.getByText('Placed Morning run on Fri Nov 6, 9:30am.')).toBeVisible();
   await expect(friday).toHaveCount(0);

@@ -1,7 +1,7 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderApp, renderScreen } from '../../app/testing';
+import { expectOptionsSaid, renderApp, renderScreen } from '../../app/testing';
 import type { Writer } from '../../../core/records';
 import { excerpt } from './rows';
 import { readQuery } from '../../../core/search';
@@ -45,13 +45,13 @@ describe('Search', () => {
     expect(options()).toEqual([
       'Fence paint, Inbox task, tags: errands',
       'Fix the fence, task, One offs, 2 hours',
-      'Fence: what the shop said, note, Saved Oct 30, Cedar posts, 6 ft, about $40 each.',
-      'Neighbours, note, Saved Aug 3, 2025, Pat is fine with the fence on the line if it is under 6 ft.',
-      'Fence repair 5, done task, Done Sep 5, One offs',
-      'Fence repair 4, done task, Done Sep 4, One offs',
-      'Fence repair 3, done task, Done Sep 3, One offs',
-      'Fence repair 2, done task, Done Sep 2, One offs',
-      'Fence repair 1, done task, Done Sep 1, One offs',
+      'Fence: what the shop said, note, Saved Friday, October 30, Cedar posts, 6 ft, about $40 each.',
+      'Neighbours, note, Saved Sunday, August 3, 2025, Pat is fine with the fence on the line if it is under 6 ft.',
+      'Fence repair 5, done task, Done Saturday, September 5, One offs',
+      'Fence repair 4, done task, Done Friday, September 4, One offs',
+      'Fence repair 3, done task, Done Thursday, September 3, One offs',
+      'Fence repair 2, done task, Done Wednesday, September 2, One offs',
+      'Fence repair 1, done task, Done Tuesday, September 1, One offs',
       'Show all 7 done',
       'New fence, Goal',
     ]);
@@ -71,8 +71,8 @@ describe('Search', () => {
     await userEvent.type(field(), 'cedar');
     await waitFor(() => expect(options()).toEqual([
       'Buy the posts, task, Garden, 1 hour, description: Cedar, 6 ft, the treated ones',
-      'Fence: what the shop said, note, Saved Oct 30, Cedar posts, 6 ft, about $40 each.',
-      'Get quotes, done task, Done Oct 2, Garden, description: Three fence companies: Cedar & Co was cheapest.',
+      'Fence: what the shop said, note, Saved Friday, October 30, Cedar posts, 6 ft, about $40 each.',
+      'Get quotes, done task, Done Friday, October 2, Garden, description: Three fence companies: Cedar & Co was cheapest.',
     ]));
     await userEvent.clear(field());
     await userEvent.type(field(), '#errands');
@@ -98,10 +98,10 @@ describe('Search', () => {
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(groups()).toEqual(['Done']));
     expect(options()).toHaveLength(7);
-    expect(lit()).toHaveAccessibleName('Fence repair 5, done task, Done Sep 5, One offs');
+    expect(lit()).toHaveAccessibleName('Fence repair 5, done task, Done Saturday, September 5, One offs');
     expect(screen.getByRole('button', { name: 'Done' })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.keyboard('{End}{PageUp}');
-    expect(lit()).toHaveAccessibleName('Fence repair 5, done task, Done Sep 5, One offs');
+    expect(lit()).toHaveAccessibleName('Fence repair 5, done task, Done Saturday, September 5, One offs');
   });
 
   it('narrows the kind with the chips, one tab stop moved by the arrows; the chosen one again shows everything', async () => {
@@ -124,7 +124,7 @@ describe('Search', () => {
   it('says plainly when nothing matches, and offers no Open', async () => {
     await open();
     await userEvent.type(field(), 'fense');
-    expect(await screen.findByText('No matches for “fense”')).toBeInTheDocument();
+    expect(await screen.findByText('No matches for “fense”.')).toBeInTheDocument();
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
     await waitFor(() => expect(heard()).toHaveTextContent('No matches'));
@@ -158,6 +158,104 @@ describe('Search', () => {
     expect(lit()).toHaveAccessibleName(/^Buy the posts/);
   });
 
+  it('a click lights the row it opens; after Delete task, Undo keeps focus, then the next result is lit', async () => {
+    await open();
+    await userEvent.type(field(), 'fence');
+    await waitFor(() => expect(options()[1]).toMatch(/^Fix the fence/));
+    await userEvent.click(within(list()).getAllByRole('option')[1]!);
+    const popup = await screen.findByRole('dialog', { name: /Fix the fence/ });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Delete task' }));
+    await waitFor(() => expect(popup).not.toBeInTheDocument());
+    // Search's sheet is back, but Undo, given focus by the delete, keeps it.
+    const undo = await screen.findByRole('button', { name: 'Undo' });
+    await waitFor(() => expect(undo).toHaveFocus());
+    expect(screen.getByRole('dialog', { name: 'Search' })).not.toHaveAttribute('aria-modal');
+    await userEvent.click(undo);
+    // What Undo brought back is lit again, with the field focused.
+    await waitFor(() => expect(field()).toHaveFocus());
+    await waitFor(() => expect(lit()).toHaveAccessibleName(/^Fix the fence/));
+  });
+
+  it('after a delete with the toast let go, the field has focus and the result after the deleted one is lit', async () => {
+    await open();
+    await userEvent.type(field(), 'fence');
+    await waitFor(() => expect(options()[1]).toMatch(/^Fix the fence/));
+    const next = options()[2];
+    await userEvent.click(within(list()).getAllByRole('option')[1]!);
+    const popup = await screen.findByRole('dialog', { name: /Fix the fence/ });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Delete task' }));
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    await waitFor(() => expect(undo).toHaveFocus());
+    // Focus leaves the toast for nowhere, as Tab past the window's last control does: the field takes it, the next result lit.
+    act(() => undo.blur());
+    await waitFor(() => expect(field()).toHaveFocus());
+    await waitFor(() => expect(lit()).toHaveAccessibleName(next!));
+  });
+
+  it('says when each open task is for after its home, and a done day in full words in its name', async () => {
+    await open({
+      seed: async (w) => {
+        await seed(w);
+        await w.create('task', { kind: 'one_off', title: 'Stain the gate', schedule: { type: 'once', from: '2026-11-04' }, deadline: true, estimate_min: 30 }, 'stain');
+        await w.create('task', { kind: 'one_off', title: 'Oil the gate', schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-11-05' }, next_due: '2026-11-05' }, 'oil');
+        await w.create('task', { kind: 'one_off', title: 'Hang the gate', later_on: '2026-11-01', later_until: '2027-03-01' }, 'hang');
+        await w.create('task', { kind: 'one_off', title: 'Measure the gate', done_at: '2026-10-26T15:00:00Z' }, 'measured');
+      },
+    });
+    await userEvent.type(field(), 'gate');
+    await waitFor(() => expect(options()).toHaveLength(4));
+    expect(options()).toEqual([
+      'Stain the gate, task, One offs, due Wednesday, 30 minutes',
+      'Oil the gate, task, One offs, Weekly, next Thursday',
+      'Hang the gate, task, One offs, Later until Monday, March 1, 2027',
+      'Measure the gate, done task, Done Monday, October 26, One offs',
+    ]);
+    // Each name says everything its row shows, in full words.
+    expectOptionsSaid();
+    expect(within(list()).getByText('One offs · Due Wed · 30m')).toBeInTheDocument();
+    expect(within(list()).getByText('One offs · Weekly, next Thu')).toBeInTheDocument();
+    expect(within(list()).getByText('One offs · Later until Mon Mar 1, 2027')).toBeInTheDocument();
+    expect(within(list()).getByText('Done Mon Oct 26 · One offs')).toBeInTheDocument();
+  });
+
+  it('opens a practice in its popup over Search, and a done task or a finish with its Done day at the top', async () => {
+    const close = vi.fn();
+    await open({
+      close,
+      seed: async (w) => {
+        await seed(w);
+        await w.create('practice', { title: 'Fence drills', objective_id: 'g1', target_min: 30, per: 'day', state: 'active' }, 'drills');
+        await w.create('task', { kind: 'one_off', title: 'Oil the fence', schedule: { type: 'float', every: 1, unit: 'week' }, next_due: '2026-11-09' }, 'oil');
+        await w.create('task_completion', { task_id: 'oil', done_at: '2026-10-26T15:00:00Z' }, 'oil:1');
+      },
+    });
+    await userEvent.type(field(), 'drills');
+    await waitFor(() => expect(lit()).toHaveAccessibleName(/^Fence drills, Practice/));
+    await userEvent.keyboard('{Enter}');
+    const practice = await screen.findByRole('dialog', { name: /Fence drills/ });
+    expect(close).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(practice).not.toBeInTheDocument());
+    await waitFor(() => expect(field()).toHaveFocus());
+    expect(lit()).toHaveAccessibleName(/^Fence drills, Practice/);
+
+    await userEvent.clear(field());
+    await userEvent.type(field(), 'paint the fence');
+    await waitFor(() => expect(lit()).toHaveAccessibleName(/^Paint the fence, done task/));
+    await userEvent.keyboard('{Enter}');
+    const done = await screen.findByRole('dialog', { name: /Paint the fence/ });
+    expect(within(done).getByText('Done Sat Jun 14, 2025')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(done).not.toBeInTheDocument());
+
+    await userEvent.clear(field());
+    await userEvent.type(field(), 'oil');
+    await waitFor(() => expect(options()).toContain('Oil the fence, done task, Done Monday, October 26, One offs'));
+    await userEvent.click(within(list()).getByRole('option', { name: /^Oil the fence, done task/ }));
+    const finish = await screen.findByRole('dialog', { name: /Oil the fence/ });
+    expect(within(finish).getByText('Done Mon Oct 26')).toBeInTheDocument();
+  });
+
   it('opens a note in its popup, and a goal or project on its page', async () => {
     const t = await open();
     await userEvent.type(field(), 'neighbours');
@@ -179,7 +277,7 @@ describe('Search', () => {
   it('finds a task made a moment ago on the next keystroke', async () => {
     const t = await open();
     await userEvent.type(field(), 'gat');
-    await waitFor(() => expect(screen.getByText('No matches for “gat”')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('No matches for “gat”.')).toBeInTheDocument());
     await act(async () => {
       const { transact } = await import('../../../core/records');
       await transact(t.db, { now: () => Date.parse('2026-11-02T20:00:00Z'), zone: () => 'America/Chicago' } as never, (w) => w.create('task', { kind: 'inbox', title: 'Gate latch' }, 'gate'));

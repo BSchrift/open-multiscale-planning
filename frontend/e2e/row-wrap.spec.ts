@@ -166,8 +166,8 @@ test('Done and One offs: a long name and a long link wrap inside the name, the t
   if (phone) await page.getByRole('button', { name: 'Back to More' }).click();
   await open('One offs');
   const oneOffs = pane(page, 'One offs');
-  const link = oneOffs.locator('.maintrow').filter({ has: page.getByRole('checkbox', { name: `${GATE_URL} done` }) });
-  const line = await lines(link.locator('.rowname'));
+  const link = oneOffs.locator('.lrow').filter({ has: page.getByRole('checkbox', { name: `${GATE_URL} done` }) });
+  const line = await lines(link.locator('.lrowtitle'));
   expect(line.count, 'the link wraps').toBeGreaterThan(1);
   const box = (await link.boundingBox())!;
   expect(line.right, 'the link inside its row').toBeLessThanOrEqual(box.x + box.width);

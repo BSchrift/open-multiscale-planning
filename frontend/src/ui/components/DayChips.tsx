@@ -6,6 +6,7 @@ import type { Ref } from 'react';
 import type { Weekday } from '../../core/types';
 import './daychips.css';
 import { Button } from './ds/Button';
+import { FieldError } from './ds/Form';
 
 const NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const FILLS: readonly [string, Weekday[]][] = [
@@ -24,7 +25,7 @@ export function DayChips(props: { legend: string; days: readonly Weekday[]; onCh
       <legend className="small quiet">{props.legend}</legend>
       <div className="daychipfill" role="group" aria-label="Fill in days">
         {FILLS.map(([label, days]) => (
-          <Button key={label} type="button" size="compact" onClick={() => props.onChange(days)}>
+          <Button key={label} variant="quiet" type="button" size="compact" onClick={() => props.onChange(days)}>
             {label}
           </Button>
         ))}
@@ -41,6 +42,7 @@ export function DayChips(props: { legend: string; days: readonly Weekday[]; onCh
                   type="checkbox"
                   className="chipbox"
                   aria-label={name}
+                  aria-invalid={(d === 0 && !!props.error) || undefined}
                   aria-describedby={d === 0 && props.error ? errorId : undefined}
                   checked={on}
                   onChange={() => toggle(d)}
@@ -51,11 +53,7 @@ export function DayChips(props: { legend: string; days: readonly Weekday[]; onCh
           })}
         </div>
       </div>
-      {props.error && (
-        <div className="fielderr" id={errorId}>
-          {props.error}
-        </div>
-      )}
+      {props.error && <FieldError id={errorId}>{props.error}</FieldError>}
     </fieldset>
   );
 }

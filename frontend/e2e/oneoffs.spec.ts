@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane } from './seed';
+import { addOneOff, choose, expectTapTarget, oneOffRow, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -57,11 +57,11 @@ test('lists, ticks until the day changes, and shows what was finished', async ({
   await expect(page.getByText('Marked Return the drill done.')).toBeVisible();
   await expect(drill).toHaveCount(0);
   await expect(pane(page, 'One offs').getByRole('checkbox', { name: 'Tidy the shed done' })).toBeFocused();
-  const show = pane(page, 'One offs').getByRole('button', { name: 'Show 1 done in One offs' });
+  const show = pane(page, 'One offs').getByRole('button', { name: 'Done today, 1' });
   if (phone) await expectTapTarget(show);
   await show.click();
   await expect(drill).toBeChecked();
-  await expect(pane(page, 'One offs').getByText('Done today', { exact: true })).toBeVisible();
+  await expect(oneOffRow(page, 'Return the drill').locator('.lrowmeta')).toContainText('Done today');
   const plants = pane(page, 'One offs').getByRole('checkbox', { name: 'Feed the fish done' });
   await plants.click();
   await expect(pane(page, 'One offs').getByText('Done today, next Mon Nov 16')).toBeVisible();
@@ -70,9 +70,9 @@ test('lists, ticks until the day changes, and shows what was finished', async ({
 
   await pane(page, 'One offs').getByRole('button', { name: 'Done tasks' }).click();
   const finished = pane(page, 'One offs').getByRole('region', { name: 'Done tasks' });
-  await expect(finished.getByText('1 done')).toBeVisible();
+  await expect(pane(page, 'One offs').getByRole('button', { name: 'Done tasks, 1' })).toBeVisible();
   await expect(finished.getByRole('heading', { name: 'November' })).toBeVisible();
-  await expect(finished.getByText('Done Nov 2')).toBeVisible();
+  await expect(finished.locator('.lrowmeta')).toContainText('Done today');
 
   await page.clock.fastForward('24:00:00');
   // Only its entry under Done tasks is left.
@@ -82,41 +82,37 @@ test('lists, ticks until the day changes, and shows what was finished', async ({
   await page.screenshot({ path: info.outputPath('oneoffs.png'), fullPage: true });
 });
 
-test('adds one offs of each kind, and dates one in place', async ({ page }, info) => {
+test('adds one offs of each kind, and gives one a day in place', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openOneOffs(page, phone);
 
-  const openForm = async () => {
-    if (!phone) return pane(page, 'One offs').getByRole('form', { name: 'Add a one off' });
-    await pane(page, 'One offs').getByRole('button', { name: 'Add one off' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Add a one off' });
-    await expect(sheet.getByLabel('Title')).toBeFocused();
-    return sheet;
-  };
-
-  let form = await openForm();
+  let form = await addOneOff(page);
   await form.getByLabel('Title').fill('Wash the car');
-  await form.getByLabel('Repeats').selectOption('seasonal');
+  await choose(form, 'Repeats', 'Some months');
   await form.getByRole('button', { name: 'April' }).click();
   await form.getByRole('button', { name: 'October' }).click();
   await form.getByRole('button', { name: 'Add one off' }).click();
   await expect(pane(page, 'One offs').getByText('In April and October, next in April, 30m')).toBeVisible();
 
-  form = await openForm();
+  form = await addOneOff(page);
   await form.getByLabel('Title').fill('Test the doorbell');
-  await form.getByLabel('Repeats').selectOption('rule');
-  await form.getByLabel('Which').selectOption('Last');
-  await form.getByLabel('Day', { exact: true }).selectOption('Weekday');
-  await form.getByLabel('Of each').selectOption('Quarter');
-  if (phone) await expectTapTarget(form.getByLabel('Of each'));
+  await choose(form, 'Repeats', 'Calendar rule');
+  await choose(form, 'Which', 'Last');
+  await choose(form, 'Day', 'Weekday');
+  const quarter = form.getByRole('radiogroup', { name: 'Of each' }).getByRole('radio', { name: 'Quarter' });
+  await quarter.click();
+  if (phone) await expectTapTarget(quarter);
   await form.getByRole('button', { name: 'Add one off' }).click();
-  await expect(pane(page, 'One offs').getByText(/on the last weekday, next Dec 31/)).toBeVisible();
-  if (phone) await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(pane(page, 'One offs').getByText(/on the last weekday, next Thu Dec 31/)).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await pane(page, 'One offs').getByRole('button', { name: 'Add date for Tidy the shed' }).click();
-  await pane(page, 'One offs').getByLabel('Date', { exact: true }).fill('2026-11-04');
-  await pane(page, 'One offs').getByRole('button', { name: 'Set date' }).click();
-  await expect(pane(page, 'One offs').getByText('Nov 4', { exact: true })).toBeVisible();
+  const add = pane(page, 'One offs').getByRole('button', { name: 'Add day for Tidy the shed' });
+  if (phone) await expectTapTarget(add);
+  await add.click();
+  const day = pane(page, 'One offs').getByRole('form', { name: 'Dates for Tidy the shed' });
+  await day.getByLabel('Day', { exact: true }).fill('2026-11-04');
+  await day.getByRole('button', { name: 'Add day' }).click();
+  await expect(pane(page, 'One offs').getByRole('button', { name: 'Wed, update day for Tidy the shed' })).toHaveText('Wed');
   const names = await boxes(page).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   expect(names.slice(0, 3)).toEqual(['Mend the gate done', 'Tidy the shed done', 'Return the drill done']);
 });
@@ -124,10 +120,9 @@ test('adds one offs of each kind, and dates one in place', async ({ page }, info
 test('repeats weekly on chosen days, and changing it keeps them', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openOneOffs(page, phone);
-  if (phone) await pane(page, 'One offs').getByRole('button', { name: 'Add one off' }).click();
-  let form = phone ? page.getByRole('dialog', { name: 'Add a one off' }) : pane(page, 'One offs').getByRole('form', { name: 'Add a one off' });
+  let form = await addOneOff(page);
   await form.getByLabel('Title').fill('Put the bins out');
-  await form.getByLabel('Repeats').selectOption('recurring');
+  await choose(form, 'Repeats', 'Weekly');
   const on = form.getByRole('group', { name: 'On' });
   await on.getByRole('button', { name: 'Weekdays' }).click();
   for (const day of ['Tuesday', 'Wednesday', 'Friday']) await on.getByRole('checkbox', { name: day }).click();
@@ -156,16 +151,15 @@ test('repeats weekly on chosen days, and changing it keeps them', async ({ page 
   await expect(kept.getByRole('checkbox', { name: 'Tuesday' })).not.toBeChecked();
   await kept.getByRole('button', { name: 'Weekdays' }).click();
   await form.getByRole('button', { name: 'Save' }).click();
-  await expect(pane(page, 'One offs').getByText(/^Every weekday/)).toBeVisible();
+  await expect(pane(page, 'One offs').getByText(/^Every weekday/).first()).toBeVisible();
 });
 
 test('phone: a tall sheet rises above the keyboard without its top going off the screen', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'The keyboard is a phone matter');
   await openOneOffs(page, true);
-  await pane(page, 'One offs').getByRole('button', { name: 'Add one off' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Add a one off' });
+  const sheet = await addOneOff(page);
   // The twelve months make the sheet taller than the room a keyboard leaves.
-  await sheet.getByLabel('Repeats').selectOption('seasonal');
+  await choose(sheet, 'Repeats', 'Some months');
   const height = page.viewportSize()!.height;
   // As in the Capture sheet's test: what app/keyboard.ts would set for a 336pt keyboard.
   await page.evaluate((room) => {

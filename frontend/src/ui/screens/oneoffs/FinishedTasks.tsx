@@ -3,38 +3,41 @@
 // chosen in the tag filter, only the finishes of tasks with them, each row showing its other tags.
 
 import { useId, useState } from 'react';
-import { formatDate, localDate, today } from '../../../core/dates';
+import { formatMonthLong, localDate } from '../../../core/dates';
+import { doneWords } from '../../../core/dayWords';
 import { finishedCount, finishedTasks } from '../../../core/queries';
 import type { FinishedRow } from '../../../core/queries';
 import { matcher } from '../../../core/search';
 import { matchesFilter, tagsShown } from '../../../core/tags';
 import type { TagColour, TagFilter } from '../../../core/tags';
 import { retickOneOff, untickOneOff } from '../../../core/tasks';
-import { useApp, useMutation, useQuery } from '../../app/store';
+import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { Became } from '../../components/task/Became';
 import { useOpenTask } from '../../components/task/TaskName';
-import { TaskRow } from '../../components/TaskRow';
+import { Said, TaskRow } from '../../components/TaskRow';
 import { Button } from '../../components/ds/Button';
+import { Empty, FoldHeader } from '../../components/ds/Layout';
+import { nothingTagged } from '../../components/ds';
 import { TagPills } from '../../components/ds/TagPill';
 
 const PAGE = 10;
 const MORE = 20;
 
 function monthName(date: string, thisYear: string): string {
-  const name = new Date(`${date.slice(0, 7)}-01T00:00:00Z`).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
-  return date.slice(0, 4) === thisYear ? name : `${name} ${date.slice(0, 4)}`;
+  return date.slice(0, 4) === thisYear ? formatMonthLong(date) : `${formatMonthLong(date)} ${date.slice(0, 4)}`;
 }
 
 export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: string): TagColour }) {
   const { filter } = props;
-  const { clock, layout } = useApp();
+  const { clock } = useApp();
+  const on = useToday();
   const openTask = useOpenTask();
   const id = useId();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [shown, setShown] = useState(PAGE);
   const [undone, setUndone] = useState<ReadonlyMap<string, FinishedRow>>(new Map());
-  const any = useQuery((sql) => finishedCount(sql), []).data ?? 0;
+  const all = useQuery(async (sql) => ({ any: await finishedCount(sql), here: await finishedCount(sql, { tags: filter }) }), [filter]).data;
   const m = matcher(search);
   const finds = (row: FinishedRow) => m.test([row.title, row.notes], row.tags);
   const { data } = useQuery(
@@ -56,14 +59,14 @@ export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: s
     return true;
   });
 
-  if (!any && !open) return null;
+  if (!all?.any && !open) return null;
   const zone = clock.zone();
   const q = search.trim();
   const kept = [...undone.values()].filter((r) => finds(r) && matchesFilter(r.tags, filter) && !data?.rows.some((x) => x.id === r.id));
   const rows = [...(data?.rows ?? []), ...kept].sort((a, b) => b.done_at.localeCompare(a.done_at));
   const count = (data?.count ?? 0) + kept.length;
   const more = (data?.count ?? 0) - (data?.rows.length ?? 0);
-  const thisYear = today(clock).slice(0, 4);
+  const thisYear = on.slice(0, 4);
 
   const close = () => {
     setOpen(false);
@@ -83,11 +86,9 @@ export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: s
   let lastMonth = '';
   return (
     <div className="stack8 oofinished">
-      <div>
-        <button className={layout === 'phone' ? 'link' : 'link small'} type="button" aria-expanded={open} aria-controls={id} onClick={() => (open ? close() : setOpen(true))}>
-          Done tasks
-        </button>
-      </div>
+      <h2 className="foldheading">
+        <FoldHeader label="Done tasks" count={all?.here ?? 0} open={open} controls={id} onToggle={() => (open ? close() : setOpen(true))} />
+      </h2>
       {open && (
         <section id={id} className="card stack8" aria-label="Done tasks">
           <input
@@ -101,8 +102,9 @@ export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: s
               setShown(PAGE);
             }}
           />
+          {/* A search's count, or the one line that nothing matches; without one the fold's own count says it. */}
           <div className="small quiet" role="status">
-            {data && `${count} ${q ? 'matching' : 'done'}`}
+            {data && q && (count ? `${count} matching` : `No matches for “${q}”.`)}
           </div>
           {rows.map((row) => {
             const day = localDate(row.done_at, zone);
@@ -117,7 +119,8 @@ export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: s
                 <TaskRow
                   title={row.title}
                   checked={checked}
-                  line={checked ? `Done ${formatDate(day)}` : 'Not done'}
+                  quietTick
+                  line={checked ? <Said {...doneWords(day, on)} /> : 'Not done'}
                   pills={tags.length > 0 && <TagPills tags={tags} colourOf={props.colourOf} size="meta" />}
                   onOpen={() => openTask(row.task_id)}
                   onToggle={() => void flip(row)}
@@ -127,11 +130,11 @@ export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: s
               </div>
             );
           })}
-          {data && count === 0 && <p className="small quiet">No done tasks match.</p>}
+          {data && !q && count === 0 && <Empty>{filter ? nothingTagged('Done tasks', filter) : 'No done tasks.'}</Empty>}
           {more > 0 && (
             <div>
               <Button size="compact" type="button" onClick={() => setShown(shown + MORE)}>
-                {`Show ${Math.min(MORE, more)} more, ${more} older`}
+                {more > MORE ? `Show ${MORE} more of ${more}` : `Show ${more} more`}
               </Button>
             </div>
           )}

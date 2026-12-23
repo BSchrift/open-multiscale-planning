@@ -37,7 +37,7 @@ async function planned(w: Writer) {
 const open = (options: HarnessOptions = {}) => renderScreen('week', { zone: ZONE, seed: planned, ...options });
 const more = () => screen.findByRole('button', { name: 'More' });
 /** Reset is in the header's ⋯. */
-async function reset(name = "Reset this week's plan") {
+async function reset(name = "Reset this week's plan…") {
   await userEvent.click(await more());
   await userEvent.click(screen.getByRole('menuitem', { name }));
 }
@@ -48,40 +48,40 @@ describe("Reset this week's plan, on desktop", () => {
     await open();
     expect(screen.queryByRole('button', { name: /^Reset/ })).toBeNull();
     await reset();
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
     await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
-    await screen.findByText('Past weeks can be viewed but not changed.');
-    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+    await screen.findByRole('heading', { name: 'Last week' });
+    await userEvent.click(await more());
+    expect(screen.queryByRole('menuitem', { name: /^Reset/ })).toBeNull();
   });
 
   it('is not there with nothing planned: only what has already happened', async () => {
     await open({ seed: async (w) => w.create('task', { kind: 'one_off', title: 'Paint the fence' }, 't1').then(() => w.create('time_block', { task_id: 't1', start: at(WEEK, '07:30'), end: at(WEEK, '08:30'), tz: ZONE })) });
-    await screen.findByRole('region', { name: 'Plan Nov 2 to 8' });
-    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+    await userEvent.click(await more());
+    expect(screen.queryByRole('menuitem', { name: /^Reset/ })).toBeNull();
   });
 
-  it('asks first, saying what goes and what stays, and Cancel changes nothing', async () => {
+  it('asks first, in place, in one line of what goes, and Cancel changes nothing', async () => {
     const t = await open();
     const button = await more();
     await reset();
-    const dialog = screen.getByRole('dialog', { name: "Reset this week's plan?" });
-    expect(dialog).toHaveAccessibleDescription(
-      'This takes out: 2 tasks picked for this week. 2 blocks still to come, 1 of them a practice session. ' +
-        'It keeps: 1 block already started, answered or gone by. Your tasks and practices themselves. ' +
-        'This week then shows as not planned, so you can plan it again. You can undo this.',
-    );
+    const dialog = screen.getByRole('alertdialog', { name: "Reset this week's plan?" });
+    expect(dialog).toHaveAccessibleDescription('Takes out 2 picked tasks and 2 blocks to come.');
+    // A question that loses nothing it can't undo: its Yes is primary.
+    expect(within(dialog).getByRole('button', { name: 'Yes, reset' })).toHaveClass('pri');
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(button).toHaveFocus();
     expect(await listRecords(t.db, 'week_pick')).toHaveLength(2);
     expect(await getRecord(t.db, 'week_plan', weekPlanId(WEEK))).toMatchObject({ finished_at: at(WEEK, '08:00') });
   });
 
-  it('takes the plan out on Reset plan, says so with Undo, and Undo puts it all back', async () => {
+  it('takes the plan out on Yes, reset, says so with Undo, and Undo puts it all back', async () => {
     localStorage.setItem(`multiscale.planning.step.${WEEK}`, '3');
     const t = await open();
     await reset();
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset plan' }));
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Yes, reset' }));
 
     expect(await screen.findByText("Reset this week's plan: 2 tasks and 2 blocks removed.")).toBeVisible();
     const undo = screen.getByRole('button', { name: 'Undo' });
@@ -93,8 +93,7 @@ describe("Reset this week's plan, on desktop", () => {
     expect((await getRecord(t.db, 'time_block', 'past'))?.deleted_at ?? null).toBeNull();
     expect((await getRecord(t.db, 'week_plan', weekPlanId(WEEK)))?.finished_at ?? null).toBeNull();
     // The week asks to be planned again, and planning opens on its first step.
-    expect(await screen.findByRole('region', { name: 'Plan Nov 2 to 8' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Start planning' })).toBeVisible();
     expect(localStorage.getItem(`multiscale.planning.step.${WEEK}`)).toBe('0');
 
     await userEvent.click(undo);
@@ -117,13 +116,10 @@ describe("Reset this week's plan, on desktop", () => {
     });
     await more();
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
-    await reset("Reset next week's plan");
-    const dialog = screen.getByRole('dialog', { name: "Reset next week's plan?" });
-    expect(dialog).toHaveAccessibleDescription(
-      'This takes out: 1 task picked for next week. It keeps: Your tasks and practices themselves. ' +
-        'Next week then shows as not planned, so you can plan it again. You can undo this.',
-    );
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Reset plan' }));
+    await reset("Reset next week's plan…");
+    const dialog = screen.getByRole('alertdialog', { name: "Reset next week's plan?" });
+    expect(dialog).toHaveAccessibleDescription('Takes out 1 picked task.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, reset' }));
     expect(await screen.findByText("Reset next week's plan: 1 task removed.")).toBeVisible();
     expect((await listRecords(t.db, 'week_pick')).map((p) => p.week_start)).toEqual([WEEK, WEEK]);
     expect(await getRecord(t.db, 'week_plan', weekPlanId(WEEK))).toMatchObject({ finished_at: at(WEEK, '08:00') });

@@ -30,6 +30,67 @@ describe('Today on phone', () => {
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.started_at).toBeTruthy());
   });
 
+  it('a raised block hides the one in its lane, so its edge and handle are drawn once', async () => {
+    await open(day, { layout: 'phone', now: at('11:00') });
+    const lane = await screen.findByRole('slider', { name: /^Paint the fence, 3pm to 4pm/ });
+    await userEvent.click(lane);
+    const card = await raisedCard();
+    // The card carries the kind's edge itself.
+    expect(card).toHaveClass([...lane.classList].find((c) => c.startsWith('k-'))!);
+    expect(lane).toHaveClass('underraised');
+  });
+
+  it('the current-time line says what its words say, in the slot beside its dot, which an event at now keeps clear of', async () => {
+    await open(day, { layout: 'phone', now: at('11:00') });
+    const line = await screen.findByRole('img', { name: 'Now, 11am, free until 3pm' });
+    const words = line.querySelector('.nowfree')!;
+    // Drawn once, inside the line, and out of the accessibility tree, which hears them in its name.
+    expect(words).toHaveAttribute('aria-hidden', 'true');
+    expect(words).toHaveTextContent('Free until 3pm');
+    cleanup();
+    await open(
+      async (w) => {
+        await day(w);
+        await w.create('calendar', { connected: true, events: [{ id: 'e1', calendar: 'g1', title: 'Lunch with Ana', start: at('12:30'), end: at('13:30') }, { id: 'e2', calendar: 'g1', title: 'Dentist', start: at('13:30'), end: at('14:00') }] }, 'calendar');
+      },
+      { layout: 'phone', now: at('13:05') },
+    );
+    // Events that touch read as one busy range.
+    const busy = await screen.findByRole('img', { name: 'Now, 1:05pm, busy until 2pm' });
+    expect(busy.querySelector('.nowfree')).toHaveTextContent('Busy until 2pm');
+    // Lunch, on now, starts after the words; the dentist straight after it, from the lane's edge.
+    expect(screen.getByText('Lunch with Ana').closest<HTMLElement>('.cev')!.style.left).toMatch(/^calc\(var\(--fs-caption\)/);
+    expect(screen.getByText('Dentist').closest<HTMLElement>('.cev')!.style.left).toBe('4px');
+    cleanup();
+    // A day with nothing left draws the free time from now as its own row, which says them, so the line doesn't.
+    await open(
+      async (w) => {
+        await w.create('calendar', { connected: true, events: [{ id: 'e1', calendar: 'g1', title: 'Lunch with Ana', start: at('12:30'), end: at('13:30') }] }, 'calendar');
+      },
+      { layout: 'phone', now: at('11:00') },
+    );
+    const free = await screen.findByRole('img', { name: 'Now, 11am, free until 12:30pm' });
+    expect(free.querySelector('.nowfree')).toBeNull();
+    expect(screen.getAllByText('Free until 12:30pm')).toHaveLength(1);
+  });
+
+  it('with a block just gone by, the words sit straight under it rather than over it, however short it was', async () => {
+    await open(day, { layout: 'phone', now: at('10:00') });
+    const line = await screen.findByRole('img', { name: 'Now, 10am, free until 3pm' });
+    expect(line.querySelector<HTMLElement>('.nowfree')!.style.top).toBe('0px');
+    cleanup();
+    await open(
+      async (w) => {
+        await day(w);
+        await block(w, 'b3', 't1', '10:28', '10:30');
+      },
+      { layout: 'phone', now: at('10:30') },
+    );
+    // Two minutes, drawn 24px tall from 10:28 at 72px an hour.
+    const short = await screen.findByRole('img', { name: 'Now, 10:30am, free until 3pm' });
+    expect(parseFloat(short.querySelector<HTMLElement>('.nowfree')!.style.top)).toBeCloseTo(21.6);
+  });
+
   it('only a tap grows the block Today selects: the next one, tapped, is the card with Start early and Details', async () => {
     await open(day, { layout: 'phone', now: at('08:20') });
     await userEvent.click(await raisedCard());
@@ -196,8 +257,8 @@ describe("Today on phone, with the week's strip over the day", () => {
     await open(week, { layout: 'phone' });
     await heading('Today');
     expect(within(await strip()).getByRole('button', { name: /^Mon Nov 2/ })).toHaveAttribute('aria-pressed', 'true');
-    // Under each day, its hours planned.
-    expect(within(await strip()).getByRole('button', { name: /^Wed Nov 4.*1h planned/ })).toBeVisible();
+    // Under each day still to come, its free time.
+    expect(within(await strip()).getByRole('button', { name: /^Wed Nov 4, W 4, \d+h( \d+m)? free/ })).toBeVisible();
     // Folded away only once the day scrolls: until then the seven days are what's reached, not the slim bar.
     expect(screen.queryByRole('button', { name: /Show the week$/ })).toBeNull();
 
@@ -296,13 +357,13 @@ describe("Today on phone, with the week's strip over the day", () => {
     const t = await open(week, { layout: 'phone' });
     await userEvent.click(within(await strip()).getByRole('button', { name: /^Wed Nov 4/ }));
     await userEvent.click(await screen.findByRole('slider', { name: /^Paint the fence, 9am to 10am/ }));
-    await userEvent.click(await within(await raisedCard()).findByRole('button', { name: 'Move' }));
+    await userEvent.click(await within(await raisedCard()).findByRole('button', { name: 'Move to…' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: /^Move/ })).getByRole('menuitem', { name: 'Choose a time…' }));
-    expect(await screen.findByText('Moving Paint the fence, 1h, from Wed, 9am')).toBeVisible();
+    expect(await screen.findByRole('group', { name: 'Moving Paint the fence' })).toHaveTextContent('Finish the essay · Wed Nov 4, 9am to 10am (1h)');
     await userEvent.click(within(await strip()).getByRole('button', { name: /^Thu Nov 5/ }));
     await heading('Thursday');
     // One text, which VoiceOver, and the iPhone's tests, read whole.
-    expect(screen.getByText('Thu Nov 5, 9am to 10am').childNodes).toHaveLength(1);
+    expect([...screen.getByText('Finish the essay · Thu Nov 5, 9am to 10am (1h)').childNodes].map((n) => n.nodeType)).toEqual([Node.TEXT_NODE]);
     await userEvent.click(screen.getByRole('button', { name: 'Move here' }));
     await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b2')).toMatchObject({ start: at('09:00', '2026-11-05'), end: at('10:00', '2026-11-05') }));
   });
@@ -402,7 +463,7 @@ describe("on phone, Week's tab is Today's strip, and Today has the week's jobs",
 
   it('a link to Week opens Today on that week, with the same params: here, a task to place', async () => {
     await renderApp({ layout: 'phone', now: NOW, zone: ZONE, seed: week, initial: { area: 'week', params: { place: 't3' } } });
-    expect(await screen.findByText('Placing Read the notes, 1h')).toBeVisible();
+    expect(await screen.findByRole('group', { name: 'Placing Read the notes' })).toHaveTextContent('(1h)');
     expect(within(main()).getByRole('button', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
     expect(within(main()).queryByRole('button', { name: 'Week' })).toBeNull();
   });

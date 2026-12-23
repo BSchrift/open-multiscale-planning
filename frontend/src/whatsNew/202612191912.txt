@@ -1,0 +1,1 @@
+Placing or moving a block shows its name, its time and Place here in one bar on every calendar.

@@ -140,8 +140,9 @@ test('Week’s day headings, or on phone the days gone by on Today, open Done on
     await row.click();
   } else {
     await nav.getByRole('button', { name: 'Week' }).click();
-    await expect(page.getByRole('button', { name: /^Done on Fri Nov 13/ })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Done on Wed Nov 11: 1 done' }).click();
+    // A day's heading carries its one Done line, and a day with nothing done has none.
+    await expect(page.getByRole('button', { name: /^Fri Nov 13 \d+ done/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Wed Nov 11 1 done' }).click();
   }
   await expect(done(page).getByRole('heading', { name: 'Wednesday Nov 11' })).toBeVisible();
   await expect(page.getByRole('button', { name: phone ? 'Back to Today' : 'Back to Week' })).toBeVisible();

@@ -66,7 +66,7 @@ export async function openBlock(page: Page, block: Locator, phone: boolean): Pro
  */
 export async function phoneView(
   page: Page,
-  choice: 'Zoom in' | 'Zoom out' | 'Show as a list' | 'Show as a calendar' | "Change this week's plan" | "Reset this week's plan" | "See this week's analytics" | "See that week's analytics" | 'Plan next week',
+  choice: 'Zoom in' | 'Zoom out' | 'Show as a list' | 'Show as a calendar' | "Change this week's plan" | "Reset this week's plan…" | 'Key' | "See this week's analytics" | "See that week's analytics" | 'Plan next week',
 ): Promise<void> {
   await page.getByRole('button', { name: 'View and week' }).click();
   await page.getByRole('menuitem', { name: choice }).click();

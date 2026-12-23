@@ -6,6 +6,7 @@ import { getRecord, weekPickId, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderScreen } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
+import { shiftMessage } from './useWeekActions';
 
 afterEach(cleanup);
 
@@ -46,7 +47,11 @@ describe('Shift days, on desktop', () => {
     const days = within(panel).getByRole('group', { name: 'Days to shift' });
     // Today, Monday, means from now on; no day is chosen yet, so there's nothing to do.
     expect(within(days).getAllByRole('button').map((b) => b.textContent)).toEqual(['Today', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
-    expect(within(panel).getByRole('button', { name: 'Keep 0 days free' })).toBeDisabled();
+    // Named for what it does once a day is chosen; until then it says Shift days and is unavailable.
+    expect(within(panel).getByRole('button', { name: 'Shift days' })).toHaveAttribute('aria-disabled', 'true');
+    // The kind bar and To schedule step aside, leaving the grid room.
+    expect(screen.queryByRole('meter')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'To schedule' })).toBeNull();
 
     for (const day of [/^Today/, /^Tue/, /^Wed/]) await userEvent.click(within(days).getByRole('button', { name: day }));
     const moves = within(panel).getByRole('region', { name: 'Moves' });
@@ -154,4 +159,27 @@ describe('Shift days, on phone', () => {
     expect((await getRecord(t.db, 'week_plan', weekPlanId(WEEK)))?.kept_free_days).toEqual([TUE]);
     expect(await screen.findByRole('button', { name: 'Stop keeping Tue Nov 3 free' })).toBeVisible();
   });
+
+  it('a day gone by is unavailable, drawn unchosen, and pressing it changes nothing', async () => {
+    await renderScreen('today', { zone: ZONE, seed: fire, layout: 'phone', now: at(TUE, '06:00') });
+    await userEvent.click(await screen.findByRole('button', { name: 'Shift days' }));
+    const days = within(screen.getByRole('dialog', { name: 'Shift days' })).getByRole('group', { name: 'Days to shift' });
+    const mon = within(days).getByRole('button', { name: /^Mon/ });
+    expect(mon).toHaveAttribute('aria-disabled', 'true');
+    expect(mon).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(mon);
+    expect(mon).toHaveAttribute('aria-pressed', 'false');
+  });
 });
+
+describe('what Shift days says it did', () => {
+  it.each([
+    [{ moved: 2, toSchedule: 1, nextWeek: 0, dropped: 0, skipped: 0 }, 3, 'Moved 3 blocks: 2 to other days, 1 to To schedule.'],
+    [{ moved: 2, toSchedule: 0, nextWeek: 0, dropped: 0, skipped: 0 }, 1, 'Moved 2 blocks to other days.'],
+    [{ moved: 0, toSchedule: 0, nextWeek: 1, dropped: 1, skipped: 0 }, 2, 'Kept 2 days free: 1 block to next week, 1 block dropped.'],
+    [{ moved: 0, toSchedule: 0, nextWeek: 0, dropped: 0, skipped: 0 }, 2, 'Kept 2 days free.'],
+  ])('in one colon form: %o over %i days', (counts, days, said) => {
+    expect(shiftMessage(counts, days)).toBe(said);
+  });
+});
+

@@ -140,7 +140,7 @@ describe.each(['desktop', 'phone'] as const)('Schedule, on %s', (layout) => {
     expect(slotButton()).toHaveAccessibleName('Tags, showing only #errands');
     expect(screen.getByText('1 of 4')).toBeInTheDocument();
     if (layout === 'desktop') {
-      expect(within(screen.getByRole('region', { name: 'Now' })).getByRole('heading', { name: 'Paint the fence' })).toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'Placing Paint the fence' })).toBeInTheDocument();
       expect([...document.querySelectorAll('.schedlist .subline:first-child')].map((n) => n.textContent)).toEqual(['Paint the fence']);
     } else {
       expect(within(document.querySelector('.flowdock')!).getByText('Paint the fence')).toBeInTheDocument();

@@ -54,7 +54,7 @@ test('a fire on Tuesday and Wednesday: the plan moves off them in one go, the da
   const panel = await shiftDays(page, phone);
   const days = panel.getByRole('group', { name: 'Days to shift' });
   // Monday has gone by; Tuesday is today, from now on.
-  await expect(days.getByRole('button', { name: /^Mon/ })).toBeDisabled();
+  await expect(days.getByRole('button', { name: /^Mon/ })).toHaveAttribute('aria-disabled', 'true');
   await days.getByRole('button', { name: /^Today/ }).click();
   await days.getByRole('button', { name: /^Wed/ }).click();
   if (phone) await expectTapTarget(days.getByRole('button', { name: /^Wed/ }));

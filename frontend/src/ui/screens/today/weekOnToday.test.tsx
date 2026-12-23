@@ -57,7 +57,7 @@ const moveByHand = async (block: RegExp, title: string) => {
   await openFromDay(await screen.findByRole('slider', { name: block }, FIRST));
   await userEvent.click(within(await screen.findByRole('dialog', { name: title })).getByRole('button', { name: 'Move to…' }));
   await userEvent.click(within(await screen.findByRole('menu', { name: 'Move to' })).getByRole('menuitem', { name: 'Choose a time…' }));
-  expect(await screen.findByText(new RegExp(`^Moving ${title}`))).toBeVisible();
+  expect(await screen.findByRole('group', { name: `Moving ${title}` })).toBeVisible();
   return screen.getByRole('slider', { name: new RegExp(`^Time for ${title}`) });
 };
 
@@ -343,7 +343,7 @@ describe("To schedule, from Today's strip footer", () => {
   it("Choose a time from a card places a set day's session by hand, for its own day", async () => {
     const close = vi.fn();
     const t = await open({ seed: picks, params: { place: 'pr:2026-11-05' }, close });
-    expect(await screen.findByText('Placing Piano practice, 30m')).toBeVisible();
+    expect(await screen.findByRole('group', { name: 'Placing Piano practice' })).toHaveTextContent('(30m)');
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
     await waitFor(async () => expect(await block('session:pr:2026-11-05')(t)).toBeTruthy());
     expect(await live(t, (b) => b.practice_id === 'pr')).toHaveLength(2);
@@ -418,7 +418,7 @@ describe("the week's strip and figures on Today", () => {
     expect(screen.getByText('6h 30m planned').closest('.sfsum')!.querySelector('.fitmeter')).toHaveClass('calm');
     // Today has only its evening left, so it's packed. Under each day, its hours planned.
     expect(days[2]).toHaveAttribute('aria-pressed', 'true');
-    expect(days[2]).toHaveAccessibleName('Wed Nov 4, W 4, 5h planned, 30m free, packed');
+    expect(days[2]).toHaveAccessibleName('Wed Nov 4, W 4, 30m free, packed');
     expect(days[2]).toHaveClass('tight');
     expect(screen.getByText('Wed Nov 4 is packed')).toBeVisible();
     expect(screen.getByText('30m free of 5h available that day.')).toBeVisible();
@@ -619,7 +619,7 @@ describe("the week's blocks on Today's day", () => {
     await userEvent.click(within(await within(popup).findByRole('region', { name: 'Time block' })).getByRole('button', { name: 'Move to…' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Move to' })).getByRole('menuitem', { name: 'Choose a time…' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(await screen.findByText('Moving Draft the summary, 1h, from Tue, 6pm')).toBeVisible();
+    expect(await screen.findByRole('group', { name: 'Moving Draft the summary' })).toHaveTextContent('Tue Nov 3, 6pm to 7pm (1h)');
     await userEvent.click((await strip())[5]!);
     await userEvent.click(screen.getByRole('button', { name: 'Move here' }));
     await waitFor(async () => expect((await block('b1')(t))?.start).toBe(at('18:00', '2026-11-07')));
@@ -781,7 +781,7 @@ describe('placing on Today from a link', () => {
   it('Place on calendar opens the day with the block to drag; arrows move it, Place here saves, Cancel goes back', async () => {
     const close = vi.fn();
     const t = await open({ params: { place: 't2' }, close });
-    expect(await screen.findByText('Placing Paint the fence, 1h', {}, FIRST)).toBeVisible();
+    expect(await screen.findByRole('group', { name: 'Placing Paint the fence' }, FIRST)).toHaveTextContent('One off');
     const handle = screen.getByRole('slider', { name: /^Time for Paint the fence/ });
     // It is a vertical slider whose value rises as the block goes up the day, so VoiceOver's swipe up moves it up.
     expect(handle).toHaveAttribute('aria-orientation', 'vertical');
@@ -829,7 +829,7 @@ describe('placing planning from Choose another time, on Today', () => {
     const close = vi.fn();
     const t = await placing(later, close);
     expect(await handle()).toHaveFocus();
-    expect(screen.getByText('Placing Plan the week of Nov 9, 45m')).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Placing Plan the week of Nov 9' })).toHaveTextContent('Planning');
     // Nothing else changes while it's placed.
     expect(await menuItems()).not.toContain("Change this week's plan");
     (await handle()).focus();
@@ -1011,11 +1011,23 @@ describe("Reset this week's plan, from Today's menu", () => {
 
   it('shows only while the week has something to reset, and never on a past week', async () => {
     await today();
-    await fromMenu("Reset this week's plan");
-    await userEvent.click(within(screen.getByRole('dialog', { name: "Reset this week's plan?" })).getByRole('button', { name: 'Cancel' }));
+    await fromMenu("Reset this week's plan…");
+    await userEvent.click(within(screen.getByRole('alertdialog', { name: "Reset this week's plan?" })).getByRole('button', { name: 'Cancel' }));
     await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
-    await screen.findByText('Past weeks can be viewed but not changed.');
+    await screen.findByText('Oct 26 to Nov 1');
     expect(await resets()).toEqual([]);
+  });
+
+  it("lists the view, then the week's plan, then Reset… on its own, with no icons; Key opens the calendar's key", async () => {
+    await today();
+    await userEvent.click(await screen.findByRole('button', { name: 'View and week' }));
+    const menu = await screen.findByRole('menu', { name: 'View and week' });
+    const names = within(menu).getAllByRole('menuitem').map((el) => el.textContent);
+    expect(names.slice(-6)).toEqual(['Show as a list', 'Key', "Change this week's plan", "See this week's analytics", 'Plan next week', "Reset this week's plan…"]);
+    expect(within(menu).getAllByRole('separator')).toHaveLength(2);
+    expect(menu.querySelector('svg')).toBeNull();
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Key' }));
+    expect(await screen.findByRole('dialog', { name: 'Key' })).toBeVisible();
   });
 
   it('is not there with nothing planned: only what has already happened', async () => {
@@ -1026,15 +1038,12 @@ describe("Reset this week's plan, from Today's menu", () => {
 
   it('asks first, saying what goes and what stays, and Cancel changes nothing', async () => {
     const t = await today();
-    await fromMenu("Reset this week's plan");
-    const dialog = screen.getByRole('dialog', { name: "Reset this week's plan?" });
-    expect(dialog).toHaveAccessibleDescription(
-      'This takes out: 2 tasks picked for this week. 2 blocks still to come, 1 of them a practice session. ' +
-        'It keeps: 1 block already started, answered or gone by. Your tasks and practices themselves. ' +
-        'This week then shows as not planned, so you can plan it again. You can undo this.',
-    );
+    await fromMenu("Reset this week's plan…");
+    // Asked in place, under the week's head, in one line.
+    const dialog = screen.getByRole('alertdialog', { name: "Reset this week's plan?" });
+    expect(dialog).toHaveAccessibleDescription('Takes out 2 picked tasks and 2 blocks to come.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'View and week' })).toHaveFocus();
     expect(await listRecords(t.db, 'week_pick')).toHaveLength(2);
     expect(await getRecord(t.db, 'week_plan', weekPlanId(WEEK))).toMatchObject({ finished_at: at('08:00') });
@@ -1043,8 +1052,8 @@ describe("Reset this week's plan, from Today's menu", () => {
   it('takes the plan out on Reset plan, says so with Undo, and Undo puts it all back', async () => {
     localStorage.setItem(`multiscale.planning.step.${WEEK}`, '3');
     const t = await today();
-    await fromMenu("Reset this week's plan");
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset plan' }));
+    await fromMenu("Reset this week's plan…");
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Yes, reset' }));
 
     expect(await screen.findByText("Reset this week's plan: 2 tasks and 2 blocks removed.")).toBeVisible();
     const undo = screen.getByRole('button', { name: 'Undo' });
@@ -1067,7 +1076,7 @@ describe("Reset this week's plan, from Today's menu", () => {
     expect(localStorage.getItem(`multiscale.planning.step.${WEEK}`)).toBe('3');
     // The menu offers it again.
     await waitFor(() => expect(screen.queryByText('Not planned yet')).toBeNull());
-    expect(await resets()).toEqual(["Reset this week's plan"]);
+    expect(await resets()).toEqual(["Reset this week's plan…"]);
   });
 
   it("offers Reset next week's plan on next week, which leaves this week alone", async () => {
@@ -1081,13 +1090,10 @@ describe("Reset this week's plan, from Today's menu", () => {
     await heading('Today');
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
     await screen.findByText('Nov 9 to Nov 15');
-    await fromMenu("Reset next week's plan");
-    const dialog = screen.getByRole('dialog', { name: "Reset next week's plan?" });
-    expect(dialog).toHaveAccessibleDescription(
-      'This takes out: 1 task picked for next week. It keeps: Your tasks and practices themselves. ' +
-        'Next week then shows as not planned, so you can plan it again. You can undo this.',
-    );
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Reset plan' }));
+    await fromMenu("Reset next week's plan…");
+    const dialog = screen.getByRole('alertdialog', { name: "Reset next week's plan?" });
+    expect(dialog).toHaveAccessibleDescription('Takes out 1 picked task.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, reset' }));
     expect(await screen.findByText("Reset next week's plan: 1 task removed.")).toBeVisible();
     expect((await listRecords(t.db, 'week_pick')).map((p) => p.week_start)).toEqual([WEEK, WEEK]);
     expect(await getRecord(t.db, 'week_plan', weekPlanId(WEEK))).toMatchObject({ finished_at: at('08:00') });

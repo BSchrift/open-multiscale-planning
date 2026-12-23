@@ -2,14 +2,23 @@
 [data-layout] button.ev { cursor: pointer; font: inherit; font-size: var(--fs-caption); }
 [data-layout] .ev-ghost { font-size: var(--fs-caption); }
 [data-layout] .ev.clash, [data-layout] .ev.beside { left: 50%; }
-/* The current time's line starts at the column's edge, which clips anything outside it. */
-[data-layout] .colbody > .nowline { left: 0; }
+/* The current time's line starts at the column's edge, which clips anything outside it, and ends where the blocks do. */
+[data-layout] .colbody > .nowline { left: 0; right: 2px; }
 /* The block being dragged rides over the current time's line, raised so a hold shows it has lifted. */
 [data-layout] .ev.lifted { z-index: calc(var(--z-raised) + 2); box-shadow: var(--shadow-2); }
-[data-layout] .ev.short { padding-top: 0; padding-bottom: 0; line-height: 0.9; white-space: nowrap; text-overflow: ellipsis; }
+/* One line, in the middle of the least a block is drawn, 24px. */
+[data-layout] .ev.short { padding-top: 0; padding-bottom: 0; line-height: 1.83; white-space: nowrap; text-overflow: ellipsis; }
+[data-layout] .ev.short > .evx { margin-top: var(--space-1); }
+/* Until × shows, a short block's name has its room too. */
+@media (hover: hover) { [data-layout='desktop'] .ev.short:not(:hover):not(:focus-within) > .evx { position: absolute; right: 0; } }
+/* A name longer than its block ends on a whole line, never through the middle of one: --lines fit, and --rest is what's
+   left under them. A block to change wraps its name around its controls, so what's left is covered instead. */
+[data-layout='desktop'] .ev:not(.short) > .blktitle:only-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); overflow: hidden; overflow-wrap: break-word; }
+[data-layout='desktop'] .ev.evdrag.s-planned:not(.short)::before { content: ''; position: absolute; inset: auto 0 0; height: var(--rest); background: linear-gradient(var(--kt), var(--kt)), var(--card); pointer-events: none; }
 /* A day gone by, or today: its heading says what was finished and opens Done on that day. */
 [data-layout] .colhead.dnhead { display: block; width: 100%; border: 0; border-radius: var(--radius-block); background: transparent; color: inherit; font: inherit; font-size: var(--fs-meta); text-align: left; cursor: pointer; }
 [data-layout] .colhead.dnhead:hover { background: var(--wash); }
+[data-layout='desktop'] .gridbox .colhead.dnhead:hover { background: linear-gradient(var(--wash), var(--wash)), var(--card); }
 [data-layout] .colhead.dnhead:hover .strong { text-decoration: underline; text-underline-offset: 2px; }
 [data-layout] .colhead .dnlink, [data-layout] .colhead.tight .dnlink { color: var(--accent-text); font-weight: var(--fw-strong); }
 /* While editing, a block that can change shows how instead of a sentence saying so: the drag grip before its title and a
@@ -18,3 +27,42 @@
    width. */
 [data-layout] .evgrip { float: left; display: flex; margin-left: calc(-1 * var(--space-1)); margin-bottom: -1px; }
 [data-layout] .evbar { position: absolute; right: var(--space-1); bottom: 1px; width: 16px; height: 3px; border-radius: var(--radius-pill); background: currentColor; pointer-events: none; }
+
+/* A day is at least about 110px wide, 100px beside the Schedule step's list, so its blocks' names stay readable. The hours' gutter and the days' headings stay in
+   view: with room for all seven days they stick as the page scrolls, under a placing bar; with less, the grid scrolls
+   both ways in a box of its own, since a box that scrolls sideways can't let its headings stick to the page. */
+[data-layout='desktop'] .gridfit { container-type: inline-size; }
+[data-layout='desktop'] .grid { --gutter: 44px; grid-template-columns: var(--gutter) repeat(7, minmax(0, 1fr)); min-width: calc(var(--gutter) + 7 * (var(--day-min, 110px) + var(--space-1))); }
+[data-layout='desktop'] .grid.cornered { --gutter: 72px; }
+[data-layout='desktop'] .gridbox { --grid-top: calc(var(--pin-top, -1 * var(--space-6)) + var(--placebar-h, 0px)); scroll-padding: var(--space-12) 0 0 var(--space-16); }
+[data-layout='desktop'] .schedgrid { --day-min: 100px; }
+[data-layout='desktop'] .gridbox:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[data-layout='desktop'] .gridgutter { position: sticky; left: 0; z-index: calc(var(--z-raised) + 5); background: var(--card); }
+[data-layout='desktop'] .gridgutter > .hours { margin-top: 0; }
+[data-layout='desktop'] .gridcorner { position: sticky; top: var(--grid-top); z-index: var(--z-raised); display: flex; align-items: center; height: var(--space-12); background: var(--card); }
+[data-layout='desktop'] .gridbox .colhead { position: sticky; top: var(--grid-top); z-index: calc(var(--z-raised) + 4); background: var(--card); box-shadow: var(--space-1) 0 0 var(--card); }
+/* The box is short enough to fit the window with what's over and under it, so its headings are never scrolled away. */
+@container (max-width: 869px) {
+  [data-layout='desktop'] .gridbox:has(> .cornered) { --grid-top: 0px; max-height: calc(100vh - var(--placebar-h, 0px) - 3 * var(--space-16)); max-height: calc(100dvh - var(--placebar-h, 0px) - 3 * var(--space-16)); overflow: auto; }
+}
+@container (max-width: 771px) {
+  [data-layout='desktop'] .gridbox:not(:has(> .cornered)) { --grid-top: 0px; max-height: calc(100vh - var(--placebar-h, 0px) - 3 * var(--space-16)); max-height: calc(100dvh - var(--placebar-h, 0px) - 3 * var(--space-16)); overflow: auto; }
+}
+
+/* The placing bar sticks to the top of the pane, or under what's pinned there (--pin-top), opaque, with a hairline only
+   while stuck. A block focused or moved by the keys scrolls clear of it and of the days' headings. */
+[data-layout='desktop'] .placebar { position: sticky; top: var(--pin-top, calc(-1 * var(--space-6))); z-index: var(--z-sticky); display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid transparent; border-radius: var(--radius-card); background: var(--card); box-shadow: var(--shadow-1); }
+[data-layout='desktop'] .placebar.stuck { border-color: var(--hairline); border-top-color: transparent; border-radius: 0 0 var(--radius-card) var(--radius-card); box-shadow: none; }
+[data-layout] .placewords { flex: 1 1 260px; min-width: 0; overflow-wrap: break-word; }
+[data-layout] .placenote { color: var(--warn); }
+[data-layout] .placebtns { flex: none; }
+[data-layout] .placewords h2 { font-size: var(--fs-body); line-height: var(--lh-body); }
+[data-layout='desktop'] :is(.pane, .flowpane):has(.gridfit) { scroll-padding-top: calc(var(--pin-top, 0px) + var(--placebar-h, 0px) + var(--space-12) + var(--space-2)); }
+
+/* Add task here, at the pointer (HoldWeekGrid): a button that floats. */
+[data-layout] .btn.addhere { position: fixed; z-index: var(--z-dialog); background: var(--raised); box-shadow: var(--shadow-2); }
+
+/* A band chip's name takes up to two lines in its row, then ends with an ellipsis. */
+[data-layout='desktop'] .collane .oochip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; padding-block: 0; white-space: normal; overflow-wrap: break-word; line-height: var(--lh-caption); }
+[data-layout='desktop'] .collane .dlchip { white-space: normal; }
+[data-layout='desktop'] .collane .dlchip .dlname { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: break-word; }

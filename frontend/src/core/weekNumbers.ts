@@ -169,6 +169,11 @@ export function numbersWords(n: { planned: { total: Minutes }; free: Minutes }):
   };
 }
 
+/** Week's summary: '{planned} planned · {free} free', or '{planned} planned · {t} over' past full. */
+export function plannedFree(n: { planned: { total: Minutes }; free: Minutes }): string {
+  return `${formatMinutes(n.planned.total)} planned · ${n.free < 0 ? `${formatMinutes(-n.free)} over` : `${formatMinutes(n.free)} free`}`;
+}
+
 /** From this share of the week's open time used, planning's meter reads Nearly full. */
 export const NEARLY_FULL = 0.85;
 

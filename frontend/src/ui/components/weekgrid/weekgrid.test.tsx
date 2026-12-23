@@ -55,7 +55,7 @@ describe('the week grid', () => {
 
   it('draws seven days with their free time, blocks in their colours, and calendar events behind', () => {
     const { container } = draw({ info: [{ date: '2026-11-04', start: 12 * 60, end: 13 * 60, title: 'Street fair' }] });
-    const grid = screen.getByRole('group', { name: 'Week calendar' });
+    const grid = screen.getByRole('region', { name: 'Week calendar' });
     expect(within(grid).getByText('Mon Nov 2')).toBeVisible();
     expect(within(grid).getByText('Sun Nov 8')).toBeVisible();
     // Weekdays are open 7 to 9 and 5 to 10, so 7h free with nothing placed.
@@ -181,8 +181,8 @@ describe('the week grid', () => {
       expect(container.querySelectorAll('.nowline')).toHaveLength(1);
       expect(line).toHaveClass('nowline');
       expect(container.querySelectorAll('.colbody')[2]).toContainElement(line);
-      // 8 hours after 6am, at 26px an hour, or 40 while editing.
-      expect(line).toHaveStyle({ top: `${8 * (editing ? 40 : 26)}px` });
+      // 8 hours after 6am, at 32px an hour, or 40 while editing.
+      expect(line).toHaveStyle({ top: `${8 * (editing ? 40 : 32)}px` });
     });
 
     it.each([false, true])('is drawn over closed time but before events, blocks and suggestions, so it passes behind them, editing %s', (editing) => {
@@ -273,6 +273,14 @@ describe('the week grid', () => {
     expect(t.onChange).toHaveBeenLastCalledWith('b1', { date: '2026-11-05', start: 18 * 60, end: 19 * 60 + 15 });
   });
 
+  it("ends a block's name on a whole line, never through one", () => {
+    draw({ editing: true });
+    const el = block(/^Write the report/);
+    // An hour while editing has room for two lines of 15px, and 6px is left under them.
+    expect(el.style.getPropertyValue('--lines')).toBe('2');
+    expect(el.style.getPropertyValue('--rest')).toBe('6px');
+  });
+
   it('opens a block on click when not editing, and drags nothing', () => {
     const t = draw();
     fireEvent.click(screen.getByRole('button', { name: /Write the report/ }));
@@ -294,7 +302,7 @@ describe('the week grid', () => {
   });
 
   it.each([
-    [false, 1.6, 42],
+    [false, 1.6, 51],
     [true, 2.4, 96],
   ])('zoomed, editing %s, draws its hours taller, labels each one once there is room, and a drag counts by the hour as drawn', (editing, zoom, hr) => {
     const t = draw({ editing, zoom, now: { date: '2026-11-04', minutes: 14 * 60 } });
@@ -408,7 +416,50 @@ describe('the week grid', () => {
     expect(chip).toHaveAttribute('aria-expanded', 'false');
     // Across the grid's two 4px gaps between the three days.
     expect(chip.style.width).toBe('calc(300% + 8px)');
+    // Each row has room for a name on two lines.
+    expect(chip).toHaveStyle({ top: '2px', height: '36px' });
+    expect(chip.closest('.collane')).toHaveStyle({ height: '44px' });
     await userEvent.click(chip);
     expect(toggle).toHaveBeenCalled();
+  });
+
+  describe('names and room', () => {
+    const starter: GridBlock = { id: 'b6', date: '2026-11-06', start: 7 * 60 + 30, end: 8 * 60, title: 'Feed the starter', kind: 'practice' };
+
+    it('draws no block under 24px, and blocks that then meet sit side by side', () => {
+      draw({ blocks: [piano, starter] });
+      const first = screen.getByRole('button', { name: /^Piano practice/ });
+      const second = screen.getByRole('button', { name: /^Feed the starter/ });
+      // Half an hour is 16px at 32px an hour: drawn 24px, it would cover the next one's top.
+      expect(first).toHaveStyle({ height: '24px' });
+      expect(first.style.left).not.toBe(second.style.left);
+      // They meet only where they're drawn, so neither's name says it overlaps the other.
+      expect(first).toHaveAccessibleName(/Practice\.$/);
+    });
+
+    it("gives a block and an event a tooltip of its full name, its time and what's off about it, never a title attribute", () => {
+      draw();
+      const piano = screen.getByRole('button', { name: /^Piano practice/ });
+      expect(piano).not.toHaveAttribute('title');
+      expect(piano.dataset.tip).toMatch(/^Piano practice, \d.* to \d/);
+      expect(screen.getByText('Quiz night').closest<HTMLElement>('.ev')!.dataset.tip).toMatch(/^Quiz night, \d.* to \d/);
+    });
+
+    it('scrolls sideways inside a named region that takes focus, keeping the hour gutter in view', () => {
+      const { container } = draw();
+      const region = screen.getByRole('region', { name: 'Week calendar' });
+      expect(region).toHaveAttribute('tabindex', '0');
+      expect(region).toContainElement(container.querySelector('.hours') as HTMLElement);
+    });
+
+    it('heads each day gone by with the one Done line, its count, which opens Done on that day; nothing at 0', async () => {
+      const open = vi.fn();
+      draw({ done: { finished: { '2026-11-02': 3, '2026-11-03': 0 }, open } });
+      const mon = screen.getByRole('button', { name: 'Done on Mon Nov 2: 3 done' });
+      await userEvent.click(mon);
+      expect(open).toHaveBeenCalledWith('2026-11-02');
+      expect(screen.queryByRole('button', { name: /^Done on Tue Nov 3/ })).toBeNull();
+      expect(screen.queryByText(/Nothing done/)).toBeNull();
+    });
   });
 });

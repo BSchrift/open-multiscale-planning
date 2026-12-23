@@ -175,7 +175,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       {unplanned && !work ? (
         <NextUp data={data} />
       ) : (
-        <NowCard blocks={data.blocks} layout={layout} />
+        <NowCard blocks={data.blocks} events={data.events} layout={layout} />
       )}
       {/* The column beside the day in a wide window, and under the lead card in a narrower one (today.css). */}
       {!planning && <DayListColumn rows={listRows} before={before} today={data.date} />}

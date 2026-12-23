@@ -67,7 +67,7 @@ const spills = (controls: Locator) =>
   );
 
 for (const width of [390, 375]) {
-  test(`at ${width}pt wide, each day of Today's week strip keeps its hours planned inside it at the accessibility text sizes`, async ({ page }) => {
+  test(`at ${width}pt wide, each day of Today's week strip keeps its free time inside it at the accessibility text sizes`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page);
     for (const body of [28, 53]) {
@@ -75,9 +75,9 @@ for (const width of [390, 375]) {
       // Today opens at the current time with the strip folded into its slim bar, so it's opened at each size.
       const days = (await openStrip(page)).getByRole('button');
       await expect(days).toHaveCount(7);
-      // Every day says its hours planned in full, to a screen reader too.
-      await expect(days.first()).toHaveText(/3h 15m$/);
-      await expect(days.first()).toHaveAccessibleName(/3h 15m planned/);
+      // Every day to come says its free time in full, to a screen reader too.
+      await expect(days.first()).toHaveText(/5h 15m$/);
+      await expect(days.first()).toHaveAccessibleName(/5h 15m free/);
       expect(await spills(days), `at ${body}pt`).toEqual([]);
       for (const day of await days.all()) await expectTapTarget(day);
     }

@@ -145,9 +145,10 @@ test("on a planned week, what changed since it was planned leads the phone's To 
     await page.keyboard.press('Escape');
     await expect(asking).toHaveCount(0);
     await tab(page, 'Week');
-    const used = page.getByRole('region', { name: "How this week's time is used" });
-    await expect(used.getByText('Since you planned, Mon Nov 2: 1 block to answer, 1 new in the Inbox')).toBeVisible();
-    await used.getByRole('button', { name: 'Answer 1 block' }).click();
+    // Since you planned starts the To schedule row, with a quiet Answer and Process.
+    const band = page.getByRole('region', { name: 'To schedule' });
+    await expect(band.locator('.sinceline')).toHaveText(/^Since you planned, Mon Nov 2:\s*1 to answer\s*Answer\s*1 new in the Inbox\s*Process$/);
+    await band.getByRole('button', { name: 'Answer 1 block' }).click();
     await expect(page.getByRole('dialog', { name: '1 block to answer' })).toBeVisible();
   }
   expect(errors).toEqual([]);

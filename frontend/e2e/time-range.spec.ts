@@ -43,7 +43,7 @@ for (const theme of ['light', 'dark'] as const) {
     const rail = page.locator('.rngrail.k-inbox');
     const [r, block] = [(await rail.boundingBox())!, (await page.locator('[data-block="b-dentist"]').boundingBox())!];
     // Two hours tall, and the block at 4pm ends before the rail.
-    const hour = info.project.name === 'phone' ? 72 : 30;
+    const hour = info.project.name === 'phone' ? 72 : 48;
     expect(r.height).toBeCloseTo(2 * hour, -1);
     expect(block.x + block.width).toBeLessThanOrEqual(r.x);
     await expect(railRow(page, 'Call the bank').getByText('Overdue')).toBeVisible();
@@ -85,7 +85,6 @@ test('Week: a time range is a rail in its day\'s column, with its circle and nam
   const row = wed.locator('.rngrow', { has: page.getByRole('checkbox', { name: 'Pick up the parcel done' }) });
   await expect(row).toBeVisible();
   await expect(row.getByRole('button', { name: 'Pick up the parcel, Inbox, between 3pm and 5pm' })).toHaveAttribute('data-tip', 'Pick up the parcel');
-  await expect(page.locator('.wklegend').getByText('Time range')).toBeVisible();
   await page.locator('.wkgrid').evaluate((el) => el.scrollIntoView({ block: 'start' }));
   await page.screenshot({ path: shots('week-desktop-light') });
 });

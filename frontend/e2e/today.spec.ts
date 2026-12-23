@@ -53,8 +53,8 @@ test('the Now card: Start counts down, Mark done now frees the time, and Undo pu
   if (phone) await expectTapTarget(done);
   await done.click();
   await expect(page.getByText('Marked Write the report done, free until 4pm.')).toBeVisible();
-  // On phone the now line says it, with the next block marked Next on the day.
-  await expect((phone ? page : now).getByText('Free until 4pm', { exact: true })).toBeVisible();
+  // On phone the now line's name says it, since the block finished early is still drawn across now.
+  await expect(phone ? page.getByRole('img', { name: 'Now, 2pm, free until 4pm' }) : now.getByText('Free until 4pm', { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('today-free.png') });
 
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -334,7 +334,7 @@ test('the current-time line passes behind the block under way, its dot in front,
     return;
   }
   const zoom = timeline.getByRole('group', { name: 'Calendar zoom' });
-  // In the heading row, beside the view buttons, rather than over the calendar. Measured in one go, as the page may
+  // In the heading row, after the view buttons, rather than over the calendar. Measured in one go, as the page may
   // still be scrolling.
   await expect(zoom).toBeVisible();
   const { z, v, day } = await timeline.evaluate((t) => {
@@ -342,7 +342,7 @@ test('the current-time line passes behind the block under way, its dot in front,
     return { z: rect('[aria-label="Calendar zoom"]'), v: rect('[aria-label="Timeline view"]'), day: rect('.day') };
   });
   expect(Math.abs(z.y + z.height / 2 - (v.y + v.height / 2))).toBeLessThan(4);
-  expect(z.x + z.width).toBeLessThanOrEqual(v.x);
+  expect(v.x + v.width).toBeLessThanOrEqual(z.x);
   expect(z.y + z.height).toBeLessThanOrEqual(day.y);
   await zoom.getByRole('button', { name: 'Zoom in' }).click();
   await zoom.getByRole('button', { name: 'Zoom in' }).click();
@@ -413,8 +413,8 @@ test('a block still to come drags to a new time, held first on phone; arrow keys
   const box = (await b.boundingBox())!;
   const x = box.x + box.width / 3;
   await grabMouse(page, { x, y: box.y + 4 });
-  // Half an hour later: desktop's first zoom draws 30px an hour, and the phone's day 72pt.
-  const half = phone ? 36 : 15;
+  // Half an hour later: desktop's day opens at 48px an hour, and the phone's day at 72pt.
+  const half = phone ? 36 : 24;
   await page.mouse.move(x, box.y + 4 + half / 2, { steps: 3 });
   await page.mouse.move(x, box.y + 4 + half, { steps: 3 });
   await page.screenshot({ path: info.outputPath(phone ? 'today-drag-phone.png' : 'today-drag-desktop.png') });
@@ -445,7 +445,7 @@ test("a click on a block opens its task, on phone a tap selects it and a second 
   const role = phone ? 'slider' : 'button';
   // Measured once what's above the day has settled its height, and the other screens' styles have loaded, as in the
   // drag test above. Measured before those styles, the day moved under the desktop click, which then missed the block,
-  // only 30px tall, and opened nothing.
+  // a small target, and opened nothing.
   await todayRead(page, phone);
   await settled(page);
   const b = page.getByRole(role, { name: /^Write the report, 4pm to 5pm/ });
@@ -545,14 +545,15 @@ test('on desktop, a 15-minute block moves from wherever it is pressed, even righ
   const b = page.getByRole('button', { name: /^Write the report, 4pm to 4:15pm/ });
   await b.scrollIntoViewIfNeeded();
   const box = (await b.boundingBox())!;
-  expect(box.height).toBeLessThan(24);
+  // The least a block is drawn, though a quarter hour is 12px here.
+  expect(box.height).toBe(24);
   // 2px from its bottom, where a handle to change its length used to take most of a block this short.
   const x = box.x + box.width / 3;
   const y = box.y + box.height - 2;
   await grabMouse(page, { x, y });
-  // 15px is half an hour: start and end both move.
+  // 24px is half an hour: start and end both move.
   await page.mouse.move(x, y + 8, { steps: 3 });
-  await page.mouse.move(x, y + 15, { steps: 3 });
+  await page.mouse.move(x, y + 24, { steps: 3 });
   await page.mouse.up();
   await expect(page.getByText('Moved Write the report to 4:30pm to 4:45pm.')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -766,8 +767,8 @@ test("to schedule sits just above the day, or on phone in the waiting row's shee
   expect(d.y).toBeGreaterThanOrEqual(l.y + l.height);
   await page.screenshot({ path: info.outputPath(`today-to-schedule-${info.project.name}.png`) });
 
-  // The first zoom draws 30px an hour from 7am, so 3pm is 240px down.
-  const to = { x: d.x + d.width / 2, y: d.y + 240 + 2 };
+  // The day opens at 48px an hour from 7am, so 3pm is 384px down.
+  const to = { x: d.x + d.width / 2, y: d.y + 384 + 2 };
   const c = (await card.boundingBox())!;
   await grabMouse(page, { x: c.x + 20, y: c.y + 10 });
   await page.mouse.move(to.x, to.y, { steps: 8 });

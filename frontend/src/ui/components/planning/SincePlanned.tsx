@@ -1,6 +1,6 @@
 // What changed since the week was planned (core/queue.ts sincePlanned): the blocks to answer and what's new
 // in the Inbox. On phone it's the first group of To schedule's sheet, holding the check-in row as it was; on desktop,
-// the last line of Week's summary card. No new row anywhere, and nothing opens by itself.
+// the start of Week's To schedule row. No new row anywhere, and nothing opens by itself.
 
 import type { ReactNode } from 'react';
 import { localDate } from '../../../core/dates';
@@ -81,26 +81,34 @@ function Group(props: { since: SincePlanned; children: ReactNode }) {
   );
 }
 
-/** The foot of desktop Week's summary card: "Since you planned, Mon Nov 2: 2 blocks to answer, 3 new in the Inbox". */
+/**
+ * The start of desktop Week's To schedule row: "Since you planned, Mon Nov 2: 2 to answer, 3 new in the Inbox", each count
+ * with its quiet button, since each opens something first: Answer opens the blocks to answer, Process the Inbox.
+ */
 export function SinceLine(props: { since: SincePlanned; onCheckIn(): void }) {
   const { since } = props;
   const title = useSinceTitle(since);
   const process = useProcess(since);
   const inbox = since.inbox.length;
-  const counts = [since.missed ? `${plural(since.missed, 'block')} to answer` : '', inbox ? newWords(inbox) : ''].filter(Boolean);
-  if (!counts.length) return null;
+  if (!since.missed && !inbox) return null;
   return (
-    <div className="row">
-      <span className="small">{`${title}: ${counts.join(', ')}`}</span>
+    <div className="row sinceline">
+      <span className="small">{title}:</span>
       {since.missed > 0 && (
-        <Button size="compact" type="button" aria-label={`Answer ${plural(since.missed, 'block')}`} onClick={props.onCheckIn}>
-          Answer
-        </Button>
+        <span className="row sincecount">
+          <span className="small">{since.missed} to answer</span>
+          <Button variant="quiet" size="compact" type="button" aria-label={`Answer ${plural(since.missed, 'block')}`} onClick={props.onCheckIn}>
+            Answer
+          </Button>
+        </span>
       )}
       {inbox > 0 && (
-        <Button size="compact" type="button" aria-label={`Process ${inbox} new`} onClick={process}>
-          Process
-        </Button>
+        <span className="row sincecount">
+          <span className="small">{newWords(inbox)}</span>
+          <Button variant="quiet" size="compact" type="button" aria-label={`Process ${inbox} new`} onClick={process}>
+            Process
+          </Button>
+        </span>
       )}
     </div>
   );

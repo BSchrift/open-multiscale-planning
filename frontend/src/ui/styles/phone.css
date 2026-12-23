@@ -118,7 +118,7 @@
 :where([data-layout='phone']) button.cev{overflow:visible}
 :where([data-layout='phone']) button.cev::before{content:'';position:absolute;left:0;right:0;top:min(0px,calc((100% - var(--tap)) / 2));bottom:min(0px,calc((100% - var(--tap)) / 2))}
 :where([data-layout='phone']) .cev.dragblock.calm{font-weight:var(--fw-regular);box-shadow:none}
-:where([data-layout='phone']) .cev.dragblock.draft{background:var(--placing);color:var(--on-kind);border:2px solid var(--placing);box-shadow:inset 0 0 0 1px var(--card),var(--shadow-2)}
+:where([data-layout='phone']) .cev.dragblock.draft{background:linear-gradient(var(--placing-tint),var(--placing-tint)),var(--card);box-shadow:var(--shadow-2),inset 0 0 0 var(--border-emphasis) var(--placing)}
 :where([data-layout='phone']) .cev.dragblock.beside{left:50%}
 /* Held, a block lifts before it drags; until then a swipe across it scrolls the day. */
 :where([data-layout='phone']) .cev.dragblock.lifted{box-shadow:var(--shadow-3)}
@@ -172,8 +172,9 @@
 @media (prefers-reduced-motion:reduce){
   :where([data-layout='phone']) .trow{transition:none}
 }
-:where([data-layout='phone']) .wday.sched{height:132px}
-:where([data-layout='phone']) .wday.sched .wfree{font-size:var(--fs-caption)}
+:where([data-layout='phone']) .wday.sched{height:auto;min-height:132px;padding-bottom:var(--space-2)}
+:where([data-layout='phone']) .wday.sched .wfree{letter-spacing:-.02em;text-align:center;white-space:normal}
+:where([data-layout='phone']) .wday.sched .wsug{margin-top:auto}
 :where([data-layout='phone']) .wsug{min-height:var(--lh-caption);font-size:var(--fs-caption);line-height:var(--lh-caption);font-weight:var(--fw-strong);color:var(--accent-text);white-space:nowrap}
 :where([data-layout='phone']) .wday.nofit .wsug{color:var(--ink-3);font-weight:var(--fw-regular)}
 :where([data-layout='phone']) .sl.draft{margin:0 calc(-1 * var(--space-1));background:var(--placing)}

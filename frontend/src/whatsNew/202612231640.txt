@@ -1,0 +1,1 @@
+Time sliders reach every 5 minutes: past 2h, drag slowly or use the arrow keys.

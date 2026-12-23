@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixedClock } from '../../core/clock';
 import { createTestPlatform } from '../../platform/testing';
 import { AppProvider } from '../app/store';
-import { EST_STEPS, EstimateSlider, estIndex } from './EstimateSlider';
+import { placeOf } from './estimateDrag';
+import { EST_STEPS, EstimateSlider } from './EstimateSlider';
 
 afterEach(cleanup);
 
@@ -196,7 +197,7 @@ describe('typing an exact time', () => {
     await user.keyboard('5h 20m');
     // Nothing is saved while typing, but the thumb follows what the text reads as.
     expect(onChange).not.toHaveBeenCalled();
-    expect(slider).toHaveValue(String(estIndex(320)));
+    expect(Number((slider as HTMLInputElement).value)).toBeCloseTo(placeOf(320), 1);
     await user.keyboard('{Enter}');
     expect(onChange.mock.calls).toEqual([[320]]);
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
@@ -235,11 +236,11 @@ describe('typing an exact time', () => {
     expect(onChange.mock.calls).toEqual([[120], [180]]);
     await user.click(screen.getByRole('button', { name: /edit time estimate/ }));
     await user.keyboard('7h');
-    expect(slider).toHaveValue(String(estIndex(420)));
+    expect(slider).toHaveValue(String(placeOf(420)));
     await user.keyboard('{Escape}');
     expect(onChange).toHaveBeenCalledTimes(2);
     expect(slider).toHaveFocus();
-    expect(slider).toHaveValue(String(estIndex(180)));
+    expect(slider).toHaveValue(String(placeOf(180)));
   });
 
   it('keeps the field open on Enter with text that is not a time, and leaving it keeps the old value', async () => {
@@ -317,15 +318,15 @@ describe('typing an exact time', () => {
   });
 
   it('steps from a time between steps to the steps either side', async () => {
-    const { onChange, user, slider } = setup({ value: 320 });
+    const { onChange, user, slider } = setup({ value: 322 });
     slider.focus();
     await user.keyboard('{ArrowLeft}');
-    expect(onChange.mock.calls).toEqual([[300]]);
+    expect(onChange.mock.calls).toEqual([[320]]);
     cleanup();
-    const up = setup({ value: 320 });
+    const up = setup({ value: 322 });
     up.slider.focus();
     await up.user.keyboard('{ArrowRight}');
-    expect(up.onChange.mock.calls).toEqual([[360]]);
+    expect(up.onChange.mock.calls).toEqual([[325]]);
   });
 });
 
@@ -369,5 +370,125 @@ describe('in the iPhone app, with its wheel', () => {
     expect(wheel.onChange.mock.calls.at(-1)).toEqual([0]);
     await wheel.close();
     expect(screen.getByRole('button', { name: 'No estimate, edit time estimate' })).toHaveFocus();
+  });
+});
+
+describe('five minutes at a time, all the way to 16h', () => {
+  const setup = (value: number) => {
+    const onChange = vi.fn();
+    const onMove = vi.fn();
+    function Kept() {
+      const [now, setNow] = useState(value);
+      return <EstimateSlider label="Time" value={now} onMove={onMove} onChange={(m) => (onChange(m), setNow(m))} />;
+    }
+    render(<Kept />);
+    const slider = screen.getByRole<HTMLInputElement>('slider', { name: 'Time' });
+    return { onChange, onMove, slider, reads: () => slider.getAttribute('aria-valuetext') };
+  };
+  /** A phone's slider, whose stops are 8px apart, and a clock the drag's speed is read from. */
+  const onScreen = (slider: HTMLElement) => {
+    Object.defineProperty(slider, 'clientWidth', { value: 35 * 8 + 24 });
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    return {
+      press: () => fireEvent.pointerDown(slider, { pointerId: 1 }),
+      /** The finger goes a pixel at a time, `ms` apart, and the browser puts the thumb under it, inside the track. */
+      to: (from: number, to: number, ms: number, moves = true) => {
+        const n = Math.round(Math.abs(to - from) * 8);
+        for (let i = 1; i <= n; i++) {
+          now += ms;
+          const place = from + ((to - from) * i) / n;
+          if (moves) fireEvent.pointerMove(window, { pointerId: 1, clientX: 12 + place * 8 });
+          fireEvent.input(slider, { target: { value: String(Math.min(Math.max(place, 0), 35)) } });
+        }
+      },
+      letGo: () => {
+        fireEvent.pointerUp(window, { pointerId: 1 });
+        fireEvent.change(slider);
+      },
+    };
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it('the arrow keys go in fives past 2h, Page Up and Page Down by half an hour, Home and End to the ends', async () => {
+    const { onChange, slider } = setup(300);
+    slider.focus();
+    await userEvent.keyboard('{ArrowRight}{ArrowUp}{ArrowLeft}{ArrowDown}{ArrowDown}{PageUp}{PageDown}{End}{ArrowRight}{Home}{ArrowLeft}');
+    expect(onChange.mock.calls.flat()).toEqual([305, 310, 305, 300, 295, 325, 295, 960, 0]);
+  });
+
+  it('a screen reader moves it in fives too, by the step or by a twentieth of the track', () => {
+    const { slider, reads, onChange } = setup(300);
+    const by = (far: number) => {
+      fireEvent.input(slider, { target: { value: String(Number(slider.value) + far) } });
+      fireEvent.change(slider);
+    };
+    by(1 / 64);
+    expect(reads()).toBe('5h 5m');
+    by(1.75);
+    by(1.75);
+    expect(reads()).toBe('5h 15m');
+    by(-1 / 64);
+    by(-1.75);
+    expect(onChange.mock.calls.flat()).toEqual([305, 310, 315, 310, 305]);
+  });
+
+  it('a slow drag goes in fives from where the thumb is, saved once, when it is let go', () => {
+    const { slider, reads, onChange, onMove } = setup(300);
+    const finger = onScreen(slider);
+    const from = EST_STEPS.indexOf(300);
+    finger.press();
+    finger.to(from, from + 4, 25);
+    expect(reads()).toBe('5h 20m');
+    expect(onMove.mock.calls.flat()).toEqual([305, 310, 315, 320]);
+    expect(onChange).not.toHaveBeenCalled();
+    finger.letGo();
+    fireEvent.blur(slider);
+    expect(onChange.mock.calls).toEqual([[320]]);
+    // Taken hold of again, off its centre, it stays put until it's moved.
+    finger.press();
+    finger.to(placeOf(320), placeOf(320) + 0.125, 25);
+    finger.letGo();
+    expect(reads()).toBe('5h 20m');
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes on in fives while a slow finger is past the end of the track, and in a browser that only moves the thumb', () => {
+    const { slider, reads } = setup(840);
+    const finger = onScreen(slider);
+    finger.press();
+    finger.to(34.5, 40.5, 25);
+    finger.letGo();
+    expect(reads()).toBe('14h 30m');
+    cleanup();
+    const other = setup(300);
+    const thumb = onScreen(other.slider);
+    thumb.press();
+    thumb.to(29, 31, 25, false);
+    thumb.letGo();
+    expect(other.reads()).toBe('5h 10m');
+  });
+
+  it('a phone tapped on the thumb, which the browser presses once the finger has gone, keeps its time', () => {
+    const { slider, reads, onChange } = setup(320);
+    const finger = onScreen(slider);
+    finger.press();
+    finger.letGo();
+    fireEvent.input(slider, { target: { value: '30' } });
+    fireEvent.change(slider);
+    expect(reads()).toBe('5h 20m');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('a quick drag goes stop to stop with the finger, and in fives once it slows', () => {
+    const { slider, reads } = setup(60);
+    const finger = onScreen(slider);
+    finger.press();
+    finger.to(EST_STEPS.indexOf(60), EST_STEPS.indexOf(300), 1);
+    expect(reads()).toBe('5h');
+    finger.to(EST_STEPS.indexOf(300), EST_STEPS.indexOf(300) - 2, 25);
+    expect(reads()).toBe('4h 50m');
+    finger.letGo();
+    expect(reads()).toBe('4h 50m');
   });
 });

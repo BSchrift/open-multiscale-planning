@@ -298,8 +298,12 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
 - **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim,
-  in 5-minute steps to 2h and coarser to 16h, all the way left for none. The value after it is a button named for the
-  value and the slider, "5h, edit time estimate", in one column of fixed width: on desktop it looks like text, with a
+  in 5-minute steps from none, all the way left, to 16h. The track's stops are 5 minutes apart to 2h and further apart
+  past it, so a short time is easy to hit. Past 2h a quick drag goes stop to stop with the thumb under the finger, and a
+  slow one, under 100px a second, goes in fives from there, 8px or more of the finger to each, past the track's ends
+  too (`estimateDrag.ts`). The arrow keys, and a screen reader's own move, go in fives, Page Up and Page Down by 30
+  minutes. The value after it is a button named for the value and the
+  slider, "5h, edit time estimate", in one column of fixed width: on desktop it looks like text, with a
   wash and a text cursor on hover; on phone it sits in a quiet capsule. It opens a field in its place, the same size,
   that takes "5h 20m", "5:20", "320m" or "1.5h"; a number on its own is hours under 10 and minutes from 10, or always
   hours with `kind="aim"`. Enter, Tab or a click away sets it, rounded to 5 minutes and up to 99h 55m (`max`), with the

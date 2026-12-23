@@ -538,6 +538,26 @@ test('at the largest text, Process keeps at least half the screen for the card, 
   await page.screenshot({ path: info.outputPath('process-53-end.png') });
 });
 
+test("at the largest text, Process's title and description editors stack Save over Cancel, each word inside its button", async ({ page }, info) => {
+  await page.clock.install({ time: new Date(at(2, '14:10')) });
+  await openSeeded(page, [{ type: 'task', id: 'i2', fields: { kind: 'inbox', title: 'Call the bank', notes: 'Ask about the rate.' } }]);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
+  await textSize(page, 53);
+  await page.getByRole('button', { name: 'Process 1 item' }).click();
+  const card = page.getByRole('dialog', { name: 'Process Inbox' });
+  for (const open of [card.getByRole('heading', { level: 1 }).getByRole('button'), card.getByRole('button', { name: 'Edit description' })]) {
+    await open.click();
+    const [save, cancel] = [card.getByRole('button', { name: 'Save', exact: true }), card.getByRole('button', { name: 'Cancel', exact: true })];
+    await cancel.scrollIntoViewIfNeeded();
+    const [s, c] = [(await save.boundingBox())!, (await cancel.boundingBox())!];
+    expect(c.y).toBeGreaterThanOrEqual(s.y + s.height);
+    expect(await spills(save)).toEqual([]);
+    expect(await spills(cancel)).toEqual([]);
+    await page.screenshot({ path: info.outputPath('process-53-editor.png') });
+    await cancel.click();
+  }
+});
+
 test("at the largest text, Pick's time popover keeps its week pills inside it, each whole, above Save and Cancel", async ({ page }, info) => {
   await page.clock.install({ time: new Date(at(2, '14:10')) });
   await openSeeded(page, toPlan);

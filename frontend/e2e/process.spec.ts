@@ -202,6 +202,8 @@ test('in a short window with many projects, the whole place list fits on screen 
     const box = (await list.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(700);
+    // The rows for what isn't a place are whole at its foot from the start, under the places, which scroll.
+    for (const name of ['Add project', 'Add practice', 'Add goal', 'Save as a note…']) await expect(list.getByRole('option', { name })).toBeInViewport({ ratio: 1 });
   }
   // Arrowing down to the last row brings it into view.
   for (let i = 0; i < 40 && !/\blit\b/.test((await last.getAttribute('class')) ?? ''); i++) await picker.press('ArrowDown');

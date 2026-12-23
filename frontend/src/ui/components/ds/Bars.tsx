@@ -41,10 +41,12 @@ export function ActionBar(props: { primary?: ReactNode; secondary?: ReactNode; q
     : ([['quiet', props.quiet], ['secondary', props.secondary], ['primary', props.primary]] as const);
   return (
     <div className={`actionbar${props.commit ? ' commit' : ''}${props.className ? ` ${props.className}` : ''}`}>
-      {/* There from the start, empty, so a message put in it is said. */}
-      <p className="actionmsg" role="alert">
-        {props.message}
-      </p>
+      {/* In a bar that takes one it's there from the start, empty, so a message put in it is said. */}
+      {'message' in props && (
+        <p className="actionmsg" role="alert">
+          {props.message}
+        </p>
+      )}
       <div ref={row} className="actionbtns" data-stacked={stacked ? '' : undefined}>
         {slots.map(([key, slot]) => slot && <div key={key} className="actionslot">{slot}</div>)}
       </div>

@@ -12,6 +12,7 @@ import { useApp, useMutation } from '../../app/store';
 import { DATE_UNSET, useLeave } from '../editors/useLeave';
 import { useToast } from '../Toast';
 import './oneoff.css';
+import { ActionBar } from '../ds/Bars';
 import { Button } from '../ds/Button';
 import { useFieldError } from '../ds/Controls';
 
@@ -110,19 +111,25 @@ export function OneOffDateForm(props: {
           {ed.error}
         </div>
       )}
-      <div className="row">
-        <Button ref={saveRef} variant="primary" size="compact" className={phone ? 'grow' : undefined} type="submit">
-          Set date
-        </Button>
-        {s?.from && (
-          <Button size="compact" type="button" onClick={() => void apply(null, null)}>
-            {phone ? 'Clear' : 'Clear date'}
+      <ActionBar
+        primary={
+          <Button ref={saveRef} variant="primary" size="compact" className={phone ? 'grow' : undefined} type="submit">
+            Set date
           </Button>
-        )}
-        <Button size="compact" type="button" onClick={onClose}>
-          Cancel
-        </Button>
-      </div>
+        }
+        secondary={
+          <>
+            <Button size="compact" type="button" onClick={onClose}>
+              Cancel
+            </Button>
+            {s?.from && (
+              <Button size="compact" type="button" onClick={() => void apply(null, null)}>
+                {phone ? 'Clear' : 'Clear date'}
+              </Button>
+            )}
+          </>
+        }
+      />
     </form>
   );
 }

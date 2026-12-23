@@ -1658,6 +1658,9 @@ describe('Making a home from the card', () => {
     await userEvent.click(screen.getByRole('option', { name: 'Add goal' }));
     await userEvent.keyboard('Money in order');
     expect(within(form()).getByRole('checkbox', { name: 'Put "Call the bank" in this goal' })).toBeChecked();
+    expect(within(form()).getByRole('checkbox', { name: 'Put "Call the bank" in this goal' })).toHaveClass('checkbox');
+    const [cancel, make] = ['Cancel', 'Add goal'].map((name) => within(form()).getByRole('button', { name }));
+    expect(cancel!.compareDocumentPosition(make!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The item leaves the card, so keeping it there isn't asked.
     expect(within(form()).queryByRole('checkbox', { name: 'Keep it on this card to file next' })).toBeNull();
     await userEvent.click(within(form()).getByRole('button', { name: /^(Add|New) goal$/ }));
@@ -1692,6 +1695,10 @@ describe('Editing the item on the card', () => {
     expect(within(card()).getByText('Up to 2,000 characters.')).toBeInTheDocument();
     expect(btn('Save').querySelector('.keycap [data-icon="return"]')).not.toBeNull();
     expect(btn('Cancel')).toHaveTextContent('esc');
+    // The primary comes last side by side, as the delete question's does.
+    expect(btn('Cancel').compareDocumentPosition(btn('Save')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Return saves the title now, and a field takes every other key, so the line of keys goes.
+    expect(card().querySelector('.pxlegend')).toBeNull();
     // Esc or Cancel puts the old title back.
     await userEvent.type(field, ' about the loan');
     await userEvent.keyboard('{Escape}');
@@ -1721,6 +1728,8 @@ describe('Editing the item on the card', () => {
     expect(box()).toHaveFocus();
     expect(within(card()).getByRole('toolbar', { name: 'Formatting' })).toBeInTheDocument();
     expect(btn('Save').querySelector('.keycap [data-icon="return"]')).not.toBeNull();
+    expect(btn('Cancel').compareDocumentPosition(btn('Save')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card().querySelector('.pxlegend')).toBeNull();
     await userEvent.type(box(), 'Ask about{Enter}the rate');
     expect(box()).toHaveValue('Ask about\nthe rate');
     await userEvent.keyboard('{Escape}');

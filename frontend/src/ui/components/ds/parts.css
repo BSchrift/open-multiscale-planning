@@ -1128,17 +1128,52 @@ button.lrowtitle:focus-visible::after {
   width: 100%;
 }
 
+/* On desktop the field's list takes the room under it (Popover.tsx's --room): the places scroll, and the rows for what isn't
+   one stay whole at its foot. */
+[data-layout='desktop'] .placefield > .popover {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--room);
+  scroll-margin-bottom: var(--space-4);
+}
+
+[data-layout='desktop'] .placefield .placepicker,
+[data-layout='desktop'] .placefield .pkopts {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: none;
+}
+
+[data-layout='desktop'] .placefield .pkopts.haspinned {
+  overflow: visible;
+}
+
+[data-layout='desktop'] .placefield .pkscroll {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+[data-layout='desktop'] .placefield .pkpinned {
+  flex: none;
+}
+
 /* Every row's leading mark in one slot, so the names line up, with the group's name over the marks. */
 .placelead {
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--icon-md);
+  width: max(var(--icon-md), 1em);
 }
 
 .placelead > .kindmark {
   margin: 0;
+}
+
+.placelead > .ico {
+  width: max(var(--icon-sm), 1em);
+  height: max(var(--icon-sm), 1em);
 }
 
 .placename {

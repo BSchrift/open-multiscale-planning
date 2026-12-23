@@ -1277,7 +1277,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
                           {markDoneButton}
                           {moreButton}
                         </div>
-                        <Legend keys={legend} />
+                        {/* In an editor Return saves it and its field takes every other key, so their line goes too. */}
+                        {!stepsDown && <Legend keys={legend} />}
                       </>
                     )}
                   </div>

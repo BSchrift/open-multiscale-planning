@@ -77,11 +77,13 @@
   flex: none;
   display: inline-flex;
   color: var(--ink-3);
+  font-size: var(--fs-label);
 }
 
-[data-layout='desktop'] .pxedit .pen svg {
-  width: var(--icon-lg);
-  height: var(--icon-lg);
+/* An icon-only button's icon, growing with the text at its own size rather than the title's. */
+[data-layout] .pxedit .pen svg {
+  width: max(var(--icon-lg), 1em);
+  height: max(var(--icon-lg), 1em);
 }
 
 @media (hover: hover) {
@@ -108,14 +110,9 @@
 [data-layout='phone'] .pxedit .pen {
   align-items: center;
   justify-content: center;
-  width: var(--tap);
-  height: var(--tap);
+  min-width: var(--tap);
+  min-height: var(--tap);
   margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) calc(-1 * var(--space-1)) 0;
-}
-
-[data-layout='phone'] .pxedit .pen svg {
-  width: var(--icon-md);
-  height: var(--icon-md);
 }
 
 /* The title being edited: a field of the title's own size. */
@@ -153,10 +150,10 @@
   gap: var(--space-2);
 }
 
-[data-layout] .pxchip svg {
+[data-layout] :is(.pxchip, .pxwhen) svg {
   flex: none;
-  width: var(--icon-sm);
-  height: var(--icon-sm);
+  width: max(var(--icon-sm), 1em);
+  height: max(var(--icon-sm), 1em);
 }
 
 [data-layout] .pxdatenote {
@@ -413,8 +410,8 @@
 
 [data-layout] .pkfield > svg {
   flex: none;
-  width: var(--icon-md);
-  height: var(--icon-md);
+  width: max(var(--icon-md), 1em);
+  height: max(var(--icon-md), 1em);
 }
 
 /* A chevron that says the field opens a list. */

@@ -29,6 +29,7 @@ import { HOLD_MS, SLOP_PX, swallowClick } from '../weekgrid';
 import { SelectBar } from './SelectBar';
 import './inbox.css';
 import { Button } from '../ds/Button';
+import { Checkbox } from '../ds/Checkbox';
 import { Icon } from '../ds/Icon';
 import { PinnedBar } from '../ds/Bars';
 import { ConfirmQuestion } from '../ds/Questions';
@@ -251,7 +252,7 @@ export function InboxList(props: {
           if (selecting) {
             return (
               <label key={i.id} className={`inboxrow inboxtick${phone ? ' phone' : ''}`} data-id={i.id}>
-                <input type="checkbox" aria-label={i.title} checked={ticked.has(i.id)} onChange={() => tick(i.id)} />
+                <Checkbox aria-label={i.title} checked={ticked.has(i.id)} onChange={() => tick(i.id)} />
                 <span className="inboxlines">
                   <span className="rowname">{i.title}</span>
                   {meta && <span className="small quiet inboxmeta">{meta}</span>}

@@ -102,21 +102,8 @@
   flex: 1;
 }
 
-[data-layout] .inboxtick input {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
 [data-layout='phone'] .inboxlist > .inboxtick {
   padding-right: var(--space-4);
-}
-
-[data-layout='phone'] .inboxtick input {
-  width: 22px;
-  height: 22px;
 }
 
 /* A question takes the whole bar or row in place of what it asks about. */
@@ -196,8 +183,10 @@
   grid-row: 2;
 }
 
-/* An item already on the calendar says when, after the calendar icon. */
+/* An item already on the calendar says when, after the calendar icon, as tall as its words. */
 [data-layout] .inboxmeta > span > .ico {
+  width: max(var(--icon-sm), 1em);
+  height: max(var(--icon-sm), 1em);
   margin-right: var(--space-1);
   vertical-align: -3px;
 }

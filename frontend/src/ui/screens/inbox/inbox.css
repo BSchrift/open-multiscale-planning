@@ -27,6 +27,26 @@
   font-size: var(--fs-label);
 }
 
+/* Desktop: the chosen tags, Show all and the count follow Tags on the title's line, and more tags wrap from there. */
+[data-layout='desktop'] .inboxpage :is(.pageheadrow, .pageheadslot, .tagslot) {
+  align-items: flex-start;
+}
+
+[data-layout='desktop'] .inboxpage .pagehead h1 {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-compact);
+}
+
+[data-layout='desktop'] .inboxpage .tagchosen {
+  flex-basis: 0;
+  min-height: var(--tap-compact);
+}
+
+[data-layout='desktop'] .inboxpage .tagchosen > .tagcount {
+  margin-left: 0;
+}
+
 /* The head's Capture is the page's own, so the floating + steps aside on the Inbox. */
 [data-layout='phone']:has(.pane[aria-hidden='false'] .inboxpage .pagehead, .pane[aria-hidden='false'] .inboxempty .pagehead) .fab {
   display: none;

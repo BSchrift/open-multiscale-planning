@@ -10,8 +10,9 @@ import { useDialogFocus } from './useDialogFocus';
 /** The gap it keeps from the window's edge. */
 const EDGE = 16;
 
-/** The least room a list that always opens below keeps, the page scrolling to hold it. */
-const LEAST = 320;
+/** The least room a list that always opens below keeps, the page scrolling to hold it: enough for Process's place list, its
+ *  search and the rows at its foot whole with three places between them. */
+const LEAST = 400;
 
 function Anchored(props: { label: string; below?: boolean; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);

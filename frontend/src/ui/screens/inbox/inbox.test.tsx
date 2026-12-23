@@ -353,6 +353,8 @@ describe('Inbox select mode', () => {
       const t = await renderScreen('inbox', { seed: many, layout });
       await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
       expect(screen.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Book the flights', 'Renew the passport', 'Call the bank', 'Buy stamps']);
+      // Drawn by the app, not the browser.
+      expect(screen.getAllByRole('checkbox').every((c) => c.classList.contains('checkbox'))).toBe(true);
       // While selecting, a row ticks its box rather than opening Process or the popup.
       expect(screen.queryByRole('button', { name: /Call the bank/ })).toBeNull();
       count('0 selected');

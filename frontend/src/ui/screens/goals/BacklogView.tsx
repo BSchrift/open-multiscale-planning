@@ -462,7 +462,7 @@ export function BacklogBody(props: {
       </div>
       {laterTasks.length > 0 && (
         <section ref={foldRef} className="stack8" aria-label="Later">
-          <LaterFold count={laterTasks.length} minutes={laterTasks.reduce((sum, t) => sum + (t.estimate_min ?? 0), 0)} open={laterOpen} controls={laterId} onToggle={() => setLaterOpen(!laterOpen)} level={3} />
+          <LaterFold count={laterTasks.length} open={laterOpen} controls={laterId} onToggle={() => setLaterOpen(!laterOpen)} level={3} />
           {laterOpen && (
             <div id={laterId} className="card tasklist dllist" role="group" aria-label={`Later in ${list}`}>
               {laterTasks.map((t) => (

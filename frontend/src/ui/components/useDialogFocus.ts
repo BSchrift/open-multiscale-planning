@@ -13,6 +13,9 @@ function plainField(event: KeyboardEvent): boolean {
   return !el.form && el.getAttribute('role') !== 'combobox' && !el.hasAttribute('data-own-enter') && !/^(checkbox|radio|range|button|submit|reset|file|date|time|search)$/.test(el.type);
 }
 
+/** What opened whatever is opening now: the last button pressed, else what has focus. */
+export const opener = (): Element | null => (pressed?.isConnected ? pressed : document.activeElement);
+
 /**
  * Traps Tab inside a dialog, but for a toast's Undo, closes on Esc, and returns focus to where it was on close. A modal
  * dialog is a layer (layers.ts): the rest of the screen is inert while it's open, lifted before focus goes back. A

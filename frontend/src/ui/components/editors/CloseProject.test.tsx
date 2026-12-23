@@ -29,10 +29,10 @@ const settings = async (seed: (w: Writer) => Promise<void> = kitchen, layout: La
 };
 
 /** Opens the close dialog from Project settings. */
-async function ask(button: 'Mark done' | 'Drop' = 'Mark done', seed?: (w: Writer) => Promise<void>, layout?: Layout) {
+async function ask(button: 'Mark done…' | 'Drop…' = 'Mark done…', seed?: (w: Writer) => Promise<void>, layout?: Layout) {
   const opened = await settings(seed, layout);
   await userEvent.click(within(opened.settings).getByRole('button', { name: button }));
-  const dialog = await screen.findByRole('dialog', { name: button === 'Mark done' ? 'Mark Kitchen renovation done?' : 'Drop Kitchen renovation?' });
+  const dialog = await screen.findByRole('dialog', { name: button === 'Mark done…' ? 'Mark Kitchen renovation done?' : 'Drop Kitchen renovation?' });
   return { ...opened, dialog };
 }
 
@@ -118,7 +118,7 @@ describe('Mark done or Drop with open tasks', () => {
   });
 
   it('with no goal, offers no backlog', async () => {
-    const { dialog } = await ask('Mark done', (w) => kitchen(w, null));
+    const { dialog } = await ask('Mark done…', (w) => kitchen(w, null));
     await userEvent.click(row(dialog, 'Measure the walls'));
     const options = within(screen.getByRole('listbox', { name: 'Places' })).getAllByRole('option');
     expect(options[0]).toHaveAccessibleName('One offs');
@@ -134,7 +134,7 @@ describe('Mark done or Drop with open tasks', () => {
     await userEvent.keyboard('{Escape}');
     expect(dialog).not.toBeInTheDocument();
     expect(behind).toBeVisible();
-    expect(within(behind).getByRole('button', { name: 'Mark done' })).toHaveFocus();
+    expect(within(behind).getByRole('button', { name: 'Mark done…' })).toHaveFocus();
     expect((await getRecord(t.db, 'project', 'p1'))?.state).toBe('active');
   });
 
@@ -188,7 +188,7 @@ describe('Mark done or Drop with open tasks', () => {
   });
 
   it('says where they all went when every task moved to one place', async () => {
-    const { dialog } = await ask('Drop');
+    const { dialog } = await ask('Drop…');
     await userEvent.click(within(dialog).getByRole('button', { name: 'All 4 tasks, Choose' }));
     await userEvent.click(screen.getByRole('option', { name: 'One offs' }));
     // Yes, drop is red, as Drop is everywhere.
@@ -287,7 +287,7 @@ describe('Mark done or Drop with open tasks', () => {
   });
 
   it('past six tasks, the rows scroll between All 7 tasks and the buttons', async () => {
-    const { dialog } = await ask('Mark done', async (w) => {
+    const { dialog } = await ask('Mark done…', async (w) => {
       await kitchen(w);
       for (const n of [5, 6, 7]) await w.create('task', { kind: 'project', project_id: 'p1', title: `Task ${n}`, estimate_min: 15 }, `t${n}`);
     });
@@ -296,7 +296,7 @@ describe('Mark done or Drop with open tasks', () => {
   });
 
   it('on phone, is a sheet whose rows open the list in a sheet of their own, named for the task', async () => {
-    const { dialog } = await ask('Mark done', kitchen, 'phone');
+    const { dialog } = await ask('Mark done…', kitchen, 'phone');
     // Yes first, then Cancel.
     expect(within(dialog).getAllByRole('button', { name: /^(Yes, mark done|Cancel)$/ }).map((b) => b.textContent)).toEqual(['Yes, mark done', 'Cancel']);
     await userEvent.click(row(dialog, 'Measure the walls'));
@@ -319,8 +319,8 @@ describe('Mark done or Drop with no open tasks', () => {
 
   it('asks the short question in place, as before', async () => {
     const { t, settings: dialog } = await settings(none);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark done' }));
-    const question = within(dialog).getByRole('alert');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark done…' }));
+    const question = within(dialog).getByRole('alertdialog');
     expect(question).toHaveTextContent('Mark Kitchen renovation done?');
     expect(screen.queryByRole('dialog', { name: 'Mark Kitchen renovation done?' })).toBeNull();
     expect(within(question).getByRole('button', { name: 'Cancel' })).toHaveFocus();
@@ -331,7 +331,7 @@ describe('Mark done or Drop with no open tasks', () => {
 
   it('draws Mark done as a plain button and only Drop as destructive', async () => {
     const { settings: dialog } = await settings(none);
-    expect(within(dialog).getByRole('button', { name: 'Mark done' })).not.toHaveClass('danger');
-    expect(within(dialog).getByRole('button', { name: 'Drop' })).toHaveClass('danger');
+    expect(within(dialog).getByRole('button', { name: 'Mark done…' })).not.toHaveClass('danger');
+    expect(within(dialog).getByRole('button', { name: 'Drop…' })).toHaveClass('danger');
   });
 });

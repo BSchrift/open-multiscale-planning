@@ -154,3 +154,26 @@ label.taskline {
   padding-inline: var(--space-3);
   background: var(--accent-tint);
 }
+
+/* A row's one trailing action, such as a Later row's Bring back, in a column of its own so it lines up row to row. At
+   the large text sizes it drops under the words at full width. */
+.taskline > .rowtrail {
+  flex: none;
+  padding-block: calc((var(--tap) - var(--tap-compact)) / 2);
+}
+
+[data-layout='phone'] .taskline > .rowtrail {
+  padding-block: 0;
+}
+
+:root[data-text='large'] .taskline:has(> .rowtrail) {
+  flex-wrap: wrap;
+}
+
+:root[data-text='large'] .taskline > .rowtrail {
+  flex-basis: 100%;
+}
+
+:root[data-text='large'] .taskline > .rowtrail > .btn {
+  width: 100%;
+}

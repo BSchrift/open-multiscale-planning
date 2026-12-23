@@ -73,7 +73,18 @@ describe('A goal backlog on Goals, desktop', () => {
     });
     expect(await screen.findByText('1 practice, 2 tasks with no project')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: /^Run a 10k/ }));
-    expect(screen.getByRole('button', { name: 'No project, No tasks' })).toBeVisible();
+    // Empty, No project isn't a row; the goal's own Add task adds to it.
+    expect(screen.queryByRole('button', { name: /^No project/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add task to Run a 10k, No project' })).toBeVisible();
+  });
+
+  it("never counts a goal's own tasks as a project when the goal is deleted", async () => {
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Rename Learn to bake bread' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete goal…' }));
+    const ask = await screen.findByRole('alertdialog', { name: 'Delete Learn to bake bread?' });
+    expect(ask).toHaveTextContent('Everything under it goes too: 1 project: Rye bread, with 0 milestones and 1 task; and 2 tasks with no project.');
+    expect(within(ask).getByRole('button', { name: 'Cancel' })).toHaveFocus();
   });
 
   it('adds a task with no milestone, closing on Add, with Undo, and focus back on Add task', async () => {

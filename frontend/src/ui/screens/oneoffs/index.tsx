@@ -116,7 +116,6 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
     oneTime.filter((r) => !laterRows.includes(r)),
     (r) => laterOn && !r.checked && !!backSince(r.task, day),
   );
-  const laterMinutes = laterRows.reduce((sum, r) => sum + (r.task.estimate_min ?? 0), 0);
   const bringBack = async (row: Row) => {
     const after = laterRows.slice(laterRows.indexOf(row) + 1).map((r) => r.task.id);
     if (await later.bringBack(row.task)) setFocusAfter({ id: row.task.id, after });
@@ -205,7 +204,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
         )}
         {laterRows.length > 0 && (
           <section ref={foldRef} className="oogroup" aria-label="Later">
-            <LaterFold count={laterRows.length} minutes={laterMinutes} open={laterOpen} controls={laterId} onToggle={() => setLaterOpen(!laterOpen)} />
+            <LaterFold count={laterRows.length} open={laterOpen} controls={laterId} onToggle={() => setLaterOpen(!laterOpen)} />
             {laterOpen && (
               <div className="card tasklist dllist" id={laterId}>
                 {laterRows.map((row) => (

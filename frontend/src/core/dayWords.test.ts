@@ -82,8 +82,8 @@ describe('whenWords', () => {
     expect(whenWords(once(WED), WED)).toEqual({ shown: 'Today', said: 'today', clock: false });
     expect(whenWords(once('2026-12-10'), WED)).toEqual({ shown: 'Tomorrow', said: 'tomorrow', clock: false });
     expect(whenWords(once('2026-12-11'), WED)).toEqual({ shown: 'Fri', said: 'Friday', clock: false });
-    expect(whenWords(once('2026-12-18'), WED)).toEqual({ shown: 'Fri Dec 18', said: 'Friday Dec 18', clock: false });
-    expect(whenWords(once('2026-12-07'), WED)).toEqual({ shown: 'Mon Dec 7', said: 'Monday Dec 7', clock: false });
+    expect(whenWords(once('2026-12-18'), WED)).toEqual({ shown: 'Fri Dec 18', said: 'Friday, December 18', clock: false });
+    expect(whenWords(once('2026-12-07'), WED)).toEqual({ shown: 'Mon Dec 7', said: 'Monday, December 7', clock: false });
   });
 
   it('says a run of days, a deadline and a time range', () => {

@@ -6,6 +6,66 @@
   font-size: var(--fs-heading);
 }
 
+/* A form's fields, evenly apart. */
+[data-layout] .fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Under its fields, what the record's own actions do at once or ask, split from them by a hairline. */
+[data-layout] .editacts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--hairline);
+}
+
+[data-layout] .editacts > * {
+  max-width: 100%;
+}
+
+[data-layout] .editacts > .switch {
+  align-self: stretch;
+}
+
+/* A date in a status line or a milestone's meta stays whole. */
+[data-layout] .nobreak {
+  white-space: nowrap;
+}
+
+/* A milestone's diamond and name, as its heading and its overdue question show them. */
+[data-layout] .mstitle {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  overflow-wrap: break-word;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: var(--fw-strong);
+}
+
+[data-layout] .mstitle > :last-child {
+  min-width: 0;
+}
+
+/* Half its height above the middle of the name's first line, at any text size. */
+[data-layout] .mstitle > .msdia {
+  flex: none;
+  margin-top: calc(var(--lh-body) / 2 - var(--space-1) - var(--border-hairline));
+}
+
+/* The overdue question's heading: the milestone's name, its state, then the day it was due. */
+[data-layout] .fixhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+}
+
 [data-layout] .plainset {
   margin: 0;
   padding: 0;

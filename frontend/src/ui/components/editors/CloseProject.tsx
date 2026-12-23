@@ -26,6 +26,7 @@ import type { PlaceGroup, PlaceOption } from './PlacePicker';
 import { Button } from '../ds/Button';
 import { useFieldError } from '../ds/Controls';
 import { Icon } from '../ds/Icon';
+import { ConfirmQuestion } from '../ds/Parts';
 import './close.css';
 import { oneSentence } from '../../../core/sentence';
 
@@ -91,33 +92,18 @@ export function CloseQuestion(props: {
   back(): HTMLElement | null;
 }) {
   const done = props.state === 'finished';
-  const cost = props.left > 0 ? formatMinutes(props.left) : '';
-  const question = done ? `Mark ${props.name} done${cost ? ` and drop its ${cost} left` : ''}?` : `Drop ${props.name}${cost ? ` and its ${cost} left` : ''}?`;
-  const no = () => {
-    flushSync(props.onNo);
-    props.back()?.focus();
-  };
   return (
-    <div
-      className="stack8"
-      role="alert"
-      // Before the dialog around it hears Esc and closes, with whatever was typed in it.
-      onKeyDownCapture={(event) => {
-        if (event.key !== 'Escape') return;
-        event.stopPropagation();
-        no();
+    <ConfirmQuestion
+      question={done ? `Mark ${props.name} done?` : `Drop ${props.name}?`}
+      line={props.left > 0 ? `${formatMinutes(props.left)} left.` : 'Nothing under it is still open.'}
+      yes={done ? 'Yes, mark done' : 'Yes, drop'}
+      verb={done ? 'primary' : 'destructive'}
+      onYes={props.onYes}
+      onCancel={() => {
+        flushSync(props.onNo);
+        props.back()?.focus();
       }}
-    >
-      <div className="strong small">{question}</div>
-      <div className="row">
-        <Button {...(done ? { variant: 'primary' as const } : { variant: 'destructive' as const, filled: true })} size="compact" className="grow" type="button" onClick={props.onYes}>
-          {done ? 'Yes, mark done' : 'Yes, drop'}
-        </Button>
-        <Button size="compact" type="button" autoFocus onClick={no}>
-          Cancel
-        </Button>
-      </div>
-    </div>
+    />
   );
 }
 
@@ -493,6 +479,8 @@ interface CloseProps {
   plan: ProjectPlan;
   ctx: PlanContext;
   onClosed?(): void;
+  /** Starts the row, such as a project's Pause or Resume. */
+  lead?: ReactNode;
   extra?: ReactNode;
   changeEnd?: boolean;
   named?: boolean;
@@ -501,8 +489,8 @@ interface CloseProps {
 }
 
 /**
- * Mark done, Update end date and Drop. onClosed runs once the project is done or dropped, to leave its page. extra
- * sits beside the three buttons. changeEnd={false} leaves out Update end date where an Ends field already does it.
+ * Mark done…, Update end date and Drop…. onClosed runs once the project is done or dropped, to leave its page. extra
+ * ends the row and lead starts it. changeEnd={false} leaves out Update end date where an Ends field already does it.
  * named says Mark project done and Drop project, for planning, where the row sits among tasks and milestones.
  */
 export function CloseProject(props: CloseProps) {
@@ -527,8 +515,9 @@ function CloseButtons(props: CloseProps & { closing: CloseControls }) {
   return (
     <div className="stack8">
       <div className="row pastacts">
+        {props.lead}
         <Button ref={closing.finishRef} size="compact" type="button" onClick={() => closing.ask('finished')}>
-          {props.named ? 'Mark project done' : 'Mark done'}
+          {props.named ? 'Mark project done…' : 'Mark done…'}
         </Button>
         {changeEnd && (
           <Button size="compact" type="button" aria-expanded={changing} onClick={() => setChanging(!changing)}>
@@ -536,7 +525,7 @@ function CloseButtons(props: CloseProps & { closing: CloseControls }) {
           </Button>
         )}
         <Button ref={closing.dropRef} variant="destructive" size="compact" type="button" onClick={() => closing.ask('dropped')}>
-          Drop{noun}
+          Drop{noun}…
         </Button>
         {props.extra}
       </div>

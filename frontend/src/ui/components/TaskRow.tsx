@@ -32,7 +32,7 @@ const EDGE = { project: 'k-project', one_off: 'k-oneoff' } as const;
 type Kind = keyof typeof EDGE;
 
 /** Words as a row shows them, "Nov 12, 1h", and as they're read aloud, "Nov 12, 1 hour", since "1h" reads badly. */
-export function Said(props: { shown: string; said: string }) {
+export function Said(props: { shown: ReactNode; said: string }) {
   if (props.shown === props.said) return props.shown;
   return (
     <>

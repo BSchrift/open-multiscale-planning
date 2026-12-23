@@ -75,34 +75,12 @@
 }
 
 [data-layout] .inboxcount {
-  flex: 1;
-  text-align: center;
+  flex: none;
   font-weight: var(--fw-strong);
 }
 
 [data-layout] .inboxtoggle {
   margin-left: auto;
-}
-
-/* Stuck, it sits at the very top of the page, its own padding covering the page's, so no row shows above it. */
-[data-layout] .inboxsel {
-  position: sticky;
-  z-index: calc(var(--z-raised) + 1);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-bottom: var(--space-2);
-  background: var(--ground);
-}
-
-[data-layout='desktop'] .inboxsel {
-  top: calc(-1 * var(--space-6));
-  padding-top: var(--space-6);
-}
-
-[data-layout='phone'] .inboxsel {
-  top: -20px;
-  padding-top: calc(var(--space-4) + var(--space-1));
 }
 
 [data-layout] .inboxacts {
@@ -141,10 +119,6 @@
   height: 22px;
 }
 
-[data-layout='phone'] .inboxacts > .btn {
-  flex: 1 1 0;
-}
-
 /* A question takes the whole bar or row in place of what it asks about. */
 [data-layout] .inboxacts > .confirmq,
 [data-layout] .inboxasking > .confirmq {
@@ -169,6 +143,10 @@
 /* The bar's buttons take the width beside the count, or at the large text sizes the whole of it. */
 [data-layout] .inboxacts > .actionbar {
   flex: 1 1 auto;
+}
+
+[data-layout] .inboxacts > .actionbar:has([data-stacked]) {
+  flex-basis: 100%;
 }
 
 [data-layout] .inboxacts [data-stacked] :is(.actionslot, .inboxaddto, .btn) {

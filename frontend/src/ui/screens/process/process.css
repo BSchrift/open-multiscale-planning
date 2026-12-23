@@ -2,7 +2,7 @@
 
 /* Phone: the flow sits on the ground, where the usual track would vanish. */
 [data-layout='phone'] .pxbar {
-  min-width: var(--space-16);
+  min-width: var(--space-8);
   background: var(--hairline);
 }
 

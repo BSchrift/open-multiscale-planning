@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectOnTop, expectTapTarget, grabMouse, openSeeded, pressOn, release, startPlanningThenUndo } from './seed';
+import { expectOnTop, expectTapTarget, grabMouse, openSeeded, pressOn, release, startPlanningThenUndo, still } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -341,6 +341,8 @@ test('phone: All tasks lists practices first, and a task comes out of this week 
   const sheet = page.getByRole('dialog', { name: 'All picked tasks' });
   const practices = sheet.getByRole('list', { name: 'Practices' });
   await expect(practices.getByRole('button', { name: /^Evening walk/ })).toHaveAttribute('aria-current', 'step');
+  // Measured one after the other, so once the sheet has risen.
+  await still(page);
   expect((await practices.boundingBox())!.y).toBeLessThan((await sheet.getByRole('list', { name: 'Tasks' }).boundingBox())!.y);
   await page.screenshot({ path: info.outputPath('schedule-practices-phone.png') });
 

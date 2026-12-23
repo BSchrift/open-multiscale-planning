@@ -109,6 +109,9 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   await nav.getByRole('button', { name: 'Week' }).click();
   const lane = page.getByRole('region', { name: UNSCHEDULED });
   const card = lane.getByRole('button', { name: new RegExp(`^${title}, (One off, 30 minutes|30m, One off, to schedule)$`) });
+  // On a long history the check comes after what's left over, past the first of them.
+  await expect(card.or(moreOf(lane)).first()).toBeVisible();
+  await showAll(lane);
   await expect(card).toBeVisible();
   const time = lane.getByRole('button', { name: new RegExp(`\\d[ap]m: ${title}$`) });
   if (await time.count()) await time.click();
@@ -141,9 +144,22 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   await expect(card).toBeVisible();
 
   // Marked done, it leaves.
+  await markDone(page, lane, card, title);
+  await expect(card).toHaveCount(0);
+}
+
+/** What shows the rest of Week's unscheduled work, which this release lists the first of. */
+const moreOf = (lane: Locator) => lane.getByRole('button', { name: /^Show \d+ more$/ });
+async function showAll(lane: Locator): Promise<void> {
+  if (await moreOf(lane).count()) await moreOf(lane).click();
+}
+
+/** By its row's circle in this release, and in the one before by Mark done on its opened card. */
+async function markDone(page: Page, lane: Locator, card: Locator, title: string): Promise<void> {
+  const circle = lane.getByRole('checkbox', { name: `${title} done`, exact: true });
+  if (await circle.count()) return circle.first().click();
   await card.click();
   await page.getByRole('group', { name: title }).getByRole('button', { name: 'Mark done' }).click();
-  await expect(card).toHaveCount(0);
 }
 
 /**
@@ -235,15 +251,10 @@ export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Co
     await expect(popup).toHaveCount(0);
   }
   const lane = page.getByRole('region', { name: UNSCHEDULED });
+  await showAll(lane);
   for (let left = lane.getByRole('button', { name: new RegExp(`^${checks}[^,]*, (One off, .*|.*, One off(, .*)?, to schedule)$`) }); await left.count(); ) {
     const name = (await left.first().getAttribute('aria-label'))!;
-    const title = name.split(', ')[0]!;
-    const circle = lane.getByRole('checkbox', { name: `${title} done`, exact: true });
-    if (await circle.count()) await circle.first().click();
-    else {
-      await left.first().click();
-      await page.getByRole('group', { name: title }).getByRole('button', { name: 'Mark done' }).click();
-    }
+    await markDone(page, lane, left.first(), name.split(', ')[0]!);
     await expect(lane.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
 }
@@ -269,7 +280,8 @@ async function dragTo(page: Page, from: Locator, grip: (box: Box) => { x: number
   // held, and only then lets it follow. Either way it's lifted before it moves on, and the drop is read from where it's
   // let go. Twice the wobble, since a move of exactly that much can come out a hair short in the page's arithmetic.
   await page.mouse.move(start.x, start.y + 2 * GRAB_PX, { steps: 2 });
-  await expect(from).toContainClass('lifted');
+  // It's the card itself in the release before, and in this one the row its name is in.
+  await expect(from.locator('xpath=ancestor-or-self::*[contains(concat(" ", @class, " "), " lifted ")]')).toHaveCount(1);
   await to.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const end = at((await to.boundingBox())!);
   await page.mouse.move(end.x, end.y, { steps: 10 });

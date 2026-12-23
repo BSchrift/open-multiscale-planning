@@ -128,7 +128,8 @@ test.describe('phone', () => {
       await expect(band.locator('.leaving, .foldbox[data-moving]')).toHaveCount(0);
       expect(await page.evaluate(() => (window as unknown as { unpinned: number }).unpinned)).toBe(0);
       await expect(band).toHaveClass(/\bpinned\b/);
-      await expect.poll(() => today.evaluate((p) => p.scrollTop)).toBeCloseTo(top, -1);
+      // But for what the list itself is shorter by, as the row there has a second line.
+      await expect.poll(() => today.evaluate((p, was) => Math.abs(p.scrollTop - was), top)).toBeLessThan(24);
     };
     await button(band, 'Today, add day: Fix the gate').tap();
     await expect(noDay(band)).toHaveCount(0);

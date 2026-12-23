@@ -155,14 +155,14 @@ describe('Today on phone', () => {
     };
     await open(morning, { layout: 'phone' });
     await screen.findByRole('region', { name: "Today's timeline" });
-    expect(screen.queryByRole('button', { name: /^Done/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /worked today$/ })).toBeNull();
     cleanup();
     const answered = async (w: Writer) => {
       await morning(w);
       await w.create('block_outcome', { result: 'done', answered_at: at('16:00') }, outcomeId('b2'));
     };
     await open(answered, { layout: 'phone', now: at('20:30') });
-    expect(await screen.findByRole('button', { name: /^Done/ })).toHaveClass('doneline');
+    expect(await screen.findByRole('button', { name: '2 hours worked today' })).toHaveClass('doneline');
   });
 
   it('after midnight, a block under way since before it is drawn from midnight, and the day opens there', async () => {
@@ -382,7 +382,8 @@ describe("Today on phone, with the week's strip over the day", () => {
       { layout: 'phone', now: at('22:15') },
     );
     await heading('Tomorrow');
-    expect(screen.getByRole('button', { name: /^Done/ })).toHaveClass('doneline');
+    // Tomorrow's name is over it, so it says it's today's.
+    expect(screen.getByRole('button', { name: /worked today$/ })).toHaveTextContent(/worked today$/);
     expect(within(await strip()).getByRole('button', { name: /^Tue Nov 3/ })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Today' }));
     await heading('Today');

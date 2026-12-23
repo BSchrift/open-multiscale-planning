@@ -23,6 +23,8 @@ public struct Snapshot: Codable, Equatable, Sendable {
     public var fromWidget: [Recent]
     /// What This week draws. Added after the first widgets, so a snapshot from an older app has none.
     public var week: Week?
+    /// What the first of `days` adds up to, as the app's Done line counts it. Added later too.
+    public var done: Done?
 
     public struct Day: Codable, Equatable, Sendable {
         public var date: String
@@ -96,6 +98,16 @@ public struct Snapshot: Codable, Equatable, Sendable {
         public var at: Date
         /// Where Start early moved the block from.
         public var before: Times?
+    }
+
+    /// The tasks and milestones finished that day, and the time worked (widgetSnapshot.ts WidgetDone).
+    public struct Done: Codable, Equatable, Sendable {
+        public var finished: Int
+        public var workedMinutes: Int
+
+        public init(finished: Int, workedMinutes: Int) {
+            (self.finished, self.workedMinutes) = (finished, workedMinutes)
+        }
     }
 
     /// The week today is in, as Week counts it (widgetSnapshot.ts loadWeek). Whether it's planned is in `days`.

@@ -45,7 +45,7 @@ async function openDone(page: Page, phone: boolean) {
   } else {
     await nav.getByRole('button', { name: 'Done' }).click();
   }
-  await expect(pane(page, 'Done').getByRole('heading', { name: 'Thursday Nov 12' })).toBeVisible();
+  await expect(pane(page, 'Done').getByText('Thursday Nov 12')).toBeVisible();
   return errors;
 }
 
@@ -56,14 +56,14 @@ test('the totals split time worked by kind, a finished task’s name opens its p
   const errors = await openDone(page, phone);
   const totals = done(page).getByRole('region', { name: 'Totals' });
   await expect(totals).toContainText('3 done · 2h 30m worked');
-  await expect(totals.getByRole('img')).toHaveAccessibleName('1h 30m projects, 30m practices, 30m one offs');
+  await expect(totals.getByRole('img')).toHaveAccessibleName('1 hour 30 minutes projects, 30 minutes practices, 30 minutes one offs');
   await expect(totals).toContainText('Projects 1h 30m');
   await expect(totals).toContainText('Practices 30m');
   await expect(totals).toContainText('One offs 30m');
 
   const finished = done(page).getByRole('region', { name: 'Done' });
   const old = finished.getByRole('listitem').filter({ hasText: 'Draft the old intro' });
-  await expect(old).toContainText('deleted');
+  await expect(old).toContainText('Deleted');
   await expect(old.getByRole('button')).toHaveCount(0);
 
   await finished.getByRole('button', { name: 'Draft the summary' }).click();
@@ -80,14 +80,14 @@ test('a day with nothing finished says so, and Done left on today moves on to th
   const errors = await openDone(page, phone);
   await done(page).getByRole('button', { name: 'Previous day' }).click();
   await done(page).getByRole('button', { name: 'Previous day' }).click();
-  await expect(done(page).getByRole('heading', { name: 'Tuesday Nov 10' })).toBeVisible();
+  await expect(done(page).getByText('Tuesday Nov 10')).toBeVisible();
   await expect(done(page).getByText('Nothing done on Tuesday.')).toBeVisible();
   await expect(done(page).getByRole('region', { name: 'Totals' })).toHaveCount(0);
   await done(page).getByRole('button', { name: 'Today', exact: true }).click();
 
   // Midnight in Chicago.
   await page.clock.fastForward('06:21:00');
-  await expect(done(page).getByRole('heading', { name: 'Friday Nov 13' })).toBeVisible();
+  await expect(done(page).getByText('Friday Nov 13')).toBeVisible();
   await expect(done(page).getByText('Nothing done yet today.')).toBeVisible();
   await expect(done(page).getByRole('button', { name: 'Next day' })).toBeDisabled();
   await done(page).getByRole('button', { name: 'Previous day' }).click();

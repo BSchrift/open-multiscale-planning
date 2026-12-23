@@ -1,0 +1,1 @@
+Done lists the blocks to answer first, and each row shows its kind down its edge.

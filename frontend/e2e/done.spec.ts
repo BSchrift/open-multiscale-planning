@@ -74,22 +74,24 @@ async function open(page: Page) {
 const done = (page: Page) => pane(page, 'Done');
 const group = (page: Page, name: string) => done(page).getByRole('region', { name });
 
-test('from Today’s line to Done, where a block not marked yet is marked finished, moves into the list, and Undo takes it back', async ({ page }, info) => {
+test('from Today’s line to Done, where a block waiting for an answer is answered Done, moves into the list, and Undo takes it back', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page);
 
-  const line = page.getByRole('button', { name: 'Done today: 4 done, 4h 30m worked' });
-  await expect(line).toHaveText('Done today · 4 · 4h 30m');
+  const line = page.getByRole('button', { name: '4 done, 4 hours 30 minutes worked today' });
+  await expect(line).toHaveText('4 done · 4h 30m worked');
   if (phone) await expectTapTarget(line);
   await line.click();
 
-  await expect(done(page).getByRole('heading', { name: 'Thursday Nov 12' })).toBeVisible();
+  await expect(done(page).getByText('Thursday Nov 12')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Back to Today' })).toBeVisible();
   await expect(done(page).getByRole('region', { name: 'Totals' })).toContainText('4 done · 4h 30m worked');
   await expect(group(page, 'Done').getByRole('listitem')).toHaveText([/^10:30amDraft the summary/, /^10:30amDraft chapters/, /^1:30pmPay the water bill/, /^4:52pmWater the plants/]);
-  await expect(group(page, 'Time worked').getByRole('listitem')).toHaveText([/^8:30amPiano practice/, /^11amOutline chapter 3.*1h 30m1h left$/, /^2pmPlan next week/]);
+  await expect(group(page, 'Time worked').getByRole('listitem')).toHaveText([/^8:30amPiano practice/, /^11amOutline chapter 3.*1h 30m.*1h.* left$/, /^2pmPlan next week/]);
 
-  const mark = done(page).getByRole('button', { name: 'Mark how it went: Fix the login redirect' });
+  const mark = done(page).getByRole('button', { name: 'Answer: Fix the login redirect' });
+  // It comes first, above the totals.
+  await expect(done(page).getByRole('region').first()).toHaveAccessibleName('To answer');
   if (phone) {
     await expectTapTarget(mark);
     await expectTapTarget(done(page).getByRole('button', { name: 'Previous day' }));
@@ -100,9 +102,9 @@ test('from Today’s line to Done, where a block not marked yet is marked finish
   await sheet.getByRole('button', { name: 'Done: Fix the login redirect', exact: true }).click();
   await expect(page.getByText('Answered Fix the login redirect with Done.')).toBeVisible();
   await expect(sheet).toHaveCount(0);
-  await expect(group(page, 'Not marked yet')).toHaveCount(0);
+  await expect(group(page, 'To answer')).toHaveCount(0);
   await expect(group(page, 'Done').getByRole('listitem').last()).toHaveText(/^4:52pmWater the plants/);
-  await expect(group(page, 'Done').getByRole('listitem').filter({ hasText: 'Fix the login redirect' })).toHaveText(/^4:30pmFix the login redirectWebsite refresh3:30pm to 4:30pm · 1h$/);
+  await expect(group(page, 'Done').getByRole('listitem').filter({ hasText: 'Fix the login redirect' })).toHaveText(/^4:30pmFix the login redirectWebsite refresh3:30pm to 4:30pm1h/);
   await expect(done(page).getByRole('region', { name: 'Totals' })).toContainText('5 done · 5h 30m worked');
 
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -111,12 +113,12 @@ test('from Today’s line to Done, where a block not marked yet is marked finish
 
   // A day back, and Today comes back.
   await done(page).getByRole('button', { name: 'Previous day' }).click();
-  await expect(done(page).getByRole('heading', { name: 'Wednesday Nov 11' })).toBeVisible();
-  await expect(group(page, 'Done').getByRole('listitem')).toHaveText([/^11:30amFix the date picker on SafariWebsite refresh10am to 11:30am · 1h 30m$/]);
+  await expect(done(page).getByText('Wednesday Nov 11')).toBeVisible();
+  await expect(group(page, 'Done').getByRole('listitem')).toHaveText([/^11:30amFix the date picker on SafariWebsite refresh10am to 11:30am1h 30m/]);
   const today = done(page).getByRole('button', { name: 'Today', exact: true });
   if (phone) await expectTapTarget(today);
   await today.click();
-  await expect(done(page).getByRole('heading', { name: 'Thursday Nov 12' })).toBeVisible();
+  await expect(done(page).getByText('Thursday Nov 12')).toBeVisible();
   await expect(done(page).getByRole('button', { name: 'Next day' })).toBeDisabled();
   expect(errors).toEqual([]);
 });
@@ -131,26 +133,32 @@ test('Week’s day headings, or on phone the days gone by on Today, open Done on
     // and a later day has none. Today's own is the evening's Done line.
     await (await openStrip(page)).getByRole('button', { name: /^Fri Nov 13/ }).tap();
     await expect(page.getByRole('heading', { name: 'Tomorrow', level: 1 })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Done on / })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^\d+ done/ })).toHaveCount(0);
     // The strip, opened again if the day scrolled it away.
     await (await openStrip(page)).getByRole('button', { name: /^Wed Nov 11/ }).tap();
-    const row = page.getByRole('button', { name: 'Done on Wed Nov 11: 1 done' });
-    await expect(row).toContainText('1 done');
+    const row = page.getByRole('button', { name: '1 done, 1 hour 30 minutes worked on Wed Nov 11' });
+    await expect(row).toHaveText('1 done · 1h 30m worked');
     await expectTapTarget(row);
     await row.click();
   } else {
     await nav.getByRole('button', { name: 'Week' }).click();
-    await expect(page.getByRole('button', { name: /^Done on Fri Nov 13/ })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Done on Wed Nov 11: 1 done' }).click();
+    await expect(page.getByRole('button', { name: /^Fri Nov 13: / })).toHaveCount(0);
+    const heading = page.getByRole('button', { name: 'Wed Nov 11: 1 done, 1 hour 30 minutes worked' });
+    // Its words are inside it, and the hours beside the days start where the days do.
+    const [head, words] = await Promise.all([heading.boundingBox(), heading.locator('.dnlink').boundingBox()]);
+    expect(words!.y + words!.height).toBeLessThanOrEqual(head!.y + head!.height + 0.5);
+    const tops = await page.locator('.hours, .colbody').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    await heading.click();
   }
-  await expect(done(page).getByRole('heading', { name: 'Wednesday Nov 11' })).toBeVisible();
+  await expect(done(page).getByText('Wednesday Nov 11')).toBeVisible();
   await expect(page.getByRole('button', { name: phone ? 'Back to Today' : 'Back to Week' })).toBeVisible();
 
   if (phone) {
     // Done lives under More, so More, chosen again, goes back to its list.
     await nav.getByRole('button', { name: 'More' }).click();
     const row = page.getByRole('button', { name: /^Done/ });
-    await expect(row).toContainText('4 done today, 4h 30m worked');
+    await expect(row).toContainText('4 done · 4h 30m worked');
     await row.click();
     await expect(page.getByRole('button', { name: 'Back to More' })).toBeVisible();
   } else {
@@ -158,14 +166,14 @@ test('Week’s day headings, or on phone the days gone by on Today, open Done on
     await side.click();
     await expect(side).toHaveAttribute('aria-current', 'page');
   }
-  await expect(done(page).getByRole('heading', { name: 'Thursday Nov 12' })).toBeVisible();
+  await expect(done(page).getByText('Thursday Nov 12')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 test('Add something you did writes a finished one off to the day shown, with the time it took, from the keyboard, with Undo', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page);
-  await page.getByRole('button', { name: 'Done today: 4 done, 4h 30m worked' }).click();
+  await page.getByRole('button', { name: '4 done, 4 hours 30 minutes worked today' }).click();
   const add = done(page).getByRole('button', { name: 'Add something you did' });
   const field = done(page).getByRole('textbox', { name: 'What you did' });
   const finished = group(page, 'Done').getByRole('listitem');
@@ -173,7 +181,7 @@ test('Add something you did writes a finished one off to the day shown, with the
 
   // A day gone by, with the time it took: it ends that day, after a block that long.
   await done(page).getByRole('button', { name: 'Previous day' }).click();
-  await expect(done(page).getByRole('heading', { name: 'Wednesday Nov 11' })).toBeVisible();
+  await expect(done(page).getByText('Wednesday Nov 11')).toBeVisible();
   if (phone) await expectTapTarget(add);
   await add.click();
   await expect(field).toBeFocused();
@@ -185,7 +193,7 @@ test('Add something you did writes a finished one off to the day shown, with the
   if (phone) await expectTapTarget(done(page).getByRole('button', { name: 'Add', exact: true }));
   await field.press('Enter');
   await expect(page.getByText('Added Fixed the garden gate to Done on Wednesday Nov 11.')).toBeVisible();
-  await expect(finished).toHaveText([/^11:30amFix the date picker on Safari/, /^11:59pmFixed the garden gateOne off11:29pm to 11:59pm · 30m$/]);
+  await expect(finished).toHaveText([/^11:30amFix the date picker on Safari/, /^11:59pmFixed the garden gateOne off11:29pm to 11:59pm30m/]);
   await expect(totals).toContainText('2 done · 2h worked');
   await expect(field).toHaveCount(0);
   await expect(add).toBeFocused();
@@ -196,7 +204,7 @@ test('Add something you did writes a finished one off to the day shown, with the
   // Today: Esc puts the line away with nothing added, and Enter adds it now, last in the list.
   await done(page).getByRole('button', { name: 'Today', exact: true }).click();
   // The day's line is drawn afresh once today's list has loaded, so Add waits for today's heading.
-  await expect(done(page).getByRole('heading', { name: 'Thursday Nov 12' })).toBeVisible();
+  await expect(done(page).getByText('Thursday Nov 12')).toBeVisible();
   await add.click();
   await field.fill('Booked the dentist');
   await field.press('Escape');

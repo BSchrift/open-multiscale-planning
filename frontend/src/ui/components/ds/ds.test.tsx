@@ -262,6 +262,33 @@ describe('Tooltip', () => {
     expect(tip()).toBeNull();
   });
 
+  it("shows a calendar block's name, time and note only while one of them isn't on it, or is cut", () => {
+    vi.useFakeTimers();
+    render(
+      <>
+        <div data-tip="Call Sam, 4pm to 5pm" data-testid="whole">
+          <span>Call Sam</span> <span>4pm to 5pm</span>
+        </div>
+        <div data-tip="Call Sam, 4pm to 5pm" data-testid="name">
+          <span>Call Sam</span>
+        </div>
+        <Tooltips />
+      </>,
+    );
+    const shown = (id: string) => {
+      hover(screen.getByTestId(id));
+      act(() => void vi.advanceTimersByTime(600));
+      const tip = document.querySelector('.tooltip')?.textContent ?? null;
+      hover(document.body);
+      return tip;
+    };
+    expect(shown('whole')).toBeNull();
+    expect(shown('name')).toBe('Call Sam, 4pm to 5pm');
+    // jsdom lays nothing out: the name is made to run past its box.
+    Object.defineProperty(screen.getByTestId('whole').firstElementChild!, 'scrollWidth', { value: 200 });
+    expect(shown('whole')).toBe('Call Sam, 4pm to 5pm');
+  });
+
   it('opens at once on focus the keyboard moves, never on focus the app places or a tap', () => {
     const { button, tip } = setup();
     act(() => button.focus());

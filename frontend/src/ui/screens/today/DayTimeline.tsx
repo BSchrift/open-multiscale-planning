@@ -286,7 +286,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   };
   const overlaps = (i: Item) => items.some((o) => o !== i && !o.block !== !i.block && o.from < i.to && i.from < o.to);
   // The day's time ranges, as rails across their hours with a row at the top; blocks across one keep clear of its rail,
-  // and a row whose time a block or an event shares keeps to the rail's side, an event giving it that room.
+  // and a row whose time a block or an event shares keeps to the rail's side, which that gives up to it.
   const rails = rangesOn(data.tasks, data.date, clock).map((r) => {
     const start = Math.max(from, r.between.from ?? from);
     const end = Math.min(to, r.between.to ?? to);
@@ -535,14 +535,14 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
 
   // What the time from now holds, said on the now line with nothing under way: busy until an event on now ends, else
   // free until the next block or event. The words keep a slot beside the line's dot, which events at now start clear of.
-  // Only the line's name says them where a block or a time range's row is about to start there, or free time drawn from
-  // now says them already.
+  // Only the line's name says them where a block or a time range's row is about to start there, free time drawn from now
+  // says them already, or the text is at an accessibility size, when they'd take the whole lane.
   const nowSaid = isToday && !cur && (nextUp || events.length) ? freeOrBusy(events, nextUp && localDate(nextUp.start, zone) === data.date ? nextUp.start : null, clock.now(), zone) : null;
   const nowWords = nowSaid && (nowSaid.busy || nowSaid.until !== null) ? nowSaid.shown : undefined;
   const slotMin = (NOW_SLOT_PX * 60) / ph / 2;
   const inSlot = (i: { from: number; to: number }) => i.from < nowMin + slotMin && nowMin - slotMin < i.to;
   const nowShown =
-    !!nowWords && !gaps.some((g) => g.now) && !blockItems.some((i) => inSlot({ from: i.from, to: Math.max(i.to, i.from + drawnMin) })) && !rails.some((r) => inSlot({ from: r.start, to: r.start + (RAIL_ROW_PX * 60) / ph }));
+    !!nowWords && !pd?.big && !gaps.some((g) => g.now) && !blockItems.some((i) => inSlot({ from: i.from, to: Math.max(i.to, i.from + drawnMin) })) && !rails.some((r) => inSlot({ from: r.start, to: r.start + (RAIL_ROW_PX * 60) / ph }));
   // As wide as the words can be, in the caption's size they're drawn in.
   const nowSlot = nowShown ? `calc(var(--fs-caption) * ${(nowWords.length * 0.55).toFixed(1)} + var(--space-4))` : undefined;
   const calendar = (
@@ -658,7 +658,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const side =
             lane && shape
               ? columnStyle(lane.col, shape.shown, '4px', hiding ? `(${shape.right} + ${MORE_INSET})` : shape.right)
-              : { left: apart && !i.block ? '62%' : nowSlot && !i.block && inSlot(i) ? nowSlot : '4px', right: (apart && i.block) || (!i.block && rails.some((r) => i.from < r.rowEnd && r.start < i.to)) ? '40%' : '4px' };
+              : { left: apart && !i.block ? '62%' : nowSlot && !i.block && inSlot(i) ? nowSlot : '4px', right: rails.some((r) => i.from < r.rowEnd && r.start < i.to) ? (phone ? '50%' : '40%') : apart && i.block ? '40%' : '4px' };
           const style = { top: y(top), height, ...side };
           const time = (pd ? height >= SECOND_LINE[layout] : !phone && height >= 24) && <span className="time">{i.time}</span>;
           if (!i.block) {

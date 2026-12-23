@@ -16,11 +16,11 @@ const MOVES = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
 
 const tipOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('[data-tip]') : null);
 
-/** Whether a tip has something to add: not one that only repeats words on show in full. */
+/** Whether a tip has something to add: not one whose parts, a name, its time and what's off about it, are all on show in full. */
 function adds(el: HTMLElement): boolean {
   const tip = el.dataset.tip;
   if (!tip) return false;
-  if (el.textContent?.trim() !== tip) return true;
+  if (tip.split(/, |\. /).some((part) => !el.textContent?.includes(part))) return true;
   return [el, ...el.querySelectorAll<HTMLElement>('*')].some((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1);
 }
 

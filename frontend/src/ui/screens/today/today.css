@@ -454,6 +454,7 @@
    drawn as phone.css draws it there: blocks across the day, the one being placed in the placing colour with its grip
    and bottom edge, and closed and gone-by time washed. */
 [data-layout='desktop'] .ptday .cev { left: 4px; right: 4px; display: block; }
+[data-layout='desktop'] .ptday .cev.compact { display: flex; }
 [data-layout='desktop'] .ptday .cevt { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 [data-layout='desktop'] .ptday .cevgrip { float: left; width: var(--icon-sm); height: var(--icon-sm); margin-left: calc(-1 * var(--space-1)); }
 [data-layout='desktop'] .ptday .dzone { position: absolute; left: 0; right: 0; background: var(--wash); }

@@ -276,6 +276,15 @@
   left: 62%;
 }
 
+/* The phone's lane has room beside it for the name alone: the rail shows the hours, and the row's name says them. */
+[data-layout='phone'] .rngrow.beside {
+  left: 50%;
+}
+
+[data-layout='phone'] .rngrow.beside .dlmeta:not(:has(.pill)) {
+  display: none;
+}
+
 /* On the phone the circle keeps its 44pt target; on desktop the row is a meta line's height. */
 [data-layout='desktop'] .rngrow .checktarget {
   width: var(--icon-lg);

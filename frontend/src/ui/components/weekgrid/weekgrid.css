@@ -31,10 +31,10 @@
 [data-layout='desktop'] .gridbox { --grid-top: calc(var(--pin-top, -1 * var(--space-6)) + var(--placebar-h, 0px)); scroll-padding: var(--space-12) 0 0 var(--space-16); }
 [data-layout='desktop'] .schedgrid { --day-min: 100px; }
 [data-layout='desktop'] .gridbox:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-[data-layout='desktop'] .gridgutter { position: sticky; left: 0; z-index: calc(var(--z-raised) + 3); background: var(--card); }
+[data-layout='desktop'] .gridgutter { position: sticky; left: 0; z-index: calc(var(--z-raised) + 5); background: var(--card); }
 [data-layout='desktop'] .gridgutter > .hours { margin-top: 0; }
 [data-layout='desktop'] .gridcorner { position: sticky; top: var(--grid-top); z-index: var(--z-raised); display: flex; align-items: center; height: var(--space-12); background: var(--card); }
-[data-layout='desktop'] .gridbox .colhead { position: sticky; top: var(--grid-top); z-index: calc(var(--z-raised) + 2); background: var(--card); box-shadow: var(--space-1) 0 0 var(--card); }
+[data-layout='desktop'] .gridbox .colhead { position: sticky; top: var(--grid-top); z-index: calc(var(--z-raised) + 4); background: var(--card); box-shadow: var(--space-1) 0 0 var(--card); }
 /* The box is short enough to fit the window with what's over and under it, so its headings are never scrolled away. */
 @container (max-width: 869px) {
   [data-layout='desktop'] .gridbox:has(> .cornered) { --grid-top: 0px; max-height: calc(100vh - var(--placebar-h, 0px) - 3 * var(--space-16)); max-height: calc(100dvh - var(--placebar-h, 0px) - 3 * var(--space-16)); overflow: auto; }

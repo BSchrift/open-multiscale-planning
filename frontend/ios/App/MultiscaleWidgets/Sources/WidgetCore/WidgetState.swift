@@ -53,6 +53,8 @@ public struct WidgetState: Equatable, Sendable {
     /// Today's events from other calendars.
     public let events: [Snapshot.Event]
     public let counts: Counts
+    /// What today adds up to, as the app's Done line says it. Nil from an app that didn't write it.
+    public let done: Snapshot.Done?
     /// The Inbox, with shares still waiting. Nil before the first snapshot and once signed out.
     public let inbox: Int?
     /// Set only when the last sync is over an hour old.
@@ -113,6 +115,7 @@ public struct WidgetState: Equatable, Sendable {
         self.today = today
         self.events = s.events.filter { Format.day($0.start, in: zone) == day }
         self.counts = counts
+        self.done = s.days.first?.date == day ? s.done : nil
         self.inbox = s.inbox.map { $0.count + shares }
         self.staleSince = s.syncedAt.flatMap { date.timeIntervalSince($0) > WidgetState.staleAfter ? $0 : nil }
         self.weekPlanned = s.days.first { $0.date == day }?.weekPlanned ?? false
@@ -132,6 +135,7 @@ public struct WidgetState: Equatable, Sendable {
         today = []
         events = []
         counts = Counts()
+        done = nil
         inbox = nil
         staleSince = nil
         weekPlanned = false

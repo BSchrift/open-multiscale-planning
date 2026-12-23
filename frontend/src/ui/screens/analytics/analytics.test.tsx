@@ -8,6 +8,18 @@ import type { BlockResult } from '../../../core/types';
 import { renderScreen } from '../../app/testing';
 import { moreLine } from './moreLine';
 
+/** The words an element shows, without those only a screen reader hears. */
+const shown = (el: Element) => {
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll('.sr').forEach((x) => x.remove());
+  return copy.textContent;
+};
+/** The week or stretch on view, under the page's name. */
+const onWeek = (range: string) => screen.findByText(range, { selector: '.pageheadmeta *' });
+/** One goal's bars in the week over week chart. */
+const trend = (name: string) => screen.findByRole('group', { name });
+const bars = (group: HTMLElement) => within(group).getAllByRole('listitem');
+
 afterEach(cleanup);
 
 const ZONE = 'America/Chicago';
@@ -48,36 +60,108 @@ describe('analytics on desktop, week view', () => {
   it('shows this week so far: time by goal, reliability and unanswered blocks', async () => {
     await open('desktop', thisWeek);
     expect(await screen.findByRole('heading', { name: 'Analytics', level: 1 })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Week' })).toHaveAttribute('aria-pressed', 'true');
-    expect(await screen.findByText('Nov 2 to Nov 8')).toBeVisible();
-    expect(screen.getByText('This week, so far')).toBeVisible();
-    expect(screen.getByText('2h delivered of 4h planned, with the week still in progress.')).toBeVisible();
-    expect(screen.getByTitle('Learn to bake bread: 1h delivered of 3h planned')).toHaveTextContent('1h of 3h');
-    expect(screen.getByTitle('One offs: 1h delivered of 1h planned')).toHaveClass('mnt');
-    expect(screen.getByRole('img', { name: 'Project tasks: 1 done, 0 partly, 1 not done' })).toBeVisible();
-    expect(screen.getByRole('img', { name: 'One offs: 1 done, 0 partly, 0 not done' })).toBeVisible();
+    expect(within(screen.getByRole('group', { name: 'Analytics time range' })).getByRole('button', { name: 'Week' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await onWeek('Nov 2 to 8')).toBeVisible();
+    const time = screen.getByRole('region', { name: 'Time by goal, and One offs' });
+    expect(within(time).getByText('2h worked of 4h planned')).toBeVisible();
+    const goal = within(time).getByRole('meter', { name: 'Learn to bake bread' });
+    expect(goal).toHaveTextContent('1h worked of 3h planned');
+    expect(goal).toHaveAttribute('aria-valuetext', '1 hour worked of 3 hours planned');
+    expect(goal.querySelector('.meterfill')).toHaveClass('project');
+    expect(within(time).getByRole('meter', { name: 'One offs' }).querySelector('.meterfill')).toHaveClass('oneoff');
+    expect(screen.getByRole('img', { name: 'Project tasks: 1 done, 1 not done' })).toBeVisible();
+    expect(screen.getByRole('img', { name: 'One offs: 1 done' })).toBeVisible();
     expect(screen.getByText('50%')).toBeVisible();
     expect(screen.getByText('50%').nextSibling).toHaveTextContent('of 2 blocks');
     expect(screen.getByText('100%').nextSibling).toHaveTextContent('of 1 block');
     expect(screen.getByText('100%').nextSibling).not.toHaveTextContent('blocks');
-    expect(screen.getByText("1 block went unanswered and isn't included. Moving a block before it starts doesn't count.")).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
+    expect(within(screen.getByRole('region', { name: 'Reliability' })).getByText('1 block to answer')).toBeVisible();
+    // No card explains itself.
+    expect(document.querySelector('.analytics')!.textContent).not.toMatch(/Each bar|darker|share of|doesn't count|target|spent|delivered/);
     expect(screen.queryByText('Patterns')).toBeNull();
   });
 
-  it('moves between weeks within the trend, and opens on a week it is given', async () => {
-    await open('desktop', thisWeek);
-    await userEvent.click(await screen.findByRole('button', { name: 'Previous week' }));
-    expect(await screen.findByText('Oct 26 to Nov 1')).toBeVisible();
-    expect(screen.getByText('Past week')).toBeVisible();
-    expect(screen.getByText('0m delivered of 0m planned.')).toBeVisible();
-    for (let i = 0; i < 6; i++) await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
-    expect(await screen.findByText('Sep 14 to Sep 20')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled();
+  it('draws Done solid, Partly in the tint with its edge and Not done empty, each count after its answer', async () => {
+    await open('desktop', async (w) => {
+      await thisWeek(w);
+      await block(w, { task: 't1' }, '2026-11-04', 660, 60, 'partly');
+    });
+    const split = await screen.findByRole('img', { name: 'Project tasks: 1 done, 1 partly, 1 not done' });
+    expect([...split.children].map((part) => part.className)).toEqual(['s-done', 's-partly', 's-notdone']);
+    const key = split.nextElementSibling!;
+    expect([...key.children].map((c) => [c.querySelector('.ansbadge')!.className, c.textContent])).toEqual([
+      ['ansbadge b-done', '1 done'],
+      ['ansbadge b-partly', '1 partly'],
+      ['ansbadge b-notdone', '1 not done'],
+    ]);
+  });
+
+  it('steps back to the first week with a block and on to this week, its arrows keeping focus, with This week to come back', async () => {
+    const early = async (w: Writer) => {
+      await thisWeek(w);
+      await block(w, { task: 't1' }, '2026-10-20', 540, 60, 'done');
+    };
+    await open('desktop', early);
+    expect(await onWeek('Nov 2 to 8')).toBeVisible();
+    const [previous, next] = [screen.getByRole('button', { name: 'Previous week' }), screen.getByRole('button', { name: 'Next week' })];
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('button', { name: 'This week' })).toBeNull();
+    await userEvent.click(previous);
+    expect(await onWeek('Oct 26 to Nov 1')).toBeVisible();
+    await userEvent.click(previous);
+    expect(await onWeek('Oct 19 to 25')).toBeVisible();
+    expect(previous).toHaveAttribute('aria-disabled', 'true');
+    expect(previous).toHaveFocus();
+    await userEvent.click(previous);
+    expect(await onWeek('Oct 19 to 25')).toBeVisible();
+    screen.getByRole('button', { name: 'This week' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(await onWeek('Nov 2 to 8')).toBeVisible();
+    expect(next).toHaveFocus();
+    expect(next).toHaveAttribute('aria-disabled', 'true');
     cleanup();
 
-    await open('desktop', thisWeek, { week: '2026-10-26' });
-    expect(await screen.findByText('Oct 26 to Nov 1')).toBeVisible();
+    await open('desktop', early, { week: '2026-10-26' });
+    expect(await onWeek('Oct 26 to Nov 1')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'This week' })).toBeVisible();
+  });
+
+  it('keeps a week older than the last eight on the chart, which then ends with it', async () => {
+    await open(
+      'desktop',
+      async (w) => {
+        await thisWeek(w);
+        await block(w, { task: 't1' }, '2026-08-04', 540, 60, 'done');
+        await block(w, { task: 't1' }, '2026-08-11', 540, 90, 'done');
+      },
+      { week: '2026-08-10' },
+    );
+    const total = bars(await trend('Total'));
+    expect(total.at(-1)).toHaveAccessibleName('Aug 10 to 16, 1 hour 30 minutes worked');
+    expect(total.at(-1)).toHaveAttribute('aria-current', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
+    expect(await onWeek('Aug 3 to 9')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Previous week' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('says a week with nothing planned in one line, and a new account sees only that', async () => {
+    await open('desktop', base);
+    expect(await screen.findByText('Nothing planned Nov 2 to 8.')).toBeVisible();
+    expect(screen.queryAllByRole('region')).toEqual([]);
+    expect(document.querySelector('.analytics')!.textContent).not.toMatch(/0m|0%/);
+    await userEvent.click(screen.getByRole('button', { name: 'This stretch' }));
+    expect(await screen.findByText('Nothing planned Oct 1 to Dec 31.')).toBeVisible();
+    expect(screen.queryAllByRole('region')).toEqual([]);
+  });
+
+  it('leaves out a goal with nothing planned or worked, and Reliability with nothing answered', async () => {
+    await open('desktop', async (w) => {
+      await base(w);
+      await w.create('objective', { title: 'Run a half marathon', state: 'active', order: 2 }, 'g2');
+      await block(w, { task: 't1' }, '2026-11-05', 540, 60);
+    });
+    expect((await screen.findAllByRole('meter')).map((m) => m.getAttribute('aria-label'))).toEqual(['Learn to bake bread']);
+    expect(screen.queryByRole('region', { name: 'Reliability' })).toBeNull();
   });
 
   it('draws eight weeks on one scale, marking the selected week, with the change against the prior week', async () => {
@@ -85,22 +169,30 @@ describe('analytics on desktop, week view', () => {
       await thisWeek(w);
       await block(w, { task: 't1' }, '2026-10-27', 540, 30, 'done');
     });
-    const all = await screen.findByRole('img', { name: /^All time: Sep 14 0m, .*Oct 26 30m, Nov 2 2h$/ });
-    expect(all.querySelectorAll('.tb.on')).toHaveLength(1);
-    expect(all).toHaveTextContent('+1h 30m vs prior week');
-    expect(screen.getByText('Each bar is one week, on the same scale. The selected week is darker.')).toBeVisible();
-    expect(screen.getByRole('img', { name: /^One offs: Sep 14/ })).toHaveClass('mnt');
+    const all = await trend('Total');
+    const names = bars(all).map((b) => b.getAttribute('aria-label'));
+    expect(names).toHaveLength(8);
+    expect([names[0], ...names.slice(-2)]).toEqual(['Sep 14 to 20, nothing worked', 'Oct 26 to Nov 1, 30 minutes worked', 'Nov 2 to 8, 2 hours worked']);
+    // The week on view is the current place, on every goal's row and over its date, and nothing else is.
+    expect(bars(all).filter((b) => b.getAttribute('aria-current') === 'true')).toEqual([bars(all).at(-1)]);
+    expect(bars(all).at(-1)!.querySelector('.barcollabel')).toHaveTextContent('Nov 2');
+    expect(shown(all)).toContain('2h +1h 30m vs prior week');
+    expect(all.querySelector('.barcolfill')).toHaveClass('project');
+    expect((await trend('One offs')).querySelector('.barcolfill')).toHaveClass('oneoff');
+    // Desktop's columns have room for each week's time.
+    expect(bars(all).at(-1)!.querySelector('.barcolsecond')).toHaveTextContent('2h');
   });
 
-  it('shows practice time against its target, in teal', async () => {
+  it('says practice time against its weekly aim, in teal', async () => {
     await open('desktop', async (w) => {
       await base(w);
       await w.create('practice', { objective_id: 'g1', title: 'Knead dough', target_min: 70, per: 'week', state: 'active' }, 'pr1');
       await block(w, { practice: 'pr1' }, '2026-11-03', 420, 60, 'done');
     });
-    const row = await screen.findByTitle('Knead dough: 1h of 1h 10m target');
-    expect(row).toHaveTextContent('1h of 1h 10m');
-    expect(row).toHaveClass('prac');
+    const row = await screen.findByRole('meter', { name: 'Knead dough' });
+    expect(row).toHaveTextContent('1h worked of 1h 10m a week');
+    expect(row).toHaveAttribute('aria-valuetext', '1 hour worked of 1 hour 10 minutes a week');
+    expect(row.querySelector('.meterfill')).toHaveClass('practice');
   });
 });
 
@@ -113,11 +205,11 @@ describe('analytics, stretch view', () => {
       await block(w, { task: 't2' }, '2026-10-21', 540, 90, 'done');
     });
     await userEvent.click(await screen.findByRole('button', { name: 'This stretch' }));
-    expect(await screen.findByText('This stretch, Oct 1 to Dec 31')).toBeVisible();
+    expect(await onWeek('Oct 1 to Dec 31')).toBeVisible();
     expect(screen.getByRole('button', { name: 'This stretch' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('button', { name: 'Previous week' })).toBeNull();
-    expect(screen.getByText('Each bar is one week, on the same scale. Weeks in this plan are darker.')).toBeVisible();
-    expect(screen.getByRole('img', { name: /^All time: / })).toHaveTextContent('this plan so far');
+    expect(shown(await trend('Total'))).toContain('this stretch');
+    expect(document.querySelector('.trendrow [aria-current]')).toBeNull();
     expect(screen.getByText('Milestones done on their original date').previousSibling).toHaveTextContent('1 of 1');
     expect(screen.getByText('Actual time compared with estimates').previousSibling).toHaveTextContent('+50%');
   });
@@ -128,8 +220,8 @@ describe('analytics, stretch view', () => {
       await updateSettings(w, { plan_cadence: null });
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Last 8 weeks' }));
-    expect(await screen.findByText('Each bar is one week, on the same scale. All 8 weeks count.')).toBeVisible();
-    expect(screen.getByRole('img', { name: /^All time: / })).toHaveTextContent('last 8 weeks');
+    expect(await onWeek('Sep 14 to Nov 8')).toBeVisible();
+    expect(shown(await trend('Total'))).toContain('last 8 weeks');
   });
 
   it('stops suggesting a time that rarely holds, and suggests it again', async () => {
@@ -205,39 +297,37 @@ describe('analytics, stretch view', () => {
 });
 
 describe('analytics on phone', () => {
-  it('keeps One offs purple, labels every part, and draws no part at zero', async () => {
+  it('keeps One offs purple, and leaves out any answer at zero', async () => {
     const { container } = await open('phone', async (w) => {
       await base(w);
       await block(w, { task: 'o1' }, '2026-11-02', 540, 60, 'done');
       await block(w, { task: 'o1' }, '2026-11-03', 540, 60, 'done');
     });
-    const oneOffs = await screen.findByRole('img', { name: 'One offs: 2 done, 0 partly, 0 not done' });
-    expect(oneOffs.querySelectorAll('span')).toHaveLength(1);
-    const row = oneOffs.closest('.amaint') as HTMLElement;
+    const oneOffs = await screen.findByRole('img', { name: 'One offs: 2 done' });
+    expect(oneOffs.children).toHaveLength(1);
+    const row = oneOffs.closest('.k-oneoff') as HTMLElement;
     expect(within(row).getByText('2 done')).toBeVisible();
-    expect(within(row).getByText('0 partly')).toBeVisible();
-    expect(within(row).getByText('0 not done')).toBeVisible();
-    expect(screen.getByRole('img', { name: 'One offs: 2h delivered of 2h planned' })).toHaveClass('amaint');
-    expect(container.querySelector('.hbar, .trow, table')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Previous week' }).querySelector('svg.ico')).not.toBeNull();
-    expect(screen.getByText('Each bar is one week, on the same scale. The selected week is darker, with its date in bold.')).toBeVisible();
+    expect(within(row).queryByText(/partly|not done/)).toBeNull();
+    expect(screen.getByRole('meter', { name: 'One offs' })).toHaveAttribute('aria-valuetext', '2 hours worked of 2 hours planned');
+    // A kind's colour is only ever in a bar, never on the card.
+    expect(container.querySelector('.amaint, .apractice')).toBeNull();
   });
 
   it("shows each week's numbers on request", async () => {
     const { container } = await open('phone', thisWeek);
     const toggle = await screen.findByRole('button', { name: "Show each week's numbers" });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(container.querySelector('.tnums')).toBeNull();
+    expect(container.querySelector('.barcolsecond')).toBeNull();
     await userEvent.click(toggle);
     expect(screen.getByRole('button', { name: "Hide each week's numbers" })).toHaveAttribute('aria-expanded', 'true');
-    expect(container.querySelector('.tnums')?.lastElementChild).toHaveTextContent('2h');
+    expect(container.querySelector('.barcols')!.lastElementChild!.querySelector('.barcolsecond')).toHaveTextContent('2h');
   });
 });
 
 describe('the More line', () => {
   it('reads reliability and time this week, or nothing with no blocks', async () => {
     const t = await open('phone', thisWeek);
-    expect(await moreLine(t.db, t.clock)).toBe('50% reliable this week, 2h of 4h so far');
+    expect(await moreLine(t.db, t.clock)).toBe('50% reliable this week, 2h worked of 4h planned');
     cleanup();
     const empty = await open('phone', base);
     expect(await moreLine(empty.db, empty.clock)).toBeNull();

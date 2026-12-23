@@ -101,9 +101,19 @@ extension WidgetState {
 
     func time(_ date: Date) -> String { Format.time(date, in: zone) }
 
-    /// The words of the counts row on a finished day: "2 done, 1 partly, 1 not done, 1 to answer".
-    public var countsSaid: String {
-        "\(counts.done) done, \(counts.partly) partly, \(counts.notDone) not done, \(counts.toAnswer) to answer"
+    /// The app's Done line for a finished day: "4 done · 4h 30m worked", each part only when there is some, as doneWords in
+    /// frontend/src/core/done.ts. Empty with neither.
+    public var doneLine: [String] { doneParts(Format.minutes) }
+
+    /// What a finished day came to, for VoiceOver: "4 done, 4 hours 30 minutes worked, 1 to answer.", with a space before it.
+    var finishedSaid: String {
+        let parts = doneParts(Format.spokenMinutes) + (counts.toAnswer > 0 ? ["\(counts.toAnswer) to answer"] : [])
+        return parts.isEmpty ? "" : " \(parts.joined(separator: ", "))."
+    }
+
+    private func doneParts(_ length: (Int) -> String) -> [String] {
+        guard let done else { return [] }
+        return (done.finished > 0 ? ["\(done.finished) done"] : []) + (done.workedMinutes > 0 ? ["\(length(done.workedMinutes)) worked"] : [])
     }
 
     /// One VoiceOver element per widget, read in order of importance, with end times rather than minutes left, since a
@@ -138,7 +148,7 @@ extension WidgetState {
             return "Now and next. Nothing planned today.\(weekPlanned ? "" : " This week isn't planned yet.")\(nextSaid)"
         case .finished:
             let t = tomorrow.map { " Tomorrow at \(time($0.start)): \(name($0, current: false))." } ?? ""
-            return "Now and next. Nothing else planned today. \(countsSaid).\(t)"
+            return "Now and next. Nothing else planned today.\(finishedSaid)\(t)"
         case .signedOut:
             return "Now and next. Sign in to see your day."
         case .noData:

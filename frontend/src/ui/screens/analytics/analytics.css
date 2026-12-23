@@ -1,20 +1,26 @@
-/* Analytics marks. Practices are teal and One offs purple in every chart; a part at zero draws nothing. */
+/* Analytics: each chart or group of figures is a card holding its own heading. A kind's colour is only in its bars. */
+[data-layout='phone'] .analytics { gap: var(--gap-section); }
+:where([data-layout]) .analytics .stats { padding: var(--pad-card); }
+:where([data-layout]) .analytics .cardhead > .btn { text-align: start; }
+/* One offs are apart from the goals. */
+:where([data-layout]) .analytics .apart { padding-top: var(--space-3); border-top: var(--border-hairline) solid var(--hairline); }
+:where([data-layout]) .analytics .meter + .meter { margin-top: var(--space-1); }
 
-:where([data-layout='desktop']) .analytics .hbar.prac .fill{background:var(--practice)}
-:where([data-layout='desktop']) .analytics .split{border-radius:var(--radius-block);overflow:hidden}
-:where([data-layout='desktop']) .analytics .split span{border-radius:0}
-/* The lightest part needs 2:1 against the page to stay visible. */
-:where([data-layout='desktop']) .analytics .c{background:var(--line)}
-:where([data-layout='desktop']) .analytics .legend .a{background:var(--project)}
-:where([data-layout='desktop']) .analytics .legend .b{background:var(--project)}
-:where([data-layout='desktop']) .analytics .mnt .a{background:var(--oneoff)}
-:where([data-layout='desktop']) .analytics .mnt .b{background:var(--oneoff)}
-:where([data-layout='desktop']) .analytics .tb{min-height:0}
-:where([data-layout='desktop']) .analytics .trow.mnt .tb{background:var(--oneoff)}
-:where([data-layout='desktop']) .analytics .trow.mnt .tb.on{background:var(--oneoff)}
+:where([data-layout]) .anbar, :where([data-layout]) .trendrow { display: flex; flex-direction: column; gap: var(--space-2); }
+:where([data-layout]) .anline { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-4); font-size: var(--fs-label); line-height: var(--lh-label); }
+:where([data-layout]) .anline > * { min-width: 0; overflow-wrap: break-word; }
 
-/* Each chart or stat group is a card holding its own heading. */
-:where([data-layout]) .analytics .card{padding:var(--space-4)}
-:where([data-layout]) .analytics .card>:last-child{margin-bottom:0;padding-bottom:0}
-:where([data-layout='desktop']) .analytics.stack32{gap:var(--space-6)}
-:where([data-layout='phone']) .analytics .trendrow{gap:var(--space-1);margin-bottom:var(--space-2)}
+/* How blocks were answered, drawn as calendars draw them: Done solid, Partly in its tint and edge, Not done empty. */
+:where([data-layout]) .ansplit { display: flex; gap: var(--border-emphasis); height: var(--space-4); }
+:where([data-layout='phone']) .ansplit { height: var(--space-3); }
+:where([data-layout]) .ansplit > span { border: var(--border-hairline) solid var(--kc); }
+:where([data-layout]) .ansplit > :first-child { border-start-start-radius: var(--radius-block); border-end-start-radius: var(--radius-block); }
+:where([data-layout]) .ansplit > :last-child { border-start-end-radius: var(--radius-block); border-end-end-radius: var(--radius-block); }
+:where([data-layout]) .ansplit > .s-done { background: var(--kc); }
+:where([data-layout]) .ansplit > .s-partly { border-left-width: var(--edge); background: var(--kt); }
+:where([data-layout]) .ansplit > .s-notdone { border-color: var(--line); }
+:where([data-layout]) .ankey { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); }
+:where([data-layout]) .ankey > span { display: inline-flex; align-items: center; gap: var(--space-1); }
+
+/* A month over its day, in a phone's narrow column. */
+:where([data-layout='phone']) .trend .barcollabel > span { display: block; }

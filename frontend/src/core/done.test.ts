@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { answerBlocks } from './blocks';
 import { fixedClock } from './clock';
-import { doneOn, doneShown, loadDone } from './done';
+import { doneOn, doneShown, doneWords, loadDone } from './done';
 import type { DoneDay, DoneRecords } from './done';
 import type { BlockRow } from './queries';
 import { outcomeId, transact } from './records';
@@ -351,5 +351,14 @@ describe('a day’s done list with the tag filter', () => {
   it('leaves the day as it is with no tag chosen', () => {
     const day = doneOn('2026-11-12', tagged(), clock);
     expect(doneShown(day, null)).toBe(day);
+  });
+});
+
+describe("the day's one line", () => {
+  it('says what was finished and the time worked, each only when there is some, and nothing with neither', () => {
+    expect(doneWords({ finished: 4, worked_min: 270 })).toEqual({ shown: '4 done · 4h 30m worked', said: '4 done, 4 hours 30 minutes worked' });
+    expect(doneWords({ finished: 0, worked_min: 150 })).toEqual({ shown: '2h 30m worked', said: '2 hours 30 minutes worked' });
+    expect(doneWords({ finished: 3, worked_min: 0 })).toEqual({ shown: '3 done', said: '3 done' });
+    expect(doneWords({ finished: 0, worked_min: 0 })).toBeNull();
   });
 });

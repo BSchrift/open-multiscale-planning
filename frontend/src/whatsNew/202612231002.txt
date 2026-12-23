@@ -1,1 +1,1 @@
-In stretch planning, Add under a goal adds a project or a practice to it.
+In stretch planning, the top row's Add makes a project or a practice and asks for its goal.

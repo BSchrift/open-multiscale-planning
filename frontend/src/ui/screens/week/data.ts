@@ -324,10 +324,11 @@ export function weekModel(d: WeekData, device: Clock) {
   // Work that didn't get done leads this week's To schedule, a card for each task not already there. Needs a new time
   // has left out what's back on a day's list (backOnList), but a repeat's earlier missed time waits here. When no time
   // fits it this week, it's offered next week's first open time, off the days Shift days kept free there.
+  let nextCtx: SlotContext | undefined;
   const nextWeek = () => {
     const next = addWeeks(week, 1);
     const keptFree = d.weekPlans.find((p) => p.week_start === next)?.kept_free_days;
-    return slotContext({ week: next, availability: settings.availability, avoided: settings.avoided_slots, sources, calendar, blocks: d.ahead, clock, away: records.away, keptFree });
+    return (nextCtx ??= slotContext({ week: next, availability: settings.availability, avoided: settings.avoided_slots, sources, calendar, blocks: d.ahead, clock, away: records.away, keptFree }));
   };
   const leftover: LaneItem[] =
     week !== current

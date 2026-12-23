@@ -871,9 +871,9 @@ describe('To schedule on Week', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Book the gas check, / })).toBeNull());
   });
 
-  it('Schedule one at a time opens planning on Schedule for the week', async () => {
+  it('Schedule… opens planning on Schedule for the week', async () => {
     const t = await open({ seed: picks });
-    await userEvent.click(await screen.findByRole('button', { name: 'Schedule one at a time' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Schedule…' }));
     expect(t.nav().flow).toMatchObject({ area: 'planning', params: { week: MON, step: 'schedule' } });
   });
 

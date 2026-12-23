@@ -136,7 +136,7 @@ export function ToSchedule(props: {
   const actions = item && <ToScheduleActions item={item} week={week} onClose={close} />;
   const planOne = (
     <Button size="compact" type="button" onClick={() => nav.openFlow('planning', { week, step: 'schedule' })}>
-      Schedule one at a time
+      Schedule…
     </Button>
   );
 

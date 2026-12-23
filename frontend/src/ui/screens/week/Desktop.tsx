@@ -521,7 +521,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                   {/* Schedule places the week's picks and practices, not work that didn't get done. */}
                   {model.cards.some((x) => !x.carried) && (
                     <Button size="compact" type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
-                      Schedule one at a time
+                      Schedule…
                     </Button>
                   )}
                 </div>

@@ -61,6 +61,8 @@ describe('a block action pressed twice runs once', () => {
 
   it('on the Now card', async () => {
     const t = await open(async (w) => {
+      // With no check-in, which would ask about the block in place of the card's buttons.
+      await w.create('settings', { reminders: { block_start: true, check_in: false, check_in_delay_min: 5, block_end: true } }, 'settings');
       await block(w, 'b1', 't1', 13, 15);
       await block(w, 'b2', 't2', 16, 17);
     });

@@ -46,13 +46,13 @@ const records: Seed[] = [
   block('b5', { task_id: 't4' }, MON, '13:30', '13:45'),
 ];
 
-/** On desktop, where the missed blocks wait behind the Review of Today's answer strip: it opens their dialog. */
+/** On desktop, where the missed blocks wait in Today's answer strip: its Answer all opens their dialog. */
 async function open(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
-  await page.getByRole('region', { name: /^Needs you/ }).getByRole('button', { name: 'Answer' }).click();
+  await page.getByRole('region', { name: /^Needs you/ }).getByRole('button', { name: 'Answer all' }).click();
   return errors;
 }
 
@@ -136,10 +136,10 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(sheet(page, 5)).toBeVisible();
 
-  // Esc is Later; the Review row brings it back, and Select all then Not done answers the lot.
+  // Esc is Later; Answer all brings it back, and Select all then Not done answers the lot.
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Answer', exact: true }).click();
+  await page.getByRole('button', { name: 'Answer all' }).click();
   await five.getByRole('button', { name: 'Select', exact: true }).click();
   await five.getByRole('button', { name: 'Select all' }).click();
   await expect(five.getByText('For a practice, Done counts as Did it.')).toBeVisible();

@@ -126,6 +126,8 @@ test('Stop for now asks how much is left, ends the block with that, and Undo bri
   await left();
   const stop = now.getByRole('button', { name: 'Stop for now' });
   if (phone) for (const button of [stop, now.getByRole('button', { name: 'Mark done now' })]) await expectTapTarget(button);
+  // Each of its three buttons keeps its words on one line.
+  if (phone) for (const button of await now.getByRole('button', { name: /^(Mark done now|Stop for now|Pause)$/ }).all()) expect((await button.boundingBox())!.height).toBeLessThan(50);
   // Reached from the keyboard, as the rest of the card is.
   await stop.focus();
   await page.keyboard.press('Enter');
@@ -179,7 +181,7 @@ test('Start now on another block stops the one counting, Undo puts both back, an
   // and on phone on the block itself.
   const prompt = phone ? await askOnBlock(page, /^Write the report, 1:38pm/) : question(page, 'Block ended');
   await expect(prompt.getByText('Write the report')).toBeVisible();
-  if (!phone) await expect(prompt.getByText('22m spent.')).toBeVisible();
+  if (!phone) await expect(prompt.getByText('22m worked')).toBeVisible();
   await prompt.getByRole('button', { name: 'Partly' }).click();
   // 3h estimated, 22m spent.
   await expect(question(page, 'How much is left?').getByText('2h 38m left', { exact: true })).toBeVisible();
@@ -224,8 +226,12 @@ test("on desktop, the Needs you strip asks at the top of Today, Week and Done, w
   for (const name of ['Today', 'Week', 'Done']) {
     await nav.getByRole('button', { name, exact: true }).click();
     await expect(strip.getByRole('group', { name: 'Block ended' })).toBeVisible();
-    // In the page's flow, above its content.
+    // In the page's flow, above its content, the question one row under the strip's name, its answers at the end.
     expect((await strip.boundingBox())!.y).toBeLessThan(260);
+    expect((await strip.boundingBox())!.height).toBeLessThan(name === 'Today' ? 190 : 140);
+    const row = (await strip.getByRole('group', { name: 'Block ended' }).boundingBox())!;
+    const last = (await strip.getByRole('button', { name: name === 'Today' ? 'Not done: Write the report' : 'Answer later' }).boundingBox())!;
+    expect(Math.abs(row.x + row.width - (last.x + last.width))).toBeLessThan(2);
     await page.screenshot({ path: info.outputPath(`strip-${name.toLowerCase()}.png`) });
   }
   await nav.getByRole('button', { name: /^Inbox/ }).click();
@@ -247,6 +253,11 @@ test("a question in Today's Needs you strip leaves focus where it was, lets Tab 
   await expect(check).not.toBeFocused();
   expect(await check.evaluate((el) => el.contains(document.activeElement))).toBe(false);
 
+  // The Now card's buttons give way to its answers.
+  const now = page.getByRole('region', { name: 'Current block' });
+  await expect(now.getByRole('heading', { name: 'Write the report' })).toBeVisible();
+  await expect(now.getByRole('button', { name: /^(Start|Do next block instead|Mark done now)$/ })).toHaveCount(0);
+
   // Tab from the start of the page reaches the nav, not the prompt; past Skip to content first, where it's there.
   await page.keyboard.press('Tab');
   if (await page.evaluate(() => !!document.activeElement?.classList.contains('skiplink'))) await page.keyboard.press('Tab');
@@ -266,6 +277,7 @@ test("a question in Today's Needs you strip leaves focus where it was, lets Tab 
   await check.getByRole('button', { name: 'Yes, started' }).focus();
   await page.keyboard.press('Escape');
   await expect(check).toHaveCount(0);
+  await expect(now.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

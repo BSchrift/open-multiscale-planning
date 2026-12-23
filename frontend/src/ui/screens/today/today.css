@@ -61,6 +61,8 @@
 [data-layout] .ringface .rtrack { stroke: var(--line); stroke-width: 2; }
 [data-layout] .ringface .rfill { stroke: var(--accent); stroke-width: 6; stroke-linecap: round; transition: stroke-dasharray var(--dur-slow) var(--ease), stroke var(--dur-slow); }
 [data-layout] .ringctl.paused .rfill { stroke: var(--ink-3); }
+/* The Now card's buttons start where its words do, as on Today's other cards. */
+[data-layout='desktop'] .nowbar .actionbtns { justify-content: flex-start; }
 
 /* The first two lines of the block's description, without their marks. */
 [data-layout] .nownotes {
@@ -200,8 +202,12 @@
 [data-layout='phone'] .rcacts .btn { flex: 1 1 0; min-width: 0; padding-inline: var(--space-2); }
 /* The raised card's ActionBar keeps its buttons on one line, each as tall as the tallest, as the card's row did. */
 [data-layout='phone'] .rcacts .actionbtns { flex-wrap: nowrap; align-items: stretch; }
+/* Three buttons, as on the block under way: each keeps its words on one line, and the last goes under the others where all
+   three don't fit. */
+:root:not([data-text='large']) [data-layout='phone'] .rcacts .actionbtns:has(.btn:nth-child(3)) { flex-direction: row; flex-wrap: wrap; }
+:root:not([data-text='large']) [data-layout='phone'] .rcacts .actionbtns .btn:is(:nth-child(3), :has(~ .btn:nth-child(3))) { flex: 1 1 auto; width: auto; white-space: nowrap; }
 [data-layout='phone'] .rcans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }
-[data-layout='phone'] .rclink { align-self: flex-start; padding-inline: 0; }
+[data-layout='phone'] .rclink { align-self: flex-start; }
 [data-layout='phone'] .rcans .btn { gap: var(--space-1); min-width: 0; padding-inline: var(--space-1); white-space: nowrap; }
 /* Today's sheets draw their rows as Today's cards do, though they open outside it. */
 [data-layout='phone'] .tdsheet .card > :is(.maintrow, .qrow, .rowline) { padding-inline: var(--space-4); }
@@ -434,7 +440,9 @@
 /* The raised card at the accessibility text sizes: its meta line wraps rather than cutting a time, the name takes two
    lines before it cuts, and the badges grow with the words. Its buttons are an ActionBar, which stacks them full width
    with the primary first. */
-:root[data-text='large'] [data-layout='phone'] .rcmeta { flex-wrap: wrap; white-space: normal; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta { display: block; white-space: normal; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta > :is(svg, .ansbadge, .blknow) { display: inline-flex; margin-inline-end: var(--space-1); vertical-align: middle; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta > svg { width: 1em; height: 1em; }
 :root[data-text='large'] [data-layout='phone'] .rctitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 :root[data-text='large'] [data-layout='phone'] .rcnow { flex-wrap: wrap; }
 :root[data-text='large'] [data-layout='phone'] .rcans { display: flex; flex-direction: column; align-items: stretch; }

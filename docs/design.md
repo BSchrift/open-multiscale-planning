@@ -390,7 +390,8 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   week arrows. `first` and `last` bound it; an arrow at a bound is aria-disabled. At large text the dates wrap between
   the arrows, and This week or Today goes under them.
 - **`PageLayout`**: one main column and an aside, for Today, Week's side panels and Plan: two columns from about 1100
-  CSS px, the aside under the main column below that, everywhere.
+  CSS px, the aside under the main column below that, everywhere. Its `lead`, as Today's Now card is, starts the main
+  column and stays over the aside when they stack.
 - **`FoldHeader`**: a fold's head: label, the count as Meta, then the chevron straight after, down while shut and up
   while open, in `--ink-3`, with no box. A button with aria-expanded, named by label and count, and by its list where a
   page has several: "Done, 3: Kitchen renovation".
@@ -435,11 +436,14 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   `toast.show({ answered: 'partly', name, minutes: 30 })`, "Answered Write the report with Partly, 30m left."
 - **`Stepper`**: minus and plus named in full ("5 minutes less", with the row's name after a colon in a list of several),
   at least the tap size and growing with the text, aria-disabled at the ends; between them a polite status always holds
-  the current value in full words ("45 minutes left"), its change said, and the short value shown is hidden.
+  the current value in full words ("45 minutes left"), its change said, and the short value shown is hidden. On phone at
+  an accessibility text size the value has a line of its own over the two buttons.
 - **`AnswerStrip`**: on desktop, the one place on Today, Week and Done for block questions and blocks to answer, titled
-  Needs you. A page gives it its place with `StripSlot`, and Today, always mounted, draws the questions into the page
-  that shows. No other page shows them. Its expected answer is the one filled button while it's open, and the page's own
-  primary is outlined. On phone a question is a sheet, or on the block itself.
+  Needs you. Each is a row: its KindMark, its name and time, then its answers at the end. The first three blocks to answer
+  have a row each, a line says how many more there are, and Answer all opens the sheet with every one. A page gives it its
+  place with `StripSlot`, and Today, always mounted, draws the questions into the page that shows. No other page shows them.
+  The top row's expected answer is the one filled button while it's open, the page's own primary is outlined, and the Now
+  card's buttons give way while it asks about that block. On phone a question is a sheet, or on the block itself.
 - **The toast** (`useToast`): one sentence, built by `toastLine` (core/toastWords.ts) from what happened: `{ did: 'Moved',
   name, rest: 'to Wed 10am' }`, `{ couldnt: 'save your change' }`, or an answer. A screen reader gets its minutes in full.
   One that says Couldn't stays until the next action. An `action` other than Undo needs `stay`, and a lasting way to the

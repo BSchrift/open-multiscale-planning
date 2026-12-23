@@ -565,6 +565,35 @@ test('phone at every text size: Day, Starts at and Ends at show their whole date
   await shoot(page, info, 'every-size-largest');
 });
 
+test("Capture's fields are one height, and its adders and the foot line up with them", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await open(page, phone);
+  await capture(page, phone);
+  await name(page).fill('Renew the passport');
+  await dayAndTime(page, '2026-12-02', '09:00');
+  await sheet(page).getByRole('button', { name: 'Add details' }).scrollIntoViewIfNeeded();
+  const heights = await sheet(page)
+    .locator('.capsched :is(.fieldbtn, input.field):visible')
+    .evaluateAll((fields) => fields.map((el) => el.getBoundingClientRect().height));
+  expect(heights.length).toBeGreaterThanOrEqual(2);
+  expect(Math.max(...heights) - Math.min(...heights), `Day and Starts at: ${heights}`).toBeLessThanOrEqual(0.5);
+  const words = (button: string) =>
+    sheet(page)
+      .getByRole('button', { name: button })
+      .evaluate((el) => {
+        const [icon, box] = [el.querySelector('.ico')!.getBoundingClientRect(), el.getBoundingClientRect()];
+        return { icon: icon.width, before: icon.x - box.x, words: icon.right - box.x };
+      });
+  const [end, details] = [await words('Add end time'), await words('Add details')];
+  if (phone) expect(details, 'Add details lines up with Add end time').toEqual(end);
+  else {
+    const edge = async (control: Locator) => ((box) => box.x + box.width)((await control.boundingBox())!);
+    const save = await edge(sheet(page).getByRole('button', { name: 'Save' }));
+    expect(Math.abs(save - (await edge(sheet(page).getByRole('slider', { name: 'Time estimate' })))), 'Save ends where the fields do').toBeLessThanOrEqual(1);
+  }
+  await shoot(page, info, 'lined-up');
+});
+
 test('desktop with a long project and milestone in Send to and the row open: Cancel and Save stay on one line', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', "the desktop's foot");
   await open(page, false);

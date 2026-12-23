@@ -926,9 +926,8 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
       expect(screen.queryByRole('group', { name: /^To schedule/ })).toBeNull();
       expect(await screen.findByText('1 match')).toBeInTheDocument();
       await userEvent.type(search(), 'ook dentist');
-      // With nothing that matches, the list holds the new task alone.
-      expect(options().map((o) => o.textContent)).toEqual(['Add task to Inbox: Book dentist']);
-      expect(await screen.findByText('No matches')).toBeInTheDocument();
+      // With nothing that matches, only the new task is left, so the list closes.
+      expect(screen.queryByRole('listbox')).toBeNull();
       await userEvent.keyboard('{Enter}');
       expect(await screen.findByText('Saved to Inbox for today, 5:45pm.')).toBeVisible();
       expect(t.pick).not.toHaveBeenCalled();

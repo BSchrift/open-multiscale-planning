@@ -764,6 +764,10 @@ for (const [width, height, keyboard] of [
     const [row, box] = [(await match.boundingBox())!, (await list.boundingBox())!];
     expect(row.y + row.height).toBeLessThanOrEqual(box.y + box.height);
     expect(await sheet.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    // The head covers neither the grabber over it nor the name's focus ring under it.
+    const [grab, head] = [(await sheet.locator('.grabber').boundingBox())!, (await sheet.locator('.sheethead').boundingBox())!];
+    expect(grab.y + grab.height).toBeLessThanOrEqual(head.y);
+    expect((await field.boundingBox())!.y - 1).toBeGreaterThanOrEqual(head.y + head.height);
     const at = (await field.boundingBox())!.y;
     const tall = (await list.boundingBox())!.height;
     await page.screenshot({ path: info.outputPath(`capture-keyboard-${width}.png`) });

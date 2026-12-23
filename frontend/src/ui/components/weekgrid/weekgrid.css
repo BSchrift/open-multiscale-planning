@@ -16,8 +16,8 @@
    part has it drawn before it, in room the line's start is pulled back over and cut off. */
 [data-layout] .colhead .dnlink, [data-layout] .colhead.tight .dnlink { overflow: hidden; color: var(--ink-3); font-weight: var(--fw-regular); }
 [data-layout] .dnlink > span { display: flex; flex-wrap: wrap; align-items: baseline; margin-left: -1em; }
-[data-layout] .dnlink > span > span { position: relative; padding-left: 1em; white-space: nowrap; }
-[data-layout] .dnlink > span > span::before { content: '·'; position: absolute; left: 0; width: 1em; text-align: center; }
+[data-layout] .dnlink > span > span { white-space: nowrap; }
+[data-layout] .dnlink > span > span::before { content: '·'; display: inline-block; width: 1em; text-align: center; }
 [data-layout] .dnlink .ico { vertical-align: -0.2em; }
 /* While editing, a block that can change shows how instead of a sentence saying so: the drag grip before its title and a
    bar in its bottom corner, where the phone's handle sits, in the block's own ink, beside × (desktop.css). The title's

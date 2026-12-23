@@ -10,7 +10,7 @@ import { useDialogFocus } from './useDialogFocus';
 /** The gap it keeps from the window's edge. */
 const EDGE = 16;
 
-function Anchored(props: { label: string; onClose(): void; children: ReactNode }) {
+function Anchored(props: { label: string; title?: string; foot?: ReactNode; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   const { onClose } = props;
   useEffect(() => {
@@ -47,17 +47,23 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
   }, [ref]);
   return (
     <div ref={ref} className="panel stack8 qpop popover" role="dialog" aria-label={props.label} tabIndex={-1}>
+      {props.title && <h2>{props.title}</h2>}
       {props.children}
+      {props.foot && <div className="popfoot">{props.foot}</div>}
     </div>
   );
 }
 
-/** `titled` gives its sheet on phone a head with the label and Close, for one whose content has no heading of its own. */
-export function Popover(props: { label: string; titled?: boolean; onClose(): void; children: ReactNode }) {
+/**
+ * `titled` gives its sheet on phone a head with the label and Close, for one whose content has no heading of its own.
+ * `title` is its heading on both layouts, which on phone is the sheet's head, and `foot` its ActionBar, pinned there.
+ */
+export function Popover(props: { label: string; titled?: boolean; title?: string; foot?: ReactNode; onClose(): void; children: ReactNode }) {
   const { layout } = useApp();
   if (layout === 'phone') {
+    const title = props.title ?? (props.titled ? props.label : undefined);
     return (
-      <Sheet label={props.label} {...(props.titled ? { title: props.label } : {})} onClose={props.onClose}>
+      <Sheet label={props.label} {...(title ? { title } : {})} {...(props.foot ? { foot: props.foot } : {})} onClose={props.onClose}>
         {props.children}
       </Sheet>
     );

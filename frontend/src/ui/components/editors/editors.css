@@ -6,6 +6,66 @@
   font-size: var(--fs-heading);
 }
 
+/* A form's fields, evenly apart. */
+[data-layout] .fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Under its fields, what the record's own actions do at once or ask, split from them by a hairline. */
+[data-layout] .editacts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--hairline);
+}
+
+[data-layout] .editacts > * {
+  max-width: 100%;
+}
+
+[data-layout] .editacts > .switch {
+  align-self: stretch;
+}
+
+/* A date in a status line or a milestone's meta stays whole. */
+[data-layout] .nobreak {
+  white-space: nowrap;
+}
+
+/* A milestone's diamond and name, as its heading and its overdue question show them. */
+[data-layout] .mstitle {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  overflow-wrap: break-word;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: var(--fw-strong);
+}
+
+[data-layout] .mstitle > :last-child {
+  min-width: 0;
+}
+
+/* Half its height above the middle of the name's first line, at any text size. */
+[data-layout] .mstitle > .msdia {
+  flex: none;
+  margin-top: calc(var(--lh-body) / 2 - var(--space-1) - var(--border-hairline));
+}
+
+/* The overdue question's heading: the milestone's name, its state, then the day it was due. */
+[data-layout] .fixhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+}
+
 [data-layout] .plainset {
   margin: 0;
   padding: 0;
@@ -101,125 +161,16 @@
   padding: var(--space-3);
 }
 
-/* A practice's schedule (PracticeSchedule): two radio options drawn as bordered choices, the count's stepper, the
-   per-day switch and rows, and the summary. The choices are only those in a .segrow: the shared segmented control,
-   such as Today's Calendar | List, is also .seg, and this stylesheet loads with Process's code after Today has drawn. */
-[data-layout] .segrow {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-[data-layout] .segrow > .seg {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--tap);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--card);
-  cursor: pointer;
-}
-
-[data-layout] .segrow > .seg input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
-/* A border as well as a tint, since the tint alone doesn't stand out enough. */
-[data-layout] .segrow > .seg.on {
-  border: 1.5px solid var(--accent);
-  background: var(--accent-tint);
-  font-weight: var(--fw-strong);
-}
-
-[data-layout] .segrow > .seg:has(input:focus-visible) {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-[data-layout] .stepper {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-[data-layout] .btn.step {
-  width: var(--tap);
-  min-height: var(--tap);
-  padding: 0;
-  font-size: var(--fs-heading);
-  line-height: 1;
-}
-
-[data-layout] .btn.step[aria-disabled='true'] {
-  opacity: 0.45;
-}
-
-[data-layout] .stepval {
-  min-width: 8.5em;
-  text-align: center;
-}
-
-[data-layout] .stepval b {
-  font-size: var(--fs-heading);
-}
-
+/* A practice's schedule (PracticeSchedule): its controls are the design system's (Segmented, Stepper, Switch,
+   DayChips); here are only the time fields, the per-day rows and the summary. */
 [data-layout] .schedfields .tfield {
   width: 10em;
   max-width: 100%;
 }
 
-[data-layout] .switchrow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--tap);
-  cursor: pointer;
-}
-
-[data-layout] .switchrow input {
-  position: relative;
-  flex: none;
-  width: 42px;
-  height: 26px;
-  margin: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--line);
-  appearance: none;
-  cursor: pointer;
-  transition: background var(--dur-fast);
-}
-
-[data-layout] .switchrow input::after {
-  content: '';
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: var(--radius-circle);
-  background: var(--card);
-  transition: transform var(--dur-fast);
-}
-
-[data-layout] .switchrow input:checked {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
-[data-layout] .switchrow input:checked::after {
-  transform: translateX(16px);
-}
-
-[data-layout] .switchrow input:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+/* Different time on some days: its words first, wrapping before the track at the row's end. */
+[data-layout] .schedfields .switch {
+  width: 100%;
 }
 
 [data-layout] .dayrows {
@@ -284,14 +235,32 @@
   font-weight: var(--fw-strong);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  [data-layout] .switchrow input,
-  [data-layout] .switchrow input::after {
-    transition: none;
-  }
-}
-
 /* DateForm's label beside its field, on desktop. */
 [data-layout='desktop'] .datelabel {
   gap: var(--space-1);
+}
+
+/* A session's popup folds its practice's schedule into one row, its own words, which opens the fields under it. */
+[data-layout] .schedrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+[data-layout] .schedrow > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+[data-layout] .schedrow > .ico {
+  flex: none;
+  color: var(--ink-3);
 }

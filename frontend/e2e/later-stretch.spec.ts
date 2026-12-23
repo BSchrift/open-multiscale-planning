@@ -56,15 +56,15 @@ test('the Goals step counts Later one offs on a block, whose sheet offers Keep, 
     for (const target of [
       untouched.getByRole('button', { name: 'Keep, Learn to juggle' }),
       untouched.getByRole('button', { name: 'Delete Learn to juggle' }),
-      undated.getByRole('button', { name: 'Bring back, Try the new ramen place' }),
+      undated.getByRole('button', { name: 'Bring back: Try the new ramen place' }),
     ])
       await expectTapTarget(target);
   }
 
   // By keyboard: Bring back, then focus is on the next row's Bring back.
-  await undated.getByRole('button', { name: 'Bring back, Try the new ramen place' }).focus();
+  await undated.getByRole('button', { name: 'Bring back: Try the new ramen place' }).focus();
   await page.keyboard.press('Enter');
-  await expect(undated.getByRole('button', { name: 'Bring back, Sort the garage' })).toBeFocused();
+  await expect(undated.getByRole('button', { name: 'Bring back: Sort the garage' })).toBeFocused();
   await expect.poll(async () => (await readRecord(page, 'task', 'ramen'))?.later_on ?? null).toBeNull();
 
   await untouched.getByRole('button', { name: 'Keep, Learn to juggle' }).click();

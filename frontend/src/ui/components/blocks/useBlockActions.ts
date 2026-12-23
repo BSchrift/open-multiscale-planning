@@ -13,6 +13,7 @@ import {
   startTaskNow,
   swapBlocks,
   timeSpentMs,
+  workMinutes,
   unscheduleBlock,
 } from '../../../core/blocks';
 import type { BlockAnswer, BlockAnswerFor } from '../../../core/blocks';
@@ -24,6 +25,7 @@ import type { Db } from '../../../core/db';
 import { snoozeUntil } from '../../../core/reminders';
 import { closeTask, tickOneOff } from '../../../core/tasks';
 import { snoozeBlock, STILL_GOING_MIN } from '../../app/reminders';
+import type { ToastLine } from '../../../core/toastWords';
 import { saidOf } from './MissedSheet';
 import { useApp } from '../../app/store';
 import { useToastOr } from '../Toast';
@@ -82,15 +84,13 @@ export function useBlockActions(say?: Say) {
     pending,
     /**
      * The end-of-block answer, with Undo. Done on work says so, as the day's Done does; Partly or Not done says where it
-     * went; a practice says what was logged.
+     * went; a practice, in its own words, what was answered.
      */
     answer: async (block: BlockRow, answer: BlockAnswer) => {
       const done = await run((w) => answerBlock(w, block.id, answer, clock));
       if (!done) return;
       const message = block.practice_id
-        ? answer.result === 'done'
-          ? `Logged ${formatMinutes(answer.logged_min ?? 0)}`
-          : "Skipped. It doesn't need a new time."
+        ? saidOf(block, answer.result !== 'done' ? 'not' : (answer.logged_min ?? 0) < workMinutes(block) ? 'partly' : 'done', answer.logged_min ?? 0, 0)
         : answer.result === 'done'
           ? saidOf(block, 'done', 0, 0)
           : QUEUED;
@@ -100,7 +100,7 @@ export function useBlockActions(say?: Say) {
      * Answers from the missed blocks sheet, one row or several, in one transaction with one Undo. The message hears
      * how many later blocks went with a task the answers finished. Resolves to whether it saved.
      */
-    answerAll: async (answers: readonly BlockAnswerFor[], message: (freed: number) => string) => {
+    answerAll: async (answers: readonly BlockAnswerFor[], message: (freed: number) => string | ToastLine) => {
       let freed = 0;
       const done = await run(async (w) => {
         const answered = await answerBlocks(w, answers, clock);

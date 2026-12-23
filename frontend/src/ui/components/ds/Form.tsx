@@ -63,7 +63,7 @@ export function FieldButton(props: {
   );
 }
 
-export function FormRow(props: { label: string; help?: string; error?: string; className?: string; children(field: FieldProps): ReactNode }) {
+export function FormRow(props: { label: string; help?: string; error?: string | undefined; className?: string; children(field: FieldProps): ReactNode }) {
   const id = useId();
   const described = [props.help && `${id}-help`, props.error && `${id}-error`].filter(Boolean).join(' ');
   const field: FieldProps = { id, ...(described ? { 'aria-describedby': described } : {}), ...(props.error ? { 'aria-invalid': true as const } : {}) };
@@ -76,7 +76,12 @@ export function FormRow(props: { label: string; help?: string; error?: string; c
           {props.help}
         </span>
       )}
-      {props.error && <FieldError id={`${id}-error`}>{props.error}</FieldError>}
+      {props.error && (
+        // Said as it appears, and read with the field from then on.
+        <div role="alert">
+          <FieldError id={`${id}-error`}>{props.error}</FieldError>
+        </div>
+      )}
     </div>
   );
 }

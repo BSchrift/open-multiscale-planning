@@ -566,13 +566,13 @@ describe('Week on desktop', () => {
     await userEvent.keyboard('{ArrowDown}');
     await userEvent.keyboard('{Enter}');
     const ask = await screen.findByRole('group', { name: 'Use 7:15am in future weeks too?' });
-    expect(ask).toHaveAccessibleDescription('Piano practice moved to Wed 7:15am.');
-    expect(await within(ask).findByRole('status')).toHaveTextContent('Piano practice moved to Wed 7:15am. Use 7:15am in future weeks too?');
+    expect(ask).not.toHaveAccessibleDescription();
+    expect(await within(ask).findByRole('status')).toHaveTextContent(/^Use 7:15am in future weeks too\?$/);
     expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['No, just this week', 'Yes, on Wednesdays', 'Yes, every day']);
     await userEvent.click(within(ask).getByRole('button', { name: 'Yes, every day' }));
     await waitFor(async () => expect((await getRecord(t.db, 'practice', 'pr'))?.preferred_times).toEqual([7 * 60 + 15]));
     // Set to a time now, its days still ahead land at it, in the same Undo.
-    expect(await screen.findByText('Piano practice is now 7:15am every day. Placed 5 sessions at their set times.')).toBeVisible();
+    expect(await screen.findByText('Changed Piano practice to 7:15am every day. Placed 5 sessions at their set times.')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'practice', 'pr'))?.preferred_times).toBeNull());
     expect((await getRecord(t.db, 'time_block', 'session:pr:2026-11-05'))?.cancelled).toBe(true);
@@ -591,7 +591,7 @@ describe('Week on desktop', () => {
     await userEvent.keyboard('{Enter}');
     const ask = await screen.findByRole('group', { name: 'Use 7:15am in future weeks too?' });
     await userEvent.click(within(ask).getByRole('button', { name: 'Yes, on Wednesdays, Thursdays and Fridays' }));
-    expect(await screen.findByText(/^Piano practice is now 7:15am .*\. Moved 2 sessions to 7:15am\.$/)).toBeVisible();
+    expect(await screen.findByText(/^Changed Piano practice to 7:15am .*\. Moved 2 sessions to 7:15am\.$/)).toBeVisible();
     expect((await getRecord(t.db, 'time_block', 'session:pr:2026-11-06'))?.start).toBe(at('07:15', '2026-11-06'));
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'session:pr:2026-11-06'))?.start).toBe(at('07:00', '2026-11-06')));
@@ -914,7 +914,7 @@ describe('To schedule on Week', () => {
     // Tuesday's 6:30pm is under Quiz night. On desktop it waits above Tuesday, with the warning.
     const tue = await screen.findByRole('button', { name: 'Piano practice, Practice, 30 minutes on Tuesday, 6:30 PM is taken, to schedule' });
     expect(tue.querySelector('[data-icon="warning"]')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Piano practice, Practice, 30 minutes on Thursday around 6:30 PM, to schedule' }).querySelector('[data-icon="warning"]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Piano practice, Practice, 30 minutes on Thursday at 6:30 PM, to schedule' }).querySelector('[data-icon="warning"]')).toBeNull();
     await userEvent.click(tue);
     expect(within(screen.getByRole('group', { name: 'Piano practice' })).getByText('6:30pm is taken by Quiz night, so 7:30pm')).toBeVisible();
     cleanup();
@@ -931,8 +931,8 @@ describe('To schedule on Week', () => {
     expect(within(card).getByText('Tue · 6:30pm is taken')).toBeVisible();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     sheet = await day(/^Thu/);
-    const thu = within(sheet).getByRole('button', { name: 'Piano practice, 30m, usually 6:30pm, Practice on Thursday, to schedule' });
-    expect(within(thu).getByText('30m · usually 6:30pm')).toBeVisible();
+    const thu = within(sheet).getByRole('button', { name: 'Piano practice, 30m, at 6:30pm, Practice on Thursday, to schedule' });
+    expect(within(thu).getByText('30m · at 6:30pm')).toBeVisible();
   });
 
   it('a day away has no set-day session waiting', async () => {
@@ -948,7 +948,7 @@ describe('To schedule on Week', () => {
     // Tuesday's 6:30pm is under Quiz night and the summary's block, so it moves.
     const panel = screen.getByRole('group', { name: 'Piano practice' });
     expect(within(panel).getByText('6:30pm is taken by Quiz night, so 7:30pm')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Piano practice, Practice, 30 minutes on Thursday around 6:30 PM, to schedule' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Piano practice, Practice, 30 minutes on Thursday at 6:30 PM, to schedule' }));
     await userEvent.click(within(screen.getByRole('group', { name: 'Piano practice' })).getByRole('button', { name: 'Skip Thursday' }));
     expect(await screen.findByText('Skipped Piano practice on Thursday this week.')).toBeVisible();
     expect((await getRecord(t.db, 'week_plan', weekPlanId(MON)))?.skipped_sessions).toEqual(['pr:2026-11-05']);

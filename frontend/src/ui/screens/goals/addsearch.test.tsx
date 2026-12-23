@@ -131,7 +131,7 @@ describe("a goal backlog's Add task", () => {
   it('lists its backlog first, and picking a task opens its popup with the backlog first in Belongs to', async () => {
     const t = await renderScreen('goals', { seed: bread });
     await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
-    await userEvent.click(screen.getByRole('button', { name: /^No project, / }));
+    await userEvent.click(screen.getByRole('button', { name: 'No project' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add task to Learn to bake bread, No project' }));
     const editor = await screen.findByRole('dialog', { name: 'Add task to Learn to bake bread, No project' });
     await userEvent.type(within(editor).getByRole('combobox', { name: 'Title' }), 'shape');

@@ -368,7 +368,7 @@ function sections(popup: HTMLElement): string[] {
   });
 }
 const buttonsIn = (section: HTMLElement) => within(section).getAllByRole('button').map((b) => b.textContent);
-const FIELDS = ['Time estimate', 'Belongs to', 'Dates', 'Tags', 'Description', 'Attachments'];
+const FIELDS = ['Time estimate', 'Dates', 'Belongs to', 'Tags', 'Description', 'Attachments'];
 
 describe('the same popup wherever a task opens', () => {
   const filled = (popup: HTMLElement) => [...popup.querySelectorAll('.btn.pri')].map((b) => b.textContent);
@@ -401,7 +401,7 @@ describe('the same popup wherever a task opens', () => {
     cleanup();
 
     await renderScreen('goals', { seed: everywhere, params: { project: 'p1' } });
-    await userEvent.click(await screen.findByRole('button', { name: /^Edit task Draft the summary/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Draft the summary/ }));
     popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
     expect(buttonsIn(within(popup).getByRole('region', { name: 'Actions' }))).toEqual(['Start now', 'Mark done', 'Schedule…']);
@@ -437,7 +437,7 @@ describe("the popup's links", () => {
       });
       const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
       const link = await within(popup).findByRole('link', { name: 'Q3 numbers' });
-      expect(sections(popup)).toEqual(['Actions', 'Attachments', 'Time estimate', 'Belongs to', 'Dates', 'Tags', 'Description']);
+      expect(sections(popup)).toEqual(['Actions', 'Attachments', 'Time estimate', 'Dates', 'Belongs to', 'Tags', 'Description']);
       expect(link).toHaveAttribute('href', 'https://docs.example.com/q3');
       expect(link).toHaveAttribute('target', '_blank');
       expect(within(popup).getByRole('button', { name: 'Remove Q3 numbers' })).toBeVisible();

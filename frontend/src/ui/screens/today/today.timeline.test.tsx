@@ -127,7 +127,7 @@ describe('the timeline', () => {
     // 3 hours estimated, an hour of it done.
     expect(within(asks).getByText('2h left')).toBeVisible();
     await userEvent.click(within(asks).getByRole('button', { name: 'More time left: Write the report' }));
-    await userEvent.click(within(asks).getByRole('button', { name: 'Save Partly' }));
+    await userEvent.click(within(asks).getByRole('button', { name: 'Save 2 hours 30 minutes left' }));
     expect(await screen.findByText('Write the report: partly, 2h 30m left.')).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b0')))?.result).toBe('partly'));
     expect((await getRecord(t.db, 'task', 't1'))?.remaining_min).toBe(150);
@@ -381,7 +381,7 @@ describe('the timeline', () => {
     expect(practice).toHaveAttribute('aria-haspopup', 'dialog');
     await userEvent.click(practice);
     const popup = await dialog('Piano practice');
-    expect(await within(within(popup).getByRole('region', { name: 'Time block' })).findByText(/^Write more/)).toBeVisible();
+    expect(await within(within(popup).getByRole('region', { name: 'Time block' })).findByText('Practice · Write more')).toBeVisible();
     await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await userEvent.click(screen.getByRole('button', { name: /^Plan the week of Nov 9, 7pm to 7:30pm/ }));
@@ -516,7 +516,7 @@ describe('the timeline', () => {
     await openFromDay(piano, 'phone');
     const popup = await dialog('Piano practice');
     expect(popup).toHaveClass('taskpop');
-    expect(await within(within(popup).getByRole('region', { name: 'Time block' })).findByText(/^Write more/)).toBeVisible();
+    expect(await within(within(popup).getByRole('region', { name: 'Time block' })).findByText('Practice · Write more')).toBeVisible();
   });
 });
 

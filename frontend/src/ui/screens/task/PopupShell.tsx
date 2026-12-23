@@ -27,11 +27,13 @@ export function PopupShell(props: {
   close(): void;
   /** Under the name, such as why a task is suggested. */
   top?: ReactNode;
+  /** A state pill by the name, such as a paused practice's Paused. */
+  state?: ReactNode;
   /** What can be done to it first, then its fields. Actions that leave the popup for the calendar reach `leave`. */
   children: ReactNode;
   error?: string;
   /** The record's own way to go, at the bar's left, such as Delete task. */
-  remove?: { label: string; run(): void };
+  remove?: { label: string; run(): void; look?: 'destructive' };
   save?: { ref: Ref<HTMLButtonElement>; submit(event: FormEvent): void };
   /** Another class on the sheet, such as a note's. */
   className?: string;
@@ -77,6 +79,7 @@ export function PopupShell(props: {
                 )}
               </h2>
             )}
+            {props.state}
             {!phone && (
               <button className="taskpopclose" type="button" aria-label="Close" onClick={props.leave}>
                 <Icon name="close" />
@@ -97,9 +100,9 @@ export function PopupShell(props: {
         </div>
         <div className="taskpopbar">
           {props.remove && (
-            <button className="link taskpopdelete" type="button" onClick={props.remove.run}>
+            <Button variant={props.remove.look ?? 'link'} className="taskpopdelete" type="button" onClick={props.remove.run}>
               {props.remove.label}
-            </button>
+            </Button>
           )}
           {props.save ? (
             <>

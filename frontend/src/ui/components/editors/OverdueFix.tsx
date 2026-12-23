@@ -8,6 +8,7 @@ import { markMilestoneDone, moveMilestone } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import { fixSummary, previewMove, status, withStatusLine } from '../../../core/status';
 import { MilestoneDiamond } from '../MilestoneDiamond';
+import { Pill } from '../Pill';
 import { DropMilestone } from './DropMilestone';
 import { diamondFor } from './MilestoneEditor';
 import { usePlanChange } from './usePlanChange';
@@ -16,9 +17,10 @@ import { Button } from '../ds/Button';
 export function OverdueFix(props: { plan: ProjectPlan; ctx: PlanContext }) {
   const { plan, ctx } = props;
   const late = status(plan, ctx).late;
-  // Keyed by the milestone, so the next overdue one starts on the question.
+  // Keyed by the milestone, so the next overdue one starts on the question. Focusable, for the status line's Update
+  // date to bring it into view and focus.
   return late ? (
-    <div className="panel stack8 fixpanel" role="group" aria-label={fixSummary(plan, late.id, ctx).title}>
+    <div className="panel stack8 fixpanel" role="group" aria-label={`Milestone: ${late.title}, Overdue, Due ${fixSummary(plan, late.id, ctx).due}`} tabIndex={-1}>
       <OverdueQuestion key={late.id} plan={plan} ctx={ctx} milestoneId={late.id} />
     </div>
   ) : null;
@@ -36,10 +38,20 @@ export function OverdueQuestion(props: { plan: ProjectPlan; ctx: PlanContext; mi
   const m = plan.milestones.find((x) => x.id === milestoneId)!;
   const open = plan.tasks.filter((t) => t.milestone_id === milestoneId && !t.done_at && !t.cancelled_at).map((t) => t.id);
   const heading = (
-    <div className="strong">
-      <MilestoneDiamond state={diamondFor(plan, m, ctx)} />
-      Milestone: {f.title}
-    </div>
+    // The milestone's own heading's look and words.
+    <h2 className="fixhead">
+      <span className="mstitle">
+        <MilestoneDiamond state={diamondFor(plan, m, ctx)} />
+        <span>
+          <span className="sr">Milestone: </span>
+          {m.title}
+        </span>
+      </span>
+      <span className="sr">, </span>
+      <Pill>Overdue</Pill>
+      <span className="sr">, </span>
+      <span className="small quiet nobreak">Due {f.due}</span>
+    </h2>
   );
 
   const saved = (reverse: unknown) => {
@@ -56,8 +68,8 @@ export function OverdueQuestion(props: { plan: ProjectPlan; ctx: PlanContext; mi
             <Button variant="primary" size="compact" type="button" onClick={() => setMode('move')}>
               Update date
             </Button>
-            <Button size="compact" type="button" onClick={() => setMode('drop')}>
-              Drop milestone
+            <Button variant="destructive" size="compact" type="button" onClick={() => setMode('drop')}>
+              Drop milestone…
             </Button>
             <Button
               size="compact"

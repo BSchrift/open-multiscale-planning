@@ -35,6 +35,17 @@
   font-size: var(--fs-heading);
 }
 
+/* A state pill sits straight after the name, and the close button stays at the end. */
+[data-layout] .taskpophead h2:has(+ .pill) {
+  flex: 0 1 auto;
+}
+
+[data-layout] .taskpophead > .pill {
+  flex: none;
+  align-self: center;
+  margin-right: auto;
+}
+
 [data-layout] .taskpopname {
   display: flex;
   align-items: center;
@@ -259,4 +270,44 @@
 }
 [data-layout='phone'] .taskpopdates {
   font-size: var(--fs-label);
+}
+
+/* A popup section as one row: what it is, its own words, then its chevron; its fields open under it. */
+.sumsection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-stack);
+}
+
+.sumrow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+.sumlabel {
+  flex: none;
+  min-width: 4em;
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+}
+
+.sumvalue {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.sumrow > .ico {
+  flex: none;
+  align-self: center;
+  color: var(--ink-3);
 }

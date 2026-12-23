@@ -1,0 +1,1 @@
+Chosen days in a practice's schedule no longer look like its Save button.

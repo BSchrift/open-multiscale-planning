@@ -268,7 +268,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   if (movingBlock && moving) gridBlocks.push({ ...moving.at, id: MOVE, title: movingBlock.title, kind: movingBlock.kind, draft: true });
   let ghosts: GridGhost[] = [];
   const item = model.unscheduled.find((x) => x.id === openItem);
-  if (item && isThis) {
+  if (item && offset >= 0) {
     ghosts = item.offers.map((o) => ({ ...o, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => placeItem(item, o) }));
   }
   if (dropAt) gridBlocks.push({ ...dropAt.slot, id: 'drop', title: dropAt.item.title, kind: dropAt.item.kind, draft: true, fixed: true });
@@ -484,7 +484,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
             <div className="panel stack8 wkpanel" role="group" aria-label={item.title}>
               <LaneActions
                 item={item}
-                canPlace={isThis}
+                canPlace={offset >= 0}
                 onPlace={(slot) => placeItem(item, slot)}
                 onChoose={() => choose(item.id)}
                 onSkipDay={() => {

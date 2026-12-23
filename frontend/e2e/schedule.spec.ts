@@ -220,9 +220,9 @@ test("a practice's row reads its schedule, and on desktop Place the rest puts ea
   await expect(page.getByText('Placed 2 practice sessions at their set times this week.')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await startPlanningThenUndo(page);
-  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: phone ? 'Schedule' : '3. Schedule' }).click();
-  await expect(page.getByText('Practice, 30m on Tue around 7am, Wed around 9am').first()).toBeVisible();
-  await expect(page.getByText('Also this week: Wed 9am.')).toBeVisible();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
+  await expect(page.getByText('Practice, 30m on Tue at 7am, Wed at 9am').first()).toBeVisible();
+  await expect(page.getByText('Also this week: Wed, 9am.')).toBeVisible();
   await page.screenshot({ path: info.outputPath(`schedule-practice-${info.project.name}.png`) });
   if (phone) return expect(errors).toEqual([]);
   await page.getByRole('button', { name: 'Place the rest at suggested times' }).click();

@@ -27,7 +27,7 @@ test("Mark done in Project settings sends All 2 tasks to the goal's backlog, in 
   await page.getByRole('button', { name: /^Rye bread/ }).click();
   await page.getByRole('button', { name: 'Project settings' }).click();
   const settings = page.getByRole('dialog', { name: 'Project settings' });
-  await settings.getByRole('button', { name: 'Mark done' }).click();
+  await settings.getByRole('button', { name: 'Mark done…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Mark Rye bread done?' });
   await expect(dialog).toContainText('2 open tasks, 1h 30m');
   await expect(settings).toBeHidden();

@@ -70,14 +70,14 @@ export function Stepper(props: {
   const atMax = value + step > max;
   return (
     <div className="numstepper" role="group" aria-label={props.label} aria-labelledby={props.labelledBy}>
-      <Button variant="icon" outlined icon="minus" label={`${props.less}${of}`} aria-disabled={atMin || undefined} autoFocus={props.autoFocus} onClick={() => !atMin && props.onChange(value - step)} />
+      <Button type="button" variant="icon" outlined icon="minus" label={`${props.less}${of}`} aria-disabled={atMin || undefined} autoFocus={props.autoFocus} onClick={() => !atMin && props.onChange(value - step)} />
       <span className="stepvalue">
         <span aria-hidden="true">{props.shown(value)}</span>
         <span className="sr" role="status">
           {props.said(value)}
         </span>
       </span>
-      <Button variant="icon" outlined icon="plus" label={`${props.more}${of}`} aria-disabled={atMax || undefined} onClick={() => !atMax && props.onChange(value + step)} />
+      <Button type="button" variant="icon" outlined icon="plus" label={`${props.more}${of}`} aria-disabled={atMax || undefined} onClick={() => !atMax && props.onChange(value + step)} />
     </div>
   );
 }

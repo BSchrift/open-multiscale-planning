@@ -10,8 +10,10 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { halfOfPractice, partlyLeft, spentLine, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
 import { formatMinutes, formatTime, formatWeekday, localDate } from '../../../core/dates';
+import { minutesSaid } from '../../../core/dayWords';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
+import type { ToastLine } from '../../../core/toastWords';
 import type { Minutes } from '../../../core/types';
 import { useApp, useQuery } from '../../app/store';
 import { EST_STEPS } from '../EstimateSlider';
@@ -21,7 +23,9 @@ import { PromptFrame } from './BlockPrompts';
 import { formatRange } from './describe';
 import { useBlockActions } from './useBlockActions';
 import './missed.css';
+import { Stepper } from '../ds/Answers';
 import { Button } from '../ds/Button';
+import { Checkbox } from '../ds/Checkbox';
 import { Icon } from '../ds/Icon';
 
 type Choice = BlockAnswer['result'];
@@ -54,32 +58,35 @@ export function answerFor(b: BlockRow, choice: Choice, minutes: Minutes): BlockA
   return choice === 'partly' ? { result: 'partly', remaining_min: minutes } : { result: choice };
 }
 
-/** The toast for one row: 'Draft chapter five: done.' */
-export function saidOf(b: BlockRow, choice: Choice, minutes: Minutes, freed: number): string {
+/** The toast for one row: 'Draft chapter five: done.', or for a practice 'Answered Piano with Some, 15m worked.' */
+export function saidOf(b: BlockRow, choice: Choice, minutes: Minutes, freed: number): string | ToastLine {
   const name = nameOf(b);
-  if (b.practice_id) return { done: `${name}: did it.`, partly: `${name}: logged ${formatMinutes(minutes)}.`, not: `${name}: skipped.` }[choice];
+  if (b.practice_id) return { answered: choice === 'not' ? 'notdone' : choice, name, practice: true, minutes };
   if (choice === 'done') return `${name}: done${andLater(freed)}.`;
   return choice === 'partly' ? `${name}: partly, ${formatMinutes(minutes)} left.` : `${name}: not done. It's in To schedule.`;
 }
 
-export function Stepper(props: { block: BlockRow; value: Minutes; onChange(minutes: Minutes): void }) {
+/** The minutes left of a task, or worked on a practice, on the shared Stepper. */
+export function BlockStepper(props: { block: BlockRow; value: Minutes; onChange(minutes: Minutes): void }) {
   const { block, value } = props;
   const steps = stepsFor(block);
-  const less = steps.filter((m) => m < value).at(-1);
-  const more = steps.find((m) => m > value);
-  const what = block.practice_id ? 'done' : 'left';
+  // Counted by step, as an estimate's are uneven. A value between two of them, such as 1h 5m, moves to the next either way.
+  const at = steps.includes(value) ? steps.indexOf(value) : steps.filter((m) => m < value).length - 0.5;
+  const what = block.practice_id ? 'worked' : 'left';
   return (
-    <div className="missstepper">
-      <button type="button" aria-label={`Less time ${what}: ${nameOf(block)}`} disabled={less == null} onClick={() => less != null && props.onChange(less)}>
-        −
-      </button>
-      <span aria-live="polite">
-        {formatMinutes(value)} {what}
-      </span>
-      <button type="button" aria-label={`More time ${what}: ${nameOf(block)}`} disabled={more == null} onClick={() => more != null && props.onChange(more)}>
-        +
-      </button>
-    </div>
+    <Stepper
+      label={`Time ${what}: ${nameOf(block)}`}
+      value={at}
+      step={Number.isInteger(at) ? 1 : 0.5}
+      min={0}
+      max={steps.length - 1}
+      onChange={(i) => props.onChange(steps[i]!)}
+      shown={() => `${formatMinutes(value)} ${what}`}
+      said={() => `${minutesSaid(value)} ${what}`}
+      less={`Less time ${what}`}
+      more={`More time ${what}`}
+      name={nameOf(block)}
+    />
   );
 }
 
@@ -357,7 +364,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
                 <div className="missname">
                   <BlockName block={{ ...b, title: nameOf(b) }} className="rowname" />
                 </div>
-                <Stepper block={b} value={valueOf(b)} onChange={(m) => setMinutes((all) => ({ ...all, [b.id]: m }))} />
+                <BlockStepper block={b} value={valueOf(b)} onChange={(m) => setMinutes((all) => ({ ...all, [b.id]: m }))} />
               </div>
             ))}
             {stepRows.length > 1 && stepRows.some((b) => !b.practice_id) && <p className="small quiet">Each starts at what was left before.</p>}
@@ -367,7 +374,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
             <div key={b.id} className="missrow" role="group" aria-label={nameOf(b)} data-id={b.id} tabIndex={-1}>
               {selecting ? (
                 <label className="misstick">
-                  <input type="checkbox" aria-label={nameOf(b)} checked={ticked.has(b.id)} onChange={() => tick(b.id)} />
+                  <Checkbox aria-label={nameOf(b)} checked={ticked.has(b.id)} onChange={() => tick(b.id)} />
                   <span className="missname grow">{nameOf(b)}</span>
                   <span className="small quiet">
                     {day(b)} {formatTime(b.start, zone)}

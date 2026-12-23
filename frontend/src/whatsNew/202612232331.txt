@@ -1,0 +1,1 @@
+A practice opens like a task: when, where, then details, each a row you can open.

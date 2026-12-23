@@ -99,7 +99,7 @@ test('Times a week with a longer session and no set time saves as one line, and 
   await expect(length).toHaveAttribute('aria-valuetext', '30 minutes');
   await expect(editor.getByText('3 sessions, 1h 30m a week')).toBeVisible();
   await editor.getByRole('radio', { name: 'Any time' }).click();
-  await expect(editor.getByLabel('Usual time')).toHaveCount(0);
+  await expect(editor.getByLabel('Starts at')).toHaveCount(0);
   await editor.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved Stretch: 3 times a week, 30m each, preferably on weekends, any time.')).toBeVisible();
 

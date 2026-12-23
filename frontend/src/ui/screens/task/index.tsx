@@ -42,6 +42,7 @@ import { useToast } from '../../components/Toast';
 import { datesError, datesFields, TaskDates } from './TaskDates';
 import type { DatesFor } from './TaskDates';
 import { TaskActions } from './TaskActions';
+import { PopupSections } from './PopupSections';
 import { PopupShell } from './PopupShell';
 import './task.css';
 import { Button, TagField, useTagList } from '../../components/ds';
@@ -336,40 +337,52 @@ function TaskPopup(props: {
       remove={{ label: 'Delete task', run: deleteTask }}
       save={{ ref: saveRef, submit: save }}
     >
-      {props.block || <TaskActions task={task} />}
-      {attachedFirst && attachments}
-      <EstimateSlider label="Time estimate" value={estimate} onChange={setEstimate} />
-      <SearchSelect
-        className="popfield"
-        label="Belongs to"
-        phone={phone}
-        value={place}
-        options={choices.map((p) => ({ value: p.value, label: p.label, off: repeats && p.goalId ? 'Not for a repeating task' : undefined, split: p === here }))}
-        placeholder="Search places"
-        describedBy={note ? noteId : undefined}
-        onChange={setPlace}
+      <PopupSections
+        block={props.block || <TaskActions task={task} />}
+        when={
+          <>
+            <EstimateSlider label="Time estimate" value={estimate} onChange={setEstimate} />
+            <TaskDates
+              kind={dates}
+              draft={draft}
+              said={!!note}
+              put={(patch) => {
+                setDraft((d) => ({ ...d, ...patch }));
+                setError('');
+              }}
+            />
+          </>
+        }
+        where={
+          <>
+            <SearchSelect
+              className="popfield"
+              label="Belongs to"
+              phone={phone}
+              value={place}
+              options={choices.map((p) => ({ value: p.value, label: p.label, off: repeats && p.goalId ? 'Not for a repeating task' : undefined, split: p === here }))}
+              placeholder="Search places"
+              describedBy={note ? noteId : undefined}
+              onChange={setPlace}
+            />
+            {/* In the field's description, so it's heard as it appears and on returning to the field. */}
+            <div id={noteId} className="small quiet" role="status">
+              {note}
+            </div>
+          </>
+        }
+        tags={
+          tagsReadable && (
+            // The tag list is read on first reaching the field, by pointer or by Tab.
+            <div onFocus={known.load} onPointerDown={known.load}>
+              <TagField tags={tags} onChange={setTagsHere} known={known.known} colourOf={(tag) => colourOf(tag, props.settings ?? {})} phone={phone} />
+            </div>
+          )
+        }
+        details={<NotesField value={notes} onChange={setNotes} />}
+        attachments={attachments}
+        attachedFirst={attachedFirst}
       />
-      {/* In the field's description, so it's heard as it appears and on returning to the field. */}
-      <div id={noteId} className="small quiet" role="status">
-        {note}
-      </div>
-      <TaskDates
-        kind={dates}
-        draft={draft}
-        said={!!note}
-        put={(patch) => {
-          setDraft((d) => ({ ...d, ...patch }));
-          setError('');
-        }}
-      />
-      {tagsReadable && (
-        // The tag list is read on first reaching the field, by pointer or by Tab.
-        <div onFocus={known.load} onPointerDown={known.load}>
-          <TagField tags={tags} onChange={setTagsHere} known={known.known} colourOf={(tag) => colourOf(tag, props.settings ?? {})} phone={phone} />
-        </div>
-      )}
-      <NotesField value={notes} onChange={setNotes} />
-      {!attachedFirst && attachments}
     </PopupShell>
   );
 }

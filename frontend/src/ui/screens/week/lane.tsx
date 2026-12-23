@@ -2,13 +2,14 @@
 // suggested times.
 
 import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, today, weekday, weekStart } from '../../../core/dates';
+import { minutesSaid } from '../../../core/dayWords';
 import { whySaid } from '../../../core/setTimes';
 import { practiceTime } from '../../../core/slots';
 import type { Slot, SlotContext } from '../../../core/slots';
 import { useApp } from '../../app/store';
 import { dragCard } from '../../components/weekgrid';
 import { KIND_WORD } from '../../components/blocks/describe';
-import { DAY_NAMES, sayMinutes, sayTime } from '../../components/editors/PracticeSchedule';
+import { DAY_NAMES, sayTime } from '../../components/editors/PracticeSchedule';
 import { TaskName } from '../../components/task/TaskName';
 import { useOpenPractice } from '../../components/blocks/BlockName';
 import { dayName } from '../../components/weekgrid';
@@ -34,12 +35,12 @@ const sessionDay = (item: LaneItem) => {
   return { day, time: practiceTime(item.practice, day) };
 };
 
-/** What a chip on Week's days says to a screen reader after its name: '30 minutes on Friday around 9:30 AM', or its
+/** What a chip on Week's days says to a screen reader after its name: '30 minutes on Friday at 9:30 AM', or its
  *  line and dates. */
 export function laneWords(item: LaneItem): string {
   const s = sessionDay(item);
-  if (s && item.why) return `${sayMinutes(item.length)} on ${DAY_NAMES[s.day]}, ${sayTime(item.why.time)} ${item.why.why}`;
-  if (s) return `${sayMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? '' : ` around ${sayTime(s.time)}`}`;
+  if (s && item.why) return `${minutesSaid(item.length)} on ${DAY_NAMES[s.day]}, ${sayTime(item.why.time)} ${item.why.why}`;
+  if (s) return `${minutesSaid(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? '' : ` at ${sayTime(s.time)}`}`;
   if (item.practice || item.carried) return item.line.replace(' · ', ', ');
   const when = datesText(item.dates);
   const why = item.why ? `, ${sayTime(item.why.time)} ${item.why.why}` : '';
@@ -109,7 +110,7 @@ export function LaneCard(props: {
  */
 export function LaneActions(props: {
   item: LaneItem;
-  /** Off for weeks other than this one, which plan through Schedule. */
+  /** Off for weeks gone by. */
   canPlace: boolean;
   onPlace(slot: Slot): void;
   onChoose?(): void;
@@ -133,7 +134,7 @@ export function LaneActions(props: {
   const when = datesText(item.dates);
   const s = sessionDay(item);
   const sub = s
-    ? `Practice, ${formatMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? ', any time' : `, usually ${formatTimeOfDay(s.time)}`}`
+    ? `Practice, ${formatMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? ', any time' : `, at ${formatTimeOfDay(s.time)}`}`
     : item.practice
       ? `Practice, ${item.line.replace(' · ', ', ')}`
       : item.carried

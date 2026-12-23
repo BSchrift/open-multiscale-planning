@@ -360,11 +360,11 @@ test('a practice session that ended offers All, Partly or Skipped, logs less whe
   const prompt = page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Piano practice')).toBeVisible();
   // All, Partly or Skipped first; Partly asks how much, from half the session.
-  await expect(prompt.getByRole('button', { name: 'All 30m' })).toBeVisible();
+  await expect(prompt.getByRole('button', { name: 'Did it' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('practice-prompt.png') });
   const partly = prompt.getByRole('button', { name: 'Partly' });
   if (phone) {
-    await expectTapTarget(prompt.getByRole('button', { name: 'All 30m' }));
+    await expectTapTarget(prompt.getByRole('button', { name: 'Did it' }));
     await expectTapTarget(partly);
     await expectTapTarget(prompt.getByRole('button', { name: 'Skipped' }));
   }

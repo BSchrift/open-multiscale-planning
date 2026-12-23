@@ -75,7 +75,7 @@ export function ProjectAdd(props: {
     else {
       const added = await add.run(fields);
       id = added?.id;
-      if (added) toast.show(`Project added, ${formatDate(start)} to ${formatDate(end)}.`, { step: { name: 'Add project', words: `Added project ${name}.`, subject: { type: 'project', id: added.id }, ...added.undo } });
+      if (added) toast.show(`Added ${name}, ${formatDate(start)} to ${formatDate(end)}.`, { step: { name: 'Add project', words: `Added ${name}.`, subject: { type: 'project', id: added.id }, ...added.undo } });
     }
     if (!id) return;
     props.onAdded?.(id);

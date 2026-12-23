@@ -1009,7 +1009,9 @@ describe('the layer stack', () => {
       );
       const main = container.querySelector('main')!;
       await userEvent.click(screen.getByRole('button', { name: 'Open' }));
-      const layer = (screen.queryByRole('dialog', { name: 'Layer' }) ?? screen.getByRole('menu', { name: 'Layer' })) as HTMLElement;
+      const opened = (screen.queryByRole('dialog', { name: 'Layer' }) ?? screen.getByRole('menu', { name: 'Layer' })) as HTMLElement;
+      // On phone a menu is in a sheet, with its head.
+      const layer = opened.closest<HTMLElement>('.imenu') ?? opened;
       expect(topLayer()).toBe(layer);
       expect(layer).not.toHaveAttribute('aria-modal');
       expect(main).toHaveAttribute('inert');

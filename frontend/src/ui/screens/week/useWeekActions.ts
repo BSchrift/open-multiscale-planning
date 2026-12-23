@@ -23,6 +23,7 @@ import { applyShiftDays, keepDaysFree } from '../../../core/shiftDays';
 import type { ShiftChoices, ShiftCounts, ShiftPreview } from '../../../core/shiftDays';
 import { plural } from '../../../core/words';
 import { resetWeek } from '../../../core/weekReset';
+import { sessionFor } from './data';
 import type { Placeable } from './data';
 
 /** "Moved 2 blocks. 1 to schedule.", or with nothing to move, "Kept 2 days free." */
@@ -79,7 +80,7 @@ export function useWeekActions() {
     /** A set day's session is placed for its own day, wherever it lands; a day with one of its sessions refuses another. */
     place: async (item: Placeable, slot: Slot) => {
       const times = slotInstants(slot, zone);
-      const done = await record((w) => (item.practice ? placeSession(w, item.practice.id, times, clock, item.dates?.from) : placeBlock(w, item.id, times, clock)));
+      const done = await record((w) => (item.practice ? placeSession(w, item.practice.id, times, clock, sessionFor(item, slot.date)) : placeBlock(w, item.id, times, clock)));
       if (!done) return undefined;
       if (!done.reverse.writes.length) return void already(item.title, slot.date);
       toast.show(`Placed ${item.title}, ${at(slot)}`, { step: { name: 'Place', subject: itemOf(item), ...done } });

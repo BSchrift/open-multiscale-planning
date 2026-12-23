@@ -20,7 +20,7 @@ import { Button } from '../ds/Button';
 
 export function PlanCard(props: {
   card: Card;
-  /** The Now card's Start, or a question open, holds the view's fill, so Start planning is outlined (docs/design.md). */
+  /** The Now card's Start, a question open or phone's + holds the view's fill, so Start planning is outlined (docs/design.md). */
   held?: boolean;
   /** How many tasks Schedule has left to place, when what draws the card has read its week. */
   toPlace?: number | undefined;
@@ -69,8 +69,8 @@ export function PlanCard(props: {
         <span key={c}>
           {i > 0 && ' '}
           <span className="nb">
-            {i > 0 && '· '}
             <span>{c}</span>
+            {i < lines.length - 1 && ' ·'}
           </span>
         </span>
       ))}

@@ -92,7 +92,7 @@ export function PlanningTimes(props: {
       />
       {!now && times.length === 0 && <p className="small">No open time fits it.</p>}
       {!changing && (
-        <div>
+        <div className="row tsacts">
           <Button variant="quiet" size="compact" type="button" onClick={() => setChanging(true)}>
             Change length
           </Button>

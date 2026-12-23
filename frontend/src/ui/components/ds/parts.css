@@ -690,6 +690,12 @@ button.lrowtitle:focus-visible::after {
   gap: var(--space-2);
 }
 
+/* At large text, one to a line at one width, as the buttons under them are. */
+:root[data-text='large'] :is(.timeoffers, .tsacts) {
+  flex-direction: column;
+  align-items: stretch;
+}
+
 .rowq {
   display: flex;
   flex-wrap: wrap;
@@ -1239,8 +1245,10 @@ button.lrowtitle:focus-visible::after {
   font-weight: var(--fw-strong);
 }
 
-.tssechead .kindmark {
-  margin-inline-end: var(--space-2);
+/* Its words wrap beside its kind's mark, never under it. */
+.tssechead {
+  display: flex;
+  gap: var(--space-2);
 }
 
 .tssechead .quiet {

@@ -62,7 +62,6 @@
     "screens/task/index.tsx": 1,
     "screens/today/ShiftPanel.tsx": 1,
     "screens/week/Desktop.tsx": 1,
-    "screens/week/Phone.tsx": 1,
     "screens/week/reset.tsx": 1
   },
   "confirm": {

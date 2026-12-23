@@ -14,7 +14,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW, SAMPLE } from './pick-sample';
-import { openBlock, openStrip, todayRead } from './today';
+import { openBlock, openStrip, todayRead, waitingSheet } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "the phone's layout"));
@@ -675,4 +675,56 @@ test("at the largest text, Needs a new time's week pills wrap their dates inside
   for (const pill of boxes) expect(pill.x + pill.width, 'a pill ends inside the group').toBeLessThanOrEqual(card!.x + card!.width + 0.5);
   expect(await spills(pills), 'words outside a pill').toEqual([]);
   await page.screenshot({ path: info.outputPath('pick-new-time-53.png') });
+});
+
+// Wednesday, with two of Tuesday's blocks to answer and an hour picked with no time yet.
+const waiting: Seed[] = [
+  week[0]!,
+  week[1]!,
+  { type: 'task', id: 'w1', fields: { kind: 'project', project_id: 'p', title: 'Check the figures', estimate_min: 60 } },
+  { type: 'task', id: 'w2', fields: { kind: 'project', project_id: 'p', title: 'Email the team', estimate_min: 60 } },
+  { type: 'task', id: 'w3', fields: { kind: 'project', project_id: 'p', title: 'Draft the summary', estimate_min: 60 } },
+  { type: 'week_pick', id: 'pick:2026-11-02:w3', fields: { week_start: '2026-11-02', task_id: 'w3', minutes: 60 } },
+  block('m1', 3, '13:00', '14:00', { task_id: 'w1' }),
+  block('m2', 3, '15:00', '16:00', { task_id: 'w2' }),
+];
+async function openWaiting(page: Page) {
+  await page.clock.install({ time: new Date(at(4, '14:00')) });
+  await openSeeded(page, waiting);
+  await todayRead(page, true);
+  await textSize(page, 53);
+}
+
+test("at the largest text, Select's buttons in the blocks to answer sheet stay over its rows, and the row that opens it grows with its words", async ({ page }, info) => {
+  await openWaiting(page);
+  const row = page.getByRole('button', { name: /^To schedule, .*, 2 to answer$/ });
+  expect(await row.evaluate((el) => parseFloat(getComputedStyle(el.querySelector('.sfcounts')!).fontSize))).toBeGreaterThan(40);
+  await row.click();
+  await page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: /^Answer/ }).click();
+  const sheet = page.getByRole('dialog', { name: '2 blocks to answer' });
+  await sheet.getByRole('button', { name: 'Select', exact: true }).click();
+  await settled(page);
+  const cancel = (await sheet.getByRole('button', { name: 'Cancel' }).boundingBox())!;
+  const first = (await sheet.getByRole('group', { name: 'Check the figures' }).boundingBox())!;
+  expect(cancel.y + cancel.height).toBeLessThanOrEqual(first.y + 1);
+  await page.screenshot({ path: info.outputPath('answer-select-largest.png') });
+});
+
+test('at the largest text, a block placed by hand waits in view between the day row and the placing bar, whose buttons are one width', async ({ page }, info) => {
+  await openWaiting(page);
+  await (await waitingSheet(page)).getByRole('button', { name: 'Draft the summary' }).click();
+  await page.getByRole('dialog', { name: 'Draft the summary' }).getByRole('button', { name: 'Choose a time' }).click();
+  const draft = page.locator('.dragblock.draft');
+  await expect(draft).toBeFocused();
+  const bar = page.locator('.tray.dragbar');
+  await expect
+    .poll(async () => {
+      const [b, over, under] = [(await draft.boundingBox())!, (await page.locator('.sffold').boundingBox())!, (await bar.boundingBox())!];
+      return b.y >= over.y + over.height - 1 && b.y + b.height <= under.y + 1;
+    })
+    .toBe(true);
+  const [place, cancel] = await Promise.all(['Place here', 'Cancel'].map(async (name) => (await bar.getByRole('button', { name }).boundingBox())!));
+  expect(place!.width).toBe(cancel!.width);
+  expect(place!.y).toBeLessThan(cancel!.y);
+  await page.screenshot({ path: info.outputPath('placing-largest.png') });
 });

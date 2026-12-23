@@ -20,9 +20,9 @@ const SOON_MS = 15 * 60_000;
 export function StretchRow(props: { stretch: Stretch; first: boolean; onGone(after: Element | null): void }) {
   const { stretch, first } = props;
   const p = { stretch, first };
-  // Place here holds the fill while something's placed by hand.
-  const held = useContext(PlacingHolds);
   const { clock, layout } = useApp();
+  // Phone's + holds the view's fill, and Place here while something's placed by hand.
+  const held = useContext(PlacingHolds) || layout === 'phone';
   const planning = usePlanningTimes(p);
   const act = usePlanningActions();
   const [choosing, setChoosing] = useState(false);
@@ -76,7 +76,7 @@ export function StretchRow(props: { stretch: Stretch; first: boolean; onGone(aft
               Schedule for {shortTime(best)}
             </Button>
           ))}
-        <Button variant={best ? 'secondary' : 'primary'} className={btn} type="button" aria-label={`Schedule… planning ${name}`} onClick={() => setChoosing(true)}>
+        <Button variant={best || held ? 'secondary' : 'primary'} className={btn} type="button" aria-label={`Schedule… planning ${name}`} onClick={() => setChoosing(true)}>
           Schedule…
         </Button>
       </div>

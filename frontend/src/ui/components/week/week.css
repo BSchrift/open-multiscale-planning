@@ -339,10 +339,10 @@
   vertical-align: text-bottom;
 }
 
-/* What waits, as a ListRow: its words in ink from the start, its chevron in the row's trailing column, and
-   the words' button stretched over the whole row. At the largest text the words stop at Caption, so the row stays a
-   row under the strip. */
+/* What waits, as a ListRow: To schedule over its counts, wrapping as they grow, its chevron in the row's trailing column
+   at any text size, and the words' button stretched over the whole row. */
 [data-layout='phone'] .sfrow { position: relative; flex: 1 1 100%; padding: 0; }
+:root[data-text='large'] [data-layout='phone'] .sfrow { grid-template-columns: minmax(0, 1fr) auto; }
 [data-layout='phone'] .sfrow .lrowtrail { display: flex; color: var(--ink-2); }
 [data-layout='phone'] .sfwait {
   display: block;
@@ -357,8 +357,7 @@
   text-align: start;
 }
 [data-layout='phone'] .sfwait::after { content: ''; position: absolute; inset: 0; }
-[data-layout='phone'] .sfwait .sfwords { text-wrap: balance; }
-:root[data-text='large'] [data-layout='phone'] .sfwait { --fs-caption: min(calc(12 * var(--pt)), calc(12px * 23 / 17)); --lh-caption: min(calc(16 * var(--pt)), calc(16px * 23 / 17)); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+[data-layout='phone'] .sfwait .sfcounts { display: block; color: var(--ink-2); font-weight: var(--fw-regular); }
 
 @media (prefers-reduced-motion: reduce) {
   [data-layout='phone'] .sfdot,

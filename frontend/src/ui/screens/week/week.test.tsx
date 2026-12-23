@@ -941,11 +941,11 @@ describe('To schedule on Week', () => {
     };
     let sheet = await day(/^Tue/);
     const card = within(sheet).getAllByRole('button', { name: 'Piano practice' })[0]!;
-    expect(within(card.closest('li')!).getByText('Tue · 6:30pm is taken')).toBeVisible();
+    expect(within(card.closest('li')!).getByText(/sessions left · 30m each/)).toHaveTextContent(/Tue · 6:30pm is taken/);
     await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     sheet = await day(/^Thu/);
-    const thu = within(sheet).getAllByRole('button', { name: 'Piano practice' })[0]!;
-    expect(within(thu.closest('li')!).getByText('30m · usually 6:30pm')).toBeVisible();
+    // One row for the practice, whichever of its days is shown.
+    expect(within(sheet).getAllByRole('button', { name: 'Piano practice' })).toHaveLength(1);
   });
 
   it('a day away has no set-day session waiting', async () => {
@@ -973,7 +973,7 @@ describe('To schedule on Week', () => {
 
   it('a count waits above the week as sessions still to place, and a drop on a day with one is refused', async () => {
     const t = await open({ seed: async (w) => (await picks(w), w.set('practice', 'pr', { per: 'week', target_min: 90, sessions: 3 })) });
-    const card = await screen.findByRole('button', { name: 'Piano practice, 2 more this week, 30m each, Practice, to schedule' });
+    const card = await screen.findByRole('button', { name: 'Piano practice, 2 sessions left, 30m each, Practice, to schedule' });
     expect(within(screen.getByRole('region', { name: 'To schedule' })).getByText('3 · 3h')).toBeVisible();
     const wed = document.querySelector('[data-drop-date="2026-11-04"]')!;
     rect(wed, 442, 100);

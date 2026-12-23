@@ -218,6 +218,18 @@ p {
   bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 12px);
 }
 
+/* The placing bar floats across the page, and the + goes while it holds the view's one fill. */
+[data-layout='phone']:has(.pane[aria-hidden='false'] .tray.dragbar) .fab {
+  display: none;
+}
+
+[data-layout='phone'] .tray.dragbar {
+  right: var(--space-4);
+  border-color: var(--line);
+  background: var(--raised);
+  color: var(--ink);
+}
+
 /* The docked tray clears the tab bar and the home indicator, centred on the + button beside it. */
 [data-layout='phone'] .tray {
   bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 16px);

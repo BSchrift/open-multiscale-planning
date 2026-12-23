@@ -830,6 +830,8 @@ describe('placing planning from Choose a time, on Today', () => {
     const t = await placing(later, close);
     expect(await handle()).toHaveFocus();
     expect(screen.getByText('Placing Plan the week of Nov 9, 45m')).toBeVisible();
+    // The bar's one filled button comes last.
+    expect([...document.querySelectorAll('.dragbar .btn')].map((b) => b.textContent)).toEqual(['Cancel', 'Place here']);
     // Nothing else changes while it's placed.
     expect(await menuItems()).not.toContain("Change this week's plan");
     (await handle()).focus();

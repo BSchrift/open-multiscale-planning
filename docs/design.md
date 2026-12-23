@@ -340,7 +340,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the time as the slider does; a tap outside, VoiceOver's escape or Esc closes it and focus comes back to the value. An
   app installed before the wheel keeps the field.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
-  opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
+  opens. On desktop it hangs at a point in the popover look, on phone it's a sheet of 44pt rows under a sheet's head, at
+  every text size; the Mac app draws the same items as macOS's own menu
   (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
   where it's shown but never registered: the screen handles the key itself. It has no type-to-select and shows labels
   only, so a list to search or one with a second line per row is a `SearchList` in a `Popover` instead. It's drawn at

@@ -54,15 +54,18 @@ export function usePlaceAsk(): string | null {
   );
 }
 
-/** A row's meta: its length and why it waits, or a set day's warning. */
+/** A row's meta: its length and why it waits, or a set day's warning, after the sessions left when it stands for several. */
 function RowMeta(props: { item: LaneItem }) {
   const { item } = props;
   if (!item.why || !item.dates) return item.line;
   return (
-    <span className="lanewarn">
-      <Icon name="warning" size={16} />
-      {`${formatWeekday(item.dates.from)} · ${whySaid(item.why, false)}`}
-    </span>
+    <>
+      {item.days && `${item.line} `}
+      <span className="lanewarn">
+        <Icon name="warning" size={16} />
+        {`${formatWeekday(item.whyOn ?? item.dates.from)} · ${whySaid(item.why, false)}`}
+      </span>
+    </>
   );
 }
 
@@ -123,7 +126,8 @@ export function ToScheduleSection(props: { id: string; week?: LocalDate | undefi
   const week = props.week ?? current;
   const lane = useToSchedule(week === current ? on : week);
   const headId = useId();
-  const item = lane?.model.waiting.find((x) => x.id === props.id);
+  // A practice's later set day, opened from its card on Week's days, is in its row here, so it's found on its own.
+  const item = lane?.model.waiting.find((x) => x.id === props.id) ?? lane?.model.unscheduled.find((x) => x.practice && x.id === props.id);
   if (!lane || !item) return null;
   const asking = !!item.carried?.stale;
   const placeable = !asking && week === current;
@@ -144,10 +148,13 @@ export function ToScheduleSection(props: { id: string; week?: LocalDate | undefi
     <section className="tssec" aria-labelledby={headId}>
       <h3 id={headId} className="tssechead">
         {/* Passed over at the last planning, it says why, as Still want this? asks below. */}
-        <KindMark kind={KIND[item.kind]} /> To schedule <span className="quiet">{item.carried?.stale ? `${formatMinutes(item.left)} · ${item.carried.reason}` : item.line}</span>
+        <KindMark kind={KIND[item.kind]} />
+        <span>
+          To schedule <span className="quiet">{item.carried?.stale ? `${formatMinutes(item.left)} · ${item.carried.reason}` : item.line}</span>
+        </span>
       </h3>
       {asking && <RowQuestion question="Still want this?" keep="Keep" drop="Drop" onKeep={() => void act.keep(item.carried!)} onDrop={run(() => act.drop(item.carried!, item.task))} />}
-      {placeable && item.offers.length === 0 && <p className="small">{s ? `No open time on ${DAY_NAMES[s.day]}.` : 'No open time fits it this week.'}</p>}
+      {placeable && item.offers.length === 0 && <p className="small">{s && !item.days ? `No open time on ${DAY_NAMES[s.day]}.` : 'No open time fits it this week.'}</p>}
       {placeable && (
         <TimeOffers
           label={`Suggested times for ${item.title}`}
@@ -163,7 +170,7 @@ export function ToScheduleSection(props: { id: string; week?: LocalDate | undefi
         />
       )}
       {placeable && item.note && <p className="small quiet">{item.note}</p>}
-      <div className="row">
+      <div className="row tsacts">
         {s && (
           <Button size="compact" type="button" onClick={run(() => act.skipDay(item, lane.week))}>
             Skip {DAY_NAMES[s.day]}

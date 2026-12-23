@@ -129,7 +129,7 @@ export async function openStrip(page: Page): Promise<Locator> {
  * among them, and missed blocks. On today the count opens Plan today first, whose link leads there.
  */
 export async function waitingSheet(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: /\d+ (today|this week|next week)|\d+ to answer|^Connect Google Calendar$/ }).click();
+  await page.getByRole('button', { name: /\d+ (today|this week|next week)|\d+ (blocks? )?to answer|^Connect Google Calendar$/ }).click();
   const plan = page.getByRole('dialog', { name: 'Plan today' });
   const sheet = page.getByRole('dialog', { name: 'To schedule' });
   await expect(plan.or(sheet)).toBeVisible();

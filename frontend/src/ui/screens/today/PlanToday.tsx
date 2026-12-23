@@ -39,6 +39,7 @@ import type { ToScheduleGroup, ToScheduleItem } from '../../components/ds/ToSche
 import { useToast } from '../../components/Toast';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { dayName } from '../../components/weekgrid';
+import { sessionFor } from '../week/data';
 import type { LaneItem } from '../week/data';
 import { DragDay } from '../week/DragDay';
 import { useLanding } from '../week/landing';
@@ -162,7 +163,7 @@ function usePlanToday(data: TodayData) {
   const place = async (row: Row, slot: Slot) => {
     const x = row.item;
     const at = slotInstants(slot, clock.zone());
-    const made = await record.run((w) => (x.practice ? placeSession(w, x.practice.id, at, clock, x.dates?.from) : placeBlock(w, x.id, at, clock)));
+    const made = await record.run((w) => (x.practice ? placeSession(w, x.practice.id, at, clock, sessionFor(x, slot.date)) : placeBlock(w, x.id, at, clock)));
     if (!made?.reverse.writes.length) return false;
     const placed = { slot, reverse: made.reverse };
     set(row.key, { placed });

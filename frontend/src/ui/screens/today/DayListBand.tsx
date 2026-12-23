@@ -71,7 +71,10 @@ export function DayListBand(props: {
       // Out of sight, as behind another tab, there's nothing to measure, and it stays as it was.
       if (!el.offsetHeight) return;
       const fold = parseFloat(getComputedStyle(pane).getPropertyValue('--fold-band')) || 0;
-      const fits = !big && fold + el.offsetHeight <= window.innerHeight / 3;
+      // Less what's on its way out: a ticked row as it fades, with the row after it already showing, and "1 done" or No
+      // day yet as it closes. Unpinned for that half second, the list would take the page with it.
+      const going = [...el.querySelectorAll<HTMLElement>('.dlrow.leaving, .foldbox[data-shut]')].reduce((sum, part) => sum + part.offsetHeight, 0);
+      const fits = !big && fold + el.offsetHeight - going <= window.innerHeight / 3;
       // On the list now, as well as on its next draw: opened with No day yet kept open, Today lands with the list in view
       // when it isn't pinned (place.ts), in this same draw.
       el.classList.toggle('pinned', fits);

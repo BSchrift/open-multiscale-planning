@@ -108,6 +108,42 @@ test.describe('phone', () => {
     await expect(band.getByRole('checkbox', { name: 'Water the plants done' })).toBeChecked();
   });
 
+  test('open with one task and still pinned, the day scrolled, a task given today or ticked there leaves the page where it is', async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    // One row for today, and one with no day.
+    await open(page, [...DAY.filter((s) => s.id !== 't-email' && s.id !== 't-stamps'), ...picked('n-gate', 'Fix the gate', 30)]);
+    const band = list(page);
+    await noDay(band).tap();
+    await expect(page.locator('.foldbox[data-moving]')).toHaveCount(0);
+    await expect(band).toHaveClass(/\bpinned\b/);
+    const today = page.locator('.pane[aria-label="Today"]');
+    await today.evaluate((p) => p.scrollBy(0, 300));
+    const top = await today.evaluate((p) => p.scrollTop);
+    await band.evaluate((el) => {
+      const seen = window as unknown as { unpinned: number };
+      seen.unpinned = 0;
+      new MutationObserver(() => void (el.classList.contains('pinned') || seen.unpinned++)).observe(el, { attributeFilter: ['class'] });
+    });
+    const held = async () => {
+      await expect(band.locator('.leaving, .foldbox[data-moving]')).toHaveCount(0);
+      expect(await page.evaluate(() => (window as unknown as { unpinned: number }).unpinned)).toBe(0);
+      await expect(band).toHaveClass(/\bpinned\b/);
+      await expect.poll(() => today.evaluate((p) => p.scrollTop)).toBeCloseTo(top, -1);
+    };
+    await button(band, 'Today, add day: Fix the gate').tap();
+    await expect(noDay(band)).toHaveCount(0);
+    await expect(band.getByRole('checkbox', { name: 'Fix the gate done' })).toBeVisible();
+    await expect(band.getByRole('button', { name: /^For today/ })).toBeFocused();
+    await held();
+    await page.getByRole('button', { name: 'Undo' }).tap();
+    await expect(button(band, 'Today, add day: Fix the gate')).toBeVisible();
+    await held();
+    await band.getByRole('checkbox', { name: 'Fix the gate done' }).tap();
+    await expect(page.getByText('Marked Fix the gate done.')).toBeVisible();
+    await expect(noDay(band)).toHaveCount(0);
+    await held();
+  });
+
   test('kept open, Today opens with the list under the day row; closed, pinned over the time Today opens at', async ({ page }) => {
     await open(page, [...DAY, ...WAITING]);
     const band = list(page);

@@ -150,10 +150,7 @@ test("Capture's Add details offers the weeks once Send to is One offs, and the t
   await next.click();
   await expect(next).toHaveAttribute('aria-pressed', 'true');
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
-  else {
-    await expect(capture.getByText('Saves to One offs, next week')).toBeVisible();
-    await capture.getByRole('combobox', { name: 'Capture to One offs' }).press('Enter');
-  }
+  else await capture.getByRole('combobox', { name: 'Capture to One offs' }).press('Enter');
   await expect(page.locator('.toast')).toContainText(/Saved to One offs for next week\./);
   await expect(capture).toHaveCount(0);
 

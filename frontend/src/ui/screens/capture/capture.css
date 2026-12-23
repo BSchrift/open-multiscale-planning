@@ -224,7 +224,21 @@
    keeps one height while it's open, so the field stays put as matches come and go. Above the keyboard it gives way,
    down to a row, so the field and Save stay in view rather than the sheet scrolling them away. */
 [data-layout='phone'] .sheet > .capform.listing {
+  gap: var(--space-2);
   min-height: 0;
+}
+
+/* The head and the foot close up around it too, so a small phone has room for a match above its keyboard. */
+[data-layout='phone'] .sheet.caplisting {
+  gap: 0;
+}
+
+[data-layout='phone'] .sheet.caplisting > .sheetgrab {
+  margin-bottom: calc(-1 * var(--space-2));
+}
+
+[data-layout='phone'] .capform.listing > .sheetfoot {
+  padding-bottom: max(var(--space-2), calc(env(safe-area-inset-bottom) - var(--keyboard, 0px)));
 }
 
 /* Listing on its own, with no draft above it to keep in view, the sheet may rise to just under the status bar, so a small

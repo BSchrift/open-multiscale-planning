@@ -506,32 +506,79 @@ describe('Toast', () => {
     }
   });
 
-  it('moves as its page scrolls, above a marked button in view, and a bar taller than the screen does not count', async () => {
-    let scrolled = 0;
+  it('follows a bar that moves or grows while it shows, as a page fills in, slides or scrolls', async () => {
+    let bar = { y: 200, height: 90 };
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const dock = this.className === 'tall';
-      return DOMRect.fromRect({ x: 0, y: (dock ? 900 : this.textContent === 'Leave' ? 1500 : 0) - scrolled, width: 390, height: dock ? window.innerHeight + 200 : 100 });
+      return this.textContent === 'Continue' ? DOMRect.fromRect({ x: 0, width: 390, ...bar }) : new DOMRect();
     });
-    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: (_x: number, y: number) => (y >= 0 && y < window.innerHeight ? screen.queryByText('Leave') : null) });
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => screen.queryByText('Continue') });
+    try {
+      await inApp(
+        <>
+          <Host />
+          <div data-dock>Continue</div>
+        </>,
+      );
+      fireEvent.click(screen.getByText('go'));
+      const dock = () => toastOf(screen.getByText('Moved')).style.getPropertyValue('--dock');
+      expect(dock()).toBe(`${window.innerHeight - 200}px`);
+      // Nothing says so: no element comes or goes, and nothing is resized.
+      bar = { y: window.innerHeight - 90, height: 90 };
+      await waitFor(() => expect(dock()).toBe('90px'));
+      bar = { y: window.innerHeight - 160, height: 160 };
+      await waitFor(() => expect(dock()).toBe('160px'));
+      // Scrolled off the foot of the screen, as a flow that scrolls whole takes it: the toast is at the foot, not the top.
+      bar = { y: window.innerHeight + 40, height: 160 };
+      await waitFor(() => expect(dock()).toBe('0px'));
+      expect(toastOf(screen.getByText('Moved'))).toHaveAttribute('data-docked');
+    } finally {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
+  it('never covers what a bar marks inside itself: it shrinks above the first of them where it fits nowhere, and goes on to the next bar once they have gone by', async () => {
+    // A dock taller than the screen, as at the largest text, two of its buttons marked, and the flow's own bar under it.
+    let scrolled = 0;
+    const at: Record<string, { y: number; height: number }> = { Leave: { y: 600, height: 150 }, Later: { y: 760, height: 90 }, Continue: { y: 860, height: 90 } };
+    const box = (el: Element) => (el.className === 'tall' ? { y: 0, height: 850 } : at[el.textContent ?? '']);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const b = box(this);
+      return b ? DOMRect.fromRect({ x: 0, y: b.y - scrolled, width: 390, height: b.height }) : new DOMRect();
+    });
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(200);
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: (_x: number, y: number) => {
+        const name = Object.keys(at).find((n) => y + scrolled >= at[n]!.y && y + scrolled < at[n]!.y + at[n]!.height);
+        return name ? screen.getByText(name) : document.querySelector('.tall');
+      },
+    });
     try {
       await inApp(
         <>
           <Host />
           <div className="tall" data-dock>
             <button data-dock>Leave</button>
+            <button data-dock>Later</button>
           </div>
+          <div data-dock>Continue</div>
         </>,
       );
       fireEvent.click(screen.getByText('go'));
-      const toast = () => toastOf(screen.getByText('Moved'));
-      expect(toast()).not.toHaveAttribute('data-docked');
-      scrolled = 1100;
-      fireEvent.scroll(document.querySelector('.tall')!);
-      expect(toast()).toHaveAttribute('data-docked');
-      expect(toast().style.getPropertyValue('--dock')).toBe(`${window.innerHeight - 400}px`);
-      scrolled = 1700;
-      fireEvent.scroll(document.querySelector('.tall')!);
-      expect(toast()).not.toHaveAttribute('data-docked');
+      const above = () => window.innerHeight - parseInt(toastOf(screen.getByText('Moved')).style.getPropertyValue('--dock'));
+      // Room above the first of them.
+      await waitFor(() => expect(above()).toBe(600));
+      // Room above neither, and what's below is over them.
+      scrolled = 450;
+      await waitFor(() => expect(above()).toBe(150));
+      // The first is half off the top, and there's still no room under the second.
+      scrolled = 700;
+      await waitFor(() => expect(above()).toBe(-100));
+      // Both gone by.
+      scrolled = 700 + 160;
+      at.Continue = { y: 860 + 600, height: 90 };
+      await waitFor(() => expect(above()).toBe(600));
     } finally {
       vi.restoreAllMocks();
       Reflect.deleteProperty(document, 'elementFromPoint');
@@ -568,6 +615,11 @@ describe('Toast', () => {
       const dock = () => toastOf(screen.getByText('Moved')).style.getPropertyValue('--dock');
       expect(dock()).toBe('90px');
       fireEvent.click(screen.getByText('step'));
+      await waitFor(() => expect(dock()).toBe('200px'));
+      // With no room for all of it above that one, it sits above the next.
+      const height = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(window.innerHeight - 200);
+      await waitFor(() => expect(dock()).toBe('90px'));
+      height.mockReturnValue(68);
       await waitFor(() => expect(dock()).toBe('200px'));
       fireEvent.click(screen.getByText('step'));
       await waitFor(() => expect(dock()).toBe('90px'));

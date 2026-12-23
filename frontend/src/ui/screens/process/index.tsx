@@ -1185,7 +1185,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       notice={tagged.notice}
     />
   );
-  const counter = !filter && <span className="small quiet">{pos}</span>;
+  const counter = !filter && <span className="small quiet pxcount">{pos}</span>;
   // After the last item with the chosen tags: what else waits, and a way on through it.
   const ended =
     !item && filter ? (

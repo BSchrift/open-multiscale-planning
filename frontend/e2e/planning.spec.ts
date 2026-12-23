@@ -181,7 +181,7 @@ for (const reduced of [false, true]) {
           }
           if (n.classList.contains('pxleave')) {
             const style = getComputedStyle(n);
-            seen.chip = { text: n.textContent, animation: style.animationName, seconds: parseFloat(style.animationDuration), inTopBar: !!n.closest('.pxtop') };
+            seen.chip = { text: n.textContent, animation: style.animationName, seconds: parseFloat(style.animationDuration), inTopBar: !!n.closest('.pxtop'), besideBar: (n.parentElement?.querySelector('.pxbar')?.getBoundingClientRect().width ?? 0) >= 30 };
           }
         }
       }).observe(document.body, { childList: true, subtree: true });
@@ -190,7 +190,7 @@ for (const reduced of [false, true]) {
     await expect(card.getByRole('heading', { level: 1 })).not.toHaveText(first);
     await expect.poll(() => page.evaluate(() => (window as unknown as { leaves: object }).leaves)).toEqual({
       copy: { text: first, moves: !reduced, fades: 0 },
-      chip: { text: 'One offs', animation: reduced ? 'pxleavefade' : 'pxleave', seconds: 0.44, inTopBar: true },
+      chip: { text: 'One offs', animation: reduced ? 'pxleavefade' : 'pxleave', seconds: 0.44, inTopBar: true, besideBar: true },
     });
     // Both go once they've played.
     await expect(page.locator('.pxghost, .pxleave')).toHaveCount(0);

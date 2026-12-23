@@ -1008,14 +1008,18 @@
   white-space: nowrap;
 }
 
-/* Phone: the top bar wraps, so the chip takes the progress bar's place while it shows, and grows from nothing into what
-   the line has left, rather than adding to the line and pushing Undo onto a line of its own. */
+/* Phone: the top bar wraps, so the chip grows from nothing into what its line has left rather than taking one of its own.
+   The progress bar stays beside it, shorter; for a chip with words the count, which says what the bar does, steps aside. */
 [data-layout='phone'] .pxtop:has(> .pxleave) > .pxbar {
+  min-width: var(--space-8);
+}
+
+[data-layout='phone'] .pxtop:has(> .pxleave:not(.pxleave-done)) > .pxcount {
   display: none;
 }
 
 [data-layout='phone'] .pxtop > .pxleave {
-  flex: 1 1 0;
+  flex: 100 1 0;
   min-width: 0;
   max-width: max-content;
 }

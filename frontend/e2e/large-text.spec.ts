@@ -203,7 +203,7 @@ test("at the largest text, Plan drops the shared month axis and writes each proj
   await expect(projects.locator('.staxis')).toBeHidden();
   const span = projects.locator('.stspanline').first();
   await expect(span).toBeVisible();
-  await expect(span).toHaveText(/^[A-Z][a-z]{2} \d+ to [A-Z][a-z]{2} \d+( · Next [A-Z][a-z]{2} \d+)?$/);
+  await expect(span).toHaveText(/^[A-Z][a-z]{2} \d+ to [A-Z][a-z]{2} \d+( · Next [A-Z][a-z]{2} [A-Z][a-z]{2} \d+)?$/);
   // Under its own track, and inside its row, above the next row's dividing line.
   const track = (await projects.locator('.sttrack').first().boundingBox())!;
   const box = (await span.boundingBox())!;

@@ -54,32 +54,17 @@
   gap: var(--space-1);
 }
 
-/* Every 6 [Weeks | Months] on one row, the slider under it. */
+/* Two options side by side while each fits its line, else one to a line, as Segmented does when it's short of room. */
+[data-layout] .cadfield .seg:not(.stacked) > button {
+  white-space: nowrap;
+}
+
+/* Every 6 [weeks | months] on one row, the slider under it. */
 [data-layout] .cadevery {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2) var(--space-3);
-}
-
-/* The date button over the date input it opens: the input is the picker's anchor, never shown or tabbed to. */
-[data-layout] .datebtn {
-  position: relative;
-  display: block;
-}
-
-[data-layout] .datebtn .fieldbtn {
-  width: 100%;
-}
-
-[data-layout] .datebtn input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  pointer-events: none;
 }
 
 [data-layout] .planflow .aimfield {
@@ -559,6 +544,18 @@
   padding: var(--space-4);
 }
 
+[data-layout] :is(.stcard, .stweekcard) > .cardhead {
+  padding: 0;
+}
+
+/* The overdue count's pill sits on the counts' line, and under it where there's no room. */
+[data-layout] .stcounts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
 [data-layout] .stcard > div:last-child:has(.btn) {
   margin-top: var(--space-2);
 }
@@ -711,8 +708,7 @@
   font: inherit;
 }
 
-[data-layout] .stmore .ico,
-[data-layout] .stitem .ico {
+[data-layout] .stmore .ico {
   flex: none;
   color: var(--ink-3);
 }
@@ -892,14 +888,13 @@
   padding: 0 0 var(--space-3);
 }
 
-/* Desktop: the stretch card takes half the width, a row's name sits beside its track, and one offs beside practices.
-   Narrower, or with large text, they stack as on phone. */
+/* Desktop: the stretch card takes half the width, cards side by side take one height, a row's name sits beside its track,
+   and one offs beside practices. Narrower, or with large text, they stack as on phone. */
 [data-layout='desktop'] .sttop,
 [data-layout='desktop'] .stpair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
-  align-items: start;
 }
 
 [data-layout='desktop'] .sthead,
@@ -965,21 +960,29 @@
 }
 
 /* The largest text: the shared axis would sit screens above most tracks, so each row writes its span and next date
-   under its own track instead, and a row's task count drops under its name. Desktop's rows sit by the axis. */
+   under its own track instead, and a row's task count drops under its name. */
+[data-layout] .sttime {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 [data-layout] .stspanline {
   display: none;
 }
 
-:root[data-text='large'] [data-layout='phone'] .staxis {
+:root[data-text='large'] [data-layout] .staxis,
+:root[data-text='large'] [data-layout] .stweekhead {
   display: none;
 }
 
-:root[data-text='large'] [data-layout='phone'] .stspanline {
+:root[data-text='large'] [data-layout] .stspanline {
   display: block;
   color: var(--ink-2);
 }
 
-:root[data-text='large'] [data-layout='phone'] .stline {
+:root[data-text='large'] [data-layout] .stline {
   flex-direction: column;
   align-items: flex-start;
 }

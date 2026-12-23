@@ -129,6 +129,11 @@
   text-align: start;
 }
 
+/* Its months would run into each other there, and each row says its own date. */
+:root[data-text='large'] [data-layout] .gline:has(> .ghead) {
+  display: none;
+}
+
 [data-layout] .mstasks {
   display: flex;
   flex-direction: column;

@@ -128,7 +128,7 @@ function Track(props: { row: StretchRow; st: Stretch; on: string; week: LocalDat
 function spanLine(row: StretchRow, on: LocalDate) {
   const { project } = row.plan;
   const next = row.marks.filter((m) => !m.state.met && m.date >= on).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
-  return `${formatDate(project.start)} to ${formatDate(project.end)}${next ? ` · Next ${formatDate(next.date)}` : ''}`;
+  return `${formatDate(project.start)} to ${formatDate(project.end)}${next ? ` · Next ${dayDate(next.date)}` : ''}`;
 }
 
 function Axis(props: { st: Stretch; week: LocalDate }) {
@@ -197,7 +197,7 @@ function StretchProjects(props: { data: PlanData; st: Stretch; axis: Stretch; ct
         const isOpen = open === project.id;
         const aim = wk?.aims[project.id];
         // The words shown, in their order, then what only the timeline shows (WCAG 2.5.3 Label in Name).
-        const name = `${project.title}, ${plural(row.tasks, 'task')}. ${row.st.pill}. ${row.next.text}. ${aim ? `${aim.text}. ` : ''}${row.span}`;
+        const name = [`${project.title}, ${plural(row.tasks, 'task')}`, row.st.pill, row.next.text, aim?.text, row.span].filter(Boolean).join('. ');
         return (
           <div key={project.id} className="strowwrap">
             <button
@@ -225,12 +225,12 @@ function StretchProjects(props: { data: PlanData; st: Stretch; axis: Stretch; ct
                 </span>{' '}
                 {phone && aim && <span className="stweekline">{aim.text}</span>}
               </span>{' '}
-              <Track row={row} st={st} on={on} week={week} />{' '}
-              {phone && (
+              <span className="sttime">
+                <Track row={row} st={st} on={on} week={week} />
                 <span className="stspanline small" aria-hidden="true">
                   {spanLine(row, on)}
                 </span>
-              )}
+              </span>
               {aims && (
                 <span className="stweekcol">
                   {aim && (
@@ -275,7 +275,6 @@ function OneOffsAndPractices(props: { data: PlanData; st: Stretch; wk: WeekOnPla
         <span className="grow">{name}</span>{' '}
         <span className="small quiet">{meta}</span>
       </span>
-      <Icon name="chevron-right" size="text" />
     </button>
   );
   return (
@@ -444,14 +443,19 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
           <p className="small quiet">{`${range(shown ?? next)}${cadence ? ` · ${cadenceLabel(settings.plan_cadence)}` : ''}`}</p>
           {cur && week && counts ? (
             <>
-              <p className="small">
-                {`Week ${week.week} of ${week.weeks}`}
-                {counts.total > 0 && ` · ${counts.done} of ${plural(counts.total, 'milestone')} done`}
-                {counts.total > 0 && lastWeek && !planned && counts.total > counts.done && `, ${counts.total - counts.done} open`}
+              <p className="small stcounts">
+                <span>
+                  {`Week ${week.week} of ${week.weeks}`}
+                  {counts.total > 0 && ` · ${counts.done} of ${plural(counts.total, 'milestone')} done`}
+                  {counts.total > 0 && lastWeek && !planned && counts.total > counts.done && `, ${counts.total - counts.done} open`}
+                </span>
                 {counts.total > 0 && !(lastWeek && !planned) && counts.late > 0 && (
                   <>
-                    {' · '}
-                    <Pill tone="red">{`${counts.late} overdue`}</Pill>
+                    {' '}
+                    <Pill tone="red">
+                      <Icon name="warning" size="text" />
+                      {`${counts.late} overdue`}
+                    </Pill>
                   </>
                 )}
               </p>

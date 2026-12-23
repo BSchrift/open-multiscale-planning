@@ -47,7 +47,6 @@
 :where([data-layout='desktop']) .planname,:where([data-layout='desktop']) .plandate{min-height:32px;padding:var(--space-1) var(--space-1);border:0;border-radius:var(--radius-block);background:transparent;color:inherit;font-size:var(--fs-meta)}
 :where([data-layout='desktop']) .planname:hover,:where([data-layout='desktop']) .plandate:hover{background:var(--wash)}
 :where([data-layout='desktop']) .plandate{color:var(--ink-3);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:2px}
-:where([data-layout='desktop']) .plandate.late{color:var(--danger)}
 :where([data-layout='desktop']) .planms.off .planname{color:var(--ink-3)}
 :where([data-layout='desktop']) .planform{padding:0 0 var(--space-3) var(--space-8)}
 :where([data-layout='desktop']) .planlater{border-top:1px solid var(--line);padding:var(--space-1) 0}

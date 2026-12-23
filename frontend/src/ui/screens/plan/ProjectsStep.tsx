@@ -6,7 +6,7 @@
 
 import { useRef, useState } from 'react';
 import type { FormEvent, PointerEvent as ReactPointerEvent, ReactNode, Ref, RefObject } from 'react';
-import { addDays, dayNumber, diffDays, formatDate, formatMinutes, fromDayNumber, isDay, nowInstant, today } from '../../../core/dates';
+import { addDays, dayNumber, diffDays, formatDate, formatDay, formatMinutes, fromDayNumber, isDay, nowInstant, today } from '../../../core/dates';
 import {
   applyPlanChange,
   doneDateError,
@@ -314,7 +314,7 @@ function ProjectRow(props: RowProps) {
       const inPlan = msInPlan(plan, m, st);
       const due = effectiveDue(plan, m, ctx);
       const day = dayOf(m.id, due);
-      const what = reached ? 'done' : `${late(m) ? `Overdue, due ${formatDate(due)}` : msWhen(plan, m, ctx)}${inPlan ? ', in this plan' : ', not in this plan'}`;
+      const what = reached ? 'done' : `${late(m) ? `Overdue, due ${formatDay(due)}` : msWhen(plan, m, ctx)}${inPlan ? ', in this plan' : ', not in this plan'}`;
       return {
         key: m.id,
         day,
@@ -344,13 +344,13 @@ function ProjectRow(props: RowProps) {
   const items = [
     ...open.map((m) => {
       const inPlan = msInPlan(plan, m, st);
-      const when = late(m) ? formatDate(effectiveDue(plan, m, ctx)) : msWhen(plan, m, ctx);
+      const when = late(m) ? `Due ${formatDay(effectiveDue(plan, m, ctx))}` : msWhen(plan, m, ctx);
       return {
         key: m.id,
         name: m.title,
         on: inPlan,
         cls: dotCls(m),
-        late: late(m),
+        state: late(m) ? 'Overdue' : null,
         when,
         nameLabel: inPlan ? `Remove milestone ${m.title} from this plan` : `Add milestone ${m.title} to this plan`,
         dateLabel: `Update date: ${m.title}, ${when}`,
@@ -366,10 +366,10 @@ function ProjectRow(props: RowProps) {
       name: 'Project end',
       on: doneOn,
       cls: `done${doneOn ? ' on' : ''}`,
-      late: project.end < on,
-      when: formatDate(project.end),
+      state: project.end < on ? 'Past end date' : null,
+      when: project.end < on ? `Ended ${formatDay(project.end)}` : formatDate(project.end),
       nameLabel: project.state === 'paused' ? `Resume ${project.title}` : `Project end, ${doneOn ? 'in' : 'not in'} this plan. Update end date`,
-      dateLabel: `Update end date: ${project.title}, ${formatDate(project.end)}`,
+      dateLabel: `Update end date: ${project.title}, ${project.end < on ? `Ended ${formatDay(project.end)}` : formatDate(project.end)}`,
       toggle: project.state === 'paused' ? pause : edit('done'),
       openDate: edit('done'),
     },
@@ -609,7 +609,8 @@ function ProjectRow(props: RowProps) {
                 <Diamond cls={it.cls} phone />
                 <span>{it.name}</span>
               </button>
-              <button className={`pldate${it.late ? ' late' : ''}`} type="button" aria-label={it.dateLabel} onClick={it.openDate}>
+              {it.state && <Pill tone="red">{it.state}</Pill>}
+              <button className="pldate" type="button" aria-label={it.dateLabel} onClick={it.openDate}>
                 {it.when}
               </button>
             </div>
@@ -645,7 +646,8 @@ function ProjectRow(props: RowProps) {
               <Diamond cls={it.cls} phone={false} />
               {it.name}
             </button>
-            <button className={`plandate${it.late ? ' late' : ''}`} type="button" aria-label={it.dateLabel} onClick={it.openDate}>
+            {it.state && <Pill tone="red">{it.state}</Pill>}
+            <button className="plandate" type="button" aria-label={it.dateLabel} onClick={it.openDate}>
               {it.when}
             </button>
           </span>
@@ -726,7 +728,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
           ) : (
             <KindMark kind="project" />
           )}
-          <span className="strong">{call.title}</span> {m && <Pill tone="red">Overdue</Pill>}
+          <span className="strong">{call.title}</span> <Pill tone="red">{m ? 'Overdue' : 'Past end date'}</Pill>
         </div>
         <div className="small quiet">{call.sub}</div>
       </div>

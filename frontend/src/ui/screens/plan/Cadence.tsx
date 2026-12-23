@@ -1,8 +1,8 @@
 // How often to plan. On the Plan page and in Settings it's a draft in a sheet until saved, since with a plan in place it
 // also asks when the change starts. In the flow's first step each change is saved at once.
 
-import { useId, useRef, useState } from 'react';
-import { addDays, formatDate, isDay } from '../../../core/dates';
+import { useId, useState } from 'react';
+import { addDays, formatDate, formatDay, isDay } from '../../../core/dates';
 import { cadenceLabel, changeCadence, stretchFrom } from '../../../core/plan';
 import type { Stretch } from '../../../core/plan';
 import type { CadenceUnit, Fields, LocalDate, PlanCadence, Settings } from '../../../core/types';
@@ -13,9 +13,8 @@ import { useToast } from '../../components/Toast';
 import { ActionBar } from '../../components/ds/ActionBar';
 import { Button } from '../../components/ds/Button';
 import { Segmented, Switch } from '../../components/ds/Controls';
-import { Icon } from '../../components/ds/Icon';
+import { DateField } from '../../components/ds/Fields';
 import { Sheet } from '../../components/Sheet';
-import { dayDate } from './model';
 
 const maxEvery = (unit: CadenceUnit) => (unit === 'weeks' ? 26 : 12);
 
@@ -23,38 +22,6 @@ export interface CadenceDraft {
   every: number;
   unit: CadenceUnit;
   anchor: LocalDate;
-}
-
-/**
- * A date chosen with the platform's own picker: a field-styled button in the app's short day ('Tue Nov 3') with the
- * calendar icon, named by its label then the date ('Starting Tue Nov 3'), over a date input it opens.
- */
-function DateButton(props: { label: string; value: LocalDate; onChange(next: LocalDate): void }) {
-  const id = useId();
-  const input = useRef<HTMLInputElement>(null);
-  const pick = () => {
-    const el = input.current;
-    if (!el) return;
-    // showPicker needs the tap that opened it; where it's missing, the input takes the focus and opens itself.
-    if (typeof el.showPicker === 'function') el.showPicker();
-    else el.focus();
-  };
-  return (
-    <div className="textfield cadfield">
-      <span className="fieldlabel" id={`${id}-label`} aria-hidden="true">
-        {props.label}
-      </span>
-      <span className="datebtn">
-        <button type="button" className="field fieldbtn" aria-labelledby={`${id}-label ${id}-value`} onClick={pick}>
-          <Icon name="calendar" size="text" />
-          <span id={`${id}-value`} className="grow">
-            {dayDate(props.value)}
-          </span>
-        </button>
-        <input ref={input} type="date" tabIndex={-1} aria-hidden="true" value={props.value} onChange={(event) => isDay(event.target.value) && props.onChange(event.target.value)} />
-      </span>
-    </div>
-  );
 }
 
 /** Calendar quarters, or every so many weeks or months, from a date when asked. */
@@ -81,7 +48,7 @@ export function CadenceFields(props: { value: CadenceDraft; showAnchor: boolean;
       </div>
       {every && (
         <div className="cadfield">
-          {/* One row: Every 6 [Weeks | Months], then the slider for the number. */}
+          {/* One row that reads Every 6 weeks, the unit chosen in it, then the slider for the number. */}
           <div className="cadevery">
             <label className="strong" htmlFor={ids.every}>
               {`Every ${value.every}`}
@@ -89,8 +56,8 @@ export function CadenceFields(props: { value: CadenceDraft; showAnchor: boolean;
             <Segmented
               label="Weeks or months"
               options={[
-                ['weeks', 'Weeks'],
-                ['months', 'Months'],
+                ['weeks', value.every === 1 ? 'week' : 'weeks'],
+                ['months', value.every === 1 ? 'month' : 'months'],
               ]}
               value={value.unit as 'weeks' | 'months'}
               onChange={(unit) => onChange({ ...value, unit, every: Math.min(value.every, maxEvery(unit)) })}
@@ -109,7 +76,7 @@ export function CadenceFields(props: { value: CadenceDraft; showAnchor: boolean;
           />
         </div>
       )}
-      {props.showAnchor && <DateButton label="Starting" value={value.anchor} onChange={(anchor) => onChange({ ...value, anchor })} />}
+      {props.showAnchor && <DateField label="Starting" value={value.anchor} shown={formatDay} onChange={(anchor) => isDay(anchor) && onChange({ ...value, anchor })} />}
     </div>
   );
 }
@@ -127,12 +94,14 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
   const { settings, cur, on } = props;
   const toast = useToast();
   const [scheduled, setScheduled] = useState(!!settings.plan_cadence);
-  const [draft, setDraft] = useState(() => draftOf(settings.plan_cadence, on));
+  const [saved] = useState(() => draftOf(settings.plan_cadence, on));
+  const [draft, setDraft] = useState(saved);
   const [when, setWhen] = useState<'end' | 'now'>('end');
   const save = useMutation((w, fields: Fields<'settings'>) => updateSettings(w, fields));
   const now = !!cur && when === 'now';
   const from = !cur ? draft.anchor : now ? addDays(on, 1) : addDays(cur.end, 1);
   const first = stretchFrom(from, draft);
+  const changed = scheduled ? now || !settings.plan_cadence || cadenceLabel(draft) !== cadenceLabel(saved) || draft.anchor !== saved.anchor : !!settings.plan_cadence;
 
   const submit = async () => {
     const cadence = scheduled ? { every: draft.every, unit: draft.unit, anchor: draft.anchor } : null;
@@ -149,12 +118,13 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
       apply: (w: Writer) => updateSettings(w, was).then(() => null),
     };
     if (scheduled && cur && now) props.onRestart();
-    toast.show(scheduled ? `Set the planning cadence from ${formatDate(from)}.` : 'Turned off the planning cadence.', { step });
+    toast.show('Changed planning cadence.', { step });
   };
 
   return (
     <Sheet
       title="Planning cadence"
+      dirty={changed}
       onClose={props.onClose}
       footer={
         <ActionBar
@@ -171,8 +141,8 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
       }
     >
       <div className="stack8 cadsheet">
-        <Switch checked={scheduled} onChange={setScheduled} label="Planning cadence" />
-        {!scheduled && <p className="small quiet">{cur ? `No planning cadence after ${formatDate(cur.end)}.` : 'No planning cadence.'}</p>}
+        <Switch checked={scheduled} onChange={setScheduled} label="Plan on a cadence" />
+        {!scheduled && cur && <p className="small quiet">{`No cadence after ${formatDay(cur.end)}.`}</p>}
         {scheduled && (
           <>
             <CadenceFields value={draft} showAnchor={!cur} onChange={setDraft} />
@@ -183,10 +153,9 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
                 </span>
                 <Segmented<'end' | 'now'>
                   label="When should it start?"
-                  stacked
                   options={[
-                    ['end', `When this plan ends, ${formatDate(cur.end)}`],
-                    ['now', 'End this plan now and start again'],
+                    ['end', 'When this plan ends'],
+                    ['now', 'Now'],
                   ]}
                   value={when}
                   onChange={setWhen}

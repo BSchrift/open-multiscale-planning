@@ -50,12 +50,15 @@ test("each project's timeline runs the width of the months over it", async ({ pa
   expect(Math.abs(track.width - axis.width)).toBeLessThan(2);
 });
 
-test("desktop: Plan is wide, and an aim's week is its own column after the timeline", async ({ page }, info) => {
+test("desktop: Plan is wide, cards side by side take one height, and an aim's week is its own column after the timeline", async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'Phone puts the week line under the name.');
   const aim: Seed = { type: 'project', id: 'p1', fields: { ...records[1]!.fields, weekly_aim: 240 } };
   await openPlan(page, [...records.filter((r) => r.id !== 'p1'), aim, { type: 'milestone', id: 'm3', fields: { project_id: 'p1', title: 'Feed the starter', due: '2026-12-10', stretch: '2026-10-01' } }, planned]);
   const projects = page.getByRole('region', { name: 'Projects in this stretch' });
   await expect(projects.getByText('0m of 4h this week')).toBeVisible();
+  const [stretch, week] = await Promise.all(['This stretch', 'This week'].map(async (name) => (await page.getByRole('region', { name, exact: true }).boundingBox())!));
+  expect(week!.y).toBe(stretch!.y);
+  expect(week!.height).toBe(stretch!.height);
   expect((await projects.boundingBox())!.width).toBeGreaterThan(1000);
   const track = (await projects.locator('.sttrack').first().boundingBox())!;
   const meter = (await projects.locator('.staim').first().boundingBox())!;
@@ -192,13 +195,13 @@ test('types a date for a milestone, changes cadence in place, and resumes planni
   const editor = page.getByRole('dialog', { name: 'Planning cadence' });
   await editor.getByRole('radio', { name: 'Every few weeks or months' }).click();
   await editor.getByRole('slider', { name: 'Every' }).fill('6');
-  await editor.getByRole('radio', { name: 'Weeks', exact: true }).click();
-  if (phone) await expectTapTarget(editor.getByRole('radio', { name: 'Weeks', exact: true }));
+  await editor.getByRole('radio', { name: 'weeks', exact: true }).click();
+  if (phone) await expectTapTarget(editor.getByRole('radio', { name: 'weeks', exact: true }));
   await expect(editor).toContainText('Next stretch: Jan 1 to Feb 11');
   await editor.getByRole('button', { name: 'Save' }).click();
   await expect(editor).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'This stretch', exact: true })).toContainText(' · Every 6 weeks');
-  await expect(page.getByText('Set the planning cadence from Jan 1.')).toBeVisible();
+  await expect(page.getByText('Changed planning cadence.')).toBeVisible();
 
   await planEarly(page);
   const steps = page.getByRole('tablist', { name: 'Planning steps' });

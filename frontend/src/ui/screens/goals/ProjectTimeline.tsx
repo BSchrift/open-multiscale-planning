@@ -2,7 +2,7 @@
 // for one with a start date, and the implicit Done last. Filled means done, so a bar filled short of
 // today's line is behind.
 
-import { formatDate, formatMinutes, formatMonth, today } from '../../../core/dates';
+import { formatDate, formatDay, formatMinutes, formatMonth, today } from '../../../core/dates';
 import { doneInPlan, effectiveDue, minutesLeft, msInPlan, msReached, planStretch, sortedMilestones } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import type { ProjectStatus } from '../../../core/status';
@@ -70,7 +70,7 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
     const met = msReached(plan, m);
     const late = st.late?.id === m.id;
     const fill = met ? 100 : doneShare(plan.tasks.filter((t) => t.milestone_id === m.id));
-    const state = met ? 'done' : late ? `due ${formatDate(due)}` : `${m.due ? 'due' : 'by'} ${formatDate(due)}${msInPlan(plan, m, stretch) ? ', in the plan' : ''}`;
+    const state = met ? 'done' : late ? `due ${formatDay(due)}` : `${m.due ? 'due' : 'by'} ${formatDate(due)}${msInPlan(plan, m, stretch) ? ', in the plan' : ''}`;
     const end = late ? Math.max(pos(due), pos(on)) : pos(due);
     rows.push({
       key: m.id,

@@ -222,4 +222,3 @@
 :where([data-layout='phone']) .plname{display:flex;align-items:center;flex:1;min-width:0;min-height:44px;padding:0;border:0;background:transparent;font-size:var(--fs-meta);text-align:left}
 :where([data-layout='phone']) .plname .msdia{flex:none}
 :where([data-layout='phone']) .pldate{flex:none;min-width:44px;min-height:44px;padding:0 0 0 var(--space-2);border:0;background:transparent;color:var(--ink-3);font-size:var(--fs-caption);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:2px}
-:where([data-layout='phone']) .pldate.late{color:var(--danger)}

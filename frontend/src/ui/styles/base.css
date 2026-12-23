@@ -98,14 +98,16 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .gdia.met,.msdia.met,:where([data-layout='desktop']) .pdot.met{border-color:var(--line);background:var(--line)}
 .gdia.late,.msdia.late,:where([data-layout='desktop']) .pdot.late{border-color:var(--danger);background:var(--card)}
 .gdia.late.on,.msdia.late.on,:where([data-layout='desktop']) .pdot.late.on{background:var(--danger)}
-/* Project end is ringed on every layout: a 2px gap, then a 2px --accent ring, 3:1 on the card. An outline, which WebKit
+/* Project end is ringed on every layout: a 2px gap, then a 2px --project ring, 3:1 on the card. An outline, which WebKit
    draws around a turned box where it drops a spread shadow, so phone showed no ring. */
-.gdia.done,.msdia.done,:where([data-layout='desktop']) .pdot.done{outline:2px solid var(--accent);outline-offset:2px}
+.gdia.done,.msdia.done,:where([data-layout='desktop']) .pdot.done{outline:2px solid var(--project);outline-offset:2px}
+/* Inline it keeps a plain diamond's footprint, ring and all, so the names after them line up. */
+.msdia.done{width:8px;height:8px;margin-inline:calc(var(--space-1) + 1px) calc(var(--space-2) + 1px);outline-offset:1px}
 /* A project timeline's key (TimelineKey): its diamonds and its line for today. */
 .timekey{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-4);color:var(--ink-2)}
 .timekey span{display:inline-flex;align-items:center}
 .timekey .msdia{margin-left:0}
-.timekey .msdia.done{margin-left:var(--space-1)}
+.timekey .msdia.done{margin-left:1px}
 .timekey i{width:2px;height:1em;margin-right:var(--space-2);background:var(--ink)}
 
 /* Finish or Drop's box that moves open tasks to the goal's backlog: the whole label is the target. */

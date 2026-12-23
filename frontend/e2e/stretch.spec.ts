@@ -58,16 +58,16 @@ test('with no cadence, Plan your first stretch asks how often first, and the fir
   await expect(heading(page, 'Step 1 of 6, Start. How often do you want to plan?')).toBeFocused();
   const card = page.locator('.cadfields');
   // The start is a field button in the app's short day, over the date input it opens.
-  await expect(card.getByRole('button', { name: 'Starting Tue Nov 3' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Starting, Tue Nov 3' })).toBeVisible();
   await expect(page.getByText('Your first stretch: Nov 3 to Dec 31')).toBeVisible();
   await card.getByRole('radio', { name: 'Every few weeks or months' }).click();
   await expect(page.getByText('Your first stretch: Nov 3 to Dec 2')).toBeVisible();
-  await card.getByRole('radio', { name: 'Weeks', exact: true }).click();
+  await card.getByRole('radio', { name: 'weeks', exact: true }).click();
   await card.getByRole('slider', { name: 'Every' }).fill('6');
   await expect(card.getByRole('slider', { name: 'Every' })).toHaveAttribute('aria-valuetext', 'Every 6 weeks');
   await expect(page.getByText('Your first stretch: Nov 3 to Dec 14')).toBeVisible();
-  if (phone) for (const name of ['Calendar quarters', 'Weeks']) await expectTapTarget(card.getByRole('radio', { name, exact: true }));
-  if (phone) await expectTapTarget(card.getByRole('button', { name: 'Starting Tue Nov 3' }));
+  if (phone) for (const name of ['Calendar quarters', 'weeks']) await expectTapTarget(card.getByRole('radio', { name, exact: true }));
+  if (phone) await expectTapTarget(card.getByRole('button', { name: 'Starting, Tue Nov 3' }));
   await main(page, phone, 'Continue').click();
   await expect(heading(page, 'Step 2 of 6, Goals. Are these still your goals?')).toBeFocused();
 
@@ -112,9 +112,9 @@ test('a new cadence can end this plan now, which opens planning for a stretch fr
   await editor.getByRole('slider', { name: 'Every' }).fill('2');
   // By default the change waits for this plan to end.
   const when = editor.getByRole('radiogroup', { name: 'When should it start?' });
-  await expect(when.getByRole('radio', { name: 'When this plan ends, Dec 31' })).toHaveAttribute('aria-checked', 'true');
+  await expect(when.getByRole('radio', { name: 'When this plan ends' })).toHaveAttribute('aria-checked', 'true');
   await expect(editor.getByText('Next stretch: Jan 1 to Feb 28')).toBeVisible();
-  const now = when.getByRole('radio', { name: 'End this plan now and start again' });
+  const now = when.getByRole('radio', { name: 'Now' });
   if (phone) await expectTapTarget(now);
   await now.click();
   await expect(editor.getByText('New stretch: Nov 3 to Jan 2')).toBeVisible();
@@ -136,10 +136,10 @@ test('turning the planning cadence off says there will be no stretches after thi
   const change = () => fromMenu(page, 'Change planning cadence');
   await change();
   const editor = page.getByRole('dialog', { name: 'Planning cadence' });
-  const scheduled = editor.getByRole('switch', { name: 'Planning cadence' });
+  const scheduled = editor.getByRole('switch', { name: 'Plan on a cadence' });
   if (phone) await expectTapTarget(scheduled);
   await scheduled.click();
-  await expect(editor.getByText('No planning cadence after Dec 31.', { exact: true })).toBeVisible();
+  await expect(editor.getByText('No cadence after Thu Dec 31.', { exact: true })).toBeVisible();
   await expect(editor.getByRole('radiogroup', { name: 'How often' })).toHaveCount(0);
   await editor.getByRole('button', { name: 'Cancel' }).click();
   await expect(editor).toHaveCount(0);
@@ -152,7 +152,7 @@ test('turning the planning cadence off says there will be no stretches after thi
   await scheduled.click();
   await editor.getByRole('button', { name: 'Save' }).click();
   // With no cadence this stretch runs to its end, and the next is planned whenever you like.
-  await expect(page.getByText('Turned off the planning cadence.')).toBeVisible();
+  await expect(page.getByText('Changed planning cadence.')).toBeVisible();
   await expect(stretchCard(page)).toContainText('Oct 1 to Dec 31');
   await expect(stretchCard(page)).toContainText('Ends Thu Dec 31');
   await expect(stretchCard(page)).not.toContainText('Calendar quarters');

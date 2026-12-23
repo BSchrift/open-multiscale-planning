@@ -90,8 +90,12 @@ export function Raised(props: RaisedProps) {
     // Drawn over its own block already, with nothing to grow from.
     if (!lane || still() || props.inLane) return;
     const m = motion();
-    el.animate([{ transformOrigin: '0 0', transform: between(el.getBoundingClientRect(), lane.getBoundingClientRect()) }, { transformOrigin: '0 0', transform: 'none' }], m);
-    el.querySelector('.rcin')?.animate([{ opacity: 0 }, { opacity: 1 }], m);
+    const grows = [
+      el.animate([{ transformOrigin: '0 0', transform: between(el.getBoundingClientRect(), lane.getBoundingClientRect()) }, { transformOrigin: '0 0', transform: 'none' }], m),
+      el.querySelector('.rcin')?.animate([{ opacity: 0 }, { opacity: 1 }], m),
+    ];
+    // Taken off, since StrictMode runs this twice: the second would measure the card where the first has it, on its block.
+    return () => grows.forEach((a) => a?.cancel());
     // Only as it first draws: later drawings keep it where it is.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

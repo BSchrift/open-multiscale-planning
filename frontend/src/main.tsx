@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { AppConfig } from './core/appConfig';
 import { systemClock } from './core/clock';
+import { refreshStatistics } from './core/db';
 import { diagnosticLog, watchErrors } from './core/diagnosticLog';
 import { applyRemote, getRecord, transact } from './core/records';
 import { configureRetention } from './core/retention';
@@ -48,6 +49,9 @@ createPlatform(__APP_CONFIG__.env).then(
         // A history straight into the database, as a sync would apply it, clocks and all (core/history-testing.ts).
         multiscaleApply: async (changes: readonly RecordChange[]) => {
           await applyRemote(platform.db, changes);
+          // As a sync does. SQLite otherwise plans by the near-empty database the page opened with, and single reads of five
+          // years of data take seconds, which no one using the app meets: a tick on Today took 26 to show in CI.
+          await refreshStatistics(platform.db);
           platform.db.notifyChanged({ source: 'remote' });
         },
       });

@@ -153,6 +153,16 @@
   padding-inline: var(--space-1);
   font-size: var(--fs-meta);
 }
+/* The calendar's warning: its words, then Connect, under them where both don't fit. */
+[data-layout] .settinggroup > .attn {
+  flex-wrap: wrap;
+}
+[data-layout] .settinggroup > .cardhead + .attn {
+  margin: var(--space-2) 0 var(--space-3);
+}
+:root[data-text='large'] .settinggroup > .attn > .btn {
+  width: 100%;
+}
 /* A choice that stacks takes the row's width under its name. */
 .settingtrail:has(> .seg.stacked),
 .settingtrail > .seg.stacked {

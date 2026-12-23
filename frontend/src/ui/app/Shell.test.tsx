@@ -428,7 +428,7 @@ describe('the notice for the new Mac app', () => {
     expect(within(main()).getByRole('button', { name: 'How to update' })).toBeVisible();
     // Every page has its own primary, so the notice's button isn't one.
     expect(within(main()).getByRole('button', { name: 'How to update' })).not.toHaveClass('pri');
-    expect(within(main()).getByRole('button', { name: 'Close update notice' })).toBeVisible();
+    expect(within(main()).getByRole('button', { name: 'Skip for now' })).toBeVisible();
     expect(statusIn()).toHaveTextContent('Install the new Mac app. One last install by hand. After this, Multiscale updates itself.');
   });
 
@@ -460,10 +460,10 @@ describe('the notice for the new Mac app', () => {
     expect(how).toHaveFocus();
   });
 
-  it('× hides it until the app next opens, moving focus to the current page and saying so', async () => {
+  it('Skip for now hides it until the app next opens, moving focus to the current page and saying so', async () => {
     await renderApp({ updates: fakeUpdater(NEEDS_APP, { download: DMG }) });
     await showsPane('Today');
-    await userEvent.click(within(main()).getByRole('button', { name: 'Close update notice' }));
+    await userEvent.click(within(main()).getByRole('button', { name: 'Skip for now' }));
     expect(within(main()).queryByText('Install the new Mac app')).toBeNull();
     expect(tab('Today')).toHaveFocus();
     expect(statusIn()).toHaveTextContent('Hidden until Multiscale next opens.');
@@ -494,10 +494,10 @@ describe('a ready Mac app update', () => {
     expect(screen.getByText('Restarting to update.')).toBeInTheDocument();
   });
 
-  it('hides with × until the app next opens', async () => {
+  it('hides with Skip for now until the app next opens', async () => {
     await renderApp({ updates: fakeUpdater(READY, { app: {} }) });
     await showsPane('Today');
-    await userEvent.click(within(main()).getByRole('button', { name: 'Close update notice' }));
+    await userEvent.click(within(main()).getByRole('button', { name: 'Skip for now' }));
     expect(within(main()).queryByText('Update ready')).toBeNull();
     expect(tab('Today')).toHaveFocus();
   });

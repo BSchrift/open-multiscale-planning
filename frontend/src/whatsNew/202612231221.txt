@@ -1,1 +1,1 @@
-When Google access was removed, Settings says so and offers Connect.
+When Google access was removed, Settings has Connect in the warning.

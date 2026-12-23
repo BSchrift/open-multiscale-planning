@@ -146,7 +146,7 @@ describe('first-run setup', () => {
     await click('Next');
     await click('Next');
     await userEvent.type(await screen.findByRole('textbox'), 'Paint the fence');
-    await click('Capture');
+    await click('Add to Inbox');
     await waitFor(async () => expect((await getSettings(t.db)).setup_done_at).toBeTruthy());
     expect(await listRecords(t.db, 'task')).toMatchObject([{ kind: 'inbox', title: 'Paint the fence' }]);
     expect(await listRecords(t.db, 'objective')).toHaveLength(0);
@@ -158,7 +158,7 @@ describe('first-run setup', () => {
     await click('Next');
     await userEvent.click(await screen.findByRole('textbox'));
     await userEvent.paste('word '.repeat(1000));
-    await click('Capture');
+    await click('Add to Inbox');
     await waitFor(async () => expect(await listRecords(t.db, 'task')).toMatchObject([{ title: 'word '.repeat(400).trim() }]));
   });
 

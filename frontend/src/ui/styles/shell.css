@@ -116,24 +116,11 @@ p {
   font-size: var(--fs-label);
 }
 
-/* Its title, with × at the end of the line, so the action has a line to itself. */
-[data-layout='desktop'] .updhead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-1);
-}
-
-[data-layout='desktop'] .updhead > .strong {
-  padding-top: var(--space-2);
-}
-
-[data-layout='desktop'] .updhead > .btn {
-  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) 0 0;
-}
-
 [data-layout='desktop'] .updnote > .btn {
   align-self: flex-start;
+}
+
+[data-layout='desktop'] .updnote > .small + .btn {
   margin-top: var(--space-2);
 }
 

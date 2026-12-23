@@ -64,6 +64,18 @@ describe('ActionBar', () => {
     expect(order()).toEqual(['Cancel', 'Delete…', 'Save']);
   });
 
+  it('asks again once the text is another size, as what its words needed at the last one says nothing of this one', () => {
+    vi.stubGlobal('ResizeObserver', Observer);
+    bar();
+    const row = document.querySelector<HTMLElement>('.actionbar')!;
+    row.style.fontSize = '53px';
+    wide(250);
+    expect(row).toHaveClass('stacked');
+    row.style.fontSize = '17px';
+    wide(250);
+    expect(row).not.toHaveClass('stacked');
+  });
+
   it('stacks at the large text sizes whatever its width', () => {
     document.documentElement.dataset.textsize = 'larger';
     document.body.dataset.layout = 'desktop';

@@ -524,7 +524,7 @@ function start() {
   };
   powerMonitor.on('resume', wake);
   powerMonitor.on('unlock-screen', wake);
-  // Each minute, with telemetry's heartbeat: Electron measures CPU and idle wakeups since it was last asked.
+  // With each of telemetry's heartbeats: Electron measures CPU and idle wakeups since it was last asked.
   handleFrom(main, 'energy:sample', () => ({
     power: { charging: !powerMonitor.isOnBatteryPower(), thermal: powerMonitor.getCurrentThermalState() },
     processes: processEnergy(app.getAppMetrics()),

@@ -352,7 +352,7 @@ flowchart LR
     sc["e2e/sync-count.spec.ts, desktop and phone:<br/>a launch makes 1 sync, an idle hour 12,<br/>an edit 1 push 2 s later, 3 quick edits 1 push"]
   end
   subgraph NIGHTLY["Each night main moved"]
-    idle["Idle soak: the Mac app on a macOS runner,<br/>a year of history, window closed,<br/>10 heartbeats"]
+    idle["Idle soak: the Mac app on a macOS runner,<br/>a year of history, window closed,<br/>10 minutes"]
     busy["Busy minute: browser at both sizes<br/>and the Mac app, on Linux: capture,<br/>process 3, move a block, Sync now"]
   end
   idle --> im["CPU ms, idle wakeups a second, syncs"]

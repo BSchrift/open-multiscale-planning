@@ -10,6 +10,7 @@ import { _electron as electron, expect, test } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { openDb } from '../../src/core/db';
 import { applyRemote } from '../../src/core/records';
+import { HEARTBEAT_MINUTES } from '../../src/core/telemetry';
 import type { RecordChange } from '../../src/core/types';
 import { nodeSqliteDriver } from '../../src/platform/node-sqlite';
 import type { ElectronBridge } from '../../electron/bridge';
@@ -147,7 +148,7 @@ const cpuMs = (app: ElectronApplication) =>
 const thisBuild = () => macTargets().find((t) => t.name === 'this') ?? macTargets()[0]!;
 
 // Battery's idle soak: the app signed in on a year of history, its window closed, as the close button leaves it, so only
-// the menu bar's sync, reminders and telemetry run, for SOAK_MINUTES of the app's own heartbeats. Its CPU time, and the
+// the menu bar's sync, reminders and telemetry run, for SOAK_MINUTES by the app's own heartbeats. Its CPU time, and the
 // idle wakeups a second its telemetry reported for every process, which macOS's Energy Impact is mostly made of.
 if (SCENARIOS.includes('idle')) {
   test('idle: the idle soak, window closed', async () => {
@@ -158,7 +159,7 @@ if (SCENARIOS.includes('idle')) {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.close()));
     const [from, syncs, cpu] = [api.events.length, api.syncs, await cpuMs(app)];
     const since = (name: string) => api.events.slice(from).filter((e) => e.name === name);
-    await expect.poll(() => since('app.heartbeat').length, { timeout: (SOAK_MINUTES + 3) * 60_000, intervals: [5_000] }).toBeGreaterThanOrEqual(SOAK_MINUTES);
+    await expect.poll(() => since('app.heartbeat').length, { timeout: (SOAK_MINUTES + 3) * 60_000, intervals: [5_000] }).toBeGreaterThanOrEqual(SOAK_MINUTES / HEARTBEAT_MINUTES);
     const used = (await cpuMs(app)) - cpu;
     const heartbeats = since('app.heartbeat').length;
     const samples = since('app.energy.sample');

@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"time"
 
@@ -44,7 +45,7 @@ var (
 		"exception.type", "code.file.path", "code.line.number", "code.column.number",
 		"app.update.outcome", "app.update.failure", "app.update.build", "app.update.from",
 		// Battery: syncs since the last heartbeat, the battery's state, and the energy the app used (docs/performance.md, Battery).
-		"sync.count", "sync.bytes", "device.battery.charging", "device.low_power", "device.thermal_state",
+		"sync.count", "sync.bytes", "sync.minutes", "device.battery.charging", "device.low_power", "device.thermal_state",
 		"energy.process", "energy.cpu_percent", "energy.idle_wakeups_per_s", "energy.window_visible",
 		"energy.day", "energy.cpu_seconds", "energy.gpu_seconds", "energy.cellular_bytes", "energy.wifi_bytes",
 		"energy.foreground_seconds", "energy.background_seconds", "energy.hang_seconds",
@@ -154,7 +155,12 @@ func (s *Server) telemetry(w http.ResponseWriter, r *http.Request, sub string) o
 					attrs = append(attrs, "at", time.Unix(0, ns).UTC().Format(time.RFC3339))
 				}
 				// The device's attributes go on every line, as the dashboard's queries group each event by them.
-				attrs = append(append(attrs, about...), allowed(record.Attributes, telemetryAttributes)...)
+				fields := allowed(record.Attributes, telemetryAttributes)
+				// Apps from before sync counts came every 5 minutes send one a minute and don't say so.
+				if record.EventName == "app.sync.count" && !slices.Contains(fields, any("sync.minutes")) {
+					fields = append(fields, "sync.minutes", 1)
+				}
+				attrs = append(append(attrs, about...), fields...)
 				size := lineBytes(attrs)
 				if size > maxTelemetryLineBytes || size > budget {
 					rejected++

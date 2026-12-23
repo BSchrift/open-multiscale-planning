@@ -46,6 +46,11 @@
   margin-right: auto;
 }
 
+/* At large text a long name leaves the pill no room beside it, so it goes under. */
+:root[data-text='large'] .taskpophead:has(> .pill) {
+  flex-wrap: wrap;
+}
+
 [data-layout] .taskpopname {
   display: flex;
   align-items: center;

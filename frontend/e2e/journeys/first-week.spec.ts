@@ -178,7 +178,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   await page.getByRole('group', { name: 'Milestone: Outline done' }).getByRole('button', { name: /^Done, 1: / }).click();
   await expect(page.getByRole('checkbox', { name: 'Sketch the chapter list done' })).toBeChecked();
   // Three: the item processed on the first day went under it too.
-  await expect(page.getByRole('group', { name: 'Milestone: Outline done' })).toContainText('1 of 3 done, due Nov 6');
+  await expect(page.getByRole('group', { name: 'Milestone: Outline done' })).toContainText('1 of 3 done, due Fri');
   await tab(page, phone, 'Analytics');
   await expect(pane(page, 'Analytics').getByRole('img', { name: 'Project tasks: 1 done, 1 partly, 0 not done' })).toBeVisible();
 

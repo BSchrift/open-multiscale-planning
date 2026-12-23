@@ -13,11 +13,12 @@ private let measured = "io.github.bschrift.multiscale.measured."
 final class WidgetUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    /// The test page, on the same clock as a seeded app, which runs from 10am: it reads the App Group and taps as a widget.
+    /// The test page, which reads the App Group and taps as a widget. Shifted, its clock runs from the 10am the seeded app's
+    /// did, on the same day, even when the real clock has passed 10am since.
     private func checksPage(shifted: Bool = true) -> XCUIApplication {
         let checks = XCUIApplication()
         checks.launchEnvironment = ["MULTISCALE_START_PAGE": "native-checks/index.html"]
-        if shifted { checks.launchEnvironment["MULTISCALE_CLOCK_SHIFT_MS"] = String(Int(clockShift(now: Date()) * 1000)) }
+        if shifted { checks.launchEnvironment["MULTISCALE_CLOCK_SHIFT_MS"] = String(Int(appToday().timeIntervalSinceNow * 1000)) }
         checks.launchLoaded()
         exists(checks.webText("ready"), timeout: launchPatience)
         return checks

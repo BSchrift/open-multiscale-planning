@@ -297,18 +297,21 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   three rows at most, the third "N more", which opens the day's whole list.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
-- **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim,
-  in 5-minute steps to 2h and coarser to 16h, all the way left for none. The value after it is a button named for the
-  value and the slider, "5h, edit time estimate", in one column of fixed width: on desktop it looks like text, with a
-  wash and a text cursor on hover; on phone it sits in a quiet capsule. It opens a field in its place, the same size,
-  that takes "5h 20m", "5:20", "320m" or "1.5h"; a number on its own is hours under 10 and minutes from 10, or always
-  hours with `kind="aim"`. Enter, Tab or a click away sets it, rounded to 5 minutes and up to 99h 55m (`max`), with the
-  thumb at the end past 16h; Esc puts the old value back. Esc and Enter stop at the field, and focus goes back to the
-  slider. Text that isn't a time gets a red edge and "Not a time" laid over the space below, so nothing moves. In the
-  iPhone app the value opens the system's hours and minutes wheel instead, in a popover at the value
-  (`DurationPickerPlugin.swift`, in the raised colour and accent): hours to 99 and minutes in fives, each stop setting
-  the time as the slider does; a tap outside, VoiceOver's escape or Esc closes it and focus comes back to the value. An
-  app installed before the wheel keeps the field.
+- **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim, in
+  5-minute steps from none, all the way left, to 16h. The track's stops are 5 minutes apart to 2h and further apart past
+  it, so a short time is easy to hit. Past 2h a quick drag goes stop to stop with the thumb under the finger, and a slow
+  one, under 60px a second, goes in fives from there, 8px or more of the finger to each, past the track's ends too
+  (`estimateDrag.ts`). The arrow keys go in fives, Page Up and Page Down by 30 minutes, and a screen reader's own move
+  stop to stop. The value after it is a button named for the value and the slider, "5h, edit time estimate", in one
+  column of fixed width: on desktop it looks like text, with a wash and a text cursor on hover; on phone it sits in a
+  quiet capsule. It opens a field in its place, the same size, that takes "5h 20m", "5:20", "320m" or "1.5h"; a number
+  on its own is hours under 10 and minutes from 10, or always hours with `kind="aim"`. Enter, Tab or a click away sets
+  it, rounded to 5 minutes and up to 99h 55m (`max`), with the thumb at the end past 16h; Esc puts the old value back.
+  Esc and Enter stop at the field, and focus goes back to the slider. Text that isn't a time gets a red edge and "Not a
+  time" laid over the space below, so nothing moves. In the iPhone app the value opens the system's hours and minutes
+  wheel instead, in a popover at the value (`DurationPickerPlugin.swift`, in the raised colour and accent): hours to 99
+  and minutes in fives, each stop setting the time as the slider does; a tap outside, VoiceOver's escape or Esc closes
+  it and focus comes back to the value. An app installed before the wheel keeps the field.
 - **`Fold`**: a section that opens and closes in place under the button that turns it, `<Fold open={open}
   id={listId}>...</Fold>`, with the button's `aria-expanded={open}` and `aria-controls={listId}`. The button says the
   change at once; the content stays drawn as it closes, as it last was while open, but inert, so nothing in it can be

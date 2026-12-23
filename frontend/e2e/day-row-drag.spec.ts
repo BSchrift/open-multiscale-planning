@@ -47,8 +47,13 @@ for (const theme of ['light', 'dark'] as const) {
     // It drags once the week's free time is read.
     await expect(books).toHaveClass(/\bdldrag\b/);
     if (phone) {
-      // Brought into view under the list, then held and dragged there.
-      await page.locator('.dayhr', { hasText: /^3pm$/ }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      // Scrolled from where the day opened, the list is its heading alone, with 3pm in view under it. A tap opens it, and
+      // the row is held and dragged there.
+      await page.locator('.pane[aria-label="Today"]').evaluate((p) => p.scrollBy(0, 60));
+      const fold = page.getByRole('region', { name: 'For today' }).getByRole('button', { name: /^For today/ });
+      await expect(fold).toHaveAttribute('aria-expanded', 'false');
+      await fold.click();
+      await expect(books).toBeVisible();
       await touchDrag(page, books, await threePm(page), 600, 300);
     } else {
       // To schedule is read on its own, and moves the day down when it draws, so 3pm is found only after it has.

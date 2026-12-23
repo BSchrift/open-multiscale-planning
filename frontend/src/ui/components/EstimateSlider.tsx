@@ -10,7 +10,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { formatMinutes, MAX_TYPED_MIN, parseMinutes } from '../../core/dates';
 import type { Minutes } from '../../core/types';
 import { useAppIfAny } from '../app/store';
-import { inFives, nudged, placeOf, press, pull } from './estimateDrag';
+import { inFives, nextStop, nudged, placeOf, press, pull } from './estimateDrag';
 import type { Drag } from './estimateDrag';
 import { EST_STEPS } from './estimateSteps';
 
@@ -20,10 +20,11 @@ const LAST = EST_STEPS.length - 1;
 /** The input's step, in stops: finer than a pixel, so the thumb can rest between two stops, and exact in binary. */
 const STEP = 1 / 64;
 /**
- * How far a screen reader moves the thumb each time: by the input's step, as VoiceOver on iPhone does, or by a twentieth
- * of the track, as Chromium does on a slider with many steps. Each is a move of five minutes, wherever the thumb is.
+ * How far a screen reader moves the thumb each time: by the input's step in WebKit, as VoiceOver on iPhone does, or by 1,
+ * or a twentieth of the track, in Chromium, where a slider has more steps than it counts. Each goes to the next stop,
+ * wherever the thumb is, so a long time isn't a hundred swipes away; the value beside it sets an exact one.
  */
-const SPOKEN = [STEP, LAST / 20];
+const SPOKEN = [STEP, 1, LAST / 20];
 /** The thumb's width, as shell.css draws it. */
 const THUMB_PX = 24;
 /** How long after a press a phone's browser can still press the slider for it. */
@@ -137,7 +138,7 @@ export function EstimateSlider(props: {
     const at = performance.now();
     // A phone's browser can press the slider for a tap a moment after the finger has gone.
     const finger = !!drag || at - pressed < TAP_MS;
-    if (!finger && SPOKEN.some((far) => Math.abs(Math.abs(by) - far) < STEP / 2)) return show(nudged(now, Math.sign(by) * 5));
+    if (!finger && SPOKEN.some((far) => Math.abs(Math.abs(by) - far) < STEP / 2)) return show(nextStop(now, by));
     const stopPx = stopPxOf(el);
     const next = press(to, now, at, finger && stopPx ? THUMB_PX / 2 / stopPx : 0);
     if (drag) on.current.drag = next;

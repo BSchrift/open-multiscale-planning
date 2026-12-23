@@ -417,20 +417,27 @@ describe('five minutes at a time, all the way to 16h', () => {
     expect(onChange.mock.calls.flat()).toEqual([305, 310, 305, 300, 295, 325, 295, 960, 0]);
   });
 
-  it('a screen reader moves it in fives too, by the step or by a twentieth of the track', () => {
-    const { slider, reads, onChange } = setup(300);
+  it('a screen reader moves it a stop at a time from any time, by the step, by 1 or by a twentieth of the track', () => {
+    const { slider, reads, onChange } = setup(320);
     const by = (far: number) => {
       fireEvent.input(slider, { target: { value: String(Number(slider.value) + far) } });
       fireEvent.change(slider);
     };
+    by(-1);
+    expect(reads()).toBe('5h');
     by(1 / 64);
-    expect(reads()).toBe('5h 5m');
     by(1.75);
-    by(1.75);
-    expect(reads()).toBe('5h 15m');
+    expect(reads()).toBe('7h');
     by(-1 / 64);
     by(-1.75);
-    expect(onChange.mock.calls.flat()).toEqual([305, 310, 315, 310, 305]);
+    by(-1);
+    expect(onChange.mock.calls.flat()).toEqual([300, 360, 420, 360, 300, 240]);
+    cleanup();
+    // Near the end, where the move is cut short.
+    const late = setup(750);
+    fireEvent.input(late.slider, { target: { value: '35' } });
+    fireEvent.change(late.slider);
+    expect(late.reads()).toBe('16h');
   });
 
   it('a slow drag goes in fives from where the thumb is, saved once, when it is let go', () => {

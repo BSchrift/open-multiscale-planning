@@ -14,8 +14,8 @@ export const LONGEST = EST_STEPS[LAST]!;
 const FIVES = EST_STEPS.findIndex((m, i) => EST_STEPS[i + 1] !== m + SLIDER_STEP);
 
 /** A finger's speed, in pixels a second, under which a drag goes in fives, and over which it goes stop to stop again. */
-const SLOW = 100;
-const QUICK = 160;
+const SLOW = 60;
+const QUICK = 110;
 /** How far back its speed is read over, in milliseconds. */
 const SPAN = 100;
 /** How far a slow finger goes for five minutes past 2h, in pixels, or a stop's width where that's wider. */
@@ -67,6 +67,11 @@ export function pull(drag: Drag, raw: number, at: number, stopPx: number): Drag 
   const five = drag.minutes > EST_STEPS[FIVES]! ? Math.max(FIVE_PX / stopPx, 1) : 1;
   const to = slow ? Math.min(Math.max(drag.minutes + (by / five) * SLIDER_STEP, 0), LONGEST) : by > 0 ? Math.max(drag.minutes, there) : by < 0 ? Math.min(drag.minutes, there) : drag.minutes;
   return { minutes: to, shown: inFives(to), raw, slow, seen: [...drag.seen.filter((s) => s.at >= from.at), { at, raw }] };
+}
+
+/** A screen reader's own move, on to the next stop, or none past the ends. */
+export function nextStop(minutes: Minutes, way: number): Minutes {
+  return (way > 0 ? EST_STEPS.find((m) => m > minutes) : EST_STEPS.findLast((m) => m < minutes)) ?? minutes;
 }
 
 /** A key's move, on to the next five or by more, up to 16h. A longer time, typed, comes back to 16h and goes no further. */

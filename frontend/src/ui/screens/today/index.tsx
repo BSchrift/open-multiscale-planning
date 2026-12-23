@@ -23,6 +23,7 @@ import { NowCard } from './NowCard';
 import { NotesToday } from '../notes/NoteList';
 import { DayListColumn } from './DayListColumn';
 import { beforeThisWeek, dayList } from '../../../core/dayList';
+import type { DayListRow } from '../../../core/dayList';
 import { ToSchedule } from './ToSchedule';
 import { PlacingDay, PlanTodayPanel } from './PlanToday';
 import type { DayPlacing, Offered } from './PlanToday';
@@ -34,6 +35,10 @@ import { firstControl, PhoneToday } from './Phone';
 import './today.css';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
+import { TagFilter } from '../../components/ds/TagFilter';
+import { calendarCounts } from '../../components/blocks/BlockTags';
+import { useCalendarTags } from '../../components/blocks/useCalendarTags';
+import { matchesFilter, tagsOf } from '../../../core/tags';
 
 interface Alert {
   key: string;
@@ -88,12 +93,20 @@ function Alerts(props: { alerts: readonly Alert[] }) {
   );
 }
 
-function Head(props: { date: string; title: string; action?: ReactNode }) {
+function Head(props: { date: string; title: string; slot?: ReactNode; statusId?: string | undefined; action?: ReactNode }) {
   const { layout } = useApp();
+  const h1 = <h1 aria-describedby={props.statusId}>{props.title}</h1>;
   const head = (
     <div>
       <div className={layout === 'phone' ? 'small quiet' : 'date'}>{formatDayLong(props.date)}</div>
-      <h1>{props.title}</h1>
+      {props.slot ? (
+        <div className="tdtitle">
+          {h1}
+          {props.slot}
+        </div>
+      ) : (
+        h1
+      )}
     </div>
   );
   return props.action ? (
@@ -123,6 +136,8 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   // Read on its own, for the sync's status changes no record and Today's own read isn't made again for one.
   const signedIn = useQuery(async (sql) => isSignedIn(await syncStatus(sql)), [], { status: true }).data ?? false;
 
+  const tagUi = useCalendarTags(data.settings);
+  const { cal } = tagUi;
   const [shift, dismissShift, dismissRef] = useConflict(data);
   const clash = shift && `${shift.conflict.block.title} conflicts with ${'event' in shift.conflict ? shift.conflict.event.title : shift.conflict.running.title}.`;
 
@@ -157,9 +172,36 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   // An unplanned day with nothing on it but planning that's over offers Next up, as an empty day does.
   const work = data.blocks.some((b) => b.task_kind !== 'planning' || (!b.ended_at && instantMs(b.end) > clock.now()));
 
-  // The day's tasks with no time, in a column beside the day, where Plan today goes while it's open.
-  const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock);
-  const before = beforeThisWeek(data.tasks, [...data.recent, ...data.ahead], clock);
+  // The slot's figures: the day's blocks with the filter's tags, of every block and event on it.
+  const taskTags = new Map(data.tasks.map((t) => [t.id, tagsOf(t.tags)]));
+  const counts = calendarCounts(
+    data.blocks.map((b) => taskTags.get(b.task_id ?? '') ?? []),
+    data.events.length,
+    // shortcut: To schedule's cards, which it reads for itself, aren't in the picker's here counts; lift its read here if
+    // people miss them.
+    [],
+    tagUi.filter,
+  );
+  const slotted = tagUi.known.length > 0 || !!tagUi.filter;
+  const slot = slotted && (
+    <TagFilter
+      filter={tagUi.filter}
+      onChange={tagUi.setFilter}
+      known={tagUi.known}
+      {...counts}
+      unit="blocks"
+      colourOf={cal.colourOf}
+      phone={false}
+      statusId={tagUi.statusId}
+      notice={tagUi.notice}
+    />
+  );
+
+  // The day's tasks with no time, in a column beside the day, where Plan today goes while it's open, with the filter's
+  // tags, what's left from before this week too, so its count is what the filter shows.
+  const tagged = (r: DayListRow) => matchesFilter(tagsOf(r.task.tags), tagUi.filter);
+  const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock).filter(tagged);
+  const before = beforeThisWeek(data.tasks, [...data.recent, ...data.ahead], clock).filter(tagged);
   const planning = panel === 'plan';
   // Like the phone's row, it waits while the card to plan the week is full size.
   const planToday = !planning && shown?.state !== 'card' ? () => setPanel('plan') : undefined;
@@ -170,11 +212,11 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   );
   return (
     <div className="wrap stack24 today dlgrid">
-      <Head date={data.date} title="Today" action={planButton} />
+      <Head date={data.date} title="Today" slot={slot} statusId={slotted ? tagUi.statusId : undefined} action={planButton} />
       {planning ? (
         <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />
       ) : (
-        <DayListColumn rows={listRows} before={before} today={data.date} />
+        <DayListColumn rows={listRows} before={before} today={data.date} tags={cal} />
       )}
       {shown && <PlanCard card={shown} />}
       <Alerts alerts={alerts} />
@@ -182,17 +224,17 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
         {shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
       </Fold>
       {unplanned && !work ? (
-        <NextUp data={data} />
+        <NextUp data={data} tags={cal} />
       ) : (
         <NowCard blocks={data.blocks} layout={layout} />
       )}
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
-      <ToSchedule date={data.date} onPlan={planToday} missed={missed} landing={props.toSchedule} />
+      <ToSchedule date={data.date} onPlan={planToday} missed={missed} landing={props.toSchedule} tags={cal} />
       <NotesToday />
       {placing ? (
         <PlacingDay date={data.date} placing={placing} onMoving={(at) => setPlacing({ ...placing, at })} />
       ) : (
-        (work || !unplanned) && <DayTimeline data={data} events={data.events} offered={planning ? offered : undefined} />
+        (work || !unplanned) && <DayTimeline data={data} events={data.events} tags={cal} offered={planning ? offered : undefined} />
       )}
       <DoneLine />
       {data.connected && <p className="small quiet">Blocks mirror to the Time blocks calendar in Google, one-way. Edit them here.</p>}

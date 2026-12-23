@@ -29,6 +29,11 @@ import { useFocusLanding } from '../../components/useFocusLanding';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
+import { TagFilter } from '../../components/ds/TagFilter';
+import { calendarCounts } from '../../components/blocks/BlockTags';
+import { useCalendarTags } from '../../components/blocks/useCalendarTags';
+import type { CalendarTags } from '../../components/blocks/BlockTags';
+import { matchesFilter, tagsOf } from '../../../core/tags';
 import { DoneLine } from '../done/DoneLine';
 import { TodaysNotes } from '../notes/NoteList';
 import { useCalendarCall } from '../settings/useCalendarCall';
@@ -52,6 +57,7 @@ import { ToScheduleActions, useToSchedule } from './ToSchedule';
 import { PlanTodaySheet } from './PlanToday';
 import { useLargeText } from '../../app/largeText';
 import { beforeThisWeek, dayList } from '../../../core/dayList';
+import type { DayListRow } from '../../../core/dayList';
 import { DayListBand } from './DayListBand';
 import { useLanding } from '../week/landing';
 import { useWeekActions } from '../week/useWeekActions';
@@ -107,9 +113,13 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   // can't; the calendar is still a choice from the menu, kept for those sizes on its own.
   const big = useLargeText();
   // Each day's list of tasks with no time, under the day row and counted in the strip.
-  const listOf = (date: LocalDate) => dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, date, clock);
+  const tagUi = useCalendarTags(data.settings);
+  const { cal } = tagUi;
+  // The day's list keeps only what the tag filter shows, so its count does too.
+  const tagged = (r: DayListRow) => matchesFilter(tagsOf(r.task.tags), tagUi.filter);
+  const listOf = (date: LocalDate) => dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, date, clock).filter(tagged);
   // What's left from before this week, one row on Today's list.
-  const before = beforeThisWeek(data.tasks, [...data.recent, ...data.ahead], clock);
+  const before = beforeThisWeek(data.tasks, [...data.recent, ...data.ahead], clock).filter(tagged);
   const [usual, setUsual] = useStickyState<'calendar' | 'list'>('today.view', 'calendar');
   const [large, setLarge] = useStickyState<'calendar' | 'list'>('today.largeView', 'list');
   const [view, setView] = big ? [large, setLarge] : [usual, setUsual];
@@ -232,6 +242,38 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const weekProps = useWeekScreen(props.screen, 'today', start);
   // Drawn once the week's read is in, which the strip and the day wait for, after Today's own data.
   useDrawnMark('today', !!weekProps, data);
+  const slotted = tagUi.known.length > 0 || !!tagUi.filter;
+  // The slot's figures for the day shown: its blocks with the filter's tags, of every block and event on it.
+  const slotFor = (day: LocalDate) => {
+    if (!slotted || !weekProps) return null;
+    const { model } = weekProps;
+    const taskTags = new Map(weekProps.data.records.tasks.map((t) => [t.id, tagsOf(t.tags)]));
+    const blocks = model.blocks.filter((b) => b.date === day);
+    const events = model.ctx.busy.filter((e) => e.date === day && !blocks.some((b) => b.id === e.id)).length + model.info.filter((e) => e.date === day).length;
+    const counts = calendarCounts(
+      blocks.map((b) => taskTags.get(b.task_id ?? '') ?? []),
+      events,
+      [],
+      tagUi.filter,
+    );
+    // At rest, the quiet Tags button sits on the title's line before ⋯; once a tag is chosen, the slot takes a row of its
+    // own under the title. It's one element either way, so the picker stays open as the first tag is ticked.
+    return (
+      <div className={`tdslot${tagUi.filter ? ' on' : ''}`}>
+        <TagFilter
+          filter={tagUi.filter}
+          onChange={tagUi.setFilter}
+          known={tagUi.known}
+          {...counts}
+          unit="blocks"
+          colourOf={cal.colourOf}
+          phone
+          statusId={tagUi.statusId}
+          notice={tagUi.notice}
+        />
+      </div>
+    );
+  };
 
   // The page scrolled so where the day opens is at the top of the day under the strip, folded into its slim bar, the
   // morning above, and held there as the page fills in (place.ts). Late in the day the page ends short of that, with the
@@ -301,8 +343,9 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
         head: (w) => (
           <>
             <div className="tdhead" data-own-top>
-              <h1>{w.heading.name}</h1>
+              <h1 aria-describedby={slotted ? tagUi.statusId : undefined}>{w.heading.name}</h1>
               <span className="tddate">{w.heading.date}</span>
+              {slotFor(w.day)}
               {/* Together at the end, on a line of their own when the title's words don't leave room. */}
               <span className="tdacts">
                 {(w.day !== data.date || w.offset !== 0) && (
@@ -337,7 +380,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
         ),
         above: evening && <DoneLine />,
         // Today's and the days after: a day gone by has Done on it instead.
-        band: (date) => date >= data.date && <DayListBand key={date} rows={listOf(date)} {...(date === data.date ? { before } : {})} day={date} today={data.date} big={big} />,
+        band: (date) => date >= data.date && <DayListBand key={date} rows={listOf(date)} {...(date === data.date ? { before } : {})} day={date} today={data.date} big={big} tags={cal} />,
         count: (date) => (date >= data.date ? listOf(date).filter((r) => !r.done).length : 0),
         rows: (
           <>
@@ -400,6 +443,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
             <DayTimeline
               data={data}
               events={data.events}
+              tags={cal}
               phoneDay={{
                 ...phoneDay(w, current),
                 selected,
@@ -417,6 +461,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               <OtherDay
                 date={date}
                 week={weekData}
+                tags={cal}
                 phoneDay={{
                   ...phoneDay(w, current),
                   selected: otherPicked && otherPicked.date === date ? otherPicked.id : null,
@@ -488,11 +533,11 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
 }
 
 /** Another day of the week, drawn as today is, from its week's data. Only today has a now, so nothing's under way. */
-function OtherDay(props: { date: LocalDate; week: WeekData; phoneDay: PhoneDay }) {
+function OtherDay(props: { date: LocalDate; week: WeekData; phoneDay: PhoneDay; tags: CalendarTags }) {
   const { clock } = useApp();
   const zone = clock.zone();
   const data = useMemo(() => dayOfWeek(props.week, props.date, zone), [props.week, props.date, zone]);
-  return <DayTimeline data={data} events={data.events} phoneDay={props.phoneDay} />;
+  return <DayTimeline data={data} events={data.events} phoneDay={props.phoneDay} tags={props.tags} />;
 }
 
 /** The strip footer's action: how much of the week is waiting for a time, whichever day is shown, which opens one sheet. */

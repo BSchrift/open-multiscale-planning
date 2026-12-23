@@ -12,9 +12,11 @@ import type { DayListRow } from '../../../core/dayList';
 import { dayListTitle, listCount } from '../../../core/dayWords';
 import type { LocalDate } from '../../../core/types';
 import { useStickyState } from '../../app/store';
+import type { CalendarTags } from '../../components/blocks/BlockTags';
 import { useDayRows } from '../../components/day/useDayRows';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
+import { nothingTagged } from '../../components/ds/TagFilter';
 import { Icon } from '../../components/ds/Icon';
 import { AddLine } from './AddLine';
 import { NewTimeRow } from './NewTimeRow';
@@ -23,7 +25,8 @@ import { useRowActions } from './useRowActions';
 /** How many open rows show before "N more": with Add task under them, the three rows that fit pinned. */
 const SHOWN_ROWS = 2;
 
-export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; day: LocalDate; today: LocalDate; big: boolean }) {
+/** tags: the tag filter, for each row's pills, less the tags it chose, and for saying so when it leaves nothing. */
+export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; day: LocalDate; today: LocalDate; big: boolean; tags?: CalendarTags }) {
   const { rows, before = [], day, today, big } = props;
   const titleId = useId();
   const listId = useId();
@@ -105,7 +108,7 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
   }, [pinned]);
 
   const actions = useRowActions(day);
-  const { listed, fading, done, focus, draw } = useDayRows(rows, today, band, head, actions);
+  const { listed, fading, done, focus, draw } = useDayRows(rows, today, band, head, actions, props.tags);
   // The row for what's left from before this week takes a row's place, so the list still fits pinned.
   const shown = all ? listed : listed.slice(0, SHOWN_ROWS - (before.length ? 1 : 0) + fading);
   const more = listed.length - shown.length;
@@ -160,6 +163,7 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
         <Fold open={!folded} id={listId}>
             <NewTimeRow rows={before} today={today} />
             {shown.length > 0 && <ul className="dllist">{shown.map(draw)}</ul>}
+            {empty && props.tags?.filter && <p className="small quiet dlnone">{nothingTagged(title, props.tags.filter)}</p>}
             <AddLine day={day} today={today}>
               {done.length > 0 && more === 0 && (
                 <Button variant="quiet" className="dldone" type="button" aria-expanded={showDone} aria-controls={doneId} onClick={() => (showDone || opens(), setShowDone(!showDone))}>

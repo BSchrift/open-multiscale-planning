@@ -1,0 +1,1 @@
+Blocks on Today and Week show their tags, and choosing a tag there dims the rest.

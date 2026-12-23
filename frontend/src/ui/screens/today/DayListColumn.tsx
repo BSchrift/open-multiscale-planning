@@ -9,11 +9,14 @@ import type { LocalDate } from '../../../core/types';
 import { useDayRows } from '../../components/day/useDayRows';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
+import { nothingTagged } from '../../components/ds/TagFilter';
+import type { CalendarTags } from '../../components/blocks/BlockTags';
 import { AddLine } from './AddLine';
 import { NewTimeRow } from './NewTimeRow';
 import { useRowActions } from './useRowActions';
 
-export function DayListColumn(props: { rows: DayListRow[]; before: DayListRow[]; today: LocalDate }) {
+/** tags: the tag filter, for each row's pills, less the tags it chose, and for saying so when it leaves nothing. */
+export function DayListColumn(props: { rows: DayListRow[]; before: DayListRow[]; today: LocalDate; tags?: CalendarTags }) {
   const { rows, before, today } = props;
   const titleId = useId();
   const doneId = useId();
@@ -21,7 +24,7 @@ export function DayListColumn(props: { rows: DayListRow[]; before: DayListRow[];
   const head = useRef<HTMLHeadingElement>(null);
   const [showDone, setShowDone] = useState(false);
   const actions = useRowActions(today);
-  const { listed, done, draw } = useDayRows(rows, today, column, head, actions);
+  const { listed, done, draw } = useDayRows(rows, today, column, head, actions, props.tags);
   const count = listCount([...rows, ...before]);
   return (
     <section ref={column} className="card dlcol" aria-labelledby={titleId}>
@@ -36,6 +39,7 @@ export function DayListColumn(props: { rows: DayListRow[]; before: DayListRow[];
       </div>
       <NewTimeRow rows={before} today={today} />
       {listed.length > 0 && <ul className="dllist">{listed.map(draw)}</ul>}
+      {!rows.length && !before.length && props.tags?.filter && <p className="small quiet dlnone">{nothingTagged('For today', props.tags.filter)}</p>}
       <AddLine day={today} today={today}>
         {done.length > 0 && (
           <Button variant="quiet" size="compact" className="dldone" type="button" aria-expanded={showDone} aria-controls={doneId} onClick={() => setShowDone(!showDone)}>

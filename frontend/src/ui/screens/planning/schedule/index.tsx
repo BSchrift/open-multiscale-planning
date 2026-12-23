@@ -8,9 +8,8 @@
 // placed task's block can finish the task, as Done does in Today's block popup. A task's row, block or name opens its
 // popup, and a row or block is chosen behind it; nothing moves until it's dragged or placed. A new task can be made
 // while one waits: on desktop from a right-click on empty time, on phone from + in the step's bar; a hold on empty time
-// makes one once none waits. The tag filter's slot at the top keeps to the list only the picked tasks with the chosen tags.
-//
-// shortcut: blocks outside the tag filter aren't veiled on the week yet; they will be once Today and Week veil theirs.
+// makes one once none waits. The tag filter's slot at the top keeps to the list only the picked tasks with the chosen tags,
+// and the week's blocks without them go under the veil, as on Week.
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -23,7 +22,7 @@ import { followMessage, keepSetTime, setTime, whySaid } from '../../../../core/s
 import type { FollowChange } from '../../../../core/setTimes';
 import { sessionDay } from '../../../../core/records';
 import type { Writer } from '../../../../core/records';
-import { colourOf } from '../../../../core/tags';
+import { colourOf, tagsOf } from '../../../../core/tags';
 import { closestFit, defaultSlot, DRAFT_MIN, DRAWN_DAY, GRID, offers, otherOffers, placeRest, practiceSlots, slotInstants, slotNotes } from '../../../../core/slots';
 import { SLIDER_STEP } from '../../../components/EstimateSlider';
 import type { Slot, SlotContext, Work } from '../../../../core/slots';
@@ -624,7 +623,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
 
   if (!phone) {
     // A task's block opens its popup, which its name says Enter does.
-    const gridBlocks: GridBlock[] = s.blocks.map((x) => ({ ...x, popup: !!x.task_id && isTaskBlock(x.kind), ...(x.id === editB?.id ? { draft: true } : { fixed: x.past }) }));
+    const taskTags = new Map(data.records.tasks.map((t) => [t.id, tagsOf(t.tags)]));
+    const gridBlocks: GridBlock[] = s.blocks.map((x) => ({ ...x, tags: taskTags.get(x.task_id ?? '') ?? [], popup: !!x.task_id && isTaskBlock(x.kind), ...(x.id === editB?.id ? { draft: true } : { fixed: x.past }) }));
     if (cur && draftSlot) gridBlocks.push({ ...draftSlot, id: 'draft', title: cur.title, kind: curKind, draft: true });
     const ghosts: GridGhost[] = others.map((o) => ({ ...o, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => moveTo(o) }));
     return (
@@ -738,6 +738,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             <HoldWeekGrid
               ctx={ctx}
               blocks={gridBlocks}
+              tags={{ filter, colourOf: (tag) => colourOf(tag, data.settings) }}
               // The context's earliest time is now, read on each of the screen's ticks.
               now={ctx.earliest}
               ghosts={ghosts}

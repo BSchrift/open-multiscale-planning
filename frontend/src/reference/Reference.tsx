@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { colourOf, TAG_COLOURS } from '../core/tags';
 import type { TagColour, TagFilter as Filter } from '../core/tags';
+import { BlockTags } from '../ui/components/blocks/BlockTags';
 import { AnswerBadge, blockClass, BlockMarks, Button, Card, Chip, DoneCheck, Icon, ICON_NAMES, ListRow, Pill, Segmented, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
 import type { BlockLook, BlockState } from '../ui/components/ds';
 import { OutcomeTag } from '../ui/components/blocks/Outcome';
@@ -161,16 +162,29 @@ function DayAndTime() {
   );
 }
 
-function Block(props: { kind: BlockLook; state: BlockState; short?: boolean }) {
-  const { kind, state, short } = props;
+function Block(props: { kind: BlockLook; state: BlockState; short?: boolean; veiled?: boolean; tags?: string[] }) {
+  const { kind, state, short, tags = [] } = props;
   const result = RESULT[state as keyof typeof RESULT] ?? null;
-  return (
-    <div className={blockClass(kind, state, { short })}>
+  const marks = (
+    <>
       <BlockMarks state={state} short={short} look={kind} />
       {!short && <OutcomeTag result={result} />}
       <span className="blktitle">
         {kind} {state}
+        {props.veiled ? ' veiled' : ''}
       </span>
+    </>
+  );
+  return (
+    <div className={`${blockClass(kind, state, { short })}${props.veiled ? ' veiled' : ''}${tags.length ? ' tagged' : ''}`}>
+      {tags.length ? (
+        <>
+          <span className="blktop">{marks}</span>
+          <BlockTags tags={tags} colourOf={tagColourOf} />
+        </>
+      ) : (
+        marks
+      )}
     </div>
   );
 }
@@ -303,6 +317,22 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         <div className="refblocks">
           {STATES.map((state) => (
             <Block key={state} kind="project" state={state} short />
+          ))}
+        </div>
+        {/* Tags on blocks, then outside the tag filter: each kind and state under the veil. */}
+        <div className="refblocks">
+          <Block kind="project" state="planned" tags={['finance', 'work', 'calls']} />
+          <Block kind="oneoff" state="planned" tags={['errands', 'home']} />
+          <Block kind="practice" state="done" tags={['music']} />
+          <Block kind="project" state="planned" tags={['errands', 'home']} veiled />
+          <Block kind="practice" state="done" tags={['music']} veiled />
+        </div>
+        <div className="refblocks">
+          {KINDS.map((kind) => (
+            <Block key={kind} kind={kind} state="planned" veiled />
+          ))}
+          {(['done', 'partly', 'notdone', 'goneby'] as BlockState[]).map((state) => (
+            <Block key={state} kind="oneoff" state={state} veiled />
           ))}
         </div>
       </Part>

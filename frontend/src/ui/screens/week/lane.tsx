@@ -18,6 +18,9 @@ import type { LocalDate } from '../../../core/types';
 import './week.css';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { TagPills } from '../../components/ds/TagPill';
+import type { CalendarTags } from '../../components/blocks/BlockTags';
+import { matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
 
 const KIND_CLASS = { project: 'k-project', practice: 'k-practice', one_off: 'k-maint', planning: 'k-planning' } as const;
 
@@ -34,6 +37,9 @@ const sessionDay = (item: LaneItem) => {
   return { day, time: practiceTime(item.practice, day) };
 };
 
+/** To schedule's cards under the tag filter: only those whose task has its tags. */
+export const laneShown = (items: readonly LaneItem[], tags: CalendarTags | undefined) => items.filter((x) => matchesFilter(tagsOf(x.task?.tags), tags?.filter ?? null));
+
 /** What a chip on Week's days says to a screen reader after its name: '30 minutes on Friday around 9:30 AM', or its
  *  line and dates. */
 export function laneWords(item: LaneItem): string {
@@ -49,9 +55,9 @@ export function laneWords(item: LaneItem): string {
 /**
  * A card's name: what it shows, in the order shown, then its kind and what its line leaves out, such as 'Piano, 30m,
  * Practice on Friday, to schedule' or 'Morning run, Thu, 7am is taken, Practice, 30m, to schedule' (WCAG 2.5.3 Label
- * in Name).
+ * in Name), then its tags.
  */
-function laneName(item: LaneItem): string {
+function laneName(item: LaneItem, tags: readonly string[]): string {
   const s = sessionDay(item);
   const when = datesText(item.dates);
   const warned = item.dates && item.why;
@@ -61,7 +67,7 @@ function laneName(item: LaneItem): string {
     : s
       ? ` on ${DAY_NAMES[s.day]}`
       : `${when ? `, ${when}` : ''}${item.why ? `, ${whySaid(item.why, false)}` : ''}`;
-  return `${item.title}, ${shown}, ${KIND_WORD[item.kind]}${rest}, to schedule`;
+  return `${item.title}, ${shown}, ${KIND_WORD[item.kind]}${rest}, to schedule${tags.length ? `, tags: ${tags.join(', ')}` : ''}`;
 }
 
 export function LaneCard(props: {
@@ -76,17 +82,21 @@ export function LaneCard(props: {
   /** As it lifts to drag, and as it's put down: To schedule's sheet on Today steps aside meanwhile. */
   onLift?(): void;
   onPut?(): void;
+  /** Its task's tags as pills after its line, less those the tag filter chose; named in full. */
+  tags?: CalendarTags;
   /** Let go over a day's band on Week, which gives it that day with no time. */
   onBand?(date: LocalDate): void;
 }) {
   const { item } = props;
   const { platform } = useApp();
+  const all = tagsOf(item.task?.tags);
+  const shown = props.tags ? tagsShown(all, props.tags.filter) : [];
   return (
     <button
       type="button"
       className={`lanecard ${KIND_CLASS[item.kind]}${props.open ? ' on' : ''}`}
       aria-expanded={props.open}
-      aria-label={laneName(item)}
+      aria-label={laneName(item, all)}
       onPointerDown={props.draggable ? (e) => dragCard(e, item, props.ctx, { preview: props.onPreview, drop: props.onDrop, haptic: platform.haptic, lift: props.onLift, put: props.onPut, ...(props.onBand ? { band: props.onBand } : {}) }) : undefined}
       onClick={props.onToggle}
     >
@@ -99,6 +109,7 @@ export function LaneCard(props: {
       ) : (
         <span className="small quiet">{item.line}</span>
       )}
+      {shown.length > 0 && <TagPills tags={shown} colourOf={props.tags!.colourOf} size="meta" />}
     </button>
   );
 }

@@ -6,7 +6,7 @@
 // On phone, today's blocks ask on themselves, raised on the day, so their questions don't open by themselves: a
 // notification's tap still does. Missed blocks from earlier days wait behind the Review in Today's waiting row.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { createPortal } from 'react-dom';
 import { instantMs, localDate } from '../../../core/dates';
@@ -62,11 +62,21 @@ export function usePrompts(
   if (!open && !request && asks && missed.length > 1 && !later.has(sheetKey)) setOpen({ kind: 'sheet' });
   if (open?.kind === 'sheet' && missed.length === 0) setOpen(null);
 
+  // A notification tapped over a planning flow asks about its block at once: one begun and not started has its own
+  // question, and one with nothing to ask yet, such as a heads-up's, is let go.
+  const tapped = request?.whole ? data.blocks.find((b) => b.id === request.blockId && !b.result && !b.started_at && instantMs(b.start) <= now) : undefined;
+  const nothing = !!request?.whole && !tapped && !find(request.blockId);
+  useEffect(() => {
+    if (nothing) requestPrompt(null);
+  }, [nothing]);
+
   let prompt: ReactNode = null;
   let askingMissed = true;
   if (request && find(request.blockId)) {
-    const { blockId, stop } = request;
-    prompt = <EndPrompt key={`request:${blockId}:${stop}`} block={find(blockId)!} partly stop={stop} onClose={() => requestPrompt(null)} />;
+    const { blockId, stop, whole } = request;
+    prompt = <EndPrompt key={`request:${blockId}:${stop}`} block={find(blockId)!} partly={!whole} asked stop={stop} onClose={() => requestPrompt(null)} />;
+  } else if (tapped) {
+    prompt = <StartCheck key={`request:${tapped.id}`} block={tapped} next={nextBlock(data.blocks.filter((b) => b.id !== tapped.id), clock)} asked onClose={() => requestPrompt(null)} />;
   } else if (open?.kind === 'end') {
     // From Review.
     prompt = end(open.id, true);

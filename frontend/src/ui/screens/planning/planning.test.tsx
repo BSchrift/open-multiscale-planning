@@ -619,9 +619,9 @@ describe('the Review step', () => {
     });
   });
 
-  // Every way out of an open flow does what Save and exit does (PF6): the minutes are added, the block under way ends at
-  // that minute, and the step is kept.
-  describe('leaving through the app around it', () => {
+  // While a flow is open the app around it is dimmed (PF6), so its own Save and exit is the way out: the minutes are added,
+  // the block under way ends at that minute, and the step is kept.
+  describe('the app around it', () => {
     const WEEK = '2026-11-02';
     const PLAN = weekPlanningId(WEEK);
     afterEach(() => void vi.restoreAllMocks());
@@ -635,6 +635,8 @@ describe('the Review step', () => {
           await w.create('time_block', { task_id: PLAN, start: '2026-11-02T19:50:00Z', end: '2026-11-02T20:20:00Z', tz: 'America/Chicago', started_at: '2026-11-02T19:50:00Z' }, 'p1');
           await w.create('task', { kind: 'one_off', title: 'Paint the fence' }, 'o1');
           await w.create('project', { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-15' }, 'report');
+          await w.create('task', { kind: 'project', project_id: 'report', title: 'Collect the sources', estimate_min: 60 }, 't9');
+          await w.create('time_block', { task_id: 't9', start: '2026-11-02T18:00:00Z', end: '2026-11-02T19:00:00Z', tz: 'America/Chicago', started_at: '2026-11-02T18:00:00Z' }, 'b9');
         },
       });
       await userEvent.click(await screen.findByRole('button', { name: /^(Start planning|Keep going)/ }));
@@ -648,24 +650,40 @@ describe('the Review step', () => {
       expect((await getRecord(t.db, 'week_plan', weekPlanId(WEEK)))?.planning_min).toBe(4);
       expect(localStorage.getItem(`multiscale.planning.step.${WEEK}`)).toBe('3');
     };
-    it.each([
-      ['a place in the sidebar', (): Promise<void> => userEvent.click(screen.getByRole('button', { name: 'Goals' }))],
-      ['its ⌘ key', (): void => void fireEvent.keyDown(document.body, { key: '5', metaKey: true })],
-      ['Settings on ⌘,', (): void => void fireEvent.keyDown(document.body, { key: ',', metaKey: true })],
-      [
-        'a Search result that goes to a place',
-        async (): Promise<void> => {
-          await userEvent.click(screen.getByRole('button', { name: /^Search/ }));
-          // Search itself opens over the flow.
-          expect(screen.getByRole('tablist', { name: 'Planning steps' })).toBeInTheDocument();
-          await userEvent.type(await screen.findByRole('combobox', { name: 'Search' }), 'report');
-          await userEvent.click(await screen.findByRole('option', { name: /^Write the report/ }));
-        },
-      ],
-    ] as const)('%s', async (_, leave) => {
+    it('dims every place, in the sidebar, on its ⌘ key and in Search, while Capture and Search open over the flow', async () => {
       const t = await open();
-      await leave();
+      const steps = () => screen.getByRole('tablist', { name: 'Planning steps' });
+      const places = [...document.querySelectorAll<HTMLElement>('.side .nav button, .side .brand')];
+      expect(places).toHaveLength(11);
+      for (const place of places) {
+        // Dimmed, not gone from the Tab order.
+        expect(place).toHaveAttribute('aria-disabled', 'true');
+        expect(place.tabIndex).toBe(0);
+        await userEvent.click(place);
+        expect(steps()).toBeInTheDocument();
+      }
+      for (const key of ['5', ',']) fireEvent.keyDown(document.body, { key, metaKey: true });
+      expect(steps()).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: /^Search/ }));
+      await userEvent.type(await screen.findByRole('combobox', { name: 'Search' }), 'report');
+      const place = await screen.findByRole('option', { name: /^Write the report/ });
+      expect(place).toHaveAttribute('aria-disabled', 'true');
+      expect(place).toHaveTextContent('Not while planning');
+      await userEvent.click(place);
+      expect(screen.getByRole('combobox', { name: 'Search' })).toBeInTheDocument();
+      await userEvent.keyboard('{Escape}{Escape}');
+      expect((await getRecord(t.db, 'time_block', 'p1'))?.ended_at ?? null).toBeNull();
+      // Its own exit is the way out, and the places come back.
+      await userEvent.click(screen.getByRole('button', { name: 'Save and exit' }));
       await saved(t);
+      expect(screen.getByRole('button', { name: 'Goals' })).not.toHaveAttribute('aria-disabled');
+    });
+    it('a notification tapped stays in the flow, with its block’s question over it', async () => {
+      const t = await open();
+      await act(() => t.platform.notifications.respond({ reminder_id: 'b9 block_end', block_id: 'b9', action_id: null }));
+      const ask = await screen.findByRole('dialog', { name: 'Block ended' });
+      expect(within(ask).getByRole('button', { name: 'Done' })).toBeInTheDocument();
+      expect(screen.getByRole('tablist', { name: 'Planning steps' })).toBeInTheDocument();
     });
   });
 

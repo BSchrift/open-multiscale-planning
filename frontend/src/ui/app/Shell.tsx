@@ -304,9 +304,12 @@ function DesktopNav() {
   const count = useInboxCount();
   const { shortcut } = useCaptureShortcut();
   const lit = nav.flow ? FLOW_TABS[nav.flow.area] : nav.tab;
+  // While a planning flow is open its own Save and exit is the way out, so the places are dimmed: still in the Tab order,
+  // read as dimmed, and a press does nothing. Capture and Search stay, as both open over the flow.
+  const held = nav.flow ? true : undefined;
   return (
     <nav className="side" aria-label="Main">
-      <button className="brand" type="button" onClick={() => nav.selectTab('today')}>
+      <button className="brand" type="button" aria-disabled={held} onClick={() => !held && nav.selectTab('today')}>
         Multiscale
       </button>
       <div className="stack8">
@@ -328,8 +331,9 @@ function DesktopNav() {
               type="button"
               className={on ? 'on' : ''}
               aria-current={on ? 'page' : undefined}
+              aria-disabled={held}
               aria-keyshortcuts={mac ? (tab === 'settings' ? 'Meta+,' : `Meta+${DESKTOP_TABS.indexOf(tab) + 1}`) : undefined}
-              onClick={(e) => selectTab(nav, tab, e)}
+              onClick={(e) => !held && selectTab(nav, tab, e)}
             >
               <span>{tabLabel(tab)}</span>
               {tab === 'inbox' && count > 0 && <span className="navcount">{count}</span>}
@@ -417,7 +421,8 @@ function Frame() {
       const place = platform.kind === 'electron' ? (key === ',' ? 'settings' : DESKTOP_TABS.slice(0, 9)[Number(key) - 1]) : undefined;
       if (place) {
         event.preventDefault();
-        return selectTab(nav, place, event);
+        // As the sidebar's places, dimmed while a planning flow is open.
+        return nav.flow ? undefined : selectTab(nav, place, event);
       }
       if (key === 'k' && !typing(event.target)) {
         event.preventDefault();
@@ -431,7 +436,7 @@ function Frame() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [nav.openOverlay, nav.selectTab, layout, platform]);
+  }, [nav.openOverlay, nav.selectTab, nav.flow, layout, platform]);
 
   return (
     <>

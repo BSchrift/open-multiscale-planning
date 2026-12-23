@@ -216,4 +216,4 @@
 /* At the accessibility text sizes a milestone's date drops under its name. */
 :root[data-text='large'] .plitem{flex-wrap:wrap}
 :root[data-text='large'] .plitem .plname{flex:1 0 100%}
-:root[data-text='large'] .plitem .pldate{margin-left:var(--space-4)}
+:root[data-text='large'] .plitem .pldate{flex:0 1 auto;margin-left:var(--space-6);padding:0;text-align:start;white-space:normal}

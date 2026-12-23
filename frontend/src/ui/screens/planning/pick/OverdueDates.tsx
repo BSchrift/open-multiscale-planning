@@ -38,9 +38,9 @@ function OverdueRow(props: ListProps & { row: Overdue & { date: LocalDate; past:
   return (
     <li className="ovrow">
       <Checkbox aria-label={r.milestone.title} checked={r.ticked} onChange={(event) => props.onTick(event.target.checked)} />
+      <MilestoneDiamond state={{ late: true }} />
       <span className="ovw">
         <span className="ovtitle">
-          <MilestoneDiamond state={{ late: true }} />
           <Button variant="quiet" className="ovname" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
             {r.milestone.title}
             <Icon name={open ? 'chevron-up' : 'chevron-down'} size="text" />

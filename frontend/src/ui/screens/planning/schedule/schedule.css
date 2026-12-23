@@ -13,7 +13,7 @@
 /* The task list, the week and the day each sit in a card. On phone the sticky header is ground, as on Week, holding the days as a card. */
 [data-layout='desktop'] .planning .schedcard.card { padding: var(--space-2); }
 [data-layout='desktop'] .planning .planright.card { padding: var(--space-3) var(--space-4) var(--space-4) var(--space-2); }
-[data-layout='phone'] .planning .weektop { border-bottom: 0; background: var(--ground); }
+[data-layout='phone'] .planning .weektop { padding-top: var(--space-1); border-bottom: 0; background: var(--ground); }
 [data-layout='phone'] .planning .weektop > .card { padding: var(--space-2) var(--space-3); }
 /* Under the flow's own head, the days' bars are short, so the day itself keeps the room it had. */
 [data-layout='phone'] .planning .weektop .wday.sched { min-height: 0; }

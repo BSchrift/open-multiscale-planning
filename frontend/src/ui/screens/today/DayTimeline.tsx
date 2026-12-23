@@ -624,7 +624,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         ))}
         {/* Before the blocks, so it passes behind them and never strikes through the one under way. Only its dot is
             drawn in front. */}
-        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} minutes={nowMin} words={nowWords} drawn={slot.drawn} />}
+        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} minutes={nowMin} words={nowWords} drawn={slot.drawn} below={slot.below} />}
         {/* Before the blocks too, so its outline passes behind one drawn past its end. */}
         {drag?.ghost && (
           <div className={`cev ${phone ? 'ghost' : 'ev-ghost'} ${blockClass('project', 'suggested')}`} style={{ top: y(drag.ghost.start), height: y(drag.ghost.end) - y(drag.ghost.start), left: '4px', right: '4px', zIndex: 'auto' }} aria-hidden="true">

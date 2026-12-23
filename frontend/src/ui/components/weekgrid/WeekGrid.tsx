@@ -455,7 +455,7 @@ export function WeekGrid(props: WeekGridProps) {
                 ))}
                 {props.washed?.includes(date) && <div className="ev ev-closed" style={{ top: 0, height: gridH }} aria-hidden="true" />}
                 {/* Over closed time but before what's drawn on the day, so it passes behind events and blocks. */}
-                {marked && <NowLine top={y(marked.minutes)} minutes={marked.minutes} words={marked.words} drawn={marked.slot.drawn} narrow />}
+                {marked && <NowLine top={y(marked.minutes)} minutes={marked.minutes} words={marked.words} drawn={marked.slot.drawn} below={marked.slot.below} narrow />}
                 {/* Planning is busy too, but its own block is drawn instead, so the gaps between columns stay clear. */}
                 {ctx.busy
                   .filter((e) => e.date === date && !blocks.some((b) => b.id === e.id))

@@ -275,12 +275,14 @@ export function Attachments(props: {
     await answer.run(await answerOffer(offer?.answered, link));
   };
 
+  // Counts the files kept here since it opened, so a row that showed before its bytes were kept looks for them again.
+  const [kept, setKept] = useState(0);
   const add = async (a: NewAttachment) => {
     const id = await create.run(recordOf(a));
     if (!id) return false;
     onWrite?.({ type: 'attachment', id, fields: { deleted_at: nowInstant(clock) } });
     // Kept here until it uploads, which follows the record's sync.
-    if (a.kind !== 'link') await platform.files.put(id, a.file);
+    if (a.kind !== 'link') await platform.files.put(id, a.file).then(() => setKept((n) => n + 1));
     return true;
   };
 
@@ -299,6 +301,7 @@ export function Attachments(props: {
             <AttachmentRow
               key={a.id}
               attachment={a}
+              kept={kept}
               focus={a.id === taken}
               onRemove={async () => {
                 const done = await remove.run(a.id);
@@ -450,7 +453,7 @@ function storedLine(a: Attachment, state: UploadState | null, local: boolean, zo
   }
 }
 
-function AttachmentRow(props: { attachment: Attachment; onRemove(): void; focus?: boolean }) {
+function AttachmentRow(props: { attachment: Attachment; kept: number; onRemove(): void; focus?: boolean }) {
   const { attachment: a } = props;
   const { layout, platform, sync, clock } = useApp();
   const phone = layout === 'phone';
@@ -482,7 +485,7 @@ function AttachmentRow(props: { attachment: Attachment; onRemove(): void; focus?
       if (a.kind === 'photo') setThumb((was) => was ?? URL.createObjectURL(blob));
     });
     return () => void (live = false);
-  }, [a.id, a.kind, platform.files]);
+  }, [a.id, a.kind, platform.files, props.kept]);
   useEffect(() => () => void (thumb && URL.revokeObjectURL(thumb)), [thumb]);
 
   const open = async () => {

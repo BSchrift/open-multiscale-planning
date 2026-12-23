@@ -259,6 +259,18 @@ describe('attachments in the popup', () => {
     });
   }
 
+  it('says a file is waiting to upload once its bytes are kept, however long after its row shows', async () => {
+    const { t, section } = await open({ sync: server().sync });
+    await within(section).findByRole('button', { name: 'Add file' });
+    let keep = () => {};
+    const { put } = t.platform.files;
+    t.platform.files.put = (id, file) => new Promise((resolve) => (keep = () => void put(id, file).then(resolve)));
+    fireEvent.change(within(section).getByLabelText('Add file', { selector: 'input' }), { target: { files: [pdfFile()] } });
+    expect(await within(section).findByText('Not uploaded yet')).toBeVisible();
+    await act(async () => keep());
+    expect(await within(section).findByText('Waiting to upload')).toBeVisible();
+  });
+
   it('adds an image chosen as a file as a photo', async () => {
     const { t, section } = await open({ sync: server().sync });
     await within(section).findByRole('button', { name: 'Add file' });

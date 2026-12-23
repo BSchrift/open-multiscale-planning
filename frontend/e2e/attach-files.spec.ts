@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { BrowserContext, Locator, Page, Route } from '@playwright/test';
 import { signIn, standInApi } from './api';
 import { addDetail } from './journeys/journey';
@@ -26,13 +28,24 @@ async function standInFiles(context: BrowserContext, baseURL: string) {
     server.offline ? route.abort() : route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: cors }) : route.fulfill({ headers: cors, json: body });
   await context.route('**/sync', (route) => (server.offline ? route.abort() : route.fallback()));
   await context.route('**/files/usage', answer({ used_bytes: 240 * MB, quota_bytes: 1024 * MB }));
-  await context.route('**/files/upload', answer({ url: 'http://localhost:8787/bucket/lease', headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment' } }));
-  await context.route('**/bucket/**', async (route) => {
-    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-    await held;
-    server.uploaded.push({ type: await route.request().headerValue('content-type'), body: route.request().postData() ?? '' });
-    return route.fulfill({ headers: cors, body: '' });
+  // A server of its own, since a browser hands Playwright's routes no body for a file.
+  const storage = createServer((request, response) => {
+    for (const [name, value] of Object.entries(cors)) response.setHeader(name, value);
+    if (request.method === 'OPTIONS') return void response.end();
+    const parts: Buffer[] = [];
+    request.on('data', (part: Buffer) => parts.push(part));
+    request.on('end', () => {
+      void held.then(() => {
+        server.uploaded.push({ type: request.headers['content-type'] ?? null, body: Buffer.concat(parts).toString() });
+        response.end();
+      });
+    });
   });
+  await new Promise<void>((resolve) => storage.listen(0, resolve));
+  context.once('close', () => storage.close());
+  const url = `http://localhost:${(storage.address() as AddressInfo).port}/lease`;
+  await context.route('**/files/upload', answer({ url, headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment' } }));
+  await context.route(url, (route) => route.continue());
   return server;
 }
 

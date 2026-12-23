@@ -542,6 +542,9 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   practice.
 - **A practice's time is its usual time:** Usual time or Any time, its field Starts at, and said as at 7am. Usually and
   around never name it. A one off's time is set.
+
+## Toasts
+
 - **One sentence, its past-tense verb first, naming the thing, with a full stop:** Moved Renew passport to Wed 10am. More than
   one thing done joins with "and": Added Book dentist to One offs and kept its block at 5:45pm. A step taken back says so:
   Undid: Moved Renew passport to Wed 10am.

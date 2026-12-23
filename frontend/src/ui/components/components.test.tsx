@@ -14,7 +14,8 @@ import { AppProvider } from '../app/store';
 import type { Layout } from '../app/registry';
 import { EST_STEPS, estIndex, EstimateSlider } from './EstimateSlider';
 import { appleTitle, Menu, nativeMenu } from './Menu';
-import { MilestoneDiamond } from './MilestoneDiamond';
+import { MilestoneDiamond, TimelineKey } from './MilestoneDiamond';
+import type { DiamondState } from './MilestoneDiamond';
 import { Pill } from './Pill';
 import { Popover } from './Popover';
 import { cellId, optionId, SearchList } from './SearchList';
@@ -1049,6 +1050,33 @@ describe('TaskRow', () => {
     await inApp(<CheckCircle checked={false} label="Done" onChange={onChange} />);
     await userEvent.click(screen.getByRole('checkbox', { name: 'Done' }));
     expect(onChange).toHaveBeenCalledWith(true, screen.getByRole('checkbox', { name: 'Done' }));
+  });
+});
+
+describe('TimelineKey', () => {
+  it('names only the marks drawn, in one order and one set of words', () => {
+    const { container } = render(<TimelineKey marks={[{ on: true, done: true }, { on: true, late: true }, { met: true }, { on: true }]} today />);
+    expect([...container.querySelectorAll('.timekey > span')].map((s) => s.textContent)).toEqual(['In this plan', 'Done', 'Overdue', 'Project end', 'Today']);
+    // Project end is ringed, from the one diamond set, on every layout.
+    expect(container.querySelector('.timekey .msdia.done')).not.toBeNull();
+    expect(container.querySelector('.timekey')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('draws Overdue and Project end as the timelines do: solid in the plan, hollow when not, both when both are', () => {
+    const marks = (states: DiamondState[]) => {
+      const { container, unmount } = render(<TimelineKey marks={states} />);
+      const drawn = [...container.querySelectorAll('.timekey .msdia')].map((d) => d.className.replace('msdia', '').trim());
+      unmount();
+      return drawn;
+    };
+    expect(marks([{ late: true }, { done: true }])).toEqual(['late', 'done']);
+    expect(marks([{ on: true, late: true }, { on: true, done: true }])).toEqual(['on late', 'on done']);
+    expect(marks([{ late: true }, { on: true, late: true }])).toEqual(['on late', 'late']);
+  });
+
+  it('counts an overdue Project end as both, and leaves out the today line when none is drawn', () => {
+    const { container } = render(<TimelineKey marks={[{ done: true, on: true, late: true }, {}]} />);
+    expect([...container.querySelectorAll('.timekey > span')].map((s) => s.textContent)).toEqual(['Not in this plan', 'Overdue', 'Project end']);
   });
 });
 

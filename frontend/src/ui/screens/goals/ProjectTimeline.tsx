@@ -2,7 +2,7 @@
 // for one with a start date, and the implicit Done last. Filled means done, so a bar filled short of
 // today's line is behind.
 
-import { formatDate, formatMinutes, formatMonth, today } from '../../../core/dates';
+import { formatDate, formatDay, formatMinutes, formatMonth, today } from '../../../core/dates';
 import { doneInPlan, effectiveDue, minutesLeft, msInPlan, msReached, planStretch, sortedMilestones } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import type { ProjectStatus } from '../../../core/status';
@@ -10,12 +10,15 @@ import type { Task } from '../../../core/types';
 import { diamondFor, doneDiamond } from '../../components/editors';
 import { MilestoneDiamond, TimelineDiamond, TimelineKey } from '../../components/MilestoneDiamond';
 import type { DiamondState } from '../../components/MilestoneDiamond';
+import { Pill } from '../../components/Pill';
 import { axisMonths, axisPercent } from '../../components/TimelineBar';
 
 interface Row {
   key: string;
   label: string;
   state: string;
+  /** How much of its time estimated is done, as '50% done'. */
+  share?: string;
   diamond?: DiamondState;
   late?: boolean;
   bar?: { left: number; width: number; fill: number; cls: string };
@@ -69,12 +72,13 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
     const met = msReached(plan, m);
     const late = st.late?.id === m.id;
     const fill = met ? 100 : doneShare(plan.tasks.filter((t) => t.milestone_id === m.id));
-    const state = met ? 'done' : late ? `overdue since ${formatDate(due)}` : `${m.due ? 'due' : 'by'} ${formatDate(due)}${msInPlan(plan, m, stretch) ? ', in the plan' : ''}`;
+    const state = met ? 'done' : `${m.due || late ? 'due' : 'by'} ${formatDay(due)}${!late && msInPlan(plan, m, stretch) ? ', in the plan' : ''}`;
     const end = late ? Math.max(pos(due), pos(on)) : pos(due);
     rows.push({
       key: m.id,
       label: m.title,
-      state: fill && !met ? `${state}, ${fill}% done` : state,
+      state,
+      ...(fill && !met ? { share: `${fill}% done` } : {}),
       diamond: diamondFor(plan, m, ctx),
       late,
       dot: pos(due),
@@ -83,13 +87,13 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
   }
   // The implicit Project end closes the list at the project's end, with the tasks that have no milestone.
   const fill = doneShare(plan.tasks.filter((t) => !t.milestone_id));
-  const done = `due ${formatDate(project.end)}${doneInPlan(plan, stretch) ? ', in the plan' : ''}`;
+  const done = `due ${formatDay(project.end)}${doneInPlan(plan, stretch) ? ', in the plan' : ''}`;
   const doneMark = doneDiamond(plan, ctx);
-  rows.push({ key: 'done', label: 'Project end', state: fill ? `${done}, ${fill}% done` : done, diamond: doneMark, late: !!doneMark.late, dot: 100 });
+  rows.push({ key: 'done', label: 'Project end', state: done, ...(fill ? { share: `${fill}% done` } : {}), diamond: doneMark, late: !!doneMark.late, dot: 100 });
 
   const todayAt = on >= axis.start && on <= axis.end ? pos(on) : null;
   const alt = `${formatDate(project.start)} to ${formatDate(project.end)}, today is ${formatDate(on)}. ${rows
-    .map((r) => `${r.diamond && r.key !== 'done' ? 'Milestone ' : ''}${r.label}, ${r.state}`)
+    .map((r) => `${r.diamond && r.key !== 'done' ? 'Milestone ' : ''}${r.label}, ${r.late ? 'Overdue, ' : ''}${r.state}${r.share ? `, ${r.share}` : ''}`)
     .join('. ')}.`;
 
   return (
@@ -106,13 +110,19 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
           </div>
         </div>
         {rows.map((r) => (
-          <div key={r.key} className="gline" aria-hidden="true">
+          <div key={r.key} className={`gline${r.late ? ' late' : ''}`} aria-hidden="true">
             <div className="glabel">
-              <span className={r.late ? 'latetext' : r.key === 'whole' ? 'strong' : undefined}>
+              <span className={r.key === 'whole' ? 'strong' : undefined}>
                 {r.diamond && <MilestoneDiamond state={r.diamond} />}
                 <span>{r.label}</span>
               </span>
-              <span className="quiet gstate">{r.state}</span>
+              <span className="quiet gstate">
+                {r.late && <Pill tone="red">Overdue</Pill>}{' '}
+                <span>
+                  {r.state}
+                  {r.share && <span className="gshare">, {r.share}</span>}
+                </span>
+              </span>
             </div>
             <div className="gtrack">
               {axisMonths(axis).map((month) => (
@@ -129,7 +139,7 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
           </div>
         ))}
       </div>
-      <TimelineKey marks={['on', 'off', 'done', 'late']} />
+      <TimelineKey marks={rows.flatMap((r) => (r.diamond ? [r.diamond] : []))} today={todayAt != null} />
     </div>
   );
 }

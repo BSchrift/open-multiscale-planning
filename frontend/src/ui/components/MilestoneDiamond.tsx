@@ -25,24 +25,43 @@ export function TimelineDiamond(props: { state?: DiamondState; percent: number }
   return <i className={`gdia ${diamondClass(props.state)}`.trim()} style={{ left: `${props.percent}%` }} />;
 }
 
-const KEY: Record<string, [string, DiamondState]> = {
-  on: ['In this plan', { on: true }],
-  off: ['Not in this plan', {}],
-  end: ['Project end', { on: true, done: true }],
-  done: ['Done', { met: true }],
-  late: ['Overdue', { late: true }],
-};
+/** The key's words, in its one order, each with its diamonds: Overdue and Project end are solid in the plan, hollow when not. */
+const KEY: readonly [string, readonly DiamondState[]][] = [
+  ['In this plan', [{ on: true }]],
+  ['Not in this plan', [{}]],
+  ['Done', [{ met: true }]],
+  ['Overdue', [{ on: true, late: true }, { late: true }]],
+  ['Project end', [{ on: true, done: true }, { done: true }]],
+];
 
-/** What a project timeline's diamonds and its line for today mean. Hidden from screen readers, whose rows say it in words. */
-export function TimelineKey(props: { marks: readonly ('on' | 'off' | 'end' | 'done' | 'late')[]; today?: boolean; className?: string }) {
+/** Which of the key's diamonds one drawn is: an overdue Project end is both. */
+function keyMarks({ on, met, late, done }: DiamondState): DiamondState[] {
+  if (done) return [{ on, done }, ...(late ? [{ on, late }] : [])];
+  return met ? [{ met }] : [{ on, late }];
+}
+
+/**
+ * The one key for every timeline (Plan, planning's Projects step, Goals): the diamonds diamondFor and doneDiamond
+ * return, then the today line, in one order and one set of words, listing only the marks drawn, as they're drawn. Hidden
+ * from screen readers: each row's name says its marks in words.
+ */
+export function TimelineKey(props: { marks: Iterable<DiamondState>; today?: boolean }) {
+  const drawn = new Set([...props.marks].flatMap(keyMarks).map(diamondClass));
   return (
-    <div className={`timekey small${props.className ? ` ${props.className}` : ''}`} aria-hidden="true">
-      {props.marks.map((m) => (
-        <span key={m}>
-          <MilestoneDiamond state={KEY[m]![1]} />
-          {KEY[m]![0]}
-        </span>
-      ))}
+    <div className="timekey small" aria-hidden="true">
+      {KEY.map(([word, states]) => {
+        const marks = states.filter((s) => drawn.has(diamondClass(s)));
+        return (
+          marks.length > 0 && (
+            <span key={word}>
+              {marks.map((s) => (
+                <MilestoneDiamond key={diamondClass(s)} state={s} />
+              ))}
+              {word}
+            </span>
+          )
+        );
+      })}
       {props.today && (
         <span>
           <i />

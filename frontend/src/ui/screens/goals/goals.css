@@ -100,9 +100,27 @@
   margin-left: var(--space-1);
 }
 
-/* A wrapped timeline label stays beside its diamond, and its status stays right-aligned. */
+/* A timeline label's first line is level with its status, pill and all; wrapped, it stays beside its diamond, its status
+   right-aligned. */
+[data-layout='phone'] .gline {
+  line-height: var(--lh-caption);
+}
+
 [data-layout='phone'] .glabel {
-  align-items: flex-start;
+  align-items: baseline;
+}
+
+[data-layout='phone'] .glabel > :first-child > :not(.msdia) {
+  align-self: baseline;
+}
+
+[data-layout='phone'] .gstate .pill {
+  align-items: baseline;
+  margin-inline-end: var(--space-1);
+}
+
+[data-layout='phone'] .gstate .pill > .ico {
+  align-self: center;
 }
 
 [data-layout='phone'] .glabel > :first-child {
@@ -113,11 +131,28 @@
 
 [data-layout='phone'] .glabel > :first-child > .msdia {
   flex: none;
-  margin-top: var(--space-1);
+  margin-top: calc((1lh - var(--space-2)) / 2);
 }
 
 [data-layout='phone'] .glabel .gstate {
   text-align: right;
+}
+
+/* At the accessibility sizes a row's state drops under its name, at full width, so neither breaks mid-word. */
+:root[data-text='large'] [data-layout='phone'] .glabel {
+  flex-direction: column;
+}
+
+:root[data-text='large'] [data-layout='phone'] .glabel .gstate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+}
+
+/* Its months would run into each other there, and each row says its own date. */
+:root[data-text='large'] [data-layout] .gline:has(> .ghead) {
+  display: none;
 }
 
 [data-layout] .mstasks {
@@ -175,9 +210,21 @@
   flex-wrap: nowrap;
 }
 
-/* Desktop's timeline keeps each row to its name; the state is in the drawing's description. */
-[data-layout='desktop'] .glabel .gstate {
+/* Desktop's timeline keeps each row to its name; the state is in the drawing's description. An overdue row says so, with
+   its date, under its name. */
+[data-layout='desktop'] .gantt > .gline {
+  grid-template-columns: minmax(90px, 200px) minmax(0, 1fr);
+}
+
+[data-layout='desktop'] :is(.gline:not(.late) .gstate, .gshare) {
   display: none;
+}
+
+[data-layout='desktop'] .gstate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
 }
 
 [data-layout='desktop'] .glabel {
@@ -188,6 +235,20 @@
 
 [data-layout='desktop'] .gtrack .gdia {
   top: 7px;
+}
+
+/* An overdue row is two lines tall, so its track fills it and today's line runs on through. */
+[data-layout='desktop'] .gline.late > .gtrack {
+  align-self: stretch;
+  height: auto;
+}
+
+[data-layout='desktop'] .gline.late .gbar {
+  top: calc(50% - 6px);
+}
+
+[data-layout='desktop'] .gline.late .gdia {
+  top: calc(50% - 5px);
 }
 
 /* Desktop: Project settings ends the row of add buttons. */

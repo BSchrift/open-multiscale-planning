@@ -101,7 +101,7 @@ test('Choose a time lowers Plan today to the day, where the block drags to any t
   let plan = await planToday(page, phone);
   await plan.getByRole('button', { name: 'Choose a time: Buy stamps' }).click();
   if (phone) await expect(page.getByRole('dialog', { name: 'Plan today' })).toHaveCount(0);
-  else await expect(plan.getByRole('group', { name: 'Placing Buy stamps' })).toBeVisible();
+  else await expect(page.getByRole('group', { name: 'Placing Buy stamps' })).toBeVisible();
   const block = page.getByRole('slider', { name: /^Time for Buy stamps, being placed/ });
   await expect(block).toBeFocused();
   await block.evaluate((el) => el.scrollIntoView({ block: 'center' }));

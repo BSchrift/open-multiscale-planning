@@ -113,7 +113,7 @@ test('Today: a click that wobbles opens any block, one that moves included; a mo
   // None of those clicks moved anything.
   await expect(page.getByText(/^Moved /)).toHaveCount(0);
 
-  // Dragged half an hour: 15px at desktop's first zoom, 36pt on the phone's day. A finger holds first; a mouse doesn't,
+  // Dragged half an hour: 24px as desktop's day opens, 36pt on the phone's day. A finger holds first; a mouse doesn't,
   // with the page's clock standing still to show nothing waits for a hold.
   await report.scrollIntoViewIfNeeded();
   const box = (await report.boundingBox())!;
@@ -122,7 +122,7 @@ test('Today: a click that wobbles opens any block, one that moves included; a mo
   else {
     await withClockStill(page, () => grabMouse(page, from));
     await page.mouse.move(from.x, from.y + 8, { steps: 2 });
-    await page.mouse.move(from.x, from.y + 15, { steps: 2 });
+    await page.mouse.move(from.x, from.y + 24, { steps: 2 });
     await page.mouse.up();
   }
   await expect(page.getByText('Moved Write the report to 4:30pm to 5:30pm.')).toBeVisible();
@@ -130,11 +130,11 @@ test('Today: a click that wobbles opens any block, one that moves included; a mo
   if (!phone) {
     // Its toast sits over the foot of the day, where the block now ends.
     await page.getByRole('button', { name: 'Close message' }).click();
-    // Its bottom edge changes its length, also with no hold: 15px is half an hour longer.
+    // Its bottom edge changes its length, also with no hold: 24px is half an hour longer.
     const edge = (await day.getByRole('button', { name: /^Write the report, 4:30pm to 5:30pm/ }).locator('.evh').boundingBox())!;
     const at = { x: edge.x + edge.width / 3, y: edge.y + edge.height / 2 };
     await withClockStill(page, () => grabMouse(page, at));
-    await page.mouse.move(at.x, at.y + 15, { steps: 4 });
+    await page.mouse.move(at.x, at.y + 24, { steps: 4 });
     await page.mouse.up();
     await expect(page.getByText(/^Moved Write the report to 4:30pm to 6pm/)).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -336,7 +336,7 @@ describe("Today on phone, with the week's strip over the day", () => {
     await userEvent.click(within(await strip()).getByRole('button', { name: /^Thu Nov 5/ }));
     await heading('Thursday');
     // One text, which VoiceOver, and the iPhone's tests, read whole.
-    expect(screen.getByText('Thu Nov 5, 9am to 10am').childNodes).toHaveLength(1);
+    expect([...screen.getByText('Finish the essay · Thu Nov 5, 9am to 10am (1h)').childNodes].map((n) => n.nodeType)).toEqual([Node.TEXT_NODE]);
     await userEvent.click(screen.getByRole('button', { name: 'Move here' }));
     await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b2')).toMatchObject({ start: at('09:00', '2026-11-05'), end: at('10:00', '2026-11-05') }));
   });

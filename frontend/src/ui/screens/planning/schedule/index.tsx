@@ -3,7 +3,7 @@
 // and Skip for its day. Each waits as a block at
 // its best time with other suggested times; it drags anywhere on a 15-minute grid and snaps to a suggestion. Place here
 // puts it on the week, taking any block it lands on off to place again, and a shorter block leaves the rest to place.
-// Desktop places on the week grid beside the list, with the current task pinned above it under Now; phone compares days
+// Desktop places on the week grid beside the list, with the current task in the bar over the week; phone compares days
 // in a strip over one day, with the current task in a dock. A task can be taken out of this week from the list, and a
 // placed task's block can finish the task, as Done does in Today's block popup. A task's row, block or name opens its
 // popup, and a row or block is chosen behind it; nothing moves until it's dragged or placed. A new task can be made
@@ -126,14 +126,10 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const lenId = useId();
   const groupId = useId();
   const land = useFocusLanding();
-  /** The name of what's being placed or changed, in the bar over the week or under Now. */
+  /** The name of what's being placed or changed, in the bar over the week. */
   const nowRef = useRef<HTMLHeadingElement & HTMLDivElement>(null);
   const noneRef = useRef<HTMLHeadingElement>(null);
-  const nowBox = useRef<HTMLElement>(null);
-  const listBox = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
-  // Desktop: a row focused while scrolled under the pinned Now stops clear of it, so focus is never hidden behind it.
-  useLayoutEffect(() => listBox.current?.style.setProperty('--now-h', `${nowBox.current?.offsetHeight ?? 0}px`));
   // The app's toast sits under a phone flow, so phone says it above the dock, as Pick tasks does.
   const [flash, setFlash] = useState<{ text: string; undo?: () => unknown } | null>(null);
   useEffect(() => {
@@ -242,7 +238,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     setEditId(x.id);
     setLook(null);
   };
-  // Desktop: placing, skipping or finishing with a task moves Now on to the next, so focus lands on it there, at the top.
+  // Desktop: placing, skipping or finishing with a task moves the bar on to the next, so focus lands on its name there.
   const landOnCurrent = () => !phone && land(() => nowRef.current ?? noneRef.current);
   const skip = () => {
     landOnCurrent();
@@ -641,42 +637,10 @@ export function ScheduleStep(props: ScheduleStepProps) {
             {keepAsk}
             {both.asking}
             {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
-            {none && (
-              <div className="stack8">
-                <h2 ref={noneRef} tabIndex={-1}>
-                  {noneTitle}
-                </h2>
-                {noneText && <p className="small quiet">{noneText}</p>}
-                <div>
-                  <Button variant="primary" type="button" onClick={props.onContinue}>
-                    Continue to review
-                  </Button>
-                </div>
-              </div>
-            )}
             <div className="stack8">
               <div className="small quiet">{progress}</div>
-              {/* The placed block being changed, pinned at the top so its controls are in reach however long the list. The
-                  list below never reorders, so nothing moves under the pointer and a row clicked keeps focus. What's being
-                  placed is in the bar over the week instead. */}
-              {cur && editB && (
-                <section key={cur.id} ref={nowBox} className={`schednow card${kindCls(cur)}`} aria-labelledby={`${groupId}now`}>
-                  <h3 id={`${groupId}now`} className="schedgh">
-                    Now
-                  </h3>
-                  <div className="scheddetail stack8">
-                    <h4 ref={nowRef} className="schedtitle" tabIndex={-1}>
-                      {name}
-                    </h4>
-                    <div className="small quiet">{context}</div>
-                    {b && <div className="strong">{when}</div>}
-                    {said}
-                    {buttons('sm')}
-                  </div>
-                </section>
-              )}
               {(groups.length > 0 || setGroup) && (
-                <div ref={listBox} className="schedcard card">
+                <div className="schedcard card">
                   {groups.map((g) => {
                     const List = g.key === 'tasks' ? 'ol' : 'ul';
                     return (
@@ -742,15 +706,34 @@ export function ScheduleStep(props: ScheduleStepProps) {
             )}
           </div>
           <UnderPinned>
-            {cur && !editB && (
+            {/* Always here, for what's being placed, the placed block being changed, or once nothing waits, so the week under
+                it never moves as one gives way to another. */}
+            {none ? (
               <PlaceBar
-                key={cur.id}
-                name={cur.title}
+                key="none"
+                name={noneTitle}
+                label={noneTitle}
+                title={
+                  <h2 ref={noneRef} tabIndex={-1}>
+                    {noneTitle}
+                  </h2>
+                }
+                meta={noneText}
+                actions={
+                  <Button variant="primary" type="button" onClick={props.onContinue}>
+                    Continue to review
+                  </Button>
+                }
+              />
+            ) : (
+              <PlaceBar
+                key={curKey}
+                name={title}
                 title={name}
                 titleRef={nowRef}
                 meta={
                   <>
-                    <span>{placeOf(data.records, cur.task?.id, curKind)}</span>
+                    <span>{placeOf(data.records, taskId, editB?.kind ?? curKind)}</span>
                     {b && (
                       <>
                         {' '}
@@ -759,10 +742,14 @@ export function ScheduleStep(props: ScheduleStepProps) {
                     )}
                   </>
                 }
-                verb="Place here"
-                blocked={!draftSlot}
-                onPlace={() => void place()}
-                cancel={skipDay ? { label: `Skip ${DAY_NAMES[weekday(skipDay)]}`, run: () => void skipThatDay() } : { label: 'Skip for now', run: skip }}
+                {...(editB
+                  ? { label: `Changing ${title}`, actions: buttons('') }
+                  : {
+                      verb: 'Place here' as const,
+                      blocked: !draftSlot,
+                      onPlace: () => void place(),
+                      cancel: skipDay ? { label: `Skip ${DAY_NAMES[weekday(skipDay)]}`, run: () => void skipThatDay() } : { label: 'Skip for now', run: skip },
+                    })}
               >
                 {said}
               </PlaceBar>

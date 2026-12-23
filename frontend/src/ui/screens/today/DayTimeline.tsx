@@ -254,7 +254,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   });
   // Blocks at the same time sit side by side, laid out where they're saved, so one being dragged keeps its column.
   // Each is laid out as far as it's drawn, at least a target tall, so short ones that would then meet go side by side.
-  const drawnMin = ((BLOCK_MIN_PX + 1) * 60) / ph;
+  const drawnMin = (BLOCK_MIN_PX * 60) / ph;
   const lanes = overlapGroups(
     blockItems.map((i) => ({ id: i.id, title: i.title, kind: i.kind!, start: minutesOf(i.block!.start, 0), end: minutesOf(i.block!.end, 1440) })),
     (i) => Math.max(i.end, i.start + drawnMin),

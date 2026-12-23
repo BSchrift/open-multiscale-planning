@@ -22,11 +22,15 @@ export function PlaceBar(props: {
   meta: ReactNode;
   /** What's off about the time, or why it can't be used. */
   notes?: readonly string[];
-  verb: 'Place here' | 'Move here';
+  verb?: 'Place here' | 'Move here';
   blocked?: boolean;
-  onPlace(): void;
+  onPlace?(): void;
   /** Cancel, which Esc does too, or the Schedule step's Skip, which it doesn't. */
-  cancel: { run(): void; label?: string };
+  cancel?: { run(): void; label?: string };
+  /** The Schedule step keeps the bar once nothing waits, or while a placed block is changed, so the week under it never
+      moves: its own name and buttons then. */
+  label?: string;
+  actions?: ReactNode;
   docked?: boolean;
   children?: ReactNode;
 }) {
@@ -52,20 +56,20 @@ export function PlaceBar(props: {
   }, [docked]);
   const latest = useRef(cancel);
   latest.current = cancel;
-  const esc = !cancel.label && !docked;
+  const esc = !!cancel && !cancel.label && !docked;
   useLayoutEffect(() => {
     if (!esc) return;
     const onKey = (e: KeyboardEvent) => {
       // Not while a layer is open over the page: Esc is that layer's.
       if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-layer]')) return;
       e.preventDefault();
-      latest.current.run();
+      latest.current?.run();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [esc]);
   return (
-    <div ref={ref} className={docked ? 'tray dragbar' : `placebar${stuck ? ' stuck' : ''}`} data-dock={docked ? '' : undefined} role="group" aria-label={`${props.verb === 'Move here' ? 'Moving' : 'Placing'} ${props.name}`}>
+    <div ref={ref} className={docked ? 'tray dragbar' : `placebar${stuck ? ' stuck' : ''}`} data-dock={docked ? '' : undefined} role="group" aria-label={props.label ?? `${props.verb === 'Move here' ? 'Moving' : 'Placing'} ${props.name}`}>
       <div className="placewords">
         <div ref={props.titleRef} className="strong" tabIndex={props.titleRef ? -1 : undefined}>
           {props.title ?? props.name}
@@ -82,12 +86,18 @@ export function PlaceBar(props: {
         {props.children}
       </div>
       <div className="row placebtns">
-        <Button variant="primary" className={docked ? 'grow' : undefined} type="button" disabled={props.blocked} onClick={props.onPlace}>
-          {props.verb}
-        </Button>
-        <Button type="button" {...(esc ? { keys: 'esc' } : {})} onClick={() => cancel.run()}>
-          {cancel.label ?? 'Cancel'}
-        </Button>
+        {props.actions ?? (
+          <>
+            <Button variant="primary" className={docked ? 'grow' : undefined} type="button" disabled={props.blocked} onClick={props.onPlace}>
+              {props.verb}
+            </Button>
+            {cancel && (
+              <Button type="button" {...(esc ? { keys: 'esc' } : {})} onClick={() => cancel.run()}>
+                {cancel.label ?? 'Cancel'}
+              </Button>
+            )}
+          </>
+        )}
       </div>
     </div>
   );

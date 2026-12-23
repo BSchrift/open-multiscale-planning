@@ -53,8 +53,8 @@ const rowButton = (name: RegExp) => within(screen.getByRole('list', { name: 'Tas
 const placing = (title?: string) => screen.getByRole('group', { name: title ? `Placing ${title}` : /^Placing / });
 /** Its name, where focus lands on it. */
 const placingName = (title: string) => within(placing(title)).getByText(title).closest('.strong');
-/** On desktop, the placed block being changed, pinned at the top of the list. */
-const now = () => screen.getByRole('region', { name: 'Now' });
+/** The bar with the placed block being changed. */
+const changing = () => screen.getByRole('group', { name: /^Changing / });
 /** Esc out of the task popup a task opens. */
 async function closePopup() {
   await waitFor(() => expect(document.querySelector('.taskpop')).not.toBeNull());
@@ -165,7 +165,7 @@ describe('Schedule on desktop', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'All tasks are placed' })).toHaveFocus());
 
     await userEvent.click(rowButton(/^Collect the sources/));
-    within(now()).getByRole('button', { name: 'Done editing' }).focus();
+    within(changing()).getByRole('button', { name: 'Done editing' }).focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(screen.getByRole('heading', { name: 'All tasks are placed' })).toHaveFocus());
   });
@@ -179,7 +179,7 @@ describe('Schedule on desktop', () => {
     });
     expect(await screen.findByText('1 of 3 placed')).toBeInTheDocument();
     await userEvent.click(rowButton(/^Collect the sources/));
-    const cur = now();
+    const cur = changing();
     expect(within(cur).getByText('Tue Nov 3, 6pm to 8pm (2h)')).toBeInTheDocument();
     expect(within(cur).getByRole('button', { name: 'Done editing' })).toBeInTheDocument();
     await userEvent.click(within(cur).getByRole('button', { name: 'Remove from calendar' }));
@@ -201,7 +201,7 @@ describe('Schedule on desktop', () => {
     });
     expect(await screen.findByText('1 of 3 placed')).toBeInTheDocument();
     await userEvent.click(rowButton(/^Paint the fence/));
-    const cur = now();
+    const cur = changing();
     expect(within(cur).getByText('Fri Nov 6, 11:15am to 12:45pm (1h 30m)')).toBeInTheDocument();
     expect(within(cur).queryByRole('button', { name: 'Done' })).toBeNull();
     await userEvent.click(within(cur).getByRole('button', { name: 'Done editing' }));
@@ -455,7 +455,7 @@ describe('Schedule on desktop', () => {
     const moved = screen.getByRole('group', { name: /^Paint the fence, Tue Nov 3, 4pm to 5:30pm/ });
     fireEvent.pointerDown(moved, { clientX: 100, clientY: 100, button: 0 });
     fireEvent.pointerUp(window, { clientX: 100, clientY: 100 });
-    expect(await within(now()).findByRole('button', { name: 'Remove from calendar' })).toBeInTheDocument();
+    expect(await within(changing()).findByRole('button', { name: 'Remove from calendar' })).toBeInTheDocument();
     expect(rowButton(/^Paint the fence/)).toHaveAttribute('aria-current', 'step');
   });
 
@@ -473,7 +473,7 @@ describe('Schedule on desktop', () => {
     const placed = screen.getByRole('group', { name: /^Paint the fence, Tue Nov 3, 3pm to 4:30pm/ });
     fireEvent.pointerDown(placed, { clientX: 100, clientY: 100, button: 0 });
     fireEvent.pointerUp(window, { clientX: 100, clientY: 100 });
-    expect(await within(now()).findByRole('button', { name: 'Remove from calendar' })).toBeInTheDocument();
+    expect(await within(changing()).findByRole('button', { name: 'Remove from calendar' })).toBeInTheDocument();
     expect(await blocks(t, 't1')).toEqual([]);
     expect(await blocks(t, 't2')).toEqual([]);
     expect(screen.getByText('1 of 3 placed')).toBeInTheDocument();
@@ -507,7 +507,7 @@ describe('Schedule on desktop', () => {
     fireEvent.pointerDown(placed, { clientX: 100, clientY: 100, button: 0 });
     fireEvent.pointerUp(window, { clientX: 100, clientY: 100 });
     await closePopup();
-    await userEvent.click(within(now()).getByRole('button', { name: 'Done editing' }));
+    await userEvent.click(within(changing()).getByRole('button', { name: 'Done editing' }));
     moved();
 
     // Placed there, a click on its block or its row leaves it there.
@@ -519,7 +519,7 @@ describe('Schedule on desktop', () => {
     await closePopup();
     await userEvent.click(rowButton(/^Collect the sources/));
     await closePopup();
-    expect(within(now()).getByText('Thu Nov 5, 7:15am to 9:15am (2h)')).toBeInTheDocument();
+    expect(within(changing()).getByText('Thu Nov 5, 7:15am to 9:15am (2h)')).toBeInTheDocument();
     expect(await blocks(t, 't1')).toEqual([[at('2026-11-05', 7, 15), at('2026-11-05', 9, 15)]]);
   });
 
@@ -554,9 +554,9 @@ describe('Schedule on desktop', () => {
     expect(await screen.findByRole('dialog', { name: 'Paint the fence' })).toBeInTheDocument();
     await closePopup();
     // Its block is chosen behind the popup, as a click chose it before, and still says Enter opens it.
-    expect(within(now()).getByRole('button', { name: 'Remove from calendar' })).toBeInTheDocument();
+    expect(within(changing()).getByRole('button', { name: 'Remove from calendar' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Paint the fence, Tue Nov 3, 3pm to 4:30pm, One off. Arrow keys move it, Shift and arrows change its length, Enter opens it.' })).toHaveClass('evdraft');
-    await userEvent.click(within(now()).getByRole('button', { name: 'Done editing' }));
+    await userEvent.click(within(changing()).getByRole('button', { name: 'Done editing' }));
 
     screen.getByRole('group', { name: /^Paint the fence, Tue Nov 3, 3pm to 4:30pm/ }).focus();
     await userEvent.keyboard('{Enter}');
@@ -603,7 +603,6 @@ describe('Schedule on desktop', () => {
     await open();
     const tasks = await screen.findByRole('list', { name: 'Tasks' });
     expect(placing('Collect the sources').closest('.planright')).toContainElement(screen.getByRole('region', { name: 'Week calendar' }));
-    expect(screen.queryByRole('region', { name: 'Now' })).toBeNull();
     const order = () => [...tasks.querySelectorAll('.schedbtn')].map((b) => b.querySelector('.subline')!.textContent);
     expect(order()).toEqual(['Collect the sources', 'Write chapter one', 'Paint the fence']);
     const fence = rowButton(/^Paint the fence/);

@@ -38,11 +38,12 @@
 
 /* The placing bar sticks to the top of the pane, or under what's pinned there (--pin-top), opaque, with a hairline only
    while stuck. A block focused or moved by the keys scrolls clear of it and of the days' headings. */
-[data-layout='desktop'] .placebar { position: sticky; top: var(--pin-top, calc(-1 * var(--space-6))); z-index: var(--z-sticky); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid transparent; border-radius: var(--radius-card); background: var(--card); box-shadow: var(--shadow-1); }
+[data-layout='desktop'] .placebar { position: sticky; top: var(--pin-top, calc(-1 * var(--space-6))); z-index: var(--z-sticky); display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid transparent; border-radius: var(--radius-card); background: var(--card); box-shadow: var(--shadow-1); }
 [data-layout='desktop'] .placebar.stuck { border-color: var(--hairline); border-top-color: transparent; border-radius: 0 0 var(--radius-card) var(--radius-card); box-shadow: none; }
 [data-layout] .placewords { flex: 1 1 260px; min-width: 0; overflow-wrap: break-word; }
 [data-layout] .placenote { color: var(--warn); }
 [data-layout] .placebtns { flex: none; }
+[data-layout] .placewords h2 { font-size: var(--fs-body); line-height: var(--lh-body); }
 [data-layout='desktop'] :is(.pane, .flowpane):has(.gridfit) { scroll-padding-top: calc(var(--pin-top, 0px) + var(--placebar-h, 0px) + var(--space-12) + var(--space-2)); }
 
 /* Add task here, at the pointer (HoldWeekGrid): a button that floats. */

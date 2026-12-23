@@ -310,6 +310,31 @@ test("desktop: zoom draws the week's hours taller and back, as Today's does, blo
   expect(errors).toEqual([]);
 });
 
+test('desktop: in a narrow window the week scrolls sideways with each day still readable, and its hours and headings stay in view', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
+  const errors = await openWeek(page);
+  const grid = page.getByRole('region', { name: 'Week calendar' });
+  await expect(grid).toBeVisible();
+  // With room for all seven days, nothing scrolls sideways, and the headings stick as the page scrolls.
+  const sideways = () => grid.evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(await sideways()).toBeLessThanOrEqual(0);
+  const [heading, pane] = [page.locator('.colhead:visible').first(), page.locator('.pane', { has: grid })];
+  await pane.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  const top = await pane.evaluate((el) => el.getBoundingClientRect().top);
+  await expect.poll(async () => Math.round((await heading.boundingBox())!.y - top)).toBe(0);
+  await pane.evaluate((el) => (el.scrollTop = 0));
+
+  await page.setViewportSize({ width: 960, height: 700 });
+  await expect.poll(sideways).toBeGreaterThan(0);
+  for (const day of await page.locator('.colbody:visible').all()) expect((await day.boundingBox())!.width).toBeGreaterThanOrEqual(110);
+  await grid.evaluate((el) => el.scrollTo(300, 120));
+  const box = (await grid.boundingBox())!;
+  expect((await page.locator('.gridgutter:visible').boundingBox())!.x).toBeCloseTo(box.x, 0);
+  expect((await heading.boundingBox())!.y).toBeCloseTo(box.y, 0);
+  await page.screenshot({ path: info.outputPath('week-narrow.png') });
+  expect(errors).toEqual([]);
+});
+
 test("a task's block opens the task's popup, with the block's own section at its top, and Remove from calendar offers Undo", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await openWeek(page);
@@ -407,7 +432,7 @@ test("phone: Today's strip of days, a block's sheet, and Move to another day", a
   await expectTapTarget(sheet.getByRole('button', { name: 'Move to…', exact: true }));
   await sheet.getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
-  await expect(page.getByText('Moving Draft the summary, 1h, from Tue, 6pm')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Moving Draft the summary' })).toContainText('Tue Nov 3, 6pm to 7pm (1h)');
   const handle = page.getByRole('slider', { name: /^Time for Draft the summary/ });
   await handle.focus();
   await page.keyboard.press('ArrowDown');
@@ -522,7 +547,7 @@ test('phone: a day with no slot stays readable', async ({ page }, info) => {
   await expect(block).toHaveAccessibleName(/Selected\.$/);
   await nowCard(page, true).getByRole('button', { name: 'Move to…' }).tap();
   await page.getByRole('menuitem', { name: 'Choose a time…' }).click();
-  await expect(page.getByText('Moving Draft the summary, 1h, from Tue, 6pm')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Moving Draft the summary' })).toContainText('Tue Nov 3, 6pm to 7pm (1h)');
   const thursday = (await openStrip(page)).getByRole('button', { name: /^Thu.*no slot for this task/ });
   await expect(thursday).toContainText('No slot');
   const contrast = await thursday.locator('.wfree').evaluate((el) => {

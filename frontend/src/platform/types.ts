@@ -140,6 +140,11 @@ export interface Platform {
   /** Only where native parts draw around the page: the window and menus on desktop, the status bar on iPhone. */
   setAppearance?(appearance: Appearance): Promise<void>;
   /**
+   * Whether VoiceOver, or another assistive app, is reading the screen, so a toast with an action waits to be answered.
+   * Only in the Mac and iPhone apps, which are told; a browser never is. Missing in an app from before it.
+   */
+  screenReader?(): boolean;
+  /**
    * One light tap, as a held block lifts: the iPhone's Taptic Engine, or the browser's vibrate where a phone's browser
    * has one. Absent on the Mac, which can't. Never fails.
    */

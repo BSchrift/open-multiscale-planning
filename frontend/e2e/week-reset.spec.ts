@@ -2,7 +2,7 @@
 // and one Undo puts it all back. What goes and stays in every case is core/weekReset.test.ts;
 // the copy is week/reset.test.tsx.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, readRecord } from './seed';
 import type { Seed } from './seed';

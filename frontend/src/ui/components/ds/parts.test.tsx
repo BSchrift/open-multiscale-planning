@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectOnePrimary } from '../../app/testing';
-import { Pill } from '../Pill';
+import { Pill, STATES } from '../Pill';
 import { ActionBar, Button, CalendarKey, ConfirmQuestion, FoldHeader, KindMark, Meter, Stepper } from '.';
 
 afterEach(cleanup);
@@ -60,7 +60,7 @@ describe('Stepper', () => {
       return (
         <>
           <h2 id="q">How much is left?</h2>
-          <Stepper labelledBy="q" value={m} min={5} max={600} step={5} onChange={setM} shown={(n) => `${n}m`} said={(n) => `${n} minutes left`} less="5 minutes less" more="5 minutes more" row="Write the report" />
+          <Stepper labelledBy="q" value={m} steps={[5, 10, 15]} onChange={setM} shown={(n) => `${n}m`} said={(n) => `${n} minutes left`} less="5 minutes less" more="5 minutes more" row="Write the report" />
         </>
       );
     }
@@ -73,6 +73,13 @@ describe('Stepper', () => {
     expect(screen.getByRole('status')).toHaveTextContent('10 minutes left');
     expect(less).not.toHaveAttribute('aria-disabled');
     expect(group.querySelector('.stepval > [aria-hidden="true"]')).toHaveTextContent('10m');
+    // At its end the button says so and keeps focus.
+    const more = screen.getByRole('button', { name: '5 minutes more: Write the report' });
+    await userEvent.click(more);
+    await userEvent.click(more);
+    expect(screen.getByRole('status')).toHaveTextContent('15 minutes left');
+    expect(more).toHaveAttribute('aria-disabled', 'true');
+    expect(more).toHaveFocus();
   });
 });
 
@@ -126,19 +133,20 @@ describe('KindMark and CalendarKey', () => {
 });
 
 describe('Pill', () => {
-  it('draws a state with its icon and word, and a reason with its word alone', () => {
+  it("draws a state with its table's mark and word, never an action's mark, and other words alone", () => {
     const { container } = render(
       <>
         <Pill tone="red">Overdue</Pill>
-        <Pill tone="grey" icon="bin">
-          Deleted
-        </Pill>
+        <Pill tone="grey">Deleted</Pill>
+        <Pill tone="grey">Dropped</Pill>
         <Pill tone="reason">Outside this stretch</Pill>
       </>,
     );
-    const [overdue, deleted, reason] = [...container.querySelectorAll('.pill')];
+    const [overdue, deleted, dropped, reason] = [...container.querySelectorAll('.pill')];
     expect(overdue!.querySelector('[data-icon="warning"]')).not.toBeNull();
-    expect(deleted!.querySelector('[data-icon="bin"]')).not.toBeNull();
+    expect(deleted!.querySelector('svg')).toBeNull();
+    expect(dropped!.querySelector('[data-icon="dropped"]')).not.toBeNull();
+    expect(Object.values(STATES).map((s) => s.icon)).not.toEqual(expect.arrayContaining(['close', 'bin', 'minus', 'plus', 'undo']));
     expect(reason!.querySelector('svg')).toBeNull();
     expect(reason).toHaveClass('p-reason');
   });

@@ -43,8 +43,8 @@ describe('hold to create on the timeline', () => {
         const t = await open(day, { layout });
         await hold('17:46', layout);
         await waitFor(() => expect(draft()).toHaveClass('blk', 's-placing', 'pop'));
-        expect(draft()).toHaveTextContent('New task');
-        expect(draft()).toHaveAttribute('title', '5:45pm to 6:45pm');
+        expect(draft()).toHaveTextContent('Untitled');
+        expect(draft()).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
         expect(document.querySelector('.holdring')).not.toBeNull();
         expect(t.platform.haptics).toEqual(['light']);
         letGo('17:46', layout);
@@ -55,7 +55,7 @@ describe('hold to create on the timeline', () => {
         await userEvent.type(field, 'Book dentist');
         expect(draft()).toHaveTextContent('Book dentist');
         await userEvent.keyboard('{Enter}');
-        expect(await screen.findByText('Saved to Inbox, 5:45pm to 6:45pm')).toBeVisible();
+        expect(await screen.findByText(/^Saved .+ to Inbox, 5:45pm to 6:45pm\.$/)).toBeVisible();
         expect(draft()).toBeNull();
         const saved = await screen.findByRole(layout === 'phone' ? 'slider' : 'button', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' });
         expect(saved).toHaveClass('k-inbox');
@@ -66,14 +66,14 @@ describe('hold to create on the timeline', () => {
         const t = await open(day, { layout });
         await hold('13:00', layout);
         expect(draft()).toBeNull();
-        expect(await screen.findByText('That time has gone by. Hold on a later time.')).toBeVisible();
+        expect(await screen.findByText("Couldn't add a block: that time has gone by.")).toBeVisible();
         expect(t.platform.haptics).toEqual([]);
       });
 
       it('a draft that overlaps a block keeps its hour, sits beside it, and Capture says by how much; Cancel takes it away, saving nothing', async () => {
         const t = await open(day, { layout });
         await hold('15:30', layout);
-        await waitFor(() => expect(draft()).toHaveAttribute('title', '3:30pm to 4:30pm'));
+        await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '3:30pm to 4:30pm'));
         expect(draft()!.style.left).toBe('50%');
         letGo('15:30', layout);
         const capture = await screen.findByRole('dialog', { name: 'Capture' });
@@ -106,7 +106,7 @@ describe('hold to create on the timeline', () => {
           expect(option).toHaveAttribute('aria-selected', 'true');
           await userEvent.keyboard('{Enter}');
         } else await userEvent.click(option);
-        expect(await screen.findByText(/^Placed Draft the summary, .*5:45pm$/)).toBeVisible();
+        expect(await screen.findByText('Placed Draft the summary on Mon Nov 2, 5:45pm.')).toBeVisible();
         expect(draft()).toBeNull();
         expect(await screen.findByLabelText(/^Draft the summary, 5:45pm to 6:15pm/)).toBeVisible();
         expect((await listRecords(t.db, 'task')).filter((x) => x.kind === 'inbox')).toEqual([]);
@@ -169,9 +169,9 @@ describe('hold to create on the timeline', () => {
     await hold('17:46', 'phone');
     await waitFor(() => expect(draft()).not.toBeNull());
     fireEvent.pointerMove(window, { clientX: 100, clientY: y('17:46', 'phone') + 3, pointerType: 'touch', pointerId: 1 });
-    expect(draft()).toHaveAttribute('title', '5:45pm to 6:45pm');
+    expect(draft()).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
     fireEvent.pointerMove(window, { clientX: 100, clientY: y('17:46', 'phone') + dayPx(30, 'phone'), pointerType: 'touch', pointerId: 1 });
-    await waitFor(() => expect(draft()).toHaveAttribute('title', '6:15pm to 7:15pm'));
+    await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '6:15pm to 7:15pm'));
     letGo('18:16', 'phone');
     expect(within(await screen.findByRole('dialog', { name: 'Capture' })).getByText('Today, 6:15pm to 7:15pm')).toBeVisible();
   });
@@ -199,21 +199,21 @@ describe('hold to create on the timeline', () => {
     await ready('desktop');
     press('17:46', 'desktop');
     moveTo('17:58');
-    await waitFor(() => expect(draft()).toHaveAttribute('title', '5:45pm to 6pm'));
+    await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '5:45pm to 6pm'));
     moveTo('18:20');
-    await waitFor(() => expect(draft()).toHaveAttribute('title', '5:45pm to 6:30pm'));
-    expect(draft()).toHaveTextContent('New task');
+    await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '5:45pm to 6:30pm'));
+    expect(draft()).toHaveTextContent('Untitled');
     expect(draft()).toHaveClass('blk', 's-placing');
     expect(draft()).not.toHaveClass('pop');
     expect(document.querySelector('.holdring')).toBeNull();
     await pass(450);
-    expect(draft()).toHaveAttribute('title', '5:45pm to 6:30pm');
+    expect(draft()).toHaveAttribute('data-tip', '5:45pm to 6:30pm');
     letGo('18:20', 'desktop');
     const capture = await screen.findByRole('dialog', { name: 'Capture' });
     expect(within(capture).getByText('Today, 5:45pm to 6:30pm')).toBeVisible();
     await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), 'Book dentist');
     await userEvent.keyboard('{Enter}');
-    expect(await screen.findByText('Saved to Inbox, 5:45pm to 6:30pm')).toBeVisible();
+    expect(await screen.findByText(/^Saved .+ to Inbox, 5:45pm to 6:30pm\.$/)).toBeVisible();
     expect(await listRecords(t.db, 'task')).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'inbox', title: 'Book dentist', estimate_min: 45 })]));
     expect(t.platform.haptics).toEqual([]);
   });
@@ -223,10 +223,10 @@ describe('hold to create on the timeline', () => {
     await ready('desktop');
     press('18:20', 'desktop');
     moveTo('17:50');
-    await waitFor(() => expect(draft()).toHaveAttribute('title', '5:45pm to 6:30pm'));
+    await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '5:45pm to 6:30pm'));
     // It's 2pm.
     moveTo('12:00');
-    await waitFor(() => expect(draft()).toHaveAttribute('title', '2pm to 6:30pm'));
+    await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '2pm to 6:30pm'));
     letGo('12:00', 'desktop');
     expect(within(await screen.findByRole('dialog', { name: 'Capture' })).getByText('Today, 2pm to 6:30pm')).toBeVisible();
   });
@@ -236,7 +236,7 @@ describe('hold to create on the timeline', () => {
     await ready('desktop');
     press('18:00', 'desktop');
     moveTo('18:00', 106);
-    await waitFor(() => expect(draft()).toHaveAttribute('title', '6pm to 6:15pm'));
+    await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '6pm to 6:15pm'));
     letGo('18:00', 'desktop');
     expect(within(await screen.findByRole('dialog', { name: 'Capture' })).getByText('Today, 6pm to 6:15pm')).toBeVisible();
   });
@@ -261,13 +261,13 @@ describe('hold to create on the timeline', () => {
     await ready('desktop');
     press('15:30', 'desktop');
     moveTo('16:20');
-    await waitFor(() => expect(draft()).toHaveAttribute('title', '3:30pm to 4:30pm'));
+    await waitFor(() => expect(draft()).toHaveAttribute('data-tip', '3:30pm to 4:30pm'));
     expect(draft()!.style.left).toBe('50%');
     letGo('16:20', 'desktop');
     const capture = await screen.findByRole('dialog', { name: 'Capture' });
     expect(within(capture).getByText('Overlaps Write the report by 30m.')).toBeVisible();
     await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), 'Call the bank{Enter}');
-    expect(await screen.findByText('Saved to Inbox, 3:30pm to 4:30pm')).toBeVisible();
+    expect(await screen.findByText(/^Saved .+ to Inbox, 3:30pm to 4:30pm\.$/)).toBeVisible();
     expect(screen.queryByText('Schedule both at the same time?')).toBeNull();
   });
 
@@ -279,7 +279,7 @@ describe('hold to create on the timeline', () => {
     await pass(50);
     expect(draft()).toBeNull();
     letGo('13:00', 'desktop');
-    expect(await screen.findByText('That time has gone by. Hold on a later time.')).toBeVisible();
+    expect(await screen.findByText("Couldn't add a block: that time has gone by.")).toBeVisible();
     expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull();
   });
 
@@ -365,7 +365,7 @@ describe('hold to create on the timeline', () => {
     };
     await holdOn(await ready('phone'), '16:30');
     await holdOn(await screen.findByRole('button', { name: /^Write the report, 11am to 12pm/ }), '11:30');
-    expect(screen.queryByText('That time has gone by. Hold on a later time.')).toBeNull();
+    expect(screen.queryByText("Couldn't add a block: that time has gone by.")).toBeNull();
     expect(t.platform.haptics).toEqual(['light', 'light']);
   });
 

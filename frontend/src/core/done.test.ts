@@ -11,7 +11,7 @@ import type { Milestone, Project, Task, TaskCompletion } from './types';
 import { openTestDb } from '../platform/node-sqlite';
 
 const ZONE = 'America/Chicago';
-// Thursday, Nov 12, at 5:40pm in Chicago, as the mockups have it.
+// Thursday Nov 12, at 5:40pm in Chicago, as the mockups have it.
 const clock = fixedClock('2026-11-12T23:40:00Z', ZONE);
 /** A Chicago wall time in November, six hours behind UTC, as an instant. */
 const at = (day: number, time: string) => instantAt(`2026-11-${String(day).padStart(2, '0')}`, time, ZONE);

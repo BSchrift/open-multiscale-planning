@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
@@ -61,7 +61,8 @@ test('lists, ticks until the day changes, and shows what was finished', async ({
   if (phone) await expectTapTarget(show);
   await show.click();
   await expect(drill).toBeChecked();
-  await expect(pane(page, 'One offs').getByText('Done today', { exact: true })).toBeVisible();
+  // The fold's label, then the row's own line.
+  await expect(pane(page, 'One offs').getByText('Done today', { exact: true })).toHaveCount(2);
   const plants = pane(page, 'One offs').getByRole('checkbox', { name: 'Feed the fish done' });
   await plants.click();
   await expect(pane(page, 'One offs').getByText('Done today, next Mon Nov 16')).toBeVisible();

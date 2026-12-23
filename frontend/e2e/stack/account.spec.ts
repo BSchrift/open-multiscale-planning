@@ -65,7 +65,7 @@ for (const [size, options] of Object.entries(sizes)) {
     expect(download.suggestedFilename()).toMatch(/^multiscale-export-\d{4}-\d{2}-\d{2}\.zip$/);
     const file = test.info().outputPath('export.zip');
     await download.saveAs(file);
-    await expect(d.page.getByText('Your export is ready and downloading.')).toBeVisible();
+    await expect(d.page.getByText('Started downloading your export.')).toBeVisible();
 
     const tasks = JSON.parse(unzip(file, 'records/task.json')) as { id: string; title?: string }[];
     expect(tasks.find((task) => task.id === paint.id)?.title).toBe(paint.title);

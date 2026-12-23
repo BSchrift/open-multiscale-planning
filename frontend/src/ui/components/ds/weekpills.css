@@ -106,7 +106,7 @@
 /* In dark the tint is close to a popover's colour, so the accent edge and the strong text carry the state. */
 .weekpill[aria-pressed='true'] .weekface {
   background: var(--accent-tint);
-  box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text);
+  box-shadow: inset 0 0 0 var(--border-emphasis) var(--accent-text);
   color: var(--accent-text);
   font-weight: var(--fw-strong);
 }

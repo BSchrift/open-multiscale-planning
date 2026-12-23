@@ -1,7 +1,7 @@
 // A time range on the timelines: a rail across its hours with its row at the top, on Today's day on phone and desktop,
 // and in its day's column on Week. Blocks across it keep clear of the rail; missed, it reads Overdue.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, readRecord } from './seed';
 import type { Seed } from './seed';
@@ -84,7 +84,7 @@ test('Week: a time range is a rail in its day\'s column, with its circle and nam
   const wed = page.locator('[data-drop-date="2026-12-09"]');
   const row = wed.locator('.rngrow', { has: page.getByRole('checkbox', { name: 'Pick up the parcel done' }) });
   await expect(row).toBeVisible();
-  await expect(row.getByRole('button', { name: 'Pick up the parcel, Inbox, between 3pm and 5pm' })).toHaveAttribute('title', 'Pick up the parcel');
+  await expect(row.getByRole('button', { name: 'Pick up the parcel, Inbox, between 3pm and 5pm' })).toHaveAttribute('data-tip', 'Pick up the parcel');
   await page.locator('.wkgrid').evaluate((el) => el.scrollIntoView({ block: 'start' }));
   await page.screenshot({ path: shots('week-desktop-light') });
 });

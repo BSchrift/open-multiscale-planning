@@ -6,6 +6,13 @@ let pressed: HTMLElement | null = null;
 document.addEventListener('pointerdown', (event) => void (pressed = (event.target as Element).closest?.<HTMLElement>('button,a[href]') ?? null), true);
 document.addEventListener('keydown', () => void (pressed = null), true);
 
+/** A key in a one-line text field that has no use for Enter itself: not notes, a list's own field such as tags, or a form's. */
+function plainField(event: KeyboardEvent): boolean {
+  const el = event.target;
+  if (event.defaultPrevented || event.isComposing || event.repeat || !(el instanceof HTMLInputElement)) return false;
+  return !el.form && el.getAttribute('role') !== 'combobox' && !el.hasAttribute('data-own-enter') && !/^(checkbox|radio|range|button|submit|reset|file|date|time|search)$/.test(el.type);
+}
+
 /**
  * Traps Tab inside a dialog, but for a toast's Undo, closes on Esc, and returns focus to where it was on close. A modal
  * dialog is a layer (layers.ts): the rest of the screen is inert while it's open, lifted before focus goes back. A
@@ -55,15 +62,26 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
           last.focus();
         } else if (!event.shiftKey && document.activeElement === last) {
           event.preventDefault();
-          // A toast's Undo sits outside, after the last control, so Tab reaches it before going round.
-          const undo = document.querySelector<HTMLElement>('.toast .toastact');
+          // A toast's Undo and Close sit outside, after the last control, so Tab reaches them before going round.
+          const undo = document.querySelector<HTMLElement>('.toast button');
           (undo && !element.contains(undo) ? undo : first).focus();
         }
       }
     };
+    // In a text field outside a form Enter presses the view's one filled button, as a form's own submit does. Heard at the
+    // window, after the screen's own handlers, so a field with a use for Enter, such as a link's address, has it first.
+    const onEnter = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || !element.contains(event.target as Node) || !ownsKey(element, event) || !plainField(event)) return;
+      const fill = [...element.querySelectorAll<HTMLElement>('.btn.pri:not([aria-disabled="true"])')].find((b) => ownsKey(element, { target: b } as unknown as Event) && b.getClientRects().length > 0);
+      if (!fill) return;
+      event.preventDefault();
+      fill.click();
+    };
     element.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onEnter);
     return () => {
       element.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onEnter);
       // Only once the dialog has gone: StrictMode also runs this cleanup on mount, with the dialog still there. And
       // only if focus went with it, so a dialog closing on its own (a sync answered it) leaves your typing alone.
       const lost = !document.activeElement || document.activeElement === document.body;

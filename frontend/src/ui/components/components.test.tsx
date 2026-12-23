@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createEvent, fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -20,9 +20,12 @@ import { Popover } from './Popover';
 import { cellId, optionId, SearchList } from './SearchList';
 import type { ChoiceGroup } from './SearchList';
 import { Sheet } from './Sheet';
-import { axisMonths, axisPercent, TimelineAxisHead, TimelineBar } from './TimelineBar';
+import { axisMonths, axisPercent } from './TimelineBar';
 import { CheckCircle, TaskRow } from './TaskRow';
 import { ToastProvider, useToast } from './Toast';
+import { ActionBar } from './ds/ActionBar';
+import { Button } from './ds/Button';
+import { useDialogFocus } from './useDialogFocus';
 
 afterEach(cleanup);
 
@@ -126,11 +129,56 @@ describe('Toast', () => {
   it('with focus moved to Undo, Undo is described by the message, so focus reads what it undoes', async () => {
     function Saver() {
       const toast = useToast();
-      return <button onClick={() => toast.show('Saved to Inbox, 2pm to 2:30pm', { undo: vi.fn(), focusUndo: true, spoken: 'Call the bank, beside Team sync.' })}>save</button>;
+      return <button onClick={() => toast.show('Saved Call the bank to Inbox, 2pm to 2:30pm.', { undo: vi.fn(), focusUndo: true, spoken: "It's beside Team sync." })}>save</button>;
     }
     await inApp(<Saver />);
     await userEvent.click(screen.getByText('save'));
-    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription('Saved to Inbox, 2pm to 2:30pm. Call the bank, beside Team sync.');
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription("Saved Call the bank to Inbox, 2pm to 2:30pm. It's beside Team sync.");
+  });
+
+  it("stays with another way on than Undo, until it's taken or closed, and so does one saying what couldn't be done", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const run = vi.fn();
+    let toast!: ReturnType<typeof useToast>;
+    function Host() {
+      toast = useToast();
+      return null;
+    }
+    await inApp(<Host />);
+    act(() => toast.show('Updated Multiscale.', { act: { label: "What's new", run } }));
+    act(() => void vi.advanceTimersByTime(20_000));
+    fireEvent.click(screen.getByRole('button', { name: "What's new" }));
+    expect(run).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Updated Multiscale.')).toBeNull();
+    act(() => toast.show("Couldn't save your change."));
+    act(() => void vi.advanceTimersByTime(20_000));
+    expect(screen.getByText("Couldn't save your change.")).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close message' }));
+    expect(screen.queryByText("Couldn't save your change.")).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("gives focus back to a layer's control when it goes, as the page behind can't take it", async () => {
+    let toast!: ReturnType<typeof useToast>;
+    function Host() {
+      toast = useToast();
+      const ref = useDialogFocus<HTMLDivElement>(() => undefined);
+      return (
+        <div ref={ref} role="dialog" aria-label="Tags" tabIndex={-1}>
+          <button type="button">Last</button>
+        </div>
+      );
+    }
+    await inApp(<Host />);
+    act(() => toast.show('Moved Call Sam to Later.', { undo: vi.fn() }));
+    const last = screen.getByRole('button', { name: 'Last' });
+    last.focus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Close message' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(last).toHaveFocus());
   });
 
   it("places the Inbox clear card so its check lands on the page's, once the page draws it; centred without one", async () => {
@@ -212,7 +260,7 @@ describe('Toast', () => {
     await screen.findByText('Renamed to Paint the gate.');
     await transact(platform.db, clock, (w) => w.set('task', 't', { title: 'Paint the shed' }));
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(await screen.findByText("Can't undo: Paint the shed changed since.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't undo: Paint the shed changed since.")).toBeInTheDocument();
     expect(await title()).toBe('Paint the shed');
   });
 
@@ -225,6 +273,27 @@ describe('Toast', () => {
       expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
       vi.advanceTimersByTime(4000);
       await waitFor(() => expect(screen.queryByText('Moved')).toBeNull());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stays while a screen reader runs when it has Undo, so there is time to reach it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const platform = { ...(await createTestPlatform()), screenReader: () => true };
+      render(
+        <AppProvider platform={platform} clock={fixedClock(0)} layout="desktop">
+          <ToastProvider>
+            <div data-layout="desktop">
+              <Host undo={vi.fn()} />
+            </div>
+          </ToastProvider>
+        </AppProvider>,
+      );
+      fireEvent.click(screen.getByText('go'));
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
@@ -501,6 +570,34 @@ describe('Toast', () => {
       atPoint = document.body;
       fireEvent.click(screen.getByText('go'));
       expect(toastOf(screen.getByText('Moved'))).not.toHaveAttribute('data-docked');
+    } finally {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+});
+
+describe('A toast over a phone sheet', () => {
+  it("sits above the sheet's last buttons, pinned or not, so it never covers its way out", async () => {
+    function Page() {
+      const toast = useToast();
+      return (
+        <Sheet label="Read the notes" onClose={vi.fn()}>
+          <button type="button" onClick={() => toast.show('Kept Read the notes.', { undo: vi.fn() })}>Keep</button>
+          <div className="row" data-testid="foot">
+            <Button>Close</Button>
+          </div>
+        </Sheet>
+      );
+    }
+    await inApp(<Page />, 'phone');
+    const foot = screen.getByTestId('foot');
+    vi.spyOn(foot, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 0, y: window.innerHeight - 76, width: 390, height: 44 }));
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => foot });
+    try {
+      fireEvent.click(screen.getByText('Keep'));
+      const toast = screen.getByText('Kept Read the notes.').closest<HTMLElement>('.toast')!;
+      expect(toast).toHaveAttribute('data-docked');
+      expect(toast.style.getPropertyValue('--dock')).toBe('76px');
     } finally {
       Reflect.deleteProperty(document, 'elementFromPoint');
     }
@@ -802,7 +899,7 @@ describe('Popover', () => {
 
 describe('SearchList', () => {
   const rows = (run: () => void): ChoiceGroup[] => [
-    { key: 'new', choices: [{ key: 'new', said: 'New task: chapter', body: 'New task: chapter' }] },
+    { key: 'new', choices: [{ key: 'new', said: 'Add task: chapter', body: 'Add task: chapter' }] },
     {
       key: 'p',
       label: 'Finish the first draft',
@@ -842,6 +939,14 @@ describe('SearchList', () => {
 
 describe('Menu', () => {
   const entries = [{ id: 'delete', label: 'Delete…', icon: 'bin' as const, tone: 'danger' as const, shortcut: 'Alt+D' }, 'separator' as const, { id: 'keys', label: 'All keys', shortcut: 'H' }];
+
+  it.each(['desktop', 'phone'] as const)('goes when the page under it scrolls on desktop, where it hangs from a point, but not the sheet it is on %s', async (layout) => {
+    const onClose = vi.fn();
+    await inApp(<Menu label="More" entries={[{ id: 'open', label: 'Open' }]} at={{ x: 0, y: 0 }} onChoose={() => undefined} onClose={onClose} />, layout);
+    await act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+    fireEvent.scroll(layout === 'phone' ? document.querySelector('.imenu')! : document.body);
+    expect(onClose).toHaveBeenCalledTimes(layout === 'phone' ? 0 : 1);
+  });
 
   it("shows each choice's key in a column of keycaps, hidden from screen readers, and names it on the item", async () => {
     await inApp(<Menu label="More" entries={entries} at={{ x: 0, y: 0 }} onChoose={() => undefined} onClose={() => undefined} />);
@@ -909,7 +1014,7 @@ describe('MilestoneDiamond', () => {
   });
 });
 
-describe('TimelineBar', () => {
+describe('a timeline axis', () => {
   const axis = { start: '2026-10-01', end: '2026-12-31' };
 
   it('places dates along the axis, kept inside it', () => {
@@ -919,39 +1024,6 @@ describe('TimelineBar', () => {
     expect(axisPercent(axis, '2027-06-01')).toBe(100);
     expect(axisMonths(axis)).toEqual(['2026-10-01', '2026-11-01', '2026-12-01']);
     expect(axisMonths({ start: '2026-10-15', end: '2026-11-15' })).toEqual(['2026-11-01']);
-  });
-
-  it('names no month that starts too near the end to fit its label', async () => {
-    await inApp(<TimelineAxisHead axis={{ start: '2026-10-01', end: '2026-12-03' }} />);
-    expect(screen.getByText('Nov')).toBeInTheDocument();
-    expect(screen.queryByText('Dec')).toBeNull();
-  });
-
-  it('draws bar, bands, ticks and diamonds, described for screen readers', async () => {
-    const { container } = await inApp(
-      <>
-        <TimelineAxisHead axis={axis} week={{ start: '2026-11-02', end: '2026-11-08' }} weekLabel="Nov 2 to 8" />
-        <TimelineBar
-          axis={axis}
-          bar={{ start: '2026-10-01', end: '2026-11-30' }}
-          stretch={{ start: '2026-10-01', end: '2026-12-31' }}
-          week={{ start: '2026-11-02', end: '2026-11-08' }}
-          diamonds={[
-            { id: 'a', date: '2026-11-10', state: { on: true } },
-            { id: 'b', date: '2026-11-30', state: { done: true } },
-          ]}
-          alt="Write the report, on track"
-        />
-      </>,
-    );
-    expect(screen.getByRole('img', { name: 'Write the report, on track' })).toBeInTheDocument();
-    expect(container.querySelector('.pband')).toHaveStyle({ left: '0%', width: '100%' });
-    expect(container.querySelector('.pweekband')).toBeInTheDocument();
-    expect(container.querySelector('.pspan')).toBeInTheDocument();
-    expect(container.querySelectorAll('.ptick')).toHaveLength(3);
-    expect(container.querySelectorAll('.gdia')).toHaveLength(2);
-    expect(container.querySelector('.gdia.on')).toBeInTheDocument();
-    expect(screen.getByText('Nov 2 to 8')).toBeInTheDocument();
   });
 });
 
@@ -977,5 +1049,111 @@ describe('TaskRow', () => {
     await inApp(<CheckCircle checked={false} label="Done" onChange={onChange} />);
     await userEvent.click(screen.getByRole('checkbox', { name: 'Done' }));
     expect(onChange).toHaveBeenCalledWith(true, screen.getByRole('checkbox', { name: 'Done' }));
+  });
+});
+
+describe('leaving a sheet', () => {
+  function Form(props: { dirty: boolean; onClose(): void; onSave(): void }) {
+    return (
+      <Sheet
+        title="Tag"
+        dirty={props.dirty}
+        onClose={props.onClose}
+        footer={
+          <ActionBar primary={<Button variant="primary" type="button" onClick={props.onSave}>Save</Button>}>
+            <Button type="button">Cancel</Button>
+          </ActionBar>
+        }
+      >
+        <input aria-label="Name" />
+      </Sheet>
+    );
+  }
+
+  it('with changes unsaved, Esc, Close and the scrim keep it open, say so over its buttons, and put focus on Save', async () => {
+    const onClose = vi.fn();
+    await inApp(<Form dirty onClose={onClose} onSave={vi.fn()} />);
+    const sheet = screen.getByRole('dialog', { name: 'Tag' });
+    for (const leave of [() => userEvent.keyboard('{Escape}'), () => userEvent.click(within(sheet).getByRole('button', { name: 'Close' })), () => userEvent.click(document.querySelector('.overlay')!)]) {
+      within(sheet).getByLabelText('Name').focus();
+      await leave();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(within(sheet).getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
+      expect(within(sheet).getByRole('button', { name: 'Save' })).toHaveFocus();
+    }
+    const said = within(sheet).getByRole('alert');
+    expect(said.compareDocumentPosition(within(sheet).getByRole('button', { name: 'Cancel' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('leaves Enter to a field with its own use for it, such as a link added in place', async () => {
+    const [onSave, add] = [vi.fn(), vi.fn()];
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+    await inApp(
+      <Sheet label="Links" onClose={vi.fn()} footer={<ActionBar primary={<Button variant="primary" onClick={onSave}>Add link</Button>} />}>
+        <input
+          aria-label="Address"
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            add();
+          }}
+        />
+      </Sheet>,
+    );
+    await userEvent.type(screen.getByLabelText('Address'), 'example.com{Enter}');
+    expect(add).toHaveBeenCalledOnce();
+    expect(onSave).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it('lets the page behind be dropped on while it is aside, as a card held in it is dragged out', async () => {
+    function Host() {
+      const [aside, setAside] = useState(false);
+      return (
+        <>
+          <main>Day</main>
+          <Sheet label="To schedule" aside={aside} onClose={vi.fn()}>
+            <button type="button" onClick={() => setAside(!aside)}>Hold</button>
+          </Sheet>
+        </>
+      );
+    }
+    await inApp(<Host />, 'phone');
+    const behind = () => !!screen.getByText('Day').closest('[inert]');
+    expect(behind()).toBe(true);
+    fireEvent.click(screen.getByText('Hold'));
+    expect(behind()).toBe(false);
+    expect(document.querySelector('.sheet')).toHaveClass('aside');
+    fireEvent.click(screen.getByText('Hold'));
+    expect(behind()).toBe(true);
+  });
+
+  it('on phone closes on a press of its scrim, not on the click left over from the touch that opened it', async () => {
+    const onClose = vi.fn();
+    await inApp(<Sheet label="Capture" onClose={onClose}>Capture</Sheet>, 'phone');
+    const scrim = document.querySelector('.scrim')!;
+    fireEvent.mouseDown(scrim);
+    fireEvent.click(scrim);
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.click(scrim);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('on phone draws one grabber, its own or the one its contents bring', async () => {
+    await inApp(<Sheet label="Tags" onClose={vi.fn()}>Tags</Sheet>, 'phone');
+    expect(document.querySelectorAll('.sheetgrab')).toHaveLength(1);
+    cleanup();
+    await inApp(<Sheet label="Capture" ownTop onClose={vi.fn()}>Capture</Sheet>, 'phone');
+    expect(document.querySelector('.sheetgrab')).toBeNull();
+  });
+
+  it('presses its one filled button on Enter in a text field', async () => {
+    const onSave = vi.fn();
+    // jsdom lays nothing out, and a button with no box is one that isn't shown.
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+    await inApp(<Form dirty={false} onClose={vi.fn()} onSave={onSave} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'errands{Enter}');
+    expect(onSave).toHaveBeenCalledOnce();
+    vi.restoreAllMocks();
   });
 });

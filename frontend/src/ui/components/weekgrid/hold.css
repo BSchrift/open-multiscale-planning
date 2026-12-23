@@ -43,8 +43,10 @@
   pointer-events: none;
 }
 
-[data-layout] .holddraft.pop {
-  animation: holdpop var(--dur-slow) var(--ease);
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout] .holddraft.pop {
+    animation: holdpop var(--dur-slow) var(--ease);
+  }
 }
 
 [data-layout] .holdring {
@@ -55,7 +57,12 @@
   box-shadow: 0 0 0 var(--border-emphasis) var(--placing);
   pointer-events: none;
   z-index: var(--z-overlay);
-  animation: holdring calc(var(--dur-slow) * 2) var(--ease) forwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout] .holdring {
+    animation: holdring calc(var(--dur-slow) * 2) var(--ease) forwards;
+  }
 }
 
 /* A press held on the day selects nothing and brings up no menu, on iPhone too: Today's and the Schedule step's drawn

@@ -1,7 +1,7 @@
 // How a block reads anywhere it's shown: its kind (and so its colour), what it belongs to, and its time.
 
 import { isBacklog } from '../../../core/backlog';
-import { addDays, formatDate, formatTime, formatWeekday } from '../../../core/dates';
+import { addDays, formatDay, formatTime } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { isRepeating, onceWhen, scheduleLabel } from '../../../core/schedule';
 import type { BlockResult, Instant, LocalDate, Objective, Practice, Project, Task } from '../../../core/types';
@@ -24,7 +24,7 @@ function blockKind(block: Pick<BlockRow, 'practice_id' | 'task_kind'>): BlockKin
 export const OUTCOME_WORD: Record<BlockResult, string> = { done: 'Done', partly: 'Partly', not: 'Not done' };
 
 /** 'Mon Nov 2'. Here rather than with the week grid, so a block's popup, which loads with the app, doesn't take the grid. */
-export const dayName = (date: LocalDate) => `${formatWeekday(date)} ${formatDate(date)}`;
+export const dayName = formatDay;
 
 /** 'Today', 'Tomorrow' or 'Thu Nov 12': a day, said from today. */
 export function dayWord(date: LocalDate, today: LocalDate): string {

@@ -29,7 +29,7 @@ export interface ShiftShown {
   preview: ShiftPreview;
 }
 
-const at = (s: { date: LocalDate; start: number }) => `${formatWeekday(s.date)} ${formatTimeOfDay(s.start)}`;
+const at = (s: { date: LocalDate; start: number }) => `${formatWeekday(s.date)}, ${formatTimeOfDay(s.start)}`;
 
 /** "45m · due Wed", or a date for a due date outside the week. */
 function stuckLine(minutes: number, due: LocalDate | null, week: LocalDate): string {
@@ -191,7 +191,7 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
         </section>
       )}
       <div className={phone ? 'shiftfoot' : 'shiftfoot row'}>
-        <Button variant="primary" className={phone ? 'grow' : undefined} type="button" disabled={!days.length || saving} onClick={() => void apply()}>
+        <Button variant="primary" className={phone ? 'grow' : undefined} type="button" disabled={!days.length} pending={saving} onClick={() => void apply()}>
           {label}
         </Button>
       </div>

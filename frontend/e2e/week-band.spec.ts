@@ -1,7 +1,7 @@
 // Week's band: the tasks given a day with no time, as chips above each day on desktop, each with its circle, and a card
 // or a chip dragged between the band and the day's hours. On phone, a count of each day's list under it in the strip.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { grabMouse, openSeeded, readRecord } from './seed';
 import type { Seed } from './seed';
@@ -103,7 +103,7 @@ test.describe('desktop', () => {
     await grabMouse(page, { x: box.x + 60, y: box.y + 10 });
     await page.mouse.move(thu.x + thu.width / 2, thu.y + 32 * 2 + 1, { steps: 8 });
     await page.mouse.up();
-    await expect(page.getByText(/^Placed Order a present, Thu Dec 10, 8am/)).toBeVisible();
+    await expect(page.getByText(/^Placed Order a present on Thu Dec 10, 8am/)).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Order a present done' })).toHaveCount(0);
   });
 });

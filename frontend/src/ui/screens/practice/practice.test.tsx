@@ -18,7 +18,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// Monday, Nov 2 in Chicago. The harness clock reads 2pm there.
+// Monday Nov 2 in Chicago. The harness clock reads 2pm there.
 const ZONE = 'America/Chicago';
 const MON = '2026-11-02';
 const WED = '2026-11-04';
@@ -94,7 +94,7 @@ describe("a practice's popup", () => {
     await userEvent.click(within(section).getByRole('button', { name: 'Change its set times' }));
     expect(popup.querySelector('.schedfields')).toContainElement(document.activeElement as HTMLElement);
     await userEvent.click(within(section).getByRole('button', { name: 'Remove from calendar' }));
-    expect(await screen.findByText("Removed Piano practice from Mon 4pm. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText("Removed Piano practice from Mon, 4pm and moved it to To schedule.")).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'bp'))?.cancelled).toBe(true));
   });
 
@@ -203,10 +203,10 @@ describe("a practice's popup", () => {
     expect(buttonsIn(asks)).toEqual(['Did it', 'Some', 'Skipped']);
     // Some asks how much was done, from half its length, as the prompt does.
     await userEvent.click(within(asks).getByRole('button', { name: 'Some' }));
-    await userEvent.click(within(popup).getByRole('button', { name: 'Log 15m' }));
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save 15 minutes worked' }));
     // A practice logs the time it got, as the prompt's Partly does.
     await waitFor(async () => expect(await getRecord(t.db, 'block_outcome', outcomeId('bg'))).toMatchObject({ result: 'done', logged_min: 15 }));
-    expect(await screen.findByText('Piano practice: logged 15m.')).toBeVisible();
+    expect(await screen.findByText('Answered Piano practice with Some, 15m worked.')).toBeVisible();
   });
 
   it('saves its name, goal and schedule together, with Undo, and Cancel drops them', async () => {
@@ -230,7 +230,7 @@ describe("a practice's popup", () => {
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await getRecord(t.db, 'practice', 'pr')).toMatchObject({ title: 'Scales', objective_id: 'g2', target_min: 45 });
-    expect(screen.getByText(/^Saved Scales: /)).toBeVisible();
+    expect(screen.getByText(/^Changed Scales to /)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await getRecord(t.db, 'practice', 'pr')).toMatchObject({ title: 'Piano practice', objective_id: 'g', target_min: 30 }));
   });
@@ -241,7 +241,7 @@ describe("a practice's popup", () => {
     const popup = await popupOf('Piano practice');
     await userEvent.selectOptions(within(popup).getByLabelText('Goal'), 'Keep fit');
     await userEvent.keyboard('{Escape}');
-    expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved. Save them, or Cancel to drop them.");
+    expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
     expect(screen.getByRole('dialog', { name: 'Piano practice' })).toBeVisible();
   });
 

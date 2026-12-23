@@ -83,11 +83,11 @@ describe.each(['desktop', 'phone'] as const)('The stretch Goals step with Later 
     expect(within(within(sheet).getByRole('group', { name: 'No date' })).getByText('Learn to juggle')).toBeVisible();
 
     await userEvent.click(within(sheet).getByRole('button', { name: 'Bring back, Try the new ramen place' }));
-    expect((await screen.findAllByText('Brought Try the new ramen place back to One offs.')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Brought back Try the new ramen place.')).length).toBeGreaterThan(0);
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'ramen'))?.later_on).toBeNull());
     // Focus moves to the same button on the next row.
     await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Bring back, Sort the garage' })).toHaveFocus());
-    await userEvent.click(await screen.findByRole('button', { name: 'Undo: Brought Try the new ramen place back to One offs.' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo: Brought back Try the new ramen place.' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'ramen'))?.later_on).toBe('2026-10-20'));
   });
 

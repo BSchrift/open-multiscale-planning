@@ -8,9 +8,9 @@
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { addDays, diffDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, localMinutes, today, weekday, weekStart } from '../../../core/dates';
-import { plannedFree } from '../../../core/weekNumbers';
-import { Meter } from '../../components/ds/Parts';
+import { addDays, diffDays, formatDate, formatDay, formatMinutes, formatTimeOfDay, formatWeekday, localMinutes, today, weekday, weekStart } from '../../../core/dates';
+import { fitState, numbersWords } from '../../../core/weekNumbers';
+import { FitBar } from '../../components/week/FitBar';
 import { FIRST_BLOCK_MIN } from '../../../core/plan';
 import { closestFit, defaultSlot, DRAWN_DAY, GRID, offers, slotNotes } from '../../../core/slots';
 import { SLIDER_STEP } from '../../components/EstimateSlider';
@@ -46,6 +46,7 @@ import { useWeekActions } from './useWeekActions';
 import { BlockPopup } from '../practice';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { KindMark } from '../../components/ds/Parts';
 
 const { from: DAY_FROM, to: DAY_TO } = DRAWN_DAY;
 
@@ -73,7 +74,7 @@ const longDay = (date: LocalDate) => LONG_DAYS[weekday(date)];
 
 /** A day said from today, as the phone's Today heads it: "Today" and "Tue, Nov 24", or "Thursday" and "Nov 26". */
 export function dayHeading(date: LocalDate, today: LocalDate): { name: string; date: string } {
-  if (date === today) return { name: 'Today', date: `${formatWeekday(date)}, ${formatDate(date)}` };
+  if (date === today) return { name: 'Today', date: formatDay(date) };
   if (date === addDays(today, 1)) return { name: 'Tomorrow', date: formatDate(date) };
   if (date === addDays(today, -1)) return { name: 'Yesterday', date: formatDate(date) };
   return { name: longDay(date), date: formatDate(date) };
@@ -330,14 +331,14 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
 
   const placingText = placing && at
     ? `${placing.mode === 'move' ? 'Moving' : 'Placing'} ${drawnOf(placing).title}, ${formatMinutes(at.end - at.start)}${
-        placing.mode === 'move' ? `, from ${formatWeekday(placing.block.date)} ${formatTimeOfDay(placing.block.start)}` : ''
+        placing.mode === 'move' ? `, from ${formatWeekday(placing.block.date)}, ${formatTimeOfDay(placing.block.start)}` : ''
       }`
     : '';
   const placingNote =
     !placing || !at
       ? ''
       : late && plan
-        ? `Too late: plan it by ${dayName(plan.last)}.`
+        ? `Plan it by ${dayName(plan.last)}.`
         : gone
           ? 'That time has passed.'
           : slotNotes({ ...at, id: placing.mode === 'move' ? placing.block.id : 'draft' }, workOf(placing), ctx).join(' ');
@@ -537,23 +538,12 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
                 // Under each day its free time, as desktop's headings say; here the week's '{planned} planned · {free}
                 // free', its fit the kinds stacked on a --wash track.
                 <span className="sfsum">
-                  {gated ? (
-                    <span className="strong">Not planned yet</span>
-                  ) : (
-                    <>
-                      <Meter
-                        label="Planned of the week's free time"
-                        now={stripModel.numbers.planned.total}
-                        max={stripModel.numbers.free < 0 ? stripModel.numbers.planned.total : Math.max(1, stripModel.numbers.available - stripModel.numbers.events)}
-                        parts={{ project: stripModel.numbers.planned.project, practice: stripModel.numbers.planned.practice, oneoff: stripModel.numbers.planned.one_off }}
-                        said={plannedFree(stripModel.numbers).replace(' · ', ', ')}
-                      />
-                      <span className={stripModel.numbers.free < 0 ? 'weekover' : undefined} aria-hidden="true">
-                        {stripModel.numbers.free < 0 && <Icon name="warning" size={16} className="fwarn" />}
-                        {plannedFree(stripModel.numbers)}
-                      </span>
-                    </>
-                  )}
+                  {!gated && <FitBar numbers={stripModel.numbers} state={fitState(stripModel.numbers, false)} apart />}
+                  <span className="strong">{gated ? 'Not planned yet' : numbersWords(stripModel.numbers).planned}</span>{' '}
+                  <span className={stripModel.numbers.free < 0 ? 'weekover' : 'quiet'}>
+                    {stripModel.numbers.free < 0 && <Icon name="warning" size={16} className="fwarn" />}
+                    {numbersWords(stripModel.numbers).rest}
+                  </span>
                 </span>
               )}
               {!placing && host.foot(w)}
@@ -669,7 +659,10 @@ function AddDrawer(props: { model: WeekModel; onClose(): void; onPlace(row: AddR
       {model.addList().length === 0 && <p className="quiet">Nothing is waiting to be added.</p>}
       {model.addList().map((g) => (
         <div key={g.name}>
-          <h3 className={g.oneOffs ? 'mhead wkgroup' : 'wkgroup'}>{g.name}</h3>
+          <h3 className="wkgroup">
+            {g.oneOffs && <KindMark kind="oneoff" />}
+            {g.name}
+          </h3>
           {g.rows.map((r) => {
             const on = selected === r.task.id;
             const len = lengths[r.task.id] ?? Math.min(r.left, FIRST_BLOCK_MIN);

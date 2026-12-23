@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import type { BrowserContext, Page, Request } from '@playwright/test';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
+import { home, onMac } from './platform';
 import { savedFile, settled } from './seed';
 import { SAVED_TIMEOUT_MS } from './seed';
 
@@ -25,7 +26,8 @@ export function everyScreenLoaded(page: Page): () => Promise<void> {
   const requested = new Set<string>();
   page.on('request', (request) => requested.add(new URL(request.url()).pathname));
   return async () => {
-    await expect.poll(() => SCREEN_URLS.filter((url) => !requested.has(url)), { timeout: 15_000 }).toEqual([]);
+    // The Mac app carries every screen's code, and loads each from it as it opens.
+    if (!onMac) await expect.poll(() => SCREEN_URLS.filter((url) => !requested.has(url)), { timeout: 15_000 }).toEqual([]);
     // Then until each screen's loading, the app's own, has finished with all it imports. The network going quiet can't
     // say that: once a page has been quiet, waiting for quiet returns at once, however much is still loading.
     await settled(page);
@@ -44,7 +46,8 @@ export interface Offline {
 export async function goOffline(page: Page, context: BrowserContext): Promise<Offline> {
   const requests: string[] = [];
   const errors: string[] = [];
-  const onRequest = (request: Request) => requests.push(`${request.method()} ${request.url()}`);
+  // The Mac app's own files come from inside it, not the network.
+  const onRequest = (request: Request) => void (request.url().startsWith(home) || requests.push(`${request.method()} ${request.url()}`));
   page.on('request', onRequest);
   page.on('pageerror', (error) => errors.push(error.message));
   await context.setOffline(true);

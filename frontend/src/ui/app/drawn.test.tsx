@@ -58,7 +58,7 @@ const cases: Case[] = [
   { mark: 'today:drawn', layout: 'phone', tab: 'Today', pane: 'Today', seed: withBlock, drawn: () => holds('Today', /Write the report/) },
   { mark: 'today:drawn', layout: 'desktop', tab: 'Today', pane: 'Today', seed: withBlock, drawn: () => holds('Today', /Write the report/) },
   { mark: 'week:drawn', layout: 'desktop', tab: 'Week', pane: 'Week', seed: withBlock, drawn: () => holds('Week', /Write the report/) },
-  { mark: 'done:drawn', layout: 'desktop', tab: 'Done', pane: 'Done', drawn: () => !!pane('Done') && !!within(pane('Done')!).queryByRole('heading', { name: 'Monday, Nov 2', level: 1 }) },
+  { mark: 'done:drawn', layout: 'desktop', tab: 'Done', pane: 'Done', drawn: () => !!pane('Done') && !!within(pane('Done')!).queryByRole('heading', { name: 'Monday Nov 2', level: 1 }) },
   { mark: 'analytics:drawn', layout: 'desktop', tab: 'Analytics', pane: 'Analytics', drawn: () => !!pane('Analytics') && !!within(pane('Analytics')!).queryByRole('heading', { name: 'Reliability' }) },
   // Its stretch's card, and This week's, from a read of its own.
   { mark: 'plan:drawn', layout: 'phone', tab: 'Plan', pane: 'Plan', drawn: () => !!pane('Plan') && !!within(pane('Plan')!).queryByRole('button', { name: /^This week, / }) },

@@ -107,7 +107,7 @@ function LaterSheet(props: Props & { later: Task[]; onClose(): void }) {
         root.current?.querySelector<HTMLElement>('h3[tabindex]') ??
         root.current?.querySelector<HTMLElement>('h2'),
     );
-    const text = how === 'keep' ? `Kept ${t.title}.` : how === 'back' ? `Brought ${t.title} back to One offs.` : `Deleted ${t.title}.`;
+    const text = how === 'keep' ? `Kept ${t.title}.` : how === 'back' ? `Brought back ${t.title}.` : `Deleted ${t.title}.`;
     void act(`later-${t.id}`, text, (w) =>
       how === 'keep'
         ? applyPlanChange(w, {
@@ -144,7 +144,6 @@ function LaterSheet(props: Props & { later: Task[]; onClose(): void }) {
         </Button>
         <Button
           {...btn}
-          variant="icon"
           icon="bin"
           type="button"
           data-answer={`delete-${group}`}

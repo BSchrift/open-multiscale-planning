@@ -58,6 +58,7 @@ import { CardBody, InLane, minutesWords, Raised, Settling } from './Raised';
 import { listRows } from './list';
 import { raiseOf, toAnswer } from './selection';
 import { EarlierToAnswer } from './EarlierToAnswer';
+import { oneSentence } from '../../../core/sentence';
 
 /** Phone's zoom: big enough for a block's name and time on two lines, as the day opens at the right hour. */
 export const PHONE_ZOOM = 72;
@@ -169,9 +170,10 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   // Arrow steps save one after another, each from where the last one put the block, since the day can redraw from a
   // step's save while the next is still saving and show the block a step behind.
   const stepping = useRef(Promise.resolve());
-  // A dropped block stays where it landed until the saved position comes back.
+  // A dropped block stays where it landed until the saved position comes back. One grabbed again before that save
+  // lands stays lifted, as on Week: its own drop, cancel or tap puts it down.
   const positions = data.blocks.map((b) => `${b.id} ${b.start} ${b.end}`).join();
-  useEffect(() => setDrag(null), [positions]);
+  useEffect(() => setDrag((d) => (d?.held ? d : null)), [positions]);
   // A widget's link to a block: once it's drawn, it comes into view with focus on it.
   const show = useShowBlockRequest();
   useEffect(() => {
@@ -330,9 +332,10 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     const continues = key && prev?.id === i.id && same(prev.at, from);
     const run = continues && prev ? prev.run : ++runs.current;
     steps.current = key ? { id: i.id, at: to, run } : null;
-    const notes = slotNotes({ ...to, id: i.id }, workOf(i), ctx);
-    const moved = `${i.title} is now ${range(to)}.`;
-    toast.show([moved, ...actions.tookOff(off), ...notes].join(' '), {
+    // What's worth knowing about its new time, on the end of the sentence: ', after it's due', ', over Team sync'.
+    const notes = slotNotes({ ...to, id: i.id }, workOf(i), { ...ctx, placed: ctx.placed.filter((p) => !off.some((x) => x.id === p.id)) }).map((n) => `, ${n.replace(/^That's /, '').replace(/^That overlaps /, 'over ').replace(/\.$/, '')}`);
+    const moved = `Moved ${i.title} to ${range(to)}.`;
+    toast.show(oneSentence(`Moved ${i.title} to ${range(to)}${notes.join('')}.`, ...actions.tookOff(off)), {
       step: {
         name: 'Move',
         words: moved,
@@ -639,7 +642,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const time = (pd ? height >= SECOND_LINE[layout] : !phone && height >= 24) && <span className="time">{i.time}</span>;
           if (!i.block) {
             return (
-              <div key={i.id} className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}${railed(i) ? ' railclear' : ''}`} title={i.time} style={style}>
+              <div key={i.id} className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}${railed(i) ? ' railclear' : ''}`} data-tip={i.time} style={style}>
                 <span>{i.title}</span>
                 {time}
               </div>
@@ -893,7 +896,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
             return (
               <div key={i.id} className="tlrow" {...mark(k)}>
                 {timeCol(formatTime(i.start, zone), true)}
-                <div className={`tlcard ${blockClass('event', 'planned')}${past ? ' past' : ''}`} title={i.time} aria-hidden="true">
+                <div className={`tlcard ${blockClass('event', 'planned')}${past ? ' past' : ''}`} data-tip={i.time} aria-hidden="true">
                   <span className="blktitle">{i.title}</span>
                   <span className="time">Busy, {minutesWords(i.to - i.from)}</span>
                 </div>

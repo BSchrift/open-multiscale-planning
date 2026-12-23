@@ -437,6 +437,23 @@ describe('the Review step', () => {
     expect(screen.getByRole('heading', { name: 'Week by day' })).toHaveFocus();
   });
 
+  it('ticks the right one of two tasks with the same name, and focus goes on to the other', async () => {
+    await openPlanning({
+      step: 3,
+      seed: async (w) => {
+        await w.create('project', { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-15' }, 'report');
+        for (const id of ['c1', 'c2']) {
+          await w.create('task', { kind: 'project', project_id: 'report', title: 'Follow up', estimate_min: 30 }, id);
+          await setWeekPick(w, '2026-11-02', id, 30);
+        }
+      },
+    });
+    const waiting = await screen.findByRole('region', { name: 'Unscheduled' });
+    await userEvent.click(within(waiting).getAllByRole('checkbox', { name: 'Follow up done' })[0]!);
+    await waitFor(() => expect(rowsOf(waiting)).toHaveLength(1), { timeout: 3000 });
+    expect(within(waiting).getByRole('checkbox', { name: 'Follow up done' })).toHaveFocus();
+  });
+
   it('a row given a day stays, after those with none, and counts on that day above, with Undo', async () => {
     const t = await openPlanning({
       step: 3,
@@ -464,7 +481,7 @@ describe('the Review step', () => {
     await waitFor(() => expect(rowsOf(waiting)[0]).toBe('Bake a test loaf 3h Add day'));
   });
 
-  it('shows 12 rows, then the rest from Show more, and opens the rest once a row given a day would go under it', async () => {
+  it('shows 12 rows, then the rest from Show more, and keeps a row given a day in view under them', async () => {
     const many = async (w: Writer) => {
       await w.create('project', { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-15' }, 'report');
       for (let i = 10; i < 25; i++) {
@@ -487,6 +504,9 @@ describe('the Review step', () => {
     await userEvent.click(within(again).getByRole('button', { name: 'Add day: Chapter 10' }));
     await userEvent.click(screen.getByRole('radio', { name: 'Friday, November 6' }));
     await waitFor(() => expect(rowsOf(again).at(-1)).toBe('Chapter 10 1h Fri'));
+    // The next one with no day takes its place, and the rest stay folded.
+    expect(rowsOf(again)).toHaveLength(13);
+    expect(within(again).getByRole('button', { name: 'Show 2 more' })).toBeInTheDocument();
     expect(within(again).getByRole('button', { name: 'Add day: Chapter 11' })).toHaveFocus();
   });
 

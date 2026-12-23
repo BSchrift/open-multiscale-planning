@@ -143,6 +143,11 @@
   justify-content: flex-end;
 }
 
+/* On a row just ticked it's out of use, and keeps its room while the row fades. */
+.dlend[inert] {
+  visibility: hidden;
+}
+
 /* At the accessibility text sizes it goes under the meta, the kind's edge running down past it. */
 .dlbig .dlrow:has(> .dlend) {
   position: relative;

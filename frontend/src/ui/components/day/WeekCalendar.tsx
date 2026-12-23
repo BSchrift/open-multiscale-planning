@@ -1,6 +1,6 @@
 // A week as a one-row calendar, for giving a task a day of it: in Pick's time popover and from a row's day (GiveDay).
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { formatWeekday } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import './day.css';
@@ -24,10 +24,11 @@ export function WeekCalendar(props: {
 }) {
   const { days, value, atOnce } = props;
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  // One stop in the Tab order: the chosen day, else today, else the first.
-  const stop = Math.max(0, days.indexOf(value || props.today));
+  const [at, setAt] = useState<LocalDate | null>(null);
   // The day it has can still be taken off once it's gone by.
   const gone = (d: LocalDate) => !!atOnce && d < props.today && d !== value;
+  // One stop in the Tab order: where the arrows got to, else the chosen day, else today, else the first there is.
+  const stop = [atOnce ? at : null, value, props.today].find((d) => d && days.includes(d) && !gone(d)) ?? days.find((d) => !gone(d));
   return (
     // At the larger text sizes, where seven would run into each other, they wrap four and three.
     <div className="daycalbox">
@@ -44,10 +45,13 @@ export function WeekCalendar(props: {
             aria-current={d === props.today ? 'date' : undefined}
             aria-label={dayName(d)}
             disabled={gone(d)}
-            tabIndex={i === stop ? 0 : -1}
-            autoFocus={props.autoFocus && i === stop}
+            tabIndex={d === stop ? 0 : -1}
+            autoFocus={props.autoFocus && d === stop}
+            onFocus={() => setAt(d)}
             onClick={() => props.onChange(d === value ? '' : d)}
             onKeyDown={(e) => {
+              // Choosing at once moves focus on, where a key still held down would choose again.
+              if (atOnce && e.key === 'Enter' && e.repeat) e.preventDefault();
               const step = ARROWS[e.key];
               if (!step) return;
               e.preventDefault();

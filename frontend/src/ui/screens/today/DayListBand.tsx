@@ -98,7 +98,7 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
               onClick={() => {
                 const first = listed[shown.length];
                 setAll(true);
-                if (first) focus(first.task.title);
+                if (first) focus(first.task.id);
               }}
             >
               {more} more

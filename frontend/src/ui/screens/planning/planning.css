@@ -65,10 +65,15 @@
 :where([data-layout='phone']) .planning .rvmet{flex-basis:100%}
 :where([data-layout]) .planning .rvhead.rvwait{align-items:center}
 :where([data-layout]) .planning .rvtasks .dlend{min-width:calc(2 * var(--tap))}
-/* The time to place stays at the end of the name's first line, in a column; on phone, with less room, it's under every name. */
-:where([data-layout='desktop']) .planning .rvtasks .dlrt{flex-wrap:nowrap;align-items:baseline}
+/* The time to place stays at the row's end, in a column, with room after it for a run of days; on phone, with less room,
+   it's under every name. */
+:where([data-layout='desktop']) .planning .rvtasks .dlend{min-width:calc(2.5 * var(--tap))}
+:where([data-layout='desktop']) .planning .rvtasks .dlrt{flex-wrap:nowrap}
 :where([data-layout='phone']) .planning .rvtasks .dlname{flex-basis:100%}
 :where([data-layout='phone']) .planning .rvtasks .dlmeta{margin-left:0}
+/* A tap on either opens the task, so a one-line name is still a finger's height. */
+:where([data-layout='phone']) .planning .rvtasks .dlrt{position:relative;min-height:var(--tap)}
+:where([data-layout='phone']) .planning .rvtasks .dlname::after{content:'';position:absolute;inset:0}
 :where([data-layout]) .planning .rvrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3)}
 /* The steps: a step's count of what waits on it beside its name, and a step with nothing to decide muted. */
 :where([data-layout]) .planning :is(.steptab,.flowstep):not(.on){color:var(--ink-2)}

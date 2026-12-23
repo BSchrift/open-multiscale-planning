@@ -299,8 +299,9 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **A row's day** (`GiveDay`, in `components/day`): Add day, or the day the task has, such as Thu, as a quiet button, or
   a calendar icon with `icon`. It opens the week as a one-row calendar, a popover on desktop and a sheet on phone: each
   day's letter over its date, today ringed, the chosen day filled, days gone by dimmed. A day is given at once, with
-  Undo, and the chosen day pressed again is taken off. The calendar is `WeekCalendar`, which Pick's time popover draws
-  too, where it waits for Save. Neither is on the reference page, since they read the task; their component tests hold
+  Undo, and the chosen day pressed again, or Remove from Thursday, takes it off. The calendar is `WeekCalendar`, which
+  Pick's time popover draws too, where it waits for Save and the arrows choose; here they only move, for Enter to
+  choose. Neither is on the reference page, since they read the task; their component tests hold
   them.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.

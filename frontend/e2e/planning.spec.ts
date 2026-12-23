@@ -174,10 +174,18 @@ test("Review's Unscheduled lists each task to tick off or give a day, which Toda
   if (phone) {
     await expectTapTarget(circle.locator('xpath=..'));
     await expectTapTarget(addDay);
+    // The name's target takes in the time under it.
+    const name = list.getByRole('button', { name: 'Collect the sources, Project, 2 hours' });
+    await expectTapTarget(name.locator('xpath=..'));
+    const time = (await list.getByText('2h', { exact: true }).boundingBox())!;
+    await page.mouse.click(time.x + time.width / 2, time.y + time.height / 2);
+    await expect(page.getByRole('dialog', { name: 'Collect the sources' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Collect the sources' })).toHaveCount(0);
     // At the largest text a row's day goes under its name, and nothing runs off the side.
     await textSize(page, 53);
-    const name = list.getByRole('button', { name: `${long}, Project, 1 hour` });
-    await expect.poll(async () => (await addDay.boundingBox())!.y - (await name.boundingBox())!.y - (await name.boundingBox())!.height).toBeGreaterThanOrEqual(0);
+    const wrapped = list.getByRole('button', { name: `${long}, Project, 1 hour` });
+    await expect.poll(async () => (await addDay.boundingBox())!.y - (await wrapped.boundingBox())!.y - (await wrapped.boundingBox())!.height).toBeGreaterThanOrEqual(0);
     expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.flowpane, .pflow .scroll')].map((el) => el.scrollWidth - el.clientWidth))).toEqual([0, 0, 0]);
     await textSize(page, 17);
   }

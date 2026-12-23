@@ -121,7 +121,7 @@ export function ReviewStep(props: {
         <div className="card stack8 rvcard">
           <section className="rvrow" aria-label="Next planning">
             <div>
-              <div className="strong">Next planning</div>
+              <h3>Next planning</h3>
               <div>{planningWhen(shown)}</div>
             </div>
             <Button variant="quiet" type="button" aria-label={`Change when to plan ${nextName}`} onClick={() => setChoosing(true)}>
@@ -156,6 +156,8 @@ function Unscheduled(props: { rows: DayListRow[]; week: LocalDate; after: RefObj
   const id = useId();
   const box = useRef<HTMLElement>(null);
   const [all, setAll] = useState(false);
+  // Those given a day here, which stay in view under the rows that show, to see and change.
+  const [given, setGiven] = useState<ReadonlySet<string>>(new Set());
   // A task leaves the week's picks as it's ticked, so its row is kept from before, for it to fade.
   const seen = useRef(new Map<string, DayListRow>());
   for (const r of open) seen.current.set(r.task.id, r);
@@ -169,25 +171,25 @@ function Unscheduled(props: { rows: DayListRow[]; week: LocalDate; after: RefObj
         onGive={(day) => {
           if (!day) return;
           // Given its first day it moves below those with none, so focus goes on to the next of them, now, before the
-          // calendar gives it back to a row on its way down. The list opens, for the row to show where it goes.
+          // calendar gives it back to a row on its way down.
           const undated = shown.filter((r) => !r.done && (r === row || !r.day));
           const at = undated.indexOf(row);
           const next = row.day ? undefined : (undated[at + 1] ?? undated[at - 1]);
           if (next) box.current?.querySelector<HTMLElement>(`[data-giveday="${CSS.escape(next.task.id)}"]`)?.focus();
-          setAll(true);
+          setGiven((was) => new Set(was).add(row.task.id));
         }}
       />
     ),
   });
   if (!listed.length) return null;
-  const shown = all ? listed : listed.slice(0, SHOWN_ROWS + fading);
+  const shown = listed.filter((r, i) => all || i < SHOWN_ROWS + fading || given.has(r.task.id));
   const more = listed.length - shown.length;
   return (
     <section ref={box} className={`card stack8 rvcard${big ? ' dlbig' : ''}`} aria-labelledby={id}>
       <div className="rvhead rvwait">
         <div>
           <h3 id={id}>Unscheduled</h3>
-          <div className="quiet">
+          <div className="small quiet">
             {plural(open.length, 'task')} · {formatMinutes(open.reduce((sum, r) => sum + r.task.remaining_min!, 0))}
           </div>
         </div>
@@ -203,7 +205,7 @@ function Unscheduled(props: { rows: DayListRow[]; week: LocalDate; after: RefObj
             type="button"
             onClick={() => {
               setAll(true);
-              focus(listed[shown.length]!.task.title);
+              focus(listed.find((r) => !shown.includes(r))!.task.id);
             }}
           >
             {`Show ${more} more`}

@@ -2,8 +2,8 @@
 // is given at once, with Undo, and the task's own day pressed again is taken off. A deadline or a time range keeps to a
 // new day, and goes with a day taken off.
 
-import { useId, useState } from 'react';
-import { formatWeekday, weekDates } from '../../../core/dates';
+import { useId, useRef, useState } from 'react';
+import { formatWeekday, formatWeekdayLong, weekDates } from '../../../core/dates';
 import { isRepeating } from '../../../core/schedule';
 import type { LocalDate, Task } from '../../../core/types';
 import { useApp } from '../../app/store';
@@ -11,6 +11,7 @@ import { useWeekActions } from '../../screens/week/useWeekActions';
 import { dayName } from '../blocks/describe';
 import { Button } from '../ds/Button';
 import { Popover } from '../Popover';
+import { useFocusLanding } from '../useFocusLanding';
 import { WeekCalendar } from './WeekCalendar';
 
 export function GiveDay(props: {
@@ -27,6 +28,8 @@ export function GiveDay(props: {
   const { layout } = useApp();
   const act = useWeekActions();
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const land = useFocusLanding();
   const titleId = useId();
   // A repeat's days come from its schedule, changed in its popup.
   if (isRepeating(task)) return null;
@@ -35,6 +38,11 @@ export function GiveDay(props: {
   const days = weekDates(props.week);
   const short = (d: LocalDate) => (days.includes(d) ? formatWeekday(d) : dayName(d));
   const shown = !had ? 'Add day' : s?.to ? `${short(had)} to ${short(s.to)}` : short(had);
+  const give = (day: LocalDate | null) => {
+    setOpen(false);
+    props.onGive?.(day);
+    void act.giveDay(task, day, undefined, () => land(() => box.current?.querySelector('button')));
+  };
   const button = {
     type: 'button' as const,
     'data-giveday': task.id,
@@ -44,7 +52,7 @@ export function GiveDay(props: {
   };
   const name = had ? `${shown}, change day: ${task.title}` : `Add day: ${task.title}`;
   return (
-    <div className="giveday editrow">
+    <div ref={box} className="giveday editrow">
       {props.icon ? (
         <Button {...button} variant="icon" size="compact" icon="calendar" label={name} />
       ) : (
@@ -62,13 +70,14 @@ export function GiveDay(props: {
             labelledBy={titleId}
             autoFocus
             atOnce
-            onChange={(day) => {
-              setOpen(false);
-              props.onGive?.(day || null);
-              void act.giveDay(task, day || null);
-            }}
+            onChange={(day) => give(day || null)}
           />
           <div className="row">
+            {had && (
+              <Button size="compact" className={layout === 'phone' ? 'grow' : undefined} type="button" onClick={() => give(null)}>
+                Remove from {formatWeekdayLong(had)}
+              </Button>
+            )}
             <Button size="compact" className={layout === 'phone' ? 'grow' : undefined} type="button" onClick={() => setOpen(false)}>
               Cancel
             </Button>

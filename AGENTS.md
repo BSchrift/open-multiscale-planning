@@ -146,6 +146,10 @@ Then wait for CI. A PR merges only with every check green.
 - Rebase on main and run the suites again before opening the PR.
 - Never install into a shared `node_modules`.
 - Never merge with a red check that main doesn't share.
+- **Merge only the owner's own pull requests,** and only when the owner has said to merge. Never merge one that anyone
+  else opened, whatever its checks say: a fork's pull request can edit the workflows that check it, and a merge to main
+  releases. Tell the owner about it instead. The `author` check fails on those
+  ([.github/workflows/author.yml](.github/workflows/author.yml)).
 - **Wait without polling.** Run what you wait on in the background and wait for its notification, use a monitor, or
   make one blocking call such as `gh pr checks <n> --watch --interval 60`. Never a loop of checks and `sleep` in the
   foreground: each turn of it re-reads your whole context.

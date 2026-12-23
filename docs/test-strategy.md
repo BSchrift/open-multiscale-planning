@@ -117,7 +117,7 @@ flowchart LR
 
 | When | What runs | Where |
 | --- | --- | --- |
-| Every PR | The CI jobs in the table below; the `perf` check times the browser KPIs beside the base and comments once, report-only | `ci.yml`, `cla.yml`, `perf.yml` |
+| Every PR | The CI jobs in the table below; the `perf` check times the browser KPIs beside the base and comments once, report-only | `ci.yml`, `cla.yml`, `author.yml`, `perf.yml` |
 | Every push to main | Every CI job, the iPhone's and the widgets' always; the fuller KPI set with the Mac app, kept on the `perf-data` branch; the Mac app built, signed and notarized; a TestFlight build when the iPhone's native code changed | `ci.yml`, `perf-main.yml`, `mac-release.yml`, `testflight.yml` |
 | Release pipeline, staging | Before publishing, this commit's web app suite against the web app staging still serves. Then the web app, feeds, sync, cross-version, integration and smoke suites, and the web app suite as the five-year history user, which stops a release when it fails | `scripts/pipeline.sh release-staging` |
 | Release pipeline, prod | After the canary, the web app, integration and smoke suites against the release before, then publishing, then the suites again against the new release | `scripts/pipeline.sh test-prod`, `release-prod` |
@@ -202,6 +202,7 @@ the wait for a runner, from `gh run list --workflow ci.yml --status success` and
 | --- | --- | --- | --- | --- |
 | secret-scan | yes | gitleaks over the whole history | 0.2 min | 0.3 min |
 | cla | yes | the contributor licence agreement check (`cla.yml`) | seconds | seconds |
+| author | no | that the owner opened the pull request, since a merge releases (`author.yml`) | seconds | seconds |
 | frontend | yes | typecheck, Vitest, the build, and the bundle bytes against their budget, which block | 4.0 min | 4.6 min |
 | backend | yes | `make test-backend`: Go tests in `config` and `backend` | 1.0 min | 1.1 min |
 | infrastructure | yes | `make test-infra`: infrastructure tests and `cdk synth` | 3.3 min | 4.4 min |

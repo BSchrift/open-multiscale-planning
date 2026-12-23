@@ -2,7 +2,7 @@
 // meta line of where it lives and what state it's in, its tags, and, when the match isn't in its title, the line where
 // it is. And what a screen reader hears for it, its kind in every name, since VoiceOver in Safari often skips groups.
 
-import { backlogGoal, isBacklog } from '../../../core/backlog';
+import { backlogGoal, backlogTitle, isBacklog } from '../../../core/backlog';
 import { formatDate, formatMinutes, localDate } from '../../../core/dates';
 import { minutesLeft } from '../../../core/plan';
 import { marks } from '../../../core/search';
@@ -66,7 +66,7 @@ function taskHome(task: Task, names: ReadonlyMap<string, string>): string | null
   const project = task.project_id ?? '';
   if (isBacklog({ id: project })) {
     const goal = names.get(backlogGoal({ id: project }));
-    return goal ? `${goal}, Backlog` : null;
+    return goal ? backlogTitle(goal) : null;
   }
   return names.get(project) ?? null;
 }

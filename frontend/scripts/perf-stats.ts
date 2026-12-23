@@ -1,6 +1,7 @@
 // The numbers behind the performance KPIs (docs/performance.md): each sample set's percentiles, and whether a change made
-// one slower: the samples differ (Mann-Whitney, p < 0.01), and its p95 is more than 10% over the other's and more than
-// the KPI's floor. The PR check asks it twice, of fresh samples, and calls a KPI slower only when both agree.
+// one slower: the samples differ (Mann-Whitney, p < 0.01), and its median or its p95 is more than 10% over the other's
+// and more than the KPI's floor. The PR check and the nightly ask it twice, of fresh samples, and call a KPI slower only
+// when both agree.
 
 export interface Summary {
   n: number;
@@ -52,15 +53,47 @@ export function mannWhitney(a: readonly number[], b: readonly number[]): number 
   return Math.min(1, 2 * (1 - normal(Math.max(0, z))));
 }
 
+/**
+ * The builds in the order one round times them: each round starts one further on, so each build gets every place as often.
+ * Going back and forth instead would keep the middle one of three always just after another, whose first samples are the
+ * slowest: it typed in Capture on the phone a third slower at p95 than the same build timed last.
+ */
+export const inTurn = <T>(builds: readonly T[], round: number): T[] => builds.map((_, i) => builds[(i + round) % builds.length]!);
+
+/**
+ * Waits for a long setup for as long as it gets on: until left() is 0, or it hasn't gone down for stuckMs. A slow runner
+ * takes twice as long as a fast one over the same work, so one limit on the whole of it fails a setup that's only slow.
+ */
+export async function untilDone(
+  what: string,
+  left: () => Promise<number>,
+  { stuckMs, now = Date.now, wait = () => new Promise<void>((r) => void setTimeout(r, 1000)) }: { stuckMs: number; now?(): number; wait?(): Promise<void> },
+): Promise<void> {
+  const all = await left();
+  for (let [least, since, n] = [all, now(), all]; n > 0; n = await left()) {
+    if (n < least) [least, since] = [n, now()];
+    if (now() - since >= stuckMs) throw new Error(`${what} got no further in ${stuckMs / 1000} s: ${n} of ${all} left`);
+    await wait();
+  }
+}
+
 export type Verdict = 'slower' | 'faster' | 'unchanged';
 
-/** How after compares with before, by the rule above. change is p95's, as a fraction of before's. */
-export function compare(before: readonly number[], after: readonly number[], floorMs: number): { verdict: Verdict; p: number; change: number } {
+/** The percentiles compared, p95 first: the one a change is told by when both moved. */
+const COMPARED = { p95: 0.95, p50: 0.5 };
+export type At = keyof typeof COMPARED;
+
+/** How after compares with before, by the rule above. at is the percentile that says so, and change its change, as a fraction of before's. */
+export function compare(before: readonly number[], after: readonly number[], floorMs: number): { verdict: Verdict; p: number; at: At; change: number } {
   const p = mannWhitney(before, after);
-  const [b, a] = [percentile(before, 0.95), percentile(after, 0.95)];
-  const change = b > 0 ? a / b - 1 : 0;
-  const differs = p < 0.01;
-  if (differs && a > b * 1.1 && a - b > floorMs) return { verdict: 'slower', p, change };
-  if (differs && b > a * 1.1 && b - a > floorMs) return { verdict: 'faster', p, change };
-  return { verdict: 'unchanged', p, change };
+  const over = (x: readonly number[], y: readonly number[]) =>
+    (Object.keys(COMPARED) as At[]).find((at) => {
+      const [from, to] = [percentile(x, COMPARED[at]), percentile(y, COMPARED[at])];
+      return p < 0.01 && to > from * 1.1 && to - from > floorMs;
+    });
+  const slower = over(before, after);
+  const faster = over(after, before);
+  const at = slower ?? faster ?? 'p95';
+  const [b, a] = [percentile(before, COMPARED[at]), percentile(after, COMPARED[at])];
+  return { verdict: slower ? 'slower' : faster ? 'faster' : 'unchanged', p, at, change: b > 0 ? a / b - 1 : 0 };
 }

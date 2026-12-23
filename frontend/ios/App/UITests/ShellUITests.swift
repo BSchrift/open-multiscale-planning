@@ -61,7 +61,6 @@ final class ShellUITests: ShellTestCase {
         app.launchLoaded()
         exists(app.webButton("Goals"), timeout: launchPatience)
         XCTAssertFalse(app.webText("Welcome").exists)
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
     }
 
@@ -102,6 +101,11 @@ final class ShellUITests: ShellTestCase {
         for tab in ["Today", "Plan"] {
             app.show(tab: tab)
             pageDrawn(app, tab)
+            // Kept for review with the tab bar, since a new SDK or Simulator can change what the system draws around it.
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "\(tab) and the tab bar"
+            shot.lifetime = .keepAlways
+            add(shot)
         }
     }
 
@@ -120,20 +124,5 @@ final class ShellUITests: ShellTestCase {
         exists(app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Gate code, note'")).firstMatch)
         app.typeText("\n")
         exists(app.page.otherElements.matching(NSPredicate(format: "label BEGINSWITH 'Note: Gate code'")).firstMatch)
-    }
-
-    /// A select opens as a menu of the app's own options, whatever element type this iOS gives its items.
-    private func choose(_ option: String, in label: String, app: XCUIApplication) {
-        let select = app.webElement(label)
-        exists(select)
-        select.tap()
-        let types = [XCUIElement.ElementType.button, .menuItem, .cell].map(\.rawValue)
-        let item = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", option, types)).firstMatch
-        exists(item)
-        item.tap()
-        // The select shows what's saved, so it goes back to the old value until the save lands, which on CI's Simulator
-        // can take longer than the tap does.
-        let chosen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", option), object: select)
-        XCTAssertEqual(XCTWaiter.wait(for: [chosen], timeout: patience), .completed, "\(label) shows \(select.value ?? "nothing"), not \(option)")
     }
 }

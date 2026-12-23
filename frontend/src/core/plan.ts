@@ -157,12 +157,13 @@ export function planningDue(settings: CadenceSettings, on: LocalDate): boolean {
 /**
  * New cadence settings. 'end' pins the current stretch as a one-off so only what follows takes the new cadence;
  * 'now' pins it as ending today, so its undated milestones are due today, and starts again tomorrow, with planning
- * due for that rather than a first plan of today. A null cadence is no fixed schedule. Changing cadence never moves a date.
+ * due for that rather than a first plan of today. A null cadence is no fixed schedule: the stretch under way is pinned
+ * to run to its end, with no set stretches after it. Changing cadence never moves a date.
  */
 export function changeCadence(settings: CadenceSettings, cadence: PlanCadence | null, when: 'end' | 'now', on: LocalDate): CadenceSettings {
   const pinned: PlanStretch = settings.plan_stretch;
-  if (!cadence) return { plan_cadence: null, plan_stretch: { ...pinned, one_offs: [] } };
   const cur = currentStretch(settings, on);
+  if (!cadence) return { plan_cadence: null, plan_stretch: { ...pinned, one_offs: cur ? [cur] : [] } };
   if (!cur) return { plan_cadence: { ...cadence, anchor: cadence.anchor ?? on }, plan_stretch: pinned };
   if (when === 'now') {
     return { plan_cadence: { ...cadence, anchor: addDays(on, 1) }, plan_stretch: { ...pinned, one_offs: [{ start: cur.start, end: on }], last_planned: cur.start } };
@@ -558,11 +559,14 @@ export function oneOffCandidates(tasks: readonly Task[], week: WeekInput, ctx: P
 const inWeek = (dates: { from: LocalDate; to: LocalDate | null }, weekStart: LocalDate) =>
   dates.from <= addDays(weekStart, 6) && (dates.to ?? dates.from) >= weekStart;
 
-/** One offs that start picked: nothing else is picked until you add it. One with no estimate is picked like one added by hand. */
+/**
+ * Tasks that start picked: a one off dated in the week, and a project task or an Inbox item given a day in it. Nothing
+ * else is picked until you add it. One with no estimate is picked like one added by hand.
+ */
 export function autoPickedOneOffs(tasks: readonly Task[], weekStart: LocalDate): Task[] {
   return tasks.filter((t) => {
     const dates = t.schedule?.type === 'once' ? oneOffDates(t) : null;
-    return t.kind === 'one_off' && isOpen(t) && !t.deleted_at && (minutesLeft(t) > 0 || unestimated(t)) && !!dates && inWeek(dates, weekStart);
+    return (t.kind === 'one_off' || t.kind === 'project' || t.kind === 'inbox') && isOpen(t) && !t.deleted_at && (minutesLeft(t) > 0 || unestimated(t)) && !!dates && inWeek(dates, weekStart);
   });
 }
 

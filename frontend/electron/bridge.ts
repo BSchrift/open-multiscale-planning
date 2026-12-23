@@ -5,7 +5,7 @@ import type { Row, SqlValue } from '../src/core/db';
 import type { Energy } from '../src/core/telemetry';
 import type { Reminder } from '../src/core/types';
 import type { NativeUpdates } from '../src/core/updates';
-import type { Appearance, CaptureShortcut, NativeMenuItem, ReminderResponse } from '../src/platform/types';
+import type { Appearance, CaptureShortcut, NativeMenuItem, ReminderResponse, UndoItem } from '../src/platform/types';
 
 export interface ElectronBridge {
   signInRedirectUri: string;
@@ -18,6 +18,8 @@ export interface ElectronBridge {
     requestPermission(): Promise<boolean>;
     replaceAll(reminders: readonly Reminder[]): Promise<void>;
     cancel(ids: readonly string[]): Promise<void>;
+    /** Apps from before it lack it. */
+    clear?(): Promise<void>;
     scheduled(): Promise<Reminder[]>;
     onResponse(listener: (response: ReminderResponse) => void): () => void;
   };
@@ -40,6 +42,10 @@ export interface ElectronBridge {
   setAppearance(appearance: Appearance): Promise<void>;
   /** A menu macOS draws at the pointer: the chosen item's id, or null. Apps from before it lack it. */
   showMenu?(items: readonly NativeMenuItem[]): Promise<string | null>;
+  /** Edit › Undo; the listener returns false to leave it to a text field. Apps from before it lack it. */
+  onUndo?(listener: () => boolean): () => void;
+  /** What Edit › Undo says and whether it's on. Apps from before it lack it. */
+  setUndoItem?(item: UndoItem): void;
   updates: NativeUpdates;
   captureShortcut: CaptureShortcut;
   /** Each process's CPU and idle wakeups, and the power source, for telemetry. Apps from before it lack it. */

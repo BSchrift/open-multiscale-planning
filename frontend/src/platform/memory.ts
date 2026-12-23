@@ -20,18 +20,27 @@ function listeners<T extends unknown[]>() {
 
 export interface MemoryNotifications extends Notifications {
   respond(response: ReminderResponse): void;
+  /** What a test says the OS is showing. */
+  readonly showing: Reminder[];
 }
 
 export function memoryNotifications(): MemoryNotifications {
   let current: Reminder[] = [];
+  const showing: Reminder[] = [];
   const responses = listeners<[ReminderResponse]>();
   return {
+    showing,
     requestPermission: async () => true,
     replaceAll: async (reminders) => {
       current = [...reminders];
     },
     cancel: async (ids) => {
       current = current.filter((r) => !ids.includes(r.id));
+      showing.splice(0, showing.length, ...showing.filter((r) => !ids.includes(r.id)));
+    },
+    clear: async () => {
+      current = [];
+      showing.length = 0;
     },
     scheduled: async () => [...current],
     onResponse: responses.add,

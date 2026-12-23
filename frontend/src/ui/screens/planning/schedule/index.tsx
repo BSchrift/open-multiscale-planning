@@ -43,28 +43,36 @@ import { DAY_NAMES } from '../../../components/editors/PracticeSchedule';
 import type { KeepChoice } from '../../../components/editors/PracticeSchedule';
 import { Popover } from '../../../components/Popover';
 import { Sheet } from '../../../components/Sheet';
-import { useToast } from '../../../components/Toast';
+import { onTaps, useToast } from '../../../components/Toast';
 import type { Say, ToastStep } from '../../../components/Toast';
 import { TaskName, useOpenTask } from '../../../components/task/TaskName';
 import { useFocusLanding } from '../../../components/useFocusLanding';
 import { dayName, slotRange } from '../../../components/weekgrid';
 import { HoldWeekGrid } from '../../../components/weekgrid/HoldWeekGrid';
 import type { GridBlock, GridGhost, PlacedBlock } from '../../../components/weekgrid';
-import { DayStrip, PackedDay, weekFree } from '../../../components/week/DayStrip';
-import { DragDay } from '../../week/Phone';
-import { loadPlanning, weekModel } from '../model';
+import { DayStrip, PackedDay } from '../../../components/week/DayStrip';
+import { DragDay } from '../../week/DragDay';
+import type { PlanningData, WeekModel } from '../model';
 import { useNewTask } from '../WeekFit';
 import { pickChange } from '../pick/PickStep';
+import type { SuggestedTime } from '../pick/PickStep';
 import { scheduleModel } from './model';
 import type { SchedRow } from './model';
 import './schedule.css';
-import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
+import { Button, Fold, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
 import { Icon } from '../../../components/ds/Icon';
 
 interface ScheduleStepProps {
   /** The Monday being planned. */
   week: LocalDate;
+  /** The week as planning read it for every step. */
+  data: PlanningData | undefined;
+  model: WeekModel | undefined;
   layout: Layout;
+  /** Phone: the day to show first, when Review opened it on one. */
+  day?: LocalDate;
+  /** Phone: from Open the day in Pick's Add suggested, the time whose day to open on, drawn there dashed. */
+  opened?: SuggestedTime | undefined;
   /** Moves on to Review. */
   onContinue(): void;
 }
@@ -75,12 +83,11 @@ const same = (a: Slot, b: Slot) => a.date === b.date && a.start === b.start && a
 const listed = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 export function ScheduleStep(props: ScheduleStepProps) {
-  const { week, layout } = props;
+  const { week, layout, data, model } = props;
   const phone = layout === 'phone';
   const { clock } = useApp();
   const toast = useToast();
   const zone = clock.zone();
-  const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
   const known = useFilterTags(!!data)?.known;
   const { filter, setFilter, notice } = useTagFilter(known);
   const statusId = useId();
@@ -103,7 +110,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
   // A task's block made shorter asks what about the rest, until answered or another block is chosen.
   const [split, setSplit] = useState<Shortened | null>(null);
   /** Phone: the day looked at, while it differs from the current block's. */
-  const [look, setLook] = useState<{ key: string; date: LocalDate } | null>(null);
+  const [look, setLook] = useState<{ key: string; date: LocalDate } | null>(
+    props.opened ? { key: '', date: props.opened.slot.date } : props.day ? { key: 'review', date: props.day } : null,
+  );
   const [listOpen, setListOpen] = useState(false);
   const [practicesOpen, setPracticesOpen] = useState(false);
   /** The sessions at their set times, listed one by one. */
@@ -125,6 +134,13 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const [flash, setFlash] = useState<{ text: string; undo?: () => unknown } | null>(null);
   useEffect(() => {
     if (!flash) return;
+    // In the iPhone tests that ask, it stays until a tap elsewhere, as the app's toast does there (Toast.tsx): on CI's
+    // Simulator, finding and tapping its Undo has taken longer than its five seconds.
+    if (window.multiscaleToastsStay) {
+      return onTaps((target) => {
+        if (!target.closest?.('.pktoast')) setFlash(null);
+      });
+    }
     const timer = setTimeout(() => setFlash(null), flash.undo ? 5000 : 3500);
     return () => clearTimeout(timer);
   }, [flash]);
@@ -153,8 +169,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const newTaskRef = useRef<() => void>(() => {});
   useNewTask(phone ? () => newTaskRef.current() : undefined);
 
-  if (!data || !sessions) return null;
-  const model = weekModel(data, clock);
+  if (!data || !model || !sessions) return null;
   const s = scheduleModel(data, model, sessions, clock, filter);
   const ctx = model.slot;
   const blockOf = (id: string | null) => (id ? s.blocks.find((b) => b.id === id) : undefined);
@@ -185,8 +200,11 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const found = !b ? [] : usual ? usual.map((x) => ({ ...x, end: x.start + len })) : offers(len, work, ctxOut);
   const others = !b ? [] : usual ? found.filter((x) => !same(x, b)).slice(0, 4) : otherOffers(b, work, ctxOut);
   const curKey = editB ? `b${editB.id}` : cur ? `c${cur.id}` : 'none';
+  // Opened on a day by Open the day: that day, for the block shown first.
+  if (look?.key === '') setLook({ key: curKey, date: look.date });
   const firstDay = ctx.earliest.date > week ? ctx.earliest.date : week;
-  const day = look?.key === curKey ? look.date : (b?.date ?? look?.date ?? (firstDay > addDays(week, 6) ? week : firstDay));
+  // The day Review opened it on holds until another day or block is chosen.
+  const day = look?.key === curKey || look?.key === 'review' ? look.date : (b?.date ?? look?.date ?? (firstDay > addDays(week, 6) ? week : firstDay));
   const rest = s.rows.filter((r) => r.toPlace > 0 && !skipped.includes(r.id));
   const placedCount = s.rows.filter((r) => r.toPlace <= 0).length;
   const progress = s.atSetTimes ? `${rest.length ? `${rest.length} to place` : 'Nothing left to place'} · ${s.atSetTimes} at their set times` : `${placedCount} of ${s.rows.length} placed`;
@@ -522,7 +540,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             <span className="setbody">
               <span className="subline">{g.title}</span>
               <span className="subline small">{g.line}</span>
-              {setOpen && (
+              <Fold open={setOpen}>
                 <ul className="setsessions">
                   {g.sessions.map((x) => (
                     <li key={x.id} className="between small">
@@ -542,7 +560,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                     </li>
                   ))}
                 </ul>
-              )}
+              </Fold>
             </span>
           </li>
         ))}
@@ -700,8 +718,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                 <button className="link small schlinkbtn" type="button" aria-expanded={practicesOpen} onClick={() => setPracticesOpen(!practicesOpen)}>
                   Skip a practice this week
                 </button>
-                {practicesOpen && (
-                  <div className="card stack8">
+                <Fold open={practicesOpen} className="card stack8">
                     {s.practices.map((p) => (
                       <div key={p.id} className="small">
                         <div className="between">
@@ -713,8 +730,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                         </button>
                       </div>
                     ))}
-                  </div>
-                )}
+                </Fold>
               </div>
             )}
           </div>
@@ -753,7 +769,6 @@ export function ScheduleStep(props: ScheduleStepProps) {
 
   // Phone
   const kind = work.kind;
-  const planned = ctx.placed.reduce((sum, p) => sum + p.end - p.start, 0);
   const floorOf = (date: LocalDate) =>
     date > ctx.earliest.date ? DAY_FROM : date < ctx.earliest.date ? DAY_TO : Math.max(DAY_FROM, Math.ceil(ctx.earliest.minutes / GRID) * GRID);
   const away = !!b && b.date !== day;
@@ -791,11 +806,6 @@ export function ScheduleStep(props: ScheduleStepProps) {
           {slot}
           <div className="weektop">
             <div className="card stack8">
-              <div className="small">
-                <span className="strong">{formatMinutes(weekFree(week, ctx))} free</span>
-                <span className="quiet"> of {formatMinutes(model.open)} available, </span>
-                {formatMinutes(planned)} planned
-              </div>
               {/* Each key keeps its words together when the legend wraps. */}
               <div className="small wkkeys" aria-hidden="true">
                 {[
@@ -831,7 +841,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
           <PackedDay date={day} ctx={ctx} />
           <h3 className="schday">{dayName(day)}</h3>
           <p className="small quiet holdhint">Hold the block, then drag it anywhere, or tap a suggested time. Hold its bottom edge and drag to change the time.</p>
-          <BringIntoView watch={`${curKey}|${day}`}>
+          <BringIntoView watch={`${curKey}|${day}`} opened={!!props.opened}>
             <DragDay
               date={day}
               ctx={ctx}
@@ -839,6 +849,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
               floor={floorOf(day)}
               blocks={s.blocks.filter((x) => x.date === day)}
               moving={cur && draftSlot && draftSlot.date === day ? { title: cur.title, kind: curKind, slot: draftSlot } : null}
+              suggested={props.opened}
               editing
               ghosts={others
                 .filter((o) => o.date === day)
@@ -1012,17 +1023,22 @@ export function ScheduleStep(props: ScheduleStepProps) {
 }
 
 /**
- * A new task or day brings its block, or else a suggested time, into view once, just below the sticky day strip.
+ * A new task or day brings its block, or else a suggested time, into view once, just below the sticky day strip. Opened
+ * by Open the day, Add suggested's time comes first, on the task and day it opened on, and nearer the strip, since
+ * between the strip and the dock a phone may show only a line of the day: that line then holds its hour and its name.
  * Scrolling after that stays with the person.
  */
-function BringIntoView(props: { watch: string; children: ReactNode }) {
+function BringIntoView(props: { watch: string; opened: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const first = useRef(props.watch);
   useEffect(() => {
-    const target = ref.current?.querySelector('.dragblock:not(.calm), .ghost');
+    const opened = props.opened && props.watch === first.current ? ref.current?.querySelector('.sugblock') : null;
+    const target = opened ?? ref.current?.querySelector('.dragblock:not(.calm), .ghost');
     const scroller = ref.current?.closest('.scroll');
     if (!target || !scroller) return;
     const below = scroller.querySelector('.weektop')?.getBoundingClientRect().bottom ?? scroller.getBoundingClientRect().top;
-    scroller.scrollTop += target.getBoundingClientRect().top - below - 24;
+    // Half an hour label, which sits across its line, keeps the opened time's hour clear of the strip.
+    scroller.scrollTop += target.getBoundingClientRect().top - below - (opened ? 8 : 24);
   }, [props.watch]);
   return (
     <div ref={ref} className="card">

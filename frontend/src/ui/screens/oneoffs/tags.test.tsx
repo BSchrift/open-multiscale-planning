@@ -5,7 +5,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Writer } from '../../../core/records';
-import { filtered, pills, slotButton } from '../tags-testing';
+import { filtered, findSlotButton, pills } from '../tags-testing';
 import { renderScreen } from '../../app/testing';
 
 afterEach(() => {
@@ -42,7 +42,7 @@ describe.each(['desktop', 'phone'] as const)('tags in One offs, on %s', (layout)
     expect(within(rowOf('Mend the gate')).getByText('tags: home, weekend')).toHaveClass('sr');
     expect(rowOf('Mend the gate')).toHaveTextContent(/Nov 3, 1h/);
     expect(pills(rowOf('Sharpen the knives'))).toEqual([]);
-    const slot = slotButton().closest('.tagslot')!;
+    const slot = (await findSlotButton()).closest('.tagslot')!;
     expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : heading.nextElementSibling === slot).toBe(true);
   });
 
@@ -50,7 +50,7 @@ describe.each(['desktop', 'phone'] as const)('tags in One offs, on %s', (layout)
     await renderScreen('oneoffs', { seed, layout });
     const heading = await screen.findByRole('heading', { name: 'One offs', level: 1 });
     await screen.findByText('Mend the gate');
-    await userEvent.click(slotButton());
+    await userEvent.click(await findSlotButton());
     const picker = screen.getByRole('dialog', { name: layout === 'phone' ? 'Tags' : 'Show only a tag' });
     expect(within(picker).getByRole('option', { name: '#home, 3 here' })).toBeInTheDocument();
     await userEvent.click(within(picker).getByRole('option', { name: '#home, 3 here' }));

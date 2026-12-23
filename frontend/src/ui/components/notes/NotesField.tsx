@@ -6,6 +6,8 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { MAX_NOTES, toggleList, wrapLink, wrapMark } from '../../../core/notes';
 import type { NotesEdit } from '../../../core/notes';
+import { Icon } from '../ds/Icon';
+import type { IconName } from '../ds/Icon';
 import { Notes } from './Notes';
 import './notes.css';
 
@@ -14,10 +16,10 @@ const onMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
 
 type Tool = (text: string, start: number, end: number) => NotesEdit | null;
 
-const TOOLS: readonly { label: string; text: string; className: string; make: Tool }[] = [
-  { label: 'Bold', text: 'B', className: 'b', make: (t, s, e) => wrapMark(t, s, e, '**') },
-  { label: 'Italic', text: 'I', className: 'i', make: (t, s, e) => wrapMark(t, s, e, '*') },
-  { label: 'Bulleted list', text: '•', className: 'l', make: toggleList },
+const TOOLS: readonly ({ label: string; className: string; make: Tool } & ({ icon: IconName } | { text: string }))[] = [
+  { label: 'Bold', icon: 'bold', className: 'b', make: (t, s, e) => wrapMark(t, s, e, '**') },
+  { label: 'Italic', icon: 'italic', className: 'i', make: (t, s, e) => wrapMark(t, s, e, '*') },
+  { label: 'Bulleted list', icon: 'list', className: 'l', make: toggleList },
   { label: 'Link', text: 'Link', className: 'k', make: wrapLink },
 ];
 
@@ -116,7 +118,7 @@ export function NotesField(props: {
               onPointerDown={(event) => event.preventDefault()}
               onClick={() => use(tool.make)}
             >
-              {tool.text}
+              {'icon' in tool ? <Icon name={tool.icon} size={20} /> : tool.text}
             </button>
           ))}
         </div>

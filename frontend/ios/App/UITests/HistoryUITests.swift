@@ -30,9 +30,11 @@ final class HistoryUITests: XCTestCase {
         while !usable.exists {
             dismissSavePassword(app, within: 0)
             // The browser and the Mac app sign in with the same password, so a refusal here is the typing into the page,
-            // which gets one more go. A second fails now, rather than after the 25 minutes a first sync is allowed.
+            // which gets one more go, said in the log so each one is counted: which of Cognito's copies of a field took
+            // the typing isn't known. A second fails now, rather than after the 25 minutes a first sync is allowed.
             if let user = target.test_user, refused.exists {
                 guard tries < 2 else { return XCTFail("The sign-in page refused the history user twice. On screen:\n\(app.debugDescription)") }
+                XCTContext.runActivity(named: "Sign-in refused, typed again. On screen:\n\(app.debugDescription)") { _ in }
                 tries += 1
                 fillHostedSignIn(app, user)
                 started = Date()
@@ -45,7 +47,7 @@ final class HistoryUITests: XCTestCase {
         XCTAssertTrue(app.webButton("Today").exists)
 
         // Today and Week once the first sync has finished, on the check page, which opens the database the app does.
-        app.tapWeb("More")
+        onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
         exists(app.webText("Synced"), timeout: 25 * 60)
         app.terminate()

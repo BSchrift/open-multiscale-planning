@@ -1,47 +1,67 @@
-// How a week's time is used: what's free of what's available, a bar of what's planned by kind, and the week's
-// warnings. Week and planning's Review show it, each with its own figures.
+// How a week's time is used, on desktop Week: the week-fit ring with what's planned and what's free of the hours
+// available, a bar of how the busy time splits by kind and events, and the week's warnings, then what changed since the
+// week was planned. The figures are weekNumbers', as every screen's are.
 
+import type { ReactNode } from 'react';
 import { formatMinutes } from '../../../core/dates';
-import type { Minutes } from '../../../core/types';
+import { fitState, KIND_LABELS, numbersWords } from '../../../core/weekNumbers';
+import type { NumberKind, WeekNumbers } from '../../../core/weekNumbers';
+import { FitRing } from './FitRing';
+import { Icon } from '../ds/Icon';
 import './week.css';
 
-export function TimeUse(props: {
-  open: Minutes;
-  planned: { project: Minutes; practice: Minutes; one_off: Minutes; total: Minutes };
-  free: Minutes;
-  alerts: readonly { title: string; text: string }[];
-}) {
-  const { open, planned } = props;
-  const segs = [
-    { label: 'Projects', cls: 'seg-project', min: planned.project },
-    { label: 'Practices', cls: 'seg-practice', min: planned.practice },
-    { label: 'One offs', cls: 'seg-maint', min: planned.one_off },
+/** Each kind's colour in a bar or a legend. */
+export const KIND_SEG: Record<NumberKind, string> = { project: 'seg-project', practice: 'seg-practice', one_off: 'seg-maint' };
+
+/** The kinds, then the events when there are any, with their minutes, in the order every screen names them. */
+export function weekSegments(n: WeekNumbers) {
+  return [
+    ...KIND_LABELS.map(({ kind, label }) => ({ label, cls: KIND_SEG[kind], min: n.planned[kind] })),
+    ...(n.events ? [{ label: 'Events', cls: 'seg-events', min: n.events }] : []),
   ];
-  const scale = Math.max(1, open, planned.total);
-  const free = formatMinutes(props.free);
+}
+
+/** How the week's busy time splits: what's planned by kind, then the events. How full the week is is the ring's. */
+export function WeekBar(props: { numbers: WeekNumbers }) {
+  const n = props.numbers;
+  const segs = weekSegments(n);
+  const scale = Math.max(1, n.planned.total + n.events);
+  return (
+    <div className="capbar" role="img" aria-label={`${segs.map((g) => `${g.label} ${formatMinutes(g.min)}`).join(', ')}, ${numbersWords(n).rest}`}>
+      {segs.map((g) => (
+        <span key={g.cls} className={g.cls} style={{ width: `${Math.round((g.min / scale) * 100)}%` }} />
+      ))}
+    </div>
+  );
+}
+
+export function TimeUse(props: {
+  numbers: WeekNumbers;
+  alerts: readonly { title: string; text: string }[];
+  /** The card's last line. */
+  foot?: ReactNode;
+}) {
+  const n = props.numbers;
+  const words = numbersWords(n);
   return (
     <section className="card stack" aria-label="How this week's time is used">
       <div className="stack8">
-        <div>
-          <span className="capnum">{free} free</span>
-          <span className="quiet"> of {formatMinutes(open)} available</span>
+        <div className="timeuse">
+          <FitRing share={n.share} state={fitState(n, false)} large />
+          <span className="capnum">{words.planned}</span>{' '}
+          <span className={n.free < 0 ? 'tufree weekover' : 'tufree'}>
+            {n.free < 0 && <Icon name="warning" size={16} className="fwarn" />}
+            {words.rest}
+          </span>
         </div>
-        <div className="capbar" role="img" aria-label={`${segs.map((g) => `${formatMinutes(g.min)} ${g.label.toLowerCase()}`).join(', ')}, ${free} free`}>
-          {segs.map((g) => (
-            <span key={g.cls} className={g.cls} style={{ width: `${Math.round((g.min / scale) * 100)}%` }} title={`${g.label}: ${formatMinutes(g.min)}`} />
-          ))}
-        </div>
+        <WeekBar numbers={n} />
         <div className="legend">
-          {segs.map((g) => (
+          {weekSegments(n).map((g) => (
             <span key={g.cls}>
               <i className={g.cls} />
               {g.label} {formatMinutes(g.min)}
             </span>
           ))}
-          <span>
-            <i className="seg-free" />
-            Free {free}
-          </span>
         </div>
       </div>
       {props.alerts.map((a) => (
@@ -52,6 +72,7 @@ export function TimeUse(props: {
           </div>
         </div>
       ))}
+      {props.foot}
     </section>
   );
 }

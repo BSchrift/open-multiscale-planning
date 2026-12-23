@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { goals, openProject } from './journeys/journey';
-import { openSeeded, pane, startPlanningOnToday, textSize } from './seed';
+import { openSeeded, pane, screenStill, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 
 // The owner's report on a milestone's tasks: "These occasional line wraps are ugly". A long name, or a pasted link with
@@ -32,7 +32,7 @@ const records: Seed[] = [
   task('t4', 'Sand the gate', {}),
   task('t5', GATE_URL, {}),
   // A goal's backlog.
-  { type: 'project', id: 'backlog:g1', fields: { objective_id: 'g1', title: 'Keep the house, Backlog', state: 'active', start: '2026-10-01', end: '2027-01-31' } },
+  { type: 'project', id: 'backlog:g1', fields: { objective_id: 'g1', title: 'Keep the house, No project', state: 'active', start: '2026-10-01', end: '2027-01-31' } },
   task('b1', 'Oil the hinges', { project_id: 'backlog:g1', estimate_min: 15 }),
   task('b2', LONG.replace('back fence', 'shed'), { project_id: 'backlog:g1' }),
 ];
@@ -55,6 +55,7 @@ async function lines(name: Locator) {
  * last part at the same right edge as a short row's.
  */
 async function expectFirstLine(row: Locator, short: Locator, parts: (row: Locator) => Locator[], name: (row: Locator) => Locator) {
+  await screenStill(row.page());
   const line = await lines(name(row));
   expect(line.count, 'the long name wraps').toBeGreaterThan(1);
   for (const part of parts(row)) {
@@ -101,7 +102,7 @@ for (const size of [0, 28]) {
 
     // A goal's backlog: in place on desktop, its own page on phone.
     await goals(page, phone);
-    await page.getByRole('button', { name: /^Backlog, 2 tasks/ }).click();
+    await page.getByRole('button', { name: /^No project, 2 tasks/ }).click();
     const backlog = page.locator('.taskline').filter({ hasText: 'Oil the hinges' });
     await expect(backlog).toBeVisible();
     await expectFirstLine(page.locator('.taskline').filter({ hasText: 'shed' }), backlog, rowParts, rowName);
@@ -112,8 +113,12 @@ test('Pick tasks: a long name and a long link wrap inside the name, with the che
   const phone = info.project.name === 'phone';
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
+  // Nothing in the Inbox, so planning opens on Pick tasks. Does it fit reads the week on its own, so it can draw after
+  // the step has, as a line above it that moves the rows down; once it's in, a row measured stays put.
   await startPlanningOnToday(page);
-  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  await expect(page.getByText('Does it fit?', { exact: true })).toBeVisible();
+  // With no aim and nothing that needs you, the fence starts under Other projects, and opens in place.
+  await page.getByRole('button', { name: 'Show Paint the fence, 5 tasks', exact: true }).click();
   const row = (name: string) => page.locator('.tk.editrow').filter({ has: page.getByRole('button', { name: `Edit task ${name}`, exact: true }) });
   const parts = (r: Locator) => [r.locator('.checkcircle'), r.locator('.tp')];
   const name = (r: Locator) => r.locator('.tt');
@@ -147,6 +152,8 @@ test('Done and One offs: a long name and a long link wrap inside the name, the t
   const open = async (name: string) => {
     if (phone) await nav.getByRole('button', { name: 'More' }).click();
     await (phone ? page.getByRole('button', { name: new RegExp(`^${name}`) }) : nav.getByRole('button', { name })).click();
+    await expect(pane(page, name)).toBeVisible();
+    await screenStill(page);
   };
 
   await open('Done');

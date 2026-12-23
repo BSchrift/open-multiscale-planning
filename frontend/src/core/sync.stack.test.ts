@@ -8,10 +8,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAuth } from './auth';
 import type { Clock } from './clock';
 import { fixedClock } from './clock';
+import { addDays, dayRange, nowInstant, thisWeek, today } from './dates';
 import type { Db } from './db';
+import { isLater, setLater } from './later';
 import { editNote, noteId, saveAsNote } from './memos';
-import { notesForDay, tagList } from './queries';
+import { notesForDay, oneOffTasks, tagList } from './queries';
 import { getRecord, transact } from './records';
+import { setOnceDates } from './schedule';
 import { createHttpSend, runSync, SyncError } from './sync';
 import type { SyncSend } from './sync';
 import { retag, setTags, tagsOf, undoRetag } from './tags';
@@ -169,6 +172,50 @@ describe.skipIf(!API)('sync.ts against cmd/local', () => {
     await b.sync(b.db);
     expect((await getRecord(b.db, 'task', two))?.tags).toEqual(['errands']);
     expect(await outboxSize(a.db)).toBe(0);
+  });
+
+  it('a Later mark and a date from two devices offline: the later write wins, and taking the date off leaves it live', async () => {
+    const a = await device(clock, send);
+    const b = await device(clock, send);
+    const [fence, passport] = await transact(a.db, clock, async (w) => [
+      await w.create('task', { kind: 'one_off', title: 'Fix the fence' }),
+      await w.create('task', { kind: 'one_off', title: 'Renew passport' }),
+    ]);
+    await a.sync(a.db);
+    await b.sync(b.db);
+    const day = addDays(today(clock), 10);
+    const step = () => clock.set(clock.now() + 1);
+    // The fence: Later on one, then a date on the other, which wins. The passport: a date, then Later, which wins.
+    step();
+    await transact(a.db, clock, (w) => setLater(w, [fence!], null, clock));
+    step();
+    await transact(b.db, clock, (w) => w.set('task', fence!, setOnceDates(day, null)));
+    step();
+    await transact(b.db, clock, (w) => w.set('task', passport!, setOnceDates(day, null)));
+    step();
+    await transact(a.db, clock, (w) => setLater(w, [passport!], null, clock));
+    const later = async (db: Db, id: string) => {
+      const tasks = await oneOffTasks(db, { since: dayRange(today(clock), clock.zone()).from_utc, this_week: thisWeek(clock), now: nowInstant(clock) });
+      return isLater(tasks.find((t) => t.id === id)!, today(clock));
+    };
+    const syncBoth = async () => {
+      await a.sync(a.db);
+      await b.sync(b.db);
+      await a.sync(a.db);
+    };
+    await syncBoth();
+    for (const db of [a.db, b.db]) {
+      expect(await later(db, fence!)).toBe(false);
+      expect(await later(db, passport!)).toBe(true);
+    }
+    expect(await fieldsOf(a.db, passport!)).toEqual(await fieldsOf(b.db, passport!));
+    expect(await getRecord(b.db, 'task', passport!)).toMatchObject({ later_on: today(clock), later_until: null, schedule: null, next_due: null });
+
+    step();
+    await transact(b.db, clock, (w) => w.set('task', fence!, setOnceDates(null, null)));
+    await syncBoth();
+    for (const db of [a.db, b.db]) expect(await later(db, fence!)).toBe(false);
+    expect(await fieldsOf(a.db, fence!)).toEqual(await fieldsOf(b.db, fence!));
   });
 
   it('pushes in batches and pulls in pages', async () => {

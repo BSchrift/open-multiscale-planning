@@ -1,11 +1,14 @@
 // Drives the real app: real main process, real preload, real SQLite file. A launch with an empty folder is a first
 // run, and a second launch on the same folder is a restart.
 
+import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron as electron, expect, test } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
+import electronPath from 'electron';
+import { captureLoaded } from '../../e2e/platform';
 import type { ElectronBridge } from '../bridge';
 
 declare global {
@@ -25,14 +28,16 @@ const KEYCHAIN = process.platform === 'linux' ? ['-r', join(import.meta.dirname,
 let dataDir: string;
 let app: ElectronApplication | undefined;
 
-async function launch(env: Record<string, string> = {}): Promise<{ app: ElectronApplication; page: Page }> {
+async function launch(env: Record<string, string> = {}, options: { bypassCSP?: boolean } = {}): Promise<{ app: ElectronApplication; page: Page }> {
   app = await electron.launch({
     // The mock keychain keeps an unattended run from stopping at a keychain prompt. Linux has none, see linux-keychain.cjs.
     args: [...KEYCHAIN, ROOT, `--user-data-dir=${dataDir}`, '--use-mock-keychain'],
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '', ...env },
+    ...options,
   });
   const page = await app.firstWindow();
   await page.waitForFunction(() => document.getElementById('root')?.childElementCount);
+  await captureLoaded(app);
   return { app, page };
 }
 
@@ -301,6 +306,38 @@ test('a reminder fires from the main process, its action reaches the page, and t
   expect(await running.evaluate(() => globalThis.closedNotifications)).toEqual([]);
   await page.evaluate(() => (window.multiscaleElectron as ElectronBridge).notifications.cancel(['r1']));
   expect(await running.evaluate(() => globalThis.closedNotifications)).toEqual(['Paint the fence']);
+});
+
+test('a heads-up shows with no buttons and a softer sound, and closes at the start it came before', async () => {
+  const { app: running, page } = await launch();
+  await running.evaluate(({ Notification }) => {
+    globalThis.firedNotifications = [];
+    globalThis.closedNotifications = [];
+    const shared = (new Notification({ title: '' }) as unknown as { __proto__: Electron.Notification }).__proto__;
+    const show = shared.show;
+    shared.show = function (this: Electron.Notification) {
+      globalThis.firedNotifications.push(this);
+      show.call(this);
+    };
+    const close = shared.close;
+    shared.close = function (this: Electron.Notification) {
+      globalThis.closedNotifications.push(this.title);
+      close.call(this);
+    };
+  });
+  // As core/reminders.ts writes it: the block's name, then the time it starts.
+  await page.evaluate(
+    ([at, until]) =>
+      (window.multiscaleElectron as ElectronBridge).notifications.replaceAll([
+        { id: 'h1', kind: 'before_start', block_id: 'b1', at: at!, until, title: 'Write chapter one', body: 'Starts at 2pm', actions: [] },
+      ]),
+    [new Date(Date.now() + 500).toISOString(), new Date(Date.now() + 2500).toISOString()],
+  );
+  await expect
+    .poll(() => running.evaluate(() => globalThis.firedNotifications.map((n) => [n.title, n.body, n.actions.length, n.sound])))
+    .toEqual([['Write chapter one', 'Starts at 2pm', 0, 'Tink']]);
+  expect(await running.evaluate(() => globalThis.closedNotifications)).toEqual([]);
+  await expect.poll(() => running.evaluate(() => globalThis.closedNotifications)).toEqual(['Write chapter one']);
 });
 
 test("a block's end reminder keeps Mark done off the button beside Close, and answering it leaves the window shut", async () => {
@@ -612,13 +649,75 @@ test('the menu bar is the app menu, Edit, View and Window, with no reload or dev
   });
   expect(menu.top).toEqual([menu.name, 'Edit', 'View', 'Window']);
   expect(menu.app).toEqual(['about', 'services', 'hide', 'hideothers', 'unhide', 'quit']);
-  // Without these, ⌘Z, ⌘X, ⌘C, ⌘V and ⌘A do nothing in a field on the Mac.
-  expect(menu.edit).toEqual(expect.arrayContaining(['undo', 'redo', 'cut', 'copy', 'paste', 'selectall']));
+  // Without these, ⌘Z, ⌘X, ⌘C, ⌘V and ⌘A do nothing in a field on the Mac. Undo is the app's own, below.
+  expect(menu.edit).toEqual(expect.arrayContaining(['redo', 'cut', 'copy', 'paste', 'selectall']));
   // Zoom stays, for larger text, as Electron's own menu had it.
   expect(menu.view).toEqual(['resetzoom', 'zoomin', 'zoomout', 'togglefullscreen']);
   expect(menu.window).toEqual(['minimize', 'zoom', 'close', 'front']);
   // A release build, as this e2e build is: only a build against the dev server has them.
   for (const role of ['reload', 'forcereload', 'toggledevtools']) expect(menu.all).not.toContain(role);
+});
+
+test('Edit › Undo undoes typing in a text field, and outside one the newest change', async () => {
+  const { app: running, page } = await launch();
+  await pastSetup(page);
+  // Today drawn with its data before typing: Chromium ends a field's undo step when anything leaves the page, as Today's
+  // empty placeholder does once its data arrives, and Undo then took back only what was typed after it.
+  await expect(page.getByRole('region', { name: 'Today' }).getByRole('heading', { name: 'Today' })).toBeVisible();
+  // As chosen from the menu, or by ⌘Z where the page leaves it alone, which names the window in front.
+  const undo = () => running.evaluate(({ BrowserWindow, Menu }) => void Menu.getApplicationMenu()!.getMenuItemById('undo')!.click(undefined, BrowserWindow.fromId(1)));
+  const items = () => page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.all("SELECT title FROM task WHERE kind = 'inbox' AND deleted_at IS NULL", []));
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ }).click();
+  const field = page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' });
+  await field.pressSequentially('Return the books');
+  await undo();
+  await expect(field).toHaveValue('');
+
+  await field.pressSequentially('Return the books');
+  await page.keyboard.press('Enter');
+  await expect.poll(items).toEqual([{ title: 'Return the books' }]);
+  // Capture says it saved once the save is done, and only then does closing it hand the save to the app's toast. The
+  // row is in the database a moment before that, so Escape as soon as it's there could close Capture with no toast.
+  await expect(page.getByRole('dialog', { name: 'Capture' }).getByRole('status')).toContainText('Saved to Inbox');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
+  // Capture's toast, which puts the save in the undo history as Capture goes. Undo before it, on a slow runner, found
+  // nothing to undo.
+  await expect(page.locator('.toast')).toContainText('Saved to Inbox');
+  await undo();
+  await expect.poll(items).toEqual([]);
+});
+
+test('Edit › Undo names the change it would undo, is greyed out with none, and is plain Undo in a text field', async () => {
+  const { app: running, page } = await launch();
+  await pastSetup(page);
+  const item = () =>
+    running.evaluate(({ Menu }) => {
+      const undo = Menu.getApplicationMenu()!.getMenuItemById('undo')!;
+      return { label: undo.label, enabled: undo.enabled };
+    });
+  await expect.poll(item).toEqual({ label: 'Undo', enabled: false });
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'One offs' }).click();
+  const form = page.getByRole('form', { name: 'Add a one off' });
+  await form.getByLabel('Title').fill('Return the drill');
+  await expect.poll(item).toEqual({ label: 'Undo', enabled: true });
+  await form.getByRole('button', { name: 'Add one off' }).click();
+  await page.getByRole('checkbox', { name: 'Return the drill done' }).click();
+  await expect(page.locator('.toast')).toContainText('Marked Return the drill done.');
+  await expect.poll(item).toEqual({ label: 'Undo Mark Done', enabled: true });
+  await page.screenshot({ path: test.info().outputPath('edit-undo-named.png') });
+
+  // The capture window's field has its own undo, whatever the page has.
+  await expect.poll(() => running.windows().some((w) => w.url().endsWith('capture.html'))).toBe(true);
+  await running.evaluate(({ BrowserWindow }) => void BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('capture.html'))!.emit('focus'));
+  await expect.poll(item).toEqual({ label: 'Undo', enabled: true });
+  await running.evaluate(({ BrowserWindow }) => void BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('capture.html'))!.emit('blur'));
+  await expect.poll(item).toEqual({ label: 'Undo Mark Done', enabled: true });
+
+  await running.evaluate(({ BrowserWindow, Menu }) => void Menu.getApplicationMenu()!.getMenuItemById('undo')!.click(undefined, BrowserWindow.fromId(1)));
+  await expect(page.getByRole('checkbox', { name: 'Return the drill done' })).not.toBeChecked();
+  await expect.poll(item).toEqual({ label: 'Undo', enabled: false });
 });
 
 test('a reminder clicked, not one of its buttons, brings the window back and tells the page', async () => {
@@ -723,4 +822,144 @@ test('started from a temporary copy, it offers to move to Applications, and Not 
   const said = await app.evaluate(() => (globalThis as unknown as { multiscaleE2eDialogs?: string[] }).multiscaleE2eDialogs ?? []);
   expect(said).toEqual(["Move Multiscale Local to Applications? macOS is running it from a temporary copy, so it can't keep itself up to date or open when you log in. Moving it takes a moment, then it opens again."]);
   expect(await app.evaluate(({ app: a }) => a.getLoginItemSettings().openAtLogin)).toBe(false);
+});
+
+const mainVisible = (electronApp: ElectronApplication) => electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible());
+
+test('a clock installed as soon as launch() returns reaches the hidden capture window too', async () => {
+  const { app: running, page } = await launch();
+  const time = new Date(2026, 5, 1, 9).getTime();
+  await page.clock.install({ time });
+  // Each clock call runs in every window, so once the capture window is up, the next one throws there if the install
+  // missed it.
+  await captureLoaded(running);
+  await page.clock.runFor(1000);
+  const capture = running.windows().find((w) => w.url().endsWith('capture.html'))!;
+  const ahead = await capture.evaluate((t) => Date.now() - t, time);
+  expect(ahead).toBeGreaterThanOrEqual(1000);
+  expect(ahead).toBeLessThan(60_000);
+});
+
+/** Each main area's tab on desktop, by the start of its name. */
+const TABS = ['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings'];
+
+test('the window keeps to 900 by 600 at its smallest, and every main screen fits it without scrolling sideways', async () => {
+  // Past the content security policy, as the screen specs run, for the clock's stand-in.
+  const { app: running, page } = await launch({}, { bypassCSP: true });
+  const today = (h: number) => {
+    const d = new Date();
+    d.setHours(h, 0, 0, 0);
+    return d.toISOString();
+  };
+  // At 9am, before today's blocks, so none has gone by unanswered, whenever the test runs.
+  await page.clock.install({ time: today(9) });
+  await pastSetup(page);
+  // Something on each screen, with titles long enough to wrap: a goal with a project and milestones, tasks in the Inbox
+  // and on today's calendar, a one off and a practice.
+  const long = 'Write up the findings from the quarterly review for the whole team';
+  await page.evaluate(
+    (records) => (window as unknown as { multiscaleSeed(r: unknown[]): Promise<void> }).multiscaleSeed(records),
+    [
+      { type: 'objective', id: 'g1', fields: { title: 'Get the team ready for next year', state: 'active' } },
+      { type: 'project', id: 'p1', fields: { objective_id: 'g1', title: long, state: 'active', start: '2026-01-01', end: '2027-12-31' } },
+      { type: 'milestone', id: 'm1', fields: { project_id: 'p1', title: 'First draft to the leads', due: '2027-06-30' } },
+      { type: 'task', id: 't1', fields: { kind: 'project', project_id: 'p1', milestone_id: 'm1', title: long, estimate_min: 120 } },
+      { type: 'task', id: 'i1', fields: { kind: 'inbox', title: `Ask about ${long}`, order: 1 } },
+      { type: 'task', id: 'o1', fields: { kind: 'one_off', title: 'Renew the parking permit before the end of the month', estimate_min: 30 } },
+      { type: 'practice', id: 'pr', fields: { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' } },
+      { type: 'time_block', id: 'b1', fields: { task_id: 't1', start: today(10), end: today(12), tz: Intl.DateTimeFormat().resolvedOptions().timeZone } },
+      { type: 'time_block', id: 'b2', fields: { task_id: 'o1', start: today(14), end: today(15), tz: Intl.DateTimeFormat().resolvedOptions().timeZone } },
+    ],
+  );
+  // Smaller than it allows, as dragging its corner past the limit would.
+  await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.setSize(600, 400));
+  await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.getSize())).toEqual([900, 600]);
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  for (const name of TABS) {
+    await nav.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+    await expect(page.locator(`.pane[aria-label='${name}']:visible`).getByRole('heading').first()).toBeVisible();
+    const sideways = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(sideways, `${name} scrolls sideways`).toBe(0);
+  }
+});
+
+test('opening the app again while it runs brings its window back, and the second copy quits', async () => {
+  const { app: running } = await launch();
+  await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.close());
+  await expect.poll(() => mainVisible(running)).toBe(false);
+  // As a second open from the Dock or Finder: the same app on the same data folder.
+  // On Linux without the sandbox, as Playwright starts the first.
+  const sandbox = process.platform === 'linux' ? ['--no-sandbox'] : [];
+  const second = spawn(electronPath as unknown as string, [...sandbox, ...KEYCHAIN, ROOT, `--user-data-dir=${dataDir}`, '--use-mock-keychain'], {
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '' },
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  let said = '';
+  second.stderr.on('data', (chunk: Buffer) => (said += chunk.toString()));
+  const [code, signal] = await new Promise<[number | null, string | null]>((resolve) => second.on('exit', (...end) => resolve(end)));
+  expect({ code, signal }, said).toEqual({ code: 0, signal: null });
+  await expect.poll(() => mainVisible(running)).toBe(true);
+});
+
+test('a sign-in return while the window is closed brings it back, and reaches the page', async () => {
+  const { app: running, page } = await launch();
+  const scheme = (await page.evaluate(() => (window.multiscaleElectron as ElectronBridge).signInRedirectUri)).split('://')[0];
+  await page.evaluate(() => {
+    (window as unknown as { links: string[] }).links = [];
+    (window.multiscaleElectron as ElectronBridge).onDeepLink((u) => (window as unknown as { links: string[] }).links.push(u));
+  });
+  await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.close());
+  await expect.poll(() => mainVisible(running)).toBe(false);
+  await running.evaluate(({ app: a }, u) => void a.emit('open-url', { preventDefault: () => undefined }, u), `${scheme}://auth/callback?code=c`);
+  await expect.poll(() => mainVisible(running)).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { links: string[] }).links)).toEqual([`${scheme}://auth/callback?code=c`]);
+});
+
+test('a page that crashes is loaded again, and the transaction it left open is rolled back', async () => {
+  const { app: running, page } = await launch();
+  await begin(page);
+  await page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.run("INSERT INTO meta (key, value) VALUES ('crash', 'half')", []));
+  const crashed = page.waitForEvent('crash');
+  await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.webContents.forcefullyCrashRenderer());
+  await crashed;
+  // Playwright gives up on a page that crashed, so the page loaded in its place is reached through the main process.
+  const inPage = (script: string) => running.evaluate(({ BrowserWindow }, js) => BrowserWindow.fromId(1)!.webContents.executeJavaScript(js), script);
+  await expect.poll(() => inPage("document.querySelector('h1')?.textContent ?? ''")).toBe('Welcome');
+  // One the crashed page left open would never end. The new page's startup may hold one of its own for a moment.
+  const db = 'window.multiscaleElectron.db';
+  await expect.poll(() => inPage(`${db}.exec('BEGIN IMMEDIATE').then(() => true, () => false)`)).toBe(true);
+  await inPage(`${db}.exec('COMMIT')`);
+  expect(await inPage(`${db}.all("SELECT value FROM meta WHERE key = 'crash'", [])`)).toEqual([]);
+});
+
+test('clicking away from the capture window hides it, and keeps what was typed for the next press', async () => {
+  const { app: running } = await launch();
+  const capture = await captureWindow(running);
+  const field = capture.getByRole('textbox', { name: 'Capture' });
+  await field.fill('Call the plumber about');
+  // The app's own window takes the keyboard, as a click on it would.
+  await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.focus());
+  await expect.poll(() => visibleWindows(running)).toBe(1);
+  await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('Call the plumber about');
+});
+
+test("every main screen keeps to the app's content security policy", async () => {
+  const { page } = await launch();
+  await pastSetup(page);
+  await page.evaluate(() => {
+    const said: string[] = ((window as unknown as { violations: string[] }).violations = []);
+    document.addEventListener('securitypolicyviolation', (e) => said.push(`${e.effectiveDirective} ${e.blockedURI}`));
+  });
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  for (const name of TABS) {
+    await nav.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+    await expect(page.locator(`.pane[aria-label='${name}']:visible`).getByRole('heading').first()).toBeVisible();
+  }
+  await nav.getByRole('button', { name: /Capture/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Capture' })).toBeVisible();
+  // Every screen's code, which the app otherwise loads as each opens.
+  await page.evaluate(() => (window as unknown as { multiscaleLoadScreens(): Promise<void> }).multiscaleLoadScreens());
+  expect(await page.evaluate(() => (window as unknown as { violations: string[] }).violations)).toEqual([]);
 });

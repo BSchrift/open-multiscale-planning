@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded } from './seed';
 import type { Seed } from './seed';
@@ -43,6 +43,11 @@ test('answers the overdue question and adds and edits tasks on a project', async
   await openProject(page, phone);
 
   const fix = page.getByRole('group', { name: 'Make a starter was due Oct 25' });
+  // The page starts with its tasks, under milestone headings; the timeline and the question follow them.
+  await expect(page.getByRole('heading', { level: 2, name: 'Milestone: Make a starter, 1 of 2 done, due Oct 25' })).toBeInViewport();
+  const top = async (name: string | RegExp, role: 'group' | 'img' = 'group') => (await page.getByRole(role, { name }).boundingBox())!.y;
+  expect(await top('Project end, due Dec 15')).toBeLessThan(await top(/Project end, due Dec 15/, 'img'));
+  expect(await top('Project end, due Dec 15')).toBeLessThan(await top('Make a starter was due Oct 25'));
   await expect(fix).toContainText('1 of 2 tasks done, 2h left.');
   await fix.getByRole('button', { name: 'Update date' }).click();
   await expect(fix).toContainText('Project goes from Overdue to Behind.');
@@ -106,12 +111,12 @@ test('answers the overdue question and adds and edits tasks on a project', async
 test('adds a goal and a project, finishes it after asking, and restores it from Archived', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openGoals(page);
-  if (phone) await page.getByRole('button', { name: '+ New goal' }).click();
+  if (phone) await page.getByRole('button', { name: 'New goal', exact: true }).click();
   await page.getByRole('textbox', { name: 'New goal' }).fill('Write a book');
   await page.getByRole('textbox', { name: 'New goal' }).press('Enter');
   await page.getByRole('button', { name: /^Write a book/ }).click();
 
-  await page.getByRole('button', { name: phone ? '+ Project' : 'Add project' }).click();
+  await page.getByRole('button', { name: 'Add project' }).click();
   const form = page.getByRole('form', { name: 'Add project' });
   await form.getByLabel('Name').fill('Draft chapters');
   await form.getByLabel('Ends').fill('2027-02-01');
@@ -146,15 +151,18 @@ test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, S
   await expect(drop).toHaveCSS('color', 'rgb(179, 38, 30)');
   await expect(dialog.getByRole('button', { name: 'Mark done', exact: true })).not.toHaveCSS('color', 'rgb(179, 38, 30)');
   await drop.click();
-  await expect(dialog.getByText('Drop Bake a sourdough loaf?')).toBeVisible();
+  // Its open tasks need a place, so Drop asks in a dialog that takes the settings' place.
+  const ask = page.getByRole('dialog', { name: 'Drop Bake a sourdough loaf?' });
+  await expect(ask).toBeVisible();
+  await expect(dialog).toBeHidden();
   // Off the button, so desktop's hover colour doesn't count.
   if (!phone) await page.mouse.move(0, 0);
-  await expect(dialog.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(179, 38, 30)');
+  await expect(ask.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(179, 38, 30)');
   // Dark mode takes the dark palette's red.
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect(dialog.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(240, 138, 128)');
+  await expect(ask.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(240, 138, 128)');
   await page.emulateMedia({ colorScheme: 'light' });
-  await dialog.getByRole('alert').getByRole('button', { name: 'Cancel' }).click();
+  await ask.getByRole('button', { name: 'Cancel' }).click();
   // Back on Drop, though a tap on WebKit focuses the dialog rather than the button tapped.
   await expect(drop).toBeFocused();
 

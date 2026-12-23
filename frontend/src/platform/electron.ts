@@ -37,7 +37,8 @@ export async function createElectronPlatform(): Promise<Platform> {
     kind: 'electron',
     db,
     database: 'better-sqlite3 in the main process',
-    notifications: bridge.notifications,
+    // A Mac app from before clear closes none already showing: an empty list is the most it can do.
+    notifications: { ...bridge.notifications, clear: bridge.notifications.clear ?? (() => bridge.notifications.replaceAll([])) },
     tokens: bridge.tokens,
     lifecycle,
     files: indexedDbFiles,
@@ -50,6 +51,8 @@ export async function createElectronPlatform(): Promise<Platform> {
     setAppearance: bridge.setAppearance,
     // Missing in a Mac app from before it, where the page draws a block's menu itself.
     ...(bridge.showMenu ? { showMenu: bridge.showMenu } : {}),
+    ...(bridge.onUndo ? { onUndo: bridge.onUndo } : {}),
+    ...(bridge.setUndoItem ? { setUndoItem: bridge.setUndoItem } : {}),
     updates: bridge.updates,
     captureShortcut: bridge.captureShortcut,
     // Missing in a Mac app from before it, which a downloaded web bundle can run in: that one syncs on focus as before.

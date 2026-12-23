@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Uploads the iPhone app to TestFlight from this Mac: a prod build of this commit, archived with automatic signing,
-# exported for App Store Connect and uploaded. make release ENV=prod runs it after each prod release, and GitHub Actions
-# runs it on a Mac with Xcode 26 (.github/workflows/testflight.yml).
+# exported for App Store Connect and uploaded. GitHub Actions runs it on a Mac with Xcode 27
+# (.github/workflows/testflight.yml).
 #   EXPORT_ONLY=1 archives and exports it to a folder without uploading, which proves the signing works before the app
 #   exists in App Store Connect.
 #   SYNCED=1 takes the iOS project as ENV=prod npm run ios:sync left it, run before the App Store Connect key was on this

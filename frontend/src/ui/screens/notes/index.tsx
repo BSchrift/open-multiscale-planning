@@ -17,7 +17,7 @@ import { recorded } from '../../../core/undo';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../../components/Toast';
-import { Button, Icon, nothingTagged, TagFills, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
+import { Button, Fold, Icon, nothingTagged, TagFills, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { useHomeNames } from './HomePicker';
 import { NoteRowButton } from './NoteList';
 import { NotePopup } from './NotePopup';
@@ -235,8 +235,8 @@ export default function Screen(props: ScreenProps) {
             <span className="strong">Recently deleted</span>
             <span className="small quiet">{deleted.length}</span>
           </button>
-          {binOpen && (
-            <ul id={ids.deleted} className="nlist">
+          <Fold open={binOpen} id={ids.deleted}>
+            <ul className="nlist">
               {deleted.map((note) => {
                 const day = note.deleted_at ? localDate(note.deleted_at, clock.zone()) : today(clock);
                 return (
@@ -255,7 +255,7 @@ export default function Screen(props: ScreenProps) {
                 );
               })}
             </ul>
-          )}
+          </Fold>
         </div>
       )}
       {open && (

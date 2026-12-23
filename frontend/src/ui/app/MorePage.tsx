@@ -8,6 +8,7 @@ import { moreLine as oneoffsLine } from '../screens/oneoffs/moreLine';
 import { moreLine as planLine } from '../screens/plan/moreLine';
 import { moreLine as settingsLine } from '../screens/settings/moreLine';
 import { inputTime, perf } from '../../core/perf';
+import { useDrawnMark } from './drawn';
 import { useNav } from './nav';
 import { AREAS, MORE_ROWS } from './registry';
 import type { AreaId } from './registry';
@@ -22,9 +23,9 @@ const LINES: Partial<Record<AreaId, (sql: Sql, clock: Clock) => Promise<string |
   settings: settingsLine,
 };
 
-function MoreRow(props: { area: AreaId }) {
+function MoreRow(props: { area: AreaId; line: string | null }) {
   const nav = useNav();
-  const { data: line } = useQuery((sql, clock) => LINES[props.area]?.(sql, clock) ?? Promise.resolve(null), [props.area]);
+  const { line } = props;
   return (
     <button className="projbtn morerow" type="button" onClick={(e) => {
         perf.start(`nav.${props.area}`, inputTime(e));
@@ -45,12 +46,15 @@ function MoreRow(props: { area: AreaId }) {
 }
 
 export function MorePage() {
+  // Every row's line in one read, so More is drawn once they're all in.
+  const { data: lines } = useQuery((sql, clock) => Promise.all(MORE_ROWS.map((area) => LINES[area]?.(sql, clock) ?? null)), []);
+  useDrawnMark('more', !!lines);
   return (
     <>
       <h1>More</h1>
       <div className="card morelist">
-        {MORE_ROWS.map((area) => (
-          <MoreRow key={area} area={area} />
+        {MORE_ROWS.map((area, i) => (
+          <MoreRow key={area} area={area} line={lines?.[i] ?? null} />
         ))}
       </div>
     </>

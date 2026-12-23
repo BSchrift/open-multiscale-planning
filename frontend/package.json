@@ -8,14 +8,14 @@
   "type": "module",
   "main": "dist-electron/main.cjs",
   "engines": {
-    "node": ">=22.13"
+    "node": ">=26"
   },
   "scripts": {
     "dev": "vite",
     "build": "scripts/build-lock.sh vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "e2e:electron": "scripts/build-lock.sh sh -c 'vite build && MULTISCALE_E2E=1 node scripts/electron-compile.mjs && playwright test -c electron/playwright.config.ts \"$@\"' e2e",
+    "e2e:electron": "scripts/build-lock.sh sh -c 'vite build --mode e2e && MULTISCALE_E2E=1 node scripts/electron-compile.mjs && playwright test -c electron/playwright.config.ts \"$@\"' e2e",
     "test:electron-runtime": "ELECTRON_RUN_AS_NODE=1 electron node_modules/vitest/vitest.mjs run --config electron/vitest.electron.config.ts",
     "electron:dev": "node scripts/electron-dev.mjs",
     "electron:build": "scripts/build-lock.sh node scripts/electron-build.mjs",
@@ -41,8 +41,7 @@
     "better-sqlite3": "^13.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "rrule": "^2.8.1",
-    "sql.js": "^1.15.2"
+    "rrule": "^2.8.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
@@ -58,7 +57,6 @@
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@types/sql.js": "^1.4.11",
     "@vitejs/plugin-react": "^6.1.2",
     "@vitest/coverage-v8": "^4.1.12",
     "axe-core": "^4.10.3",
@@ -72,5 +70,9 @@
     "vite": "^8.3.5",
     "vitest": "^4.1.12",
     "yaml": "^2.9.1"
+  },
+  "overrides": {
+    "node-gyp": "^13.2.0",
+    "tar": "^8.0.2"
   }
 }

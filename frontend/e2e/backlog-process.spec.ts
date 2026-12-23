@@ -1,6 +1,6 @@
 // Process into a goal's backlog: B then a goal's number on desktop, Goal backlog then Add on phone.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { fromPlaceList } from './journeys/journey';
 import { expectOnTop, expectTapTarget, openSeeded, readRecord, textSize } from './seed';
@@ -35,23 +35,23 @@ test("files Inbox items to a goal's backlog in two keys or two taps, with Undo",
   if (phone) {
     // At the foot of the place list, in its sheet.
     await card(page).getByRole('button', { name: /^Where it goes/ }).click();
-    const opener = page.getByRole('option', { name: /^A goal's backlog…/ });
+    const opener = page.getByRole('option', { name: /^A goal, no project…/ });
     await expectTapTarget(opener);
     await opener.click();
-    const sheet = page.getByRole('dialog', { name: "Which goal's backlog?" });
+    const sheet = page.getByRole('dialog', { name: 'Which goal?' });
     await sheet.getByRole('button', { name: /^Learn to bake bread/ }).click();
-    for (const target of [sheet.getByRole('button', { name: /^Stay fit/ }), sheet.getByRole('button', { name: 'Add to the backlog for Learn to bake bread' })]) await expectTapTarget(target);
+    for (const target of [sheet.getByRole('button', { name: /^Stay fit/ }), sheet.getByRole('button', { name: 'Add to Learn to bake bread, No project' })]) await expectTapTarget(target);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/process-backlog-phone.png` });
-    await sheet.getByRole('button', { name: 'Add to the backlog for Learn to bake bread' }).click();
+    await sheet.getByRole('button', { name: 'Add to Learn to bake bread, No project' }).click();
     await expect(card(page).getByRole('heading', { name: 'Order rye flour', level: 1 })).toBeVisible();
     // The same goal again: two taps.
     await card(page).getByRole('button', { name: /^Where it goes/ }).click();
-    await page.getByRole('option', { name: /^A goal's backlog…/ }).click();
-    await page.getByRole('dialog', { name: "Which goal's backlog?" }).getByRole('button', { name: 'Add to the backlog for Learn to bake bread' }).click();
+    await page.getByRole('option', { name: /^A goal, no project…/ }).click();
+    await page.getByRole('dialog', { name: 'Which goal?' }).getByRole('button', { name: 'Add to Learn to bake bread, No project' }).click();
   } else {
     // Keys work with Option or Alt until Settings makes them work alone.
     await page.keyboard.press('Alt+KeyB');
-    const chooser = card(page).getByRole('group', { name: "Which goal's backlog?" });
+    const chooser = card(page).getByRole('group', { name: 'Which goal?' });
     await expect(chooser).toBeVisible();
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/process-backlog-desktop.png` });
     await page.keyboard.press('Alt+Digit1');
@@ -98,10 +98,10 @@ test("a new goal made from Process takes the item into its backlog, with one Und
   await fromPlaceList(page, phone, 'New goal');
   const form = page.getByRole('form', { name: 'New goal' });
   await form.getByRole('textbox', { name: 'Name' }).fill('Bake for friends');
-  const filing = form.getByRole('checkbox', { name: 'Put "Buy a banneton" in its backlog' });
+  const filing = form.getByRole('checkbox', { name: 'Put "Buy a banneton" in this goal' });
   await expect(filing).toBeChecked();
   if (phone) {
-    const row = form.locator('label').filter({ hasText: 'in its backlog' });
+    const row = form.locator('label').filter({ hasText: 'in this goal' });
     await expectTapTarget(row);
     // At the largest text size the sheet scrolls, and the box can be reached above its buttons.
     await textSize(page, 53);
@@ -112,7 +112,7 @@ test("a new goal made from Process takes the item into its backlog, with one Und
   await shots(page, 'new-goal-form', phone, filing);
   await form.getByRole('button', { name: 'Add goal' }).click();
   await expect(card(page).getByRole('heading', { name: 'Order rye flour', level: 1 })).toBeVisible();
-  await expect(page.locator('.toast')).toContainText('Added Buy a banneton to the backlog for Bake for friends.');
+  await expect(page.locator('.toast')).toContainText('Added Buy a banneton to Bake for friends, No project.');
   await shots(page, 'new-goal-filed', phone);
   const filed = await readRecord(page, 'task', 'i1');
   expect(filed).toMatchObject({ kind: 'project', project_id: expect.stringMatching(/^backlog:/) });

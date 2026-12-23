@@ -1,0 +1,1 @@
+On phone, Open the day in Add suggested now shows the task dashed at its suggested time.

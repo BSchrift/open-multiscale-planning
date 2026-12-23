@@ -8,6 +8,7 @@ import { getSettings } from '../../core/records';
 import { HowToUpdate } from '../components/HowToUpdate';
 import { ToastProvider, useToast } from '../components/Toast';
 import { useNativeAppearance } from './appearance';
+import { leaveCopy, leaveScreen, showScreen } from './motion';
 import { FlowFrame, NavProvider, PaneShown, useNav, useOverlay } from './nav';
 import type { Route } from './nav';
 import { AREAS, FLOW_TABS, tabLabel } from './registry';
@@ -16,11 +17,13 @@ import { useLargeText } from './largeText';
 import { useReminders } from './reminders';
 import { useSetTimes } from './setTimes';
 import { useShareImport } from './shareImport';
+import { useUndoKeys } from './undoKeys';
 import { SwitchAccount } from './SwitchAccount';
 import type { AreaId, Presentation, RouteParams, TabId } from './registry';
 import { lazyScreen, preloadScreens, ScreenBoundary } from './screenLoad';
 import { useApp, useQuery } from './store';
 import { useCaptureShortcut } from './captureShortcut';
+import { useCalendarConnectToast } from '../screens/settings/useCalendarCall';
 import { DEFAULT_SHORTCUT, shortcutLabel } from '../../platform/shortcut';
 import type { Platform } from '../../platform/types';
 import { Icon } from '../components/ds/Icon';
@@ -87,17 +90,39 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
   // goes with it, so it's read as the pane hides and put back as it shows, both before the frame is painted. That's why
   // display is set here rather than in style: by the time an effect runs, a style would already have lost the position.
   const scrolled = useRef(0);
+  // Shown, as a page opens or a tab's page shows again, it comes in the way the change said, over the page left, which
+  // goes once it has (motion.ts). A page whose screen hasn't drawn yet, its code or its data still coming, comes in once
+  // it has.
+  const shown = useRef(false);
   useLayoutEffect(() => {
     const el = ref.current;
-    const hidden = el?.style.display === 'none';
-    if (el && visible && hidden) {
-      el.style.display = '';
-      el.scrollTop = scrolled.current;
-    } else if (el && !visible && !hidden) {
+    if (!el) return;
+    const hidden = el.style.display === 'none';
+    // Said before the change starts, which ends the one before: a page shown again while it was still leaving stays.
+    const was = shown.current;
+    shown.current = visible;
+    const hide = () => {
+      if (shown.current) return;
       scrolled.current = el.scrollTop;
       el.style.display = 'none';
+    };
+    if (visible && hidden) {
+      el.style.display = '';
+      el.scrollTop = scrolled.current;
+    } else if (!visible && !hidden) {
+      if (was) leaveScreen(el, hide);
+      else hide();
     }
+    if (visible && !was) showScreen(el);
   }, [visible]);
+  // Taken away while shown, as back takes its page away, a still copy of it stays under the page coming in until that
+  // has.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    return () => {
+      if (el && shown.current) leaveCopy(el);
+    };
+  }, []);
 
   return (
     <div
@@ -107,6 +132,7 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
       tabIndex={-1}
       aria-label={label}
       aria-hidden={!visible}
+      inert={!visible}
     >
       {nav.backLabel && visible && isTop && (
         <button className="backbtn" type="button" aria-label={`Back to ${nav.backLabel}`} onClick={nav.back}>
@@ -343,11 +369,13 @@ function PhoneNav() {
               aria-label={tab === 'inbox' && count > 0 ? `Inbox, ${count} to sort` : undefined}
               onClick={(e) => selectTab(nav, tab, e)}
             >
+              {/* The word before the icon and its count, drawn under them, so the name holds what's shown in order:
+                  "Inbox, 3 to sort" (WCAG 2.5.3 Label in Name). */}
+              <span>{tabLabel(tab)}</span>{' '}
               <span className="ticon" aria-hidden="true">
                 {TAB_ICON[tab] && <Icon name={TAB_ICON[tab]} size={24} />}
                 {tab === 'inbox' && count > 0 && <span className="tbadge">{count}</span>}
               </span>
-              <span>{tabLabel(tab)}</span>
             </button>
           );
         })}
@@ -452,6 +480,8 @@ function Frame() {
 function OverlayScreen() {
   const overlay = useOverlay();
   const nav = useNav();
+  // Cmd+Z on every screen, here as it stands aside while Process is open.
+  useUndoKeys(overlay?.area === 'process');
   // Telemetry reports the screen on show, which is the only place it learns it. Here, as the overlay is only read here.
   const screen = overlay?.area ?? nav.flow?.area ?? nav.route.area;
   useEffect(() => {
@@ -459,6 +489,12 @@ function OverlayScreen() {
   }, [screen]);
   if (!overlay) return null;
   return <AreaScreen area={overlay.area} params={overlay.params} presentation="overlay" close={nav.closeOverlay} />;
+}
+
+/** The toast for a Google consent finished as the app comes back from Google, at setup too. */
+function CalendarConnected() {
+  useCalendarConnectToast();
+  return null;
 }
 
 /** Setup until first run has finished, then the app. The settings record carries this between devices. */
@@ -504,6 +540,7 @@ export function Shell(props: { initial?: Route }) {
           </main>
         )}
         <SwitchAccount />
+        <CalendarConnected />
       </ToastProvider>
     </div>
   );

@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { expectTapTarget, openSeeded } from './seed';
+import { expect, test } from './platform';
+import { expectTapTarget, openSeeded, settled } from './seed';
 
 test('seeded records reach the screens without a reload', async ({ page }) => {
   await openSeeded(page, [{ type: 'task', fields: { kind: 'inbox', title: 'Paint the fence' } }]);
@@ -19,4 +19,22 @@ test('a tap target is measured once what it sits in has finished moving in, and 
     button { all: unset; display: block; width: 44px; height: 44px; }
   </style><div><button>Go</button></div>`);
   await expectTapTarget(page.getByRole('button', { name: 'Go' }));
+});
+
+test('a click on a page still sliding in waits until it rests', async ({ page }) => {
+  await openSeeded(page, [{ type: 'objective', fields: { title: 'Learn to bake bread', state: 'active' } }]);
+  // Every screen's code loaded, so the page slides in on a first visit. It moves five times a second, as a busy machine
+  // draws it, and looks still in between.
+  await settled(page);
+  await page.addStyleTag({ content: '.pane[data-enter], .pane[data-leave] { animation-duration: 2s !important; animation-timing-function: steps(10) !important; }' });
+  await page.evaluate(() =>
+    addEventListener('pointerdown', (e) => {
+      const pane = (e.target as Element).closest('.pane');
+      if (pane) document.documentElement.dataset.pressed = pane.hasAttribute('data-enter') ? 'sliding' : 'at rest';
+    }),
+  );
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
+  await page.waitForFunction(() => document.querySelector('.pane[data-enter]'));
+  await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-pressed', 'at rest');
 });

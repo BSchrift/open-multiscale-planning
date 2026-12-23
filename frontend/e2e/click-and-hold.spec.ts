@@ -2,10 +2,10 @@
 // straight away, once it has moved past a click's wobble, and a finger only after a hold, so a swipe still scrolls. A
 // hand that shifts a few pixels while clicking still clicks, whether or not the block can move.
 
-import { expect, test } from '@playwright/test';
+import { chooseFromMenu, expect, menuShown, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, settled, touchDrag, withClockStill, wobblyClick as wobbleAt } from './seed';
-import { openBlock, phoneView, todayRead } from './today';
+import { openBlock, todayRead } from './today';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -106,7 +106,7 @@ test('Today: a click that wobbles opens any block, one that moves included; a mo
   const blocks: [string, Locator][] = [
     ['Write the report', report],
     ['Paint the fence', day.getByRole('button', { name: /^Paint the fence, 9am to 10am/ })],
-    ['Check the figures', day.getByRole('button', { name: /^Check the figures, 1:30pm to 2:30pm/ })],
+    ['Check the figures', day.getByRole('button', { name: /^Now, Check the figures, 1:30pm to 2:30pm/ })],
   ];
   // On phone a tap selects a block, and a second, on the card it's raised as, opens it.
   for (const [title, block] of blocks) await opens(page, title, () => (phone ? openBlock(page, block, true) : wobblyClick(page, block)));
@@ -140,22 +140,25 @@ test('Today: a click that wobbles opens any block, one that moves included; a mo
   expect(errors).toEqual([]);
 });
 
-test('Week, desktop: while editing, a click that wobbles opens a block or a card, and a mouse drags them at once', async ({ page }, info) => {
+test('Week, desktop: a click that wobbles opens a block or a card, and a mouse drags a block moved by hand at once', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
   const errors = await open(page, [
     { type: 'task', id: 't4', fields: { kind: 'project', project_id: 'p', title: 'Book the printer', estimate_min: 60 } },
     { type: 'week_pick', id: 'pick:2026-11-02:t4', fields: { week_start: '2026-11-02', task_id: 't4', minutes: 60 } },
   ]);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();
-  // Not editing, a block is a button.
-  await opens(page, 'Write the report', () => wobblyClick(page, page.getByRole('button', { name: /^Write the report, Mon Nov 2, 4pm to 5pm/ })));
+  // A block is a button.
+  const block = page.getByRole('button', { name: /^Write the report, Mon Nov 2, 4pm to 5pm/ });
+  await opens(page, 'Write the report', () => wobblyClick(page, block));
 
-  await page.getByRole('button', { name: "Edit this week's plan" }).click();
-  const report = page.getByRole('group', { name: /^Write the report, Mon Nov 2, 4pm to 5pm/ });
-  await opens(page, 'Write the report', () => wobblyClick(page, report));
-  await expect(page.getByRole('group', { name: /^Write the report, Mon Nov 2, 4pm to 5pm/ })).toBeVisible();
+  // Moved by hand, from Move…'s Choose a time, it waits on the grid to drag.
+  await block.click();
+  await page.getByRole('dialog', { name: 'Write the report' }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
+  const report = page.getByRole('group', { name: /^Write the report, Mon Nov 2, 4pm to 5pm, .* Being placed\./ });
+  await expect(report).toBeFocused();
 
-  // Dragged an hour down, with no hold: editing draws 40px an hour.
+  // Dragged an hour down, with no hold: moving draws 40px an hour.
   const box = (await report.boundingBox())!;
   const from = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
   await withClockStill(page, () => grabMouse(page, from));
@@ -164,6 +167,8 @@ test('Week, desktop: while editing, a click that wobbles opens a block or a card
   await page.mouse.up();
   await expect(page.getByRole('group', { name: /^Write the report, Mon Nov 2, 5pm to 6pm/ })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Move here' }).click();
+  await expect(page.getByRole('button', { name: /^Write the report, Mon Nov 2, 5pm to 6pm/ })).toBeVisible();
 
   // A card waiting in To schedule opens its suggested times the same way.
   const card = page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: /^Book the printer, / });
@@ -172,15 +177,15 @@ test('Week, desktop: while editing, a click that wobbles opens a block or a card
   expect(errors).toEqual([]);
 });
 
-test("Week on phone's Today: while editing, a tap opens a block, a swipe across it doesn't move it, and a hold drags it", async ({ page }, info) => {
+test("Week on phone's Today: a block moved by hand doesn't move under a swipe across it, and a hold drags it", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'The draggable day is the phone layout');
   const errors = await open(page);
-  // The phone edits the week from Today's menu.
   await todayRead(page, true);
-  await phoneView(page, "Edit this week's plan");
-  const report = page.getByRole('slider', { name: /^Write the report\./ });
+  await openBlock(page, page.getByRole('region', { name: "Today's timeline" }).getByRole('slider', { name: /^Write the report, 4pm to 5pm/ }), true);
+  await page.getByRole('dialog', { name: 'Write the report' }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
+  const report = page.getByRole('slider', { name: /^Time for Write the report/ });
   await expect(report).toHaveAttribute('aria-valuetext', 'Mon Nov 2, 4pm to 5pm');
-  await opens(page, 'Write the report', () => report.tap());
 
   // The day draws 72pt an hour, as Today's does. A finger that moves before the hold is scrolling, so the block stays.
   await report.evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -189,7 +194,7 @@ test("Week on phone's Today: while editing, a tap opens a block, a swipe across 
   await touchDrag(page, report, { x: from.x, y: from.y + 72 }, 50);
   await expect(report).toHaveAttribute('aria-valuetext', 'Mon Nov 2, 4pm to 5pm');
   await touchDrag(page, report, { x: from.x, y: from.y + 72 });
-  await expect(page.getByRole('slider', { name: /^Write the report\./ })).toHaveAttribute('aria-valuetext', 'Mon Nov 2, 5pm to 6pm');
+  await expect(page.getByRole('slider', { name: /^Time for Write the report/ })).toHaveAttribute('aria-valuetext', 'Mon Nov 2, 5pm to 6pm');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -201,7 +206,7 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
   await todayRead(page, phone);
   const day = page.getByRole('region', { name: "Today's timeline" });
   const report = day.getByRole(phone ? 'slider' : 'button', { name: /^Write the report, 4pm to 5pm/ });
-  const figures = day.getByRole('button', { name: /^Check the figures, 1:30pm to 2:30pm/ });
+  const figures = day.getByRole('button', { name: /^Now, Check the figures, 1:30pm to 2:30pm/ });
   const menu = (name: string) => page.getByRole('menu', { name });
 
   if (phone) {
@@ -223,6 +228,14 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
     await shot('today-menu-move');
     await menu('Move to').getByRole('menuitem', { name: 'Back', exact: true }).tap();
     await menu('Write the report').getByRole('menuitem', { name: 'Done' }).tap();
+  } else if (onMac) {
+    // macOS draws the menu, with the same items in its title case, and the test chooses Done from it.
+    await report.scrollIntoViewIfNeeded();
+    await chooseFromMenu(page, 'Done');
+    await report.click({ button: 'right' });
+    await expect
+      .poll(() => menuShown(page))
+      .toEqual(['Done', 'Start Now', { 'Move To': ['Next Free Time, 5pm', 'Tomorrow, 4pm', '-', 'Choose a Time'] }, 'Open', '-', 'Remove from Calendar', 'Delete Task']);
   } else {
     await report.scrollIntoViewIfNeeded();
     await report.click({ button: 'right' });
@@ -264,10 +277,16 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
   await expect(report).toBeVisible();
 
   // The block under way, which doesn't move, has one too: Pause pauses it, as on the Now card.
-  if (phone) await holdInPlace(page, figures);
-  else await figures.click({ button: 'right' });
-  await expect(menu('Check the figures').getByRole('menuitem')).toHaveText(['Done', 'Pause', 'Open', 'Delete task…']);
-  await (phone ? menu('Check the figures').getByRole('menuitem', { name: 'Pause' }).tap() : menu('Check the figures').getByRole('menuitem', { name: 'Pause' }).click());
+  if (onMac) {
+    await chooseFromMenu(page, 'Pause');
+    await figures.click({ button: 'right' });
+    await expect.poll(() => menuShown(page)).toEqual(['Done', 'Pause', 'Open', '-', 'Delete Task']);
+  } else {
+    if (phone) await holdInPlace(page, figures);
+    else await figures.click({ button: 'right' });
+    await expect(menu('Check the figures').getByRole('menuitem')).toHaveText(['Done', 'Pause', 'Open', 'Delete task…']);
+    await (phone ? menu('Check the figures').getByRole('menuitem', { name: 'Pause' }).tap() : menu('Check the figures').getByRole('menuitem', { name: 'Pause' }).click());
+  }
   await expect(page.getByText('Paused Check the figures')).toBeVisible();
   await expect(page.getByRole('menu')).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -327,10 +346,14 @@ test("Today: Move to, Tomorrow asks first when tomorrow has a block at that time
   if (phone) await holdInPlace(page, report);
   else {
     await report.scrollIntoViewIfNeeded();
+    // macOS draws the menu in the Mac app, so the test chooses from it as the click opens it.
+    await chooseFromMenu(page, 'Tomorrow, 4pm');
     await report.click({ button: 'right' });
   }
-  await press(page.getByRole('menu', { name: 'Write the report' }).getByRole('menuitem', { name: 'Move to' }));
-  await press(page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Tomorrow, 4pm' }));
+  if (!onMac) {
+    await press(page.getByRole('menu', { name: 'Write the report' }).getByRole('menuitem', { name: 'Move to' }));
+    await press(page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Tomorrow, 4pm' }));
+  }
   const ask = page.getByRole('dialog', { name: 'Schedule both at the same time?' });
   await expect(ask).toContainText('Write the report overlaps Paint the fence.');
   await expect(ask.getByRole('button', { name: 'Keep both' })).toBeFocused();

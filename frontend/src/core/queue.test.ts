@@ -7,20 +7,24 @@ import { needsNewTime } from './queries';
 import type { BlockRow, QueueRow } from './queries';
 import {
   applyShift,
+  askedInPlanning,
   blockConflicts,
   busyEvents,
   conflictKey,
   dropWork,
   isAway,
   keepWork,
+  markMissed,
+  missedAfterGap,
   queueItems,
-  returnMissedBlocks,
   shiftRestOfToday,
-  welcomeBack,
+  sincePlanned,
   welcomeOptions,
 } from './queue';
 import { DEFAULT_SETTINGS, getRecord, listRecords, outcomeId, transact } from './records';
 import type { Writer } from './records';
+import { runSync } from './sync';
+import { fakeSyncServer } from './sync-testing';
 import type { AwayPeriod, CalendarEvent, CalendarSource, CalendarState, Milestone, Project, Task, WeekPick, WeekPlan } from './types';
 
 const row = (over: Partial<QueueRow> = {}): QueueRow => ({
@@ -91,6 +95,18 @@ describe('Needs a new time', () => {
   it('lists oldest first, with no ranking', () => {
     const items = queueItems([row({ id: 'late', block_start: '2026-11-02T19:00:00Z' }), row({ id: 'early' })], [], [], clock);
     expect(items.map((i) => i.id)).toEqual(['early', 'late']);
+  });
+});
+
+describe('Needs a new time in planning', () => {
+  it('stops asking once the missed block is 4 weeks old, by the day in your zone', () => {
+    // Monday Nov 30, 9am in Chicago; 4 weeks before is Monday Nov 2.
+    const clock = fixedClock('2026-11-30T15:00:00Z', 'America/Chicago');
+    const at = (block_start: string) => queueItems([row({ block_start })], [], [], clock)[0]!;
+    expect(askedInPlanning(at('2026-11-03T17:00:00Z'), clock)).toBe(true);
+    expect(askedInPlanning(at('2026-11-02T17:00:00Z'), clock)).toBe(false);
+    // Late on Nov 2 in Chicago is already Nov 3 in UTC.
+    expect(askedInPlanning(at('2026-11-03T04:00:00Z'), clock)).toBe(false);
   });
 });
 
@@ -460,57 +476,92 @@ describe('Shift rest of today', () => {
   });
 });
 
-describe('Welcome back', () => {
+describe('after a gap', () => {
   const weekAgo = (n: number) => `2026-11-${String(n).padStart(2, '0')}T10:00:00Z`;
   const missed = (n: number, over: Partial<BlockRow> = {}) => block(`d${n}`, weekAgo(n), weekAgo(n).replace('T10', 'T11'), over);
   const now = fixedClock('2026-11-16T09:00:00Z');
+  const ids = (blocks: BlockRow[] | null) => blocks?.map((b) => b.id) ?? null;
 
-  it('greets you when your plan has passed with nothing answered for a week', () => {
-    const result = welcomeBack([missed(2), missed(5), missed(14)], [], now);
-    expect(result!.blocks.map((b) => b.id)).toEqual(['d2', 'd5', 'd14']);
+  it('finds the missed blocks when your plan has passed with nothing answered for a week', () => {
+    expect(ids(missedAfterGap([missed(2), missed(5), missed(14)], [], now))).toEqual(['d2', 'd5', 'd14']);
   });
 
-  it('stays quiet when the oldest missed block is under a week old', () => {
-    expect(welcomeBack([missed(10), missed(14)], [], now)).toBeNull();
+  it('finds none when the oldest missed block is under a week old', () => {
+    expect(missedAfterGap([missed(10), missed(14)], [], now)).toBeNull();
   });
 
-  it('stays quiet with nothing missed, even after a long gap', () => {
-    expect(welcomeBack([], [], now)).toBeNull();
-    expect(welcomeBack([missed(2, { result: 'done' })], [], now)).toBeNull();
+  it('finds none with nothing missed, even after a long gap', () => {
+    expect(missedAfterGap([], [], now)).toBeNull();
+    expect(missedAfterGap([missed(2, { result: 'done' })], [], now)).toBeNull();
   });
 
   it('counts only what passed since you last answered or started something', () => {
-    expect(welcomeBack([missed(2), missed(9, { result: 'partly' }), missed(14)], [], now)).toBeNull();
-    expect(welcomeBack([missed(2), missed(9, { started_at: weekAgo(9) }), missed(14)], [], now)).toBeNull();
-    expect(welcomeBack([missed(2), missed(3, { result: 'done' }), missed(5), missed(14)], [], now)!.blocks.map((b) => b.id)).toEqual(['d2', 'd5', 'd14']);
+    expect(missedAfterGap([missed(2), missed(9, { result: 'partly' }), missed(14)], [], now)).toBeNull();
+    expect(missedAfterGap([missed(2), missed(9, { started_at: weekAgo(9) }), missed(14)], [], now)).toBeNull();
+    expect(ids(missedAfterGap([missed(2), missed(3, { result: 'done' }), missed(5), missed(14)], [], now))).toEqual(['d2', 'd5', 'd14']);
   });
 
-  it('leaves practices alone, since a missed session just passes', () => {
-    expect(welcomeBack([missed(2, { task_id: null, practice_id: 'pr1' })], [], now)).toBeNull();
+  it('leaves practices and planning alone: a missed session just passes, and planning is not work to place again', () => {
+    expect(missedAfterGap([missed(2, { task_id: null, practice_id: 'pr1' })], [], now)).toBeNull();
+    expect(ids(missedAfterGap([missed(2), missed(3, { task_id: 'planning:week:2026-11-02', task_kind: 'planning' })], [], now))).toEqual(['d2']);
   });
 
   it('ignores blocks still to come', () => {
-    expect(welcomeBack([block('next', '2026-11-20T10:00:00Z', '2026-11-20T11:00:00Z')], [], now)).toBeNull();
+    expect(missedAfterGap([block('next', '2026-11-20T10:00:00Z', '2026-11-20T11:00:00Z')], [], now)).toBeNull();
   });
 
   it('waits until you are back from away dates, then covers them', () => {
     const away: AwayPeriod[] = [{ id: 'a1', start: '2026-11-02', end: '2026-11-16' }];
-    expect(welcomeBack([missed(2)], away, now)).toBeNull();
+    expect(missedAfterGap([missed(2)], away, now)).toBeNull();
     const back: AwayPeriod[] = [{ id: 'a1', start: '2026-11-02', end: '2026-11-15' }];
-    expect(welcomeBack([missed(2)], back, now)!.blocks.map((b) => b.id)).toEqual(['d2']);
+    expect(ids(missedAfterGap([missed(2)], back, now))).toEqual(['d2']);
   });
 
-  it('returning cancels the blocks, so they leave analytics and do not ask again', async () => {
+  const seedBlocks = (w: Writer) =>
+    Promise.all(['d2', 'd5'].map((id, i) => w.create('time_block', { task_id: `t${i + 1}`, start: weekAgo(2 + 3 * i), end: weekAgo(2 + 3 * i).replace('T10', 'T11'), tz: 'UTC' }, id)));
+
+  it('marking answers each Missed, so analytics counts it and it needs a new time, and the reverse takes the answers back', async () => {
     const db = await openTestDb();
     await transact(db, now, async (w) => {
-      await w.create('time_block', { task_id: 't1', start: weekAgo(2), end: weekAgo(2).replace('T10', 'T11'), tz: 'UTC' }, 'd2');
-      await returnMissedBlocks(w, [missed(2)]);
+      await w.create('task', { kind: 'project', project_id: 'p1', title: 'Write the report' }, 't1');
+      await w.create('task', { kind: 'one_off', title: 'Paint the fence' }, 't2');
+      await seedBlocks(w);
     });
-    expect((await getRecord(db, 'time_block', 'd2'))!.cancelled).toBe(true);
+    const reverse = await transact(db, now, (w) => markMissed(w, [missed(2), missed(5)], now));
+    expect(await getRecord(db, 'block_outcome', outcomeId('d2'))).toMatchObject({ result: 'not', answered_at: '2026-11-16T09:00:00Z' });
+    expect((await needsNewTime(db)).map((r) => r.id).sort()).toEqual(['t1', 't2']);
+    // The blocks stay on the calendar, as missed.
+    expect((await getRecord(db, 'time_block', 'd2'))?.cancelled).toBeFalsy();
+    await transact(db, now, (w) => applyPlanChange(w, reverse));
+    expect(await needsNewTime(db)).toEqual([]);
+  });
+
+  it('skips a block already answered', async () => {
+    const db = await openTestDb();
+    await transact(db, now, async (w) => {
+      await seedBlocks(w);
+      await answerBlock(w, 'd2', { result: 'done' }, now);
+    });
+    const reverse = await transact(db, now, (w) => markMissed(w, [missed(2), missed(5)], now));
+    expect(await getRecord(db, 'block_outcome', outcomeId('d2'))).toMatchObject({ result: 'done' });
+    expect(reverse.writes.map((x) => x.id)).toEqual([outcomeId('d5')]);
+  });
+
+  it('gives way to an answer written on another device, whichever syncs first', async () => {
+    const clock = fixedClock('2026-11-16T09:00:00Z');
+    const server = fakeSyncServer({ now: () => clock.now() });
+    const [phone, desk] = [await openTestDb(), await openTestDb()];
+    for (const db of [phone, desk]) await transact(db, clock, seedBlocks);
+    // The phone answered Done on Saturday's flight home; the desk, not synced since, marks it missed later.
+    await transact(phone, clock, (w) => answerBlock(w, 'd2', { result: 'done' }, clock));
+    clock.set('2026-11-16T10:00:00Z');
+    await transact(desk, clock, (w) => markMissed(w, [missed(2)], clock));
+    for (const db of [desk, phone, desk]) await runSync(db, server.send);
+    for (const db of [phone, desk]) expect(await getRecord(db, 'block_outcome', outcomeId('d2'))).toMatchObject({ result: 'done' });
   });
 });
 
-describe('Pick one thing for today', () => {
+describe('Next up', () => {
   const clock = fixedClock('2026-11-16T09:00:00Z');
   const projects: Project[] = [
     { id: 'p1', title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-01' },
@@ -566,5 +617,29 @@ describe('Pick one thing for today', () => {
     const met: Milestone[] = [{ ...milestones[0]!, met_at: '2026-11-01T00:00:00Z' }, milestones[1]!];
     const tasks = [task('a', { project_id: 'p1', milestone_id: 'm1' }), task('b', { project_id: 'p2', milestone_id: 'm2' })];
     expect(welcomeOptions(tasks, met, projects, clock).map((t) => t.id)).toEqual(['b', 'a']);
+  });
+});
+
+describe('Since you planned', () => {
+  const finished = '2026-11-02T14:00:00Z';
+  const plan = (fields: Partial<WeekPlan> = {}) => ({ week_start: '2026-11-02', finished_at: finished, ...fields }) as WeekPlan;
+  // A version 7 id made at that time, as newId makes them.
+  const madeAt = (iso: string) => {
+    const hex = Date.parse(iso).toString(16).padStart(12, '0');
+    return `${hex.slice(0, 8)}-${hex.slice(8)}-7000-8000-000000000000`;
+  };
+
+  it('counts the Inbox items made after the plan was finished, by the time their ids carry, oldest first', () => {
+    const before = madeAt('2026-11-02T13:59:00Z');
+    const after = [madeAt('2026-11-02T14:05:00Z'), madeAt('2026-11-03T09:00:00Z')];
+    // An id from before ids carried their time says nothing, so it isn't new.
+    const since = sincePlanned(plan(), 2, [after[1]!, before, 'i-old', after[0]!]);
+    expect(since).toEqual({ at: finished, missed: 2, inbox: [after[0], after[1]] });
+  });
+
+  it("is null for a week that wasn't planned through planning, or whose plan was reset", () => {
+    expect(sincePlanned(null, 2, [])).toBeNull();
+    expect(sincePlanned(plan({ finished_at: null }), 2, [])).toBeNull();
+    expect(sincePlanned(plan({ deleted_at: '2026-11-03T00:00:00Z' }), 2, [])).toBeNull();
   });
 });

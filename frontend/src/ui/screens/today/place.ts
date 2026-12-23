@@ -27,15 +27,15 @@ export function todayPlace() {
   // A landing's minute, until the page can be measured; and whether the page is still where it last landed.
   let pending: number | null = null;
   let landed = false;
-  // Landed on the day's list rather than a time, which is then what's held where it is.
-  let onList = false;
+  // Landed on the day's list, or the card to plan, rather than a time: what's then held where it is, as a selector.
+  let held: string | null = null;
 
   const put = () => {
     // Out of sight, as behind another tab, there's nothing to measure.
     if (!page?.getClientRects().length) return;
-    if (onList) {
-      const list = root()?.querySelector<HTMLElement>('.dlband');
-      const by = list ? list.getBoundingClientRect().top - lineOf(page) : 0;
+    if (held) {
+      const el = root()?.querySelector<HTMLElement>(held);
+      const by = el ? el.getBoundingClientRect().top - lineOf(page) : 0;
       if (Math.abs(by) >= 0.5) page.scrollTop += by;
       at = page.scrollTop;
       return;
@@ -55,7 +55,7 @@ export function todayPlace() {
     if (!page || page.scrollTop === at || pending !== null) return;
     at = NaN;
     landed = false;
-    onList = false;
+    held = null;
     const day = shownDay();
     const first = day?.querySelector('[data-drop-from][data-drop-to]')?.getBoundingClientRect();
     kept = first?.height && first.top < lineOf(page) ? keepTime(day, lineOf(page)) : null;
@@ -83,17 +83,24 @@ export function todayPlace() {
       const mark = shownDay()?.querySelector<HTMLElement>('[data-open]');
       if (!page || !mark) return false;
       // Not pinned, as at the accessibility text sizes, the day's list leads: Today lands with it just under the day row.
-      onList = !!root()?.querySelector('.dlband:not(.pinned)');
+      held = root()?.querySelector('.dlband:not(.pinned)') ? '.dlband' : null;
       kept = null;
-      pending = onList ? null : Number(mark.dataset.open);
+      pending = held ? null : Number(mark.dataset.open);
       landed = true;
       put();
       return true;
     },
+    /** Lands with what `selector` finds on Today, such as the card to plan, just under the slim bar, and holds it there. */
+    landOn(selector: string) {
+      kept = pending = null;
+      held = selector;
+      landed = true;
+      put();
+    },
     /** Goes to the top of the page, the title and the whole week, where nothing's held. */
     top() {
       kept = pending = null;
-      onList = false;
+      held = null;
       landed = false;
       at = NaN;
       page?.scrollTo?.({ top: 0 });

@@ -77,8 +77,10 @@ export function TagChooser(props: {
         onClick={() => props.onToggle(r.tag)}
       >
         {!phone && <span className="tagbox" aria-hidden="true" />}
-        {r.fresh && <span>New tag</span>}
-        <TagPill tag={r.tag} colour={props.colourOf(r.tag)} whole={props.whole} />
+        {/* Spaces between the words, so a check that reads the row's text run together finds them apart; between flex
+            items, they're not drawn. */}
+        {r.fresh && <span>New tag</span>}{' '}
+        <TagPill tag={r.tag} colour={props.colourOf(r.tag)} whole={props.whole} />{' '}
         <span className="tagcount">{r.count}</span>
         {phone && <Icon name="done" className="tagtick" />}
       </div>

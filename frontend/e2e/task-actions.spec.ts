@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { belongsTo, expectNoSideways, expectTapTarget, openSeeded, pane } from './seed';
 import { openBlock } from './today';
@@ -64,7 +64,7 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   await row.click();
   const popup = popupOf(page, 'Return the drill');
   const actions = popup.getByRole('region', { name: 'Actions' });
-  for (const name of ['Start now', 'Mark done', 'Schedule…']) {
+  for (const name of ['Start now', 'Mark done', 'Later', 'Schedule…']) {
     const action = actions.getByRole('button', { name, exact: true });
     await expect(action).toBeVisible();
     if (phone) await expectTapTarget(action);
@@ -73,8 +73,8 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
 
   // A date range, with the rules One offs uses, saved with the rest of the popup and its Undo.
   await expect(popup.getByLabel('Repeats')).toHaveValue('once');
-  await popup.getByLabel('Date (optional)').fill('2026-11-04');
-  await popup.getByRole('button', { name: '+ End date' }).click();
+  await popup.getByLabel('Day', { exact: true }).fill('2026-11-04');
+  await popup.getByRole('button', { name: 'Add end date', exact: true }).click();
   await popup.getByLabel('End date').fill('2026-11-06');
   await shoot(page, popup, shot('dates'));
   await popup.getByRole('button', { name: 'Save' }).click();
@@ -118,11 +118,11 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   await actions.getByRole('button', { name: 'Schedule…' }).click();
   await menu.getByRole('menuitem', { name: 'Choose a time…' }).click();
   await expect(popup).toHaveCount(0);
-  await expect(phone ? page.getByRole('region', { name: /^Editing this week, / }) : page.getByRole('heading', { name: 'Editing this week' })).toBeVisible();
+  await expect(phone ? page.getByText(/^Placing Return the drill, /) : page.getByRole('group', { name: 'Placing Return the drill' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('from Inbox: only Mark done, and dates once Belongs to gives it a home', async ({ page }, info) => {
+test('from Inbox: Process and Mark done, and a day, which it keeps as Belongs to gives it a home', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page);
   // Inbox carries its count.
@@ -130,11 +130,12 @@ test('from Inbox: only Mark done, and dates once Belongs to gives it a home', as
   await pane(page, 'Inbox').getByRole('button', { name: 'Call the bank', exact: true }).click();
   const popup = popupOf(page, 'Call the bank');
   const actions = popup.getByRole('region', { name: 'Actions' });
-  await expect(actions.getByRole('button')).toHaveText(['Mark done']);
-  await expect(popup.getByText('Inbox items have no date. To give it one, choose One offs or a project under Belongs to.')).toBeVisible();
+  await expect(actions.getByRole('button')).toHaveText(['Process', 'Mark done']);
+  await popup.getByRole('button', { name: 'Add day' }).click();
+  await popup.getByLabel('Day', { exact: true }).fill('2026-11-05');
   await shoot(page, popup, (theme) => info.outputPath(`task-popup-inbox-${info.project.name}-${theme}.png`));
   await belongsTo(page, popup, 'One offs');
-  await popup.getByLabel('Date (optional)').fill('2026-11-05');
+  await expect(popup.getByLabel('Day', { exact: true })).toHaveValue('2026-11-05');
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(toast(page).getByText('Moved Call the bank to One offs.')).toBeVisible();
   await expect(pane(page, 'Inbox').getByRole('button', { name: 'Call the bank', exact: true })).toHaveCount(0);
@@ -153,8 +154,8 @@ test("from a block on Today: the block's section takes the actions' place, and M
   const section = popup.getByRole('region', { name: 'Time block' });
   await expect(section.getByRole('button')).toHaveText(['Start now', 'Mark done', 'Move…', 'Remove from calendar']);
   await expect(popup.getByRole('region', { name: 'Actions' })).toHaveCount(0);
-  // The same fields below it as from a list, a project's task with a date and no repeat.
-  await expect(popup.getByLabel('Date (optional)')).toBeVisible();
+  // The same fields below it as from a list, a project's task with no day yet and no repeat.
+  await expect(popup.getByRole('button', { name: 'Add day' })).toBeVisible();
   await expect(popup.getByLabel('Repeats')).toHaveCount(0);
   await shoot(page, popup, (theme) => info.outputPath(`task-popup-block-${info.project.name}-${theme}.png`));
   const done = section.getByRole('button', { name: 'Mark done' });
@@ -185,7 +186,7 @@ test("phone: no popup scrolls sideways, whatever its fields, from a list or a bl
   await pane(page, 'One offs').getByRole('button', { name: 'Return the drill', exact: true }).tap();
   popup = popupOf(page, 'Return the drill');
   await expectNoSideways(popup);
-  await popup.getByRole('button', { name: '+ End date' }).tap();
+  await popup.getByRole('button', { name: 'Add end date', exact: true }).tap();
   await expectNoSideways(popup);
   await popup.getByRole('button', { name: 'Cancel' }).tap();
   await pane(page, 'One offs').getByRole('button', { name: 'Put the bins out', exact: true }).tap();

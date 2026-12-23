@@ -151,6 +151,8 @@ p {
   inset: 0;
   overflow-y: auto;
   padding: var(--space-6) var(--space-8) calc(var(--space-16) + var(--space-8));
+  /* With the corner card up (BlockPrompts.tsx sets --prompt), room at the foot for it and the gap under it. */
+  padding-bottom: max(calc(var(--space-16) + var(--space-8)), calc(var(--prompt, 0px) + var(--space-6) + var(--space-4)));
 }
 
 [data-layout='desktop'] .flowpane {
@@ -197,7 +199,7 @@ p {
 [data-layout='phone'] .flowpane {
   position: fixed;
   inset: 0;
-  z-index: calc(var(--z-raised) + 6);
+  z-index: calc(var(--z-nav) + 2);
   display: flex;
   flex-direction: column;
   padding-top: env(safe-area-inset-top);
@@ -221,40 +223,49 @@ p {
   bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 16px);
 }
 
-/* The page scrolls behind the bar, so the ground fills its margins, beside it and down to the foot of the screen, and
-   the page shows only above it: two solid shadows, 16px wider each way, one down past the home indicator. */
-[data-layout='phone'] .tabs {
-  position: absolute;
-  inset: auto 0 0;
-  z-index: calc(var(--z-raised) + 3);
-  box-shadow: var(--shadow-1), 0 var(--space-4) 0 var(--space-4) var(--ground), 0 var(--space-12) 0 var(--space-4) var(--ground);
+/* Search's circle stands at the tab bar's end, as iOS puts a search tab, and the bar leaves it room. It's as tall as the
+   bar: a button's padding, icon, gap and words, or its least height (phone.css), then the bar's own padding and edges. */
+[data-layout='phone'] :is(.tabs, .tabsearch) {
+  --bar: calc(max(50px, 3 * var(--space-1) + var(--icon-lg) + 1.2 * var(--fs-caption)) + 2 * var(--space-1) + 2px);
+  --circle: calc(var(--bar) + var(--space-2));
 }
 
-/* Search's circle at the tab bar's end, as iOS puts a search tab, as tall as the bar, which leaves it room. */
+/* The page scrolls behind the bar and the circle, so the ground fills round both and down to the foot of the screen, and
+   the page shows only above them: two solid shadows, 16px wider each way, one down past the home indicator, and the same
+   two again as far along as the circle goes. */
 [data-layout='phone'] .tabs {
-  right: calc(60px + var(--space-2));
+  position: absolute;
+  inset: auto var(--circle) 0 0;
+  z-index: var(--z-nav);
+  box-shadow:
+    var(--shadow-1),
+    0 var(--space-4) 0 var(--space-4) var(--ground),
+    0 var(--space-12) 0 var(--space-4) var(--ground),
+    var(--circle) var(--space-4) 0 var(--space-4) var(--ground),
+    var(--circle) var(--space-12) 0 var(--space-4) var(--ground);
 }
 
 [data-layout='phone'] .tabsearch {
   position: absolute;
   right: var(--space-4);
   bottom: max(var(--space-2), env(safe-area-inset-bottom));
-  z-index: calc(var(--z-raised) + 3);
+  z-index: var(--z-nav);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 60px;
-  height: 60px;
+  width: var(--bar);
+  height: var(--bar);
+  padding: 0;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-circle);
-  background: var(--card);
+  background: var(--raised);
   color: var(--ink-2);
   box-shadow: var(--shadow-1);
 }
 
 [data-layout='phone'] .tabsearch[aria-current='page'] {
   background: var(--accent-tint);
-  color: var(--project-ink);
+  color: var(--accent-text);
 }
 
 [data-layout='phone'] .tabsearch svg {
@@ -318,6 +329,12 @@ p {
   max-height: min(86dvh, var(--sheet-room));
   overflow-y: auto;
   padding-bottom: max(var(--space-8), env(safe-area-inset-bottom));
+  /* The browser scrolls a field it focuses, and the line being typed in it, only as far as the sheet's edge, under the
+     buttons pinned at its foot (below) and the padding their shadow fills, so the words being written were hidden. They
+     stop above them instead: the padding, a button's height at the text size, and a gap or a bar's own padding.
+     shortcut: buttons that wrap onto a second row at the largest text still cover the line's foot; measure the bar if
+     that's seen. */
+  scroll-padding-bottom: calc(max(var(--space-8), env(safe-area-inset-bottom)) + max(var(--tap), calc(var(--lh-label) + 2 * var(--space-2) + 2 * var(--border-hairline))) + var(--space-4));
 }
 
 /* A form's buttons stay at the foot of its sheet, in reach while the form scrolls under them, as Capture's Save does
@@ -329,16 +346,19 @@ p {
   box-shadow: 0 var(--space-3) 0 var(--space-3) var(--raised);
 }
 
-/* iOS draws a date field as its own control, which kept its width past the field's width: 100%, so a popup holding one
-   grew wider than its sheet and slid sideways. Without that look it's a box like the others, the width of its row. */
-[data-layout='phone'] input[type='date'].field {
+/* iOS draws a date or time field as its own control, which kept its width past the field's width: 100%, so a popup
+   holding one grew wider than its sheet and slid sideways. Without that look it's a box like the others, the width of
+   its row. */
+[data-layout='phone'] input[type='date'].field,
+[data-layout='phone'] input[type='time'].field {
   display: block;
   -webkit-appearance: none;
   appearance: none;
   min-width: 0;
   max-width: 100%;
 }
-[data-layout='phone'] input[type='date'].field::-webkit-date-and-time-value {
+[data-layout='phone'] input[type='date'].field::-webkit-date-and-time-value,
+[data-layout='phone'] input[type='time'].field::-webkit-date-and-time-value {
   text-align: left;
 }
 
@@ -523,6 +543,12 @@ p {
   z-index: calc(var(--z-raised) + 7);
 }
 
+/* With too little room below its anchor, it opens above it (Popover.tsx). */
+[data-layout='desktop'] .qpop.popover.up {
+  top: auto;
+  bottom: 100%;
+}
+
 /* "Schedule both at the same time?", fixed under the block let go or the button pressed (BothAsk.tsx). */
 .bothask {
   width: 320px;
@@ -532,11 +558,11 @@ p {
 
 /* On phone it's a sheet, above the task popup when Move… in the popup asks. */
 [data-layout='phone'] .sheet.bothsheet {
-  z-index: calc(var(--z-sticky) + 4);
+  z-index: calc(var(--z-overlay) + 5);
 }
 
 [data-layout='phone'] .scrim:has(+ .sheet.bothsheet) {
-  z-index: calc(var(--z-sticky) + 3);
+  z-index: calc(var(--z-overlay) + 4);
 }
 
 /* Shared widgets that need the same frame on both layouts. */

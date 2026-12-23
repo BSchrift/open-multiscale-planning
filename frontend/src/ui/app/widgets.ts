@@ -82,7 +82,8 @@ export default function WidgetSync(): null {
     return () => clearTimeout(timer);
   }, [clock, wake]);
 
-  const { data } = useQuery((sql, c) => (widgets ? loadWidgetData(sql, c) : Promise.resolve(null)), [widgets, wake]);
+  // With the sync's status, for when it last synced and whether it's signed in.
+  const { data } = useQuery((sql, c) => (widgets ? loadWidgetData(sql, c) : Promise.resolve(null)), [widgets, wake], { status: true });
 
   // One write at a time and in order, so an older snapshot never lands after a newer one.
   const chain = useRef<Promise<unknown>>(Promise.resolve());

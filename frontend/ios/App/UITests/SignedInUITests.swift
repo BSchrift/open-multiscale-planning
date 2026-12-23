@@ -156,7 +156,7 @@ final class SignedInUITests: XCTestCase {
         app.tapWeb("Skip")
         app.tapWeb("Next")
         app.tapWeb("Skip")
-        app.tapWeb("More")
+        onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
         app.tapWeb("Sign in")
         if let user = target.test_user { signInOnHostedPage(app, user) }
@@ -172,15 +172,25 @@ final class SignedInUITests: XCTestCase {
 
         // Deleted here, deleted there, so a deployment's test user keeps nothing live.
         // Only this run's item: a deployment's Inbox can hold what other suites left.
-        app.tapWeb(startingWith: "Inbox")
-        // The item's › opens Process on it; its name opens its popup.
-        app.tapWeb("Process \(title)")
+        openInbox(app, until: app.webButton(title))
+        // The row opens the item's popup, whose Process opens Process on that item first.
+        app.tapWeb(title, until: app.webButton("Process"))
+        app.tapWeb("Process", until: app.webElement(startingWith: "More for \(title)"))
         // Delete waits in More, a sheet on phone, which WebKit may not call a button since it opens a dialog.
         app.tapWeb(anyStartingWith: "More for \(title)")
         app.tapWeb("Delete…")
         app.tapWeb("Yes, delete")
         // Process goes on to whatever else is in the Inbox, so the server is what shows it worked.
         other.eventually("the capture deleted") { $0["title"] as? String == title && $0["deleted_at"] is String }
+    }
+
+    /// Opens the Inbox as `onTab` does, by the tab's name as it is now: on a deployment the test user's Inbox holds what
+    /// other runs left, so the count the name goes on with, such as "Inbox, 3 to sort", isn't known ahead.
+    func openInbox(_ app: XCUIApplication, until element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let tab = app.webButton(startingWith: "Inbox")
+        exists(tab, file: file, line: line)
+        let label = tab.label
+        onTab("Inbox", label: label, element, in: app, file: file, line: line)
     }
 
     /// A deployment's hosted sign-in page, in the browser sheet over the app. The local stack's signs in with no page.

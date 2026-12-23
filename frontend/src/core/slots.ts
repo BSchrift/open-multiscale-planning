@@ -3,9 +3,12 @@
 // slotContext turns records into that form, and slotInstants turns a chosen time back into instants.
 
 import type { Clock } from './clock';
-import { addDays, formatTimeOfDay, instantMs, isTime, isWeekday, localDate, localMinutes, localToInstant, localToMs, today, weekday, weekDates } from './dates';
+import { addDays, formatTimeOfDay, instantMs, isTime, isWeekday, localDate, localMinutes, localToInstant, localToMs, today, weekday, weekDates, weekRange } from './dates';
+import type { Sql } from './db';
+import { blocksInRange } from './queries';
+import type { BlockRow } from './queries';
 import { busyEvents } from './queue';
-import { sessionDay } from './records';
+import { CALENDAR_ID, getRecord, getSettings, listRecords, sessionDay, weekPlanId } from './records';
 import type {
   AvailabilityBlock,
   AvoidedSlot,
@@ -58,6 +61,8 @@ export interface SlotContext {
   zone?: string;
   /** The week's away dates, where a practice's set days need nothing. */
   away?: readonly LocalDate[];
+  /** Days Shift days keeps free for the rest of the week: nothing is offered there, practice sessions included. */
+  keptFree?: readonly LocalDate[];
 }
 
 export interface Work {
@@ -131,10 +136,23 @@ export function dayBase(date: LocalDate, kind: WorkKind, availability: Availabil
   return minutesWhere(openOn(availability, date, kind));
 }
 
+/** Each context's day totals. A context is never changed once made: one with another block placed is a copy. */
+const totals = new WeakMap<SlotContext, Map<string, Minutes>>();
+
+/** A day's total, added up once for a context, as every card waiting on Week asks for each day's again (offers). */
+function dayTotal(name: string, date: LocalDate, kind: WorkKind, ctx: SlotContext, test: (minute: TimeOfDay) => boolean): Minutes {
+  const known = totals.get(ctx) ?? new Map<string, Minutes>();
+  totals.set(ctx, known);
+  const key = `${name} ${date} ${kind}`;
+  const total = known.get(key) ?? minutesWhere(test);
+  known.set(key, total);
+  return total;
+}
+
 /** dayBase from ctx.earliest on, so a day gone by has none. */
 export function dayBaseAhead(date: LocalDate, kind: WorkKind, ctx: SlotContext): Minutes {
   const open = openOn(ctx.availability, date, kind);
-  return minutesWhere((m) => !isPast(date, m, ctx) && open(m));
+  return dayTotal('base', date, kind, ctx, (m) => !isPast(date, m, ctx) && open(m));
 }
 
 /** Open time left after calendar events, from ctx.earliest on: time that has passed can't take work. */
@@ -152,7 +170,7 @@ export function spansAhead(spans: readonly Span[], ctx: SlotContext): Span[] {
 /** Open time left after calendar events and placed blocks, from ctx.earliest on. A day counts as tight against dayBaseAhead. */
 export function dayFree(date: LocalDate, kind: WorkKind, ctx: SlotContext): Minutes {
   const open = openOn(ctx.availability, date, kind);
-  return minutesWhere((m) => !isPast(date, m, ctx) && open(m) && !isTaken(date, m, m + 1, ctx));
+  return dayTotal('free', date, kind, ctx, (m) => !isPast(date, m, ctx) && open(m) && !isTaken(date, m, m + 1, ctx));
 }
 
 /** Whether new work can go here without a note: open hours, nothing in the way, not past. */
@@ -180,6 +198,7 @@ function offerNote(o: Omit<Offer, 'note'>, index: number, work: Work, ctx: SlotC
 
 /** The best open start on one day: from the evening on weekdays and 9am at weekends, around the clock. */
 export function dayOffer(date: LocalDate, minutes: Minutes, work: Work, ctx: SlotContext): TimeOfDay | null {
+  if (ctx.keptFree?.includes(date)) return null;
   const day = weekday(date);
   const first = isOverdue(work, ctx) ? 0 : day < 5 ? WEEKDAY_FIRST : WEEKEND_FIRST;
   for (let i = 0; i < 1440; i += GRID) {
@@ -240,7 +259,7 @@ export function defaultSlot(minutes: Minutes, work: Work, ctx: SlotContext): Slo
     if (best) return { date: best.date, start: best.start, end: best.end };
   }
   const length = Math.min(minutes, 30);
-  for (const date of weekDates(ctx.week)) {
+  for (const date of weekDates(ctx.week).filter((d) => !ctx.keptFree?.includes(d))) {
     for (let start = DRAWN_DAY.from; start + length <= DRAWN_DAY.to; start += GRID) {
       if (!isPast(date, start, ctx) && !isTaken(date, start, start + length, ctx)) return { date, start, end: start + length };
     }
@@ -354,6 +373,12 @@ export function dropSlot(date: LocalDate, minute: number, length: Minutes, ctx: 
   return { date, start, end: start + length };
 }
 
+/** The first quarter hour from `from` that day where the work fits and ends by `to`, as Move to's Next free time finds it. */
+export function firstFit(date: LocalDate, from: TimeOfDay, minutes: Minutes, kind: WorkKind, ctx: SlotContext, to: TimeOfDay = DRAWN_DAY.to): TimeOfDay | null {
+  for (let at = from; at + minutes <= to; at += GRID) if (fits(date, at, minutes, kind, ctx)) return at;
+  return null;
+}
+
 /** The nearest time to `want` on that day where the work fits, or null. */
 export function closestFit(date: LocalDate, want: TimeOfDay, minutes: Minutes, kind: WorkKind, ctx: SlotContext): TimeOfDay | null {
   let best: TimeOfDay | null = null;
@@ -433,8 +458,8 @@ export const skippedSessionKey = (practiceId: string, date: LocalDate) => `${pra
 /** The days a practice is on, or for a weekly one the days its sessions go on first. They arrive through sync. */
 export const practiceDays = (p: Practice): Weekday[] => (Array.isArray(p.days) ? [...new Set(p.days.filter(isWeekday))] : EVERY_DAY);
 
-/** A practice's target in minutes, or 0 for one that isn't a positive number. */
-const target = (p: Practice): Minutes => (Number.isFinite(p.target_min) && p.target_min > 0 ? p.target_min : 0);
+/** A practice's target in minutes, or 0 for one that isn't a number of at least a minute. It arrives through sync. */
+const target = (p: Practice): Minutes => (Number.isFinite(p.target_min) && p.target_min >= 1 ? p.target_min : 0);
 
 /** The usual time: the first of the preferred times that's a time of day, or null for any time. */
 export const usualTime = (p: Practice): TimeOfDay | null => (Array.isArray(p.preferred_times) ? (p.preferred_times.find(isTime) ?? null) : null);
@@ -541,7 +566,7 @@ function sessionDays(own: readonly Span[]): Set<LocalDate> {
 function practiceNeed(p: Practice, ctx: SlotContext, skippedSessions: readonly string[]) {
   const own = ctx.placed.filter((s) => s.practice_id === p.id);
   const taken = sessionDays(own);
-  const free = weekDates(ctx.week).filter((d) => d >= ctx.earliest.date && !taken.has(d));
+  const free = weekDates(ctx.week).filter((d) => d >= ctx.earliest.date && !taken.has(d) && !ctx.keptFree?.includes(d));
   const length = sessionLength(p);
   if (p.per === 'day') {
     // Nothing asks on a day away.
@@ -669,9 +694,12 @@ export function slotContext(input: {
   clock: Clock;
   /** Away dates, which a practice's set days skip. */
   away?: readonly { start: LocalDate; end: LocalDate; deleted_at?: Instant | null }[];
+  /** The week plan's kept_free_days. Only the week's own dates count, whatever another device sent. */
+  keptFree?: readonly LocalDate[] | null;
 }): SlotContext {
   const { week, availability, avoided, sources, calendar, blocks, clock } = input;
   const away = weekDates(week).filter((d) => input.away?.some((a) => !a.deleted_at && a.start <= d && d <= a.end));
+  const keptFree = Array.isArray(input.keptFree) ? weekDates(week).filter((d) => input.keptFree!.includes(d)) : [];
   const zone = clock.zone();
   const live = blocks.filter((b) => !b.cancelled && !b.deleted_at);
   const session = (b: PlacedBlock) =>
@@ -698,7 +726,32 @@ export function slotContext(input: {
     earliest: { date: today(clock), minutes: localMinutes(clock.now(), zone) },
     zone,
     ...(away.length ? { away } : {}),
+    ...(keptFree.length ? { keptFree } : {}),
   };
+}
+
+/** A week's free time as slotContext sees it, read from the records, with its blocks: the context Week and planning work from. */
+export async function weekContext(sql: Sql, week: LocalDate, clock: Clock): Promise<{ ctx: SlotContext; blocks: BlockRow[] }> {
+  const [settings, sources, calendar, blocks, away, plan] = await Promise.all([
+    getSettings(sql),
+    listRecords(sql, 'calendar_source'),
+    getRecord(sql, 'calendar', CALENDAR_ID),
+    blocksInRange(sql, weekRange(week, clock.zone())),
+    listRecords(sql, 'away_period'),
+    getRecord(sql, 'week_plan', weekPlanId(week)),
+  ]);
+  const ctx = slotContext({
+    week,
+    availability: settings.availability,
+    avoided: settings.avoided_slots,
+    sources,
+    calendar: calendar ?? null,
+    blocks,
+    clock,
+    away,
+    keptFree: plan?.kept_free_days,
+  });
+  return { ctx, blocks };
 }
 
 /** Events on information-only calendars, for the Week view. Planning leaves them out, and work can go over them. */

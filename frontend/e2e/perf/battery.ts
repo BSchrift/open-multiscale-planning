@@ -25,6 +25,15 @@ export { standInApi };
 export const BLOCK_TASK = 'Return the books';
 
 /**
+ * The time zone the battery runs put the app in: one where it's about noon, so the busy minute's block two hours on
+ * stays on today and no new day starts during a run, whatever hour the nightly starts. GitHub can start a scheduled run
+ * many hours late, and in UTC a run after 10 pm put the block on tomorrow, where the busy minute waited for midnight
+ * with the 5-minute timer syncing. Etc/GMT's signs are the reverse of the offsets'.
+ */
+const ahead = 12 - new Date().getUTCHours();
+export const BATTERY_ZONE = ahead === 0 ? 'Etc/UTC' : `Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`;
+
+/**
  * A year of history, and a one-off with a block two hours from now on a quarter hour, which the busy minute moves.
  * The history's recent captures are still in the Inbox for it to process.
  */
@@ -34,11 +43,10 @@ export function batteryData(): RecordChange[] {
   const start = Math.ceil((now + 2 * 3_600_000) / quarter) * quarter;
   const c = formatClock({ wall: now, counter: 0, device: 'battery' });
   const fields = (f: Record<string, unknown>) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, { v, c }]));
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return [
     ...scenarioData('one-year'),
     { type: 'task', id: 'battery-task', fields: fields({ kind: 'one_off', title: BLOCK_TASK, estimate_min: 60 }) },
-    { type: 'time_block', id: 'battery-block', fields: fields({ task_id: 'battery-task', start: toInstant(start), end: toInstant(start + 3_600_000), tz: zone }) },
+    { type: 'time_block', id: 'battery-block', fields: fields({ task_id: 'battery-task', start: toInstant(start), end: toInstant(start + 3_600_000), tz: BATTERY_ZONE }) },
   ];
 }
 

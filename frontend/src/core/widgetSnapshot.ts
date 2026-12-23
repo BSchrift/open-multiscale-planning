@@ -3,14 +3,14 @@
 // it (frontend/ios/App/MultiscaleWidgets). Built here by a pure function from the same queries Today uses, beside the
 // reminders. The shape is a contract with the Swift side: widgetFixtures.test.ts writes the JSON both sides test against.
 
-import { aimBucket, plannedByKind, weeklyAims } from './capacity';
+import { plannedByKind, weeklyAims } from './capacity';
 import type { Clock } from './clock';
 import { addDays, dayRange, instantMs, toInstant, today, weekDates, weekRange, weekStart } from './dates';
 import { getMeta, META } from './db';
 import type { Sql } from './db';
 import { gatherPlans, plannable } from './plan';
 import type { PlanContext } from './plan';
-import { activeMilestones, blocksInRange, inboxCount, shownTasks } from './queries';
+import { activeMilestones, blocksInRange, completionsSince, doneTasks, inboxCount, shownTasks } from './queries';
 import type { BlockRow } from './queries';
 import { busyEvents } from './queue';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from './records';
@@ -18,7 +18,8 @@ import { isLive, slotContext, weeklySessions } from './slots';
 import { status } from './status';
 import type { StatusTone } from './status';
 import { isSignedOut, syncStatus } from './sync';
-import type { AwayPeriod, BlockResult, CalendarEvent, Instant, LocalDate, Milestone, Minutes, Practice, Project, Settings, Task, WeekPlan } from './types';
+import type { AwayPeriod, BlockResult, CalendarEvent, Instant, LocalDate, Milestone, Minutes, Practice, Project, Settings, Task, TaskCompletion, WeekPlan } from './types';
+import { aimMinutes } from './weekNumbers';
 
 /** Bumped only for a change an older widget would misread. A widget that finds a newer one says "Open Multiscale". */
 export const WIDGET_SNAPSHOT_VERSION = 1;
@@ -169,7 +170,7 @@ export async function loadWidgetData(sql: Sql, clock: Clock): Promise<WidgetData
  */
 async function loadWeek(sql: Sql, clock: Clock, plans: readonly WeekPlan[]): Promise<WidgetData['week']> {
   const range = weekRange(weekStart(today(clock)), clock.zone());
-  const [blocks, settings, projects, milestones, tasks, practices, away] = await Promise.all([
+  const [blocks, settings, projects, milestones, tasks, practices, away, done, completions] = await Promise.all([
     blocksInRange(sql, range),
     getSettings(sql),
     listRecords(sql, 'project'),
@@ -177,13 +178,26 @@ async function loadWeek(sql: Sql, clock: Clock, plans: readonly WeekPlan[]): Pro
     shownTasks(sql, { blocks: range }),
     listRecords(sql, 'practice'),
     listRecords(sql, 'away_period'),
+    // What was ticked in the week, which counts toward aims when it had no block.
+    doneTasks(sql, range),
+    completionsSince(sql, { since: range.from_utc }),
   ]);
-  return widgetWeek({ blocks, settings, projects, milestones, tasks, practices, away }, clock, plans);
+  return widgetWeek({ blocks, settings, projects, milestones, tasks, practices, away, done, completions }, clock, plans);
 }
 
 /** The This week widget's figures, from what loadWeek reads, or from every record, which works out the same. */
 export function widgetWeek(
-  { blocks, settings, projects, milestones, tasks, practices, away }: { blocks: BlockRow[]; settings: Settings; projects: Project[]; milestones: Milestone[]; tasks: Task[]; practices: Practice[]; away: AwayPeriod[] },
+  {
+    blocks,
+    settings,
+    projects,
+    milestones,
+    tasks,
+    practices,
+    away,
+    done,
+    completions,
+  }: { blocks: BlockRow[]; settings: Settings; projects: Project[]; milestones: Milestone[]; tasks: Task[]; practices: Practice[]; away: AwayPeriod[]; done: Task[]; completions: TaskCompletion[] },
   clock: Clock,
   plans: readonly WeekPlan[],
 ): WidgetData['week'] {
@@ -192,15 +206,10 @@ export function widgetWeek(
   const { placed } = slotContext({ week, availability: [], avoided: [], sources: [], calendar: null, blocks, clock });
   const weekPlan = plans.find((p) => p.week_start === week) ?? null;
 
-  // Planned time by aim, as planning's aim meter counts it: each block's minutes go to its task's project, else One offs
-  // for a one off.
-  const taskOf = new Map(blocks.map((b) => [b.id, b.task_id]));
-  const bucketOf = new Map(tasks.map((t) => [t.id, aimBucket(t)]));
-  const got: Record<string, Minutes> = {};
-  for (const s of placed) {
-    const bucket = bucketOf.get(taskOf.get(s.id!) ?? '');
-    if (bucket) got[bucket] = (got[bucket] ?? 0) + s.end - s.start;
-  }
+  // Time by aim, as Week counts it: each block's minutes go to its task's project, else One offs for a one off, and a task
+  // ticked from a day's list with no block adds its time.
+  const range = weekRange(week, clock.zone());
+  const got = aimMinutes({ placed, blocks, tasks, done, completions, from: range.from_utc, to: range.to_utc });
   const ctx: PlanContext = { settings, clock, away };
   const ranked = plannable(gatherPlans(projects, milestones, tasks), ctx);
   const plan = new Map(ranked.map((p) => [p.project.id, p]));

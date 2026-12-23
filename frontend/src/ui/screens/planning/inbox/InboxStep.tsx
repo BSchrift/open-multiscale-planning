@@ -1,6 +1,7 @@
-// Planning opens with the Inbox. Process opens its cards over the flow, told which week is being planned, so Add to
-// this week adds to that plan; a single row opens the cards on that item. The tag filter's slot after the title shows
-// only the items with the chosen tags, and Process then walks only those.
+// Planning opens with the Inbox while it has items. Process opens its cards over the flow, told which week is being
+// planned, so Add to this week adds to that plan; a single row opens the cards on that item. Once Process files the last
+// item, planning moves on. The tag filter's slot after the title shows only the items with the chosen tags, and Process
+// then walks only those.
 
 import { useId, useRef } from 'react';
 import { inboxTasks } from '../../../../core/queries';
@@ -15,7 +16,8 @@ import { InboxList, processWords } from '../../../components/inbox/InboxList';
 import { useHeadingAfterProcess } from '../../../components/inbox/useHeadingAfterProcess';
 import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
 
-export function InboxStep(props: { week: LocalDate; layout: Layout; onNext(): void }) {
+/** onEmptied: Process has closed with the Inbox empty. */
+export function InboxStep(props: { week: LocalDate; layout: Layout; onNext(): void; onEmptied(): void }) {
   const { week, layout } = props;
   const nav = useNav();
   const data = useQuery(async (sql) => {
@@ -27,7 +29,8 @@ export function InboxStep(props: { week: LocalDate; layout: Layout; onNext(): vo
   const statusId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = data?.rows.filter((r) => matchesFilter(r.tags, filter));
-  useHeadingAfterProcess(heading, shown?.length === 0);
+  // With tags chosen, Process can leave the items without them, so only an empty Inbox moves on.
+  useHeadingAfterProcess(heading, shown?.length === 0, undefined, data?.rows.length === 0 ? props.onEmptied : undefined);
   if (!data || !shown) return null;
   const { rows, settings } = data;
   const known = tags ?? [];

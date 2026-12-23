@@ -1,9 +1,9 @@
-// Planning a stretch is where a goal's backlog is tidied: its block on the Goals step, and Keep or Delete for what's
-// gone untouched, at desktop and phone sizes.
+// Planning a stretch is where a goal's backlog is tidied: its block on the Goals step, Keep or Drop for what's gone
+// untouched, and Make a project from these, at desktop and phone sizes.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, readRecord, seed } from './seed';
+import { expectTapTarget, openSeeded, planStretch, readRecord, seed, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -16,7 +16,7 @@ const records: Seed[] = [
   { type: 'settings', id: 'settings', fields: { plan_stretch: { last_planned: '2026-10-01' } } },
   { type: 'objective', id: 'g1', fields: { title: 'Learn to bake bread', state: 'active' } },
   { type: 'project', id: 'p1', fields: { objective_id: 'g1', title: 'Rye bread', state: 'active', start: '2026-10-01', end: '2027-06-30' } },
-  { type: 'project', id: 'backlog:g1', fields: { objective_id: 'g1', title: 'Learn to bake bread, Backlog', state: 'active', start: '2026-10-01', end: '2027-03-31' } },
+  { type: 'project', id: 'backlog:g1', fields: { objective_id: 'g1', title: 'Learn to bake bread, No project', state: 'active', start: '2026-10-01', end: '2027-03-31' } },
 ];
 const untouched: Seed = { type: 'task', id: 'k1', fields: { kind: 'project', project_id: 'backlog:g1', milestone_id: null, title: 'Ask Sam for his focaccia recipe', estimate_min: 20, order: 1 } };
 const fresh: Seed = { type: 'task', id: 'k2', fields: { kind: 'project', project_id: 'backlog:g1', milestone_id: null, title: 'Watch a shaping video', estimate_min: 60, order: 2 } };
@@ -29,7 +29,7 @@ async function openGoalsStep(page: Page) {
   await seed(page, [fresh]);
   // A tab on both layouts: on phone, Plan took Week's place in the tab bar.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
-  await page.getByRole('button', { name: 'Plan now' }).click();
+  await planStretch(page);
   await expect(page.getByRole('heading', { name: /Goals\. Are these still your goals\?/ })).toBeFocused();
 }
 
@@ -37,11 +37,11 @@ test("the Goals step shows each goal's backlog as a block, whose preview offers 
   const phone = info.project.name === 'phone';
   await openGoalsStep(page);
   const card = page.getByRole('region', { name: 'Learn to bake bread' });
-  const block = card.getByRole('button', { name: 'Open the backlog for Learn to bake bread' });
+  const block = card.getByRole('button', { name: 'Open Learn to bake bread, No project' });
   await expect(block).toContainText('2 tasks, 1h 20m, 1 untouched since Apr 2');
   if (phone) await expectTapTarget(block);
   await block.click();
-  const sheet = page.getByRole('dialog', { name: 'The backlog for Learn to bake bread' });
+  const sheet = page.getByRole('dialog', { name: 'Learn to bake bread, No project' });
   const group = sheet.getByRole('group', { name: 'Untouched since Apr 2' });
   await expect(group.getByText('Ask Sam for his focaccia recipe')).toBeVisible();
   await expect(sheet.getByText('Watch a shaping video')).toBeVisible();
@@ -57,4 +57,60 @@ test("the Goals step shows each goal's backlog as a block, whose preview offers 
   await page.getByRole('button', { name: 'Undo: Kept Ask Sam for his focaccia recipe.' }).click();
   // Keep only restarts the task's clock, as the spec says, so its Undo clears kept_at and the task stays touched.
   await expect.poll(async () => (await readRecord(page, 'task', 'k1'))?.kept_at ?? null).toBeNull();
+});
+
+/** Review screens of what's on screen, light and dark, and on phone at the largest text size too. */
+async function shots(page: Page, name: string, phone: boolean) {
+  if (!SHOTS) return;
+  for (const body of phone ? [17, 53] : [17]) {
+    if (body !== 17) await textSize(page, body);
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.screenshot({ path: `${SHOTS}/${name}-${phone ? 'phone' : 'desktop'}-${scheme}${body === 17 ? '' : '-largest'}.png` });
+    }
+  }
+  if (phone) await textSize(page, 17);
+  await page.emulateMedia({ colorScheme: 'light' });
+}
+
+test('make a project from these: tick tasks in the backlog preview, name the project, and Undo puts them back', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await openGoalsStep(page);
+  const card = page.getByRole('region', { name: 'Learn to bake bread' });
+  await card.getByRole('button', { name: 'Open Learn to bake bread, No project' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Learn to bake bread, No project' });
+  const toggle = sheet.getByRole('button', { name: 'Make a project from these' });
+  await shots(page, 'stretch-preview', phone);
+  if (phone) await expectTapTarget(toggle);
+  await toggle.click();
+  const watch = sheet.getByRole('checkbox', { name: 'Select Watch a shaping video' });
+  await expect(watch).not.toBeChecked();
+  await watch.check();
+  await expect(sheet.getByText('1 selected')).toBeVisible();
+  const make = sheet.getByRole('button', { name: 'Make a project' });
+  if (phone) for (const target of [make, sheet.getByRole('button', { name: 'Select all' }), sheet.getByRole('button', { name: 'Cancel', exact: true })]) await expectTapTarget(target);
+  if (phone) {
+    // At the largest text size the bar wraps, so Cancel stays on screen.
+    await textSize(page, 53);
+    const cancel = await sheet.getByRole('button', { name: 'Cancel', exact: true }).boundingBox();
+    expect(cancel!.x + cancel!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await textSize(page, 17);
+  }
+  await shots(page, 'stretch-select', phone);
+  await make.click();
+  const form = page.getByRole('form', { name: 'New project from 1 task' });
+  await form.getByRole('textbox', { name: 'Name' }).fill('Shaping');
+  await shots(page, 'stretch-make-project', phone);
+  await form.getByRole('button', { name: 'Make project' }).click();
+  const made = card.getByRole('button', { name: 'Open project Shaping' });
+  await expect(made).toBeFocused();
+  await expect(sheet).toHaveCount(0);
+  await shots(page, 'stretch-made', phone);
+  const moved = await readRecord(page, 'task', 'k2');
+  expect(await readRecord(page, 'project', String(moved!.project_id))).toMatchObject({ title: 'Shaping', objective_id: 'g1', state: 'active' });
+  expect((await readRecord(page, 'task', 'k1'))?.project_id).toBe('backlog:g1');
+
+  await page.getByRole('button', { name: 'Undo: Made Shaping with 1 task.' }).click();
+  await expect.poll(async () => (await readRecord(page, 'task', 'k2'))?.project_id).toBe('backlog:g1');
+  await expect(made).toHaveCount(0);
 });

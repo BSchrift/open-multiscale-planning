@@ -18,3 +18,8 @@
 [data-layout] .oneoffs .oofinished h3 {
   margin-top: var(--space-2);
 }
+
+/* With no Add task on its line, Done today starts where the page's other folds do. */
+.oneoffs .taskfoot > .tasksdone {
+  margin-left: 0;
+}

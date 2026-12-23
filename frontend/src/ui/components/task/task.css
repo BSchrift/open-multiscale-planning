@@ -163,6 +163,7 @@ label.taskline {
 .taskline > .rowtrail {
   flex: none;
   align-self: center;
+  margin-inline-start: var(--space-3);
   padding-block: var(--space-2);
 }
 
@@ -177,6 +178,7 @@ label.taskline {
 
 :root[data-text='large'] .taskline > .rowtrail {
   flex-basis: 100%;
+  margin-inline-start: 0;
 }
 
 :root[data-text='large'] .taskline > .rowtrail > .btn {
@@ -192,4 +194,11 @@ label.taskline {
 /* Its pills are centred on the meta line and add nothing to its height, so a row with one keeps the others' lines. */
 .taskline .dlmeta > :is(.pill, .tagpills) {
   margin-block: calc(-1 * var(--space-1));
+}
+
+/* At the large text sizes a tag shows whole, wrapping inside its pill when it must. */
+:root[data-text='large'] .taskline .tagpill {
+  padding-inline: 0.5em;
+  white-space: normal;
+  overflow-wrap: break-word; min-width: 0;
 }

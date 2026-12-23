@@ -7,7 +7,7 @@
 // or on the new page, the page takes taps while it comes in, nothing scrolls sideways, and with reduced motion nothing
 // runs at all. No fixed waits: each waits on the motion's own end, or holds it where the test looks.
 import { expect, test } from './platform';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { openSeeded, pane, textSize } from './seed';
 import type { Seed } from './seed';
 
@@ -211,6 +211,49 @@ test('a fold eases open and shut, revealing its content at its own height, keepi
   await held.go();
   expect(await stillRunning(page)).toBe(0);
 });
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`a field drawn with a fold's opening has focus as the tap is handled, ${reducedMotion === 'reduce' ? 'with reduced motion' : 'before it eases open'}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    await page.emulateMedia({ reducedMotion });
+    await openGoals(page, [{ type: 'task', id: 'o1', fields: { kind: 'one_off', title: 'Tidy the shed', estimate_min: 30 } }]);
+    // An iPhone brings its keyboard, or a date's calendar, up only for a field given focus while the tap is handled, so
+    // it's read then, before a frame, not once the fold has opened. Nor has what the fold is in grown yet: it eases.
+    const focusedByTap = (button: Locator) =>
+      button.evaluate(async (b) => {
+        const heights = () => new Map([...document.querySelectorAll('.foldbox')].map((f) => [f, f.parentElement!.getBoundingClientRect().height]));
+        const before = heights();
+        (b as HTMLElement).click();
+        // React draws the change in a microtask queued as the click was handled.
+        await Promise.resolve();
+        const at = document.activeElement;
+        const fold = at?.closest('.foldbox');
+        const name = at instanceof HTMLInputElement ? (at.getAttribute('aria-label') ?? at.labels?.[0]?.textContent) : at?.tagName;
+        return { name, grown: fold ? Math.round(heights().get(fold)! - (before.get(fold) ?? 0)) : null };
+      });
+    const at = (name: string) => ({ name, grown: reducedMotion === 'reduce' ? expect.any(Number) : 0 });
+    const nav = page.getByRole('navigation', { name: 'Main' });
+    if (phone) {
+      expect(await focusedByTap(page.getByRole('button', { name: 'New goal', exact: true }))).toEqual(at('New goal'));
+      expect(await stillRunning(page)).toBe(0);
+      await expect(page.getByRole('textbox', { name: 'New goal' })).toBeFocused();
+      await nav.getByRole('button', { name: 'More' }).click();
+      await page.getByRole('button', { name: /^One offs/ }).click();
+    } else await nav.getByRole('button', { name: 'One offs' }).click();
+    expect(await focusedByTap(page.getByRole('button', { name: 'Add date for Tidy the shed' }))).toEqual(at('Date'));
+    expect(await stillRunning(page)).toBe(0);
+    await expect(page.getByRole('form', { name: 'Dates for Tidy the shed' }).getByLabel('Date', { exact: true })).toBeFocused();
+
+    // The same form on an Inbox item's card in Process, from Add details.
+    await nav.getByRole('button', { name: /^Inbox/ }).click();
+    await page.getByRole('button', { name: 'Process 1 item' }).click();
+    const process = page.getByRole('dialog', { name: 'Process Inbox' });
+    await process.getByRole('button', { name: 'Add details' }).click();
+    expect(await focusedByTap(page.getByRole('menuitem', { name: 'Date' }))).toEqual(at('Date'));
+    expect(await stillRunning(page)).toBe(0);
+    await expect(process.getByLabel('Date', { exact: true })).toBeFocused();
+  });
+}
 
 test('a second tap while a fold moves turns it around from where it is', async ({ page }) => {
   await openGoals(page);

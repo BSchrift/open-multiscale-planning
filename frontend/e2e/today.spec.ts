@@ -53,8 +53,8 @@ test('the Now card: Start counts down, Mark done now frees the time, and Undo pu
   if (phone) await expectTapTarget(done);
   await done.click();
   await expect(page.getByText('Marked Write the report done, free until 4pm.')).toBeVisible();
-  // On phone the now line says it, with the next block marked Next on the day.
-  await expect((phone ? page : now).getByText('Free until 4pm', { exact: true })).toBeVisible();
+  // On phone the now line's name says it, since the block finished early is still drawn across now.
+  await expect(phone ? page.getByRole('img', { name: 'Now, 2pm, free until 4pm' }) : now.getByText('Free until 4pm', { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('today-free.png') });
 
   await page.getByRole('button', { name: 'Undo' }).click();

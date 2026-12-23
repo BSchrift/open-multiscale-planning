@@ -223,8 +223,14 @@
   text-align: center;
 }
 
-:root[data-text='large'] [data-layout='phone'] .wday.sched {
+[data-layout='phone'] .wday.sched {
   height: auto;
+  min-height: 132px;
+}
+
+/* The row keeps its height as its words grow, so the gaps give way first. */
+:root[data-text='large'] [data-layout='phone'] .sfdays .wday {
+  gap: 0;
 }
 
 [data-layout='phone'] .sfdays .wshape {

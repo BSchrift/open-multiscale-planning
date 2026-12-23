@@ -20,6 +20,17 @@ final class SeedTimeTests: XCTestCase {
         XCTAssertEqual(clockShift(now: at("2026-11-02T21:00"), to: 20, 50, calendar: calendar), (23 * 60 + 50) * 60)
     }
 
+    /// A test launched just before 10am reads the same day once the real clock is past it, when the next 10am is a day on.
+    func testASeededAppsTodayStaysTheDayItWasLaunchedOnOnceTheRealClockPassesTenAM() {
+        let launched = at("2026-12-23T09:59"), later = at("2026-12-23T10:01")
+        XCTAssertEqual(startClock(now: launched, calendar: calendar), 60)
+        XCTAssertEqual(later.addingTimeInterval(clockShift(now: later, calendar: calendar)), at("2026-12-24T10:00"))
+        XCTAssertEqual(appToday(), at("2026-12-23T10:00"))
+        // Launched after it, the app's day is the next.
+        _ = startClock(now: later, calendar: calendar)
+        XCTAssertEqual(appToday(), at("2026-12-24T10:00"))
+    }
+
     func testASeedOnTheRealClockWaitsOutTheLastTenMinutesOfTheDay() {
         XCTAssertEqual(seedTime(now: at("2026-11-02T00:05"), calendar: calendar), at("2026-11-02T00:05"))
         XCTAssertEqual(seedTime(now: at("2026-11-02T12:00"), calendar: calendar), at("2026-11-02T12:00"))

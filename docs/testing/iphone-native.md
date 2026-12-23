@@ -98,6 +98,7 @@ OfflineUITests.swift also extends SignedInUITests with three sync tests, the las
 | --- | --- | --- |
 | `testASeededAppsClockRunsFromTheNextTenAM` | none | A unit test of the iPhone suite's own clockShift helper in MultiscaleUITests.swift, with no app launched, so it guards only the iPhone tests. |
 | `testASeededAppsClockCanRunFromTheNextOfAnotherTimeOfDay` | none | A unit test of clockShift with another time of day, with no app launched, so it guards only the iPhone tests. |
+| `testASeededAppsTodayStaysTheDayItWasLaunchedOnOnceTheRealClockPassesTenAM` | none | A unit test of startClock and appToday, the iPhone suite's own helpers, with a launch either side of 10am and no app launched, so it guards only the iPhone tests. |
 | `testASeedOnTheRealClockWaitsOutTheLastTenMinutesOfTheDay` | none | A unit test of the iPhone suite's own seedTime helper, with no app launched, so it guards only the iPhone tests. |
 
 ### TodayUITests

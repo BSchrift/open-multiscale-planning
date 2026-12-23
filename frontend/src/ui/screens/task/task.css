@@ -8,6 +8,10 @@
   gap: 0;
   padding: 0;
   overflow: hidden;
+  /* The space a phone sheet keeps above its buttons as it scrolls (shell.css) is for what scrolls in here instead
+     (below). Kept on the sheet too, WebKit slid the whole popup up to make it, leaving a blank under it at the
+     accessibility text sizes. */
+  scroll-padding-bottom: 0;
 }
 
 [data-layout] .taskpopform {
@@ -117,6 +121,9 @@
   overflow-x: hidden;
   overscroll-behavior: contain;
   padding: var(--space-2) var(--space-4) var(--space-3);
+  /* The browser scrolls the line being typed only just into view, against the bar's edge or a part of a pixel past it.
+     It stops short of the bar instead, by the gap the other sheets leave (shell.css). */
+  scroll-padding-bottom: var(--space-4);
   border-top: 1px solid var(--hairline);
 }
 
@@ -203,6 +210,7 @@
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
+  scroll-padding-bottom: var(--space-4);
 }
 
 [data-layout='phone'] .sheet.taskpop.big .taskpopbody {

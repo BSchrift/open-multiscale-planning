@@ -311,11 +311,6 @@ private extension PlanningUITests {
         gone(picker, file: file, line: line)
     }
 
-    /// The seeded app's today: its clock runs from the next 10am (launchApp).
-    func appToday() -> Date {
-        Calendar.current.startOfDay(for: Date().addingTimeInterval(clockShift(now: Date())))
-    }
-
     func days(_ day: Date, _ count: Int) -> Date {
         Calendar.current.date(byAdding: .day, value: count, to: day)!
     }

@@ -265,6 +265,7 @@ test('phone at the largest text: the check grows to 96 points and Inbox clear st
   await nav(page).getByRole('button', { name: 'Inbox', exact: true }).click();
   const clear = inboxPane(page).locator('.inboxclear');
   await expect(clear).toHaveText('Inbox clear');
+  await screenStill(page);
   expect((await clear.locator('.doneck').boundingBox())!.width).toBe(96);
   const words = (await clear.locator('p').boundingBox())!;
   expect(words.y + words.height).toBeLessThanOrEqual((await page.getByRole('button', { name: 'Capture a task' }).boundingBox())!.y);

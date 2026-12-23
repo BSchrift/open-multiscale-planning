@@ -73,13 +73,11 @@ test('phone: a press that puts a toast away still presses the button that moves 
 
 const CHOICES = ['Place here', 'Leave unscheduled', 'Remove from this week', 'Place later'] as const;
 
-/** Which of Schedule's four choices a message is over, wherever the step is scrolled to bring each into view. */
-async function covered(page: Page): Promise<string[]> {
-  const found: string[] = [];
-  for (const name of CHOICES) {
-    for (const block of ['start', 'center', 'end'] as const) {
-      await page.locator('.schchoices').getByRole('button', { name }).evaluate((el, block) => el.scrollIntoView({ block }), block);
-      const over = () =>
+/** No message is over any of Schedule's four choices. One moves on the scroll's own event, which can come a few frames after it. */
+const clear = (page: Page, when: string) =>
+  expect
+    .poll(
+      () =>
         page.evaluate(() =>
           [...document.querySelectorAll('.toast, .pktoast')].flatMap((message) => {
             const m = message.getBoundingClientRect();
@@ -88,13 +86,19 @@ async function covered(page: Page): Promise<string[]> {
               return Math.min(m.right, b.right) - Math.max(m.left, b.left) > 0.5 && Math.min(m.bottom, b.bottom) - Math.max(m.top, b.top) > 0.5 ? [button.textContent!] : [];
             });
           }),
-        );
-      // The message moves on the scroll's own event, which comes with the next frame.
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-      found.push(...(await over()).map((button) => `${button}, scrolled to ${name} at the ${block}`));
+        ),
+      { message: `choices under a message ${when}`, timeout: 2000 },
+    )
+    .toEqual([]);
+
+/** The same wherever the step is scrolled to bring each into view. */
+async function clearThroughout(page: Page, when: string) {
+  for (const name of CHOICES) {
+    for (const block of ['start', 'center', 'end'] as const) {
+      await page.locator('.schchoices').getByRole('button', { name }).evaluate((el, block) => el.scrollIntoView({ block }), block);
+      await clear(page, `${when}, scrolled to ${name} at the ${block}`);
     }
   }
-  return found;
 }
 
 for (const size of [17, 53]) {
@@ -122,6 +126,7 @@ for (const size of [17, 53]) {
       const was = await dock.getByRole('group').getAttribute('aria-label');
       const button = page.locator('.schchoices').getByRole('button', { name });
       await button.scrollIntoViewIfNeeded();
+      await clear(page, `as ${name} is pressed`);
       await expectOnTop(button);
       await press(page, button);
       if (name === 'Remove from this week') await page.getByRole('dialog', { name: /^Remove .* from this week$/ }).getByRole('button', { name: 'Remove', exact: true }).click();
@@ -137,15 +142,15 @@ for (const size of [17, 53]) {
       await expect(toast).toContainText('done.');
       await step('Schedule');
       await expect(toast).toBeVisible();
-      expect(await covered(page), `from Pick, before ${name}`).toEqual([]);
+      await clearThroughout(page, `from Pick, before ${name}`);
       await choose(name);
-      expect(await covered(page), `after ${name}`).toEqual([]);
+      await clearThroughout(page, `after ${name}`);
     }
     // One after another, each pressed with the last one's message still up.
     for (const name of CHOICES) {
       await expect(message).toBeVisible();
       await choose(name);
-      expect(await covered(page), `after ${name}, again`).toEqual([]);
+      await clearThroughout(page, `after ${name}, again`);
     }
   });
 }

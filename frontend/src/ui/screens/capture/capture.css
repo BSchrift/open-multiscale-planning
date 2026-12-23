@@ -284,6 +284,29 @@
   overflow-wrap: anywhere;
 }
 
+/* On desktop it's never taller than the window below where it opens: the fields scroll and the foot stays pinned, so
+   Cancel and Save are in reach in a short window. Search, which shares the sheet, has its own limit. */
+[data-layout='desktop'] .capsheet:not(.srsheet) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 18vh - var(--space-4));
+  max-height: calc(100dvh - 18dvh - var(--space-4));
+}
+
+[data-layout='desktop'] .capsheet:not(.srsheet) > form {
+  min-height: 0;
+  overflow-y: auto;
+  /* A field reached with Tab stops clear of the foot. */
+  scroll-padding-bottom: var(--space-16);
+}
+
+[data-layout='desktop'] .capsheet:not(.srsheet) .capfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-raised);
+  background: var(--raised);
+}
+
 /* Beside the draft, with no scrim, so the time chosen stays in view. */
 [data-layout='desktop'] .capoverlay.beside {
   background: transparent;
@@ -292,6 +315,8 @@
 [data-layout='desktop'] .capoverlay.beside .capsheet {
   position: absolute;
   width: min(420px, calc(100vw - var(--space-4)));
+  max-height: calc(100vh - var(--space-4));
+  max-height: calc(100dvh - var(--space-4));
 }
 
 @media (prefers-reduced-motion: reduce) {

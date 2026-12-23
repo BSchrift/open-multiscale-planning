@@ -29,7 +29,7 @@
 :where([data-layout]) .planning .rtag.red{border-color:var(--danger);background:var(--danger-tint);color:var(--danger)}
 :where([data-layout]) .planning .rtag.blue{border-color:var(--hairline);background:var(--accent-tint);color:var(--project-ink)}
 :where([data-layout]) .planning .rtag.new::before{border-radius:var(--radius-circle);transform:none;background:currentColor}
-:where([data-layout]) .planning .pproj.oo{box-shadow:inset 4px 0 0 var(--oneoff)}
+:where([data-layout]) .planning .pproj.oo,:where([data-layout]) .planning .pproj.oo .pph{box-shadow:inset 4px 0 0 var(--oneoff)}
 :where([data-layout]) .planning .pproj.oo .pn{color:var(--oneoff-ink)}
 :where([data-layout]) .planning .pinbox{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);margin:var(--space-2) 0 var(--space-1) var(--space-4);color:var(--ink-2)}
 :where([data-layout]) .planning .pinbox .link{min-height:var(--tap)}
@@ -111,15 +111,19 @@
 :where([data-layout]) .planning .ppaim .mmeter{flex:none;width:92px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
 :where([data-layout='phone']) .planning .ppaim{flex:none}
 :where([data-layout='phone']) .planning .ppaim .mmeter{width:48px;min-width:0;height:6px}
-/* Other projects: a heading, then a line per project, which opens it in place. */
+/* Other projects: a heading, then each project, whose name is a button that closes it to a line. */
 :where([data-layout]) .planning .pothers{display:flex;flex-direction:column;border-top:1px solid var(--hairline)}
 :where([data-layout]) .planning .pothh{margin:0;padding:var(--space-3) var(--space-4) var(--space-1);font-size:var(--fs-meta);font-weight:var(--fw-strong);color:var(--ink-2)}
-:where([data-layout]) .planning .pquiet{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:44px;padding:var(--space-2) var(--space-4);border:0;border-top:1px solid var(--hairline);background:transparent;color:var(--ink);font-size:var(--fs-body);font-weight:var(--fw-strong);text-align:left}
-:where([data-layout]) .planning .pquiet:hover{background:var(--wash)}
-:where([data-layout]) .planning .pquiet .pn{min-width:0;overflow-wrap:anywhere}
-:where([data-layout]) .planning .pquiet .ppr{flex:none;margin-left:auto}
-:where([data-layout]) .planning .pquiet .ico{flex:none;color:var(--ink-2)}
-:where([data-layout]) .planning .pothers .pproj{border-top:1px solid var(--hairline)}
+:where([data-layout]) .planning .pothers .pph{padding:0}
+:where([data-layout]) .planning .pphb{flex:1 1 auto;display:flex;flex-wrap:inherit;align-items:center;gap:var(--space-2);min-width:0;min-height:44px;padding:var(--space-1) var(--space-4);border:0;background:transparent;color:inherit;font:inherit;text-align:left;white-space:inherit}
+:where([data-layout]) .planning .pphw{flex:1 1 0;display:flex;flex-wrap:inherit;align-items:center;gap:var(--space-1) var(--space-2);min-width:0}
+:where([data-layout]) .planning .pphb .pn{overflow-wrap:anywhere}
+:where([data-layout]) .planning .pphb .ppr{flex:none}
+:where([data-layout]) .planning .pphb .ico{flex:none;color:var(--ink-2)}
+/* Its rows wrap in the card's width at the largest text, as those in the list itself do. */
+:where([data-layout]) .planning .pothers .foldbox{grid-template-columns:minmax(0,1fr)}
+:where([data-layout]) .planning .pothers .pproj{padding-bottom:0;border-top:1px solid var(--hairline)}
+:where([data-layout]) .planning .pothers .foldin{padding-bottom:var(--space-2)}
 /* Add suggested: the list under each project with each one's time, the week's grid beside it on desktop, the footer pinned. */
 :where([data-layout]) .sgsheet{display:flex;flex-direction:column}
 :where([data-layout='desktop']) .sheet.sgsheet{max-width:min(1240px, 94vw);max-height:calc(100vh - 2 * var(--space-8))}
@@ -192,10 +196,12 @@
 :where([data-layout='phone']) .planning .seg>button{flex:1 1 0;min-height:var(--tap);padding:var(--space-1) var(--space-3);border:0;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);font-size:var(--fs-meta)}
 :where([data-layout='phone']) .planning .seg>button[aria-pressed='true']{background:var(--card);color:var(--ink);font-weight:var(--fw-strong);box-shadow:var(--shadow-1)}
 :where([data-layout='phone']) .planning .pproj{padding:0 var(--space-2) var(--space-1)}
-/* The real heading sticks as its tasks scroll under it: one line, 44px at most, and a focused row is never under it.
+/* The real heading sticks as its tasks scroll under it, on the card's colour so they don't show through: one line, 44px
+   at most, and a focused row is never under it.
    Where there's little height, or the text is large, it stays put. */
 :where([data-layout='phone']) .planning .pkscroll{scroll-padding-top:44px}
-:where([data-layout='phone']) .planning .pph{position:sticky;top:-16px;z-index:calc(var(--z-raised) + 2);flex-wrap:nowrap;max-height:44px;margin:0 calc(-1 * var(--space-2));padding:var(--space-1) var(--space-3);font-size:var(--fs-label);white-space:nowrap}
+:where([data-layout='phone']) .planning .pph{position:sticky;top:-16px;z-index:calc(var(--z-raised) + 2);flex-wrap:nowrap;max-height:44px;margin:0 calc(-1 * var(--space-2));padding:var(--space-1) var(--space-3);background:linear-gradient(var(--wash),var(--wash)),var(--card);font-size:var(--fs-label);white-space:nowrap}
+:where([data-layout='phone']) .planning .pphb{padding:var(--space-1) var(--space-3)}
 :where([data-layout='phone']) .planning .pph .pn{overflow:hidden;text-overflow:ellipsis}
 :where([data-layout='phone']) .planning .pph .rtag{flex:none}
 @media (max-height:37.5em){:where([data-layout='phone']) .planning .pph{position:static;flex-wrap:wrap;max-height:none;white-space:normal}}
@@ -307,9 +313,13 @@
 :where([data-layout]) .planning .pkadd .addlink:hover{background:var(--accent-tint)}
 :where([data-layout]) .planning .pkadd .addlink.oo{color:var(--oneoff)}
 :where([data-layout]) .planning .pkadd .dot{color:var(--ink-3)}
-:where([data-layout]) .planning .pproj>.inlineform,:where([data-layout]) .planning .pproj>.addform{margin:var(--space-1) 0;padding:var(--space-3) var(--space-3);border-radius:var(--radius-control);background:var(--accent-tint);box-shadow:inset 0 0 0 1px var(--hairline)}
+:where([data-layout]) .planning :is(.pproj,.pproj>.foldbox>.foldin)>:is(.inlineform,.addform){margin:var(--space-1) 0;padding:var(--space-3) var(--space-3);border-radius:var(--radius-control);background:var(--accent-tint);box-shadow:inset 0 0 0 1px var(--hairline)}
 :where([data-layout='phone']) .planning .pkadd{min-height:var(--tap)}
 :where([data-layout='phone']) .planning .pkadd .addlink{min-height:var(--tap)}
+/* At the accessibility sizes the two links go one under the other. */
+:where([data-layout='phone']) .flowpane.big .planning .pkadd{flex-direction:column;align-items:flex-start}
+:where([data-layout='phone']) .flowpane.big .planning .pkadd .dot{display:none}
+:where([data-layout='phone']) .flowpane.big .planning .pkadd .addlink{text-align:left}
 /* A goal's backlog group: a disclosure, closed at first, with a hollow ring's blue edge rather than a project's stripe. */
 :where([data-layout]) .planning .blfold{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--tap);padding:var(--space-2) var(--space-4);border:0;border-left:2px solid var(--hairline);background:transparent;color:var(--ink);text-align:left;font:inherit}
 :where([data-layout]) .planning .blfold:hover{background:var(--wash)}

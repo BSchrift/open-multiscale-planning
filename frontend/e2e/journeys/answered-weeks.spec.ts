@@ -18,8 +18,6 @@ async function planWeek(page: Page, phone: boolean, picks: readonly string[]) {
   await tab(page, phone, 'Today');
   // Nothing in the Inbox, so planning opens on Pick tasks.
   await startPlanningThenUndo(page);
-  // With no aim and nothing that needs you, the draft starts under Other projects, and opens in place.
-  await page.getByRole('button', { name: /^Show Finish the first draft, \d+ tasks$/ }).click();
   const project = page.getByRole('region', { name: 'Finish the first draft' });
   for (const t of picks) await project.getByRole('button', { name: new RegExp(`^Add .*to this week: ${t}$`) }).click();
   const steps = page.getByRole('navigation', { name: 'Planning steps' });

@@ -309,7 +309,7 @@ export function WeekGrid(props: WeekGridProps) {
 
   return (
     <div className="gridbox">
-      <div ref={grid} className="grid" role="group" aria-label="Week calendar">
+      <div ref={grid} className={held ? 'grid drafting' : 'grid'} role="group" aria-label="Week calendar">
         <div className="hours" aria-hidden="true" style={{ height: gridH, marginTop: `calc(48px + ${laneH}px)` }}>
           {hours.map((h) => (
             <span key={h} style={{ top: (h * 60 - FROM) * (hr / 60) }}>

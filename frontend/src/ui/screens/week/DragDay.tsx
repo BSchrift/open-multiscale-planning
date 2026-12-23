@@ -62,12 +62,14 @@ export function DragDay(props: {
   /** An hour's height: Week's pinch zoom, or the usual. */
   hour?: number;
   /**
-   * A press held on empty time drafts an hour there and opens Capture on it. The caller leaves it off while a block is
-   * selected or being placed; it's off while one is held or being placed here.
+   * A press held on empty time drafts an hour there and opens Capture on it, a block waiting to be placed or not. It's off
+   * while a block is held.
    */
   holdToCreate?: boolean;
   /** New task, from the caller: an hour from this minute, with Capture open on it, as a hold drafts one, hold on or off. */
   newAt?: { date: LocalDate; minute: number } | null;
+  /** A new task's draft has begun, held or from newAt. */
+  onDraft?(): void;
 }) {
   const { date, ctx, floor, moving, ghosts = [], hour = HOUR_PX } = props;
   const y = (m: number) => ((m - DAY_FROM) * hour) / 60;
@@ -102,7 +104,8 @@ export function DragDay(props: {
     at: (_x, py) => ({ date, minute: DAY_FROM + (py * 60) / hour }),
     move: (s, _dx, dy, _el, mode = 'move') => dragResult(s, mode, 0, (dy * 60) / hour, [], bounds),
     earliest: ctx.earliest,
-    off: !props.holdToCreate || !!moving || !!lifted || !!preview || !!props.selected,
+    off: !props.holdToCreate || !!lifted || !!preview,
+    onDraft: props.onDraft,
   });
   const held = holdNew.draft?.slot.date === date ? holdNew.draft.slot : undefined;
   const newAt = props.newAt;
@@ -224,7 +227,7 @@ export function DragDay(props: {
     <div className="daywrap">
       <div
         ref={measure}
-        className="day dragday"
+        className={held ? 'day dragday drafting' : 'day dragday'}
         style={{ height: y(DAY_TO), '--hour': `${hour}px` } as CSSProperties}
         data-drop-date={date}
         // Empty time is the day itself and its closed hours; a block, an event or a suggested time keeps its own press.

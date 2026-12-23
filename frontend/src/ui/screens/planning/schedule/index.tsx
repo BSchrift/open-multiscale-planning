@@ -7,8 +7,8 @@
 // in a strip over one day, with the current task in a dock. A task can be taken out of this week from the list, and a
 // placed task's block can finish the task, as Done does in Today's block popup. A task's row, block or name opens its
 // popup, and a row or block is chosen behind it; nothing moves until it's dragged or placed. A new task can be made
-// while one waits: on desktop from a right-click on empty time, on phone from + in the step's bar; a hold on empty time
-// makes one once none waits. The tag filter's slot at the top keeps to the list only the picked tasks with the chosen tags.
+// while one waits, by a hold on empty time as on Today and Week, on desktop also by a mouse dragged on it or a right-click,
+// on phone also from + in the step's bar; the one waiting stays where it is. The tag filter's slot at the top keeps to the list only the picked tasks with the chosen tags.
 //
 // shortcut: blocks outside the tag filter aren't veiled on the week yet; they will be once Today and Week veil theirs.
 
@@ -192,6 +192,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const usual = cur?.practice && !editB ? practiceSlots(cur.practice, ctx, model.weekPlan?.skipped_sessions ?? []) : null;
   const draftSlot = !cur || editB ? null : (drafts[draftKey] ?? usual?.[0] ?? defaultSlot(Math.min(cur.toPlace, cur.length), cur.work, ctx));
   const setDraft = (slot: Slot) => setDrafts((d) => ({ ...d, [draftKey]: slot }));
+  // A new task fills its day a little, which can move a suggested time to an emptier one, so the task waiting is kept
+  // where it's drawn before one is made.
+  const keepWaiting = () => draftSlot && setDraft(draftSlot);
   const b: Slot | null = editB ?? draftSlot;
   // Placing takes what the draft overlaps off the calendar, to place again. Until then it only floats over them, and
   // what's under way or done with stays.
@@ -743,9 +746,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
               ghosts={ghosts}
               editing
               lockPast
-              // Hold to create: never while the step's task is being placed or a placed block is chosen. New task here, always.
-              holdOff={!!b}
+              // Hold to create, and New task here, even while the step's task waits: one nearly always does.
               newTaskMenu
+              onDraft={keepWaiting}
               onChange={(id, slot) => {
                 const x = blockOf(id);
                 if (id === 'draft') setDraft(slot);
@@ -855,9 +858,10 @@ export function ScheduleStep(props: ScheduleStepProps) {
                 .filter((o) => o.date === day)
                 .map((o) => ({ ...o, end: o.start + len, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => moveTo(o) }))}
               selected={editB?.id ?? null}
-              // Never while the step's task is being placed or a placed block is chosen. New task, always.
-              holdToCreate={!b}
+              // Even while the step's task waits: one nearly always does.
+              holdToCreate
               newAt={newAt}
+              onDraft={keepWaiting}
               onMoving={setDraft}
               onDone={() => void place()}
               onChange={changeBlock}

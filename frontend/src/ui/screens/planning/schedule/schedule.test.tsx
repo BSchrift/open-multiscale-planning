@@ -1089,15 +1089,85 @@ describe.each(['desktop', 'phone'] as const)('hold to create in Schedule, on %s'
     await w.create('time_block', { task_id: 't1', start: at('2026-11-03', 9), end: at('2026-11-03', 10), tz: ZONE }, 'b1');
   };
 
-  it('a hold on empty time drafts nothing while the step’s task is being placed', async () => {
+  /** Today's column or day, where the step's first task waits from 2pm to 4pm, so a new task there adds to its day. */
+  const today = () => (layout === 'phone' ? target() : document.querySelector<HTMLElement>(`.colbody[data-drop-date="${WEEK}"]`)!);
+  const waiting = () => document.querySelector<HTMLElement>('.evdraft, .dragblock.draft');
+  // Nothing says when it's due, so its suggested time goes to the emptiest day, which is today until something is there.
+  const undated = async (w: Writer) => {
+    await w.create('project', { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-15' }, 'report');
+    await w.create('task', { kind: 'project', project_id: 'report', title: 'Collect the sources', estimate_min: 120 }, 't1');
+    await setWeekPick(w, WEEK, 't1', 120);
+  };
+
+  it('while the step’s task waits, a hold on empty time drafts an hour there, and saving it leaves the task waiting where it was', async () => {
+    const waitingAt = () => screen.getByText('Mon Nov 2, 5pm to 7pm (2h)');
+    const t = await open({ layout, seed: undated });
+    await waitFor(() => expect(waiting()).toHaveTextContent(/^Collect the sources/));
+    fireEvent.pointerDown(today(), { clientX: 20, clientY: y(20 * 60), button: 0, pointerType, pointerId: 1 });
+    await pass(450);
+    expect(draft()).toHaveAttribute('title', '8pm to 9pm');
+    expect(t.platform.haptics).toEqual(['light']);
+    letGo(20 * 60);
+    const capture = await screen.findByRole('dialog', { name: 'Capture' });
+    expect(waitingAt()).toBeInTheDocument();
+    await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), 'Book dentist');
+    await userEvent.click(within(capture).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(draft()).toBeNull());
+    const item = (await listRecords(t.db, 'task')).find((x) => x.kind === 'inbox')!;
+    expect(await blocks(t, item.id as string)).toEqual([[at(WEEK, 20), at(WEEK, 21)]]);
+    // Drawn in the step, and today, with more on it now, is still where the task waits, still to be placed.
+    await waitFor(() => expect([...document.querySelectorAll('.colbody .ev, .dragday .cev')].some((e) => e.textContent?.includes('Book dentist'))).toBe(true));
+    expect(waiting()).toHaveTextContent(/^Collect the sources/);
+    expect(waitingAt()).toBeInTheDocument();
+    expect(await blocks(t, 't1')).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
+    await waitFor(async () => expect(await blocks(t, 't1')).toEqual([[at(WEEK, 17), at(WEEK, 19)]]));
+  });
+
+  it('while the step’s task waits, Cancel in Capture saves nothing and the task still waits where it was', async () => {
     const t = await open({ layout });
-    // The step's first task, waiting at its best time to be placed.
-    await waitFor(() => expect(document.querySelector('.evdraft, .dragblock.draft')).toHaveTextContent(/^Collect the sources/));
+    await waitFor(() => expect(waiting()).toHaveTextContent(/^Collect the sources/));
     await hold(18 * 60);
     letGo(18 * 60);
+    await screen.findByRole('dialog', { name: 'Capture' });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull());
+    expect(draft()).toBeNull();
+    expect(screen.getByText('Mon Nov 2, 2pm to 4pm (2h)')).toBeInTheDocument();
+    expect((await listRecords(t.db, 'task')).filter((x) => x.kind === 'inbox')).toEqual([]);
+  });
+
+  it.runIf(layout === 'desktop')('while the step’s task waits, a mouse dragged on empty time draws the draft, and a click that wobbles draws nothing', async () => {
+    const t = await open({ layout });
+    await waitFor(() => expect(waiting()).toHaveTextContent(/^Collect the sources/));
+    const press = (from: number, to: { x: number; y: number }) => {
+      fireEvent.pointerDown(target(), { clientX: 20, clientY: y(from), button: 0, pointerType, pointerId: 1 });
+      fireEvent.pointerMove(window, { clientX: 20 + to.x, clientY: y(from) + to.y, pointerType, pointerId: 1 });
+    };
+    press(16 * 60, { x: 3, y: 4 });
+    fireEvent.pointerUp(window, { clientX: 23, clientY: y(16 * 60) + 4, pointerType, pointerId: 1 });
+    await pass(450);
     expect(draft()).toBeNull();
     expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull();
+
+    press(16 * 60, { x: 0, y: 50 });
+    await waitFor(() => expect(draft()).toHaveAttribute('title', '4pm to 5:30pm'));
+    letGo(17 * 60 + 30);
+    expect(within(await screen.findByRole('dialog', { name: 'Capture' })).getByText('Thu Nov 5, 4pm to 5:30pm')).toBeVisible();
     expect(t.platform.haptics).toEqual([]);
+  });
+
+  it('with a placed block chosen, a hold on empty time still drafts an hour there', async () => {
+    await open({ layout, seed: allPlaced });
+    await waitFor(() => expect(target()).not.toBeNull());
+    if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: /^All picked tasks/ }));
+    await userEvent.click(within(layout === 'phone' ? screen.getByRole('dialog', { name: 'All picked tasks' }) : document.body).getByRole('button', { name: /^Collect the sources/ }));
+    await closePopup();
+    expect(screen.getByRole('button', { name: 'Done editing' })).toBeInTheDocument();
+    await hold(18 * 60);
+    letGo(18 * 60);
+    expect(await screen.findByRole('dialog', { name: 'Capture' })).toBeInTheDocument();
+    expect(draft()).toHaveAttribute('title', '6pm to 7pm');
   });
 
   it('with nothing left to place, a hold on empty time drafts an hour there, and Capture saves it as an Inbox item with its block', async () => {

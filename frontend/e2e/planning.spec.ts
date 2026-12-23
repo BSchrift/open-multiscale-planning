@@ -4,6 +4,7 @@ import { EST_STEPS } from '../src/ui/components/estimateSteps';
 import { processTo } from './journeys/journey';
 import { expectTapTarget, go, openSeeded, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
+import { openBlock } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -33,8 +34,9 @@ async function startPlanning(page: Page, extra: readonly Seed[] = []) {
 
 /** Back into planning left with its block still running: from the Now card, or on phone, which has none, from the block. */
 const keepGoing = async (page: Page, phone: boolean) => {
-  if (phone) await page.getByRole('button', { name: /^Now, Plan the week/ }).click();
-  await page.getByRole('button', { name: 'Keep going' }).first().click();
+  if (!phone) return page.getByRole('button', { name: 'Keep going' }).first().click();
+  await openBlock(page, page.getByRole('button', { name: /^Now, Plan the week/ }), phone);
+  await page.getByRole('dialog', { name: /^Plan the week/ }).getByRole('button', { name: 'Keep going' }).click();
 };
 
 test('plans a week: Inbox, pick with Does it fit, then finish at Review', async ({ page }, info) => {

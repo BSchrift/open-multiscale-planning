@@ -21,6 +21,9 @@ describe('the planning frame', () => {
     expect(screen.getByRole('button', { name: 'Previous step' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Next step' }));
     expect(within(steps).getByRole('button', { name: '2. Pick tasks' })).toHaveAttribute('aria-current', 'step');
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element. Its link is the other child.
+    const inbox = await screen.findByText('1 still in your Inbox. Sort them to pick them here.');
+    expect([...inbox.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE)).toHaveLength(1);
     await userEvent.click(within(steps).getByRole('button', { name: '4. Review' }));
     expect(screen.getByRole('button', { name: 'Next step' })).toBeDisabled();
   });
@@ -207,6 +210,8 @@ describe('Does it fit?', () => {
     await openPlanning({ step: 1, seed: seedWeek });
     // Paint the fence is dated this week, so it starts picked: 1h 30m of the 98h left.
     await waitFor(() => expect(fit()).toHaveTextContent('1h 30m planned · 96h 30m free of 98h'));
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(fit()).getByText('1h 30m planned ·').firstChild).toHaveTextContent('1h 30m planned ·');
     await userEvent.click(screen.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }));
     await waitFor(() => expect(fit()).toHaveTextContent('3h 30m planned · 94h 30m free of 98h'));
     const delta = within(fit()).getByText('+2h');
@@ -350,11 +355,16 @@ describe('the Review step', () => {
       'Sun Nov 8: 0m planned',
     ]);
     expect(within(days).getByText('One offs 1h 30m')).toBeInTheDocument();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(days).getByText('One offs 1h 30m').lastChild).toHaveTextContent('One offs 1h 30m');
     const aims = screen.getByRole('region', { name: 'Aims' });
     const rows = within(aims).getAllByRole('listitem').map((r) => r.textContent);
     expect(rows).toEqual(['Write the report0m of 4hNot reached', 'Learn to bake bread0m of 2hNot reached']);
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(aims).getByText('0m of 4h').childNodes).toHaveLength(1);
     const waiting = screen.getByRole('region', { name: 'To schedule' });
     expect(within(waiting).getByText('Collect the sources · 2h')).toBeInTheDocument();
+    expect(within(waiting).getByText('Collect the sources · 2h').childNodes).toHaveLength(1);
     // Read on its own, so it can draw after the step.
     await waitFor(() => expect(screen.getByRole('region', { name: 'Does it fit?' })).toHaveTextContent('3h 30m planned · 94h 30m free of 98h'));
     // One figure for the week's time, and no second meter.

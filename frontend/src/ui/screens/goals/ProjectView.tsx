@@ -318,7 +318,7 @@ export function ProjectBody(props: {
                     <div className="rowstatic taskstatic grow">
                       <span className="grow strong small done">
                         <MilestoneDiamond />
-                        Milestone: {m.title}
+                        {`Milestone: ${m.title}`}
                       </span>
                       <span className="small quiet">{meta}</span>
                     </div>
@@ -356,7 +356,7 @@ export function ProjectBody(props: {
                   <MilestoneDiamond state={doneDiamond(plan, ctx)} />
                   Project end
                 </span>
-                <span className="small quiet">due {formatDate(plan.project.end)}</span>
+                <span className="small quiet">{`due ${formatDate(plan.project.end)}`}</span>
               </div>
             </h2>
           </div>

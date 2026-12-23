@@ -62,7 +62,7 @@ export function SelectToggleBar(props: { selecting: boolean; count: number; onAl
             Select all
           </button>
           <span className="inboxcount" role="status">
-            {props.count} selected
+            {`${props.count} selected`}
           </span>
         </>
       )}
@@ -356,7 +356,7 @@ export function BacklogBody(props: {
             <span className="grow">
               {t.title}
               {t.notes && <NoteMark />}
-              {since && <span className="small quiet lineblock">Untouched since {formatDate(since)}</span>}
+              {since && <span className="small quiet lineblock">{`Untouched since ${formatDate(since)}`}</span>}
             </span>
             {line}
             <span className="editcue" aria-hidden="true">
@@ -414,7 +414,7 @@ export function BacklogBody(props: {
         <div className="editrow">
           {asking ? (
             <div ref={actsRef} className="inboxacts" role="alert">
-              <span className="strong small">Delete {plural(selected.length, 'task')}?</span>
+              <span className="strong small">{`Delete ${plural(selected.length, 'task')}?`}</span>
               <Button variant="destructive" filled size="compact" type="button" disabled={!selected.length || change.pending} onClick={deleteSelected}>
                 Yes, delete
               </Button>

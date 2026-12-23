@@ -692,6 +692,9 @@ describe("adding a task to this week on Today", () => {
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'To schedule' })).getByRole('button', { name: 'Add a task' }));
     const drawer = await screen.findByRole('dialog', { name: 'Add to this week' });
     await userEvent.click(within(drawer).getByRole('button', { name: /^Paint the fence/ }));
+    // Shorter than what's left, it says what stays, in one text.
+    fireEvent.change(within(drawer).getByRole('slider', { name: 'Length' }), { target: { value: '15' } });
+    expect((await within(drawer).findByText('45m of 1h stays unslotted after this block.')).childNodes).toHaveLength(1);
     const offers = within(drawer).getAllByRole('button', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) Nov \d+, / });
     await userEvent.click(offers[0]!);
     expect(await screen.findByText(/^Placed Paint the fence, /)).toBeVisible();

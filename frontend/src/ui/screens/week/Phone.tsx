@@ -724,9 +724,7 @@ function AddChoice(props: { row: AddRow; len: Minutes; model: WeekModel; onLengt
         Choose another time
       </Button>
       {row.left > len && (
-        <p className="small quiet">
-          {formatMinutes(row.left - len)} of {formatMinutes(row.left)} stays unslotted after this block.
-        </p>
+        <p className="small quiet">{`${formatMinutes(row.left - len)} of ${formatMinutes(row.left)} stays unslotted after this block.`}</p>
       )}
     </div>
   );

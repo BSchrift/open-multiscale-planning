@@ -498,7 +498,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                 <div className="between">
                   <div>
                     <h2>{startUntil ? `Free until ${formatTime(startUntil, clock.zone())}` : 'Free for the rest of the day'}</h2>
-                    {startUntil && <div className="small quiet">{minutesWords(Math.max(1, Math.round((instantMs(startUntil) - clock.now()) / 60_000)))} from now</div>}
+                    {startUntil && <div className="small quiet">{`${minutesWords(Math.max(1, Math.round((instantMs(startUntil) - clock.now()) / 60_000)))} from now`}</div>}
                   </div>
                   <Button variant="icon" icon="close" label="Close" type="button" onClick={() => setPanel(null)} />
                 </div>
@@ -654,19 +654,14 @@ function WaitingSheet(props: {
         <div>
           <h2>To schedule</h2>
           {other && (
-            <div className="small quiet">
-              {other === addWeeks(current, 1) ? 'Next week, ' : ''}
-              {formatDate(other)} to {formatDate(addDays(other, 6))}
-            </div>
+            <div className="small quiet">{`${other === addWeeks(current, 1) ? 'Next week, ' : ''}${formatDate(other)} to ${formatDate(addDays(other, 6))}`}</div>
           )}
           {total && total.count > 0 && (
             <div className="small quiet">
               <span aria-hidden="true">
                 {total.count} · {formatMinutes(total.minutes)}
               </span>
-              <span className="sr">
-                {total.count} to schedule, {sayMinutes(total.minutes)}
-              </span>
+              <span className="sr">{`${total.count} to schedule, ${sayMinutes(total.minutes)}`}</span>
             </div>
           )}
         </div>
@@ -674,7 +669,7 @@ function WaitingSheet(props: {
       </div>
       <SinceGroup since={sincePlanned(data.planning.this.plan, missed?.count ?? 0, data.inboxIds)} missed={missed} onLeave={onClose} />
       {/* The week's cards by the first day each can go on, the day shown first. Only its cards drag onto it. */}
-      {lane && all.length > 0 && lane.days[0]?.date !== props.day && <p className="small quiet">Nothing is waiting for {daySaid(props.day)}.</p>}
+      {lane && all.length > 0 && lane.days[0]?.date !== props.day && <p className="small quiet">{`Nothing is waiting for ${daySaid(props.day)}.`}</p>}
       {lane?.days.map((g) => {
         const here = g.date === props.day;
         const day = g.date !== null && g.date !== 'earlier' ? g.date : null;

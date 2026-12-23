@@ -59,7 +59,7 @@ export function TimeUse(props: {
           {weekSegments(n).map((g) => (
             <span key={g.cls}>
               <i className={g.cls} />
-              {g.label} {formatMinutes(g.min)}
+              {`${g.label} ${formatMinutes(g.min)}`}
             </span>
           ))}
         </div>

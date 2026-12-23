@@ -131,7 +131,7 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
       <FitRing share={numbers.share} state={state} extra={preview ? preview.minutes / (open || 1) : 0} />
       <span>
         {state === 'nearly' && <span className="weeknearly">Nearly full · </span>}
-        {words.planned} ·{' '}
+        {`${words.planned} · `}
         <span className={state === 'over' ? 'over' : undefined}>
           {state === 'over' && <Icon name="warning" size={16} className="fwarn" />}
           {words.rest}

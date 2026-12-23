@@ -200,6 +200,8 @@ describe('Settings', () => {
         expect(screen.getByText(/Your goals, projects, milestones, tasks, practices, notes, time blocks/)).toBeVisible();
         expect(screen.getByText(/Your Google Calendar connection/)).toBeVisible();
         expect(screen.getByText(/Copies in Multiscale's backups are kept for 35 days/)).toBeVisible();
+        // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+        expect(screen.getByText(/Copies in Multiscale's backups are kept for 35 days/).childNodes).toHaveLength(1);
         const sections = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
         expect(sections).toEqual(["What's deleted", '1. Export your data first', '2. Sign in again', '3. Delete']);
         expect(within(screen.getByRole('region', { name: '1. Export your data first' })).getByRole('button', { name: 'Export my data' })).toBeVisible();
@@ -207,6 +209,7 @@ describe('Settings', () => {
 
       it('needs a sign-in of the last few minutes first', async () => {
         const { sync } = await open(NOW - 11 * 60_000);
+        expect(screen.getByText("To make sure it's you, sign in again. You then have 10 minutes to delete.").childNodes).toHaveLength(1);
         await userEvent.type(screen.getByRole('textbox', { name: 'Type DELETE to confirm' }), 'DELETE');
         expect(remove()).toBeDisabled();
         await userEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
@@ -230,6 +233,7 @@ describe('Settings', () => {
       it('names the account it deletes', async () => {
         await open(NOW - 60_000);
         expect(await screen.findByText(/This deletes the account reader@example\.com/)).toBeVisible();
+        expect(screen.getByText(/This deletes the account reader@example\.com/).childNodes).toHaveLength(1);
       });
 
       it("signed in again as another account than this device's, deletes nothing", async () => {
@@ -281,6 +285,7 @@ describe('Settings', () => {
       const account = section('Account');
       expect(await within(account).findByText('Synced')).toBeVisible();
       expect(within(account).getByText('Last synced 1:30pm')).toBeVisible();
+      expect(within(account).getByText('Last synced 1:30pm').childNodes).toHaveLength(1);
       await userEvent.click(within(account).getByRole('button', { name: 'Sync now' }));
       expect(sync.syncNow).toHaveBeenCalledOnce();
       // Signing out empties the undo history.
@@ -533,6 +538,7 @@ describe('Settings', () => {
       const cal = await screen.findByRole('region', { name: 'Google Calendar' });
       expect(await within(cal).findByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible();
       expect(within(cal).getByText('Last pushed 1:58pm')).toBeVisible();
+      expect(within(cal).getByText('Last pushed 1:58pm').childNodes).toHaveLength(1);
       const selects = within(cal).getAllByRole('combobox');
       expect(selects.map((s) => (s as HTMLSelectElement).labels[0]?.textContent)).toEqual(['Family', 'Work']);
       expect(within(cal).getByRole('combobox', { name: 'Work' })).toHaveValue('block');
@@ -699,6 +705,7 @@ describe('Settings', () => {
       const delay = within(rem).getByRole('slider', { name: 'After' });
       expect(delay).toHaveAttribute('aria-valuetext', '5 minutes');
       expect(within(rem).getByText('A paused block also gets one reminder after 30 minutes.')).toBeVisible();
+      expect(within(rem).getByText('A paused block also gets one reminder after 30 minutes.').childNodes).toHaveLength(1);
       fireEvent.change(delay, { target: { value: '15' } });
       await waitFor(() => expect(within(rem).getByRole('slider', { name: 'After' })).toHaveAttribute('aria-valuetext', '15 minutes'));
       await userEvent.click(within(rem).getByRole('checkbox', { name: "Ask if I've started, unless I already tapped Start" }));
@@ -824,6 +831,7 @@ describe('Settings updates', () => {
     const updates = fakeUpdater({ state: 'idle' });
     await renderScreen('settings', { updates });
     expect(await within(section('Updates')).findByText('Version 0.1.0-aaaaaaa')).toBeVisible();
+    expect(within(section('Updates')).getByText('Version 0.1.0-aaaaaaa').childNodes).toHaveLength(1);
     await userEvent.click(within(section('Updates')).getByRole('button', { name: 'Check for updates' }));
     expect(updates.check).toHaveBeenCalled();
     expect(await within(section('Updates')).findByText('Up to date.')).toBeVisible();
@@ -1062,6 +1070,7 @@ describe('Diagnostics', () => {
     diagnosticLog.add('warn', 'sync', 'Sync failed: offline');
     const row = within(await screen.findByRole('region', { name: 'Diagnostics' }));
     expect(row.getByText("This device's errors and syncs from the last 7 days.")).toBeVisible();
+    expect(row.getByText("This device's errors and syncs from the last 7 days.").childNodes).toHaveLength(1);
     // One line and the button: nothing that explains or reassures (docs/design.md, Words).
     expect(row.queryByText(/leaves out|looking into/)).toBeNull();
     await userEvent.click(row.getByRole('button', { name: 'Export diagnostic log' }));

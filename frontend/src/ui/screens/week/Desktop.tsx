@@ -736,10 +736,8 @@ export function Placing(props: {
   return (
     <div className="scheddetail stack8">
       <div className="small quiet">{props.context}</div>
-      <div className="strong">
-        {dayName(draft.date)}, {slotRange(draft)} ({formatMinutes(len)})
-      </div>
-      {left !== undefined && len < left && <div className="small">{formatMinutes(left - len)} more of this task stays to place</div>}
+      <div className="strong">{`${dayName(draft.date)}, ${slotRange(draft)} (${formatMinutes(len)})`}</div>
+      {left !== undefined && len < left && <div className="small">{`${formatMinutes(left - len)} more of this task stays to place`}</div>}
       {notes.map((n) => (
         <div key={n} className="small wknote">
           {n}

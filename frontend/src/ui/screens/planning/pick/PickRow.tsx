@@ -44,11 +44,12 @@ function Why(props: { row: PickTask; selecting: boolean; pills: ReactNode }) {
   const t = r.c.task;
   if (r.done) return null;
   // Selecting, the only tint is the selection, so being in the week is said in words.
-  if (props.selecting && r.c.picked) return <Line pills={pills}>In this week · {weekText(r.c)}</Line>;
+  if (props.selecting && r.c.picked) return <Line pills={pills}>{`In this week · ${weekText(r.c)}`}</Line>;
   const suggested = !r.c.picked && r.hint;
   const rest = r.note.replace(/^Suggested: [^.]*(\. )?/, '');
   const none = t.estimate_min == null && t.remaining_min == null && !r.c.picked;
   const back = r.back;
+  const words = rest || (none ? 'No estimate' : '');
   if (!suggested && !rest && !none && !pills && !back) return null;
   return (
     <Line pills={pills}>
@@ -59,20 +60,20 @@ function Why(props: { row: PickTask; selecting: boolean; pills: ReactNode }) {
             {back.text}
           </span>
           {back.spoken !== back.text && <span className="sr">{back.spoken}</span>}
-          {(suggested || rest || none) && '. '}
+          {suggested && '. '}
         </>
       )}
-      {suggested && (
+      {suggested ? (
         <>
           <span className="why">
             <Icon name="star" size={16} />
             Suggested
-          </span>: {r.hint!.why.replace(/^Suggested: /, '')}
-          {rest && '. '}
+          </span>
+          {`: ${suggested.why.replace(/^Suggested: /, '')}${rest && `. ${rest}`}`}
         </>
+      ) : (
+        words && `${back ? '. ' : ''}${words}`
       )}
-      {rest}
-      {none && !suggested && !rest && 'No estimate'}
     </Line>
   );
 }

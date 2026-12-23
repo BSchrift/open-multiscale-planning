@@ -89,12 +89,12 @@ export function Lede(props: { view: PickView; out: Outside; phone: boolean; desc
     <div className="plede">
       <p className="small">
         <strong>{plural(shown, 'task')}</strong>
-        {n === 0 ? ', all in this stretch.' : phone ? <> · {more} outside this stretch</> : <>, this stretch first · <strong>{more}</strong> outside it{out.open ? '' : `: ${words.where}`}</>}
+        {n === 0 ? ', all in this stretch.' : phone ? ` · ${more} outside this stretch` : <>, this stretch first · <strong>{more}</strong>{` outside it${out.open ? '' : `: ${words.where}`}`}</>}
       </p>
       {n > 0 && (
         <>
           <span id={props.descId} className="sr">
-            {words.where}.{words.earliest}
+            {`${words.where}.${words.earliest}`}
           </span>
           <Button size="compact" type="button" aria-expanded={out.open} aria-label={toggleName(view, out.open)} aria-describedby={props.descId} onClick={out.toggle}>
             {out.open ? 'Hide' : 'Show'}
@@ -139,9 +139,7 @@ export function EndToggle(props: { view: PickView; out: Outside; descId: string 
       {out.open ? (
         out.said && <p className="small">They opened above: {links}</p>
       ) : (
-        <p className="small">
-          {where.map((w) => `${w.title} ${w.n}`).join(', ')}.{words.earliest} {cant.join(' ')}
-        </p>
+        <p className="small">{`${where.map((w) => `${w.title} ${w.n}`).join(', ')}.${words.earliest} ${cant.join(' ')}`}</p>
       )}
     </div>
   );
@@ -157,7 +155,7 @@ export function StretchLine(props: { view: PickView }) {
     const st = view.why.unplanned;
     return (
       <p className="pstretch small">
-        {formatDate(st.start)} to {formatDate(st.end)} isn't planned yet.{' '}
+        {`${formatDate(st.start)} to ${formatDate(st.end)} isn't planned yet. `}
         <button
           className="link small"
           type="button"
@@ -172,5 +170,5 @@ export function StretchLine(props: { view: PickView }) {
     );
   }
   if (!view.noTasks) return null;
-  return <p className="pstretch small">{view.noTasks === 1 ? '1 planned milestone has' : `${view.noTasks} planned milestones have`} no tasks yet.</p>;
+  return <p className="pstretch small">{`${view.noTasks === 1 ? '1 planned milestone has' : `${view.noTasks} planned milestones have`} no tasks yet.`}</p>;
 }

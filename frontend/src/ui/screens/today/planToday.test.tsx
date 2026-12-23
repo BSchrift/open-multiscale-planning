@@ -52,6 +52,8 @@ describe('Plan today', () => {
       const sheet = await plan(layout);
       expect(within(sheet).getByRole('heading', { name: 'Plan today' })).toBeVisible();
       expect(within(sheet).getByText(/^\S+ planned · \S+( \S+)? free$/)).toBeVisible();
+      // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+      expect(within(sheet).getByText(/^\S+ planned · \S+( \S+)? free$/).childNodes).toHaveLength(1);
       const toSchedule = list(sheet, 'To schedule');
       expect(within(toSchedule).getByText('2 · 1h')).toBeVisible();
       // Work that didn't get done first, saying why.

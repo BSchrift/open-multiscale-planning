@@ -34,7 +34,7 @@ function NewTimeRow(props: ListProps & { row: PickTask }) {
         </button>
         <span className="tm">
           {r.where !== 'One offs' && <span className="projmark" aria-hidden="true" />}
-          {r.where} · {r.missed}
+          {`${r.where} · ${r.missed}`}
         </span>
       </span>
       {dropped ? (
@@ -67,7 +67,7 @@ export function NewTimeGroup(props: ListProps) {
         <h3 className="pph">
           <span className="pn">Needs a new time</span>
           <span className="ppr small">
-            {rows.length} · {formatMinutes(minutes)}
+            {`${rows.length} · ${formatMinutes(minutes)}`}
           </span>
         </h3>
         <ul className="picklist">

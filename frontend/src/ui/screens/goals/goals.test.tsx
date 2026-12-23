@@ -176,6 +176,10 @@ describe('Goals', () => {
       const ask = await screen.findByRole('dialog', { name: 'Delete Learn to bake bread?' });
       expect(ask).toHaveTextContent('1 project: Bake a sourdough loaf, with 4 milestones and 5 tasks');
       expect(ask).toHaveTextContent('1 practice: Stretch');
+      // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+      expect(within(ask).getByRole('heading', { name: 'Delete Learn to bake bread?' }).childNodes).toHaveLength(1);
+      expect(within(ask).getByText('1 project: Bake a sourdough loaf, with 4 milestones and 5 tasks').childNodes).toHaveLength(1);
+      expect(within(ask).getByText('1 practice: Stretch').childNodes).toHaveLength(1);
       await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
       expect(screen.queryByRole('dialog')).toBeNull();
       expect((await record(t, 'objective', 'g1'))?.deleted_at).toBeUndefined();
@@ -522,12 +526,15 @@ describe('Goals', () => {
     const fix = await screen.findByRole('group', { name: 'Make a starter was due Oct 25' });
     await userEvent.click(within(fix).getByRole('button', { name: 'Drop milestone' }));
     expect(within(fix).getByText('Drop Make a starter?')).toBeVisible();
+    expect(within(fix).getByText('Drop Make a starter?').childNodes).toHaveLength(1);
     expect(within(fix).queryByText(/stays on record/)).toBeNull();
     expect(within(fix).getByRole('radio', { name: 'Move to First loaf, due Nov 20' })).toBeChecked();
     await userEvent.click(within(fix).getByRole('button', { name: 'Drop milestone' }));
 
     expect(await screen.findByText('Nov 2: Dropped Make a starter. Moved 1 task to First loaf. Project went from Overdue to Behind.')).toBeVisible();
     expect(screen.getByText('Replanned: 1 milestone dropped')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(screen.getByText('Milestone: Make a starter').lastChild).toHaveTextContent('Milestone: Make a starter');
     expect(await record(t, 'task', 't2')).toMatchObject({ milestone_id: 'm2', moved_from: 'm1' });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await record(t, 'task', 't2'))?.milestone_id).toBe('m1'));
@@ -540,6 +547,7 @@ describe('Goals', () => {
     });
     const fix = await screen.findByRole('group', { name: 'Make a starter was due Oct 25' });
     await userEvent.click(within(fix).getByRole('button', { name: 'Drop milestone' }));
+    expect(within(fix).getByText('Feed the starter (2h):').childNodes).toHaveLength(1);
     await userEvent.click(within(fix).getByRole('radio', { name: 'Drop it, 2h off the project' }));
     await userEvent.click(within(fix).getByRole('button', { name: 'Drop milestone' }));
     expect(await screen.findByText(/Dropped 1 task/)).toBeVisible();
@@ -621,6 +629,7 @@ describe('Goals', () => {
     const groups = screen.getAllByRole('group').filter((g) => g.classList.contains('msgroup'));
     expect(groups.at(-1)).toBe(done);
     expect(within(done).getByText('Project end')).toBeVisible();
+    expect(within(done).getByText('due Dec 15').childNodes).toHaveLength(1);
     expect(done.querySelector('.msdia.done.on')).not.toBeNull();
     await userEvent.click(within(done).getByRole('button', { name: 'Project end tasks' }));
     expect(within(done).getByText('Clean the oven')).toBeVisible();
@@ -1071,6 +1080,7 @@ describe('Goals', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Edit milestone Write the recipe/ }));
     editor = screen.getByRole('dialog', { name: 'Edit milestone' });
     expect(within(editor).getByRole('checkbox', { name: 'In this plan, Oct 1 to Dec 31' })).toBeChecked();
+    expect(within(editor).getByText('In this plan, Oct 1 to Dec 31').childNodes).toHaveLength(1);
     expect(within(editor).queryByRole('button', { name: 'Mark not done' })).toBeNull();
     await userEvent.click(within(editor).getByRole('button', { name: 'Mark done' }));
     expect(await screen.findByText(/Nov 2: Marked Write the recipe done\./)).toBeVisible();

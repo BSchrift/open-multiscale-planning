@@ -289,6 +289,8 @@ describe("Today on phone, with the week's strip over the day", () => {
     const sheet = await dialog('To schedule next week');
     expect(within(sheet).getByText('Next week, Nov 9 to Nov 15')).toBeVisible();
     expect(within(sheet).getByText('Nothing is waiting for Monday.')).toBeVisible();
+    expect(within(sheet).getByText('Next week, Nov 9 to Nov 15').childNodes).toHaveLength(1);
+    expect(within(sheet).getByText('Nothing is waiting for Monday.').childNodes).toHaveLength(1);
     expect(within(within(sheet).getByRole('region', { name: 'Waiting for Wednesday, Nov 11' })).getByRole('button', { name: /^Morning run/ })).toBeVisible();
   });
 

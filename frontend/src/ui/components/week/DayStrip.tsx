@@ -158,10 +158,8 @@ export function PackedDay(props: { date: LocalDate; ctx: SlotContext }) {
   return (
     <div className="warn">
       <div>
-        <div className="strong">{dayName(date)} is packed</div>
-        <div>
-          {formatMinutes(free(date, ctx))} free of {formatMinutes(dayBaseAhead(date, 'project', ctx))} available that day.
-        </div>
+        <div className="strong">{`${dayName(date)} is packed`}</div>
+        <div>{`${formatMinutes(free(date, ctx))} free of ${formatMinutes(dayBaseAhead(date, 'project', ctx))} available that day.`}</div>
       </div>
     </div>
   );

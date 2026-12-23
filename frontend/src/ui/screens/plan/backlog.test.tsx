@@ -58,6 +58,8 @@ describe.each(['desktop', 'phone'] as const)('The stretch Goals step with a goal
     await userEvent.click(block);
     const sheet = await screen.findByRole('dialog', { name: 'Learn to bake bread, No project' });
     const untouched = within(sheet).getByRole('group', { name: 'Untouched since Apr 2' });
+    // One text each, which VoiceOver reads whole: WebKit on iOS gives each text node an element. The heading, then the row's.
+    expect(within(untouched).getAllByText('Untouched since Apr 2').map((el) => el.childNodes.length)).toEqual([1, 1]);
     expect(within(untouched).getByText('Ask Sam for his focaccia recipe')).toBeVisible();
     expect(within(sheet).getByText('Watch a shaping video')).toBeVisible();
 

@@ -78,8 +78,7 @@ export function NextUp(props: { data: TodayData; onStarted?(): void; tags?: Cale
       </div>
       {busy.length > 0 && (
         <p className="small quiet">
-          Busy {formatTime(busy.reduce((a, e) => (e.start < a ? e.start : a), busy[0]!.start), clock.zone())} to{' '}
-          {formatTime(busy.reduce((a, e) => (e.end > a ? e.end : a), busy[0]!.end), clock.zone())}, from your calendars.
+          {`Busy ${formatTime(busy.reduce((a, e) => (e.start < a ? e.start : a), busy[0]!.start), clock.zone())} to ${formatTime(busy.reduce((a, e) => (e.end > a ? e.end : a), busy[0]!.end), clock.zone())}, from your calendars.`}
         </p>
       )}
     </section>

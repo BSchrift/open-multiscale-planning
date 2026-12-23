@@ -29,12 +29,10 @@ export function DropMilestone(props: { plan: ProjectPlan; ctx: PlanContext; mile
 
   return (
     <div className="stack8">
-      <div className="strong">Drop {m.title}?</div>
+      <div className="strong">{`Drop ${m.title}?`}</div>
       {open.length > 0 && (
         <fieldset className="stack8 plainset">
-          <legend className="small">
-            {openWhat} ({formatMinutes(open.reduce((sum, t) => sum + minutesLeft(t), 0))}):
-          </legend>
+          <legend className="small">{`${openWhat} (${formatMinutes(open.reduce((sum, t) => sum + minutesLeft(t), 0))}):`}</legend>
           <label className="taskrow small">
             <input type="radio" name={name} checked={!cancel} onChange={() => setCancel(false)} />
             <span>{f.keepLabel}</span>

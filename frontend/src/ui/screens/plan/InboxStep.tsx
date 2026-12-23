@@ -53,7 +53,7 @@ export function InboxStep(props: {
           </div>
         )}
         {n ? (
-          <p className={phone ? 'small quiet' : 'quiet'}>{itemCount(n)}. If one needs a new project, practice or goal, make it from its card.</p>
+          <p className={phone ? 'small quiet' : 'quiet'}>{`${itemCount(n)}. If one needs a new project, practice or goal, make it from its card.`}</p>
         ) : tags.filter && total ? (
           <p className={phone ? 'small quiet' : 'quiet'}>{nothingTagged('the Inbox', tags.filter)}</p>
         ) : (

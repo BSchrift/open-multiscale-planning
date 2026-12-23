@@ -93,7 +93,7 @@ function Totals(props: { done: DoneDay }) {
   return (
     <section className="card donetot" aria-label="Totals">
       <div className="donetotline">
-        <span className="strong">{finished} done</span>
+        <span className="strong">{`${finished} done`}</span>
         {worked_min > 0 && (
           <>
             {' · '}
@@ -112,7 +112,7 @@ function Totals(props: { done: DoneDay }) {
             {shown.map((s) => (
               <span key={s.kind}>
                 <i className={SWATCH[s.kind]} />
-                {s.label} {formatMinutes(by_kind[s.kind])}
+                {`${s.label} ${formatMinutes(by_kind[s.kind])}`}
               </span>
             ))}
           </div>
@@ -234,10 +234,7 @@ export default function DoneScreen(props: ScreenProps) {
       </span>
       <span className="donewhat">
         <Name item={w} title={w.block.title ?? ''} taskId={w.block.task_id} />
-        <span className="small quiet">
-          {where(w)}
-          {!phone && `, ${range(w)}`}
-        </span>
+        <span className="small quiet">{`${where(w)}${phone ? '' : `, ${range(w)}`}`}</span>
       </span>
       <span className="doneend">
         <b>{formatMinutes(w.minutes)}</b>
@@ -273,7 +270,7 @@ export default function DoneScreen(props: ScreenProps) {
               {f.work.map((w) => (
                 <span key={w.block.id} className="donesub small quiet" data-block={w.block.id}>
                   <i className={`sw ${SWATCH[w.kind]}`} aria-hidden="true" />
-                  {range(w)} · {formatMinutes(w.minutes)}
+                  {`${range(w)} · ${formatMinutes(w.minutes)}`}
                 </span>
               ))}
             </span>
@@ -291,9 +288,7 @@ export default function DoneScreen(props: ScreenProps) {
               </span>
               <span className="donewhat">
                 <Name item={u} title={u.block.title ?? ''} taskId={u.block.task_id} />
-                <span className="small quiet">
-                  {where(u)}, {phone ? `until ${formatTime(u.block.end, u.zone)}` : range(u)}
-                </span>
+                <span className="small quiet">{`${where(u)}, ${phone ? `until ${formatTime(u.block.end, u.zone)}` : range(u)}`}</span>
               </span>
               <Button size="compact" type="button" aria-label={`Mark how it went: ${u.block.title ?? 'this block'}`} onClick={() => setMarking(u.block.id)}>
                 Mark how it went

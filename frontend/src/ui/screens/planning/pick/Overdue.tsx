@@ -65,10 +65,10 @@ function DateEditor(props: UpdateDateProps) {
           {add.length > 0 && (
             <label className="keeptick">
               <input type="checkbox" checked={tick} onChange={(event) => setTick(event.target.checked)} />
-              Add its open {add.length === 1 ? 'task' : 'tasks'}, {listed(add)}, to this week
+              {`Add its open ${add.length === 1 ? 'task' : 'tasks'}, ${listed(add)}, to this week`}
             </label>
           )}
-          {joins(date) && <p className="small keepnote">{formatDate(date)} is inside this stretch, so the project joins it and its tag goes.</p>}
+          {joins(date) && <p className="small keepnote">{`${formatDate(date)} is inside this stretch, so the project joins it and its tag goes.`}</p>}
         </>
       )}
       onSet={(date) => {

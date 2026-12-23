@@ -2,7 +2,7 @@
 // the words every screen uses (core/weekNumbers.ts), with Nearly full in planning only. A press opens the figures it's
 // worked out from. Each change shows beside it for a few seconds, "+1h" or "-2h", which screen readers skip: the step
 // that made the change says it. A step can preview a change before it's made, such as what a selection would add, drawn
-// pale after the bar's fill.
+// pale after the ring's fill and the bar's.
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { formatMinutes } from '../../../core/dates';
@@ -115,13 +115,13 @@ export function WeekFit(props: { week: LocalDate; preview: FitPreview | null }) 
   }, [delta]);
   if (!fit || used === undefined) return null;
 
-  const { numbers } = fit;
+  const { numbers, open } = fit;
   const { preview } = props;
   const note = preview?.text ?? (delta ? (delta > 0 ? `+${formatMinutes(delta)}` : `-${formatMinutes(-delta)}`) : null);
   const words = fitLine(numbers);
   const bar = (extra: Minutes) => <FitBar numbers={numbers} state={words.state} extra={extra} apart />;
   return (
-    <FitLine words={words} bar={bar(preview?.minutes ?? 0)} note={note}>
+    <FitLine words={words} share={numbers.share} extra={(preview?.minutes ?? 0) / (open || 1)} bar={bar(preview?.minutes ?? 0)} note={note}>
       <p>
         {words.lead} · {words.line}
       </p>

@@ -4,8 +4,8 @@
 // at the end of the tab row, which stays pinned with the fit line. The top row is its own part so it can stay mounted
 // while the steps under it are drawn again, as weekly planning's are when its week changes, and focus stays on the arrow
 // that changed it. A held Undo line takes the toast's look: on phone it floats above the bar, on desktop under the fit
-// line. At the accessibility text sizes only the bar stays pinned (the flow pane scrolls the rest, shell.css), and the
-// held line moves to the end of the step.
+// line. At the accessibility text sizes only the bar stays pinned (the flow pane scrolls the rest, shell.css), holding the
+// primary alone, so the step shows as it opens; Back, the secondary and the held line move to the end of the step.
 
 import { cloneElement, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactElement, ReactNode, Ref } from 'react';
@@ -202,17 +202,20 @@ export function FrameSteps<K extends string | number>(props: {
         {props.children}
         {big && heldLine(false)}
       </div>
+      {phone && big && (props.secondary || back) && (
+        <div className="btnrow frameend">
+          {props.secondary}
+          {back}
+        </div>
+      )}
       {phone && (
         <div className="framebar" data-dock>
           {!big && heldLine(true)}
-          {/* The primary takes the room beside Back, or the next line where it needs one. Stacked at the large sizes it
-              comes first, in the DOM's order, so focus follows the screen. */}
+          {/* The primary takes the room beside Back, or the next line where it needs one. */}
           <div className="btnrow framebtns">
-            {big && primary}
             {!big && back}
-            {props.secondary}
-            {!big && primary}
-            {big && back}
+            {!big && props.secondary}
+            {primary}
           </div>
         </div>
       )}

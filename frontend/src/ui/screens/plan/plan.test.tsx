@@ -790,6 +790,22 @@ describe('Planning ahead', () => {
       expect(await screen.findByRole('textbox', { name: 'Anything to do differently this stretch? (optional)' })).toHaveValue('Fewer projects');
     });
 
+    it("Change opens the stretch's dates, and Cancel gives focus back to it", async () => {
+      await flow(layout, 'finish');
+      const change = await screen.findByRole('button', { name: 'Change' });
+      await userEvent.click(change);
+      const form = screen.getByRole('form', { name: 'Next stretch dates' });
+      if (layout === 'desktop') {
+        // In place, in the shared fold, which eases it open and shut under Change.
+        expect(change).toHaveAttribute('aria-expanded', 'true');
+        expect(document.getElementById(change.getAttribute('aria-controls')!)).toHaveClass('foldbox');
+        expect(document.getElementById(change.getAttribute('aria-controls')!)).toContainElement(form);
+      }
+      await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('form', { name: 'Next stretch dates' })).toBeNull();
+      expect(change).toHaveFocus();
+    });
+
     it('shows each practice as a summary, and Edit opens its fields in place until Save or Cancel', async () => {
       const { t } = await flow(layout, 'practices');
       expect(await screen.findByRole('heading', { name: 'Step 2 of 5, Practices. Your practices' })).toBeVisible();

@@ -155,7 +155,7 @@ describe('Pick tasks: one list', () => {
     const t = await openPlanning({ step: 1, seed: seedWeek });
     await screen.findByRole('region', { name: 'Write the report' });
     const list = document.querySelector('.plist')!;
-    expect([...list.querySelectorAll(':scope > section')].map((c) => c.getAttribute('aria-label'))).toEqual(['Write the report', 'Learn to bake bread', 'One offs', 'Plan the garden']);
+    expect([...list.querySelectorAll('section')].map((c) => c.getAttribute('aria-label'))).toEqual(['Write the report', 'Learn to bake bread', 'One offs', 'Plan the garden']);
     const report = cardOf('Write the report');
     // The aim's meter is on the project's heading, as in Planned; with no aim, nothing is.
     expect(within(report).getByRole('heading', { level: 3 })).toHaveTextContent(/^Write the report0m of 4h$/);
@@ -1237,6 +1237,54 @@ describe('Pick tasks: a day for a task', () => {
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.schedule ?? null).toBeNull());
   });
 
+  it('opened before an Undo is read back, it follows the task: what was undone goes, Save never puts it back, and what was changed there stays', async () => {
+    const t = await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedWeek(w);
+        await setWeekPick(w, WEEK, 't1', 120);
+      },
+    });
+    await openReport();
+    const opener = () => screen.findByRole('button', { name: /this week: Collect the sources$/ });
+    const popover = () => screen.getByRole('dialog', { name: 'Collect the sources' });
+    const task = async () => {
+      const r = (await getRecord(t.db, 'task', 't1'))!;
+      return [(r.schedule?.type === 'once' && r.schedule.from) || null, r.between_from ?? null, r.between_to ?? null, r.estimate_min ?? null];
+    };
+    const change = async () => {
+      await userEvent.click(await opener());
+      setEstimate(within(popover()).getByRole('slider', { name: 'Estimate' }), 180);
+      await userEvent.click(within(popover()).getByRole('button', { name: 'Add day' }));
+      await userEvent.click(within(popover()).getByRole('radio', { name: 'Wednesday, November 4' }));
+      await userEvent.click(within(popover()).getByRole('button', { name: 'Add time' }));
+      fireEvent.change(within(popover()).getByLabelText('Start time'), { target: { value: '14:00' } });
+      await userEvent.click(within(popover()).getByRole('button', { name: 'Save' }));
+      await waitFor(async () => expect(await task()).toEqual(['2026-11-04', 840, null, 180]));
+      await userEvent.click(await screen.findByRole('button', { name: '3h this week: Collect the sources' }));
+      expect(within(popover()).getByRole('radio', { name: 'Wednesday, November 4' })).toBeChecked();
+    };
+
+    // The popover is open on the day, time and estimate as the Undo of all three comes back.
+    await change();
+    await t.history.undo();
+    expect(await within(popover()).findByRole('button', { name: 'Add day' })).toBeInTheDocument();
+    expect(within(popover()).queryByLabelText('Start time')).toBeNull();
+    expect(within(popover()).getByRole('slider', { name: 'Estimate' })).toHaveValue(String(EST_STEPS.indexOf(120)));
+    expect(within(popover()).getByRole('slider', { name: 'This week' })).toHaveAttribute('aria-valuetext', '2h of 2h');
+    await userEvent.click(within(popover()).getByRole('button', { name: 'Save' }));
+    expect(await task()).toEqual([null, null, null, 120]);
+
+    // A day chosen before the Undo comes back is the person's, so it stays, and Save saves it alone.
+    await change();
+    await userEvent.click(within(popover()).getByRole('radio', { name: 'Friday, November 6' }));
+    await t.history.undo();
+    await waitFor(() => expect(within(popover()).queryByLabelText('Start time')).toBeNull());
+    expect(within(popover()).getByRole('radio', { name: 'Friday, November 6' })).toBeChecked();
+    await userEvent.click(within(popover()).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect(await task()).toEqual(['2026-11-06', null, null, 120]));
+  });
+
   it('adds a task not yet in the week when Save gives it a day', async () => {
     const t = await openPlanning({ step: 1, seed: seedUnestimated });
     await openReport();
@@ -1691,8 +1739,8 @@ describe('Pick tasks: the row', () => {
   });
 });
 
-// This stretch (Oct 1 to Dec 31) planned: Kitchen renovation has a milestone after it, which folds, and Write a cookbook
-// has nothing in it, so it's hidden whole until the toggle shows it.
+// This stretch (Oct 1 to Dec 31) planned: Kitchen renovation has a milestone after it, which folds in place while what's
+// outside the stretch is hidden, and Write a cookbook has nothing in it, so it goes whole.
 async function seedStretch(w: Writer) {
   await seedWeek(w);
   await updateSettings(w, { plan_stretch: { last_planned: '2026-10-01' } });
@@ -1734,43 +1782,111 @@ describe('Pick tasks: this stretch first', () => {
     expect(within(form).queryByText(/inside this stretch/)).toBeNull();
   });
 
-  it('folds a milestone outside this stretch in place, counted, and focus follows what it reveals', async () => {
+  it.each(['desktop', 'phone'] as const)("on %s, every started project shows its tasks from the start, this stretch's first, wherever its dates are; only one that starts after the week is a line", async (layout) => {
+    await openPlanning({
+      step: 1,
+      layout,
+      seed: async (w) => {
+        await seedStretch(w);
+        await w.create('milestone', { project_id: 'cookbook', title: 'Test them', due: '2027-04-20' }, 'test');
+        await w.create('task', { kind: 'project', project_id: 'cookbook', milestone_id: 'test', title: 'Ask friends to taste', estimate_min: 30 }, 'c3');
+        // Starts on the planned week's last day, outside the stretch, with an aim; and one the day after.
+        for (const [id, title, start] of [['shed', 'Build the shed', '2026-11-08'], ['pond', 'Dig the pond', '2026-11-09']] as const) {
+          await w.create('project', { title, state: 'active', start, end: '2027-06-30', weekly_aim: 60 }, id);
+          await w.create('milestone', { project_id: id, title: `Plan it: ${title}`, due: '2027-02-01' }, `${id}m`);
+          await w.create('task', { kind: 'project', project_id: id, milestone_id: `${id}m`, title: `Draw it: ${title}`, estimate_min: 60 }, `${id}1`);
+        }
+      },
+    });
+    const kitchen = await screen.findByRole('region', { name: 'Kitchen renovation' });
+    expect(within(kitchen).getByRole('button', { name: 'Edit task Ask neighbours for fitter recommendations' })).toBeVisible();
+    const cookbook = cardOf('Write a cookbook');
+    for (const task of ['List the recipes', 'Find a printer', 'Ask friends to taste']) expect(within(cookbook).getByRole('button', { name: `Edit task ${task}` })).toBeVisible();
+    expect(within(cardOf('Build the shed')).getByRole('button', { name: 'Edit task Draw it: Build the shed' })).toBeVisible();
+    // This stretch's own, and what needs you, come first; the cookbook, with no aim, is under Other projects.
+    const names = [...document.querySelectorAll('.plist .pproj, .plist .pother')].map((s) => s.getAttribute('aria-label'));
+    expect(names).toEqual(['Write the report', 'Kitchen renovation', 'Learn to bake bread', 'Build the shed', 'One offs', 'Write a cookbook', 'Plan the garden', 'Dig the pond']);
+    expect(cardOf('Dig the pond')).toHaveTextContent(/^Dig the pondNot started1 open task\. Starts Nov 9\.$/);
+    expect(screen.queryByText('Draw it: Dig the pond')).toBeNull();
+    // Nothing starts closed, and nothing says anything opened.
+    expect(document.querySelectorAll('.plist :is(.fold, .pphb, .blfold)[aria-expanded="false"]')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /^Go to / })).toBeNull();
+    expect(outsideSaid()).toBe('');
+  });
+
+  it("a milestone outside this stretch closes in place to its name and count, and opens again with focus on what it shows", async () => {
     await openPlanning({ step: 1, seed: seedStretch });
     const kitchen = await screen.findByRole('region', { name: 'Kitchen renovation' });
-    expect(within(kitchen).queryByText('Ask neighbours for fitter recommendations')).toBeNull();
-    const fold = within(kitchen).getByRole('button', { name: 'Show 1 task in Kitchen renovation, outside this stretch: Book the fitters, due Jan 15, 30m' });
-    expect(fold).toHaveAttribute('aria-expanded', 'false');
-    expect(fold).toHaveTextContent('Show Book the fitters, due Jan 15 · 1 task, 30m');
-    await userEvent.click(fold);
-    // Focus moves to the first task it revealed; the fold stays on the milestone's line as Hide.
     const row = rowOf('Ask neighbours for fitter recommendations');
-    await waitFor(() => expect(row).toHaveFocus());
     expect(row).toHaveAttribute('tabindex', '-1');
+    // Its row says where it's from in its time button.
+    expect(within(row).getByRole('button', { name: 'Add 30m to this week: Ask neighbours for fitter recommendations, Kitchen renovation, outside this stretch' })).toBeInTheDocument();
     const hide = within(kitchen).getByRole('button', { name: 'Hide 1 task in Kitchen renovation' });
     expect(hide).toHaveAttribute('aria-expanded', 'true');
     expect(hide).toHaveTextContent('Hide 1 task');
     expect(hide.closest('.msl')).toHaveTextContent('Book the fitters, due Jan 15');
-    // Its row says where it's from in its time button.
-    expect(within(row).getByRole('button', { name: 'Add 30m to this week: Ask neighbours for fitter recommendations, Kitchen renovation, outside this stretch' })).toBeInTheDocument();
-    // Hide returns focus to the fold.
+    // The tasks are in the shared fold, which eases them open and shut.
+    const eases = document.getElementById(hide.getAttribute('aria-controls')!)!;
+    expect(eases).toHaveClass('foldbox');
+    expect(eases).toContainElement(row);
+
+    // Hide leaves a line that names and counts them, with focus on it.
     await userEvent.click(hide);
-    await waitFor(() => expect(within(kitchen).getByRole('button', { name: /^Show 1 task in Kitchen renovation/ })).toHaveFocus());
+    const fold = within(kitchen).getByRole('button', { name: 'Show 1 task in Kitchen renovation, outside this stretch: Book the fitters, due Jan 15, 30m' });
+    await waitFor(() => expect(fold).toHaveFocus());
+    expect(fold).toHaveAttribute('aria-expanded', 'false');
+    expect(fold).toHaveAttribute('aria-controls', eases.id);
+    expect(fold).toHaveTextContent('Show Book the fitters, due Jan 15 · 1 task, 30m');
     expect(within(kitchen).queryByText('Ask neighbours for fitter recommendations')).toBeNull();
+    // Opened, focus moves to the first task it shows.
+    await userEvent.click(fold);
+    await waitFor(() => expect(rowOf('Ask neighbours for fitter recommendations')).toHaveFocus());
+    expect(within(kitchen).getByRole('button', { name: 'Hide 1 task in Kitchen renovation' })).toBeInTheDocument();
+  });
+
+  it('a row outside this stretch keeps its place, and focus, as it goes into the week', async () => {
+    const t = await openPlanning({ step: 1, seed: seedStretch });
+    await screen.findByRole('region', { name: 'Kitchen renovation' });
+    for (const [title, id] of [['Ask neighbours for fitter recommendations', 'k2'], ['List the recipes', 'c1']] as const) {
+      const row = rowOf(title);
+      await userEvent.click(within(row).getByRole('button', { name: new RegExp(`^Add .* to this week: ${title}`) }));
+      await waitFor(async () => expect(await minutesOf(t, id)).not.toBeNull());
+      await within(row).findByRole('button', { name: new RegExp(`this week: ${title}`), expanded: false });
+      // The same row, not one drawn again, so what was pressed keeps focus.
+      expect(rowOf(title)).toBe(row);
+      expect(row).toContainElement(document.activeElement as HTMLElement);
+    }
   });
 
   it('the lede line and the end of the list toggle everything outside this stretch, together, remembered for the week', async () => {
     await openPlanning({ step: 1, seed: seedStretch });
     await screen.findByRole('region', { name: 'Kitchen renovation' });
-    expect(screen.queryByRole('region', { name: 'Write a cookbook' })).toBeNull();
     const [lede, end] = toggles();
     for (const t of [lede!, end!]) {
+      expect(t).toHaveAccessibleName('Hide 3 tasks outside this stretch');
+      expect(t).toHaveAttribute('aria-expanded', 'true');
+      expect(t).toHaveAccessibleDescription('1 in their projects, 2 in Write a cookbook. Earliest due Jan 15.');
+    }
+    expect(screen.getByText(/this stretch first/).closest('.plede')).toHaveTextContent(/^9 tasks, this stretch first · 3 outside it1 in their projects, .*Hide$/);
+    // Every project shows already, so the end of the list has the toggle alone.
+    expect(end!.closest('.pend')).toHaveTextContent(/^Hide 3 tasks outside this stretch$/);
+    expect(screen.getByRole('region', { name: 'Plan the garden' })).toBeInTheDocument();
+
+    // Hidden, what needs you stays, the rest folds or goes, and focus stays on the button pressed.
+    await userEvent.click(lede!);
+    expect(lede).toHaveFocus();
+    expect(localStorage.getItem('multiscale.pick.outside.2026-11-02')).toBe('false');
+    expect(screen.queryByRole('region', { name: 'Write a cookbook' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /^Other projects/ })).toBeNull();
+    expect(screen.queryByText('Ask neighbours for fitter recommendations')).toBeNull();
+    for (const t of toggles()) {
       expect(t).toHaveAccessibleName('Show 3 more tasks outside this stretch');
       expect(t).toHaveAttribute('aria-expanded', 'false');
       expect(t).toHaveAccessibleDescription('1 folded in their projects, 2 in Write a cookbook. Earliest due Jan 15.');
     }
     expect(screen.getByText(/this stretch first/).closest('.plede')).toHaveTextContent(/tasks, this stretch first · 3 more outside it: 1 folded in their projects, 2 in Write a cookbook/);
     expect(end!.closest('.pend')).toHaveTextContent("Kitchen renovation 1, Write a cookbook 2. Earliest due Jan 15. Plan the garden is paused, so it can't be planned.");
-    // Paused projects wait behind the toggle.
+    // Paused projects go with it.
     expect(screen.queryByRole('region', { name: 'Plan the garden' })).toBeNull();
 
     await userEvent.click(end!);
@@ -1780,7 +1896,8 @@ describe('Pick tasks: this stretch first', () => {
       expect(t).toHaveAccessibleName('Hide 3 tasks outside this stretch');
       expect(t).toHaveAttribute('aria-expanded', 'true');
     }
-    expect(outsideSaid()).toBe('Showing 3 more tasks, in date order: 1 in Kitchen renovation, 2 in Write a cookbook.');
+    expect(outsideSaid()).toBe('Showing 3 more tasks: 1 in Kitchen renovation, 2 in Write a cookbook.');
+    expect(end!.closest('.pend')).toHaveTextContent('They opened above: Kitchen renovation · Write a cookbook');
     const cookbook = screen.getByRole('region', { name: 'Write a cookbook' });
     expect(within(cookbook).getByRole('heading', { level: 3 })).toHaveTextContent('Write a cookbookOutside this stretch, outside this stretch');
     expect(screen.getByRole('button', { name: 'Hide 1 task in Kitchen renovation' })).toHaveAttribute('aria-expanded', 'true');
@@ -1792,19 +1909,18 @@ describe('Pick tasks: this stretch first', () => {
     await waitFor(() => expect(rowOf('Ask neighbours for fitter recommendations')).toHaveFocus());
 
     // Remembered for this week on this device.
-    expect(localStorage.getItem('multiscale.pick.outside.2026-11-02')).toBe('true');
+    await userEvent.click(toggles()[0]!);
     cleanup();
     await openPlanning({ step: 1, seed: seedStretch });
-    expect(await screen.findByRole('region', { name: 'Write a cookbook' })).toBeInTheDocument();
-    await userEvent.click(toggles()[0]!);
-    expect(toggles()[0]).toHaveFocus();
+    await screen.findByRole('region', { name: 'Kitchen renovation' });
     expect(screen.queryByRole('region', { name: 'Write a cookbook' })).toBeNull();
-    expect(screen.queryByText('Ask neighbours for fitter recommendations')).toBeNull();
+    await userEvent.click(toggles()[0]!);
+    expect(screen.getByRole('region', { name: 'Write a cookbook' })).toBeInTheDocument();
   });
 
-  it('until this stretch is planned every project shows, with no folds or toggle, and one line says why; so it does with no cadence', async () => {
+  it('until this stretch is planned nothing is outside it, so there are no folds or toggle, and one line says so; nor with no cadence', async () => {
     await openPlanning({ step: 1, seed: async (w) => (await seedStretch(w), updateSettings(w, { plan_stretch: {} })) });
-    expect(await screen.findByText("Oct 1 to Dec 31 isn't planned yet, so every project shows.")).toBeInTheDocument();
+    expect(await screen.findByText("Oct 1 to Dec 31 isn't planned yet.")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Plan this stretch' })).toBeInTheDocument();
     // With no aim and nothing to do this week, the cookbook is under Other projects.
     expect(cardOf('Write a cookbook')).toBeInTheDocument();
@@ -1813,8 +1929,9 @@ describe('Pick tasks: this stretch first', () => {
     cleanup();
 
     await openPlanning({ step: 1, seed: async (w) => (await seedStretch(w), updateSettings(w, { plan_cadence: null })) });
-    expect(await screen.findByText('You plan without stretches, so every project shows.')).toBeInTheDocument();
-    expect(screen.getByText('Ask neighbours for fitter recommendations')).toBeInTheDocument();
+    expect(await screen.findByText('Ask neighbours for fitter recommendations')).toBeInTheDocument();
+    expect(document.querySelector('.pstretch')).toBeNull();
+    expect(screen.queryByRole('button', { name: /outside this stretch/ })).toBeNull();
   });
 
   it('a planned stretch with no tasks under a milestone says so, as stretch planning does', async () => {
@@ -1824,7 +1941,8 @@ describe('Pick tasks: this stretch first', () => {
 
   it('Select all shown counts and selects only what shows, never a folded row', async () => {
     await openPlanning({ step: 1, seed: seedStretch });
-    await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Hide 1 task in Kitchen renovation' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Select' }));
     const bar = screen.getByRole('region', { name: 'Selected tasks' });
     const all = within(bar).getByRole('button', { name: /^Select all shown \(\d+\)$/ });
     const n = Number(/\((\d+)\)/.exec(all.textContent!)![1]);
@@ -1837,6 +1955,7 @@ describe('Pick tasks: this stretch first', () => {
   it('adding to a folded milestone with This week unticked puts focus on its fold, which counts it, and the toast stays', async () => {
     await openPlanning({ step: 1, seed: seedStretch });
     const kitchen = await screen.findByRole('region', { name: 'Kitchen renovation' });
+    await userEvent.click(within(kitchen).getByRole('button', { name: 'Hide 1 task in Kitchen renovation' }));
     await userEvent.click(within(kitchen).getByRole('button', { name: 'Add task to Kitchen renovation' }));
     const form = within(kitchen).getByRole('form', { name: 'New task in Kitchen renovation' });
     await userEvent.type(within(form).getByRole('combobox', { name: 'Title' }), 'Ask for a quote');
@@ -1909,7 +2028,9 @@ describe('Pick tasks on phone: this stretch first', () => {
     // Pick names the bar's Continue through planning, in an effect, so the name can come a render after the strip.
     expect(await screen.findByRole('button', { name: 'Continue to scheduling, 2 need you' })).toHaveAccessibleDescription('Gather notes, Write chapter one');
     // The lede says how much is outside, and is the toggle.
-    expect(document.querySelector('.plede')).toHaveTextContent(/tasks · 3 more outside this stretch/);
+    expect(document.querySelector('.plede')).toHaveTextContent(/^9 tasks · 3 outside this stretch1 in their projects, .*Hide$/);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Hide 3 tasks outside this stretch' })[0]!);
+    expect(document.querySelector('.plede')).toHaveTextContent(/^6 tasks · 3 more outside this stretch.*Show$/);
     // The bottom bar's + adds to the project under the sticky name.
     await userEvent.click(screen.getByRole('button', { name: 'Add a task, one off, milestone or project' }));
     expect(screen.getByRole('button', { name: 'Task in Write the report' })).toBeInTheDocument();

@@ -18,6 +18,7 @@ import { requestPrompt, usePromptRequest, useSnoozes } from '../../app/reminders
 import { useApp } from '../../app/store';
 import { AskingContext, EndPrompt, SheetPill, StartCheck, useWaited } from '../../components/blocks/BlockPrompts';
 import { MissedSheet } from '../../components/blocks/MissedSheet';
+import { useIsAsker } from './asker';
 import type { TodayData } from './data';
 
 /** A question for the Now card to ask, about its own block or another. */
@@ -46,7 +47,9 @@ export function usePrompts(
 ): { prompt: ReactNode; ask: CardAsk | null; missed: { title: string; count: number; review(): void } | null } {
   const { clock, layout } = useApp();
   // Today's pane stays mounted behind the other tabs, and only while it shows can its Now card ask.
-  const inCard = (useContext(PaneShown) ?? true) && layout === 'desktop' && !opts.onItself;
+  const paneShown = useContext(PaneShown) ?? true;
+  const asker = useIsAsker(paneShown);
+  const inCard = paneShown && layout === 'desktop' && !opts.onItself;
   const held = useCornerHeld();
   const [said] = useState(() => new Set<string>());
   const snoozed = useSnoozes();
@@ -58,7 +61,7 @@ export function usePrompts(
   const day = localDate(now, clock.zone());
   const all = [...recentMissed(data.recent, data.away, clock), ...practicesToLog(data.blocks, data.away, clock)].sort((a, b) => instantMs(a.start) - instantMs(b.start));
   const missed = opts.onItself ? all.filter((b) => localDate(b.start, clock.zone()) !== day) : all;
-  const asks = !opts.onItself && !opts.quiet;
+  const asks = asker && !opts.onItself && !opts.quiet;
   const sheetKey = `missed:${missed.map((b) => b.id).join()}`;
   const starting = checkInDue(data.blocks, data.settings.reminders, data.away, clock, snoozed);
   const find = (id: string) => data.recent.find((b) => b.id === id && !b.result);
@@ -83,7 +86,9 @@ export function usePrompts(
   /** The one block the question is about; none for the sheet. */
   let about: { key: string; blockId: string } | null = null;
   let askingMissed = true;
-  if (request && find(request.blockId)) {
+  if (!asker) {
+    askingMissed = false;
+  } else if (request && find(request.blockId)) {
     const { blockId, stop } = request;
     prompt = <EndPrompt key={`request:${blockId}:${stop}`} block={find(blockId)!} partly stop={stop} onClose={() => requestPrompt(null)} />;
     about = { key: `request:${blockId}:${stop}`, blockId };

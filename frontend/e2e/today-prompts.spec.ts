@@ -245,12 +245,14 @@ test("on desktop, the corner card never keeps a page's rows out of reach: scroll
 test('a corner prompt that opens by itself leaves focus where it was, lets Tab reach the page and back out, and is announced', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The corner prompt is the desktop layout; the phone asks in a sheet.');
   const errors = await open(page, [planned, report, fence, block('b1', 't1', '13:50', '15:00'), block('b2', 't2', '16:00', '17:00')]);
-  // Today asks in its Now card; Goals, in the corner.
+  // Today asks in its Now card, said once, politely, rather than by taking focus; Goals, in the corner, without saying it
+  // again.
+  const said = page.getByRole('status').filter({ hasText: 'Have you started Write the report?' });
+  await expect(said).toHaveCount(1);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
   const check = page.getByRole('dialog', { name: 'Have you started?' });
   await expect(check.getByText('Have you started Write the report?')).toBeVisible();
-  // Said once, politely, rather than by taking focus.
-  await expect(page.getByRole('status').filter({ hasText: 'Have you started Write the report?' })).toHaveCount(1);
+  await expect(said).toHaveCount(0);
   await expect(check).not.toBeFocused();
   expect(await check.evaluate((el) => el.contains(document.activeElement))).toBe(false);
 
@@ -392,7 +394,7 @@ test("on desktop's Week, the corner card shrinks to a line while days are shifte
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();
   const card = page.getByRole('dialog', { name: 'Block ended' });
   await expect(card).toBeVisible();
-  const late = page.getByRole('button', { name: /^Paint the fence, 8pm to 8:30pm/ });
+  const late = page.getByRole('button', { name: /^Paint the fence, .*8pm to 8:30pm/ });
   const clearOf = async (corner: Locator) => {
     await page.locator('.pane[aria-hidden="false"]').evaluate((pane) => (pane.scrollTop = 0));
     await late.evaluate((el) => {

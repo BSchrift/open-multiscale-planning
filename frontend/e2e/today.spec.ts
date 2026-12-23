@@ -334,7 +334,7 @@ test('the current-time line passes behind the block under way, its dot in front,
     return;
   }
   const zoom = timeline.getByRole('group', { name: 'Calendar zoom' });
-  // In the heading row, beside the view buttons, rather than over the calendar. Measured in one go, as the page may
+  // In the heading row, after the view buttons, rather than over the calendar. Measured in one go, as the page may
   // still be scrolling.
   await expect(zoom).toBeVisible();
   const { z, v, day } = await timeline.evaluate((t) => {
@@ -342,7 +342,7 @@ test('the current-time line passes behind the block under way, its dot in front,
     return { z: rect('[aria-label="Calendar zoom"]'), v: rect('[aria-label="Timeline view"]'), day: rect('.day') };
   });
   expect(Math.abs(z.y + z.height / 2 - (v.y + v.height / 2))).toBeLessThan(4);
-  expect(z.x + z.width).toBeLessThanOrEqual(v.x);
+  expect(v.x + v.width).toBeLessThanOrEqual(z.x);
   expect(z.y + z.height).toBeLessThanOrEqual(day.y);
   await zoom.getByRole('button', { name: 'Zoom in' }).click();
   await zoom.getByRole('button', { name: 'Zoom in' }).click();

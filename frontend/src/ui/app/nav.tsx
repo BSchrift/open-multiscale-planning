@@ -8,7 +8,7 @@
 //
 // Each tab keeps its page and scroll: panes stay mounted but hidden. Tapping the tab you're on goes to its root.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { areaOn, DESKTOP_TABS, PHONE_TABS, tabForArea, tabLabel } from './registry';
 import type { AreaId, Layout, RouteParams, TabId } from './registry';
@@ -47,8 +47,6 @@ export interface Nav {
   backLabel: string | null;
   openFlow(area: AreaId, params?: RouteParams): void;
   closeFlow(): void;
-  /** Set by an open flow (useLeaveFlow): what it saves when something other than its own exit takes its place. */
-  leaving: RefObject<(() => void) | null>;
   openOverlay(area: AreaId, params?: RouteParams): void;
   closeOverlay(): void;
 }
@@ -79,24 +77,6 @@ export function useOptionalNav(): Nav | null {
   return useContext(NavContext);
 }
 
-/**
- * For a flow: what Save and exit saves, run once when anything else in the app takes the flow's place, such as the
- * sidebar, a ⌘ key, Settings, a Search result or a notification. Its own exit and Finish close it first, so it isn't run
- * then.
- */
-export function useLeaveFlow(save: () => void): void {
-  const { leaving } = useNav();
-  const latest = useRef(save);
-  latest.current = save;
-  useEffect(() => {
-    const run = () => latest.current();
-    leaving.current = run;
-    return () => {
-      if (leaving.current === run) leaving.current = null;
-    };
-  }, [leaving]);
-}
-
 /** The overlay that's open, such as Capture or Process. */
 export function useOverlay(): Overlay | null {
   return useContext(OverlayContext);
@@ -121,15 +101,8 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
   const openOverlay = useCallback((area: AreaId, params: RouteParams = {}) => setOverlay({ area, params }), []);
   const closeOverlay = useCallback(() => setOverlay(null), []);
 
-  const leaving = useRef<(() => void) | null>(null);
-  const leave = useCallback(() => {
-    leaving.current?.();
-    leaving.current = null;
-  }, []);
-
   const go = useCallback(
     (to: AreaId, params: RouteParams = {}) => {
-      leave();
       const area = areaOn(to, layout);
       setState((s) => {
         const tab = tabForArea(area, layout);
@@ -146,11 +119,10 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
         return { ...s, tab, flow: null, stacks: { ...s.stacks, [tab]: stack } };
       });
     },
-    [layout, leave],
+    [layout],
   );
 
   const selectTab = useCallback((to: TabId) => {
-    leave();
     // A widget's This week link selects Week, which on phone is Today's.
     const tab = areaOn(to, layout);
     setState((s) =>
@@ -158,7 +130,7 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
         ? { ...s, stacks: { ...s.stacks, [tab]: [root(tab)] }, topSignal: s.topSignal + 1 }
         : { ...s, tab, flow: null, stacks: { ...s.stacks, [tab]: stackOf(s, tab) } },
     );
-  }, [layout, leave]);
+  }, [layout]);
 
   const back = useCallback(() => {
     setState((s) => {
@@ -186,19 +158,12 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
       selectTab,
       back,
       backLabel,
-      openFlow: (area, params = {}) => {
-        if (state.flow?.area !== area) leave();
-        setState((s) => ({ ...s, flow: { area, params } }));
-      },
-      closeFlow: () => {
-        leaving.current = null;
-        setState((s) => ({ ...s, flow: null }));
-      },
-      leaving,
+      openFlow: (area, params = {}) => setState((s) => ({ ...s, flow: { area, params } })),
+      closeFlow: () => setState((s) => ({ ...s, flow: null })),
       openOverlay,
       closeOverlay,
     };
-  }, [state, layout, go, selectTab, back, leave, openOverlay, closeOverlay]);
+  }, [state, layout, go, selectTab, back, openOverlay, closeOverlay]);
 
   return (
     <NavContext.Provider value={value}>

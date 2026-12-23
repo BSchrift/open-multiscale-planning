@@ -87,8 +87,8 @@ const fitLine = () => screen.getByRole('button', { name: /^(Fits|Nearly full|Ove
 const planLine = () =>
   [...screen.getByRole('region', { name: 'Projects in this plan' }).querySelectorAll('[aria-pressed]')].map((b) => b.textContent?.trim());
 const undoButton = (text: string) => screen.getByRole('button', { name: `Undo: ${text}` });
-const finishButton = (layout: 'desktop' | 'phone') =>
-  within(document.querySelector(layout === 'phone' ? '.framebar' : '.frameacts') as HTMLElement).getByRole('button', { name: /^Finish$/ });
+/** Under the plan, in the step, so the bar holds only Back and the button that goes on. */
+const finishButton = () => within(screen.getByRole('region', { name: 'The plan' })).getByRole('button', { name: /^Finish$/ });
 
 describe('Plan page', () => {
   // A one off in this stretch, so One offs has a row.
@@ -477,7 +477,7 @@ describe('A first plan', () => {
       expect((await record(t, 'milestone', 'm3'))?.stretch).toBe('2026-10-01');
 
       await userEvent.click(tab('Finish'));
-      await userEvent.click(finishButton(layout));
+      await userEvent.click(finishButton());
       await waitFor(() => expect(close).toHaveBeenCalled());
       expect((await getSettings(t.db)).plan_stretch).toMatchObject({ last_planned: '2026-11-02', one_offs: [{ start: '2026-11-02', end: '2026-12-31' }] });
       expect((await record(t, 'milestone', 'm3'))?.stretch).toBe('2026-11-02');
@@ -498,7 +498,7 @@ describe('A first plan', () => {
       const { t, close } = await flow(layout, 'finish', { seed: unplanned, now: '2026-12-26T18:00:00Z' });
       expect(await screen.findByRole('heading', { name: 'Step 5 of 5, Finish. Ready for Dec 26 to Dec 31' })).toBeVisible();
       expect(screen.getByText('Next planning: Dec 27.')).toBeVisible();
-      await userEvent.click(finishButton(layout));
+      await userEvent.click(finishButton());
       await waitFor(() => expect(close).toHaveBeenCalled());
       expect(await moreLine(t.db, t.clock)).toBe('Next planning: Dec 27');
     });
@@ -538,7 +538,7 @@ describe('A first plan', () => {
       await userEvent.click(tab('Finish'));
       expect(await screen.findByRole('heading', { name: 'Step 5 of 5, Finish. Ready for Nov 2 to Dec 31' })).toBeVisible();
       expect(screen.getByText('Next planning: Dec 24.')).toBeVisible();
-      await userEvent.click(finishButton(layout));
+      await userEvent.click(finishButton());
       await waitFor(() => expect(close).toHaveBeenCalled());
       expect((await getSettings(t.db)).plan_stretch).toMatchObject({ last_planned: '2026-11-02', one_offs: [{ start: '2026-11-02', end: '2026-12-31' }] });
       expect(await screen.findByText('Planned Nov 2 to Dec 31.')).toBeVisible();
@@ -549,7 +549,7 @@ describe('A first plan', () => {
       expect(await screen.findByRole('heading', { name: 'Step 3 of 5, Projects. What will you reach by Dec 31?' })).toBeVisible();
       await userEvent.click(tab('Finish'));
       expect(await screen.findByRole('heading', { name: 'Step 5 of 5, Finish. Ready for Nov 2 to Dec 31' })).toBeVisible();
-      await userEvent.click(finishButton(layout));
+      await userEvent.click(finishButton());
       await waitFor(() => expect(close).toHaveBeenCalled());
       await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
       // Stored as an empty stretch, as an older app reads it, not as null.
@@ -630,11 +630,8 @@ describe('Planning ahead', () => {
       expect(within(bread).getByText('2h this stretch')).toBeVisible();
       expect(within(bread).getByRole('button', { name: 'Open project Bake a sourdough loaf' })).toBeVisible();
       expect(within(bread).getByText('1 project overdue')).toBeVisible();
-      // One Add under each goal, offering what it takes.
-      await userEvent.click(within(bread).getByRole('button', { name: 'Add to Learn to bake bread' }));
-      const menu = screen.getByRole('dialog', { name: 'Add' });
-      expect(within(menu).getAllByRole('button', { name: /^Add / }).map((b) => b.textContent)).toEqual(['Add project', 'Add practice']);
-      await userEvent.keyboard('{Escape}');
+      // Nothing to add with on the card: the top row's Add makes what a goal takes.
+      expect(within(bread).queryByRole('button', { name: /^Add/ })).toBeNull();
       expect(within(screen.getByRole('region', { name: 'Paint the house' })).getByText('No practices or projects')).toBeVisible();
       const loose = screen.getByRole('region', { name: 'No goal' });
       expect(within(loose).getByText('Stretch')).toBeVisible();
@@ -764,11 +761,12 @@ describe('Planning ahead', () => {
       expect(next(layout, 'Continue without goals')).toBeVisible();
     });
 
-    it('adds a project under a goal from its card, ending with the stretch being planned, with Undo', async () => {
+    it('adds a project from the top row, asking for its goal, ending with the stretch being planned, with Undo', async () => {
       const { t } = await flow(layout);
-      await userEvent.click(await screen.findByRole('button', { name: 'Add to Run a 10k' }));
-      await userEvent.click(screen.getByRole('button', { name: 'Add project' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Add a goal, practice, project or Inbox task' }));
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', { name: 'Project' }));
       const form = screen.getByRole('form', { name: 'Add project' });
+      await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Goal' }), 'Run a 10k');
       expect(within(form).getByLabelText('Ends')).toHaveValue('2027-03-31');
       await userEvent.type(within(form).getByRole('textbox', { name: 'Name' }), 'Run a trail');
       await userEvent.click(within(form).getByRole('button', { name: 'Add project' }));
@@ -1341,7 +1339,7 @@ describe('Planning ahead', () => {
       expect(screen.queryByText(/needs a call/i)).toBeNull();
       expect(screen.getByText('Nothing planned for Run a 10k, Paint the house.')).toBeVisible();
       expect(screen.getByText('Next planning: Mar 24.')).toBeVisible();
-      await userEvent.click(finishButton(layout));
+      await userEvent.click(finishButton());
       await waitFor(() => expect(close).toHaveBeenCalled());
       const settings = await getSettings(t.db);
       expect(settings.plan_stretch).toMatchObject({ last_planned: '2027-01-01', last_note: 'Fewer projects' });
@@ -1352,7 +1350,7 @@ describe('Planning ahead', () => {
       writeFlow({ note: ' \u0085\t\n　 ' });
       const { t, close } = await flow(layout, 'finish');
       await screen.findByRole('heading', { name: /^Step 5 of 5, Finish\./ });
-      await userEvent.click(finishButton(layout));
+      await userEvent.click(finishButton());
       await waitFor(() => expect(close).toHaveBeenCalled());
       expect((await getSettings(t.db)).plan_stretch).toMatchObject({ last_planned: '2027-01-01', last_note: null });
     });
@@ -1587,7 +1585,7 @@ describe('Planning ahead, shared with your other devices', () => {
       await userEvent.type(note, 'Fewer projects');
       await userEvent.tab();
       await waitFor(async () => expect((await getSettings(t.db)).plan_progress).toMatchObject({ step: 'finish', note: 'Fewer projects' }));
-      await userEvent.click(finishButton(layout));
+      await userEvent.click(finishButton());
       await waitFor(() => expect(close).toHaveBeenCalled());
       expect((await getSettings(t.db)).plan_progress).toBeNull();
     });

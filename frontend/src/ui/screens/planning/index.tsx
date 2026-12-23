@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { addWeeks, formatMinutes, formatTime, formatWeekRange, formatWeekday, localDate, weekStart } from '../../../core/dates';
 import { autoPickedOneOffs, minutesLeft } from '../../../core/plan';
-import { addPlanningMinutes, finishWeek, schedulePlanning, stopPlanning, weekPlanningId } from '../../../core/planning';
+import { addPlanningMinutes, finishWeek, schedulePlanning, weekPlanningId } from '../../../core/planning';
 import { inboxCount } from '../../../core/queries';
 import { slotInstants } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
@@ -24,7 +24,7 @@ import { useToast } from '../../components/Toast';
 import { WeekArrows } from '../../components/WeekArrows';
 import { useLargeText } from '../../app/largeText';
 import { useLater } from '../../app/laterSetting';
-import { useLeaveFlow, useNav } from '../../app/nav';
+import { useNav } from '../../app/nav';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
 import { InboxStep } from './inbox/InboxStep';
@@ -240,11 +240,9 @@ function Flow(props: {
     });
     close();
   };
-  // Save and exit, and every other way out: a planning block under way ends now. Everything else is already saved.
-  const stop = useMutation((w) => stopPlanning(w, week, clock));
-  const save = () => time.flush().then(() => stop.run());
-  props.exit.current = () => void save().then(close);
-  useLeaveFlow(() => void save());
+  // Save and exit, as every other way out, adds the minutes and keeps the step. A planning block under way runs on until
+  // it ends, so Today offers Keep going until then; Finish plan frees what's left of it.
+  props.exit.current = () => void time.flush().then(close);
 
   const go = (n: number) => {
     if (n !== 2) setScheduleDay(undefined);

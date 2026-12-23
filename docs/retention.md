@@ -1,8 +1,8 @@
 # Data retention
 
 Multiscale keeps history for a set time, then removes it from every device and from the server. This page says what
-each period covers and what it counts from, and how the app, the API and DynamoDB share the work. **Settings > Data
-retention** tells people the same in plain words, from the periods the app was built with.
+each period covers and what it counts from, and how the app, the API and DynamoDB share the work. **Settings > About >
+Data retention** tells people the same in plain words, from the periods the app was built with.
 
 ## What's kept, and for how long
 
@@ -94,7 +94,7 @@ A task's Later mark, `later_on` and `later_until`, is two fields of the task. A 
 done or deleted like any other, and Back is read from `later_until`, so nothing about it is kept apart
 (`src/core/later.ts`).
 
-The diagnostic log that **Settings > Diagnostics** exports is not synced data and none of these periods apply to it. Each
+The diagnostic log that **Settings > About** exports is not synced data and none of these periods apply to it. Each
 device keeps its own in the page's local storage, never sent: the newest 2,000 entries from the last 7 days
 (`frontend/src/core/diagnosticLog.ts`). It holds errors, syncs and the app's comings and goings, and nothing anyone
 wrote in a record.
@@ -235,7 +235,7 @@ has already passed, reach TTL.
 
 ## Exporting and deleting an account
 
-Settings > Account has **Export my data** and **Delete my account and data**. Both run in the account function
+Settings > About has **Export my data** and **Delete my account and data**. Both run in the account function
 (`backend/cmd/account`, [internal/account](../backend/internal/account)), since a five-year history with its photos
 outlasts an API request.
 

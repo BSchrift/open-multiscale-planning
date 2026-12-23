@@ -35,7 +35,7 @@
 [data-layout='phone'] .flowpane.big .schchoices { flex-direction: column; }
 [data-layout='phone'] .flowpane.big .schchoices br { display: none; }
 [data-layout='phone'] .flowpane.big .schchoices > .btn { flex: none; padding: var(--space-2) var(--space-4); font-size: var(--fs-label); line-height: var(--lh-label); overflow-wrap: anywhere; }
-[data-layout='desktop'] .schchoices > .btn.plain { padding-inline: var(--space-2); }
+[data-layout='desktop'] .schchoices > .btn.sm.plain:not(.pills) { padding-inline: var(--space-2); }
 [data-layout='desktop'] .schchoices > .btn.plain:not(.pri + .plain) { margin-left: calc(-1 * var(--space-2) - var(--border-hairline)); }
 [data-layout='desktop'] .schchoices > .btn.plain + .btn.plain + .btn.plain { margin: 0 calc(-1 * var(--space-2)) 0 0; }
 [data-layout='phone'] .schlen > label, [data-layout='phone'] .schlen > span { flex: none; }

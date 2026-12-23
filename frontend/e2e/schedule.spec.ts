@@ -1,5 +1,5 @@
 import { expect, test } from './platform';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expectOnTop, expectTapTarget, grabMouse, openSeeded, pressOn, release, startPlanningThenUndo, wobblyClick } from './seed';
 import type { Seed } from './seed';
 
@@ -663,6 +663,19 @@ test('each choice for the task being placed moves on to the next, with Undo', as
   for (const name of ['Place here', 'Leave unscheduled', 'Remove from this week', 'Place later']) {
     if (phone) await expectTapTarget(choice(name));
     else await expect(choice(name)).toBeVisible();
+  }
+  if (!phone) {
+    // Two lines on the narrow card, the words of the second starting where the task's name does.
+    const at = (target: Locator) =>
+      target.evaluate((el) => {
+        const words = document.createRange();
+        words.selectNodeContents(el);
+        const r = words.getBoundingClientRect();
+        return { left: Math.round(r.left), top: Math.round(r.top) };
+      });
+    const [place, leave, remove, later, name] = await Promise.all([choice('Place here'), choice('Leave unscheduled'), choice('Remove from this week'), choice('Place later'), card.getByRole('heading', { name: 'Collect the sources' })].map(at));
+    expect([leave!.top, later!.top]).toEqual([place!.top, remove!.top]);
+    expect(Math.abs(remove!.left - name!.left)).toBeLessThanOrEqual(1);
   }
 
   await choice('Leave unscheduled').click();

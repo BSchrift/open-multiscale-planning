@@ -101,11 +101,11 @@ test('weeks of answered blocks add up in Analytics, and a pattern changes Schedu
   await tab(page, phone, 'Analytics');
   const a = pane(page, 'Analytics');
   await expect(a.getByText('Nov 30 to Dec 6')).toBeVisible();
-  await expect(a.getByText('1h worked of 2h planned', { exact: true })).toBeVisible();
+  await expect(a.getByRole('region', { name: 'Time by goal, and One offs' }).getByText('1h worked of 2h planned', { exact: true }).first()).toBeVisible();
   await expect(a.getByRole('img', { name: 'Project tasks: 1 done, 1 not done' })).toBeVisible();
   await a.getByRole('button', { name: 'Previous week' }).click();
   await expect(a.getByText('Nov 23 to 29')).toBeVisible();
-  await expect(a.getByText('1h worked of 2h planned', { exact: true })).toBeVisible();
+  await expect(a.getByRole('region', { name: 'Time by goal, and One offs' }).getByText('1h worked of 2h planned', { exact: true }).first()).toBeVisible();
 
   await a.getByRole('radio', { name: 'This stretch' }).click();
   await expect(a.getByText('Oct 1 to Dec 31')).toBeVisible();

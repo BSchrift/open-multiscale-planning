@@ -22,7 +22,7 @@
 [data-layout] .donemark .msdia { width: max(10px, 0.5em); height: max(10px, 0.5em); margin: 0; }
 [data-layout] .donewhat { display: flex; flex: 1 1 0; flex-direction: column; gap: 1px; min-width: 0; overflow-wrap: break-word; }
 [data-layout] .donename { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); }
-[data-layout] .donename > * { min-width: 0; }
+[data-layout] :is(.donename, .donewhat > .rowmeta) > * { min-width: 0; }
 [data-layout] .doneend { flex: none; padding-top: 1px; color: var(--ink-3); font-size: var(--fs-meta); line-height: var(--lh-body); text-align: right; white-space: nowrap; }
 [data-layout] .doneend > * { display: block; }
 [data-layout] .doneend b { color: var(--ink); font-weight: var(--fw-strong); }

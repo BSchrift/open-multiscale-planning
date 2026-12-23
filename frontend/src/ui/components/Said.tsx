@@ -2,6 +2,7 @@
 // text that names no control; a control says its full words in its own name.
 
 export function Said(props: { shown: string; said: string }) {
+  if (props.shown === props.said) return <>{props.shown}</>;
   return (
     <>
       <span aria-hidden="true">{props.shown}</span>

@@ -6,7 +6,7 @@
 // screenshots. The iPhone's own versions of these, with the real keyboard, are in TaskPopupUITests and CaptureUITests.
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openSeeded } from './seed';
+import { openSeeded, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -72,9 +72,11 @@ async function inReach(sheet: Locator, top: number, controls: Locator[]): Promis
 }
 
 /**
- * Whether the caret in a text area shows: above the bar and the keyboard, with nothing drawn over it. A text area's
- * caret has no range in the page to measure, so a copy of the field, holding the text up to the caret and a mark at its
- * end, laid over the field and scrolled with it, gives the caret's rect. Says where it is when it doesn't show.
+ * Whether the caret in a text area shows: above the bar and the keyboard, with space between it and the bar and nothing
+ * drawn over it. The app leaves 16px there (scroll-padding in shell.css and task.css), and this asks for half, as the
+ * browser rounds where it scrolls to. A text area's caret has no range in the page to measure, so a copy of the field,
+ * holding the text up to the caret and a mark at its end, laid over the field and scrolled with it, gives the caret's
+ * rect. Says where it is when it doesn't show.
  */
 async function caretShows(field: Locator, bar: Locator, keyboardTop: number): Promise<string> {
   const barTop = await bar.evaluate((el) => el.getBoundingClientRect().top);
@@ -97,8 +99,8 @@ async function caretShows(field: Locator, bar: Locator, keyboardTop: number): Pr
       copy.remove();
       const x = Math.min(caret.left + 1, box.right - 2);
       const over = [caret.top + 1, caret.bottom - 1].map((y) => document.elementFromPoint(x, y)).find((hit) => hit !== area);
-      if (!over && caret.top >= 0 && caret.bottom <= barTop && caret.bottom <= keyboardTop) return 'shows';
-      return `the caret, ${Math.round(caret.top)} to ${Math.round(caret.bottom)}, is under ${over?.outerHTML.slice(0, 60) ?? 'nothing'}; the bar starts at ${Math.round(barTop)}`;
+      if (!over && caret.top >= 0 && caret.bottom + 8 <= barTop && caret.bottom <= keyboardTop) return 'shows';
+      return `the caret, ${caret.top.toFixed(2)} to ${caret.bottom.toFixed(2)}, is under ${over?.outerHTML.slice(0, 60) ?? 'nothing'}; the bar starts at ${barTop.toFixed(2)}`;
     },
     { barTop, keyboardTop },
   );
@@ -216,15 +218,38 @@ test("Capture's description keeps the line being typed above Save and the keyboa
   await page.screenshot({ path: info.outputPath('capture-description.png') });
 });
 
-test("Add task's and the task popup's descriptions keep the line being typed above their buttons", async ({ page }) => {
+test("Add task's description keeps the line being typed above its buttons", async ({ page }) => {
   await openProject(page);
   await page.getByRole('button', { name: 'Add task to Make a starter' }).click();
   const add = page.getByRole('dialog', { name: 'Add task' });
   await add.getByLabel('Title').fill('Proof the dough');
   await typeLines(page, add, add.getByRole('button', { name: 'Add' }).locator('..'));
-  await add.getByRole('button', { name: 'Cancel' }).click();
+});
 
+// On a page of its own, so the popup opens with the keyboard down, as it does for a person. Opened after Add task, with
+// the keyboard still up, its lines could land clear of the bar without the popup keeping them there.
+test("the task popup's description keeps the line being typed above its buttons", async ({ page }) => {
+  await openProject(page);
   await page.getByRole('button', { name: 'Feed the starter', exact: true }).click();
   const popup = page.getByRole('dialog', { name: 'Feed the starter' });
   await typeLines(page, popup, popup.getByRole('button', { name: 'Save' }).locator('..'));
+});
+
+test('at the largest text, the task popup keeps the line being typed just above the keyboard, with no blank under it', async ({ page }) => {
+  await openProject(page);
+  await textSize(page, 53);
+  await page.getByRole('button', { name: 'Feed the starter', exact: true }).click();
+  const popup = page.getByRole('dialog', { name: 'Feed the starter' });
+  const description = popup.getByRole('textbox', { name: 'Description' });
+  await description.click();
+  const top = await keyboardUp(page);
+  await inReach(popup, top, []);
+  for (const line of ['Which is best', 'or the station', 'on weekends']) {
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+    // Its buttons scroll with the rest at this size, so the keyboard is what the line stays above.
+    await expect.poll(() => caretShows(description, page.locator('#standin-keyboard'), top), { message: `after typing "${line}"` }).toBe('shows');
+  }
+  // The popup's form scrolls in the sheet, down to its foot; the sheet itself stays put.
+  expect(await popup.evaluate((el) => el.scrollTop)).toBe(0);
 });

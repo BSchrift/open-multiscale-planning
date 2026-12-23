@@ -1,5 +1,5 @@
-// Capture's own day and time: what its Day and Starts at fields place, kept within what the calendars draw, what the time
-// overlaps, and a day and time found in the name, which Capture only offers.
+// Capture's own day and time: what its Day and Starts at fields place, kept within what the calendars draw, the length a
+// set time's Ends at gives, what the time overlaps, and a day and time found in the name, which Capture only offers.
 // Its own rules rather than holdSlot's: a hold drafts an hour and, near the day's end, starts earlier to keep it, while
 // here the start is what was typed and the length is Time's.
 
@@ -37,6 +37,24 @@ export const timeField = (minutes: TimeOfDay) => `${String(Math.floor(minutes / 
 export function fieldTime(value: string): TimeOfDay | null {
   const m = /^(\d{2}):(\d{2})/.exec(value);
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+/**
+ * A set time's end, as Ends at shows it: the start and the length together, the length being the estimate, so neither
+ * is kept apart from the other. '' with no start or no length, or past midnight, where no time field can show it.
+ */
+export function endField(start: TimeOfDay | null, length: Minutes): string {
+  return start === null || !length || start + length >= 24 * 60 ? '' : timeField(start + length);
+}
+
+/**
+ * The length an end typed in Ends at gives, from the start, to the 5 minutes an estimate is kept to and at least 5. Null
+ * until the end is a whole time after the start: a time half typed, as Chromium sends it, or emptied, gives none.
+ */
+export function lengthTo(start: TimeOfDay | null, end: string): Minutes | null {
+  const to = fieldTime(end);
+  if (start === null || to === null || to <= start) return null;
+  return Math.max(5, Math.round((to - start) / 5) * 5);
 }
 
 const nextQuarter = (earliest: SlotContext['earliest']) => Math.ceil(earliest.minutes / GRID) * GRID;

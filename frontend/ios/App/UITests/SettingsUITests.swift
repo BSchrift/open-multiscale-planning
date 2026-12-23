@@ -99,9 +99,9 @@ final class SettingsUITests: ShellTestCase {
     }
 
     func testAwayDatesForTodayHoldBackItsMissedBlockUntilRemovedWithUndoThenForGood() {
-        // The app's day: its clock runs from the next 10am (launchApp), which can be tomorrow on the Simulator's.
-        let day = Date().addingTimeInterval(clockShift(now: Date()))
         let app = launchApp(seed: "Seed settings missed", toastsStay: true)
+        // The app's day, which can be tomorrow on the Simulator's clock.
+        let day = appToday()
 
         // The block that ended half an hour ago with no answer asks on itself, on Today's day, and says so.
         let missed = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Feed the starter, ' AND label CONTAINS 'Ended, to answer'")).firstMatch

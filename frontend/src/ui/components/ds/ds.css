@@ -130,6 +130,11 @@
   padding: var(--space-1) var(--space-3);
 }
 
+/* Quiet stays flush with the text above it when compact too, as it is on phone. */
+[data-layout='desktop'] .btn.sm.plain:not(.pills) {
+  padding-inline: 0 var(--space-3);
+}
+
 [data-layout='desktop'] .btn.sm.btn-icon {
   min-width: var(--tap-compact);
   padding: 0;
@@ -263,6 +268,15 @@
 
 [data-layout='phone'] .seg > button {
   min-height: var(--tap);
+}
+
+/* Wide: as wide as the fields around it, its choices sharing the width. */
+.seg.segwide {
+  display: flex;
+}
+
+.seg.segwide > button {
+  flex: 1 1 0;
 }
 
 .seg > button[aria-pressed='true'] {

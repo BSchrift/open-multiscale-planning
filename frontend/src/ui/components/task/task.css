@@ -48,9 +48,12 @@
   padding-block: calc((var(--tap) - var(--lh-body)) / 2);
 }
 
-/* At the largest text a line is taller than the circle's target, which then sits in the middle of the first. */
+/* At the largest text the circle outgrows a tap target, which grows with it, and sits in the middle of the first line. */
 .taskline .checktarget {
-  margin-top: max(0px, calc((var(--lh-body) - var(--tap)) / 2));
+  --tick: max(var(--tap), calc(1em + var(--space-2)));
+  width: var(--tick);
+  height: var(--tick);
+  margin-top: calc((max(var(--lh-body), var(--tap)) - var(--tick)) / 2);
 }
 
 .taskline .dlname {
@@ -159,15 +162,17 @@ label.taskline {
    the large text sizes it drops under the words at full width. */
 .taskline > .rowtrail {
   flex: none;
-  padding-block: calc((var(--tap) - var(--tap-compact)) / 2);
-}
-
-[data-layout='phone'] .taskline > .rowtrail {
-  padding-block: 0;
+  align-self: center;
+  padding-block: var(--space-2);
 }
 
 :root[data-text='large'] .taskline:has(> .rowtrail) {
   flex-wrap: wrap;
+}
+
+:root[data-text='large'] .taskline:has(> .rowtrail) > .dlrt {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 :root[data-text='large'] .taskline > .rowtrail {

@@ -14,7 +14,7 @@ export function ShowCompleted(props: { count: number; label?: string; list?: str
   const [shown, setShown] = useShowCompletedState();
   if (!props.count) return null;
   return (
-    <div>
+    <div className="tasksdone">
       <FoldHeader className="showcompleted" label={props.label ?? 'Done'} count={props.count} list={props.list} open={shown} onToggle={() => setShown(!shown)} />
     </div>
   );

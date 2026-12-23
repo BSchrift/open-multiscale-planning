@@ -443,9 +443,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                 </span>
               </button>
               {isOpen && (
-                <button ref={headRef(pen)} className={phone ? 'icbtn penbtn' : 'icon penbtn'} type="button" aria-label={`Rename ${goal.title}`} onClick={() => setRenaming(goal.id)}>
-                  <Icon name="pen" />
-                </button>
+                <Button ref={headRef(pen)} variant="icon" icon="pen" type="button" label={`Rename ${goal.title}`} onClick={() => setRenaming(goal.id)} />
               )}
             </>
           )}

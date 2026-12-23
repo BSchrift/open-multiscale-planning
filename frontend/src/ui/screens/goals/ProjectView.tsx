@@ -347,7 +347,8 @@ export function ProjectBody(props: {
         {(props.page || st.late || paused) && (
           <div className="statusline">
             {props.page && <Pill tone={st.tone}>{st.pill}</Pill>}
-            {props.page && st.word && (
+            {/* A paused project's time is on its meter. */}
+            {props.page && st.word && !(paused && !empty) && (
               <span className="small">
                 <KeepDates>{st.word}</KeepDates>
               </span>
@@ -461,7 +462,7 @@ export function ProjectBody(props: {
         {latest?.text && (
           <>
             <span className="grow">{latest.text}</span>
-            <Button variant="link" className="small" type="button" onClick={() => void undo.run(plan)}>
+            <Button variant="quiet" size="compact" type="button" onClick={() => void undo.run(plan)}>
               Undo
             </Button>
           </>

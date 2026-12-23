@@ -231,9 +231,11 @@ describe('Goals', () => {
         await userEvent.click(screen.getByRole('button', { name: /^Bake a sourdough loaf/ }));
       }
       await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
-      const goal = screen.getByRole('combobox', { name: 'Goal' });
-      expect(goal).toHaveValue('g1');
-      await userEvent.selectOptions(goal, 'Run a 10k');
+      const pickGoal = async (from: string, to: string) => {
+        await userEvent.click(screen.getByRole('button', { name: `Goal, ${from}` }));
+        await userEvent.click(within(screen.getByRole('listbox', { name: 'Goal' })).getByRole('option', { name: to }));
+      };
+      await pickGoal('Learn to bake bread', 'Run a 10k');
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(async () => expect((await record(t, 'project', 'p1'))?.objective_id).toBe('g2'));
       if (layout === 'desktop') {
@@ -243,7 +245,7 @@ describe('Goals', () => {
         await waitFor(() => expect(row).toHaveFocus());
       }
       await userEvent.click(screen.getByRole('button', { name: 'Project settings' }));
-      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Goal' }), 'No goal');
+      await pickGoal('Run a 10k', 'No goal');
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(async () => expect((await record(t, 'project', 'p1'))?.objective_id).toBeNull());
     });
@@ -1163,7 +1165,7 @@ describe('Goals', () => {
     await project();
     await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
     const settings = screen.getByRole('dialog', { name: 'Project settings' });
-    expect(within(settings).getAllByRole('button').map((b) => b.textContent)).toEqual(['', '4h', 'Pause', 'Mark done…', 'Drop…', 'Cancel', 'Save']);
+    expect(within(settings).getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'Learn to bake bread', '4h', 'Pause', 'Mark done…', 'Drop…', 'Cancel', 'Save']);
     expect([...settings.querySelectorAll('.btn.pri')].map((b) => b.textContent)).toEqual(['Save']);
     expect(within(settings).getByRole('button', { name: 'Mark done…' })).not.toHaveClass('danger');
     expect(within(settings).getByRole('button', { name: 'Drop…' })).toHaveClass('danger');

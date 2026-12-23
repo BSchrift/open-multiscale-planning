@@ -6,6 +6,13 @@ import XCTest
  * versions. Each waits on what the app shows, never for a fixed time.
  */
 extension XCUIApplication {
+    /// One group's page in Settings, which lists its groups, such as Reminders: from the list, or by way of it from another.
+    func openGroup(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let back = webButton("Back to Settings")
+        if back.exists { tapWeb("Back to Settings", until: webButton("Reminders"), file: file, line: line) }
+        tapWeb(name, until: back, file: file, line: line)
+    }
+
     /// Any element whose label is exactly `label`.
     func labeled(_ label: String) -> XCUIElement {
         page.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch

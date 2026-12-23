@@ -25,6 +25,8 @@ export function ConfirmQuestion<T extends string>(props: {
   yes: string;
   onYes(): void;
   onCancel(): void;
+  /** Yes is under way: it keeps its look with a spinner, and neither button takes a press. */
+  busy?: boolean;
   choice?: { label: string; options: readonly (readonly [T, string])[]; value: T; onChange(value: T): void };
 }) {
   const id = useId();
@@ -38,7 +40,7 @@ export function ConfirmQuestion<T extends string>(props: {
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         event.stopPropagation();
-        props.onCancel();
+        if (!props.busy) props.onCancel();
       }}
     >
       <h2 id={`${id}-q`}>{props.question}</h2>
@@ -47,12 +49,12 @@ export function ConfirmQuestion<T extends string>(props: {
       <ActionBar
         // The safe answer takes focus, so Enter cancels.
         secondary={
-          <Button type="button" autoFocus keys="Escape" onClick={props.onCancel}>
+          <Button type="button" autoFocus keys="Escape" aria-disabled={props.busy || undefined} onClick={() => !props.busy && props.onCancel()}>
             Cancel
           </Button>
         }
         primary={
-          <Button type="button" variant={drops ? 'destructive' : 'primary'} filled={drops} onClick={props.onYes}>
+          <Button type="button" variant={drops ? 'destructive' : 'primary'} filled={drops} busy={props.busy} onClick={props.onYes}>
             {props.yes}
           </Button>
         }

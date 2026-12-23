@@ -158,6 +158,7 @@ final class SignedInUITests: XCTestCase {
         app.tapWeb("Skip")
         onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
+        app.openGroup("Account")
         app.tapWeb("Sign in")
         if let user = target.test_user { signInOnHostedPage(app, user) }
         // The browser sheet closes itself once the sign-in links back, and the first sync follows. On a deployment that

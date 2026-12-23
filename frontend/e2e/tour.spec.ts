@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page, TestInfo } from '@playwright/test';
-import { openSeeded, pane, planStretch } from './seed';
+import { openGroup, openSeeded, pane, planStretch } from './seed';
 import type { Seed } from './seed';
 import { phoneView, showNow, waitingSheet } from './today';
 
@@ -298,6 +298,7 @@ test('the links between areas reach their page and come back', async ({ page }, 
 
   // Settings to the cadence, edited in place on the Plan page.
   await tab(page, phone, 'Settings');
+  await openGroup(page, phone, 'Planning');
   await page.getByRole('button', { name: 'Change planning cadence' }).click();
   await expect(shown('Plan')).toBeVisible();
   await expect(page.getByRole('group', { name: 'Change planning cadence' })).toBeVisible();

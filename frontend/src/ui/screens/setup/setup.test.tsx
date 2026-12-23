@@ -17,7 +17,7 @@ async function syncState(t: Harness, at: string | null, error: string | null) {
   });
 }
 
-const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
+const heading = (name: string) => screen.findByRole('heading', { level: 2, name });
 const click = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
 
 describe('first-run setup', () => {
@@ -32,10 +32,11 @@ describe('first-run setup', () => {
 
       await syncState(t, '2026-11-02T20:00:00Z', null);
       expect(await screen.findByText('Signed in')).toBeVisible();
+      expect(screen.queryByText('Sign in to sync your plans between your devices.')).toBeNull();
       await click('Next');
 
       expect(await heading('Google Calendar')).toBeVisible();
-      expect(screen.getByText('Step 2 of 4')).toBeVisible();
+      expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Google Calendar');
       await click('Skip');
 
       expect(await heading('Unavailable hours')).toBeVisible();
@@ -62,12 +63,33 @@ describe('first-run setup', () => {
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible();
   });
 
+  it.each(['desktop', 'phone'] as const)("draws in the flows' frame on %s, its buttons in one place: Back, Skip, then the one primary last", async (layout) => {
+    const t = await renderScreen('setup', { layout, firstRun: true, sync: fakeSync() });
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Set up Multiscale');
+    expect(within(screen.getByRole('tablist', { name: 'Steps' })).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Welcome', 'Unavailable hours', 'Start']);
+    const footer = () => {
+      const bar = t.container.querySelector(layout === 'phone' ? '.actionbar' : '.flowtabrow')!;
+      return within(bar as HTMLElement).getAllByRole('button').map((b) => (b.classList.contains('pri') ? `[${b.textContent}]` : b.textContent));
+    };
+    await heading('Welcome');
+    expect(footer()).toEqual(['Skip', '[Sign in]']);
+    await syncState(t, '2026-11-02T20:00:00Z', null);
+    await waitFor(() => expect(footer()).toEqual(['[Next]']));
+    await click('Next');
+    expect(footer()).toEqual(['Back', 'Skip', '[Connect]']);
+    await click('Skip');
+    expect(footer()).toEqual(['Back', '[Next]']);
+    await click('Next');
+    expect(footer()).toEqual(['Back', 'Skip', '[Add goal]']);
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Start');
+  });
+
   it('can skip sign-in, and go back a step', async () => {
     await renderScreen('setup', { firstRun: true, sync: fakeSync() });
     await click('Skip');
     // Connecting needs a sign-in, so there's no calendar step.
     expect(await heading('Unavailable hours')).toHaveFocus();
-    expect(screen.getByText('Step 2 of 3')).toBeVisible();
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Unavailable hours');
     await click('Back');
     expect(await heading('Welcome')).toBeVisible();
   });
@@ -79,7 +101,7 @@ describe('first-run setup', () => {
       await setMeta(t.db, META.signingIn, '1');
       t.db.notifyChanged({ source: 'remote' });
     });
-    expect((await screen.findByText('Signing in…')).closest('[role=status]')).toBeVisible();
+    expect((await screen.findByText('Signing in.')).closest('[role=status]')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
     await act(async () => {
       await t.db.run('DELETE FROM meta WHERE key = :key', { key: META.signingIn });
@@ -111,7 +133,7 @@ describe('first-run setup', () => {
 
     await act(() => t.write((w) => w.create('calendar', { connected: true }, CALENDAR_ID)));
     expect(await heading('Unavailable hours')).toBeVisible();
-    expect(screen.getByText('Step 2 of 3')).toBeVisible();
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Unavailable hours');
   });
 
   it('skips the calendar step when it is already connected', async () => {

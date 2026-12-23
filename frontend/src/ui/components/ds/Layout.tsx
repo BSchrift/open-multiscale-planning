@@ -2,7 +2,7 @@
 // list row, and what a list shows when it's empty or couldn't load.
 
 import { useId } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import './parts.css';
@@ -91,11 +91,16 @@ export function ListRow(
     states?: readonly string[];
     onOpen?(): void;
     className?: string;
+    /** Lets a link put focus on the row, named by these words. */
+    landing?: { ref: Ref<HTMLDivElement>; label: string };
   } & ({ trailing?: ReactNode; goes?: never } | { goes: 'page' | 'list'; trailing?: never }),
 ) {
   const said = props.states?.length ? <span className="sr">{`, ${props.states.join(', ')}`}</span> : null;
   return (
-    <div className={`lrow${props.leading || props.time ? ' lead' : ''}${props.time ? ' timed' : ''}${props.onOpen ? ' opens' : ''}${props.className ? ` ${props.className}` : ''}`}>
+    <div
+      {...(props.landing ? { ref: props.landing.ref, role: 'group', 'aria-label': props.landing.label, tabIndex: -1 } : {})}
+      className={`lrow${props.leading || props.time ? ' lead' : ''}${props.time ? ' timed' : ''}${props.onOpen ? ' opens' : ''}${props.className ? ` ${props.className}` : ''}`}
+    >
       {props.time && <span className="lrowtime">{props.time}</span>}
       {props.leading && <span className="lrowlead">{props.leading}</span>}
       <div className="lrowmain">

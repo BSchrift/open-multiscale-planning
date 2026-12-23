@@ -133,6 +133,24 @@ export function usePromptRequest(): PromptRequest | null {
   );
 }
 
+// Whether a block has a reminder to set, for Today's card that asks before the system does (screens/today/ReminderAsk).
+let waiting = false;
+const waitingListeners = new Set<() => void>();
+function setWaiting(next: boolean): void {
+  if (next === waiting) return;
+  waiting = next;
+  for (const notify of waitingListeners) notify();
+}
+export function useRemindersWaiting(): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      waitingListeners.add(notify);
+      return () => void waitingListeners.delete(notify);
+    },
+    () => waiting,
+  );
+}
+
 export function useReminders(): void {
   const { platform, clock, sync } = useApp();
   const nav = useNav();
@@ -153,6 +171,8 @@ export function useReminders(): void {
     window.addEventListener('multiscale-settle-reminders', ask);
     return () => window.removeEventListener('multiscale-settle-reminders', ask);
   }, []);
+  // Allowed since the last list, whose reminders the system then wouldn't take.
+  useEffect(() => platform.notifications.permission?.onChange(() => setWake((n) => n + 1)), [platform]);
   // A Mac keeps running closed, and waking is when it has most likely moved time zone: the words then say the new times.
   useEffect(() => platform.onWake?.(() => setWake((n) => n + 1)), [platform]);
 
@@ -204,15 +224,18 @@ export function useReminders(): void {
     };
     const due = sent.current.filter((r) => instantMs(r.at) <= clock.now());
     const closing = due.filter(stale).map((r) => r.id);
+    const forBlocks = remindersToSchedule(asking, data.settings.reminders, data.away, clock, snoozed, data.inbox, headsUp);
+    setWaiting(forBlocks.length > 0);
     const list = [
-      ...remindersToSchedule(asking, data.settings.reminders, data.away, clock, snoozed, data.inbox, headsUp).map((r) => withBlock(r, blocks.get(r.block_id)!)),
+      ...forBlocks.map((r) => withBlock(r, blocks.get(r.block_id)!)),
       ...(weekly && instantMs(weekly.at) > clock.now() ? [{ ...weekly, id: `${weekly.id} ${weekly.kind}` }] : []),
     ].sort((a, b) => instantMs(a.at) - instantMs(b.at));
     const run = ++runs.current;
     chain.current = chain.current
       .then(async () => {
-        // Asked once there's something to remind about, rather than at first launch with an empty plan.
-        if (list.length > 0 && !asked.current) {
+        // Asked once there's something to remind about, rather than at first launch with an empty plan. An app that can
+        // say whether it may notify asks on Today first, so the system's question never comes cold.
+        if (list.length > 0 && !asked.current && !platform.notifications.permission) {
           asked.current = true;
           await platform.notifications.requestPermission();
         }

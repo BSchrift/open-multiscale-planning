@@ -42,16 +42,22 @@ export interface Notifications {
   scheduled(): Promise<Reminder[]>;
   /** Called when the user responds to a notification. Returns an unsubscribe function. */
   onResponse(listener: (response: ReminderResponse) => void): () => void;
-  /** Only in a browser that can show a page's notifications: whether this site may, which the person decides. */
-  readonly permission?: BrowserPermission;
+  /**
+   * Whether notifications may show, which the person decides. Missing in a browser that can't show a page's, and in a Mac
+   * app from before it told.
+   */
+  readonly permission?: NotificationAccess;
 }
 
-export interface BrowserPermission {
+export interface NotificationAccess {
+  /** 'default' until the person has answered. */
   state(): NotificationPermission;
-  /** Asks the browser, which it allows only from a click. */
+  /** Asks the browser or the system, which a browser allows only from a click. */
   ask(): Promise<void>;
-  /** Called when the state may have changed, here or in the browser's own site settings. Returns an unsubscribe function. */
+  /** Called when the state may have changed, here or in the system's or browser's own settings. Returns an unsubscribe function. */
   onChange(listener: () => void): () => void;
+  /** Opens the system's settings for this app's notifications, the only way back once they're refused. Missing in a browser. */
+  openSettings?(): Promise<void>;
 }
 
 /** Sign-in tokens, in the OS keychain or its equivalent. Only ever store them here. */

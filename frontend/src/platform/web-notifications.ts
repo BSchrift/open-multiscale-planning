@@ -5,7 +5,7 @@
 // reloaded page replaces the first rather than stacking under it.
 
 import type { Reminder } from '../core/types';
-import type { BrowserPermission, Notifications, ReminderResponse } from './types';
+import type { NotificationAccess, Notifications, ReminderResponse } from './types';
 
 const CHECK_MS = 30_000;
 /** Older than this and it's no longer useful, as on the Mac (electron/reminder-timers.ts). */
@@ -72,7 +72,7 @@ export function webNotifications(env: {
   env.onVisible(check);
   env.onPermissionChange(permissionChanged);
 
-  const permission: BrowserPermission = {
+  const permission: NotificationAccess = {
     state: () => env.Notification.permission,
     async ask() {
       await env.Notification.requestPermission();

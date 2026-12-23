@@ -49,6 +49,7 @@ final class HistoryUITests: XCTestCase {
         // Today and Week once the first sync has finished, on the check page, which opens the database the app does.
         onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
+        app.openGroup("Account")
         exists(app.webText("Synced"), timeout: 25 * 60)
         app.terminate()
         let checks = XCUIApplication()

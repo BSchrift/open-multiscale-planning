@@ -3,6 +3,7 @@
 // slotContext turns records into that form, and slotInstants turns a chosen time back into instants.
 
 import type { Clock } from './clock';
+import { closedDays } from './closedDays';
 import { addDays, formatTimeOfDay, instantMs, isTime, isWeekday, localDate, localMinutes, localToInstant, localToMs, today, weekday, weekDates, weekRange } from './dates';
 import type { Sql } from './db';
 import { blocksInRange } from './queries';
@@ -93,7 +94,7 @@ export const DRAWN_DAY = { from: 6 * 60, to: 23 * 60 };
 /** A day counts as tight with less than this share of its open time free. */
 export const TIGHT_SHARE = 0.15;
 
-const onDay = (b: AvailabilityBlock, day: number) => b.days === 'all' || (b.days === 'weekdays') === (day < 5);
+const onDay = (b: AvailabilityBlock, day: number) => closedDays(b).includes(day as Weekday);
 
 function blockedBy(b: AvailabilityBlock, day: Weekday, minute: TimeOfDay, kind: WorkKind): boolean {
   if (!(kind === 'one_off' ? b.one_offs : b.projects)) return false;

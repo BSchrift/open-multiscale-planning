@@ -11,7 +11,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
+import { expectTapTarget, openGroup, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW, SAMPLE } from './pick-sample';
 import { openBlock, openStrip, todayRead } from './today';
@@ -352,6 +352,7 @@ test("at the largest text, a status pill's words stay inside its tint", async ({
   await open(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
   await pane(page, 'More').getByRole('button', { name: /^Settings/ }).click();
+  await openGroup(page, true, 'Account');
   const pills = pane(page, 'Settings').locator('.pill');
   await expect(pills.first()).toBeVisible();
   await textSize(page, 53);
@@ -375,6 +376,7 @@ test("at the largest text, a reminder slider's value stays inside its card", asy
   await open(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
   await pane(page, 'More').getByRole('button', { name: /^Settings/ }).click();
+  await openGroup(page, true, 'Reminders');
   const reminders = pane(page, 'Settings').getByRole('region', { name: 'Reminders' });
   const before = reminders.getByRole('slider', { name: 'Before block start and end' });
   await expect(before).toBeVisible();

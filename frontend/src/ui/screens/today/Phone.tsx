@@ -26,7 +26,7 @@ import { onTaps } from '../../components/Toast';
 import { PlanCard } from '../../components/planning/PlanCard';
 import { SinceGroup } from '../../components/planning/SincePlanned';
 import { StretchRow } from '../../components/planning/StretchRow';
-import { useFocusLanding } from '../../components/useFocusLanding';
+import { firstControl, useFocusLanding } from '../../components/useFocusLanding';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { DoneLine } from '../done/DoneLine';
@@ -47,6 +47,7 @@ import type { PhoneDay } from './DayTimeline';
 import { spoken } from './NowCard';
 import { minutesWords } from './Raised';
 import { defaultSelection, openMinute, raiseOf } from './selection';
+import { ReminderAsk } from './ReminderAsk';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { ToScheduleActions, useToSchedule } from './ToSchedule';
 import { PlanTodaySheet } from './PlanToday';
@@ -76,15 +77,6 @@ function leastZoom(zoom: number) {
   const bottom = Math.min(innerHeight, ...[...document.querySelectorAll('.tray, .tabs')].map((el) => el.getBoundingClientRect().top));
   // Down to whole points an hour, as the day is drawn, so rounding its hours never draws it taller than the room.
   return Math.floor(PHONE_ZOOM * fitZoom(bottom - top, day.getBoundingClientRect().height / zoom)) / PHONE_ZOOM;
-}
-
-/** The first control at or after an element, for focus once the control that was before it has gone. */
-export function firstControl(from: Element | null): HTMLElement | null {
-  for (let el = from; el; el = el.nextElementSibling) {
-    const found = el.matches('button,a[href]') ? el : el.querySelector('button:not([disabled]),a[href]');
-    if (found) return found as HTMLElement;
-  }
-  return null;
 }
 
 export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplanned: boolean; putAway: PutAway }) {
@@ -373,6 +365,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
             )}
             {panel?.kind === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
             {shownCard && <PlanCard card={shownCard} />}
+            <ReminderAsk />
             {stretchShown && <StretchRow stretch={stretchPlan.stretch} first={stretchPlan.first} onGone={onGone} />}
             <NotesRow />
           </>

@@ -8,6 +8,7 @@ import { setAppearance } from './appearance';
 import { AREAS, DESKTOP_TABS, MORE_ROWS, PHONE_TABS, tabForArea } from './registry';
 import type { AreaId } from './registry';
 import { fakeUpdater, renderApp, renderScreen } from './testing';
+import { noteRestart } from './updatesRow';
 import type { AppSync } from '../../core/syncRunner';
 
 afterEach(cleanup);
@@ -402,7 +403,6 @@ describe('over-the-air updates', () => {
 describe('the notice for the new Mac app', () => {
   const DMG = 'https://downloads.example.test/Multiscale.dmg';
   const NEEDS_APP = { state: 'needs-app', version: '0.2.0-bbbbbbb', build: 200 } as const;
-  const LATER = 'Later, hide the update notice until Multiscale next opens';
   const statusIn = () => within(main()).getByRole('status');
 
   it('shows at the bottom of the sidebar once an update needs the new Mac app, and says so once to a screen reader', async () => {
@@ -416,7 +416,9 @@ describe('the notice for the new Mac app', () => {
     expect(within(main()).getByText('Install the new Mac app')).toBeVisible();
     expect(within(main()).getByText('One last install by hand. After this, Multiscale updates itself.')).toBeVisible();
     expect(within(main()).getByRole('button', { name: 'How to update' })).toBeVisible();
-    expect(within(main()).getByRole('button', { name: LATER })).toHaveTextContent('Later');
+    // Every page has its own primary, so the notice's button isn't one.
+    expect(within(main()).getByRole('button', { name: 'How to update' })).not.toHaveClass('pri');
+    expect(within(main()).getByRole('button', { name: 'Close update notice' })).toBeVisible();
     expect(statusIn()).toHaveTextContent('Install the new Mac app. One last install by hand. After this, Multiscale updates itself.');
   });
 
@@ -448,10 +450,10 @@ describe('the notice for the new Mac app', () => {
     expect(how).toHaveFocus();
   });
 
-  it('Later hides it until the app next opens, moving focus to the current page and saying so', async () => {
+  it('× hides it until the app next opens, moving focus to the current page and saying so', async () => {
     await renderApp({ updates: fakeUpdater(NEEDS_APP, { download: DMG }) });
     await showsPane('Today');
-    await userEvent.click(within(main()).getByRole('button', { name: LATER }));
+    await userEvent.click(within(main()).getByRole('button', { name: 'Close update notice' }));
     expect(within(main()).queryByText('Install the new Mac app')).toBeNull();
     expect(tab('Today')).toHaveFocus();
     expect(statusIn()).toHaveTextContent('Hidden until Multiscale next opens.');
@@ -478,13 +480,13 @@ describe('a ready Mac app update', () => {
     expect(statusIn()).toHaveTextContent('Update ready. Installs when Multiscale quits or your Mac restarts.');
     await userEvent.click(within(main()).getByRole('button', { name: 'Restart to update' }));
     expect(updates.app!.restart).toHaveBeenCalled();
-    expect(within(main()).getByRole('button', { name: 'Restarting…' })).toBeDisabled();
+    expect(within(main()).getByRole('button', { name: 'Restart to update' })).toHaveAttribute('aria-busy', 'true');
   });
 
-  it('hides with Later until the app next opens', async () => {
+  it('hides with × until the app next opens', async () => {
     await renderApp({ updates: fakeUpdater(READY, { app: {} }) });
     await showsPane('Today');
-    await userEvent.click(within(main()).getByRole('button', { name: 'Later, hide the update notice until Multiscale next opens' }));
+    await userEvent.click(within(main()).getByRole('button', { name: 'Close update notice' }));
     expect(within(main()).queryByText('Update ready')).toBeNull();
     expect(tab('Today')).toHaveFocus();
   });
@@ -507,10 +509,21 @@ describe('a ready Mac app update', () => {
   it('reopens on Settings after Restart to update, and says a moved app can leave the disk image', async () => {
     await renderApp({ updates: fakeUpdater({ state: 'current' }, { app: { updated: { from: 100, to: 200, settings: true } } }) });
     await showsPane('Settings');
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Version and updates' })).toHaveFocus());
     cleanup();
     await renderApp({ updates: fakeUpdater({ state: 'current' }, { app: { moved: true } }) });
     expect(await screen.findByText('Multiscale is in Applications now. You can eject the disk image.')).toBeVisible();
   });
+});
+
+it.each(['desktop', 'phone'] as const)("on %s, a reload into a new bundle opens on Settings' Version and updates row, once", async (layout) => {
+  noteRestart();
+  await renderApp({ layout, updates: fakeUpdater({ state: 'current' }) });
+  await waitFor(() => expect(screen.getByRole('group', { name: 'Version and updates' })).toHaveFocus());
+  cleanup();
+  await renderApp({ layout, updates: fakeUpdater({ state: 'current' }) });
+  await showsPane('Today');
+  expect(screen.queryByRole('group', { name: 'Version and updates' })).toBeNull();
 });
 
 describe('first run', () => {

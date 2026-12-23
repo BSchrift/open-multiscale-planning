@@ -191,6 +191,7 @@ extension SignedInUITests {
         app.tapWeb("Exit")
         onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
+        app.openGroup("Account")
         app.tapWeb("Sync now")
         exists(app.webText("Offline"))
         exists(app.webText("Your changes are kept and sync when you're back online."))
@@ -254,6 +255,7 @@ extension SignedInUITests {
         app.tapWeb("Skip")
         onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
+        app.openGroup("Account")
         app.tapWeb("Sign in")
         if let user = target.test_user { signInOnHostedPage(app, user) }
         exists(app.webText("Synced"), timeout: 180)

@@ -1,0 +1,1 @@
+Settings is in groups, and on iPhone each group opens a page of its own.

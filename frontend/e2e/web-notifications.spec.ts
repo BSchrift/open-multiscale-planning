@@ -3,7 +3,7 @@
 
 import { expect, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane } from './seed';
+import { expectTapTarget, openGroup, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -27,6 +27,7 @@ async function goSettings(page: Page, phone: boolean) {
   } else {
     await nav.getByRole('button', { name: 'Settings' }).click();
   }
+  await openGroup(page, phone, 'Reminders');
   return pane(page, 'Settings').getByRole('region', { name: 'Reminders' });
 }
 
@@ -74,7 +75,7 @@ test('only Turn on asks the browser, and once allowed its row goes, with focus o
   if (info.project.name === 'phone') await expectTapTarget(turnOn);
   await turnOn.click();
   await expect(rem.getByText('Notifications are off in this browser')).toHaveCount(0);
-  await expect(rem.getByRole('checkbox', { name: 'Notify before block start and end' })).toBeFocused();
+  await expect(rem.getByRole('switch', { name: 'Notify before block start and end' })).toBeFocused();
   expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(1);
 });
 

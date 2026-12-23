@@ -258,7 +258,12 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   capsule, with the 3:1 line off and the chosen look with a leading done icon on: `<Toggle pressed={on} onChange={setOn}>
   Errands</Toggle>`. Chip is the one the screens have; new ones use Toggle.
 - **`Switch`**: an on-off setting, such as Add to this week: `<Switch checked={on} onChange={setOn} label="Add to this
-  week" />`. Its name stays the same; on or off says the rest.
+  week" />`. Its name stays the same; on or off says the rest. `describedBy` ties a line about it to it.
+- **Settings** is groups of `ListRow`s, each group a `Card` with its title inside: on desktop all on one page, on phone a list
+  of the groups, each showing how it's set now and opening a page of its own. An on-off setting's trailing slot holds a
+  `Switch` pressed anywhere on the row (`SwitchRow` in `screens/settings/trailing.tsx`), and a row with more than one action has
+  an `ActionBar` under it. `RowButton` shows a short word, Change, and is named in full, "Change capture shortcut". One
+  button on the page is filled: the first that needs doing, of Sign in, Connect and Restart to update.
 - **`WeekPills`**: Add to a week: "Add to", then two toggle pills, This week and Next week. `<WeekPills value={week}
   onChange={setWeek} keys={{ this: 'Alt+W', next: 'Alt+N' }} />`, with `value` `'this'`, `'next'` or `null`. In the tag
   pill's geometry, sides at 0.9 of the text size and 0.15 above and below, with the 3:1 control line for an edge; the
@@ -287,7 +292,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   `states` its marks show ("Collect the sources, has details"). The meta line is text beside that button, `metaSaid` its
   full words, and every control is a sibling of it, never inside it. A search field's rows are `SearchList`'s options,
   not these. Settings rows are ListRows. At large text on phone it stacks: the time above, the trailing column under the
-  title, a leading mark still beside it; a card's action goes under its title.
+  title, a leading mark still beside it; a card's action goes under its title. `landing` lets a link put
+  focus on a row, as Restart to update does on Settings' Version and updates.
 - **`TagPill`**: a tag, its name in a pill of its colour; the one way a tag is drawn. `<TagPill tag="errands"
   colour={colourOf(tag, settings)} size="meta" />`, at `meta` (rows, Next up, the Now card, Capture's Saves as line),
   `caption` (calendar blocks) or `label` (the default: fields, buttons, lists, Settings). One geometry at every size,
@@ -418,7 +424,7 @@ than with the page. What every screen needs from the start (buttons, tags, the s
 - **`ConfirmQuestion`**: the question an ellipsis control asks before it acts: the question as heading, one `line` of
   what goes, a secondary Cancel with the esc cap, and Yes, which takes its look from its own verb: filled red to drop or
   delete, Switch accounts' "Yes, delete and sign in" too, and primary for the rest. An alertdialog labelled by its question; focus starts on Cancel, so Enter cancels, and Esc backs out.
-  `choice` is its one optional choice, drawn as ChoiceField's stacked form.
+  `choice` is its one optional choice, drawn as ChoiceField's stacked form. `busy` holds both buttons while Yes is under way.
 - **`Prompt`**: a question the app raises itself, such as "Have you started?", answered with glossary words and no
   Cancel: a group labelled by its question. One that arrives by itself is said once and leaves focus where it was; one
   the person opened (`asked`) takes focus on its heading.

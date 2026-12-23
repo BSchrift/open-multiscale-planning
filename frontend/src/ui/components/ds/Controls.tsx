@@ -3,7 +3,7 @@
 // text field. Each keeps the native element and its keyboard behaviour; the look is in ds.css.
 
 import { useId } from 'react';
-import type { ComponentPropsWithRef, ReactNode } from 'react';
+import type { ComponentPropsWithRef, ReactNode, Ref } from 'react';
 import { Icon } from './Icon';
 
 /** A toggle chip, such as a filter: a button that says whether it's on, and shows it in the chosen look. */
@@ -25,14 +25,19 @@ export function Switch(props: {
   className?: string;
   /** A key that flips it, as aria-keyshortcuts names it. */
   keys?: string | undefined;
+  /** The id of a line about it, read with it. */
+  describedBy?: string | undefined;
+  ref?: Ref<HTMLButtonElement> | undefined;
   children?: ReactNode;
 }) {
   return (
     <button
+      ref={props.ref}
       type="button"
       role="switch"
       aria-checked={props.checked}
       aria-keyshortcuts={props.keys}
+      aria-describedby={props.describedBy}
       className={`switch${props.className ? ` ${props.className}` : ''}`}
       onClick={() => props.onChange(!props.checked)}
     >

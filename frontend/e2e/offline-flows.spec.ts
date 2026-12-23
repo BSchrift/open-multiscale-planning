@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { deleteFromProcess, goals, tab } from './journeys/journey';
 import { everyScreenLoaded, expectSaved, goOffline, reloadOnline, SCREEN_URLS } from './offline';
 import type { Offline } from './offline';
-import { grabMouse, openSeeded, pane, planPrompt, planStretch, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
+import { grabMouse, openGroup, openSeeded, pane, planPrompt, planStretch, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, openStrip, showNow } from './today';
 
@@ -509,27 +509,31 @@ test('edits settings offline', async ({ page, context }, info) => {
   await tab(page, phone, 'Settings');
   const p = pane(page, 'Settings');
 
-  const hours = p.getByRole('region', { name: 'Unavailable hours' });
+  await openGroup(page, phone, 'Planning');
+  const hours = p.getByRole('group', { name: 'Unavailable hours' });
   await hours.getByRole('button', { name: 'Add unavailable time' }).click();
-  await hours.getByRole('group', { name: 'Unavailable, 12pm to 1pm' }).getByRole('combobox', { name: 'Days' }).selectOption('weekdays');
+  await hours.getByRole('group', { name: 'Unavailable, 12pm to 1pm' }).getByRole('button', { name: 'Weekdays' }).click();
   await expect(hours.getByText(/^100h a week for projects and 100h for one offs/)).toBeVisible();
 
-  const away = p.getByRole('region', { name: 'Away dates' });
+  const away = p.getByRole('group', { name: 'Away dates' });
   await away.getByLabel('From').fill('2026-12-20');
   await away.getByLabel(/^to$/i).fill('2026-12-28');
   await away.getByRole('button', { name: 'Add' }).click();
   await expect(away.getByText('Dec 20 to Dec 28')).toBeVisible();
 
+  await openGroup(page, phone, 'Reminders');
   const reminders = p.getByRole('region', { name: 'Reminders' });
-  await reminders.getByRole('checkbox', { name: "Ask if I've started, unless I already tapped Start" }).click();
+  await reminders.getByRole('switch', { name: "Ask if I've started, unless I already tapped Start" }).click();
   await expect(reminders.getByRole('slider', { name: 'After' })).toHaveCount(0);
   expect(await readRecord(page, 'settings', 'settings')).toMatchObject({ reminders: { check_in: false } });
   await expectSaved(page, 'settings', 'settings', { reminders: { check_in: false } });
 
   await reloadOnline(page, offline);
   await tab(page, phone, 'Settings');
+  await openGroup(page, phone, 'Planning');
   await expect(hours.getByRole('group', { name: 'Unavailable, 12pm to 1pm' })).toBeVisible();
   await expect(away.getByText('Dec 20 to Dec 28')).toBeVisible();
-  await expect(reminders.getByRole('checkbox', { name: "Ask if I've started, unless I already tapped Start" })).not.toBeChecked();
+  await openGroup(page, phone, 'Reminders');
+  await expect(reminders.getByRole('switch', { name: "Ask if I've started, unless I already tapped Start" })).not.toBeChecked();
   expectOffline(offline);
 });

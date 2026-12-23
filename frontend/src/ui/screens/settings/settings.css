@@ -1,31 +1,91 @@
 [data-layout] .settings {
-  gap: var(--space-6);
+  gap: var(--gap-section);
 }
-/* Each section is a card, its heading a small label on the ground above it. Setup's unavailable list is a card too. */
-[data-layout] .settings h2 {
-  padding: 0 var(--space-1);
-  color: var(--ink-2);
-  font-size: var(--fs-label);
+/* Each group is a card, titled inside, its rows ListRows edge to edge. What isn't a row, such as a slider or a line of
+   text, takes the rows' own sides. */
+[data-layout] .settings > .card.stack8 {
+  padding: var(--pad-card);
 }
-[data-layout='phone'] .settings h2 {
-  padding: 0;
+[data-layout] .settinggroup > .cardhead {
+  padding: var(--space-3) var(--space-4) var(--space-1);
 }
-[data-layout='desktop'] .settings h2 {
+.settinggroup :is(.settingwide, .settingnote, .actionbar, .confirmq),
+.settinggroup .settingpart > :is(h3, form) {
+  padding: var(--space-2) var(--space-4);
+}
+.settinggroup :is(.settingpart, .settingwide:not(.delay), .unavrow, .settingpart > .lrow),
+.settinggroup > .lrow:not(:first-child) {
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+.settinggroup > .cardhead + :is(.lrow, .settingpart, .settingwide) {
+  border-top: 0;
+}
+.unavrow > .lrow {
+  border-top: 0;
+}
+[data-layout] .settingpart > h3 {
+  padding-bottom: 0;
+  color: var(--ink);
+  font-size: var(--fs-body);
+}
+.settingnote {
+  color: var(--ink-3);
   font-size: var(--fs-meta);
 }
-[data-layout] :is(.settings, .setup) .card {
-  padding: var(--space-4);
+.settinggroup .lrowmeta {
+  display: flex;
+  flex-direction: column;
 }
-/* The card's gap spaces its rows, so a row keeps only the padding below its hairline. */
-[data-layout] :is(.settings, .setup) .card > :is(.setrow, .rowline) {
-  padding-bottom: 0;
+.settinggroup .lrowtrail {
+  flex-wrap: wrap;
 }
-[data-layout] :is(.settings, .setup) .card > :first-child {
-  border-top: 0;
-  padding-top: 0;
+/* The day chips, the hours and the ticks of an unavailable time, under its row. */
+.unavrow > :is(.daychipset, .hourslider, .closedto) {
+  box-sizing: border-box;
+  padding: 0 var(--space-4) var(--space-2);
 }
-[data-layout] .settings h3 {
-  margin-top: var(--space-2);
+.settinggroup .actionbar > .actionmsg:empty {
+  display: none;
+}
+/* A switch is pressed anywhere on its row. */
+.switchrow {
+  position: relative;
+}
+.switchrow .switch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+/* A choice's segments take a line of their own on phone. */
+[data-layout='phone'] .settinggroup .lrow:has(> .lrowtrail .seg) {
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-layout='phone'] .settinggroup .lrow:has(> .lrowtrail .seg) > .lrowtrail {
+  justify-content: flex-start;
+}
+.settinggroup .lrow:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+[data-layout='desktop'] .settingwide > .estslider {
+  flex: none;
+  max-width: none;
+}
+.settingwide.links {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+/* First run in the flows' frame: it fills the window, its buttons at the foot on phone, its step in a reading column. */
+.pane > .flowframe {
+  min-height: 100%;
+}
+.pane > .flowframe > .flowpanel {
+  flex: 1;
+}
+[data-layout='desktop'] .setupstep {
+  max-width: 560px;
+  margin-inline: auto;
 }
 
 /* A time slider: its label above on phone, beside it on desktop. */
@@ -118,10 +178,6 @@
 }
 [data-layout='phone'] .settings .delay input[type='range'] {
   display: block;
-  color: var(--ink-3);
-}
-[data-layout='phone'] .settings .delay input[type='range'] {
-  display: block;
   width: 100%;
   min-height: 44px;
 }
@@ -129,17 +185,12 @@
 [data-layout='phone'] .settings .delay .between {
   flex-wrap: wrap;
 }
-/* A slider takes a line of its own under its switch, however short the switch's words. */
 [data-layout='desktop'] .settings .delay {
-  flex-basis: 100%;
   flex-direction: row;
   align-items: center;
 }
 [data-layout='desktop'] .settings .delay .between {
   flex-wrap: nowrap;
-}
-[data-layout='phone'] .settings .rowline select.field {
-  width: 100%;
 }
 [data-layout='desktop'] .settings form.row .field {
   width: auto;
@@ -155,12 +206,7 @@
   align-items: center;
   min-height: 44px;
 }
-[data-layout] .settings .mhead.setrow,
-[data-layout] .settings .mhead.rowline {
-  padding-left: var(--space-3);
-}
-/* A block's Projects and One offs ticks, under the Closed to that says what a tick means: beside them on desktop, above
-   them on phone. */
+/* A time's Projects and One offs ticks, under the Closed to that says what a tick means. */
 [data-layout] .closedto {
   min-width: 0;
   margin: 0;
@@ -169,22 +215,18 @@
 }
 [data-layout] .closedto legend {
   padding: 0;
-  color: var(--ink-2);
 }
-[data-layout='desktop'] .closedto legend {
-  float: left;
-  margin-right: var(--space-1);
+[data-layout] .closedto input[type='checkbox'] {
+  width: max(20px, 1em);
+  height: max(20px, 1em);
+  accent-color: var(--accent);
 }
-/* On phone the ticks stack, so One offs' edge goes out into the margin, as More's does, and its tick lines up under
-   Projects'. */
-[data-layout='phone'] .closedto .mhead {
-  margin-left: calc(-1 * var(--space-3));
-  padding-left: var(--space-2);
-}
-
 /* A Mac app update downloading: a plain bar, which doesn't animate. */
 .settings .updbar {
+  display: block;
+  width: 100%;
   height: 6px;
+  margin-top: var(--space-1);
   max-width: 320px;
   border-radius: var(--radius-block);
   background: var(--hairline);
@@ -200,7 +242,7 @@
 /* Settings › Tags: a row per tag, its pill and count, then its colour button, pen and bin. When the text is large for
    the list's width, as at the accessibility sizes, the buttons go on a line under the pill and count. The list
    measures itself in its own text's size. */
-[data-layout] .settings .card.tagset {
+[data-layout] .settings .tagset {
   container-type: inline-size;
   gap: 0;
   padding-block: 0;
@@ -216,6 +258,11 @@
 [data-layout] .settings .tagset > .tagsetrow:first-child {
   padding-top: var(--space-2);
   border-top: 0;
+}
+/* The pen and the bin are quiet, as in the row's other actions: icons alone, ink-2. */
+.tagsetacts .btn.btn-icon {
+  border-color: transparent;
+  background: transparent;
 }
 .tagsetmain {
   display: flex;

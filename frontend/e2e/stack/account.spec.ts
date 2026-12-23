@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { account, pane, readRecord, seed } from '../seed';
+import { account, openGroup, pane, readRecord, seed } from '../seed';
 import { closeDevices, DELETED, deleteAccount, device, NETWORK, oneOff, signIn } from './devices';
 import { target } from './target';
 
@@ -28,6 +28,7 @@ async function openSettings(page: Page, phone: boolean) {
     await nav.getByRole('button', { name: 'Settings' }).click();
   }
   await expect(pane(page, 'Settings').getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+  await openGroup(page, phone, 'Account');
 }
 
 /** Signs in from Settings at either size: the stand-in's page returns at once, and the tab closes. */

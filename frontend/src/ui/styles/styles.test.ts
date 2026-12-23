@@ -24,6 +24,14 @@ describe('the stylesheets', () => {
     expect(missing).toEqual([]);
   });
 
+  // Every screen's stylesheet loads once the app has drawn, so a rule for a shared row in one restyles it in all.
+  it("leave .setrow to the shared stylesheets, or to a screen's own rows", () => {
+    const loose = sheets
+      .filter((file) => file.startsWith('screens/'))
+      .flatMap((file) => [...readFileSync(join(ui, file), 'utf8').matchAll(/^\s*(?::where\()?\[data-layout[^\]]*\]\)? \.setrow\b[^{]*/gm)].map((m) => `${file}: ${m[0].trim()}`));
+    expect(loose).toEqual([]);
+  });
+
   // A block gone by is struck through only when it was done, on every calendar: Partly, Not done and no answer never are.
   it('strike through only what was done', () => {
     const struck = sheets.flatMap((file) =>

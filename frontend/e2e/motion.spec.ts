@@ -6,7 +6,7 @@
 // stays drawn, out of reach, until the new one has come in. Each ends with nothing left running and focus where it was
 // or on the new page, the page takes taps while it comes in, nothing scrolls sideways, and with reduced motion nothing
 // runs at all. No fixed waits: each waits on the motion's own end, or holds it where the test looks.
-import { expect, test } from './platform';
+import { chooseFromMenu, expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openSeeded, pane, textSize } from './seed';
 import type { Seed } from './seed';
@@ -258,7 +258,10 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
       await page.getByRole('button', { name: 'Process 1 item' }).click();
       const card = page.getByRole('dialog', { name: 'Process Inbox' });
+      await chooseFromMenu(page, 'Date');
       await card.getByRole('button', { name: 'Add details' }).click();
+      // macOS's own menu hands its choice back once it has closed, so on the Mac app there's no tap to look in.
+      if (onMac) return expect(card.getByLabel('Date', { exact: true })).toBeFocused();
       const date = info.project.name === 'phone' ? page.getByRole('dialog', { name: 'Add details' }).getByRole('button', { name: 'Date' }) : page.getByRole('menuitem', { name: 'Date' });
       // The card is a grid, whose gap beside the form shows at once (Fold.tsx).
       expect(await focusedByTap(date)).toMatchObject({ field: 'Date' });

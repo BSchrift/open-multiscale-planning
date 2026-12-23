@@ -14,6 +14,7 @@ import { isPaused, timeLeftMs } from '../../../core/blocks';
 import { formatMinutes, formatTime, instantMs, localDate } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { requestPrompt, STILL_GOING_MIN } from '../../app/reminders';
+import { ms } from '../../app/motion';
 import { useApp, useNow } from '../../app/store';
 import { formatRange, KIND_WORD } from '../../components/blocks/describe';
 import type { BlockKind } from '../../components/blocks/describe';
@@ -34,8 +35,7 @@ export const minutesWords = (n: number) => (n < 60 ? `${n} min` : formatMinutes(
 /** The app's medium duration and curve, from the tokens, so the card moves as everything else that appears. */
 function motion() {
   const css = getComputedStyle(document.documentElement);
-  const ms = parseFloat(css.getPropertyValue('--dur-medium')) || 200;
-  return { duration: ms, easing: css.getPropertyValue('--ease').trim() || 'ease-out' };
+  return { duration: ms('--dur-medium') || 200, easing: css.getPropertyValue('--ease').trim() || 'ease-out' };
 }
 const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || typeof Element.prototype.animate !== 'function';
 

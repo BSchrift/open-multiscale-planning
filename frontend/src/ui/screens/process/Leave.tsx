@@ -111,7 +111,8 @@ export function LeaveMark(props: { leaving: Leaving; onDone(): void }) {
     <span
       className={`pxleave pxleave-${look}${leaving.look === 'kept' ? ' kept' : ''}`}
       aria-hidden="true"
-      style={{ top: leaving.at.top, left: leaving.at.left }}
+      // In view even where the item had scrolled off the top, as it can at large text.
+      style={{ top: `max(${leaving.at.top}px, calc(env(safe-area-inset-top) + var(--space-2)))`, left: leaving.at.left }}
       onAnimationEnd={() => done.current()}
     >
       {leaving.look === 'done' ? (

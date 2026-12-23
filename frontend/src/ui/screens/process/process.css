@@ -617,6 +617,11 @@
   font-size: var(--fs-label);
 }
 
+/* In the sheet the list gives way, never the field, whose words would be cut. */
+[data-layout='phone'] .pksheet .pkfield {
+  flex: none;
+}
+
 [data-layout='phone'] .pksheet .pkfield::after {
   display: none;
 }
@@ -945,7 +950,8 @@
   background: var(--raised);
   color: var(--ink);
   font-weight: var(--fw-strong);
-  white-space: nowrap;
+  max-width: calc(100vw - 2 * var(--space-4));
+  overflow-wrap: break-word;
   pointer-events: none;
   transform-origin: left center;
 }

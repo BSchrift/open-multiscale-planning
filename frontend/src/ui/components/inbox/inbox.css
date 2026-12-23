@@ -141,6 +141,15 @@
   flex-basis: 0;
 }
 
+:root:not([data-text='large']) [data-layout='phone'] .inboxbar:has(.tagfilterbtn.pills) {
+  align-items: flex-start;
+}
+
+/* At the row's end its words end where the card does, which also leaves the count room beside Show all. */
+[data-layout='phone'] button.inboxtoggle {
+  padding-inline: 0;
+}
+
 /* At the large text sizes Tags takes a line of its own, over Select. */
 :root[data-text='large'] .inboxbar > .tagslot {
   flex-basis: 100%;

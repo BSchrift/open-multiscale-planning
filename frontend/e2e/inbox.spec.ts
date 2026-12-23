@@ -539,9 +539,12 @@ test('select mode adds to a project or One offs, and deletes, many items at once
   await pane.getByRole('checkbox', { name: 'Call the bank' }).check();
   await pane.getByText('Buy stamps').click();
   await expect(pane.getByRole('status')).toHaveText('2 selected');
+  const row = await rows.first().boundingBox();
   await pane.getByRole('button', { name: 'Add to…' }).click();
   const places = page.getByRole('dialog', { name: 'Add to' });
   await expect(places.getByRole('option').first()).toHaveAccessibleName('One offs');
+  // It hangs over the page, moving nothing.
+  expect(await rows.first().boundingBox()).toEqual(row);
   // Every name starts at the same place, after its mark: One offs', a project's and a goal's No project.
   const starts = await places.locator('.pkname > :last-child').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
   expect(starts.length).toBeGreaterThan(2);

@@ -15,6 +15,7 @@ import { count, mark, optionId, SearchList, step } from '../SearchList';
 import type { Choice, ChoiceGroup } from '../SearchList';
 import { Sheet } from '../Sheet';
 import { useDialogFocus } from '../useDialogFocus';
+import './close.css';
 
 export interface PlaceOption {
   key: string;

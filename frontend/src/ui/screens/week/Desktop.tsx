@@ -35,7 +35,7 @@ import { HoldWeekGrid } from '../../components/weekgrid/HoldWeekGrid';
 import type { GridBlock, GridGhost } from '../../components/weekgrid';
 import { landOn, noDayRows, rowItem } from './data';
 import type { LaneItem, Placeable } from './data';
-import { LaneActions, LaneCard, laneCount, laneWords } from './lane';
+import { canSchedule, LaneActions, LaneCard, laneCount, laneWords } from './lane';
 import type { WeekProps } from './index';
 import { useWeekActions } from './useWeekActions';
 import { WeekArrows } from '../../components/WeekArrows';
@@ -501,10 +501,9 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                     setOpenItem(null);
                     void act.takeOut(item, data.week);
                   }}
-                  onKeep={() => void act.keep(item.carried!)}
                   onDrop={() => {
                     setOpenItem(null);
-                    void act.drop(item.carried!, item.task);
+                    void act.drop(item.task!, item.carried);
                   }}
                   onDone={() => {
                     setOpenItem(null);
@@ -523,8 +522,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                     <span className="strong">To schedule</span>{' '}
                     <span className="quiet">{model.cards.length ? laneCount(model.cards) : 'Everything this week is on the calendar.'}</span>
                   </div>
-                  {/* Schedule places the week's picks and practices, not work that didn't get done. */}
-                  {model.cards.some((x) => !x.carried) && (
+                  {canSchedule(model.cards) && (
                     <Button size="compact" type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
                       Schedule one at a time
                     </Button>

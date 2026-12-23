@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getRecord, outcomeId, setWeekPick } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { listRecords } from '../../../core/records';
-import { holdDown, renderApp } from '../../app/testing';
+import { holdDown, renderApp, renderScreen } from '../../app/testing';
 import { DAY, NOW, ZONE, at, block, dayPx, dialog, open, planned, task } from './today-testing';
 
 afterEach(cleanup);
@@ -227,37 +227,27 @@ describe("Add task on a day's list", () => {
   });
 });
 
-describe('what is left from before this week', () => {
-  // Last week's: a plan from Friday, a deadline from Thursday, and one that has a block this week, so isn't left.
+describe('a task left from before this week', () => {
+  // Last week's: a plan from Friday, and a deadline from Thursday.
   const left = async (w: Writer) => {
     const on = (from: string) => ({ schedule: { type: 'once' as const, from }, next_due: from });
     await w.create('task', { kind: 'one_off', title: 'Return the drill', estimate_min: 20, ...on('2026-10-30') }, 'old');
-    await w.create('task', { kind: 'one_off', title: 'Pay the gas bill', deadline: true, ...on('2026-10-29') }, 'gas');
-    await w.create('task', { kind: 'one_off', title: 'Wash the car', ...on('2026-10-28') }, 'car');
-    await block(w, 'cb', 'car', '17:00', '17:30');
+    await w.create('task', { kind: 'one_off', title: 'Pay the gas bill', estimate_min: 10, deadline: true, ...on('2026-10-29') }, 'gas');
   };
 
-  it.each(['phone', 'desktop'] as const)('is one row that opens planning at Pick tasks, counted in the heading, on %s', async (layout) => {
-    const t = await open(left, { layout });
-    const list = await band();
-    expect(within(list).getByText('2 · 20m+')).toBeVisible();
-    expect(within(list).queryAllByRole('checkbox')).toEqual([]);
-    await userEvent.click(within(list).getByRole('button', { name: '2 need a new time. Open Needs a new time in planning' }));
-    expect(t.nav().flow).toEqual({ area: 'planning', params: { week: DAY, step: 'pick' } });
-  });
-
-  it('takes the place of a row on phone, so the list still fits pinned: one row, then "4 more"', async () => {
-    await open(
-      async (w) => {
-        await day(w);
-        await left(w);
-      },
-      { layout: 'phone' },
-    );
-    const list = await band();
-    expect(names(list)).toEqual(['Pay the electricity bill done']);
-    expect(within(list).getByText('7 · 1h 35m+')).toBeVisible();
-    expect(within(list).getByRole('button', { name: '4 more' })).toBeVisible();
+  it("is unscheduled while the week isn't planned, and nowhere on Today once it is", async () => {
+    const lane = async () => screen.findByRole('region', { name: 'Unscheduled' });
+    await renderScreen('today', { now: NOW, zone: ZONE, seed: left });
+    expect(await within(await lane()).findByRole('button', { name: 'Return the drill, 20m, Was for Fri Oct 30, One off, to schedule' })).toBeVisible();
+    expect(within(await lane()).getByRole('button', { name: 'Pay the gas bill, 10m, Was due Thu Oct 29, One off, to schedule' })).toBeVisible();
+    await userEvent.click(within(await lane()).getByRole('button', { name: /^Return the drill, / }));
+    expect(within(screen.getByRole('group', { name: 'Return the drill' })).getByText('One off, 20m · Was for Fri Oct 30')).toBeVisible();
+    // Schedule places what's picked, which these aren't.
+    expect(within(await lane()).queryByRole('button', { name: 'Schedule one at a time' })).toBeNull();
+    cleanup();
+    await open(left);
+    expect(within(await lane()).getByText('Everything this week is on the calendar.')).toBeVisible();
+    expect(screen.queryByText(/new time/)).toBeNull();
   });
 });
 
@@ -282,7 +272,7 @@ describe("Today's list on desktop", () => {
     expect(within(list).getByRole('checkbox', { name: 'Buy stamps done' })).toBeChecked();
   });
 
-  it("leaves a task with a day out of To schedule, and a missed block of one out of Needs a new time", async () => {
+  it("leaves a task with a day out of Unscheduled, and a missed block of one out of Needs a new time", async () => {
     await open(
       async (w) => {
         await day(w);
@@ -295,7 +285,7 @@ describe("Today's list on desktop", () => {
       },
       { layout: 'desktop' },
     );
-    const lane = await screen.findByRole('region', { name: 'To schedule' });
+    const lane = await screen.findByRole('region', { name: 'Unscheduled' });
     await within(lane).findByText('Read the chapter 2 notes');
     expect(within(lane).queryByText('Email Sam the figures')).toBeNull();
     expect(within(lane).queryByText('Pay the electricity bill')).toBeNull();

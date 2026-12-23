@@ -1,12 +1,11 @@
 // A task's day, at the end of its row: Add day, or the day it has. It opens the week as a one-row calendar, where a day
 // is given at once, with Undo, and the task's own day pressed again is taken off. A deadline or a time range keeps to a
-// new day, and goes with a day taken off.
+// new day, and goes with a day taken off. In a list that offers times it has Choose a time too.
 
 import { useId, useRef, useState } from 'react';
 import { formatWeekday, formatWeekdayLong, weekDates } from '../../../core/dates';
 import { isRepeating } from '../../../core/schedule';
 import type { LocalDate, Task } from '../../../core/types';
-import { useApp } from '../../app/store';
 import { useWeekActions } from '../../screens/week/useWeekActions';
 import { dayName } from '../blocks/describe';
 import { Button } from '../ds/Button';
@@ -23,16 +22,23 @@ export function GiveDay(props: {
   icon?: boolean;
   /** As a day is given, or null as it's taken off, before the row moves. Focus put elsewhere here stays there. */
   onGive?(day: LocalDate | null): void;
+  /** Once Undo has put it back, for a list whose row goes meanwhile: it moves focus back to the row. */
+  onUndone?(): void;
+  /** Places it by hand, for a list that offers times. */
+  onChoose?(): void;
+  /** Takes a task with no day out of the week it's picked for. */
+  onTakeOut?(): void;
+  /** For a task that takes a time but no day, such as one partly placed: just those two. */
+  timeOnly?: boolean;
 }) {
   const { task } = props;
-  const { layout } = useApp();
   const act = useWeekActions();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const land = useFocusLanding();
   const titleId = useId();
   // A repeat's days come from its schedule, changed in its popup.
-  if (isRepeating(task)) return null;
+  if (isRepeating(task) && !props.timeOnly) return null;
   const s = task.schedule?.type === 'once' ? task.schedule : null;
   const had = s?.from ?? '';
   const days = weekDates(props.week);
@@ -41,7 +47,7 @@ export function GiveDay(props: {
   const give = (day: LocalDate | null) => {
     setOpen(false);
     props.onGive?.(day);
-    void act.giveDay(task, day, undefined, () => land(() => box.current?.querySelector('button')));
+    void act.giveDay(task, day, undefined, props.onUndone ?? (() => land(() => box.current?.querySelector('button'))));
   };
   const button = {
     type: 'button' as const,
@@ -50,7 +56,13 @@ export function GiveDay(props: {
     'aria-expanded': open,
     onClick: () => setOpen(!open),
   };
-  const name = had ? `${shown}, change day: ${task.title}` : `Add day: ${task.title}`;
+  const what = props.onChoose ? 'day or time' : 'day';
+  const name = props.timeOnly ? `Add time: ${task.title}` : had ? `${shown}, change ${what}: ${task.title}` : `Add ${what}: ${task.title}`;
+  const plain = { size: 'compact' as const, type: 'button' as const };
+  const leave = (go: () => void) => () => {
+    setOpen(false);
+    go();
+  };
   return (
     <div ref={box} className="giveday editrow">
       {props.icon ? (
@@ -61,24 +73,36 @@ export function GiveDay(props: {
         </Button>
       )}
       {open && (
-        <Popover label={`Day for ${task.title}`} onClose={() => setOpen(false)}>
+        <Popover label={`${props.timeOnly ? 'Time' : 'Day'} for ${task.title}`} onClose={() => setOpen(false)}>
           <h2 id={titleId}>{task.title}</h2>
-          <WeekCalendar
-            days={days}
-            today={props.today}
-            value={had}
-            labelledBy={titleId}
-            autoFocus
-            atOnce
-            onChange={(day) => give(day || null)}
-          />
-          <div className="row">
-            {had && (
-              <Button size="compact" className={layout === 'phone' ? 'grow' : undefined} type="button" onClick={() => give(null)}>
+          {!props.timeOnly && (
+            <WeekCalendar
+              days={days}
+              today={props.today}
+              value={had}
+              labelledBy={titleId}
+              autoFocus
+              atOnce
+              onChange={(day) => give(day || null)}
+            />
+          )}
+          <div className="row daybtns">
+            {props.onChoose && (
+              <Button {...plain} onClick={leave(props.onChoose)}>
+                Choose a time
+              </Button>
+            )}
+            {had && !props.timeOnly && (
+              <Button {...plain} onClick={() => give(null)}>
                 Remove from {formatWeekdayLong(had)}
               </Button>
             )}
-            <Button size="compact" className={layout === 'phone' ? 'grow' : undefined} type="button" onClick={() => setOpen(false)}>
+            {!had && props.onTakeOut && (
+              <Button {...plain} onClick={leave(props.onTakeOut)}>
+                Remove from this week
+              </Button>
+            )}
+            <Button {...plain} onClick={() => setOpen(false)}>
               Cancel
             </Button>
           </div>

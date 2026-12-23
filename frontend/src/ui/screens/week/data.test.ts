@@ -4,12 +4,17 @@
 // e2e/stack/history-journey.spec.ts.
 
 import { describe, expect, it, vi } from 'vitest';
+import { ensureBacklog } from '../../../core/backlog';
 import { fixedClock } from '../../../core/clock';
 import { dayFields } from '../../../core/dayList';
 import { instantMs, toInstant } from '../../../core/dates';
+import { gatherPlans } from '../../../core/plan';
+import { inboxIds } from '../../../core/queries';
 import { outcomeId, setWeekPick, transact } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { openTestDb } from '../../../platform/node-sqlite';
+import { loadPlanning, weekModel as planningModel } from '../planning/model';
+import { pickModel } from '../planning/pick/model';
 import { loadWeek, noDayRows, weekModel } from './data';
 
 it("reads the device's zone once, however many tasks its lists check", async () => {
@@ -118,5 +123,169 @@ describe('the tasks a day\'s list offers under No day yet', () => {
 
   it("are the week shown's", async () => {
     expect((await read(seed, '2026-11-09')).rows.map((r) => r.task.id)).toEqual(['next']);
+  });
+});
+
+// Thursday, Nov 19, 2026, in the week of Mon Nov 16, planned on Sunday evening.
+describe('work passed over when the week was planned', () => {
+  const [WEEK, NEXT] = ['2026-11-16', '2026-11-23'];
+  const clock = fixedClock('2026-11-19T16:00:00Z', 'America/Chicago');
+  const SUNDAY = '2026-11-16T00:00:00Z';
+  const finish = (w: Writer, week: string, at: string) => w.create('week_plan', { week_start: week, finished_at: at }, `week:${week}`);
+  /** A task whose hour on `day` was answered Not done that evening. */
+  const missed = async (w: Writer, id: string, day: string, fields: object = { kind: 'one_off' }) => {
+    await w.create('task', { kind: 'one_off', title: id, estimate_min: 60, ...fields }, id);
+    await w.create('time_block', { task_id: id, start: `${day}T15:00:00Z`, end: `${day}T16:00:00Z`, tz: 'America/Chicago' }, `b-${id}`);
+    await w.create('block_outcome', { result: 'not', answered_at: `${day}T23:00:00Z` }, outcomeId(`b-${id}`));
+  };
+  const repeat = { type: 'recurring', every: 1, unit: 'week', anchor: '2026-11-04' } as const;
+  /** Six tasks missed before the plan and left out of it, one of each kind that can be. */
+  const PASSED = ['errand', 'chapter', 'paused', 'backlog', 'repeat', 'months-old'];
+  const passedOver = async (w: Writer) => {
+    await w.create('objective', { title: 'Write a book', state: 'active' }, 'goal');
+    await w.create('project', { title: 'Draft one', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'draft');
+    await w.create('project', { title: 'Kitchen', state: 'paused', start: '2026-10-01', end: '2026-12-31' }, 'kitchen');
+    await missed(w, 'errand', '2026-11-12');
+    await missed(w, 'chapter', '2026-11-12', { kind: 'project', project_id: 'draft' });
+    await missed(w, 'paused', '2026-11-12', { kind: 'project', project_id: 'kitchen' });
+    await missed(w, 'backlog', '2026-11-12', { kind: 'project', project_id: await ensureBacklog(w, 'goal', clock) });
+    await missed(w, 'repeat', '2026-11-11', { kind: 'one_off', schedule: repeat, next_due: '2026-11-25' });
+    await missed(w, 'months-old', '2026-09-10');
+  };
+  const read = async (seed: (w: Writer) => Promise<unknown>, at = clock) => {
+    const db = await openTestDb();
+    await transact(db, at, seed);
+    const data = await loadWeek(db, at, WEEK);
+    const model = weekModel(data, at);
+    return { model, ids: model.waiting.map((x) => x.id).sort(), noDay: noDayRows(model.noDay, [...data.blocks, ...data.ahead], '2026-11-19').map((r) => r.task.id).sort() };
+  };
+
+  it("isn't unscheduled this week, nor in its count or time, while picks, what's missed since and practices are", async () => {
+    const { model, ids, noDay } = await read(async (w) => {
+      await finish(w, WEEK, SUNDAY);
+      await passedOver(w);
+      await missed(w, 'since', '2026-11-18');
+      await missed(w, 'again', '2026-11-12');
+      await setWeekPick(w, WEEK, 'again', 60);
+      await w.create('task', { kind: 'one_off', title: 'picked', estimate_min: 30 }, 'picked');
+      await setWeekPick(w, WEEK, 'picked', 30);
+      await w.create('practice', { title: 'Piano', target_min: 60, per: 'week', sessions: 2, state: 'active' }, 'piano');
+    });
+    expect(ids).toEqual(['again', 'piano', 'picked', 'since']);
+    expect(noDay).toEqual(['again', 'picked', 'since']);
+    expect(model.toSchedule).toEqual({ count: 5, minutes: 210 });
+    expect(PASSED.some((id) => model.cards.some((x) => x.id === id) || model.unscheduled.some((x) => x.id === id))).toBe(false);
+  });
+
+  it('is still there to add to the week, under One offs or its project, and takes a time from its popup', async () => {
+    const { model } = await read(async (w) => {
+      await finish(w, WEEK, SUNDAY);
+      await passedOver(w);
+    });
+    const under = Object.fromEntries(model.addGroups.map((g) => [g.name, g.rows.map((r) => r.task.id).sort()]));
+    expect(under['One offs']).toEqual(['errand', 'months-old', 'repeat']);
+    expect(under['Draft one']).toEqual(['chapter']);
+    expect(under['Write a book, No project']).toEqual(['backlog']);
+    expect(under['Needs a new time']).toBeUndefined();
+    const errand = model.addGroups.flatMap((g) => g.rows).find((r) => r.task.id === 'errand')!.task;
+    expect(model.canChoose('errand')).toBe(true);
+    expect(model.itemFor(errand).offers.length).toBeGreaterThan(0);
+  });
+
+  // What leaves the week's list is still found: in Pick tasks, or in the one place its kind lives.
+  it("waits in Pick tasks' Needs a new time, or where its kind lives", async () => {
+    const db = await openTestDb();
+    await transact(db, clock, async (w) => {
+      await finish(w, WEEK, SUNDAY);
+      await passedOver(w);
+      const dated = (id: string, fields: object) => w.create('task', { kind: 'one_off', title: id, estimate_min: 20, ...fields }, id);
+      await dated('dated', dayFields('2026-11-12'));
+      await dated('due', dayFields('2026-11-13', null, { deadline: true }));
+      await dated('dated-chapter', { kind: 'project', project_id: 'draft', ...dayFields('2026-11-12') });
+      await dated('note', { kind: 'inbox', ...dayFields('2026-11-12') });
+    });
+    for (const week of [WEEK, NEXT]) {
+      const plan = await loadPlanning(db, clock, week);
+      const view = pickModel(plan, planningModel(plan, clock), clock);
+      expect(view.newTime.rows.map((r) => r.c.task.id).sort()).toEqual(['backlog', 'chapter', 'dated', 'dated-chapter', 'due', 'errand', 'repeat']);
+      // Missed 4 weeks ago or more, it's a one off like any other.
+      expect(view.oneOffs.rows.map((r) => r.c.task.id)).toEqual(['months-old']);
+    }
+    // A paused project's is in its project, and an Inbox item is in the Inbox.
+    const { records } = await loadWeek(db, clock, WEEK);
+    expect(gatherPlans(records.projects, records.milestones, records.tasks).find((p) => p.project.id === 'kitchen')!.tasks.map((t) => t.id)).toEqual(['paused']);
+    expect(await inboxIds(db)).toEqual(['note']);
+  });
+
+  it("waits until the week is planned, when it was missed since the last one was", async () => {
+    const before = async (w: Writer) => {
+      await finish(w, '2026-11-09', '2026-11-09T00:00:00Z');
+      await missed(w, 'errand', '2026-11-12');
+      await missed(w, 'older', '2026-11-05');
+    };
+    expect((await read(before)).ids).toEqual(['errand']);
+    expect((await read(async (w) => (await before(w), finish(w, WEEK, SUNDAY)))).ids).toEqual([]);
+  });
+
+  it("is offered next week's first time in its popup too, once nothing fits this one", async () => {
+    const late = fixedClock('2026-11-23T03:30:00Z', 'America/Chicago'); // Sunday at 9:30pm, too late for an hour.
+    const { model } = await read(async (w) => (await finish(w, WEEK, SUNDAY), missed(w, 'since', '2026-11-18')), late);
+    const task = model.waiting.find((x) => x.id === 'since')!.task!;
+    expect(model.itemFor(task).offers.map((o) => o.date)).toEqual([NEXT]);
+  });
+
+  it("stays in this week's once next week is planned without it", async () => {
+    const friday = fixedClock('2026-11-20T22:00:00Z', 'America/Chicago');
+    const { ids } = await read(async (w) => {
+      await finish(w, WEEK, SUNDAY);
+      await missed(w, 'since', '2026-11-18');
+      await finish(w, NEXT, '2026-11-20T21:00:00Z');
+    }, friday);
+    expect(ids).toEqual(['since']);
+  });
+
+  // Once a row of its own on Today, "4 need a new time".
+  describe('a task whose day went by last week', () => {
+    const LAST = '2026-11-09';
+    const left = async (w: Writer) => {
+      await w.create('project', { title: 'Draft one', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'draft');
+      const dated = (id: string, fields: object) => w.create('task', { kind: 'one_off', title: id, estimate_min: 20, ...fields }, id);
+      await dated('day', dayFields('2026-11-12'));
+      await dated('run', dayFields('2026-11-10', '2026-11-13'));
+      await dated('deadline', dayFields('2026-11-13', null, { deadline: true }));
+      await dated('hours', dayFields('2026-11-13', null, { between: { from: 900, to: 1020 } }));
+      await dated('chapter', { kind: 'project', project_id: 'draft', ...dayFields('2026-11-12') });
+      await dated('note', { kind: 'inbox', ...dayFields('2026-11-12') });
+      // From the week before that, when last week's plan passed it over.
+      await dated('older', dayFields('2026-11-05'));
+    };
+    const ALL = ['chapter', 'day', 'deadline', 'hours', 'note', 'run'];
+
+    it('is unscheduled until this week is planned, saying the day it had, and takes a day again', async () => {
+      const { model, ids, noDay } = await read(async (w) => {
+        await finish(w, LAST, '2026-11-09T00:00:00Z');
+        await left(w);
+      });
+      expect(ids).toEqual(ALL);
+      expect(noDay).toEqual(ALL);
+      expect(model.toSchedule).toEqual({ count: 6, minutes: 120 });
+      const line = (id: string) => model.waiting.find((x) => x.id === id)!.line;
+      expect([line('day'), line('run'), line('deadline')]).toEqual(['20m · Was for Thu Nov 12', '20m · Was for Fri Nov 13', '20m · Was due Fri Nov 13']);
+    });
+
+    it("isn't once the week is planned without it, and with no plan at all every one is", async () => {
+      expect((await read(async (w) => (await left(w), finish(w, WEEK, SUNDAY)))).ids).toEqual([]);
+      expect((await read(left)).ids).toEqual([...ALL, 'older'].sort());
+    });
+
+    it('is there once, when its time last week was answered Not done or it was picked again', async () => {
+      const { ids } = await read(async (w) => {
+        await finish(w, LAST, '2026-11-09T00:00:00Z');
+        await missed(w, 'errand', '2026-11-12', dayFields('2026-11-12'));
+        await w.create('task', { kind: 'one_off', title: 'again', estimate_min: 20, ...dayFields('2026-11-12') }, 'again');
+        await setWeekPick(w, WEEK, 'again', 20);
+      });
+      expect(ids).toEqual(['again', 'errand']);
+    });
   });
 });

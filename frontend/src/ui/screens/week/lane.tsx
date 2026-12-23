@@ -25,6 +25,9 @@ const KIND_CLASS = { project: 'k-project', practice: 'k-practice', one_off: 'k-m
 export const laneCount = (items: readonly LaneItem[]) =>
   `${items.reduce((n, x) => n + (x.sessions ?? 1), 0)} · ${formatMinutes(items.reduce((sum, x) => sum + x.left, 0))}`;
 
+/** Whether Schedule has any of these to place: the week's picks and practices, not work that's left over. */
+export const canSchedule = (items: readonly LaneItem[]) => items.some((x) => x.picked || x.practice);
+
 const datesText = (d: LaneItem['dates']) => (!d ? '' : d.from === d.to ? formatDate(d.from) : `${formatDate(d.from)} to ${formatDate(d.to)}`);
 
 /** A set day's session: its day and the time it aims for there. */
@@ -73,9 +76,6 @@ export function LaneCard(props: {
   onToggle(): void;
   onPreview(slot: Slot | null): void;
   onDrop(slot: Slot): void;
-  /** As it lifts to drag, and as it's put down: To schedule's sheet on Today steps aside meanwhile. */
-  onLift?(): void;
-  onPut?(): void;
   /** Let go over a day's band on Week, which gives it that day with no time. */
   onBand?(date: LocalDate): void;
 }) {
@@ -87,7 +87,7 @@ export function LaneCard(props: {
       className={`lanecard ${KIND_CLASS[item.kind]}${props.open ? ' on' : ''}`}
       aria-expanded={props.open}
       aria-label={laneName(item)}
-      onPointerDown={props.draggable ? (e) => dragCard(e, item, props.ctx, { preview: props.onPreview, drop: props.onDrop, haptic: platform.haptic, lift: props.onLift, put: props.onPut, ...(props.onBand ? { band: props.onBand } : {}) }) : undefined}
+      onPointerDown={props.draggable ? (e) => dragCard(e, item, props.ctx, { preview: props.onPreview, drop: props.onDrop, haptic: platform.haptic, ...(props.onBand ? { band: props.onBand } : {}) }) : undefined}
       onClick={props.onToggle}
     >
       <span className="strong lanet">{item.title}</span>{' '}
@@ -103,10 +103,7 @@ export function LaneCard(props: {
   );
 }
 
-/**
- * An opened card: its suggested times, Choose a time, Skip a set day, Remove from this week, Drop and Mark done. Work
- * passed over at the last planning asks Keep or Drop before it offers times.
- */
+/** An opened card: its suggested times, Choose a time, Skip a set day, Remove from this week, Drop and Mark done. */
 export function LaneActions(props: {
   item: LaneItem;
   /** Off for weeks other than this one, which plan through Schedule. */
@@ -116,16 +113,14 @@ export function LaneActions(props: {
   /** A set day's session: skips that one session this week. */
   onSkipDay?(): void;
   onTakeOut(): void;
-  /** Work that didn't get done: Keep answers Still want this?, and Drop gives it up, its history kept. */
-  onKeep?(): void;
+  /** Work that didn't get done: gives it up, its history kept. */
   onDrop?(): void;
   onDone(): void;
   onClose(): void;
 }) {
   const { item } = props;
   const { clock, layout } = useApp();
-  const asking = !!item.carried?.stale;
-  const canPlace = props.canPlace && !asking;
+  const { canPlace } = props;
   // Next week's time, offered when nothing fits this one, says its date.
   const lastDay = addDays(weekStart(today(clock)), 6);
   const openPractice = useOpenPractice();
@@ -136,9 +131,9 @@ export function LaneActions(props: {
     ? `Practice, ${formatMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? ', any time' : `, usually ${formatTimeOfDay(s.time)}`}`
     : item.practice
       ? `Practice, ${item.line.replace(' · ', ', ')}`
-      : item.carried
-        ? // Passed over, it says why, as Still want this? asks below.
-          `${KIND_WORD[item.kind]}, ${item.carried.stale ? `${formatMinutes(item.left)}, ${item.carried.reason}` : laneWords(item)}`
+      : item.carried || !(item.picked || item.dates)
+        ? // Work left over says why it's here.
+          `${KIND_WORD[item.kind]}, ${laneWords(item)}`
         : `${KIND_WORD[item.kind]}, ${item.line} to schedule${when ? `, ${when}` : ''}`;
   return (
     <>
@@ -157,17 +152,6 @@ export function LaneActions(props: {
         </div>
         <div className="small quiet">{sub}</div>
       </div>
-      {asking && props.onKeep && props.onDrop && (
-        <div className="row">
-          <span className="small">Still want this?</span>
-          <Button {...btn} variant="primary" type="button" onClick={props.onKeep}>
-            Keep
-          </Button>
-          <Button {...btn} type="button" onClick={props.onDrop}>
-            Drop
-          </Button>
-        </div>
-      )}
       {canPlace && (
         <div className={layout === 'phone' ? 'stack8' : 'row'} role="group" aria-label={`Suggested times for ${item.title}`}>
           {item.offers.map((o, i) => (
@@ -197,7 +181,7 @@ export function LaneActions(props: {
             Remove from this week
           </Button>
         )}
-        {item.carried && !asking && props.onDrop && (
+        {item.carried && props.onDrop && (
           <Button {...btn} type="button" onClick={props.onDrop}>
             Drop
           </Button>

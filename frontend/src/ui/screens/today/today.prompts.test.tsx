@@ -109,7 +109,7 @@ describe('the end-of-block prompt', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Not done: Write the report' }));
     await userEvent.click(within(await dialog('1 missed block')).getByRole('button', { name: 'Later' }));
     expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.result).toBe('not');
-    expect(await within(screen.getByRole('region', { name: 'To schedule' })).findByRole('button', { name: 'Write the report, 1h, Not done today, Project, to schedule' })).toBeVisible();
+    expect(await within(screen.getByRole('region', { name: 'Unscheduled' })).findByRole('button', { name: 'Write the report, 1h, Not done today, Project, to schedule' })).toBeVisible();
     const prompt = await dialog('Block ended');
     await userEvent.click(within(prompt).getByRole('button', { name: 'Still going, add 30m' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b2'))?.end).toBe(at('14:25')));
@@ -285,7 +285,7 @@ describe('the end-of-block prompt', () => {
   it('on desktop, missed blocks put off wait in the To schedule card, not an alert of their own', async () => {
     await open(earlier);
     await userEvent.click(within(await dialog('2 missed blocks')).getByRole('button', { name: 'Later' }));
-    const card = await screen.findByRole('region', { name: 'To schedule' });
+    const card = await screen.findByRole('region', { name: 'Unscheduled' });
     expect(await within(card).findByText('Check in on 2 missed blocks')).toBeVisible();
     expect(screen.queryAllByRole('status').filter((s) => /missed/.test(s.textContent ?? ''))).toEqual([]);
     await userEvent.click(within(card).getByRole('button', { name: 'Review' }));
@@ -294,7 +294,7 @@ describe('the end-of-block prompt', () => {
 
   it("on desktop, opened from Plan for what this week missed, Today lands on the To schedule card and the missed blocks wait in it", async () => {
     await open(earlier, { params: { open: 'to-schedule' } });
-    const card = await screen.findByRole('region', { name: 'To schedule' });
+    const card = await screen.findByRole('region', { name: 'Unscheduled' });
     expect(await within(card).findByText('Check in on 2 missed blocks')).toBeVisible();
     await waitFor(() => expect(card).toHaveFocus());
     expect(screen.queryByRole('dialog')).toBeNull();

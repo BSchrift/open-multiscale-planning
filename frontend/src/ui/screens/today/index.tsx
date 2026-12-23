@@ -22,7 +22,7 @@ import { DayTimeline } from './DayTimeline';
 import { NowCard } from './NowCard';
 import { NotesToday } from '../notes/NoteList';
 import { DayListColumn } from './DayListColumn';
-import { beforeThisWeek, dayList } from '../../../core/dayList';
+import { dayList } from '../../../core/dayList';
 import { ToSchedule } from './ToSchedule';
 import { PlacingDay, PlanTodayPanel } from './PlanToday';
 import type { DayPlacing, Offered } from './PlanToday';
@@ -160,7 +160,6 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   // The day's tasks with no time, in a column beside the day, where Plan today goes while it's open.
   const held = [...data.recent, ...data.ahead];
   const listRows = dayList(data.tasks, held, data.completions, data.date, clock);
-  const before = beforeThisWeek(data.tasks, held, clock);
   const planning = panel === 'plan';
   // Like the phone's row, it waits while the card to plan the week is full size.
   const planToday = !planning && shown?.state !== 'card' ? () => setPanel('plan') : undefined;
@@ -175,7 +174,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       {planning ? (
         <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />
       ) : (
-        <DayListColumn rows={listRows} before={before} blocks={held} today={data.date} />
+        <DayListColumn rows={listRows} blocks={held} today={data.date} />
       )}
       {shown && <PlanCard card={shown} />}
       <Alerts alerts={alerts} />

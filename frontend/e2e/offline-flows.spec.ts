@@ -219,7 +219,7 @@ test('plans the week offline, through each step: Inbox, Pick, Schedule and Revie
   const week = pane(page, phone ? 'Today' : 'Week');
   if (phone) {
     await expect(week.getByRole('region', { name: /^This week, / })).toBeVisible();
-    await expect(week.getByRole('button', { name: /\d+ to schedule/ })).toHaveCount(0);
+    await expect(week.getByRole('button', { name: /\d+ unscheduled/ })).toHaveCount(0);
   } else await expect(week.getByText('Everything this week is on the calendar.')).toBeVisible();
   // Its suggested time was Tuesday's first free one.
   if (phone) await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();

@@ -1,15 +1,19 @@
 // What can be done to a task from its popup, in the place a calendar's block puts its own section, opened anywhere
-// else: Start now, a block for it from now, as Today's Next up starts one; Mark done, as To schedule's card does, a
-// repeating one off for this time only; and Schedule…, the times To schedule suggests for it this week, then Choose a
-// time… to place it by hand on Week, as a block's Move… offers new times. A one off without a repeat, or a task in a
-// goal's backlog, has Later, with its choices of when it comes back, and Bring back once it's Later. Each saves at once with Undo, as the popup's
-// attachments do, rather than on Save. An Inbox item has Process, which opens Process on it in the popup's place, and
-// Mark done: it gets a time once it has a home.
+// else: Start now, a block for it from now, as Today's Next up starts one; Mark done, as its row's circle does, a
+// repeating one off for this time only; and Schedule…, the times suggested for it this week, then Choose a time… to
+// place it by hand on Week, as a block's Move… offers new times. Work that didn't get done has Drop, for a repeat its
+// missed time only. A one off without a repeat, or a task in a goal's backlog, has Later, with its choices of when it
+// comes back, and Bring back once it's Later. Each saves at once with Undo, as the popup's attachments do, rather than
+// on Save. An Inbox item has Process, which opens Process on it in the popup's place, and Mark done: it gets a time once
+// it has a home.
 
 import { useContext, useEffect, useRef, useState } from 'react';
 import { addDays, formatTimeOfDay, instantMs, localDate, nowInstant, thisWeek } from '../../../core/dates';
+import { beforeThisWeek } from '../../../core/dayList';
 import { canBeLater, isLater } from '../../../core/later';
-import { laterTask, taskBlocks } from '../../../core/queries';
+import { laterTask, needsNewTime, taskBlocks } from '../../../core/queries';
+import { queueItems } from '../../../core/queue';
+import { isRepeating } from '../../../core/schedule';
 import { isOpenTask } from '../../../core/tasks';
 import type { Task } from '../../../core/types';
 import { useLater } from '../../app/laterSetting';
@@ -67,6 +71,13 @@ export function TaskActions(props: { task: Task }) {
         : Promise.resolve(false),
     [timed, task.id],
   ).data;
+  // Its last time that didn't get done, which Drop gives up: for a repeat, that's all it gives up. A task whose day went by
+  // last week is left over too.
+  const missed = useQuery(
+    async (sql, clock) => (timed ? queueItems((await needsNewTime(sql)).filter((q) => q.id === task.id), [], [], clock).at(-1) : undefined),
+    [timed, task.id],
+  ).data;
+  const leftOver = timed && (!!missed || (!isRepeating(task) && beforeThisWeek([task], [], clock).length > 0));
   // The week is read only once Schedule… is pressed, for its suggested times, and its code loads then too, as Week's
   // does, rather than with the app.
   const model = useQuery(async (sql, clock) => {
@@ -191,6 +202,11 @@ export function TaskActions(props: { task: Task }) {
         {timed && (
           <Button ref={scheduleButton} size="compact" type="button" aria-haspopup="menu" aria-expanded={!!menuAt} onClick={openMenu}>
             Schedule…
+          </Button>
+        )}
+        {leftOver && (
+          <Button size="compact" type="button" onClick={() => void week.drop(task, missed, landHere)}>
+            Drop
           </Button>
         )}
       </div>

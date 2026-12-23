@@ -292,6 +292,22 @@ p {
   scroll-padding-bottom: calc(max(var(--space-8), env(safe-area-inset-bottom)) + max(var(--tap), calc(var(--lh-label) + 2 * var(--space-2) + 2 * var(--border-hairline))) + var(--space-4));
 }
 
+/* What was just done in a sheet, with Undo, held at its foot (SheetSays.tsx), over the padding below it. */
+.sheetsaid:not(:empty) {
+  --foot: max(var(--space-8), env(safe-area-inset-bottom));
+  position: sticky;
+  bottom: calc(-1 * var(--foot));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--foot));
+  padding: var(--space-1) var(--space-4) var(--foot);
+  border-top: var(--border-hairline) solid var(--hairline);
+  background: var(--raised);
+}
+
 /* A form's buttons stay at the foot of its sheet, in reach while the form scrolls under them, as Capture's Save does
    (capture.css): with the keyboard up, a sheet has room for only a few fields. */
 [data-layout='phone'] .sheet form > .row:last-child:has(> .btn.pri) {

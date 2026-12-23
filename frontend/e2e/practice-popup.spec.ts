@@ -5,7 +5,7 @@ import { askOnBlock, closeWaiting, openBlock, openStrip, phoneView, todayRead, w
 import type { Seed } from './seed';
 
 // A practice's session and a planning block open one popup everywhere, in the task popup's frame: from Today's
-// calendar and list, Week's grid and phone day, the Now card, Done, To schedule, the prompts and Goals. Its block's section
+// calendar and list, Week's grid and phone day, the Now card, Done, Unscheduled, the prompts and Goals. Its block's section
 // comes first, then the practice's goal, schedule and notes, then Drop practice, Cancel and Save.
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -118,12 +118,12 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   expect(errors).toEqual([]);
 });
 
-test("To schedule and Done: a practice's name opens the same popup, with Pause practice where there's no block", async ({ page }, info) => {
+test("Unscheduled and Done: a practice's name opens the same popup, with Pause practice where there's no block", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const shot = (name: string) => (theme: string) => info.outputPath(`practice-popup-${name}-${info.project.name}-${theme}.png`);
   const errors = await open(page);
-  // On phone, To schedule is in the sheet behind the strip's count, today's cards first.
-  await (phone ? (await waitingSheet(page)).getByRole('region', { name: 'Waiting for today' }) : page.getByRole('region', { name: 'To schedule' })).getByRole('button', { name: /^Stretch, .*, Practice/ }).click();
+  // On phone, it's in the sheet behind the strip's count, where a session opens a sheet of its own.
+  await (phone ? (await waitingSheet(page)).getByRole('button', { name: /^Stretch, Practice, / }).first() : page.getByRole('region', { name: 'Unscheduled' }).getByRole('button', { name: /^Stretch, .*, Practice/ })).click();
   const card = phone ? page.getByRole('dialog', { name: 'Stretch' }) : page.getByRole('group', { name: 'Stretch' });
   await card.getByRole('button', { name: 'Stretch', exact: true }).click();
   const stretch = page.getByRole('dialog', { name: 'Stretch' }).and(page.locator('.taskpop'));

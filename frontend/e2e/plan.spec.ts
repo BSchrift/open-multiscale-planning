@@ -66,7 +66,7 @@ test("desktop: Plan is wide, and an aim's week is its own column after the timel
   expect(Math.abs(meter.y + meter.height / 2 - (track.y + track.height / 2))).toBeLessThan(24);
 });
 
-test("This week's missed blocks open Today's To schedule, where they wait to be checked in on", async ({ page }, info) => {
+test("This week's missed blocks open Today's Unscheduled, where they wait to be checked in on", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   // Wednesday: Monday's two blocks of Shape the dough ended with no answer, in a planned week.
   const block = (id: string, start: string, end: string): Seed => ({ type: 'time_block', id, fields: { task_id: 't1', start, end, tz: 'America/Chicago' } });
@@ -83,12 +83,12 @@ test("This week's missed blocks open Today's To schedule, where they wait to be 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   if (phone) {
     await page.getByRole('button', { name: /^This week, .* 2 missed blocks\. Today, with To schedule$/ }).click();
-    await expect(page.getByRole('dialog', { name: 'To schedule' }).getByText('Check in on 2 missed blocks')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Unscheduled' }).getByText('Check in on 2 missed blocks')).toBeVisible();
     return;
   }
   await page.getByRole('region', { name: 'This week' }).getByRole('button', { name: '2 missed blocks' }).click();
-  // Today lands on its To schedule card, where the missed blocks wait, rather than asking again by themselves.
-  const card = page.getByRole('region', { name: 'To schedule' });
+  // Today lands on its Unscheduled card, where the missed blocks wait, rather than asking again by themselves.
+  const card = page.getByRole('region', { name: 'Unscheduled' });
   await expect(card).toBeFocused();
   await expect(card.getByText('Check in on 2 missed blocks')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);

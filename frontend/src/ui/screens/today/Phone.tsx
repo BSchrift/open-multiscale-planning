@@ -7,12 +7,14 @@
 // top. A conflict to settle, or in the evening what got done, leads: then the day opens at the top.
 
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { currentBlock, nextBlock, timeLeftMs } from '../../../core/blocks';
 import { addDays, addWeeks, formatDate, formatMinutes, formatTime, instantMs, localDate, localMinutes, thisWeek, today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import type { ScreenProps } from '../../app/registry';
 import { blockAhead, coveredWeek, stretchRow, weekGate, weekRow } from '../../../core/planning';
 import { DRAWN_DAY, GRID, isOpen } from '../../../core/slots';
+import type { Slot } from '../../../core/slots';
 import { notesForDay } from '../../../core/queries';
 import { useDrawnMark } from '../../app/drawn';
 import { PaneShown, useNav } from '../../app/nav';
@@ -22,6 +24,7 @@ import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
 import { sincePlanned } from '../../../core/queue';
 import { Sheet } from '../../components/Sheet';
+import { Said, SheetSays } from '../../components/SheetSays';
 import { onTaps } from '../../components/Toast';
 import { PlanCard } from '../../components/planning/PlanCard';
 import { SinceGroup } from '../../components/planning/SincePlanned';
@@ -33,11 +36,11 @@ import { Icon } from '../../components/ds/Icon';
 import { DoneLine } from '../done/DoneLine';
 import { TodaysNotes } from '../notes/NoteList';
 import { useCalendarCall } from '../settings/useCalendarCall';
-import { LaneCard } from '../week/lane';
 import { sayMinutes } from '../../components/editors/PracticeSchedule';
-import type { WeekData } from '../week/data';
+import type { LaneItem, WeekData } from '../week/data';
 import { useWeekScreen } from '../week/index';
-import { dayHeading, PhoneWeek } from '../week/Phone';
+import { dragCard } from '../../components/weekgrid';
+import { PhoneWeek } from '../week/Phone';
 import { fitZoom, usePinchZoom } from '../../components/week/pinch';
 import { BAR } from '../../components/week/fold';
 import type { HostWeek } from '../week/Phone';
@@ -51,11 +54,13 @@ import { defaultSelection, openMinute, raiseOf } from './selection';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { ToScheduleActions, useToSchedule } from './ToSchedule';
 import { PlanTodaySheet } from './PlanToday';
+import { startOf, Unscheduled, useDayTimes } from './Unscheduled';
 import { useLargeText } from '../../app/largeText';
-import { beforeThisWeek, dayList } from '../../../core/dayList';
-import { weekSaid } from '../../../core/dayWords';
+import { dayList } from '../../../core/dayList';
+import { dayWords, weekSaid } from '../../../core/dayWords';
 import { DayListBand } from './DayListBand';
 import { useLanding } from '../week/landing';
+import { canSchedule } from '../week/lane';
 import { useWeekActions } from '../week/useWeekActions';
 import { ShiftDaysSheet } from '../week/shift';
 import { usePrompts } from './usePrompts';
@@ -99,7 +104,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const { prompt, missed } = usePrompts(data, props.putAway, { onItself: true });
   const { call } = useCalendarCall();
   const [panel, setPanel] = useState<{ kind: 'shift' | 'start' | 'shiftDays' } | { kind: 'waiting' | 'plan'; day: LocalDate; add(): void; place: HostWeek['place'] } | null>(null);
-  // Opened from Plan for what this week missed, To schedule opens first, once.
+  // Opened from Plan for what this week missed, Unscheduled opens first, once.
   const [toSchedule, setToSchedule] = useState(props.screen.params.open === 'to-schedule');
   const [startUntil, setStartUntil] = useState<string | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
@@ -111,8 +116,6 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   // Each day's list of tasks with no time, under the day row and counted in the strip.
   const held = [...data.recent, ...data.ahead];
   const listOf = (date: LocalDate) => dayList(data.tasks, held, data.completions, date, clock);
-  // What's left from before this week, one row on Today's list.
-  const before = beforeThisWeek(data.tasks, held, clock);
   const [usual, setUsual] = useStickyState<'calendar' | 'list'>('today.view', 'calendar');
   const [large, setLarge] = useStickyState<'calendar' | 'list'>('today.largeView', 'list');
   const [view, setView] = big ? [large, setLarge] : [usual, setUsual];
@@ -346,7 +349,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
         // Today's and the days after: a day gone by has Done on it instead.
         band: (date, week) =>
           date >= data.date && (
-            <DayListBand key={date} rows={listOf(date)} {...(date === data.date ? { before } : {})} noDay={week.noDay} blocks={held} day={date} today={data.date} big={big} />
+            <DayListBand key={date} rows={listOf(date)} noDay={week.noDay} blocks={held} day={date} today={data.date} big={big} />
           ),
         count: (date) => (date >= data.date ? listOf(date).filter((r) => !r.done).length : 0),
         rows: (
@@ -386,7 +389,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
           </>
         ),
         // While the card to plan the week is full size, the footer's row waits on today, under it. Another day has no
-        // card, so its footer keeps the way to the week's To schedule.
+        // card, so its footer keeps the way to the week's Unscheduled.
         foot: (w) =>
           w.offset >= 0 &&
           !(w.day === data.date && shownCard?.state === 'card') && (
@@ -396,7 +399,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               missed={missed}
               connect={connect}
               opening={toSchedule}
-              // On today, what's waiting opens Plan today; on another day, or only to connect, the week's To schedule.
+              // On today, what's waiting opens Plan today; on another day, or only to connect, the week's Unscheduled.
               onWaiting={(waiting) => {
                 setToSchedule(false);
                 setPanel({ kind: waiting && w.day === data.date ? 'plan' : 'waiting', day: w.day, add: w.add, place: w.place });
@@ -450,6 +453,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                 day={panel.day}
                 missed={missed}
                 connect={connect ? { go: () => void call(sync!.connectCalendar), skip: () => setSkippedCalendar(week) } : null}
+                place={panel.place}
                 onAdd={() => {
                   panel.add();
                   setPanel(null);
@@ -511,7 +515,7 @@ function TodayFoot(props: {
   day: LocalDate;
   missed: { title: string; count: number } | null;
   connect: boolean;
-  /** Opens the week's To schedule as soon as it's drawn. */
+  /** Opens the week's Unscheduled as soon as it's drawn. */
   opening: boolean;
   /** Told whether anything waits for a time or a check-in, or it's only Connect Google Calendar. */
   onWaiting(waiting: boolean): void;
@@ -524,9 +528,9 @@ function TodayFoot(props: {
   useEffect(() => {
     if (opening) onWaiting(false);
   }, [opening, onWaiting]);
-  // The week's, as Plan's This week counts it, Needs a new time included.
-  const waiting = lane?.model.toSchedule.count ?? data.queue.length;
-  const count = waiting ? `${waiting} to schedule` : '';
+  // The week's, as Plan's This week counts it, work missed since it was planned included.
+  const waiting = lane?.model.toSchedule.count ?? data.queue.filter((q) => !q.stale).length;
+  const count = waiting ? `${waiting} unscheduled` : '';
   const rest = missed ? `${missed.count} missed ${missed.count === 1 ? 'block' : 'blocks'} to check in on` : '';
   const label = [count, rest].filter(Boolean).join(', ') || (props.connect ? 'Connect Google Calendar' : '');
   const week = weekSaid(weekStart(props.day), thisWeek(clock));
@@ -576,44 +580,94 @@ function SelectedHeading(props: { block: TodayData['blocks'][number] | undefined
 }
 
 /**
- * What's waiting for a time, in one sheet from the strip's footer: what changed since the week was planned, with the
- * missed blocks from earlier days to check in on (or those on their own, on a week placed without planning), the week's
- * work with no time yet, work that didn't get done first and the day shown's first, and connecting Google
- * Calendar.
+ * The week's unscheduled work, in one sheet from the strip's footer: what changed since the week was planned, with the
+ * missed blocks from earlier days to check in on (or those on their own, on a week placed without planning), the tasks
+ * and practices with no time yet, each to give a time on the day shown or the day, and connecting Google Calendar.
  */
-function WaitingSheet(props: {
+function WaitingSheet(props: WaitingProps) {
+  // Dropped on the day, a row's sheet goes, so the toast says it.
+  const { place } = useWeekActions();
+  return (
+    <SheetSays>
+      <WaitingList {...props} dropped={place} />
+    </SheetSays>
+  );
+}
+
+interface WaitingProps {
   data: TodayData;
   day: LocalDate;
   missed: { title: string; count: number; review(): void } | null;
   connect: { go(): void; skip(): void } | null;
+  place: HostWeek['place'];
   onAdd(): void;
   onClose(): void;
-}) {
+}
+
+function WaitingList(props: WaitingProps & { dropped: ReturnType<typeof useWeekActions>['place'] }) {
   const { data, missed, connect, onClose } = props;
-  const lane = useToSchedule(props.day);
-  const { clock } = useApp();
+  const { clock, platform } = useApp();
+  const on = today(clock);
+  // A day gone by takes no work, so its rows are given today.
+  const day = props.day < on ? on : props.day;
+  const lane = useToSchedule(day);
   const nav = useNav();
   const act = useWeekActions();
   const [openId, setOpenId] = useState<string | null>(null);
-  // Held, a card lifts and the sheet steps aside, so it can be let go on the day; dropped there, it's placed.
+  // Held, a row lifts and the sheet steps aside, so it can be let go on the day; dropped there, it's placed.
   const [aside, setAside] = useState(false);
   const { landing, takeOff, asking } = useLanding(lane?.model.blocks ?? [], lane?.week ?? data.date);
-  const all = lane?.days.flatMap((g) => g.items) ?? [];
+  const head = useRef<HTMLHeadingElement>(null);
+  const big = useLargeText();
+  const all = lane?.model.waiting ?? [];
+  const here = new Set(lane?.items.map((x) => x.id));
+  const times = useDayTimes(all, lane?.model.ctx, day, new Set(all.filter((x) => !here.has(x.id)).map((x) => x.id)));
   const item = all.find((x) => x.id === openId);
   // The footer's count, with the time it all takes.
   const total = lane?.model.toSchedule;
-  const on = today(clock);
   const current = thisWeek(clock);
   // Another week's sheet says which, as the strip does.
   const other = lane && lane.week !== current ? lane.week : null;
-  const dayName = (date: LocalDate) => dayHeading(date, on).name;
-  const daySaid = (date: LocalDate) => dayName(date).replace(/^(Today|Tomorrow|Yesterday)$/, (n) => n.toLowerCase());
+  // Placed by hand, the sheet gives way to the day, where the block waits to drag, and comes back once that's done.
+  const [away, setAway] = useState(false);
+  const land = useFocusLanding();
+  const choose = (x: LaneItem) => {
+    const back = (to: string) => {
+      setAway(false);
+      land(() => document.querySelector<HTMLElement>(`.tdsheet ${to}`));
+    };
+    setAway(true);
+    props.place(x, x.length, startOf(x, times.get(x.id), day, clock), {
+      place: async (at) => {
+        const ok = !!(await act.place(x, at));
+        if (ok) back('h2');
+        return ok;
+      },
+      cancel: () => back(`[data-row="${CSS.escape(x.id)}"] .giveday button`),
+    });
+  };
+  const press = (e: ReactPointerEvent<HTMLElement>, x: LaneItem) => {
+    if (!lane || !here.has(x.id) || (e.target as Element).closest('input')) return;
+    const drop = (slot: Slot) => {
+      // Still aside while a landing on a block asks first; placed, the sheet's done.
+      setAside(true);
+      void landing(x.title, slot).then(async ({ go, off }) => {
+        if (!go) return setAside(false);
+        if (await props.dropped(x, slot)) takeOff(off);
+        onClose();
+      });
+    };
+    dragCard(e, x, lane.model.ctx, { preview: () => undefined, drop, haptic: platform.haptic, lift: () => setAside(true), put: () => setAside(false) });
+  };
+  if (away) return null;
   return (
     <>
-    <Sheet label={other ? `To schedule ${weekSaid(other, current)}` : 'To schedule'} onClose={onClose} tall className={`tdsheet${aside ? ' aside' : ''}`}>
+    <Sheet label={other ? `Unscheduled ${weekSaid(other, current)}` : 'Unscheduled'} onClose={onClose} tall className={`tdsheet${big ? ' dlbig' : ''}${aside ? ' aside' : ''}`}>
       <div className="between">
         <div>
-          <h2>To schedule</h2>
+          <h2 ref={head} tabIndex={-1}>
+            Unscheduled
+          </h2>
           {other && (
             <div className="small quiet">
               {other === addWeeks(current, 1) ? 'Next week, ' : ''}
@@ -626,7 +680,7 @@ function WaitingSheet(props: {
                 {total.count} · {formatMinutes(total.minutes)}
               </span>
               <span className="sr">
-                {total.count} to schedule, {sayMinutes(total.minutes)}
+                {total.count} unscheduled, {sayMinutes(total.minutes)}
               </span>
             </div>
           )}
@@ -634,58 +688,24 @@ function WaitingSheet(props: {
         <Button variant="icon" icon="close" label="Close" type="button" onClick={onClose} />
       </div>
       <SinceGroup since={sincePlanned(data.planning.this.plan, missed?.count ?? 0, data.inboxIds)} missed={missed} onLeave={onClose} />
-      {/* The week's cards by the first day each can go on, the day shown first. Only its cards drag onto it. */}
-      {lane && all.length > 0 && lane.days[0]?.date !== props.day && <p className="small quiet">Nothing is waiting for {daySaid(props.day)}.</p>}
-      {lane?.days.map((g) => {
-        const here = g.date === props.day;
-        const day = g.date !== null && g.date !== 'earlier' ? g.date : null;
-        // Today and Tomorrow are said from today, not the day shown, so each day says its date too.
-        const name = day ? dayName(day) : g.date === 'earlier' ? 'Earlier this week' : 'No open day left';
-        return (
-        <section key={g.date ?? 'none'} className="stack8" aria-label={day ? `Waiting for ${daySaid(day)}, ${formatDate(day)}` : name}>
-          <h3 className="tdsh">
-            {name}
-            {day && <> <span className="quiet">{formatDate(day)}</span></>}
-          </h3>
-          <div className="lanerow">
-            {g.items.map((x) => (
-              <LaneCard
-                key={x.id}
-                item={x}
-                ctx={lane.model.ctx}
-                open={false}
-                draggable={here}
-                onToggle={() => setOpenId(x.id)}
-                onPreview={() => undefined}
-                onLift={() => setAside(true)}
-                onPut={() => setAside(false)}
-                onDrop={(slot) => {
-                  // Still aside while a landing on a block asks first; placed, the sheet's done.
-                  setAside(true);
-                  void landing(x.title, slot).then(async ({ go, off }) => {
-                    if (!go) return setAside(false);
-                    if (await act.place(x, slot)) takeOff(off);
-                    onClose();
-                  });
-                }}
-              />
-            ))}
-          </div>
-          <p className="small quiet">
-            {here
-              ? 'Drag to schedule'
-              : g.date === 'earlier'
-                ? 'Dated to days gone by. Tap a card for suggested times.'
-                : g.date === null
-                  ? 'Each day left has one of its sessions. Tap a card for suggested times.'
-                  : 'Tap a card for suggested times.'}
-          </p>
-        </section>
-        );
-      })}
+      {lane && all.length > 0 && ![...times.values()].some((s) => s.date === day) && <p className="small quiet">No open time {dayWords(day, on).said}</p>}
+      {lane && (
+        <Unscheduled
+          items={all}
+          blocks={[...lane.data.blocks, ...lane.data.ahead]}
+          week={lane.week}
+          day={day}
+          today={on}
+          times={times}
+          head={head}
+          sub="h3"
+          onChoose={choose}
+          onSession={(x) => setOpenId(x.id)}
+          {...(day === props.day ? { press } : {})}
+        />
+      )}
       <div className="row">
-        {/* Schedule places the week's picks and practices, not work that didn't get done. */}
-        {all.some((x) => !x.carried) && lane && (
+        {canSchedule(all) && lane && (
           <Button type="button" onClick={() => nav.openFlow('planning', { week: lane.week, step: 'schedule' })}>
             Schedule one at a time
           </Button>
@@ -708,8 +728,9 @@ function WaitingSheet(props: {
           <Button variant="icon" icon="close" label="Skip for now: Connect Google Calendar" type="button" onClick={connect.skip} />
         </div>
       )}
+      <Said />
     </Sheet>
-    {/* A card's own sheet opens over this one, so closing it comes back to the card, focus and all. */}
+    {/* A session's own sheet opens over this one, so closing it comes back to its row, focus and all. */}
     {item && lane && (
       <Sheet label={item.title} onClose={() => setOpenId(null)}>
         <ToScheduleActions item={item} week={lane.week} onClose={() => setOpenId(null)} />

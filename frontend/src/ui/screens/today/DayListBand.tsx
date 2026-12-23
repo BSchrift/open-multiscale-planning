@@ -4,8 +4,7 @@
 // or a task added, leave it pinned, up to half the space under the day row, so the page never moves for them; "3 more" and
 // "1 done", and No day yet opened, hold it to the third again. Past that, or at the accessibility text sizes, it scrolls with the page and opens
 // folded. Ticked rows fold away under "N done". Its heading folds it, kept on this
-// device. On Today, what's left from before this week is one row above the list that opens planning, counted in the
-// heading. The week's tasks with no day fold away under No day yet (useNoDay), at the end of Add task's line, so closed
+// device. The week's tasks with no day fold away under No day yet (useNoDay), at the end of Add task's line, so closed
 // they take no row's place; opened, they go under the list, which unpins past the third as it does for "3 more". Today
 // has its list with nothing on it too, open on Add task; a coming day's shows once it or No day yet has something.
 
@@ -22,7 +21,6 @@ import { Icon } from '../../components/ds/Icon';
 import { noDayRows } from '../week/data';
 import type { LaneItem } from '../week/data';
 import { AddLine } from './AddLine';
-import { NewTimeRow } from './NewTimeRow';
 import { useRowActions } from './useRowActions';
 
 /** How many open rows show before "N more": with Add task under them, the three rows that fit pinned. */
@@ -30,7 +28,6 @@ const SHOWN_ROWS = 2;
 
 export function DayListBand(props: {
   rows: DayListRow[];
-  before?: DayListRow[];
   /** The week's tasks with no day, and the blocks the list is drawn from. */
   noDay: readonly LaneItem[];
   blocks: readonly DayBlock[];
@@ -38,13 +35,13 @@ export function DayListBand(props: {
   today: LocalDate;
   big: boolean;
 }) {
-  const { rows, before = [], blocks, day, today, big } = props;
+  const { rows, blocks, day, today, big } = props;
   const titleId = useId();
   const listId = useId();
   const doneId = useId();
   const band = useRef<HTMLElement>(null);
   const head = useRef<HTMLButtonElement>(null);
-  const empty = !rows.length && !before.length;
+  const empty = !rows.length;
   // Folded or open, kept on this device: at the accessibility sizes apart, where, until it's been folded or opened, it
   // opens folded when it has tasks, and with none stays open as the first is added.
   const [usualFolded, setUsualFolded] = useStickyState('today.listFolded', false);
@@ -131,12 +128,10 @@ export function DayListBand(props: {
     opened.current = false;
   }, [pinned]);
 
-  // The row for what's left from before this week takes a row's place, so the list still fits pinned.
-  const fit = SHOWN_ROWS - (before.length ? 1 : 0) + fading;
-  const own = listed.filter((r) => !given.has(r.task.id)).slice(0, fit);
+  const own = listed.filter((r) => !given.has(r.task.id)).slice(0, SHOWN_ROWS + fading);
   const shown = all ? listed : listed.filter((r) => given.has(r.task.id) || own.includes(r));
   const more = listed.length - shown.length;
-  const count = listCount([...rows, ...before]);
+  const count = listCount(rows);
   const title = dayListTitle(day, today);
 
   // At the end of Add task's line, or with No day yet there, of the heading's, which "3 more" has left free: the three
@@ -203,7 +198,6 @@ export function DayListBand(props: {
           {!folded && noDay.turn && doneTurn('dlmore')}
         </div>
         <Fold open={!folded} id={listId}>
-            <NewTimeRow rows={before} today={today} />
             {shown.length > 0 && (
               <ul role="list" className="dllist">
                 {shown.map(draw)}

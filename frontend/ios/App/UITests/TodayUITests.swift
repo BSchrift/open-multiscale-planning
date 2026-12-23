@@ -2,14 +2,14 @@ import XCTest
 
 /// Today's day: placing, moving and answering its blocks, and how it scrolls, zooms and fits.
 final class TodayUITests: ShellTestCase {
-    func testAToScheduleCardHeldThenDraggedOntoTheDayIsPlacedOnToday() throws {
+    func testAnUnscheduledRowHeldThenDraggedOntoTheDayIsPlacedOnToday() throws {
         // Work dropped on today lands no earlier than now and ends by 11pm, which the seeded app's morning clock leaves
         // room for at any hour.
         let app = launchApp(seed: "Seed to schedule")
-        // To schedule waits in the sheet behind the strip footer's count of what's waiting for a time, which on today
-        // opens Plan today first, with a link to it.
+        // What's unscheduled waits in the sheet behind the strip footer's count, which on today opens Plan today first,
+        // with a link to it.
         // A button that opens a sheet, which iOS types as a pop-up button: matched by its label alone.
-        let waiting = app.webElement(startingWith: "This week: 1 to schedule")
+        let waiting = app.webElement(startingWith: "This week: 1 unscheduled")
         exists(waiting)
         // Today opens scrolled down its day, the footer gone up under the folded strip: back at the top, it's in reach.
         scrollTodayToTop(app)
@@ -19,18 +19,18 @@ final class TodayUITests: ShellTestCase {
         // what the test can query.
         let dayFrame = day.frame
         // Its own label, since the block it becomes is a button too once it's under way.
-        let card = app.page.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mix the dough, ' AND label ENDSWITH ', to schedule'")).firstMatch
-        app.openToSchedule(waiting, until: card)
+        let row = app.webButton("Mix the dough, Project, 30 minutes")
+        app.openToSchedule(waiting, until: row)
 
         // Held past the lift, the sheet steps aside, and it's let go on the day once the drag has caught up. Wherever
         // it's let go, it lands no earlier than now.
-        let from = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let from = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let to = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: dayFrame.minX + dayFrame.width * 0.4, dy: dayFrame.minY + 140))
         from.press(forDuration: 0.8, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.5)
         // Any kind of element: a block is a slider until it's under way, which one placed at now soon is, and its name
         // then starts with the Now it shows.
         exists(day.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Mix the dough, ' OR label BEGINSWITH 'Now, Mix the dough, '")).firstMatch)
-        XCTAssertTrue(card.waitForNonExistence(timeout: patience), "Mix the dough is still waiting in To schedule")
+        XCTAssertTrue(row.waitForNonExistence(timeout: patience), "Mix the dough is still unscheduled")
     }
 
     func testAHoldOnEmptyTimeOnTodayDraftsAnHourAndCaptureSavesItThereAsAnInboxItem() throws {
@@ -228,10 +228,10 @@ final class TodayUITests: ShellTestCase {
         XCTAssertTrue(["30m", "35m", "40m", "45m", "50m", "55m"].contains(set), "the slider reads \(set)")
         app.tapWeb("Save")
 
-        // The rest of it waits as a card in To schedule, in the sheet behind the strip footer's count, at the top of the
-        // page, through Plan today's link. The card's name says why: its line is part of the name, not text of its own.
+        // The rest of it is unscheduled, a row in the sheet behind the strip footer's count, at the top of the page,
+        // through Plan today's link. The row's name says why: its line is part of the name, not text of its own.
         scrollTodayToTop(app)
-        app.openToSchedule(app.webElement(startingWith: "This week: 1 to schedule"), until: app.webButton(startingWith: "Feed the starter, Partly done today, \(set) left, "))
+        app.openToSchedule(app.webElement(startingWith: "This week: 1 unscheduled"), until: app.webButton("Feed the starter, Project, \(set.dropLast()) minutes left, Partly done today"))
     }
 
     func testATapOnTodaysDaySelectsABlockAndASecondOpensIt() throws {
@@ -401,22 +401,6 @@ final class TodayUITests: ShellTestCase {
         heading.tap()
         exists(app.webElement("Buy flour done"))
         XCTAssertLessThanOrEqual(heading.frame.maxX, app.frame.maxX + 0.5, "the heading runs off the screen")
-    }
-
-    /// What's left from before this week is one row above Today's list, counted in its heading, 44pt tall, and it opens
-    /// this week's planning. That planning opens at Pick tasks, with the task under Needs a new time, is
-    /// e2e/day-list.spec.ts's: on iOS 26.2 a page XCUITest reads before its content arrives stays empty in the tree (see
-    /// onTab), and planning, not being a tab, can't be hidden and shown again to bring it in, so this test goes by the
-    /// app's word that planning shows rather than reading it.
-    func testWhatsLeftFromLastWeekIsOneRowThatOpensPlanning() throws {
-        let app = launchApp(seed: "Seed left from last week")
-        let heading = app.webButton(startingWith: "For today, 2 tasks")
-        exists(heading)
-        let row = app.webButton("1 needs a new time. Open Needs a new time in planning")
-        exists(row)
-        XCTAssertGreaterThanOrEqual(row.frame.height, 44, "the row is under 44pt")
-        XCTAssertFalse(app.webElement("Return the drill done").exists, "last week's task is ticked from the list")
-        app.tap(row, showing: "planning")
     }
 
     func testABlocksNotificationActionAnswersItInToday() {

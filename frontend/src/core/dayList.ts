@@ -45,6 +45,8 @@ export interface DayListRow {
   done: boolean;
   /** What it says in place of its estimate (NoDayRow). */
   news?: string;
+  /** Why it's here, on the line under its name, beside what gives it a time: 'Not done Nov 1'. */
+  why?: string;
   /** A repeating one off's finish that day, which unticking it removes. */
   completion?: TaskCompletion;
 }

@@ -1,17 +1,17 @@
-// To schedule on Today, just above the day: this week's work waiting for a time, either dated today or with no day
-// of its own. A card dragged onto the day (held first on phone) is placed where it's let go; tapped, it opens its
-// suggested times, as on Week, and Choose a time opens Week to place it by hand. On desktop, missed blocks to check in
-// on wait at its top, as they do in phone's To schedule sheet.
+// Unscheduled on desktop's Today, just above the day: this week's work waiting for a time, either dated today or with no
+// day of its own. A card dragged onto the day is placed where it's let go; clicked, it opens its suggested times, as on
+// Week, and Choose a time opens Week to place it by hand. Missed blocks to check in on wait at its top, as they do in
+// the phone's Unscheduled sheet, which draws the same work as rows (Unscheduled.tsx).
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { addDays, today, weekStart } from '../../../core/dates';
+import { today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import { useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
 import { Sheet } from '../../components/Sheet';
 import { loadWeek, weekModel } from '../week/data';
 import type { WeekModel } from '../week/data';
-import { LaneActions, LaneCard, laneCount } from '../week/lane';
+import { canSchedule, LaneActions, LaneCard, laneCount } from '../week/lane';
 import { useWeekActions } from '../week/useWeekActions';
 import { useLanding } from '../week/landing';
 import type { Slot } from '../../../core/slots';
@@ -22,51 +22,20 @@ import { Icon } from '../../components/ds/Icon';
 type Item = WeekModel['unscheduled'][number];
 
 /**
- * The week's cards by the first day each can go on: `date` first, then the days from `today` on in order, then one offs
- * whose days have all gone by ('earlier'), then any that fit no day left (null), such as a count practice with a session
- * on each of them.
+ * Whether one can go on a day: dated, on its own days only; otherwise on any from today on, and for a count practice, one
+ * without a session of it yet.
  */
-export function byDay(
-  cards: readonly Item[],
-  blocks: readonly { practice_id?: string | null; date: LocalDate }[],
-  date: LocalDate,
-  today: LocalDate,
-): { date: LocalDate | 'earlier' | null; items: Item[] }[] {
-  const week = weekStart(date);
-  // A count's sessions wait on any day from today without one of its sessions; a dated card, on its own days only.
-  const fits = (x: Item, d: LocalDate) =>
-    x.dates ? x.dates.from <= d && d <= x.dates.to : d >= today && !(x.practice && blocks.some((b) => b.practice_id === x.practice!.id && b.date === d));
-  let left = [...cards];
-  const days: { date: LocalDate | 'earlier' | null; items: Item[] }[] = [];
-  for (const d of [date, ...Array.from({ length: 7 }, (_, k) => addDays(week, k)).filter((d) => d !== date && d >= today)]) {
-    const on = left.filter((x) => fits(x, d));
-    left = left.filter((x) => !on.includes(x));
-    if (on.length) days.push({ date: d, items: on });
-  }
-  const earlier = left.filter((x) => x.dates);
-  if (earlier.length) days.push({ date: 'earlier', items: earlier });
-  if (left.length > earlier.length) days.push({ date: null, items: left.filter((x) => !x.dates) });
-  return days;
-}
+export const canGoOn = (x: Item, date: LocalDate, today: LocalDate, blocks: readonly { practice_id?: string | null; date: LocalDate }[]) =>
+  x.dates ? x.dates.from <= date && date <= x.dates.to : date >= today && !(x.practice && blocks.some((b) => b.practice_id === x.practice!.id && b.date === date));
 
-/**
- * The week's work waiting for a time: `items` can go on `date`, dated that day or with no day of its own; `days` are the
- * week's cards by the first day each can go on, as `byDay` groups them. Planning has its own row.
- */
+/** The week's unscheduled work, all in `model.waiting`; `items` can go on `date`. Planning has its own row. */
 export function useToSchedule(date: LocalDate) {
   const { clock } = useApp();
   const week = weekStart(date);
   const data = useQuery((sql, c) => loadWeek(sql, c, week), [week]).data;
   const model = useMemo(() => data && weekModel(data, clock), [data, clock]);
   if (!data || !model) return null;
-  const days = byDay(
-    model.waiting,
-    model.blocks,
-    date,
-    today(clock),
-  );
-  const items = days[0]?.date === date ? days[0].items : [];
-  return { week, data, model, items, days };
+  return { week, data, model, items: model.waiting.filter((x) => canGoOn(x, date, today(clock), model.blocks)) };
 }
 
 /** A card's suggested times and what else can be done with it, as on Week; Choose a time opens Week to place it by hand. */
@@ -91,10 +60,9 @@ export function ToScheduleActions(props: { item: Item; week: LocalDate; onClose(
         onClose();
         void act.takeOut(item, week);
       }}
-      onKeep={() => void act.keep(item.carried!)}
       onDrop={() => {
         onClose();
-        void act.drop(item.carried!, item.task);
+        void act.drop(item.task!, item.carried);
       }}
       onDone={() => {
         onClose();
@@ -142,10 +110,10 @@ export function ToSchedule(props: {
   );
 
   return (
-    <section ref={card} className="card stack8 tosched" aria-label="To schedule" tabIndex={props.landing ? -1 : undefined}>
+    <section ref={card} className="card stack8 tosched" aria-label="Unscheduled" tabIndex={props.landing ? -1 : undefined}>
       <div className="between">
         <div className="small">
-          <span className="strong">To schedule</span>{' '}
+          <span className="strong">Unscheduled</span>{' '}
           <span className="quiet">{items.length ? laneCount(items) : model.waiting.length ? 'Nothing waiting for today.' : 'Everything this week is on the calendar.'}</span>
         </div>
         <div className="row">
@@ -154,7 +122,7 @@ export function ToSchedule(props: {
               Plan today
             </Button>
           )}
-          {!phone && items.some((x) => !x.carried) && planOne}
+          {!phone && canSchedule(items) && planOne}
         </div>
       </div>
       {props.missed && (
@@ -187,7 +155,7 @@ export function ToSchedule(props: {
           <p className="small quiet">
             Drag to schedule
           </p>
-          {phone && items.some((x) => !x.carried) && planOne}
+          {phone && canSchedule(items) && planOne}
         </>
       )}
       {!phone && (

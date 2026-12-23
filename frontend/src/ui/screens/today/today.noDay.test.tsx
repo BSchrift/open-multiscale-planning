@@ -4,7 +4,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getRecord, listRecords, setWeekPick } from '../../../core/records';
+import { getRecord, listRecords, outcomeId, setWeekPick } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { holdDown, renderScreen } from '../../app/testing';
 import { DAY, NOW, ZONE, at, block, dialog, open, planned, task } from './today-testing';
@@ -191,9 +191,29 @@ describe.each(['phone', 'desktop'] as const)("No day yet on today's list, on %s"
       { layout },
     );
     const list = await region();
-    // The week is read by then: To schedule counts the sessions.
-    await screen.findAllByText(/3 to schedule|3 · 1h 30m/);
+    // The week is read by then: Unscheduled counts the sessions.
+    await screen.findAllByText(/3 unscheduled|3 · 1h 30m/);
     expect(within(list).queryByRole('button', { name: /^No day yet/ })).toBeNull();
+  });
+
+  it("isn't there for a task passed over when the week was planned", async () => {
+    // Both missed yesterday: one answered an hour after the week was planned, one the hour before.
+    const missed = async (w: Writer, id: string, title: string, answered_at: string) => {
+      await w.create('task', { kind: 'one_off', title, estimate_min: 30 }, id);
+      await block(w, `b-${id}`, id, '10:00', '10:30', { start: at('10:00', '2026-11-01'), end: at('10:30', '2026-11-01') });
+      await w.create('block_outcome', { result: 'not', answered_at }, outcomeId(`b-${id}`));
+    };
+    await open(
+      async (w) => {
+        await missed(w, 'gate', 'Fix the gate', at('09:00'));
+        await missed(w, 'photos', 'Sort the photos', at('07:00'));
+      },
+      { layout },
+    );
+    const list = await region();
+    await userEvent.click(await within(list).findByRole('button', { name: 'No day yet, 1 task this week' }));
+    expect(within(list).getByRole('button', { name: /^Fix the gate/ })).toBeVisible();
+    expect(within(list).queryByText('Sort the photos')).toBeNull();
   });
 
   it('a task with part of its time on the calendar, or that repeats, says so and has no day to give', async () => {
@@ -208,7 +228,7 @@ describe.each(['phone', 'desktop'] as const)("No day yet on today's list, on %s"
     );
     const list = await region();
     await userEvent.click(await noDay(list, 'No day yet, 4 tasks this week'));
-    expect(within(list).getByRole('button', { name: 'Draft the slides, Project, 1h of 3h left' })).toBeVisible();
+    expect(within(list).getByRole('button', { name: 'Draft the slides, Project, 1 hour of 3 hours left' })).toBeVisible();
     expect(within(list).queryByRole('button', { name: 'Today, add day: Draft the slides' })).toBeNull();
     expect(within(list).queryByRole('button', { name: 'Add day: Draft the slides' })).toBeNull();
   });

@@ -158,7 +158,8 @@ export function DragDay(props: {
     const step = (e: KeyboardEvent) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        on.enter();
+        // Held down since it chose Choose a time, it mustn't place the block too.
+        if (!e.repeat) on.enter();
         return;
       }
       const delta = ({ ArrowUp: -GRID, ArrowDown: GRID } as Record<string, number>)[e.key];

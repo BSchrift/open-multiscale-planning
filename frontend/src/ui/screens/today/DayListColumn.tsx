@@ -1,7 +1,6 @@
 // Desktop's list of the day's tasks with no time: "For today", a column beside the Now card and the timeline, held in
-// view as the page scrolls. Every open row shows, then Add task; ticked ones fold away under "N done". What's left from
-// before this week is one row at the top that opens planning, counted in the heading. Last, the week's tasks with no day
-// fold away under No day yet (useNoDay). It's there with nothing on it too.
+// view as the page scrolls. Every open row shows, then Add task; ticked ones fold away under "N done". Last, the
+// week's tasks with no day fold away under No day yet (useNoDay). It's there with nothing on it too.
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { DayBlock, DayListRow } from '../../../core/dayList';
@@ -13,11 +12,10 @@ import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
 import { noDayRows } from '../week/data';
 import { AddLine } from './AddLine';
-import { NewTimeRow } from './NewTimeRow';
 import { useRowActions } from './useRowActions';
 
-export function DayListColumn(props: { rows: DayListRow[]; before: DayListRow[]; blocks: readonly DayBlock[]; today: LocalDate }) {
-  const { rows, before, blocks, today } = props;
+export function DayListColumn(props: { rows: DayListRow[]; blocks: readonly DayBlock[]; today: LocalDate }) {
+  const { rows, blocks, today } = props;
   const titleId = useId();
   const doneId = useId();
   const column = useRef<HTMLElement>(null);
@@ -26,7 +24,7 @@ export function DayListColumn(props: { rows: DayListRow[]; before: DayListRow[];
   const actions = useRowActions(today, blocks);
   const { listed, done, draw } = useDayRows(rows, today, column, head, actions);
   const noDay = useNoDay({ rows: noDayRows(actions.noDay, blocks, today), day: today, today, head, actions });
-  const count = listCount([...rows, ...before]);
+  const count = listCount(rows);
   // Its height, for a column taller than the window to scroll to its end before it's held (today.css).
   useLayoutEffect(() => {
     const el = column.current;
@@ -46,7 +44,6 @@ export function DayListColumn(props: { rows: DayListRow[]; before: DayListRow[];
         </span>
         <span className="sr">{count.said}</span>
       </div>
-      <NewTimeRow rows={before} today={today} />
       {listed.length > 0 && (
         <ul role="list" className="dllist">
           {listed.map(draw)}

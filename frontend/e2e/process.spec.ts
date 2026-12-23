@@ -300,10 +300,10 @@ test('This week is off again on each new card, and the item it adds waits in the
   let lane = page.getByRole('region', { name: 'To schedule' });
   if (phone) {
     await nav(page).getByRole('button', { name: 'Today' }).click();
-    lane = (await waitingSheet(page)).getByRole('region', { name: 'Waiting for today' });
+    lane = await waitingSheet(page);
   } else await nav(page).getByRole('button', { name: 'Week' }).click();
   // With no estimate, an item added to a project counts as an hour.
-  await expect(lane.getByRole('button', { name: /^Call the bank, 1h, Project\b/ })).toBeVisible();
+  await expect(lane.getByRole('button', { name: phone ? /^Call the bank, Project, 1 hour\b/ : /^Call the bank, 1h, Project\b/ })).toBeVisible();
   await expect(lane.getByRole('button', { name: /^Fix the gate,/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

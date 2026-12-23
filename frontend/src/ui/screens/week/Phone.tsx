@@ -73,7 +73,7 @@ const LONG_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satu
 const longDay = (date: LocalDate) => LONG_DAYS[weekday(date)];
 
 /** A day said from today, as the phone's Today heads it: "Today" and "Tue, Nov 24", or "Thursday" and "Nov 26". */
-export function dayHeading(date: LocalDate, today: LocalDate): { name: string; date: string } {
+function dayHeading(date: LocalDate, today: LocalDate): { name: string; date: string } {
   if (date === today) return { name: 'Today', date: `${formatWeekday(date)}, ${formatDate(date)}` };
   if (date === addDays(today, 1)) return { name: 'Tomorrow', date: formatDate(date) };
   if (date === addDays(today, -1)) return { name: 'Yesterday', date: formatDate(date) };

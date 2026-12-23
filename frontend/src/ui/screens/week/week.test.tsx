@@ -945,20 +945,19 @@ describe('To schedule on Week', () => {
     expect(within(screen.getByRole('group', { name: 'Piano practice' })).getByText('6:30pm is taken by Quiz night, so 7:30pm')).toBeVisible();
     cleanup();
 
-    // On phone, where Week is Today's, Tuesday's card in the strip footer's sheet says so in words.
+    // On phone, where Week is Today's, Tuesday's row in the strip footer's sheet says so in words.
     await renderScreen('today', { zone: ZONE, layout: 'phone', seed: async (w) => (await week(w), await seed(w)) });
     const day = async (name: RegExp) => {
       await userEvent.click(within(await screen.findByRole('group', { name: 'Choose a day' }, { timeout: 5000 })).getByRole('button', { name }));
-      await userEvent.click(await screen.findByRole('button', { name: /^(This|Next) week: \d+ to schedule/ }));
-      return screen.findByRole('dialog', { name: 'To schedule' });
+      await userEvent.click(await screen.findByRole('button', { name: /^(This|Next) week: \d+ unscheduled/ }));
+      return screen.findByRole('dialog', { name: 'Unscheduled' });
     };
     let sheet = await day(/^Tue/);
-    const card = within(sheet).getByRole('button', { name: 'Piano practice, Tue, 6:30pm is taken, Practice, 30m, to schedule' });
-    expect(within(card).getByText('Tue · 6:30pm is taken')).toBeVisible();
+    expect(within(sheet).getByRole('button', { name: 'Piano practice, Practice, 30 minutes, Tue, 6:30pm is taken' })).toBeVisible();
+    expect(within(sheet).getByText('Tue, 6:30pm is taken').querySelector('[data-icon="warning"]')).not.toBeNull();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     sheet = await day(/^Thu/);
-    const thu = within(sheet).getByRole('button', { name: 'Piano practice, 30m, usually 6:30pm, Practice on Thursday, to schedule' });
-    expect(within(thu).getByText('30m · usually 6:30pm')).toBeVisible();
+    expect(within(sheet).getByRole('button', { name: 'Piano practice, Practice, 30 minutes, usually 6:30pm' })).toBeVisible();
   });
 
   it('a day away has no set-day session waiting', async () => {

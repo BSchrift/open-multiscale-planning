@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SQL } from '../../../core/queries';
 import { MAX_NOTES } from '../../../core/notes';
-import { getRecord, listRecords } from '../../../core/records';
+import { getRecord, listRecords, outcomeId } from '../../../core/records';
 import { byteLength } from '../../../core/sync';
 import type { Writer } from '../../../core/records';
 import type { Fields } from '../../../core/types';
@@ -507,6 +507,44 @@ describe("the popup's actions", () => {
     expect(within(await actions('Water the plants')).getByRole('button', { name: 'Mark done' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await listRecords(t.db, 'task_completion')).filter((c) => !c.deleted_at)).toHaveLength(0));
+  });
+
+  it("Drop gives up work that didn't get done, and for a repeat its missed time only, each with Undo; nothing else has it", async () => {
+    const missed = async (w: Writer) => {
+      await report(w);
+      for (const id of ['t1', 'o2']) {
+        await w.create('time_block', { task_id: id, start: '2026-11-01T15:00:00Z', end: '2026-11-01T16:00:00Z', tz: 'UTC' }, `b-${id}`);
+        await w.create('block_outcome', { result: 'not', answered_at: '2026-11-01T17:00:00Z' }, outcomeId(`b-${id}`));
+      }
+    };
+    const first = await open('t1', { seed: missed });
+    await userEvent.click(await within(await actions('Draft the summary')).findByRole('button', { name: 'Drop' }));
+    expect(await screen.findByText('Dropped Draft the summary.')).toBeVisible();
+    await waitFor(async () => expect((await record(first.t, 't1'))?.cancelled_at).toBeTruthy());
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await record(first.t, 't1'))?.cancelled_at).toBeNull());
+    cleanup();
+
+    const { t } = await open('o2', { seed: missed });
+    await userEvent.click(await within(await actions('Water the plants')).findByRole('button', { name: 'Drop' }));
+    expect(await screen.findByText('Dropped Water the plants on Sun Nov 1.')).toBeVisible();
+    expect((await record(t, 'o2'))?.cancelled_at).toBeFalsy();
+    await waitFor(async () => expect(within(await actions('Water the plants')).queryByRole('button', { name: 'Drop' })).toBeNull());
+    cleanup();
+
+    await open('o1', { seed: missed });
+    expect(within(await actions('Return the drill')).queryByRole('button', { name: 'Drop' })).toBeNull();
+    cleanup();
+
+    // A day from last week that's gone by is left over too.
+    const last = async (w: Writer) => {
+      await report(w);
+      await w.set('task', 'o1', { schedule: { type: 'once', from: '2026-10-28' }, next_due: '2026-10-28' });
+    };
+    const left = await open('o1', { seed: last });
+    await userEvent.click(within(await actions('Return the drill')).getByRole('button', { name: 'Drop' }));
+    expect(await screen.findByText('Dropped Return the drill.')).toBeVisible();
+    await waitFor(async () => expect((await record(left.t, 'o1'))?.cancelled_at).toBeTruthy());
   });
 
   it('Start now puts it on the clock from now, with Undo', async () => {

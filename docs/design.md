@@ -288,7 +288,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the device until Show all or the day changes, drops one no item has any more, and says so when none is left. Screens
   match rows with `matchesFilter`, leave the chosen tags out of rows with `tagsShown`, count "here" with
   `hereCounts`, and say an empty result with `nothingTagged("the Inbox", filter)`.
-- **The plain day row** (`DayRow`, in `components/day`): a task on a day's list with no time, plain as To schedule's cards
+- **The plain day row** (`DayRow`, in `components/day`): a task on a day's list with no time, plain as Week's cards
   are: its kind's edge (solid for a project, dotted for a one off, dashed for an Inbox item), the check circle, the name,
   and a short meta line (an estimate, From Mon, Due Fri, a time range's hours by the clock, or the red Overdue pill with
   the warning icon). No tint, since a tint is for what holds time. Ticked, it keeps Done's look for a moment and fades.
@@ -310,6 +310,16 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   row from the pinned list. Its rows are plain day rows with the meta under the name, ending in the day shown with a plus,
   "Today", which one press gives, and the calendar (`GiveDay`) for another, both quiet since every row has them. A task that
   can't be given a day, one that repeats or has part of its time placed, has neither. Twelve show, then Show N more.
+- **Waiting rows** (`useWaitingRows`, in `components/day`): the rows No day yet and Plan today's lists share, for a task
+  with no day, or with a day and no time. Where the list offers times, as Unscheduled and For today do in Plan today, the
+  name has the row's width but its estimate's, and what gives it a time is on the line under it, beside why it's here,
+  such as Not done Nov 17: an open time that day, the one outlined button, then the day shown with a plus, then the calendar for another day, Remove from this week
+  and Choose a time. Every row with a one-line name is one height. A repeat has no day to give, so its calendar places it
+  by hand. A practice's session (`SessionRow`) is drawn the same, with its double edge and no circle, after the tasks
+  under Practices. With no open time that day the list says so once, above it.
+- **`SheetSays`** and **`Said`** (`components/SheetSays.tsx`): a phone sheet's own line for what was just done in it, with
+  Undo, held at its foot until the next change, in place of the toast. iOS reads nothing outside an open sheet, so a
+  toast over one goes unheard. Around the sheet and what changes things in it; on desktop the toast says it.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
 - **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim,
@@ -365,7 +375,7 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Let a day kept free take work again | **Stop keeping {day} free** | | Stopped keeping {day} free. | a day kept free |
 | Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, project or one off |
 | Not this time; it carries on | **Skip**, **Skip for now** | Skipped | Skipped {name} on {day}. | a day of a repeating task, a practice or aim this week, a step, a prompt |
-| Yes to Still want this? | **Keep** | | Kept {name}. | work that didn't get done in To schedule or Needs a new time, an untouched task with no project |
+| Yes, still wanted | **Keep** | | Kept {name}. | an untouched task with no project |
 | Put it in this week | **Add to this week** | | Added {name} to this week, {time}. | a task |
 | Leave without saving | **Cancel** | | | forms and questions |
 | Leave a view | **Close** | | | popups, sheets and editors |
@@ -380,7 +390,9 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 - **Done is the only word for finished.** Finished, Completed and Met never appear. A project's last checkpoint is
   Project end. Done is never a button that only closes. Mark done is a plain button; only Drop and Delete are drawn as
   destructive.
-- **No to Still want this? is Drop,** which keeps the task in history, as Drop does everywhere.
+- **Unscheduled is what this week has with no time:** picked for it, missed since it was planned, or until it's planned,
+  left from the last. Work passed over when the week was planned isn't in it: Pick tasks' Needs a new time, One offs or
+  its project has it.
 - **A button names the kind of record only where kinds sit together,** as in planning: Mark project done, Drop
   milestone.
 - **A toast says what happened,** with the past-tense verb first where one fits: Deleted Renew passport.

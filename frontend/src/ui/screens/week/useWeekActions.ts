@@ -8,7 +8,7 @@ import { sessionDay, weekPickId, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { slotInstants } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
-import { dropWork, keepWork } from '../../../core/queue';
+import { dropWork } from '../../../core/queue';
 import type { QueueItem } from '../../../core/queue';
 import { isRepeating } from '../../../core/schedule';
 import { closeTask, tickOneOff } from '../../../core/tasks';
@@ -76,13 +76,16 @@ export function useWeekActions() {
     },
     /** The control that removed it goes with the block, so focus moves to Undo. */
     remove: (id: string, title: string) => withUndo((w) => removeBlock(w, id), `Removed ${title}`, { name: 'Remove', subject: block(id) }, { focusUndo: true }),
-    /** A set day's session is placed for its own day, wherever it lands; a day with one of its sessions refuses another. */
-    place: async (item: Placeable, slot: Slot) => {
+    /**
+     * A set day's session is placed for its own day, wherever it lands; a day with one of its sessions refuses another.
+     * undone: once Undo has taken it back.
+     */
+    place: async (item: Placeable, slot: Slot, undone?: () => void) => {
       const times = slotInstants(slot, zone);
       const done = await record((w) => (item.practice ? placeSession(w, item.practice.id, times, clock, item.dates?.from) : placeBlock(w, item.id, times, clock)));
       if (!done) return undefined;
       if (!done.reverse.writes.length) return void already(item.title, slot.date);
-      toast.show(`Placed ${item.title}, ${at(slot)}`, { step: { name: 'Place', subject: itemOf(item), ...done } });
+      toast.show(`Placed ${item.title}, ${at(slot)}`, { step: { name: 'Place', subject: itemOf(item), ...done, after: undone } });
       return done.reverse;
     },
     /** Off the calendar and back to schedule, still in the week. */
@@ -103,27 +106,25 @@ export function useWeekActions() {
         { name: date ? 'Move' : 'Remove from day', subject: { type: 'task', id: task.id }, after: undone },
         { focusUndo: !!blockId },
       ),
-    /** A pick comes out of the week; a practice is skipped this week. */
-    takeOut: (item: Placeable, week: LocalDate) =>
+    /** A pick comes out of the week; a practice is skipped this week. undone: once Undo has put it back. */
+    takeOut: (item: Placeable, week: LocalDate, undone?: () => void) =>
       withUndo(async (w) => {
         if (item.practice) return skipPractice(w, week, item.practice.id, true, clock);
         const id = weekPickId(week, item.id);
         return { writes: [{ type: 'week_pick', id, fields: await w.set('week_pick', id, { deleted_at: nowInstant(clock) }) }] };
-      }, `Removed ${item.title} from this week`, { name: 'Remove from this week', subject: itemOf(item) }),
+      }, `Removed ${item.title} from this week`, { name: 'Remove from this week', subject: itemOf(item), after: undone }),
     /** Skips one set day's session this week; the practice's other days stay. */
     skipDay: (item: Placeable, week: LocalDate) =>
       withUndo((w) => skipSession(w, week, item.practice!.id, item.dates!.from, true), `Skipped ${item.title} on ${DAY_NAMES[weekday(item.dates!.from)]} this week.`, {
         name: 'Skip',
         subject: itemOf(item),
       }),
-    /** Still want this? answered yes: the work reads as fresh again, and its times show. Focus moves to Undo. */
-    keep: (q: QueueItem) => withUndo((w) => keepWork(w, q, clock), `Kept ${q.title}.`, { name: 'Keep', subject: { type: 'task', id: q.id } }, { focusUndo: true }),
-    /** Drop on work that didn't get done: a repeating one off drops only that missed time; anything else is dropped. */
-    drop: (q: QueueItem, task: Task | undefined) =>
+    /** Drop on work that's left over: of a repeating one off, only its missed time; anything else is dropped. undone: once Undo has put it back. */
+    drop: (task: Task, missed?: QueueItem, undone?: () => void) =>
       withUndo(
-        (w) => dropWork(w, q, clock),
-        task && isRepeating(task) ? `Dropped ${q.title} on ${dayName(localDate(q.block_start, zone))}.` : `Dropped ${q.title}.`,
-        { name: 'Drop', subject: { type: 'task', id: q.id } },
+        (w) => (missed ? dropWork(w, missed, clock) : closeTask(w, task.id, 'cancelled', clock)),
+        missed && isRepeating(task) ? `Dropped ${task.title} on ${dayName(localDate(missed.block_start, zone))}.` : `Dropped ${task.title}.`,
+        { name: 'Drop', subject: { type: 'task', id: task.id }, after: undone },
         { focusUndo: true },
       ),
     markDone: (task: Task) =>

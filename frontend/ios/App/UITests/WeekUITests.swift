@@ -75,21 +75,23 @@ final class WeekUITests: ShellTestCase {
         // a sheet, so iOS can type it as a pop-up button: matched by its label alone. On today it opens Plan today, whose
         // link leads to the week's sheet.
         let waiting = app.page.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH 'This week: ' AND label CONTAINS ' to schedule'")).firstMatch
+            .matching(NSPredicate(format: "label BEGINSWITH 'This week: ' AND label CONTAINS ' unscheduled'")).firstMatch
         exists(waiting)
         scrollIntoReach(waiting, in: app)
-        // The card's own label, since the block it becomes is a button too.
-        let card = app.page.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH 'Mix the dough, ' AND label ENDSWITH ', to schedule'")).firstMatch
-        app.openToSchedule(waiting, until: card)
+        // The row's own label, since the block it becomes is a button too.
+        let row = app.webButton("Mix the dough, Project, 30 minutes")
+        app.openToSchedule(waiting, until: row)
 
-        // The card's sheet lists suggested times, as "Wed 5pm to 5:30pm", and one places it at once: the card goes from
-        // the sheet. The sheets hide the toast from the tree, so its Undo is read on the drawer's placing below.
-        let suggestion = app.labeled(startingWith: "Suggested times for Mix the dough").descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS ' to '")).firstMatch
-        app.tap(card, until: suggestion)
-        app.tap(suggestion)
-        gone(card)
+        // Its time, 44pt tall, places it at once, and the row goes from the sheet, which says so at its foot with Undo:
+        // iOS reads nothing outside an open sheet, so a toast over it would go unheard.
+        let time = app.openTime(for: "Mix the dough")
+        exists(time)
+        XCTAssertGreaterThanOrEqual(time.frame.height, 44, "the time is under 44pt")
+        XCTAssertLessThanOrEqual(app.webElement("Add day or time: Mix the dough").frame.maxX, app.frame.maxX + 0.5, "the row runs off the screen")
+        app.tap(time)
+        gone(row)
+        exists(app.labeled(startingWith: "Placed Mix the dough, "))
+        exists(app.webButton("Undo"))
 
         // The sheet's Add a task closes it and opens what can be added to the week. Each offer reads its day and time, as
         // "Fri Nov 13, 11am", then a note. The task's row goes on with the time it needs. Placed, the drawer goes, the

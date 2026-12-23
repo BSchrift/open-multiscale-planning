@@ -29,6 +29,10 @@ export function minutesSaid(minutes: Minutes): string {
   return [h ? part(h, 'hour') : '', m || !h ? part(m, 'minute') : ''].filter(Boolean).join(' ');
 }
 
+/** A line's times in words, for a screen reader: '45m' is '45 minutes', '2h of 3h left' is '2 hours of 3 hours left'. */
+export const timesSaid = (line: string): string =>
+  line.replace(/\b(?:(\d+)h(?: (\d+)m)?|(\d+)m)\b/g, (_, h?: string, m?: string, only?: string) => minutesSaid(Number(h ?? 0) * 60 + Number(m ?? only ?? 0)));
+
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** A time range's hours: '3pm to 5pm', 'before 4pm' or 'after 2pm', and said as 'between 3pm and 5pm'. */
@@ -72,13 +76,17 @@ export function rowWords(row: DayListRow, today: LocalDate): RowWords {
     case 'run':
       return { meta: `${formatWeekday(row.from!)} to ${formatWeekday(row.day)}`, said: `any day ${formatWeekdayLong(row.from!)} to ${formatWeekdayLong(row.day)}`, ...none };
     default: {
-      if (row.news) return { meta: row.news, said: row.news, ...none };
+      if (row.news) return { meta: row.news, said: timesSaid(row.news), ...none };
       if (row.task.time != null) return { meta: formatTimeOfDay(row.task.time), said: `at ${formatTimeOfDay(row.task.time)}`, ...none };
       const minutes = minutesOf(row);
       return minutes ? { meta: formatMinutes(minutes), said: minutesSaid(minutes), ...none } : { meta: '', said: '', ...none };
     }
   }
 }
+
+/** The day a task left from before the week had: 'Was for Thu Nov 12', or for a deadline or a time range, 'Was due Fri Nov 13'. */
+export const leftWords = (row: Pick<DayListRow, 'reason' | 'day'>): string =>
+  `${row.reason === 'overdue' ? 'Was due' : 'Was for'} ${formatWeekday(row.day)} ${formatDate(row.day)}`;
 
 /**
  * The heading's count of the open rows and the time they add up to: '6 · 1h', with a plus when some have no estimate,

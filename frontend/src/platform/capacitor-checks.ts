@@ -403,7 +403,7 @@ button('Energy', async () => {
 });
 button('Erase', () => erase(platform));
 button('Seed plan', () => seed(platform.db, []));
-// Picked for this week with nothing placed, so it waits in To schedule on Today.
+// Picked for this week with nothing placed, so it's unscheduled on Today.
 button('Seed to schedule', () => seed(platform.db, [], ['Mix the dough']));
 // One block ended half an hour ago and one started six minutes ago, unstarted, so both of Today's questions are due.
 button('Seed today', () =>
@@ -442,13 +442,6 @@ button('Seed day list', () =>
     ['Feed the starter', 'Weigh the salt'],
     ['Buy flour', 'Clean the proofing basket', 'Order a baking stone', 'Sharpen the lame'].map((title) => ({ title, inDays: 0 })),
   ),
-);
-// A one off for today, and one dated eight days back, before this week, which waits in Today's row for a new time.
-button('Seed left from last week', () =>
-  seed(platform.db, [], [], [
-    { title: 'Buy flour', inDays: 0 },
-    { title: 'Return the drill', inDays: -8 },
-  ]),
 );
 // A one off dated two weeks out, so its popup has a date field with a date in it, which iOS draws its own way.
 button('Seed dated one off', () => seed(platform.db, [], [], [{ title: 'Return the drill', inDays: 14 }]));

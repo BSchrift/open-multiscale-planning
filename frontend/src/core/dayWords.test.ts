@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DayListRow } from './dayList';
-import { addTaskFor, dayListTitle, listCount, minutesSaid, noDaySaid, rowWords, weekSaid, whenWords } from './dayWords';
+import { addTaskFor, dayListTitle, listCount, minutesSaid, noDaySaid, rowWords, timesSaid, weekSaid, whenWords } from './dayWords';
 import type { Task } from './types';
 
 const WED = '2026-12-09';
@@ -40,6 +40,10 @@ describe('rowWords', () => {
     expect(rowWords(row({}, { estimate_min: 90 }), WED)).toMatchObject({ meta: '1h 30m', said: '1 hour 30 minutes' });
     expect(rowWords(row({}, { estimate_min: 15, time: 600 }), WED)).toMatchObject({ meta: '10am', said: 'at 10am' });
     expect(rowWords(row(), WED)).toEqual({ meta: '', said: '', overdue: false, clock: false });
+  });
+
+  it('says its times in words, and leaves the rest', () => {
+    expect(['45m', '1h', '2h 30m', '1h of 3h left', 'Not done Nov 1', 'usually 7am'].map(timesSaid)).toEqual(['45 minutes', '1 hour', '2 hours 30 minutes', '1 hour of 3 hours left', 'Not done Nov 1', 'usually 7am']);
   });
 
   it('says where a leftover is from, when a deadline is due, and the days of a run', () => {

@@ -289,7 +289,8 @@ export function Item(props: {
   );
 
   const tagField = readable && (tags.length > 0 || editing === 'tags') && (
-    <TagField key={task.id} tags={tags} known={props.known} colourOf={props.colourOf} phone={phone} open={editing === 'tags'} onChange={props.onTags} />
+    // Its own key beside the description's: with one key between them, React left a Tags field behind on each draw.
+    <TagField key={`tags ${task.id}`} tags={tags} known={props.known} colourOf={props.colourOf} phone={phone} open={editing === 'tags'} onChange={props.onTags} />
   );
 
   const heading = (

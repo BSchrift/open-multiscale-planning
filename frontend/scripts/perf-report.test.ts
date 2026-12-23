@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BLOCKING, kpi } from '../../config/perf';
 import { blocked, changes, confirm, markdown, summaries, table } from './perf-report';
@@ -39,6 +43,32 @@ describe('the report', () => {
     const first = changes([base], [raw('pr', { 'capture.save': range(40, 139).map((x) => x * 1.5), 'nav.week': range(60, 159).map((x) => x * 0.7) })]);
     const again = changes([base], [raw('pr', { 'capture.save': range(40, 139).map((x) => x * 1.5), 'nav.week': range(60, 159) })]);
     expect(confirm(first, again).map((c) => [c.kpi, c.verdict])).toEqual([['capture.save', 'slower'], ['nav.week', 'unchanged']]);
+  });
+
+  it("writes what the nightly fails on: slower at the median or p95 than the last night's build, by both timings of tonight's and both rounds", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'perf-report-'));
+    // As #738's own check timed it: the median 40% up in each round, and p95 within the floor in the second.
+    const open = range(1, 100).map((i) => 20 + i / 20);
+    const up = open.map((x) => x + 8);
+    const tail = open.map((x, i) => (i > 93 ? 34 : x));
+    // Only one of tonight's timings is slow: noise, and a false alarm.
+    const saved = range(40, 139);
+    const jumped = saved.map((x) => x * 1.5);
+    const round = (name: string, base: number[], twinSaves: number[]) => {
+      mkdirSync(join(dir, name));
+      const builds = [raw('base', { 'capture.open': base, 'capture.save': saved }), raw('this', { 'capture.open': up, 'capture.save': jumped }), raw('twin', { 'capture.open': up, 'capture.save': twinSaves })];
+      for (const b of builds) writeFileSync(join(dir, name, `${b.target}.json`), JSON.stringify(b));
+    };
+    round('raw', open, saved);
+    round('raw-again', tail, saved);
+    const report = (...more: string[]) =>
+      execFileSync('node', [join(import.meta.dirname, 'perf-report.ts'), join(dir, 'raw'), '--base', 'base', '--head', 'this', '--again', join(dir, 'raw-again'), '--slower', join(dir, 'slower.txt'), '--flagged', join(dir, 'flagged.txt'), ...more], { stdio: 'pipe' });
+    report('--twin', 'twin');
+    expect(readFileSync(join(dir, 'slower.txt'), 'utf8')).toBe('capture.open on web-phone, one-year: p50 22.5 ms to 30.5 ms, p95 24.8 ms to 32.8 ms\n');
+    expect(readFileSync(join(dir, 'flagged.txt'), 'utf8')).toBe('capture.save web-phone one-year\n');
+    // The PR check's rule, with one timing of the PR and p95 alone, says the opposite.
+    report();
+    expect(readFileSync(join(dir, 'slower.txt'), 'utf8')).toMatch(/^capture\.save on web-phone[^\n]*\n$/);
   });
 
   it('blocks only on a confirmed slower KPI the owner has let block, and says which ones block', () => {

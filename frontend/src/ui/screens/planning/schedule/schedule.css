@@ -1,11 +1,27 @@
 /* The Schedule step, on top of the shared week and planning classes. */
 [data-layout] .schnote { color: var(--warn); }
 [data-layout] .schlinkbtn { text-align: left; }
-[data-layout] .schlink { color: var(--accent-text); }
+[data-layout] .schlink { flex: none; color: var(--accent-text); }
+/* Its two lines, once something is unscheduled too, take the height of one. */
+[data-layout='phone'] .schsum { padding-block: 0; text-wrap: balance; }
 [data-layout] .schday { margin-top: var(--space-1); }
 [data-layout='phone'] .schlen { flex-wrap: nowrap; }
 /* A placed task's three choices sit two to a row, so none is squeezed onto three lines. */
 [data-layout='phone'] .schacts > .btn.grow { flex: 1 1 40%; }
+/* What to do with the one being placed. On phone the four share the line two would take, so the dock covers no more of the
+   day: each label on up to two lines, its size set by the screen's width and, like iOS's own bars, not growing past
+   that until the accessibility sizes, where the step scrolls and each has a line to itself. On desktop Place here is
+   the only button drawn as one, with the rest as text beside and under it. */
+[data-layout='phone'] .schchoices { --fs-caption: min(calc(12 * var(--pt)), 3.6vw); flex-wrap: nowrap; align-items: stretch; }
+[data-layout='phone'] .schchoices > .btn { flex: 97 1 0; min-width: 0; padding: 0; font-size: clamp(var(--fs-caption), 3.6vw, var(--fs-meta)); line-height: 1.2; text-wrap: balance; }
+[data-layout='phone'] .schchoices > .btn:not(.pri) { font-weight: var(--fw-regular); }
+[data-layout='phone'] .schchoices > .btn.pri { flex-grow: 88; }
+[data-layout='phone'] .schchoices > .btn:nth-child(3) { flex-grow: 101; }
+[data-layout='phone'] .schchoices > .btn:nth-child(4) { flex-grow: 52; }
+[data-layout='phone'] .flowpane.big .schchoices { flex-direction: column; }
+[data-layout='phone'] .flowpane.big .schchoices > .btn { flex: none; padding: var(--space-2) var(--space-4); font-size: var(--fs-label); line-height: var(--lh-label); }
+[data-layout='desktop'] .schchoices > .btn.plain { padding-inline: var(--space-2); }
+[data-layout='desktop'] .schchoices > .btn.plain:not(.pri + .plain) { margin-left: calc(-1 * var(--space-2)); }
 [data-layout='phone'] .schlen > label, [data-layout='phone'] .schlen > span { flex: none; }
 [data-layout='phone'] .schlen > input { flex: 1; min-width: 0; min-height: 44px; }
 [data-layout='phone'] .schmark { flex: none; width: 20px; text-align: center; }

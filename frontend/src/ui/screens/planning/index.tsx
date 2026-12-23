@@ -30,7 +30,8 @@ import { PickStep } from './pick/PickStep';
 import type { SuggestedTime } from './pick/PickStep';
 import { planningWhen, ReviewStep } from './review/ReviewStep';
 import { ScheduleStep } from './schedule';
-import { scheduleModel } from './schedule/model';
+import { scheduleModel, waits } from './schedule/model';
+import type { Choices } from './schedule/model';
 import { loadPlanning, weekModel } from './model';
 import { usePlanningTime } from './usePlanningTime';
 import { FitContext, WeekFit } from './WeekFit';
@@ -72,10 +73,14 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   // Pick tasks never suggests a Later one off where this device shows Later.
   const later = useLater();
   const model = useMemo(() => data && weekModel(data, clock, later), [data, clock, later]);
-  const toPlace = useMemo(() => data && model && scheduleModel(data, model, [], clock).rows.filter((r) => r.toPlace > 0).length, [data, model, clock]);
+  // What Schedule put off or left unscheduled: here rather than in the step, for its tab's count, and so another step and
+  // back keeps it. Forgotten once planning closes.
+  const [choices, setChoices] = useState<Choices>({ later: [], unscheduled: [] });
+  const rows = useMemo(() => data && model && scheduleModel(data, model, [], clock).rows, [data, model, clock]);
+  const toPlace = rows?.filter((r) => waits(r, choices)).length;
   const inbox = useQuery((sql) => inboxCount(sql), []).data;
   const counts = [inbox, undefined, toPlace, undefined];
-  // Schedule passes with every pick on the calendar, so Pick tasks goes on to Review. Until it's known, to Schedule.
+  // Schedule passes with every pick on the calendar or left unscheduled, so Pick tasks goes on to Review. Until it's known, to Schedule.
   const toSchedule = toPlace !== 0;
   // The step opens once the Inbox is counted: an empty one passes to Pick tasks, unless the step was asked for.
   const [opened, setOpened] = useState(false);
@@ -203,7 +208,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
             }}
             back={dayOpen && { unticked: dayOpen.unticked, done: () => setDayOpen(null) }}
           />,
-          <ScheduleStep key="schedule" {...shared} layout={layout} day={scheduleDay} opened={dayOpen?.time} onContinue={() => go(3)} />,
+          <ScheduleStep key="schedule" {...shared} layout={layout} day={scheduleDay} opened={dayOpen?.time} choices={choices} onChoices={setChoices} onContinue={() => go(3)} />,
           <ReviewStep
             key="review"
             {...shared}

@@ -348,6 +348,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Clear days something has taken, and keep them clear | **Shift days** | Kept free | Moved {n} blocks. {n} to schedule. | days of this week |
 | Let a day kept free take work again | **Stop keeping {day} free** | | Stopped keeping {day} free. | a day kept free |
 | Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, project or one off |
+| Keep it in this week with no time | **Leave unscheduled** | Unscheduled | Left {name} unscheduled. | a task or practice being placed in planning |
+| Come back to it after the others | **Place later** | | Moved {name} to the end of the list. | a task or practice being placed in planning |
 | Not this time; it carries on | **Skip**, **Skip for now** | Skipped | Skipped {name} on {day}. | a day of a repeating task, a practice or aim this week, a step, a prompt |
 | Yes to Still want this? | **Keep** | | Kept {name}. | work that didn't get done in To schedule or Needs a new time, an untouched task with no project |
 | Put it in this week | **Add to this week** | | Added {name} to this week, {time}. | a task |

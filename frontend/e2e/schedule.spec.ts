@@ -505,6 +505,50 @@ test('with nothing left to place in the Schedule step, a press held on empty tim
   expect(errors).toEqual([]);
 });
 
+test('each choice for the task being placed moves on to the next, with Undo', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const errors = await openSchedule(page, phone);
+  const card = phone ? page.locator('.flowdock') : page.getByRole('region', { name: 'Now' });
+  const choice = (name: string) => card.getByRole('button', { name, exact: true });
+  const placing = (title: string) => expect(card.getByRole('button', { name: title, exact: true })).toBeVisible();
+  const toPlace = (n: number) => expect(page.getByRole('button', { name: `${phone ? '' : '3. '}Schedule, ${n} to place`, exact: true })).toBeVisible();
+  const said = (text: string) => page.locator(phone ? '.pktoast' : '.toast').filter({ hasText: text });
+  const undo = async (text: string) => {
+    await expectOnTop(said(text));
+    await said(text).getByRole('button', { name: 'Undo' }).click();
+    await placing('Collect the sources');
+    await toPlace(3);
+  };
+  await placing('Collect the sources');
+  for (const name of ['Place here', 'Leave unscheduled', 'Remove from this week', 'Place later']) {
+    if (phone) await expectTapTarget(choice(name));
+    else await expect(choice(name)).toBeVisible();
+  }
+
+  await choice('Leave unscheduled').click();
+  await placing('Write chapter one');
+  await toPlace(2);
+  await undo('Left Collect the sources unscheduled.');
+
+  await choice('Place later').click();
+  await placing('Write chapter one');
+  await toPlace(3);
+  await undo('Moved Collect the sources to the end of the list.');
+
+  await choice('Remove from this week').click();
+  await page.getByRole('dialog', { name: 'Remove Collect the sources from this week' }).getByRole('button', { name: 'Remove', exact: true }).click();
+  await placing('Write chapter one');
+  await toPlace(2);
+  await undo('Removed Collect the sources from this week.');
+
+  await choice('Place here').click();
+  await placing('Write chapter one');
+  await toPlace(2);
+  await undo('Placed Collect the sources, Mon 2pm.');
+  await page.screenshot({ path: info.outputPath('schedule-choices.png') });
+  expect(errors).toEqual([]);
+});
+
 test("Mark done on a placed task's card finishes the task and takes its block off, with Undo", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const fence: Seed = { type: 'time_block', id: 'b1', fields: { task_id: 'o1', start: '2026-11-06T17:15:00Z', end: '2026-11-06T18:45:00Z', tz: 'America/Chicago' } };

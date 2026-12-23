@@ -1,5 +1,5 @@
 import { chooseFromMenu, expect, menuShown, onMac, test } from './platform';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { deleteFromProcess, fromPlaceList, processTo } from './journeys/journey';
 import { expectTapTarget, oneOffRow, openSeeded, pane, textSize } from './seed';
 import type { Seed } from './seed';
@@ -710,6 +710,20 @@ test('a shared description that was cut to fit says so under it', async ({ page 
   expect((await said.boundingBox())!.y).toBeGreaterThanOrEqual(lines.y + lines.height);
   const all = card(page).getByRole('button', { name: 'Show all of the description' });
   if (phone) await expectTapTarget(all);
+  // Its words start where the description's do, and the pencil sits in the middle of its button.
+  const ink = (target: Locator) =>
+    target.evaluate((el) => {
+      const words = document.createRange();
+      words.selectNodeContents(el);
+      return words.getBoundingClientRect().left;
+    });
+  expect(Math.abs((await ink(all)) - (await ink(card(page).locator('.pxdesc .pxclamp'))))).toBeLessThan(2);
+  const pen = card(page).getByRole('button', { name: 'Edit description' });
+  const middle = async (target: Locator) => {
+    const box = (await target.boundingBox())!;
+    return box.x + box.width / 2;
+  };
+  if (!phone) expect(Math.abs((await middle(pen)) - (await middle(pen.locator('svg'))))).toBeLessThanOrEqual(1);
   await all.click();
   await expect(card(page).locator('.pxdesc .pxclamp')).toHaveCount(0);
   // The same button, now Show less, which keeps focus on desktop (a phone's tap doesn't focus a button).

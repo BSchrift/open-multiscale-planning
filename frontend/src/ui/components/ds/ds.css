@@ -96,8 +96,9 @@
   padding: var(--space-1) var(--space-3);
 }
 
-/* Quiet stays flush with the text above it when compact too, as it is on phone. */
-[data-layout='desktop'] .btn.sm.plain:not(.pills) {
+/* Quiet stays flush with the text above it when compact too, as it is on phone. No stronger than compact's own padding,
+   which it follows, so a screen that gives a button its own keeps it. */
+:where([data-layout='desktop']) .btn.sm.plain:where(:not(.pills)) {
   padding-inline: 0 var(--space-3);
 }
 

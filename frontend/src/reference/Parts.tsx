@@ -37,8 +37,9 @@ import {
   STATES,
   Stepper,
   TimeNav,
-  Timeline,
+  TimelineAxis,
   TimelineKey,
+  TimelineTrack,
   TimeOffers,
   Toggle,
   ToScheduleList,
@@ -192,31 +193,22 @@ export function Parts() {
             current: i === 3,
           }))}
         />
-        <Timeline
-          label="Plan"
+        <TimelineAxis start="2026-11-30" end="2027-01-24" thisWeek="2026-12-14" />
+        <TimelineTrack
           start="2026-11-30"
           end="2027-01-24"
           today="2026-12-19"
           thisWeek="2026-12-14"
-          band={{ from: '2026-12-14', to: '2027-01-10', label: 'Dec 14 to Jan 10' }}
-          weeks={['2026-11-30', '2026-12-14', '2026-12-28', '2027-01-11'].map((at) => ({ at, label: at.slice(5).replace('-', '/') }))}
-          rows={[
-            {
-              id: 'k',
-              name: 'Kitchen renovation, Nov 30 to Jan 17',
-              kind: 'project',
-              from: '2026-11-30',
-              to: '2027-01-17',
-              marks: [
-                { at: '2026-12-11', state: { on: true, late: true }, name: 'Tiles chosen' },
-                { at: '2026-12-31', state: { on: true }, name: 'Cabinets in' },
-                { at: '2027-01-17', state: { done: true }, name: 'Project end' },
-              ],
-            },
-            { id: 'b', name: 'Bake bread, Dec 7 to Jan 3', kind: 'practice', from: '2026-12-07', to: '2027-01-03', marks: [{ at: '2026-12-24', state: {}, name: 'First loaf' }] },
+          span={{ from: '2026-11-16', to: '2027-01-17' }}
+          marks={[
+            { key: 'm1', at: '2026-12-11', state: { on: true, late: true } },
+            { key: 'm2', at: '2026-12-31', state: { on: true } },
+            { key: 'end', at: '2027-01-17', state: { done: true } },
           ]}
         />
-        <TimelineKey />
+        <TimelineAxis start="2026-11-30" end="2027-01-24" band={{ from: '2026-12-14', to: '2027-01-10', label: 'Dec 14 to Jan 10' }} />
+        <TimelineTrack start="2026-11-30" end="2027-01-24" today="2026-12-19" band={{ from: '2026-12-14', to: '2027-01-10' }} span={{ from: '2026-12-07', to: '2027-01-03' }} marks={[{ key: 'm3', at: '2026-12-24' }]} />
+        <TimelineKey marks={[{ on: true }, {}, { on: true, late: true }, { done: true }]} today />
       </Part>
 
       <Part title="Questions">

@@ -227,6 +227,11 @@ export function formatDayLong(date: LocalDate): string {
   return `${WEEKDAYS_LONG[weekday(date)]}, ${formatDate(date)}`;
 }
 
+/** 'Sat Nov 7' */
+export function formatDay(date: LocalDate): string {
+  return `${formatWeekday(date)} ${formatDate(date)}`;
+}
+
 /** 'Nov 2 to 8', or 'Oct 26 to Nov 1' across months. */
 export function formatWeekRange(weekStartDate: LocalDate): string {
   return formatDays(weekStartDate, addDays(weekStartDate, 6));

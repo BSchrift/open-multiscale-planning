@@ -37,6 +37,8 @@ export const STATES: Record<string, { tone: PillTone; icon?: IconName }> = {
 export function Pill(props: {
   /** Needed only for a word that isn't a state's. */
   tone?: PillTone;
+  /** Needed only for a state said with a count, such as '2 overdue'; a state's own comes from STATES. */
+  icon?: IconName;
   children: ReactNode;
   /** Makes the pill a button, for one that opens a question. */
   onClick?(): void;
@@ -44,7 +46,7 @@ export function Pill(props: {
   'aria-expanded'?: boolean;
 }) {
   const state = typeof props.children === 'string' ? STATES[props.children] : undefined;
-  const icon = state?.icon;
+  const icon = state?.icon ?? props.icon;
   const pill = (
     <span className={`pill ${TONE_CLASS[state?.tone ?? props.tone ?? 'grey']}${icon ? ' withicon' : ''}`}>
       {icon && <Icon name={icon} size={16} />}

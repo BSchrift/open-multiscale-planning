@@ -17,6 +17,11 @@
   margin-top: 0;
 }
 
+/* The largest text leaves a pill's words no room beside it, so they drop under it. */
+:root[data-text='large'] [data-layout] .pillrow {
+  flex-wrap: wrap;
+}
+
 [data-layout] .badgeline {
   margin-top: var(--space-1);
 }
@@ -100,9 +105,27 @@
   margin-left: var(--space-1);
 }
 
-/* A wrapped timeline label stays beside its diamond, and its status stays right-aligned. */
+/* A timeline label's first line is level with its status, pill and all; wrapped, it stays beside its diamond, its status
+   right-aligned. */
+[data-layout='phone'] .gline {
+  line-height: var(--lh-caption);
+}
+
 [data-layout='phone'] .glabel {
-  align-items: flex-start;
+  align-items: baseline;
+}
+
+[data-layout='phone'] .glabel > :first-child > :not(.msdia) {
+  align-self: baseline;
+}
+
+[data-layout='phone'] .gstate .pill {
+  align-items: baseline;
+  margin-inline-end: var(--space-1);
+}
+
+[data-layout='phone'] .gstate .pill > .ico {
+  align-self: center;
 }
 
 [data-layout='phone'] .glabel > :first-child {
@@ -113,11 +136,28 @@
 
 [data-layout='phone'] .glabel > :first-child > .msdia {
   flex: none;
-  margin-top: var(--space-1);
+  margin-top: calc((1lh - var(--space-2)) / 2);
 }
 
 [data-layout='phone'] .glabel .gstate {
   text-align: right;
+}
+
+/* At the accessibility sizes a row's state drops under its name, at full width, so neither breaks mid-word. */
+:root[data-text='large'] [data-layout='phone'] .glabel {
+  flex-direction: column;
+}
+
+:root[data-text='large'] [data-layout='phone'] .glabel .gstate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+}
+
+/* Its months would run into each other there, and each row says its own date. */
+:root[data-text='large'] [data-layout] .gline:has(> .tlaxis) {
+  display: none;
 }
 
 [data-layout] .mstasks {
@@ -169,29 +209,27 @@
   flex-wrap: nowrap;
 }
 
-/* Desktop's timeline keeps each row to its name; the state is in the drawing's description. */
-[data-layout='desktop'] .glabel .gstate {
+/* Desktop's timeline keeps each row to its name; the state is in the drawing's description. An overdue row says so, with
+   its date, under its name. */
+[data-layout='desktop'] .gantt > .gline {
+  grid-template-columns: minmax(90px, 200px) minmax(0, 1fr);
+}
+
+[data-layout='desktop'] :is(.gline:not(.late) .gstate, .gshare) {
   display: none;
+}
+
+[data-layout='desktop'] .gstate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
 }
 
 [data-layout='desktop'] .glabel {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-[data-layout='desktop'] .gtrack .gdia {
-  top: 7px;
-}
-
-[data-layout='phone'] .ctkey {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-}
-
-[data-layout] .ctkey .msdia {
-  margin-left: 0;
 }
 
 /* Desktop: Project settings ends the row of add buttons. */
@@ -222,7 +260,7 @@
   box-shadow: none;
 }
 
-[data-layout='desktop'] .detail .gtrack:not(.ghead) {
+[data-layout='desktop'] .detail .tltrack {
   background: var(--card);
 }
 

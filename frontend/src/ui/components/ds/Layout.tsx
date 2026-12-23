@@ -28,11 +28,20 @@ export function PageLayout(props: { aside?: ReactNode; asideLabel?: string; chil
  * A section card on the ground, named by its heading at Heading size, with one meta line under it and one trailing
  * action beside it. `actions` is the older name for the trailing slot.
  */
-export function Card(props: { title?: string; meta?: ReactNode; action?: ReactNode; actions?: ReactNode; className?: string; children: ReactNode }) {
+export function Card(props: {
+  title?: string;
+  meta?: ReactNode;
+  action?: ReactNode;
+  actions?: ReactNode;
+  /** The region's name when its title alone would be ambiguous on the page: "Next stretch, Jan 1 to Mar 31". */
+  label?: string;
+  className?: string;
+  children: ReactNode;
+}) {
   const id = useId();
   const action = props.action ?? props.actions;
   return (
-    <section className={`card${props.className ? ` ${props.className}` : ''}`} aria-labelledby={props.title ? id : undefined}>
+    <section className={`card${props.className ? ` ${props.className}` : ''}`} aria-label={props.label} aria-labelledby={props.title && !props.label ? id : undefined}>
       {(props.title || action) && (
         <div className="cardhead">
           <div className="cardheadtext">

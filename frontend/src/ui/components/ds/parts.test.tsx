@@ -43,7 +43,8 @@ import {
   STATES,
   Stepper,
   TimeNav,
-  Timeline,
+  TimelineAxis,
+  TimelineTrack,
   Toggle,
   Tooltip,
 } from '.';
@@ -829,23 +830,34 @@ describe('FlowFrame', () => {
 });
 
 describe('Timeline', () => {
-  it("draws the stretch's band and this week's column as two things, and says the stretch's dates", () => {
+  const days = { start: '2026-11-30', end: '2027-01-24' };
+
+  it("draws the stretch's band and this week's column as two things, the span cut square where it runs past the edge", () => {
     const { container } = render(
-      <Timeline
-        label="Plan"
-        start="2026-11-30"
-        end="2027-01-24"
-        today="2026-12-19"
-        thisWeek="2026-12-14"
-        band={{ from: '2026-12-14', to: '2027-01-10', label: 'Dec 14 to Jan 10' }}
-        weeks={[]}
-        rows={[{ id: 'k', name: 'Kitchen renovation, Nov 30 to Jan 17', kind: 'project', from: '2026-11-30', to: '2027-01-17' }]}
-      />,
+      <TimelineTrack {...days} today="2026-12-19" thisWeek="2026-12-14" band={{ from: '2026-12-14', to: '2027-01-10' }} span={{ from: '2026-11-16', to: '2027-01-17' }} marks={[{ key: 'm', at: '2026-12-28', state: { on: true } }]} />,
     );
     // 28 of the 56 days, from the 15th; and 7 of them.
     expect(container.querySelector('.tlband')).toHaveStyle({ left: '25%', width: '50%' });
     expect(container.querySelector('.tlweek')).toHaveStyle({ left: '25%', width: '12.5%' });
-    expect(container.querySelector('.tlbandlabel')).toHaveTextContent('Stretch: Dec 14 to Jan 10');
+    expect(container.querySelector('.tlspan')).toHaveClass('before');
+    expect(container.querySelector('.tlspan')).not.toHaveClass('after');
+    expect(container.querySelector('.gdia.on')).toHaveStyle({ left: '50%' });
+    // The row's words say what it draws.
+    expect(container.querySelector('.tltrack')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('named, is a group of the controls drawn on it', () => {
+    render(
+      <TimelineTrack {...days} today={null} label="Kitchen renovation, Nov 30 to Jan 17">
+        <button type="button">Race day</button>
+      </TimelineTrack>,
+    );
+    expect(within(screen.getByRole('group', { name: 'Kitchen renovation, Nov 30 to Jan 17' })).getByRole('button', { name: 'Race day' })).toBeVisible();
+  });
+
+  it("names the months, this week and the stretch's dates, and no month too near the end to fit", () => {
+    const { container } = render(<TimelineAxis start="2026-10-01" end="2026-12-03" thisWeek="2026-11-02" band={{ from: '2026-10-01', to: '2026-10-31', label: 'Oct 1 to 31' }} />);
+    expect([...container.querySelectorAll('.tlaxis > *')].map((el) => el.textContent)).toEqual(['This week', 'Oct 1 to 31', 'Oct', 'Nov']);
   });
 });
 

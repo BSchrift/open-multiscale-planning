@@ -2,24 +2,28 @@
 // for one with a start date, and the implicit Done last. Filled means done, so a bar filled short of
 // today's line is behind.
 
-import { formatDate, formatMinutes, formatMonth, today } from '../../../core/dates';
+import { formatDate, formatDay, formatMinutes, today } from '../../../core/dates';
 import { doneInPlan, effectiveDue, minutesLeft, msInPlan, msReached, planStretch, sortedMilestones } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import type { ProjectStatus } from '../../../core/status';
-import type { Task } from '../../../core/types';
+import type { LocalDate, Task } from '../../../core/types';
 import { diamondFor, doneDiamond } from '../../components/editors';
-import { MilestoneDiamond, TimelineDiamond } from '../../components/MilestoneDiamond';
+import { MilestoneDiamond } from '../../components/MilestoneDiamond';
+import { TimelineAxis, TimelineKey, TimelineTrack } from '../../components/ds';
 import type { DiamondState } from '../../components/MilestoneDiamond';
-import { axisMonths, axisPercent } from '../../components/TimelineBar';
+import { Pill } from '../../components/Pill';
+import { axisPercent } from '../../components/TimelineBar';
 
 interface Row {
   key: string;
   label: string;
   state: string;
+  /** How much of its time estimated is done, as '50% done'. */
+  share?: string;
   diamond?: DiamondState;
   late?: boolean;
   bar?: { left: number; width: number; fill: number; cls: string };
-  dot?: number;
+  at?: LocalDate;
 }
 
 /** Percent of the time estimated that is done. */
@@ -69,27 +73,28 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
     const met = msReached(plan, m);
     const late = st.late?.id === m.id;
     const fill = met ? 100 : doneShare(plan.tasks.filter((t) => t.milestone_id === m.id));
-    const state = met ? 'done' : late ? `overdue since ${formatDate(due)}` : `${m.due ? 'due' : 'by'} ${formatDate(due)}${msInPlan(plan, m, stretch) ? ', in the plan' : ''}`;
+    const state = met ? 'done' : `${m.due || late ? 'due' : 'by'} ${formatDay(due)}${!late && msInPlan(plan, m, stretch) ? ', in the plan' : ''}`;
     const end = late ? Math.max(pos(due), pos(on)) : pos(due);
     rows.push({
       key: m.id,
       label: m.title,
-      state: fill && !met ? `${state}, ${fill}% done` : state,
+      state,
+      ...(fill && !met ? { share: `${fill}% done` } : {}),
       diamond: diamondFor(plan, m, ctx),
       late,
-      dot: pos(due),
+      at: due,
       ...(m.start ? { bar: { left: pos(m.start), width: Math.max(1, end - pos(m.start)), fill, cls: late ? 'late' : '' } } : {}),
     });
   }
   // The implicit Project end closes the list at the project's end, with the tasks that have no milestone.
   const fill = doneShare(plan.tasks.filter((t) => !t.milestone_id));
-  const done = `due ${formatDate(project.end)}${doneInPlan(plan, stretch) ? ', in the plan' : ''}`;
+  const done = `due ${formatDay(project.end)}${doneInPlan(plan, stretch) ? ', in the plan' : ''}`;
   const doneMark = doneDiamond(plan, ctx);
-  rows.push({ key: 'done', label: 'Project end', state: fill ? `${done}, ${fill}% done` : done, diamond: doneMark, late: !!doneMark.late, dot: 100 });
+  rows.push({ key: 'done', label: 'Project end', state: done, ...(fill ? { share: `${fill}% done` } : {}), diamond: doneMark, late: !!doneMark.late, at: project.end });
 
-  const todayAt = on >= axis.start && on <= axis.end ? pos(on) : null;
+  const onAxis = on >= axis.start && on <= axis.end;
   const alt = `${formatDate(project.start)} to ${formatDate(project.end)}, today is ${formatDate(on)}. ${rows
-    .map((r) => `${r.diamond && r.key !== 'done' ? 'Milestone ' : ''}${r.label}, ${r.state}`)
+    .map((r) => `${r.diamond && r.key !== 'done' ? 'Milestone ' : ''}${r.label}, ${r.late ? 'Overdue, ' : ''}${r.state}${r.share ? `, ${r.share}` : ''}`)
     .join('. ')}.`;
 
   return (
@@ -97,56 +102,34 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
       <div className="gantt" role="img" aria-label={alt}>
         <div className="gline" aria-hidden="true">
           <span />
-          <div className="gtrack ghead">
-            {axisMonths(axis).map((month) => (
-              <span key={month} style={{ left: `${pos(month)}%` }}>
-                {formatMonth(month)}
-              </span>
-            ))}
-          </div>
+          <TimelineAxis {...axis} />
         </div>
         {rows.map((r) => (
-          <div key={r.key} className="gline" aria-hidden="true">
+          <div key={r.key} className={`gline${r.late ? ' late' : ''}`} aria-hidden="true">
             <div className="glabel">
-              <span className={r.late ? 'latetext' : r.key === 'whole' ? 'strong' : undefined}>
+              <span className={r.key === 'whole' ? 'strong' : undefined}>
                 {r.diamond && <MilestoneDiamond state={r.diamond} />}
-                {r.label}
+                <span>{r.label}</span>
               </span>
-              <span className="quiet gstate">{r.state}</span>
+              <span className="quiet gstate">
+                {r.late && <Pill tone="red">Overdue</Pill>}{' '}
+                <span>
+                  {r.state}
+                  {r.share && <span className="gshare">, {r.share}</span>}
+                </span>
+              </span>
             </div>
-            <div className="gtrack">
-              {axisMonths(axis).map((month) => (
-                <i key={month} className="gtick" style={{ left: `${pos(month)}%` }} />
-              ))}
+            <TimelineTrack {...axis} today={onAxis ? on : null} marks={r.at ? [{ key: r.key, at: r.at, ...(r.diamond ? { state: r.diamond } : {}) }] : []}>
               {r.bar && (
                 <div className={`gbar ${r.bar.cls}`.trim()} style={{ left: `${r.bar.left}%`, width: `${r.bar.width}%` }}>
                   <span style={{ width: `${r.bar.fill}%` }} />
                 </div>
               )}
-              {r.dot != null && <TimelineDiamond percent={r.dot} {...(r.diamond ? { state: r.diamond } : {})} />}
-              {todayAt != null && <i className="gtoday" style={{ left: `${todayAt}%` }} />}
-            </div>
+            </TimelineTrack>
           </div>
         ))}
       </div>
-      <div className="ctkey small quiet" aria-hidden="true">
-        <span>
-          <MilestoneDiamond state={{ on: true }} />
-          In this plan
-        </span>
-        <span>
-          <MilestoneDiamond />
-          Not in this plan
-        </span>
-        <span>
-          <MilestoneDiamond state={{ met: true }} />
-          Done
-        </span>
-        <span>
-          <MilestoneDiamond state={{ late: true }} />
-          Overdue
-        </span>
-      </div>
+      <TimelineKey marks={rows.flatMap((r) => (r.diamond ? [r.diamond] : []))} today={onAxis} />
     </div>
   );
 }

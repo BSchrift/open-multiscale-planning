@@ -5,8 +5,8 @@
 // act, so the pinned Undo line takes them back newest first.
 
 import { useRef, useState } from 'react';
-import type { FormEvent, PointerEvent as ReactPointerEvent, ReactNode, Ref, RefObject } from 'react';
-import { addDays, dayNumber, diffDays, formatDate, formatMinutes, fromDayNumber, isDay, nowInstant, today } from '../../../core/dates';
+import type { FormEvent, PointerEvent as ReactPointerEvent, Ref, RefObject } from 'react';
+import { addDays, dayNumber, diffDays, formatDate, formatDay, formatMinutes, fromDayNumber, isDay, nowInstant, today } from '../../../core/dates';
 import {
   applyPlanChange,
   doneDateError,
@@ -37,12 +37,14 @@ import type { Fields, LocalDate, Milestone, Objective, Task } from '../../../cor
 import { useApp } from '../../app/store';
 import { CloseDialog, CloseQuestion, DateForm, ProjectAdd, UNSAVED, useLeave } from '../../components/editors';
 import type { Closing } from '../../components/editors';
+import { TimelineAxis, TimelineKey, TimelineTrack } from '../../components/ds';
+import { diamondClass } from '../../components/MilestoneDiamond';
+import type { DiamondState } from '../../components/MilestoneDiamond';
 import { OneOffDateForm } from '../../components/oneoff';
 import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
 import { TaskName } from '../../components/task/TaskName';
-import { axisMonths } from '../../components/TimelineBar';
 import { useToast } from '../../components/Toast';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import type { PlanData } from './data';
@@ -70,6 +72,11 @@ const pos = (axis: Axis, d: LocalDate) => Math.max(0, Math.min(100, ((dayNumber(
 const pct = (n: number) => `${n.toFixed(1)}%`;
 const inBand = (d: LocalDate, st: Stretch) => d >= st.start && d <= st.end;
 const msOf = (plan: ProjectPlan, id: string) => plan.milestones.find((m) => m.id === id)!;
+
+/** A milestone's diamond on its row: solid in the plan and hollow when not, red when overdue, grey once done. */
+const msDot = (plan: ProjectPlan, m: Milestone, st: Stretch, ctx: PlanContext): DiamondState => (msReached(plan, m) ? { met: true } : { on: msInPlan(plan, m, st), late: msLate(m, ctx) });
+/** Its Project end's, ringed. */
+const endDot = (plan: ProjectPlan, st: Stretch, on: LocalDate): DiamondState => ({ done: true, on: doneInPlan(plan, st), late: plan.project.end < on });
 const resumed = (plan: ProjectPlan) => (plan.project.state === 'paused' ? ' Project resumed.' : '');
 
 interface Planned {
@@ -103,7 +110,7 @@ function dateMs(plan: ProjectPlan, m: Milestone, day: LocalDate, st: Stretch, ct
   const is = msInPlan(after, msOf(after, m.id), st);
   const lead = was && !is ? `Removed ${m.title} from this plan, now ` : !was && is ? `Added ${m.title} to this plan, ` : `${m.title}, `;
   const pushed = after.project.end !== plan.project.end ? ` ${plan.project.title} ends ${formatDate(after.project.end)}.` : '';
-  return { key: `ms-${m.id}`, text: `${lead}${formatDate(day)}.${pushed}`, change };
+  return { key: `ms-${m.id}`, text: `${lead}${formatDay(day)}.${pushed}`, change };
 }
 
 function doneTo(plan: ProjectPlan, day: LocalDate, st: Stretch, ctx: PlanContext): Planned {
@@ -156,36 +163,9 @@ function useDrag(axis: Axis) {
   return { drag, dragged, grab };
 }
 
-function Track(props: { axis: Axis; st: Stretch; on: LocalDate; phone: boolean; label: string; children: ReactNode }) {
-  const { axis, st } = props;
-  const months = axisMonths({ start: fromDayNumber(axis.lo), end: fromDayNumber(axis.hi) });
-  return (
-    <div className={props.phone ? 'pltrack' : 'ptrack plantrack'} role="group" aria-label={props.label}>
-      <span className="ctband" style={{ left: pct(pos(axis, st.start)), width: pct(pos(axis, st.end) - pos(axis, st.start)) }} />
-      {months.map((m) => (
-        <span key={m} className="ptick" style={{ left: pct(pos(axis, m)) }} />
-      ))}
-      <span className="cttoday" style={{ left: pct(pos(axis, props.on)) }} aria-hidden="true" />
-      {props.children}
-    </div>
-  );
-}
-
-function AxisHead(props: { axis: Axis; st: Stretch }) {
-  const { axis, st } = props;
-  return (
-    <div className="paxis" aria-hidden="true">
-      {axisMonths({ start: fromDayNumber(axis.lo), end: fromDayNumber(axis.hi) }).map((m) => (
-        <span key={m} style={{ left: pct(pos(axis, m)) }}>
-          {formatDate(m).split(' ')[0]}
-        </span>
-      ))}
-      <span className="wk" style={{ left: pct(pos(axis, st.start)) }}>
-        {formatDate(st.start)} to {formatDate(st.end)}
-      </span>
-    </div>
-  );
-}
+/** The days the axis covers, whose percentages are pos's. */
+const daysOf = (axis: Axis) => ({ start: fromDayNumber(axis.lo), end: fromDayNumber(axis.hi - 1) });
+const bandOf = (st: Stretch) => ({ from: st.start, to: st.end });
 
 interface RowProps {
   plan: ProjectPlan;
@@ -288,7 +268,7 @@ function ProjectRow(props: RowProps) {
   const hours = planMinutes(plan, st);
   const nothing = plannedIds(plan, st).length === 0;
   const late = (m: Milestone) => !msReached(plan, m) && msLate(m, ctx);
-  const dotCls = (m: Milestone) => (msReached(plan, m) ? 'met' : [late(m) && 'late', msInPlan(plan, m, st) && 'on'].filter(Boolean).join(' '));
+  const dotCls = (m: Milestone) => diamondClass(msDot(plan, m, st, ctx));
   const lastDated = ms.filter((m) => m.due).reduce((max, m) => (m.due! > max ? m.due! : max), '');
   const lowest = [addDays(project.start, 1), on, lastDated].sort().pop()!;
   const dayOf = (id: string, d: LocalDate) => (drag?.id === id ? drag.day : d);
@@ -301,17 +281,17 @@ function ProjectRow(props: RowProps) {
 
   const whereTip = (m: Milestone, d: LocalDate) =>
     Math.abs(diffDays(d, st.end)) <= EDGE_DAYS
-      ? `by ${formatDate(d < project.end ? d : st.end)}`
+      ? `by ${formatDay(d < project.end ? d : st.end)}`
       : d > st.end && msInPlan(plan, m, st)
         ? 'Out of this plan'
-        : formatDate(d);
+        : formatDay(d);
   const dots = [
     ...ms.map((m) => {
       const reached = msReached(plan, m);
       const inPlan = msInPlan(plan, m, st);
       const due = effectiveDue(plan, m, ctx);
       const day = dayOf(m.id, due);
-      const what = reached ? 'done' : `${late(m) ? `overdue, was due ${formatDate(due)}` : msWhen(plan, m, ctx)}${inPlan ? ', in this plan' : ', not in this plan'}`;
+      const what = reached ? 'done' : `${late(m) ? `Overdue, due ${formatDay(due)}` : msWhen(plan, m, ctx)}${inPlan ? ', in this plan' : ', not in this plan'}`;
       return {
         key: m.id,
         day,
@@ -325,9 +305,9 @@ function ProjectRow(props: RowProps) {
     {
       key: 'done',
       day: dayOf('done', project.end),
-      cls: `done${doneOn ? ' on' : ''}${project.end < on ? ' late' : ''}`,
+      cls: diamondClass(endDot(plan, st, on)),
       fixed: false,
-      tip: `Project end, ${formatDate(dayOf('done', project.end))}${doneOn ? ', in this plan' : ', not in this plan'}`,
+      tip: `Project end, ${formatDay(dayOf('done', project.end))}${doneOn ? ', in this plan' : ', not in this plan'}`,
       grab: grab('done', (d) => (d < lowest ? lowest : d), (d) => d !== project.end && run(doneTo(plan, d, st, ctx))),
       edit: edit('done'),
     },
@@ -341,13 +321,13 @@ function ProjectRow(props: RowProps) {
   const items = [
     ...open.map((m) => {
       const inPlan = msInPlan(plan, m, st);
-      const when = late(m) ? `was due ${formatDate(effectiveDue(plan, m, ctx))}` : msWhen(plan, m, ctx);
+      const when = late(m) ? `Due ${formatDay(effectiveDue(plan, m, ctx))}` : msWhen(plan, m, ctx);
       return {
         key: m.id,
         name: m.title,
         on: inPlan,
         cls: dotCls(m),
-        late: late(m),
+        state: late(m) ? 'Overdue' : null,
         when,
         nameLabel: inPlan ? `Remove milestone ${m.title} from this plan` : `Add milestone ${m.title} to this plan`,
         dateLabel: `Update date: ${m.title}, ${when}`,
@@ -363,10 +343,10 @@ function ProjectRow(props: RowProps) {
       name: 'Project end',
       on: doneOn,
       cls: `done${doneOn ? ' on' : ''}`,
-      late: project.end < on,
-      when: formatDate(project.end),
+      state: project.end < on ? 'Past end date' : null,
+      when: `${project.end < on ? 'Ended ' : ''}${formatDay(project.end)}`,
       nameLabel: project.state === 'paused' ? `Resume ${project.title}` : `Project end, ${doneOn ? 'in' : 'not in'} this plan. Update end date`,
-      dateLabel: `Update end date: ${project.title}, ${formatDate(project.end)}`,
+      dateLabel: `Update end date: ${project.title}, ${project.end < on ? 'Ended ' : ''}${formatDay(project.end)}`,
       toggle: project.state === 'paused' ? pause : edit('done'),
       openDate: edit('done'),
     },
@@ -379,8 +359,7 @@ function ProjectRow(props: RowProps) {
   const end = dayOf('done', project.end);
 
   const track = (
-    <Track axis={axis} st={st} on={on} phone={phone} label={alt}>
-      <span className="pspan" style={{ left: pct(pos(axis, start)), width: pct(Math.max(0.5, pos(axis, end) - pos(axis, start))) }} />
+    <TimelineTrack {...daysOf(axis)} today={on} band={bandOf(st)} span={{ from: start, to: end }} className={phone ? 'pltrack' : 'plantrack'} label={alt}>
       {!phone && (
         <span
           className="cthandle"
@@ -415,7 +394,7 @@ function ProjectRow(props: RowProps) {
           </button>
         );
       })}
-    </Track>
+    </TimelineTrack>
   );
 
   const closeDialog = asking && tasksOpen && (
@@ -606,7 +585,8 @@ function ProjectRow(props: RowProps) {
                 <Diamond cls={it.cls} phone />
                 <span>{it.name}</span>
               </button>
-              <button className={`pldate${it.late ? ' late' : ''}`} type="button" aria-label={it.dateLabel} onClick={it.openDate}>
+              {it.state && <Pill tone="red">{it.state}</Pill>}
+              <button className="pldate" type="button" aria-label={it.dateLabel} onClick={it.openDate}>
                 {it.when}
               </button>
             </div>
@@ -642,7 +622,8 @@ function ProjectRow(props: RowProps) {
               <Diamond cls={it.cls} phone={false} />
               {it.name}
             </button>
-            <button className={`plandate${it.late ? ' late' : ''}`} type="button" aria-label={it.dateLabel} onClick={it.openDate}>
+            {it.state && <Pill tone="red">{it.state}</Pill>}
+            <button className="plandate" type="button" aria-label={it.dateLabel} onClick={it.openDate}>
               {it.when}
             </button>
           </span>
@@ -694,7 +675,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
   const keep = (ms: Milestone, date: string) => {
     if (!isDay(date) || date < earliest || date > st.end) return `Pick a date from ${range({ start: earliest, end: st.end })}.`;
     setKeeping(false);
-    run({ key: `ms-${ms.id}`, text: `Kept ${ms.title} in this plan, ${formatDate(date)}.`, change: moveMilestone(plan, ms.id, date, ctx) });
+    run({ key: `ms-${ms.id}`, text: `Kept ${ms.title} in this plan, ${formatDay(date)}.`, change: moveMilestone(plan, ms.id, date, ctx) });
     return null;
   };
   // Ticks its open tasks too, and frees any time still ahead for them, as Mark done does on Goals.
@@ -723,7 +704,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
           ) : (
             <span className="projmark" aria-hidden="true" />
           )}
-          <span className="strong">{call.title}</span>
+          <span className="strong">{call.title}</span> <Pill tone="red">{m ? 'Overdue' : 'Past end date'}</Pill>
         </div>
         <div className="small quiet">{call.sub}</div>
       </div>
@@ -831,7 +812,7 @@ function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; 
     </button>
   );
   const track = (
-    <Track axis={axis} st={st} on={on} phone={phone} label={tip}>
+    <TimelineTrack {...daysOf(axis)} today={on} band={bandOf(st)} className={phone ? 'pltrack' : 'plantrack'} label={tip}>
       <button
         className={`oomark${drag ? ' drag' : ''}`}
         type="button"
@@ -841,7 +822,7 @@ function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; 
         onPointerDown={grab('date', (d) => [addDays(d, -half), on].sort().pop()!, commit)}
         onClick={() => !dragged.current && setEditing(true)}
       />
-    </Track>
+    </TimelineTrack>
   );
   return (
     <>
@@ -974,13 +955,13 @@ export function ProjectsStep(props: {
   const loose = data.oneOffs.filter((t) => t.schedule?.type === 'once' && !t.schedule.from);
 
   const noTasks = noTasksIn(data.plans, st);
+  const marks = [...active, ...(laterOpen ? later : [])].flatMap((plan) => [...plan.milestones.filter((m) => !m.dropped_at).map((m) => msDot(plan, m, st, ctx)), endDot(plan, st, on)]);
   const row = (plan: ProjectPlan) => <ProjectRow key={plan.project.id} plan={plan} goals={data.objectives} axis={axis} st={st} ctx={ctx} phone={phone} act={act} />;
 
   return (
     <div className="stack planstep">
       <div ref={headRef} className="stack8">
         <StepHead head={props.head}>What will you reach by {formatDate(st.end)}?</StepHead>
-        <p className={phone ? 'small quiet' : 'quiet'}>Add milestones to this plan. Date one only if the date matters.</p>
         {noTasks > 0 && <p className="small quiet">{noTasksLine(noTasks)}</p>}
       </div>
       {calls.length > 0 && (
@@ -996,12 +977,12 @@ export function ProjectsStep(props: {
       <section ref={projectsRef} className="card" aria-label="Projects in this plan">
         {phone ? (
           <div className="pkaxis">
-            <AxisHead axis={axis} st={st} />
+            <TimelineAxis {...daysOf(axis)} band={{ ...bandOf(st), label: range(st) }} />
           </div>
         ) : (
           <div className="qline qhead">
             <h3>Active projects</h3>
-            <AxisHead axis={axis} st={st} />
+            <TimelineAxis {...daysOf(axis)} band={{ ...bandOf(st), label: range(st) }} />
           </div>
         )}
         {active.map(row)}
@@ -1013,7 +994,7 @@ export function ProjectsStep(props: {
         {adding && <ProjectAdd objectiveId={null} end={st.end} write={add.project} onClose={() => setAdding(false)} />}
         {later.length > 0 && <Caret open={laterOpen} label={`Paused or starting later (${later.length})`} onToggle={() => setLaterOpen(!laterOpen)} phone={phone} />}
         {laterOpen && later.map(row)}
-        <Legend phone={phone} />
+        {marks.length > 0 && <TimelineKey marks={marks} today />}
       </section>
       {(oneOffs.length > 0 || loose.length > 0) && (
         <section ref={oneOffsRef} className="card" aria-label="One offs in this plan">
@@ -1038,28 +1019,6 @@ export function ProjectsStep(props: {
           </Button>
         </div>
       )}
-    </div>
-  );
-}
-
-function Legend(props: { phone: boolean }) {
-  const key = (cls: string, label: string) => (
-    <span>
-      <Diamond cls={cls} phone={props.phone} />
-      {label}
-    </span>
-  );
-  return (
-    <div className={props.phone ? 'legend plankey' : 'ctkey small quiet plankey'}>
-      {key('on', 'In this plan')}
-      {key('', 'Not in this plan')}
-      {key('on done', 'Project end')}
-      {key('met', 'Done')}
-      {key('late', 'Overdue')}
-      <span>
-        <i aria-hidden="true" />
-        Today
-      </span>
     </div>
   );
 }

@@ -296,10 +296,10 @@ test('the links between areas reach their page and come back', async ({ page }, 
   await page.keyboard.press('Escape');
   if (!phone) await page.keyboard.press('Escape');
 
-  // Settings to the cadence, edited in place on the Plan page.
+  // Settings to the cadence, edited in a sheet over Settings.
   await tab(page, phone, 'Settings');
   await page.getByRole('button', { name: 'Change planning cadence' }).click();
-  await expect(shown('Plan')).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Change planning cadence' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Planning cadence' })).toBeVisible();
+  await expect(shown('Settings')).toBeVisible();
   expect(errors).toEqual([]);
 });

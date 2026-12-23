@@ -15,12 +15,14 @@ import type { Layout } from '../app/registry';
 import { EST_STEPS, estIndex, EstimateSlider } from './EstimateSlider';
 import { appleTitle, Menu, nativeMenu } from './Menu';
 import { MilestoneDiamond } from './MilestoneDiamond';
+import type { DiamondState } from './MilestoneDiamond';
+import { TimelineKey } from './ds';
 import { Pill } from './Pill';
 import { Popover } from './Popover';
 import { cellId, optionId, SearchList } from './SearchList';
 import type { ChoiceGroup } from './SearchList';
 import { Sheet } from './Sheet';
-import { axisMonths, axisPercent, TimelineAxisHead, TimelineBar } from './TimelineBar';
+import { axisMonths, axisPercent } from './TimelineBar';
 import { CheckCircle, TaskRow } from './TaskRow';
 import { ToastProvider, useToast } from './Toast';
 
@@ -949,7 +951,7 @@ describe('MilestoneDiamond', () => {
   });
 });
 
-describe('TimelineBar', () => {
+describe('axisPercent and axisMonths', () => {
   const axis = { start: '2026-10-01', end: '2026-12-31' };
 
   it('places dates along the axis, kept inside it', () => {
@@ -959,39 +961,6 @@ describe('TimelineBar', () => {
     expect(axisPercent(axis, '2027-06-01')).toBe(100);
     expect(axisMonths(axis)).toEqual(['2026-10-01', '2026-11-01', '2026-12-01']);
     expect(axisMonths({ start: '2026-10-15', end: '2026-11-15' })).toEqual(['2026-11-01']);
-  });
-
-  it('names no month that starts too near the end to fit its label', async () => {
-    await inApp(<TimelineAxisHead axis={{ start: '2026-10-01', end: '2026-12-03' }} />);
-    expect(screen.getByText('Nov')).toBeInTheDocument();
-    expect(screen.queryByText('Dec')).toBeNull();
-  });
-
-  it('draws bar, bands, ticks and diamonds, described for screen readers', async () => {
-    const { container } = await inApp(
-      <>
-        <TimelineAxisHead axis={axis} week={{ start: '2026-11-02', end: '2026-11-08' }} weekLabel="Nov 2 to 8" />
-        <TimelineBar
-          axis={axis}
-          bar={{ start: '2026-10-01', end: '2026-11-30' }}
-          stretch={{ start: '2026-10-01', end: '2026-12-31' }}
-          week={{ start: '2026-11-02', end: '2026-11-08' }}
-          diamonds={[
-            { id: 'a', date: '2026-11-10', state: { on: true } },
-            { id: 'b', date: '2026-11-30', state: { done: true } },
-          ]}
-          alt="Write the report, on track"
-        />
-      </>,
-    );
-    expect(screen.getByRole('img', { name: 'Write the report, on track' })).toBeInTheDocument();
-    expect(container.querySelector('.pband')).toHaveStyle({ left: '0%', width: '100%' });
-    expect(container.querySelector('.pweekband')).toBeInTheDocument();
-    expect(container.querySelector('.pspan')).toBeInTheDocument();
-    expect(container.querySelectorAll('.ptick')).toHaveLength(3);
-    expect(container.querySelectorAll('.gdia')).toHaveLength(2);
-    expect(container.querySelector('.gdia.on')).toBeInTheDocument();
-    expect(screen.getByText('Nov 2 to 8')).toBeInTheDocument();
   });
 });
 
@@ -1017,5 +986,32 @@ describe('TaskRow', () => {
     await inApp(<CheckCircle checked={false} label="Done" onChange={onChange} />);
     await userEvent.click(screen.getByRole('checkbox', { name: 'Done' }));
     expect(onChange).toHaveBeenCalledWith(true, screen.getByRole('checkbox', { name: 'Done' }));
+  });
+});
+
+describe('TimelineKey', () => {
+  it('names only the marks drawn, in one order and one set of words', () => {
+    const { container } = render(<TimelineKey marks={[{ on: true, done: true }, { on: true, late: true }, { met: true }, { on: true }]} today />);
+    expect([...container.querySelectorAll('.tlkey > li')].map((s) => s.textContent)).toEqual(['In this plan', 'Done', 'Overdue', 'Project end', 'Today']);
+    // Project end is ringed, from the one diamond set, on every layout.
+    expect(container.querySelector('.tlkey .gdia.done')).not.toBeNull();
+    expect(container.querySelector('.tlkey')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('draws Overdue and Project end as the timelines do: solid in the plan, hollow when not, both when both are', () => {
+    const marks = (states: DiamondState[]) => {
+      const { container, unmount } = render(<TimelineKey marks={states} />);
+      const drawn = [...container.querySelectorAll('.tlkey .gdia')].map((d) => d.className.replace('gdia', '').trim());
+      unmount();
+      return drawn;
+    };
+    expect(marks([{ late: true }, { done: true }])).toEqual(['late', 'done']);
+    expect(marks([{ on: true, late: true }, { on: true, done: true }])).toEqual(['on late', 'on done']);
+    expect(marks([{ late: true }, { on: true, late: true }])).toEqual(['on late', 'late']);
+  });
+
+  it('counts an overdue Project end as both, and leaves out the today line when none is drawn', () => {
+    const { container } = render(<TimelineKey marks={[{ done: true, on: true, late: true }, {}]} />);
+    expect([...container.querySelectorAll('.tlkey > li')].map((s) => s.textContent)).toEqual(['Not in this plan', 'Overdue', 'Project end']);
   });
 });

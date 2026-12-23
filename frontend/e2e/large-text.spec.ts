@@ -188,7 +188,7 @@ test("at the largest text, an icon button's icon sits in the middle of its box",
   await page.screenshot({ path: info.outputPath('done-chevrons-53.png') });
 });
 
-test("at the largest text, Plan's month labels end above the first project's dividing line", async ({ page }, info) => {
+test("at the largest text, Plan drops the shared month axis and writes each project's span under its own track", async ({ page }, info) => {
   await page.clock.install({ time: new Date(at(2, '14:10')) });
   await openSeeded(page, [...week, { type: 'milestone', id: 'm', fields: { project_id: 'p', title: 'Draft done', due: '2026-12-10', stretch: '2026-10-01' } }]);
   await todayRead(page, true);
@@ -196,21 +196,20 @@ test("at the largest text, Plan's month labels end above the first project's div
   const projects = pane(page, 'Plan').getByRole('region', { name: 'Projects in this stretch' });
   const row = projects.getByRole('button', { name: /^The book, / });
   await expect(row).toBeVisible();
+  await expect(projects.locator('.tlaxis')).toBeVisible();
   await textSize(page, 53);
   await row.scrollIntoViewIfNeeded();
-  // The row's top edge is its dividing line.
-  const line = (await row.boundingBox())!.y;
-  const labels = await projects.locator('.staxis span').all();
-  expect(labels.length).toBeGreaterThan(0);
-  for (const label of labels) {
-    const box = (await label.boundingBox())!;
-    expect(box.y + box.height, `${await label.textContent()} ends above the line`).toBeLessThanOrEqual(line + 0.5);
-  }
-  // This week's name, over the months, ends above them.
-  const thisWeek = (await projects.locator('.staxisweek').boundingBox())!;
-  for (const label of labels) {
-    expect(thisWeek.y + thisWeek.height, `This week ends above ${await label.textContent()}`).toBeLessThanOrEqual((await label.boundingBox())!.y + 0.5);
-  }
+  // Month labels at this size would crowd the track, so the axis goes and the row says its dates in words.
+  await expect(projects.locator('.tlaxis')).toBeHidden();
+  const span = projects.locator('.stspanline').first();
+  await expect(span).toBeVisible();
+  await expect(span).toHaveText(/^[A-Z][a-z]{2} \d+ to [A-Z][a-z]{2} \d+( · Next [A-Z][a-z]{2} [A-Z][a-z]{2} \d+)?$/);
+  // Under its own track, and inside its row, above the next row's dividing line.
+  const track = (await projects.locator('.tltrack').first().boundingBox())!;
+  const box = (await span.boundingBox())!;
+  const rowBox = (await row.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(track.y + track.height - 0.5);
+  expect(box.y + box.height).toBeLessThanOrEqual(rowBox.y + rowBox.height + 0.5);
   await page.screenshot({ path: info.outputPath('plan-axis-53.png') });
 });
 

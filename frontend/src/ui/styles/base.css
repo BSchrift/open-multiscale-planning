@@ -1,16 +1,8 @@
 /* Rules that are the same in both layouts. Tokens live in tokens.css. */
 
-.ghead span{position:absolute;top:0;white-space:nowrap}
-.gtick{position:absolute;top:0;bottom:0;width:1px;background:var(--hairline)}
 .gbar span{display:block;height:100%;background:var(--project)}
-.gbar.whole{background:var(--pressed)}
-.gbar.whole span{background:var(--ink-2)}
 .gbar.late{background:var(--danger-tint)}
 .gbar.late span{background:var(--danger)}
-.gtoday{position:absolute;top:-1px;bottom:-1px;z-index:calc(var(--z-raised) + 1);width:2px;margin-left:-1px;background:var(--ink)}
-.ctband{position:absolute;top:0;bottom:0;background:var(--card);border-left:1px solid var(--line);border-right:1px solid var(--line)}
-.cttoday{position:absolute;top:0;bottom:0;width:1px;background:var(--ink-3);pointer-events:none}
-.pband{position:absolute;top:0;bottom:0;background:var(--wash);border-left:1px solid var(--line);border-right:1px solid var(--line)}
 .mfill.calm{background:var(--accent)}
 .paceline{padding:var(--space-1) 0;border-top:2px dashed var(--warn);color:var(--warn);font-size:var(--fs-meta)}
 .pxbar{flex:1 1 auto;height:4px;border-radius:var(--radius-block);background:var(--wash)}
@@ -46,9 +38,6 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .spinner{flex:none;width:20px;height:20px;border:2px solid var(--hairline);border-top-color:var(--accent);border-radius:var(--radius-circle);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spinner{animation-duration:var(--dur-slow)}}
-.paxis span{position:absolute;top:0;white-space:nowrap}
-.ptick{position:absolute;top:0;bottom:0;width:1px;background:var(--hairline)}
-.pweekband{position:absolute;top:0;bottom:0;background:var(--project-tint)}
 .planshow{display:flex;flex-direction:column;gap:var(--space-1)}
 /* A name with nowhere to break, such as a pasted link, breaks anywhere rather than run out of the card. */
 .planshow>h3,.planshowrow .grow{overflow-wrap:anywhere}
@@ -96,7 +85,12 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .gdia.met,.msdia.met,:where([data-layout='desktop']) .pdot.met{border-color:var(--line);background:var(--line)}
 .gdia.late,.msdia.late,:where([data-layout='desktop']) .pdot.late{border-color:var(--danger);background:var(--card)}
 .gdia.late.on,.msdia.late.on,:where([data-layout='desktop']) .pdot.late.on{background:var(--danger)}
-.gdia.done,.msdia.done,:where([data-layout='desktop']) .pdot.done{box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--project)}
+/* Project end is ringed on every layout: a 2px gap, then a 2px --project ring, 3:1 on the card. An outline, which WebKit
+   draws around a turned box where it drops a spread shadow, so phone showed no ring. */
+.gdia.done,.msdia.done,:where([data-layout='desktop']) .pdot.done{outline:2px solid var(--project);outline-offset:2px}
+/* Inline it keeps a plain diamond's footprint, ring and all, so the names after them line up. */
+.msdia.done{width:8px;height:8px;margin-inline:calc(var(--space-1) + 1px) calc(var(--space-2) + 1px);outline-offset:1px}
+:where([data-layout='desktop']) .pkey .pdot.done{top:1px;left:1px;width:8px;height:8px;outline-offset:1px}
 
 /* Finish or Drop's box that moves open tasks to the goal's backlog: the whole label is the target. */
 [data-layout] .movecheck {

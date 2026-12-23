@@ -267,14 +267,13 @@ test('the links between areas reach their page and come back', async ({ page }, 
   if (phone) {
     // Today: work that didn't get done is placed on Today, which draws the week, and Cancel comes back.
     const lane = await waitingSheet(page);
-    await lane.getByRole('button', { name: /, (Not|Partly) done .*, to schedule$/ }).first().click();
+    await lane.locator('.tsrow', { hasText: /(Not|Partly) done/ }).getByRole('button').first().click();
     const card = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Choose a time' }) });
     await card.getByRole('button', { name: 'Choose a time' }).click();
     await expect(shown('Today').getByText(/^Placing /)).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(shown('Today')).toBeVisible();
-    // Back where it was left: the card's sheet over the sheet it came from.
-    await card.getByRole('button', { name: 'Close', exact: true }).click();
+    // Back where it was left: the sheet it came from.
     await page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Close' }).click();
   }
 

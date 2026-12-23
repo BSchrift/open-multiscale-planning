@@ -78,7 +78,7 @@ test("This week's missed blocks open Today's To schedule, where they wait to be 
     block('b2', '2026-11-02T16:00:00.000Z', '2026-11-02T17:00:00.000Z'),
   ]);
   // On desktop the missed blocks sheet opens by itself on Today; Later puts it away.
-  if (!phone) await page.getByRole('dialog', { name: '2 blocks to answer' }).getByRole('button', { name: 'Later' }).click();
+  if (!phone) await page.getByRole('dialog', { name: '2 blocks to answer' }).getByRole('button', { name: 'Close' }).click();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   if (phone) {
     await page.getByRole('button', { name: /^This week, .* 2 blocks to answer\. Today, with To schedule$/ }).click();
@@ -91,7 +91,7 @@ test("This week's missed blocks open Today's To schedule, where they wait to be 
   await expect(card).toBeFocused();
   await expect(card.getByText('2 blocks to answer')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await card.getByRole('button', { name: 'Answer' }).click();
+  await card.getByRole('button', { name: /^Answer/ }).click();
   await expect(page.getByRole('dialog', { name: '2 blocks to answer' })).toBeVisible();
 });
 

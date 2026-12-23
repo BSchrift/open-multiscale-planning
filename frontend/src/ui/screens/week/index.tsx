@@ -57,6 +57,8 @@ export interface WeekProps {
   planning: PlacingPlanning | null;
   /** A block of this week's to move by hand, from Choose a time on Today's desktop. */
   move: string | null;
+  /** Opened from Today's count of the week's work waiting: its To schedule comes into view. */
+  openBand: boolean;
   donePlacing(): void;
   /** Back to where Week was opened from: the planning flow, for planning taken from it. */
   close(): void;
@@ -115,6 +117,11 @@ export function useWeekScreen(props: ScreenProps, tab: 'week' | 'today', start?:
     if (week === seen) setWeek(current);
   }
   const [place, setPlace] = useState<string | null>(props.params.place ?? null);
+  // Choose a time from a popup over Week asks again with Week open, the same item's too.
+  const { params } = props;
+  useEffect(() => {
+    if (params.place) setPlace(params.place);
+  }, [params]);
   const [move, setMove] = useState<string | null>(props.params.move ?? null);
   // Where planning being placed waits, carried from week to week by the arrows.
   const [carry, setCarry] = useState<Slot | undefined>(plan?.at);
@@ -171,6 +178,7 @@ export function useWeekScreen(props: ScreenProps, tab: 'week' | 'today', start?:
     place: offset === 0 || planning ? place : null,
     planning,
     move: offset === 0 ? move : null,
+    openBand: params.open === 'to-schedule',
     donePlacing: () => {
       setPlace(null);
       setMove(null);

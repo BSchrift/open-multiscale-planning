@@ -131,7 +131,10 @@ test('Today: a click that wobbles opens any block, one that moves included; a mo
     // Its toast sits over the foot of the day, where the block now ends.
     await page.getByRole('button', { name: 'Close message' }).click();
     // Its bottom edge changes its length, also with no hold: 15px is half an hour longer.
-    const edge = (await day.getByRole('button', { name: /^Write the report, 4:30pm to 5:30pm/ }).locator('.evh').boundingBox())!;
+    const foot = day.getByRole('button', { name: /^Write the report, 4:30pm to 5:30pm/ }).locator('.evh');
+    // Half an hour later, it can be past the foot of the window.
+    await foot.scrollIntoViewIfNeeded();
+    const edge = (await foot.boundingBox())!;
     const at = { x: edge.x + edge.width / 3, y: edge.y + edge.height / 2 };
     await withClockStill(page, () => grabMouse(page, at));
     await page.mouse.move(at.x, at.y + 15, { steps: 4 });
@@ -172,10 +175,10 @@ test('Week, desktop: a click that wobbles opens a block or a card, and a mouse d
   await page.getByRole('button', { name: 'Move here' }).click();
   await expect(page.getByRole('button', { name: /^Write the report, Mon Nov 2, 5pm to 6pm/ })).toBeVisible();
 
-  // A card waiting in To schedule opens its suggested times the same way.
-  const card = page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: /^Book the printer, / });
+  // A card waiting in To schedule opens its popup, with its suggested times, the same way.
+  const card = page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: /^Book the printer/ });
   await wobblyClick(page, card);
-  await expect(page.getByRole('group', { name: 'Book the printer' }).getByRole('group', { name: 'Suggested times' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Book the printer' }).getByRole('group', { name: 'Suggested times' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

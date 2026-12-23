@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { formatClock } from '../src/core/clock';
 import { expectTapTarget, grabMouse, openSeeded, overNowLine, planCard, saved, settled, skipPlanningOnToday, touchDrag, wobblyClick } from './seed';
 import type { Seed } from './seed';
-import { askOnBlock, nowCard, openBlock, phoneView, showNow, todayRead, waitingSheet } from './today';
+import { askOnBlock, nowCard, openBlock, phoneView, showNow, todayRead, waitingSheet, rowOf } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -217,8 +217,8 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   await prompt.getByRole('button', { name: 'Partly' }).click();
 
   const question = page.getByRole('dialog', { name: 'How much is left?' });
-  const left = question.getByRole('slider', { name: 'Time left' });
-  await expect(left).toHaveAttribute('aria-valuetext', '2h');
+  const left = question.getByRole('group', { name: 'How much is left?' });
+  await expect(left.getByRole('status')).toHaveText('2 hours left');
   // The block's name opens its task's popup, as in the other steps. Closed, the question is still there, unanswered.
   const named = question.getByRole('button', { name: 'Write the report', exact: true });
   if (phone) await expectTapTarget(named);
@@ -228,28 +228,27 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   await expect(popup.getByRole('button', { name: 'Delete task' })).toBeVisible();
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toBeHidden();
-  await expect(left).toHaveAttribute('aria-valuetext', '2h');
-  await left.focus();
+  await expect(left.getByRole('status')).toHaveText('2 hours left');
   // Five minutes a step, each checked before the next.
-  for (const text of ['1h 55m', '1h 50m', '1h 45m', '1h 40m', '1h 35m', '1h 30m']) {
-    await page.keyboard.press('ArrowLeft');
-    await expect(left).toHaveAttribute('aria-valuetext', text);
+  for (const text of ['1 hour 55 minutes', '1 hour 50 minutes', '1 hour 45 minutes', '1 hour 40 minutes', '1 hour 35 minutes', '1 hour 30 minutes']) {
+    await left.getByRole('button', { name: /^Less time left/ }).click();
+    await expect(left.getByRole('status')).toHaveText(`${text} left`);
   }
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Answered Write the report with Partly, 1h 30m left.')).toBeVisible();
 
-  // It waits in To schedule, saying why: on phone in the sheet behind the waiting row. Opened, it offers times.
+  // It waits in To schedule, saying why: on phone in the sheet behind the waiting row. Its name, a whole tap target on
+  // phone, opens its popup, whose To schedule section offers times.
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });
-  const card = lane.getByRole('button', { name: 'Write the report, Partly done today, 1h 30m left, Project, to schedule' });
+  const card = lane.getByRole('button', { name: 'Write the report', exact: true });
+  await expect(lane.getByText('Partly done today, 1h 30m left')).toBeVisible();
+  if (phone) await expectTapTarget(rowOf(card));
   await card.click();
-  const actions = phone ? page.getByRole('dialog', { name: 'Write the report' }) : page.getByRole('group', { name: 'Write the report' });
-  await expect(actions.getByRole('group', { name: 'Suggested times for Write the report' }).getByRole('button').first()).toBeVisible();
-  await expect(actions.getByRole('button', { name: 'Drop', exact: true })).toBeVisible();
-  // The task's name opens its popup, a whole tap target on phone.
-  const name = actions.getByRole('button', { name: 'Write the report', exact: true });
-  if (phone) await expectTapTarget(name);
-  await name.click();
-  await expect(page.getByRole('dialog', { name: 'Write the report' }).getByRole('button', { name: 'Delete task' })).toBeVisible();
+  const opened = page.getByRole('dialog', { name: 'Write the report' });
+  await expect(opened.getByRole('button', { name: 'Delete task' })).toBeVisible();
+  const section = opened.getByRole('region', { name: /^To schedule/ });
+  await expect(section.getByRole('group', { name: 'Suggested times for Write the report' }).getByRole('button').first()).toBeVisible();
+  await expect(section.getByRole('button', { name: 'Drop', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -541,7 +540,9 @@ test("Mark done in a block's popup: one later today finishes its task and frees 
 test('on desktop, a 15-minute block moves from wherever it is pressed, even right by its bottom edge', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'Phone holds first, and draws no handle on a short block');
   const errors = await open(page, [planned, report, block('b1', 't1', '16:00', '16:15')]);
-  await expect(page.getByRole('region', { name: 'To schedule' }).getByText('Everything this week is on the calendar.')).toBeVisible();
+  // Read, with nothing waiting this week, To schedule is its head line alone.
+  await expect(page.locator('.today[data-week-read="true"]')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'To schedule' })).toContainText('Nothing this week');
   const b = page.getByRole('button', { name: /^Write the report, 4pm to 4:15pm/ });
   await b.scrollIntoViewIfNeeded();
   const box = (await b.boundingBox())!;
@@ -729,8 +730,8 @@ test("to schedule sits just above the day, or on phone in the waiting row's shee
     await expect(page.getByRole('region', { name: 'Plan your first stretch' })).toBeVisible();
     await settled(page);
     const day = page.locator('[data-drop-date="2026-11-02"]');
-    const card = (await waitingSheet(page)).getByRole('button', { name: /^Paint the fence, 30m, One off/ });
-    await expectTapTarget(card);
+    const card = (await waitingSheet(page)).getByRole('button', { name: 'Paint the fence', exact: true });
+    await expectTapTarget(rowOf(card));
     await page.screenshot({ path: info.outputPath(`today-to-schedule-${info.project.name}.png`) });
     // 3pm brought up to the middle of the screen, above the sheet and away from the bottom edge, where a held card
     // scrolls the day on. The day is measured once the page, and the strip folding as it scrolls, have come to rest.
@@ -753,7 +754,7 @@ test("to schedule sits just above the day, or on phone in the waiting row's shee
     return;
   }
   const lane = page.getByRole('region', { name: 'To schedule' });
-  const card = lane.getByRole('button', { name: /^Paint the fence, 30m, One off/ });
+  const card = lane.getByRole('button', { name: 'Paint the fence', exact: true });
   await expect(card).toBeVisible();
   // The day is measured once nothing above it is still to come, since the drop goes where 3pm was then. The prompt for
   // the planning task Today makes once it has drawn lands above To schedule, and the other screens' code, loaded once
@@ -811,9 +812,9 @@ test("a practice on set days, taken off its set time, waits in To schedule on it
   await page.reload();
   // On Friday the card to plan next week is full size, which holds the phone's footer row back until it's skipped.
   if (phone) await page.getByRole('button', { name: 'Skip for now' }).click();
-  const card = (phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Morning run, 30m, usually 9:30am, Practice on Friday, to schedule' });
+  const card = (phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Morning run', exact: true }).first();
   await card.click();
-  await expect(page.getByRole('group', { name: 'Suggested times for Morning run' }).getByRole('button').first()).toHaveText('Fri, 9:30am to 10am');
+  await expect(page.getByRole('group', { name: 'Suggested times for Morning run' }).getByRole('button').first()).toHaveText('9:30am');
   await page.screenshot({ path: info.outputPath(`today-practice-${info.project.name}.png`) });
   await expect(page.getByRole('button', { name: 'Skip Friday' })).toBeVisible();
   // Choose a time opens Week with the session waiting at 9:30, to drag or place there.

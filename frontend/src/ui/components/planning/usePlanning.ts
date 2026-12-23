@@ -3,7 +3,7 @@
 
 import { useSyncExternalStore } from 'react';
 import type { Clock } from '../../../core/clock';
-import { formatDate, formatDayLong, formatTime, formatTimeOfDay, formatWeekday, thisWeek, weekRange, weekStart } from '../../../core/dates';
+import { dayWords, formatDate, formatDayLong, formatTime, formatTimeOfDay, formatWeekday, thisWeek, weekRange, weekStart } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import {
   deleteBoth,
@@ -62,7 +62,9 @@ export function usePlanningRequest(): LocalDate | null {
 
 /** 'Fri 5pm' */
 export const shortTime = (s: Slot) => `${formatWeekday(s.date)}, ${formatTimeOfDay(s.start)}`;
-/** 'Friday, Nov 6 at 5pm', for a control's name. */
+/** A suggested time in words: its start, with its day when it isn't today, as '3pm', 'Tomorrow, 9am' or 'Thu, 9am'. */
+export const offerWords = (o: Pick<Slot, 'date' | 'start'>, on: LocalDate) => (o.date === on ? '' : `${dayWords(o.date, on).shown}, `) + formatTimeOfDay(o.start);
+/** 'Friday Nov 6 at 5pm', for a control's name. */
 export const longTime = (s: Slot) => `${formatDayLong(s.date)} at ${formatTimeOfDay(s.start)}`;
 
 

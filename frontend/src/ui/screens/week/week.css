@@ -1,6 +1,7 @@
 /* Week, on top of the shared week classes. */
 [data-layout] .wkhead { gap: var(--space-3); }
-[data-layout] .wkpanel { margin-bottom: var(--space-4); }
+/* What's being placed stays in view over the week, however far down its block waits. */
+[data-layout] .wkpanel { position: sticky; top: var(--space-2); z-index: var(--z-sticky); margin-bottom: var(--space-4); }
 /* Each section is a card on the ground. Panels are grey boxes elsewhere, so here they take the card's look. */
 [data-layout] .week .panel { border-color: var(--hairline); background: var(--card); box-shadow: var(--shadow-1); }
 [data-layout='desktop'] .week .panel { border-radius: var(--radius-card); }
@@ -31,10 +32,11 @@
 [data-layout='phone'] .tlcols > .tlblock { position: absolute; display: flex; flex-direction: column; justify-content: flex-start; }
 [data-layout='phone'] .tlcols > .tlblock > * { flex-shrink: 0; }
 [data-layout='phone'] .tlmore { grid-column: 2; min-height: 44px; margin-top: var(--space-1); padding: var(--space-1) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-control); background: var(--card); color: var(--accent-text); font: inherit; font-size: var(--fs-caption); font-weight: var(--fw-strong); text-align: left; }
-/* While dragging, the day keeps room below it for the tray. */
-[data-layout='phone'] .wkdrag > .wkdaycard { margin-bottom: calc(var(--space-16) + var(--space-12) + var(--space-2)); }
-/* Place here keeps its words inside it: at the larger text sizes it takes a line of its own over Cancel rather than
-   being squeezed beside it. */
+/* While dragging, the day keeps room below it for the placing bar, as tall as it is (--placebar, from the foot of the
+   page to its top), and what's brought into view stops clear of it. */
+[data-layout='phone'] .wkdrag > .wkdaycard { margin-bottom: max(calc(var(--space-16) + var(--space-12) + var(--space-2)), calc(var(--placebar, 0px) - 2 * var(--space-16))); }
+[data-layout='phone'] .pane:has(.tray.dragbar) { scroll-padding-bottom: calc(var(--placebar, 144px) + var(--space-2)); }
+/* Place here takes the room beside Cancel, its words inside it. */
 [data-layout='phone'] .tray.dragbar .btn.grow { flex: 1 1 auto; }
 /* A block that can be dragged shows its grip before its name, in the block's own ink, as tall as a line of the name at
    any text size; the name is cut beside it. */
@@ -75,24 +77,24 @@
 @media (prefers-reduced-motion: reduce) {
   [data-layout] .dragblock, [data-layout] .evdrag { transition: none; }
 }
-/* To schedule: cards waiting for a time, above the week. They drag, so text never selects under the pointer. */
-[data-layout] .tosched { padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); border-radius: var(--radius-control); background: var(--wash); outline: 2px dashed transparent; outline-offset: -2px; }
-[data-layout='phone'] .tosched { background: var(--card); }
+/* To schedule: cards waiting for a time, in one row above the week with its title and count, which scrolls sideways
+   when they don't fit. They drag, so text never selects under the pointer. */
+[data-layout] .tosched { border-radius: var(--radius-control); outline: 2px dashed transparent; outline-offset: -2px; }
+[data-layout] .wkband { display: flex; align-items: center; gap: var(--space-3); min-width: 0; margin-bottom: var(--space-3); }
+[data-layout] .wkband > h2 { flex: none; font-size: var(--fs-heading); line-height: var(--lh-heading); }
+[data-layout] .wkband > h2 .quiet { font-size: var(--fs-meta); font-weight: var(--fw-regular); }
 [data-layout] .tosched.drop, [data-layout] .collane.drop { outline-color: var(--focus); background: var(--wash); }
-[data-layout] .lanerow { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-[data-layout='phone'] .lanerow { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--space-1); }
-[data-layout] .lanecard { font: inherit; text-align: left; display: flex; flex-direction: column; gap: 1px; max-width: 220px; padding: var(--space-1) var(--space-2); border: 1px solid var(--hairline); border-left: 3px solid var(--accent); border-radius: var(--radius-block); background: var(--card); color: var(--ink); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: pan-x; }
-[data-layout='phone'] .lanecard { flex: none; min-height: 44px; max-width: 70vw; }
-[data-layout] .lanecard.k-practice { border-left: 4px double var(--practice); }
-[data-layout] .lanecard.k-maint { border-left: 4px dotted var(--oneoff); }
-[data-layout] .lanecard.on { outline: 2px solid var(--focus); outline-offset: 1px; }
+[data-layout] .lanerow { display: flex; flex: 1; gap: var(--space-2); min-width: 0; overflow-x: auto; padding-block: var(--space-1); }
+[data-layout] .lanecard { font: inherit; text-align: left; display: flex; flex: none; flex-direction: column; gap: 1px; max-width: 220px; padding: var(--space-1) var(--space-2); border: 1px solid var(--hairline); border-left: var(--edge) solid var(--project); border-radius: var(--radius-block); background: var(--card); color: var(--ink); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: pan-x; }
+[data-layout] .lanecard.k-practice { border-left: var(--edge) double var(--practice); }
+[data-layout] .lanecard.k-maint { border-left: var(--edge) dotted var(--oneoff); }
 /* A set day's session whose set time is taken: the warning icon in its tone, the words as quiet as any card's line. */
 [data-layout] .lanewarn { display: inline-flex; align-items: center; gap: var(--space-1); }
 [data-layout] .lanewarn svg { flex: none; color: var(--warn); }
 [data-layout] .lanet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-layout] .collane .oochip { touch-action: none; user-select: none; -webkit-user-select: none; }
 /* A set day's practice session, waiting above its own day. */
-[data-layout] .collane .oochip.pracchip { border-color: var(--practice); border-left-style: double; background: var(--practice-tint); color: var(--practice-ink); }
+[data-layout] .collane .oochip.pracchip { border-color: var(--line); border-left: var(--edge) double var(--practice); background: var(--card); color: var(--ink); }
 [data-layout] .lanecard { -webkit-touch-callout: none; }
 
 @media (prefers-reduced-motion: no-preference) {

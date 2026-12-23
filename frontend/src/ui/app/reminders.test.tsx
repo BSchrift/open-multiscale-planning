@@ -263,6 +263,8 @@ describe('reminders', () => {
       await waitFor(async () => expect((await weekly(t))?.body).toBe('About 30m. 1 needs a new time · 1 to answer. Fri, 5pm is free.'));
       expect(await screen.findByText('1 needs a new time')).toBeVisible();
       expect(document.querySelector('.plancounts')).toHaveTextContent('1 needs a new time · 1 to answer');
+      // A count that wraps starts its line, and the dot ends the one before.
+      expect([...document.querySelectorAll('.plancounts .nb')].map((x) => x.textContent)).toEqual(['1 needs a new time ·', '1 to answer']);
     });
 
     it('once showing, stays until next week’s planning has a time, then closes', async () => {
@@ -433,7 +435,7 @@ describe('reminders', () => {
     t.clock.set(at(16, 5));
     await respond(t, REMINDER_ACTION.partly);
     const prompt = await screen.findByRole('dialog', { name: 'How much is left?' });
-    expect(within(prompt).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '1h');
+    expect(within(prompt).getByRole('status')).toHaveTextContent('1 hour left');
   });
 
   it("Do next block instead trades this block's work with the next block's, and each keeps its time", async () => {

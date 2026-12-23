@@ -351,15 +351,25 @@
   vertical-align: middle;
 }
 
+/* What waits, as a row: To schedule over its counts, wrapping as they grow, and its chevron at the end. */
 [data-layout='phone'] .sfwait {
-  display: inline-flex;
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
   align-items: center;
-  gap: var(--space-1);
   min-height: var(--tap);
-  color: var(--accent);
-  font-weight: var(--fw-strong);
-  text-decoration: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
 }
+[data-layout='phone'] .sfwait .sfcounts { display: block; color: var(--ink-2); }
+/* A line breaks between counts, never inside one that fits it. */
+[data-layout='phone'] .sfwait .sfcounts > span { display: inline-block; }
+[data-layout='phone'] .sfwait svg { color: var(--ink-2); }
 
 @media (prefers-reduced-motion: reduce) {
   [data-layout='phone'] .sfdot,
@@ -385,3 +395,30 @@
   color: var(--warn);
   font-weight: var(--fw-strong);
 }
+
+/* To schedule's rows, on desktop Today's card and in the phone's week sheet: full width, each its kind's edge, its name
+   a button that opens its popup, its length and reason as meta. They drag, so text never selects under the pointer. */
+[data-layout] .tslist { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+[data-layout] .tsrow { background: var(--card); cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
+[data-layout] .tsrow + .tsrow { border-top: var(--border-hairline) solid var(--hairline); }
+[data-layout] .tsrow.k-project, [data-layout] .tssec.k-project { border-left: var(--edge) solid var(--project); }
+[data-layout] .tsrow.k-practice, [data-layout] .tssec.k-practice { border-left: var(--edge) double var(--practice); }
+[data-layout] .tsrow.k-maint, [data-layout] .tssec.k-maint { border-left: var(--edge) dotted var(--oneoff); }
+[data-layout] .tsrow.lifted { opacity: .4; }
+[data-layout] .tsrow .itemrow { grid-template-columns: minmax(0, 1fr); padding-inline: var(--space-3); }
+[data-layout] .tsrow .itemmain { grid-column: 1; }
+[data-layout='phone'] .card.tslist { overflow: hidden; }
+/* Desktop Today's card, which shows where a row can go, a wash and an outline, only while one is dragged. */
+[data-layout] .tosched.tscard { padding: var(--space-4); }
+[data-layout] .tosched.tscard.drop { outline-color: var(--focus); background: var(--wash); }
+[data-layout] .tscard .tstitle { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); min-width: 0; }
+[data-layout] .tscard .tsmeta { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ink-3); font-size: var(--fs-meta); }
+[data-layout] .tscard .tsmeta .btn { padding-inline: var(--space-1); }
+[data-layout] .tscard > .btn { align-self: flex-start; }
+/* The popup's To schedule section, first in it, on its kind's edge. */
+[data-layout] .tssec { display: grid; gap: var(--space-2); padding-left: var(--space-3); }
+[data-layout] .tssechead { margin: 0; font-size: var(--fs-body); font-weight: var(--fw-strong); }
+[data-layout] .tssechead .quiet { font-weight: var(--fw-regular); font-size: var(--fs-meta); }
+/* The placing bar over desktop Today's day. */
+[data-layout] .placingbar { position: sticky; top: var(--space-2); z-index: var(--z-sticky); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); background: var(--raised); box-shadow: var(--shadow-2); }
+[data-layout] .placingwhat { display: flex; flex-direction: column; min-width: 0; }

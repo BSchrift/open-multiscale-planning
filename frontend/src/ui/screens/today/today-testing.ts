@@ -39,7 +39,7 @@ export const dialog = (name: string | RegExp) => screen.findByRole('dialog', { n
  * On phone, the week's To schedule sheet from the strip footer's count. On today the count opens Plan today, whose link
  * leads there.
  */
-export async function weekSheet(count: string | RegExp = /^(This|Next) week: \d+ to schedule/) {
+export async function weekSheet(count: string | RegExp = /\d+ (this|next) week/) {
   await userEvent.click(await screen.findByRole('button', { name: count }));
   await userEvent.click(await within(await dialog('Plan today')).findByRole('button', { name: 'To schedule this week' }));
   return dialog('To schedule');

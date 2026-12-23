@@ -1,29 +1,32 @@
-// The missed blocks sheet: every block that ended unanswered, today's practices among them, oldest first. Each row
-// answers itself, Done, Partly or Not done (Did it, Some or Skipped for a practice), or Select mode answers several
-// at once. The top row's Done is filled, as the end-of-block prompt's is, for the block answered first. Partly asks for
-// the time left inside the sheet. Every answer saves at once with one Undo, and nothing is answered that you didn't
-// press. On phone it's a sheet over the lower part of the screen; on desktop, a small dialog in the middle of the
-// window. Later (Esc, a swipe down, or the button) puts it away until Today's Review row.
+// The blocks to answer sheet: every block that ended unanswered, today's practices among them, oldest first. Each row
+// answers itself with compact buttons that say their word beside their icon on a line under its name, Done, Partly or
+// Not done (Did it, Some or Skipped for a practice), or, with several, Select mode answers them at once. The top row's
+// Done is filled, as the end-of-block prompt's is, for the block answered first. Partly or Some asks for the minutes
+// inside the sheet, with a Stepper. Every answer saves at once with one Undo, and nothing is answered that you didn't
+// press. On phone it's a sheet over the lower part of the screen, full height at the largest text; on desktop, a small
+// dialog in the middle of the window. Closed (Close, Esc, a swipe down), it waits for Today's Answer row.
 
-import { useEffect, useId, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { Ref } from 'react';
 import { halfOfPractice, partlyLeft, spentLine, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
 import { formatMinutes, formatTime, formatWeekday, localDate, spokenMinutes } from '../../../core/dates';
+import { toAnswer } from '../../../core/words';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
 import type { Minutes } from '../../../core/types';
 import { useApp, useQuery } from '../../app/store';
 import { EST_STEPS } from '../EstimateSlider';
+import { Sheet } from '../Sheet';
 import { useFocusLanding } from '../useFocusLanding';
 import { BlockName } from './BlockName';
-import { PromptFrame } from './BlockPrompts';
+import { useAskable } from './BlockPrompts';
 import { formatRange } from './describe';
 import { useBlockActions } from './useBlockActions';
 import './missed.css';
 import { Button } from '../ds/Button';
-import { Icon } from '../ds/Icon';
 import { answeredCount, answeredWords } from './answerWords';
+import { ActionBar } from '../ds/ActionBar';
 import { Stepper } from '../ds/Parts';
 
 type Choice = BlockAnswer['result'];
@@ -34,9 +37,6 @@ export const WORDS: Record<'task' | 'practice', Record<Choice, string>> = {
   task: { done: 'Done', partly: 'Partly', not: 'Not done' },
   practice: { done: 'Did it', partly: 'Some', not: 'Skipped' },
 };
-
-/** How far down a swipe on the sheet's top puts it away. */
-const SWIPE_AWAY_PX = 72;
 
 const nameOf = (b: BlockRow) => b.title ?? 'Time block';
 
@@ -55,12 +55,13 @@ export function answerFor(b: BlockRow, choice: Choice, minutes: Minutes): BlockA
 }
 
 /** A block's minutes, left or worked, in the one Stepper. */
-export function BlockStepper(props: { block: BlockRow; value: Minutes; onChange(minutes: Minutes): void }) {
+export function BlockStepper(props: { block: BlockRow; value: Minutes; labelledBy?: string; focusRef?: Ref<HTMLDivElement>; onChange(minutes: Minutes): void }) {
   const { block, value, onChange } = props;
   const what = block.practice_id ? 'worked' : 'left';
   return (
     <Stepper
-      label={`Time ${what}: ${nameOf(block)}`}
+      ref={props.focusRef}
+      {...(props.labelledBy ? { labelledBy: props.labelledBy } : { label: `Time ${what}: ${nameOf(block)}` })}
       value={value}
       steps={stepsFor(block)}
       onChange={onChange}
@@ -74,15 +75,9 @@ export function BlockStepper(props: { block: BlockRow; value: Minutes; onChange(
 }
 
 export function MissedSheet(props: { blocks: readonly BlockRow[]; onClose(): void }) {
-  const count = props.blocks.length;
-  return (
-    <PromptFrame label={`${count} ${count === 1 ? 'block' : 'blocks'} to answer`} onClose={props.onClose} sheet="missed">
-      <MissedRows {...props} />
-    </PromptFrame>
-  );
+  return useAskable() ? <MissedRows {...props} /> : null;
 }
 
-/** Inside the sheet, so its effect runs before the sheet's own, and focus can start on a row. */
 function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
   const { blocks: rows } = props;
   const { clock, layout } = useApp();
@@ -93,11 +88,8 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
   /** The rows in the Partly step, and where Back returns to. */
   const [step, setStep] = useState<{ ids: readonly string[]; from: 'row' | 'bar' } | null>(null);
   const [minutes, setMinutes] = useState<Readonly<Record<string, Minutes>>>({});
-  const [showKey, setShowKey] = useState(false);
-  const keyId = useId();
-  const top = useRef<HTMLDivElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const dialog = () => list.current?.closest<HTMLElement>('[role="dialog"]') ?? null;
 
   const taskIds = [...new Set(rows.flatMap((b) => (b.task_id ? [b.task_id] : [])))];
   const tasks = useQuery((sql) => Promise.all(taskIds.map((id) => getRecord(sql, 'task', id))), [taskIds.join()]).data;
@@ -127,7 +119,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
     const next = ids.slice(at).find((id) => !gone.includes(id)) ?? ids.slice(0, at).filter((id) => !gone.includes(id)).at(-1);
     land(() => {
       const row = next ? rowEl(next) : undefined;
-      return (part && row?.querySelector<HTMLElement>(part)) || row || title.current;
+      return (part && row?.querySelector<HTMLElement>(part)) || row || dialog();
     });
   };
 
@@ -138,10 +130,9 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
   // Focus stays on its row, which both modes share, or else moves from Select to Cancel and back.
   const toggleSelect = () => {
     const row = document.activeElement?.closest<HTMLElement>('[data-id]');
-    land(() => (row?.isConnected ? row : top.current?.querySelector<HTMLElement>('[data-toggle]')));
+    land(() => (row?.isConnected ? row : dialog()?.querySelector<HTMLElement>('[data-toggle]')));
     if (selecting) leaveSelect();
     else setSelecting(true);
-    setShowKey(false);
   };
   const tick = (id: string) =>
     setTicked((now) => {
@@ -150,16 +141,16 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
       return next;
     });
 
+  // The step takes focus on its first stepper, named by the step's question, as main's autoFocus did.
   const openStep = (gone: readonly string[], from: 'row' | 'bar') => {
     setStep({ ids: gone, from });
-    setShowKey(false);
-    land(() => title.current);
+    land(() => list.current?.querySelector<HTMLElement>('.stepper') ?? dialog());
   };
   const back = () => {
     const from = step;
     setStep(null);
     setMinutes({});
-    land(() => (from?.from === 'row' ? rowEl(from.ids[0]!)?.querySelector<HTMLElement>('[data-answer="partly"]') : list.current?.parentElement?.querySelector<HTMLElement>('.missbar [data-answer="partly"]')));
+    land(() => (from?.from === 'row' ? rowEl(from.ids[0]!)?.querySelector<HTMLElement>('[data-answer="partly"]') : dialog()?.querySelector<HTMLElement>('.missbar [data-answer="partly"]')));
   };
 
   const answerRow = (b: BlockRow, choice: Choice, part?: string) => {
@@ -198,15 +189,13 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
       });
   };
 
-  // The keys, read before the dialog's own Esc: arrows move between rows, 1 2 3 answer, I shows the key, S toggles
-  // Select, Space ticks and A selects all there. Esc with the key open puts the key away rather than the sheet, and
-  // with focus fallen to the page, as after the toast's Undo, it's still Later.
+  // The keys, read before the dialog's own Esc: arrows move between rows, 1 2 3 answer, S toggles Select, Space ticks
+  // and A selects all there. Esc with focus fallen to the page, as after the toast's Undo, is still Later.
   const onKey = (event: KeyboardEvent, outside: boolean) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.key === 'Escape' && (showKey || outside)) {
+    if (event.key === 'Escape' && outside) {
       event.stopImmediatePropagation();
-      if (showKey) setShowKey(false);
-      else props.onClose();
+      props.onClose();
       return;
     }
     if (stepping) return;
@@ -222,8 +211,6 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
       const choice = CHOICES[Number(key) - 1]!;
       if (selecting) answerSelected(choice);
       else if (row) answerRow(row, choice);
-    } else if (key === 'i') {
-      setShowKey((open) => !open);
     } else if (key === 's') {
       toggleSelect();
     } else if (key === 'a' && selecting) {
@@ -238,14 +225,14 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
   const keys = useRef(onKey);
   keys.current = onKey;
   useEffect(() => {
-    const dialog = top.current?.closest<HTMLElement>('[role="dialog"]');
-    if (!dialog) return;
+    const sheet = list.current?.closest<HTMLElement>('[role="dialog"]');
+    if (!sheet) return;
     // Keys pressed inside the dialog, or with focus fallen to the page, are the sheet's; anywhere else they aren't.
     // Captured, so they arrive before the dialog's own Esc.
     const listen = (event: KeyboardEvent) => {
       const active = document.activeElement;
       const outside = !active || active === document.body;
-      if (outside || dialog.contains(active)) keys.current(event, outside);
+      if (outside || sheet.contains(active)) keys.current(event, outside);
     };
     document.addEventListener('keydown', listen, true);
     // On desktop, the first row takes focus, ready for the keys. On phone the dialog does, so its name is read first.
@@ -253,92 +240,71 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
     return () => document.removeEventListener('keydown', listen, true);
   }, [layout]);
 
-  // A swipe down from the sheet's top puts it away, as Later does. Moves and the release are read from the window,
-  // since a finger soon leaves the strip it started on.
-  const swipe = (event: ReactPointerEvent<HTMLElement>) => {
-    if (layout !== 'phone' || (event.target as Element).closest('button, input, label')) return;
-    const sheet = event.currentTarget.closest<HTMLElement>('[role="dialog"]');
-    if (!sheet) return;
-    const from = event.clientY;
-    let down = 0;
-    const move = (e: PointerEvent) => {
-      down = Math.max(0, e.clientY - from);
-      sheet.style.transform = down ? `translateY(${down}px)` : '';
-    };
-    const end = (e: PointerEvent) => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', end);
-      window.removeEventListener('pointercancel', end);
-      sheet.style.transform = '';
-      if (e.type === 'pointerup' && down >= SWIPE_AWAY_PX) props.onClose();
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', end);
-    window.addEventListener('pointercancel', end);
-  };
-
   const heading = stepping
     ? stepRows.every((b) => b.practice_id)
       ? 'How much did you do?'
       : 'How much is left?'
-    : `${rows.length} ${rows.length === 1 ? 'block' : 'blocks'} to answer`;
+    : toAnswer(rows.length);
+
+  const footer = stepping ? (
+    <ActionBar
+      primary={
+        <Button type="button" variant="primary" pending={actions.pending} onClick={save}>
+          {stepRows.length > 1 ? `Save ${stepRows.length} answers` : 'Save'}
+        </Button>
+      }
+    >
+      <Button type="button" onClick={back}>
+        Back
+      </Button>
+    </ActionBar>
+  ) : (
+    selecting && (
+      <>
+        {selected.some((b) => b.practice_id) && <p className="small quiet">For a practice, Done counts as Did it.</p>}
+        <div className="btnrow missbar">
+          {CHOICES.map((c) => (
+            <Button
+              key={c}
+              variant={c === 'done' ? 'primary' : 'secondary'}
+              type="button"
+              data-answer={c}
+              icon={c === 'not' ? 'not-done' : c}
+              disabled={selected.length === 0}
+              pending={actions.pending}
+              onClick={() => answerSelected(c)}
+            >
+              {WORDS.task[c]}
+            </Button>
+          ))}
+        </div>
+      </>
+    )
+  );
 
   return (
-    <>
-      <div className="misstop" ref={top} onPointerDown={swipe}>
-        {layout === 'phone' && <div className="missgrab" aria-hidden="true" />}
-        <div className="misshead">
-          {selecting && !stepping ? (
+    <Sheet title={heading} onClose={props.onClose} className="missed" footer={footer || undefined}>
+      {!stepping && (rows.length > 1 || selecting) && (
+        <div className="row misstools">
+          {selecting ? (
             <>
-              <Button type="button" variant="link" onClick={() => setTicked(new Set(ids))}>
+              <Button type="button" variant="quiet" size="compact" onClick={() => setTicked(new Set(ids))}>
                 Select all
               </Button>
-              <span className="misscount" role="status">
+              <span className="small quiet grow" role="status">
                 {selected.length} selected
               </span>
-              <Button type="button" variant="link" data-toggle onClick={toggleSelect}>
+              <Button type="button" variant="quiet" size="compact" data-toggle onClick={toggleSelect}>
                 Cancel
               </Button>
             </>
           ) : (
-            <>
-              <h2 ref={title} tabIndex={-1}>
-                {heading}
-              </h2>
-              {!stepping && (
-                <>
-                  <button
-                    type="button"
-                    className="missinfo"
-                    aria-label="What the icons mean"
-                    aria-expanded={showKey}
-                    aria-controls={keyId}
-                    onClick={() => setShowKey((open) => !open)}
-                  >
-                    <Icon name="info" />
-                  </button>
-                  <span className="grow" />
-                  <Button type="button" variant="link" aria-pressed="false" data-toggle onClick={toggleSelect}>
-                    Select
-                  </Button>
-                </>
-              )}
-            </>
+            <Button type="button" variant="quiet" size="compact" aria-pressed="false" data-toggle onClick={toggleSelect}>
+              Select
+            </Button>
           )}
         </div>
-        {showKey && !selecting && !stepping && (
-          <div id={keyId} className="misskey" role="group" aria-label="Key">
-            {CHOICES.map((c) => (
-              <div key={c} className="misskeyrow">
-                <Icon name={c === 'not' ? 'not-done' : c} size={16} />
-                {c === 'partly' ? 'Partly, some is left' : WORDS.task[c]}
-              </div>
-            ))}
-            {rows.some((b) => b.practice_id) && <div className="small quiet">For a practice: Did it, Some and Skipped.</div>}
-          </div>
-        )}
-      </div>
-
+      )}
       <div className="misslist" ref={list}>
         {stepping ? (
           <>
@@ -376,60 +342,41 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
                     </div>
                     {spent(b) && <div className="small quiet">{spent(b)}</div>}
                   </div>
-                  {CHOICES.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      className={i === 0 && c === 'done' ? 'missans pri' : 'missans'}
-                      data-answer={c}
-                      aria-label={`${WORDS[b.practice_id ? 'practice' : 'task'][c]}: ${nameOf(b)}`}
-                      data-tip={WORDS[b.practice_id ? 'practice' : 'task'][c]}
-                      disabled={actions.pending}
-                      onClick={() => answerRow(b, c, `[data-answer="${c}"]`)}
-                    >
-                      <Icon name={c === 'not' ? 'not-done' : c} size={16} />
-                    </button>
-                  ))}
+                  <AnswerButtons block={b} filled={i === 0} pending={actions.pending} onAnswer={(c) => answerRow(b, c, `[data-answer="${c}"]`)} />
                 </>
               )}
             </div>
           ))
         )}
       </div>
+    </Sheet>
+  );
+}
 
-      <div className="missbar">
-        {stepping ? (
-          <>
-            <Button key="back" type="button" onClick={back}>
-              Back
-            </Button>
-            <Button key="save" type="button" variant="primary" className="grow" pending={actions.pending} onClick={save}>
-              {stepRows.length > 1 ? `Save ${stepRows.length} answers` : 'Save'}
-            </Button>
-          </>
-        ) : selecting ? (
-          <>
-            {selected.some((b) => b.practice_id) && <p key="note" className="small quiet missnote">For a practice, Done counts as Did it.</p>}
-            {CHOICES.map((c) => (
-              <Button
-                key={c}
-                type="button"
-                className="grow"
-                data-answer={c}
-                disabled={selected.length === 0} pending={actions.pending}
-                onClick={() => answerSelected(c)}
-              >
-                <Icon name={c === 'not' ? 'not-done' : c} size={16} />
-                {WORDS.task[c]}
-              </Button>
-            ))}
-          </>
-        ) : (
-          <Button key="later" type="button" variant="link" className="misslater" onClick={props.onClose}>
-            Later
-          </Button>
-        )}
-      </div>
-    </>
+/**
+ * A row's answers: compact buttons, each its icon and its word, on a line under the row's name, named word
+ * first with the block ('Done: Write the report'). The top row's Done is the sheet's one filled button.
+ */
+export function AnswerButtons(props: { block: BlockRow; filled: boolean; pending: boolean; onAnswer(choice: Choice): void }) {
+  const { block } = props;
+  const words = WORDS[block.practice_id ? 'practice' : 'task'];
+  return (
+    <div className="missanswers">
+      {CHOICES.map((c) => (
+        <Button
+          key={c}
+          variant={props.filled && c === 'done' ? 'primary' : 'secondary'}
+          size="compact"
+          type="button"
+          data-answer={c}
+          icon={c === 'not' ? 'not-done' : c}
+          aria-label={`${words[c]}: ${nameOf(block)}`}
+          pending={props.pending}
+          onClick={() => props.onAnswer(c)}
+        >
+          {words[c]}
+        </Button>
+      ))}
+    </div>
   );
 }

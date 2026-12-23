@@ -545,7 +545,7 @@ test.describe('one device', () => {
     // the update has placed it there and nothing of the run waits.
     const expectUpdate = async () => {
       await go(page, 'Week');
-      await expect(card('Climbing', '3 more this week, 30m each')).toBeVisible();
+      await expect(card('Climbing', '3 sessions left, 30m each')).toBeVisible();
       await expect(pane(page, 'Week').getByRole('button', { name: /, Practice(, 30 minutes)? on (Thursday|Friday)|^Morning run, (Thu|Fri), / })).toHaveCount(0);
       expect(await readRecord(page, 'time_block', 'session:pr2:2026-11-06')).toMatchObject({ start: at(6, '09:30'), end: at(6, '10:00') });
     };

@@ -323,21 +323,21 @@ describe("To schedule, from Today's strip footer", () => {
     vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({ width: 100, height, top, left: 0, right: 100, bottom: top + height, x: 0, y: top, toJSON: () => ({}) });
   const waitingSheet = async () => {
     // On today the count opens Plan today, whose link leads to the week's sheet.
-    await userEvent.click(await screen.findByRole('button', { name: /^(This|Next) week: \d+ to schedule/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /\d+ (this|next) week/ }));
     await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Plan today' })).findByRole('button', { name: 'To schedule this week' }));
     return screen.findByRole('dialog', { name: 'To schedule' });
   };
   afterEach(() => Reflect.deleteProperty(document, 'elementFromPoint'));
 
-  it("a card in the footer's sheet opens its suggested times in a sheet of its own, and one places it", async () => {
+  it("a row in the footer's sheet opens its popup, whose suggested times place it", async () => {
     const t = await open({ seed: picks });
     // Today is Monday, so the sheet shows Monday's session first.
     const waiting = within(await waitingSheet()).getByRole('region', { name: 'Waiting for today, Nov 2' });
-    await userEvent.click(within(waiting).getByRole('button', { name: 'Piano practice, 30m, Practice on Monday, to schedule' }));
+    await userEvent.click(within(waiting).getByRole('button', { name: 'Piano practice' }));
     const sheet = await screen.findByRole('dialog', { name: 'Piano practice' });
     await userEvent.click(within(within(sheet).getByRole('group', { name: 'Suggested times for Piano practice' })).getAllByRole('button')[0]!);
     await waitFor(async () => expect(await live(t, (b) => b.practice_id === 'pr')).toHaveLength(2));
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^Piano practice, (Practice, 30 minutes|30m.*, Practice) on Monday/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Waiting for today, Nov 2' })).toBeNull());
   });
 
   it("Choose a time from a card places a set day's session by hand, for its own day", async () => {
@@ -355,7 +355,7 @@ describe("To schedule, from Today's strip footer", () => {
     try {
       const t = await open({ seed: picks });
       // Monday's, the day shown, which drags onto it.
-      const card = within(within(await waitingSheet()).getByRole('region', { name: 'Waiting for today, Nov 2' })).getByRole('button', { name: /^Piano practice, .*, Practice/ });
+      const card = within(within(await waitingSheet()).getByRole('region', { name: 'Waiting for today, Nov 2' })).getByRole('button', { name: 'Piano practice' });
       // jsdom has no layout: the day is drawn 450px tall from the minute it opens at to the one it ends at.
       const day = document.querySelector<HTMLElement>('.day[data-drop-date="2026-11-02"]')!;
       const [from, to] = [Number(day.dataset.dropFrom), Number(day.dataset.dropTo)];
@@ -642,7 +642,7 @@ describe("adding a task to this week on Today", () => {
   it("Add a task in the footer's sheet places one at a suggested time", async () => {
     const t = await open({ seed: async (w) => { await planned(w); await setWeekPick(w, MON, 't1', 180); } });
     // On today the count opens Plan today, whose link leads to the week's sheet.
-    await userEvent.click(await screen.findByRole('button', { name: /^(This|Next) week: \d+ to schedule/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /\d+ (this|next) week/ }));
     await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Plan today' })).findByRole('button', { name: 'To schedule this week' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'To schedule' })).getByRole('button', { name: 'Add a task' }));
     const drawer = await screen.findByRole('dialog', { name: 'Add to this week' });
@@ -807,8 +807,8 @@ describe('placing on Today from a link', () => {
   });
 });
 
-describe('placing planning from Choose another time, on Today', () => {
-  // Friday Nov 6 at 10am, the week planned: next week's planning task waits for a time, and Choose another time in
+describe('placing planning from Choose a time, on Today', () => {
+  // Friday Nov 6 at 10am, the week planned: next week's planning task waits for a time, and Choose a time in
   // its sheet brought it here, 45 minutes long, waiting at 6pm today.
   const PLAN = 'planning:week:2026-11-09';
   const later: PlanningPlace = { for: '2026-11-09', minutes: 45, at: { date: FRI, start: 18 * 60, end: 18 * 60 + 45 } };
@@ -830,6 +830,8 @@ describe('placing planning from Choose another time, on Today', () => {
     const t = await placing(later, close);
     expect(await handle()).toHaveFocus();
     expect(screen.getByText('Placing Plan the week of Nov 9, 45m')).toBeVisible();
+    // The bar's one filled button comes last.
+    expect([...document.querySelectorAll('.dragbar .btn')].map((b) => b.textContent)).toEqual(['Cancel', 'Place here']);
     // Nothing else changes while it's placed.
     expect(await menuItems()).not.toContain("Change this week's plan");
     (await handle()).focus();

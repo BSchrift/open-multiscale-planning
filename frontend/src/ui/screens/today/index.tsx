@@ -23,8 +23,9 @@ import { NowCard } from './NowCard';
 import { NotesToday } from '../notes/NoteList';
 import { DayListColumn } from './DayListColumn';
 import { beforeThisWeek, dayList } from '../../../core/dayList';
-import { ToSchedule } from './ToSchedule';
+import { toPlaceOn, ToSchedule, useToSchedule } from './ToSchedule';
 import { PlacingDay, PlanTodayPanel } from './PlanToday';
+import { PlacingBar, PlacingHolds, usePlacingAsked } from './PlacingBar';
 import type { DayPlacing, Offered } from './PlanToday';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { usePrompts, usePutAway } from './usePrompts';
@@ -116,6 +117,9 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   const [offered, setOffered] = useState<readonly Offered[]>([]);
   // A row of Plan today's placed by hand, on the day the block drags on in place of the timeline.
   const [placing, setPlacing] = useState<DayPlacing | null>(null);
+  // A popup's Choose a time over Today places on Today's own day.
+  const lane = useToSchedule(data.date);
+  const placeAsking = usePlacingAsked(lane, data.date, setPlacing);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
   // Read on its own, for the sync's status changes no record and Today's own read isn't made again for one.
   const signedIn = useQuery(async (sql) => isSignedIn(await syncStatus(sql)), [], { status: true }).data ?? false;
@@ -152,6 +156,8 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   const shown = card && !(covered && card.planning.week === data.planning.next.week) ? card : null;
   const stretchShown = !shown && !!stretch && stretchRow(stretch, clock);
   // An unplanned day with nothing on it but planning that's over offers Next up, as an empty day does.
+  // A block under way and not started: the Now card's Start is the view's filled button.
+  const nowStart = data.blocks.some((b) => b.task_kind !== 'planning' && !b.started_at && !b.ended_at && instantMs(b.start) <= clock.now() && clock.now() < instantMs(b.end));
   const work = data.blocks.some((b) => b.task_kind !== 'planning' || (!b.ended_at && instantMs(b.end) > clock.now()));
 
   // The day's tasks with no time, in a column beside the day, where Plan today goes while it's open.
@@ -166,10 +172,12 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
     </Button>
   );
   return (
-    <div className={`wrap stack24 today${listRows.length || before.length || planning ? ' dlgrid' : ''}`}>
+    <PlacingHolds.Provider value={!!placing}>
+    <div className={`wrap stack24 today${listRows.length || before.length || planning ? ' dlgrid' : ''}`} data-week-read={!!lane}>
       <Head date={data.date} title="Today" action={planButton} />
+      {placing && <PlacingBar placing={placing} />}
       {planning && <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />}
-      {shown && <PlanCard card={shown} />}
+      {shown && <PlanCard card={shown} held={!!prompt || nowStart} toPlace={lane?.week === shown.planning.week ? toPlaceOn(lane.model) : undefined} />}
       <Alerts alerts={alerts} />
       {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
       {unplanned && !work ? (
@@ -180,7 +188,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       {/* The column beside the day in a wide window, and under the lead card in a narrower one (today.css). */}
       {!planning && <DayListColumn rows={listRows} before={before} today={data.date} />}
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
-      <ToSchedule date={data.date} onPlan={planToday} missed={missed} landing={props.toSchedule} />
+      {lane && <ToSchedule lane={lane} date={data.date} missed={missed} landing={props.toSchedule} folded={planning} />}
       <NotesToday />
       {placing ? (
         <PlacingDay date={data.date} placing={placing} onMoving={(at) => setPlacing({ ...placing, at })} />
@@ -190,7 +198,9 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       <DoneLine />
       {data.connected && <p className="small quiet">Blocks mirror to the Time blocks calendar in Google, one-way. Edit them here.</p>}
       {prompt}
+      {placeAsking}
     </div>
+    </PlacingHolds.Provider>
   );
 }
 

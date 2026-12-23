@@ -95,7 +95,8 @@ function ClockLabel(props: { block: BlockRow; now: number }) {
   return <div className="small quiet nowlabel">{!paused ? 'In progress, time left' : pausedFor ? `Paused for ${pauseWords(pausedFor)}` : 'Paused'}</div>;
 }
 
-export function NowCard(props: { blocks: readonly BlockRow[]; events: readonly CalendarEvent[]; layout: Layout }) {
+/** `asking`: the block the Needs you strip asks about, whose own buttons give way to the strip's. */
+export function NowCard(props: { blocks: readonly BlockRow[]; events: readonly CalendarEvent[]; layout: Layout; asking?: string | null }) {
   const { blocks, events, layout } = props;
   const { clock } = useApp();
   const now = useNow(1000);
@@ -168,15 +169,14 @@ export function NowCard(props: { blocks: readonly BlockRow[]; events: readonly C
         }
       />
     ) : (
+      // Start first, as each of Today's cards starts with its own first step, at the start of the row.
       <ActionBar
         className="nowbar"
-        primary={
-          <Button variant="primary" className={grow} type="button" disabled={actions.pending} onClick={() => thenFocus(actions.start(cur))}>
-            Start
-          </Button>
-        }
         secondary={
           <>
+            <Button variant="primary" className={grow} type="button" disabled={actions.pending} onClick={() => thenFocus(actions.start(cur))}>
+              Start
+            </Button>
             {next && (
               <Button type="button" disabled={actions.pending} onClick={() => thenFocus(actions.swap(cur, next))}>
                 Do next block instead
@@ -224,7 +224,10 @@ export function NowCard(props: { blocks: readonly BlockRow[]; events: readonly C
             <WorkedMeter block={cur} now={now} />
           </div>
         )}
-        {buttons}
+        {/* Out of sight while the strip asks, so the one that asked it gets focus back. */}
+        <div className="nowacts" hidden={props.asking === cur.id}>
+          {buttons}
+        </div>
       </section>
     );
   }

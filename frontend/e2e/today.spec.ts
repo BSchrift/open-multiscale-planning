@@ -177,7 +177,7 @@ test('a pause running to the end asks the end question, whose Resume runs into t
   await page.clock.setFixedTime(NOW);
   // On phone the block asks on itself, raised on the day.
   const prompt = phone ? await askOnBlock(page, /^Write the report, 1pm to 1:50pm/) : question(page, 'Block ended');
-  if (!phone) await expect(prompt.getByText('22m spent. Paused at 1:22pm.')).toBeVisible();
+  if (!phone) await expect(prompt.getByText('22m worked. Paused at 1:22pm')).toBeVisible();
   await expect(prompt.getByRole('button', { name: /Still going/ })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`end-paused-${info.project.name}.png`) });
   await prompt.getByRole('button', { name: 'Resume, 28m left' }).click();

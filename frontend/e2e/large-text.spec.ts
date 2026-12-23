@@ -14,7 +14,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW, SAMPLE } from './pick-sample';
-import { openBlock, openStrip, todayRead } from './today';
+import { openBlock, openStrip, showNow, todayRead } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "the phone's layout"));
@@ -347,6 +347,25 @@ for (const size of [0, 53]) {
     await page.screenshot({ path: info.outputPath(`pick-${size || 'usual'}.png`) });
   });
 }
+
+test("at the largest text, a question's amount is on one line, clear of its minus and plus", async ({ page }, info) => {
+  await open(page);
+  const now = await showNow(page, true);
+  await now.getByRole('button', { name: 'Stop for now' }).click();
+  const asked = page.getByRole('dialog', { name: 'How much is left?' });
+  await arrived(asked);
+  await textSize(page, 53);
+  const value = asked.getByText(/^\d+h( \d+m)? left$/);
+  await expect(page.locator('html[data-text="large"]')).toHaveCount(1);
+  const [words, less, more] = [await value.boundingBox(), ...(await Promise.all([/ less$|^Less /, / more$|^More /].map((name) => asked.getByRole('button', { name }).boundingBox())))];
+  await page.screenshot({ path: info.outputPath('amount-53.png') });
+  for (const button of [less!, more!]) expect(words!.y + words!.height <= button.y || words!.x + words!.width <= button.x || words!.x >= button.x + button.width, `${JSON.stringify(words)} clear of ${JSON.stringify(button)}`).toBe(true);
+  expect(await value.evaluate((el) => {
+    const text = document.createRange();
+    text.selectNodeContents(el);
+    return new Set([...text.getClientRects()].map((r) => Math.round(r.top))).size;
+  })).toBe(1);
+});
 
 test("at the largest text, a status pill's words stay inside its tint", async ({ page }, info) => {
   await open(page);

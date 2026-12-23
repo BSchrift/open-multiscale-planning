@@ -236,6 +236,8 @@ test("in a narrow desktop window, Plan today takes the day list's place without 
   const errors = await open(page);
   const day = page.getByRole('region', { name: "Today's timeline" });
   const before = (await day.boundingBox())!.width;
+  // The list is over the day, not under it.
+  expect((await page.getByRole('region', { name: /^For today/ }).boundingBox())!.y).toBeLessThan((await day.boundingBox())!.y);
   await planToday(page, false);
   expect(Math.abs((await day.boundingBox())!.width - before)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);

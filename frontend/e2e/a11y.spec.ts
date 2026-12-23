@@ -82,8 +82,8 @@ async function start(page: Page, scheme: 'light' | 'dark', phone: boolean) {
   await settled(page);
   const nav = page.getByRole('navigation', { name: 'Main' });
   await expect(nav.getByRole('button', { name: 'Today', exact: true })).toHaveAttribute('aria-current', 'page');
-  // On desktop, yesterday's missed blocks wait behind Review in Today's answer strip, never opening by themselves.
-  if (!phone) await expect(page.getByRole('region', { name: /^Needs you/ }).getByRole('button', { name: 'Answer' })).toBeVisible();
+  // On desktop, yesterday's missed blocks wait in Today's answer strip, their sheet never opening by itself.
+  if (!phone) await expect(page.getByRole('region', { name: /^Needs you/ }).getByRole('button', { name: 'Answer all' })).toBeVisible();
   return { nav, errors };
 }
 
@@ -93,7 +93,7 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`Today and yesterday's missed blocks pass axe's WCAG A and AA rules, ${scheme}`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';
     const { errors } = await start(page, scheme, phone);
-    // Yesterday's two missed blocks: on desktop they wait behind the answer strip's Review; on phone behind Today's row
+    // Yesterday's two missed blocks: on desktop the answer strip's Answer all opens them; on phone behind Today's row
     // of what's waiting.
     if (phone) {
       // On today the row opens Plan today, which starts with them.
@@ -103,7 +103,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
     } else {
-      await dialog(page, '2 missed blocks', () => page.getByRole('region', { name: /^Needs you/ }).getByRole('button', { name: 'Answer' }).click());
+      await dialog(page, '2 missed blocks', () => page.getByRole('region', { name: /^Needs you/ }).getByRole('button', { name: 'Answer all' }).click());
     }
     await check(page, 'Today');
     expect(errors).toEqual([]);

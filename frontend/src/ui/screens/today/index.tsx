@@ -111,7 +111,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   const { clock, layout, sync } = useApp();
   const land = useFocusLanding();
   useDrawnMark('today', true, data);
-  const { prompt, missed } = usePrompts(data, props.putAway, { quiet: props.toSchedule });
+  const { prompt, missed, asking } = usePrompts(data, props.putAway, { quiet: props.toSchedule });
   const { call } = useCalendarCall();
   const [panel, setPanel] = useState<'shift' | 'plan' | null>(null);
   // The times Plan today offers, which the day draws dashed beside it.
@@ -167,8 +167,8 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       Plan today
     </Button>
   );
-  // The day's list, or Plan today while it's open, is the page's aside, beside the day on a wide window and under it on
-  // a narrow one (ds PageLayout).
+  // The day's list, or Plan today while it's open, is the page's aside, beside the day on a wide window and between the
+  // Now card and the rest on a narrow one (ds PageLayout).
   const aside = planning ? (
     <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />
   ) : listRows.length || before.length ? (
@@ -179,15 +179,18 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       <Head date={data.date} title="Today" action={planButton} />
       <StripSlot />
       {/* The aside's section names itself, For today or Plan today, so the aside takes no name of its own. */}
-      <PageLayout className="todaypage" aside={aside}>
-        {shown && <PlanCard card={shown} />}
-        <Alerts alerts={alerts} />
-        {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
-        {unplanned && !work ? (
-          <NextUp data={data} />
-        ) : (
-          <NowCard blocks={data.blocks} events={data.events} layout={layout} />
-        )}
+      <PageLayout
+        className="todaypage"
+        lead={
+          <>
+            {shown && <PlanCard card={shown} />}
+            <Alerts alerts={alerts} />
+            {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
+            {unplanned && !work ? <NextUp data={data} /> : <NowCard blocks={data.blocks} events={data.events} layout={layout} asking={asking} />}
+          </>
+        }
+        aside={aside}
+      >
         {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
         <ToSchedule date={data.date} onPlan={planToday} missed={missed} landing={props.toSchedule} />
         <NotesToday />

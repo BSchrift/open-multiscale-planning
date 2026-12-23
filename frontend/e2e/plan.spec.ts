@@ -84,7 +84,7 @@ test("This week's missed blocks open Today's To schedule, where they wait to be 
     return;
   }
   await page.getByRole('region', { name: 'This week' }).getByRole('button', { name: '2 missed blocks' }).click();
-  // Today lands on its To schedule card, and the missed blocks wait behind the answer strip's Review.
+  // Today lands on its To schedule card, and the missed blocks wait behind the answer strip's Answer.
   const card = page.getByRole('region', { name: 'To schedule' });
   await expect(card).toBeFocused();
   const strip = page.getByRole('region', { name: /^Needs you/ });

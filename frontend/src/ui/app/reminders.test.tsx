@@ -321,7 +321,7 @@ describe('reminders', () => {
         end = (await t.scheduled()).find((r) => r.kind === 'block_end');
         expect(end?.actions.map((a) => a.title)).toEqual(['Resume, 38m left', 'Mark done', 'Partly', 'Not done']);
       });
-      expect(end!.body).toBe('22m spent. Paused at 3:22pm. Is Write the report done?');
+      expect(end!.body).toBe('22m worked. Paused at 3:22pm. Is Write the report done?');
       act(() => t.clock.set(at(16, 5)));
       await act(() => t.platform.notifications.respond({ reminder_id: end!.id, block_id: 'b1', action_id: REMINDER_ACTION.resume }));
       await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: null, paused_min: 43, end: at(16, 43) }));

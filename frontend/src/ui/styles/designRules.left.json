@@ -25,7 +25,6 @@
     "app/SwitchAccount.tsx": 1,
     "components/HowToUpdate.tsx": 1,
     "components/attachments/Attachments.tsx": 1,
-    "components/blocks/BlockPrompts.tsx": 1,
     "components/blocks/BlockSection.tsx": 1,
     "components/blocks/BothAsk.tsx": 1,
     "components/editors/CloseProject.tsx": 2,

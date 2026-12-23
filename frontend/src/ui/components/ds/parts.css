@@ -96,7 +96,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* PageLayout: two columns from about 1100 CSS px, the aside under the main column below that. */
+/* PageLayout: two columns from about 1100 CSS px, the aside under the main column, or under its lead, below that. */
 .pagelayout {
   display: grid;
   gap: var(--gap-section);
@@ -107,8 +107,19 @@
   [data-layout='desktop'] .pagelayout:has(> .pageaside) {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
+
+  /* The aside runs beside the lead and the rest; a tall one's height goes to the rest's row, never between the two. */
+  [data-layout='desktop'] .pagelayout:has(> .pagelead + .pageaside) {
+    grid-template-rows: auto 1fr;
+  }
+
+  [data-layout='desktop'] .pagelead + .pageaside {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
 }
 
+.pagelead,
 .pagemain,
 .pageaside {
   display: flex;
@@ -690,6 +701,11 @@ button.lrowtitle:focus-visible::after {
   gap: var(--space-2);
 }
 
+/* At the large text sizes on phone a question's answers stack full width. */
+:root[data-text='large'] [data-layout='phone'] :is(.answerbtns, .askacts) > .btn {
+  width: 100%;
+}
+
 .rowq {
   display: flex;
   flex-wrap: wrap;
@@ -721,6 +737,23 @@ button.lrowtitle:focus-visible::after {
   text-align: center;
 }
 
+/* At the large text sizes on phone the value has a line of its own over the two buttons, which share the width, so no
+   word of it is under one. */
+:root[data-text='large'] [data-layout='phone'] .numstepper {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+}
+
+:root[data-text='large'] [data-layout='phone'] .stepvalue {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+:root[data-text='large'] [data-layout='phone'] .numstepper .btn {
+  grid-row: 2;
+}
+
 /* AnswerStrip: the one place on desktop's Today, Week and Done for blocks to answer. */
 .answerstrip {
   display: flex;
@@ -735,6 +768,13 @@ button.lrowtitle:focus-visible::after {
 /* Its place on a page, with no gap of its own while there's nothing in it. */
 .stripslot:empty {
   display: none;
+}
+
+.answerstriphead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .answerstrip h2 {
@@ -752,13 +792,45 @@ button.lrowtitle:focus-visible::after {
 .answerstriprows {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
-/* One question, or the missed blocks' Review, a hairline between each. */
-.striprow + .striprow {
-  padding-top: var(--space-3);
+/* One question, or how many more there are, a hairline between each. */
+.striprow ~ .striprow {
+  padding-top: var(--space-2);
   border-top: var(--border-hairline) solid var(--hairline);
+}
+
+/* A question's row: its words, then the answers at the end, with the quieter ways out under them where there's no room
+   for both on the line. */
+.askrow.lrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  padding: 0;
+}
+
+.askrow > .lrowmain {
+  flex: 1 1 14rem;
+}
+
+.askrow > .lrowtrail {
+  display: contents;
+}
+
+.askanswers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+[data-layout='desktop'] .askrow .numstepper .btn.btn-icon {
+  min-width: var(--tap-compact);
+  min-height: var(--tap-compact);
 }
 
 .striprow.row {

@@ -19,6 +19,11 @@ export const NOW = at('14:00');
 export const planned = (w: Writer) => w.create('week_plan', { week_start: DAY, finished_at: at('08:00') }, weekPlanId(DAY));
 export const task = (w: Writer, id: string, title: string, extra: Record<string, unknown> = {}) =>
   w.create('task', { kind: 'project', project_id: 'p', title, estimate_min: 180, ...extra }, id);
+/**
+ * Reminders with the check-in off, so a block well under way and not started shows the Now card's own buttons, which give
+ * way while the strip asks "Have you started?" (today.prompts.test.tsx asks).
+ */
+export const noCheckIn = (w: Writer) => w.create('settings', { reminders: { block_start: true, check_in: false, check_in_delay_min: 5, block_end: true } }, 'settings');
 export const block = (w: Writer, id: string, taskId: string, from: string, to: string, extra: Record<string, unknown> = {}) =>
   w.create('time_block', { task_id: taskId, start: at(from), end: at(to), tz: ZONE, ...extra }, id);
 
@@ -36,13 +41,13 @@ export async function open(seed: (w: Writer) => Promise<unknown>, options: Param
 
 /**
  * A dialog by name, or on desktop's Today a block's question in the answer strip at its top, a group of that name. The
- * missed blocks sheet, which there waits behind the strip's Review, is opened from it.
+ * missed blocks sheet, which there waits behind the strip's Answer or Answer all, is opened from it.
  */
 export async function dialog(name: string | RegExp): Promise<HTMLElement> {
   const found = () => screen.queryByRole('dialog', { name }) ?? screen.queryByRole('group', { name });
   await waitFor(() => {
     const strip = found() ? null : screen.queryByRole('region', { name: /^Needs you/ });
-    const review = strip && within(strip).queryByRole('button', { name: 'Answer' });
+    const review = strip && within(strip).queryByRole('button', { name: /^Answer( all)?$/ });
     if (review && /missed block|to answer/.test(String(name))) fireEvent.click(review);
     expect(found()).not.toBeNull();
   });

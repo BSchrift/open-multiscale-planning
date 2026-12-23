@@ -123,7 +123,7 @@
 :where([data-layout='desktop']) .backbtn{display:flex;align-items:center;gap:var(--space-1);margin-bottom:var(--space-4);padding:var(--space-1) 0;border:0;background:transparent;color:var(--accent-text)}
 :where([data-layout='desktop']) .backbtn:hover{text-decoration:underline;text-underline-offset:2px}
 :where([data-layout='desktop']) .card{border-radius:var(--radius-card)}
-:where([data-layout='desktop']) .now{border:1px solid var(--hairline);border-radius:var(--radius-card);padding:calc(var(--space-4) + var(--space-1));background:var(--card)}
+:where([data-layout='desktop']) .now{border:1px solid var(--hairline);border-radius:var(--radius-card);padding:var(--pad-card);background:var(--card)}
 :where([data-layout='desktop']) .attn{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;justify-content:space-between;padding:var(--space-2) var(--space-3);border:1px solid var(--hairline);border-radius:var(--radius-control);background:var(--card)}
 :where([data-layout='desktop']) .attn.warn{background:var(--warn-tint);border-color:var(--hairline);color:var(--warn)}
 :where([data-layout='desktop']) .tl{display:flex;flex-direction:column}

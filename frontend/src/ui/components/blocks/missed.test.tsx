@@ -31,12 +31,12 @@ const morning = async (w: Writer) => {
 };
 
 const open = (layout: Layout = 'desktop') => renderScreen('today', { now: at(14), zone: ZONE, layout, seed: morning });
-/** The sheet, which on desktop's Today the answer strip's Review opens: missed blocks wait there rather than opening it. */
+/** The sheet, which on desktop's Today the answer strip's Answer all opens: missed blocks wait there rather than opening it. */
 const sheet = async (count = 5) => {
   const name = `${count} missed blocks`;
   if (!screen.queryByRole('dialog', { name }) && document.querySelector('[data-layout="desktop"]')) {
     const strip = await screen.findByRole('region', { name: /^Needs you/ });
-    await userEvent.click(await within(strip).findByRole('button', { name: 'Answer' }));
+    await userEvent.click(await within(strip).findByRole('button', { name: 'Answer all' }));
   }
   return screen.findByRole('dialog', { name });
 };
@@ -82,7 +82,7 @@ describe('the missed blocks sheet', () => {
       },
     });
     const row = within(await sheet()).getAllByRole('group')[3]!;
-    expect(within(row).getByText('1h spent, 9 min paused.')).toBeVisible();
+    expect(within(row).getByText('1h worked, 9 min paused.')).toBeVisible();
   });
 
   it('a practice paused and resumed logs its time less the pause', async () => {
@@ -325,7 +325,7 @@ describe('the missed blocks sheet', () => {
     await open();
     await userEvent.click(within(await sheet()).getByRole('button', { name: 'Later' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await userEvent.click(await screen.findByRole('button', { name: 'Answer' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Answer all' }));
     expect(await sheet()).toBeVisible();
   });
 

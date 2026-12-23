@@ -5,13 +5,14 @@ import { getRecord, outcomeId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderApp } from '../../app/testing';
 import type { Harness } from '../../app/testing';
-import { ZONE, DAY, at, NOW, planned, task, block, open, dialog, raisedCard } from './today-testing';
+import { ZONE, DAY, at, NOW, planned, task, block, open, dialog, raisedCard, noCheckIn } from './today-testing';
 
 afterEach(cleanup);
 
 describe('the Done today line', () => {
   it('ends Today, says nothing is finished until something is, and opens Done on today', { timeout: 15000 }, async () => {
     const t = await open(async (w) => {
+      await noCheckIn(w);
       await task(w, 't1', 'Write the report');
       await block(w, 'b1', 't1', '13:00', '15:00');
     });
@@ -29,6 +30,7 @@ describe('the Done today line', () => {
 
 describe('the Now card', () => {
   const day = async (w: Writer) => {
+    await noCheckIn(w);
     await task(w, 't1', 'Write the report');
     await block(w, 'b1', 't1', '13:00', '15:00');
     await w.create('task', { kind: 'one_off', title: 'Paint the fence' }, 't2');

@@ -45,8 +45,10 @@ export function timezoneWithRoom(now = new Date()): string | undefined {
  */
 export async function putPromptsAway(page: Page): Promise<void> {
   // Block finished is the last release's name for Block ended, which compat's old bundle still shows.
-  await page.addLocatorHandler(page.locator('[role=dialog], .striprow').and(page.getByLabel(/^(Block ended|Block finished|\d+ missed blocks?|Have you started\?)$/)), (prompt) =>
-    prompt.dispatchEvent('keydown', { key: 'Escape' }),
+  // On desktop a few can ask at once, each in a row of its own.
+  const asking = page.locator('[role=dialog], .striprow').and(page.getByLabel(/^(Block ended|Block finished|\d+ missed blocks?|Have you started\?)$/));
+  await page.addLocatorHandler(asking.first(), () =>
+    asking.evaluateAll((els) => els.forEach((el) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))),
   );
 }
 

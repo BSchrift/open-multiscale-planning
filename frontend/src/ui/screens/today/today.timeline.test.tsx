@@ -97,7 +97,7 @@ describe('the timeline', () => {
       expect(await screen.findByText('Started Write the report. It now runs 2pm to 3pm. Stopped Paint the fence at 2pm.')).toBeVisible();
       const prompt = await dialog('Block ended');
       expect(within(prompt).getByText('Paint the fence')).toBeVisible();
-      expect(within(prompt).getByText('1h spent.')).toBeVisible();
+      expect(within(prompt).getByText('1h worked')).toBeVisible();
       // It was stopped, so it isn't still going.
       expect(within(prompt).queryByRole('button', { name: /Still going/ })).toBeNull();
       await userEvent.click(within(prompt).getByRole('button', { name: 'Partly: Paint the fence' }));

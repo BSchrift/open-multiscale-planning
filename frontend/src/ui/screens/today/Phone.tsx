@@ -683,7 +683,7 @@ function WaitingSheet(props: {
         {/* Schedule places the week's picks and practices, not work that didn't get done. */}
         {all.some((x) => !x.carried) && lane && (
           <Button type="button" onClick={() => nav.openFlow('planning', { week: lane.week, step: 'schedule' })}>
-            Schedule one at a time
+            Schedule…
           </Button>
         )}
         {lane && !other && (

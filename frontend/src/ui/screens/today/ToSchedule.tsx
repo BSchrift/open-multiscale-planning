@@ -106,9 +106,8 @@ export function waitingOf(lane: Lane, date: LocalDate, missed: Missed, at: { fol
   };
 }
 
-/** How much of the week's work still waits for a time, each practice once and tasks with a day too, as planning's Schedule lists it. */
-export const toPlaceOn = (model: WeekModel) =>
-  new Set(model.unscheduled.filter((x) => !x.carried && x.kind !== 'planning').map((x) => x.practice?.id ?? x.id)).size;
+/** How many of the week's picks and practices still wait for a time, each practice once, as planning's Schedule lists them. */
+export const toPlaceOn = (model: WeekModel) => new Set(model.unscheduled.filter((x) => x.picked || x.practice).map((x) => x.practice?.id ?? x.id)).size;
 
 /** Opens planning on its Schedule step, where a planned week changes. */
 export function ChangePlan(props: { week: LocalDate }) {

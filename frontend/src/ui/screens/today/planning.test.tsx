@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { instantAt } from '../../../core/time-testing';
 import { weekPlanningId } from '../../../core/planning';
-import { getRecord, listRecords, weekPlanId } from '../../../core/records';
+import { getRecord, listRecords, weekPickId, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { Layout } from '../../app/registry';
 import { renderScreen } from '../../app/testing';
@@ -279,6 +279,25 @@ describe('the card learns', () => {
     await userEvent.click(within(c).getByRole('button', { name: 'Keep going' }));
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: NEXT } });
     expect(await blocksOf(t, NEXT_ID)).toMatchObject([{ start: FRIDAY, end: at('2026-11-06', '10:15') }]);
+  });
+
+  it('left on Schedule, it counts what the step still has to place: each pick, and a practice once', async () => {
+    localStorage.setItem(`multiscale.planning.step.${THIS}`, '2');
+    const at9 = at('2026-11-04', '09:00');
+    await renderScreen('today', {
+      now: at9,
+      zone: ZONE,
+      seed: async (w) => {
+        await w.create('week_plan', { week_start: THIS, planning_min: 12, planning_started_at: at9 }, weekPlanId(THIS));
+        await w.create('practice', { title: 'Piano', target_min: 30, per: 'day', state: 'active' }, 'pr');
+        await w.create('project', { title: 'Annual report', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p');
+        await w.create('task', { kind: 'project', project_id: 'p', title: 'Draft the summary', estimate_min: 60 }, 't');
+        await w.create('week_pick', { week_start: THIS, task_id: 't', minutes: 60 }, weekPickId(THIS, 't'));
+      },
+    });
+    const c = await card('Plan Nov 4 to 8');
+    await waitFor(() => expect(c.querySelector('.plancounts')).toHaveTextContent('On Schedule · 2 to place'));
+    localStorage.removeItem(`multiscale.planning.step.${THIS}`);
   });
 });
 

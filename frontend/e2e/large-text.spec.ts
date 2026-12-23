@@ -330,7 +330,7 @@ for (const size of [0, 53]) {
     await page.clock.install({ time: new Date(at(2, '14:10')) });
     await openSeeded(page, toPlan);
     await startPlanningOnToday(page);
-    await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Pick', exact: true }).click();
+    await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Pick tasks' }).click();
     if (size) await textSize(page, size);
     const row = page.locator('.planning .tk.editrow').filter({ has: page.getByRole('button', { name: 'Write chapter two', exact: true }) });
     await expect(row).toBeVisible();
@@ -419,7 +419,7 @@ test("at the largest text, the task popup's and the note popup's Delete, Cancel 
   await page.clock.install({ time: new Date(at(2, '14:10')) });
   await openSeeded(page, [...toPlan, { type: 'memo', id: 'n1', fields: { title: 'Gift ideas for Mum', saved_on: '2026-10-28' } }]);
   await startPlanningOnToday(page);
-  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Pick', exact: true }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Pick tasks' }).click();
   await textSize(page, 53);
   await page.getByRole('button', { name: /^Write chapter two/ }).click();
   const task = page.getByRole('dialog', { name: 'Write chapter two' });
@@ -559,7 +559,7 @@ test("at the largest text, Pick's time popover keeps its week pills inside it, e
   await page.clock.install({ time: new Date(at(2, '14:10')) });
   await openSeeded(page, toPlan);
   await startPlanningOnToday(page);
-  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Pick', exact: true }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Pick tasks' }).click();
   await textSize(page, 53);
   // The first press adds it to the week, and its time button then opens the popover, with the pills of a task in the week.
   await page.getByRole('button', { name: /^Add .* to this week: Write chapter two$/ }).click();
@@ -590,7 +590,7 @@ test("at the largest text, Pick's project names keep their words inside them and
   await page.clock.install({ time: new Date(at(2, '14:10')) });
   await openSeeded(page, toPlan);
   await startPlanningOnToday(page);
-  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Pick', exact: true }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Pick tasks' }).click();
   await textSize(page, 53);
   // Planning answers the size a moment later by letting the names wrap. Measured before then, a name is still on one
   // line held to 44pt, which its larger words spill out of.

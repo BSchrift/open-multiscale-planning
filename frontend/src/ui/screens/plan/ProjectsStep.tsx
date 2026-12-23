@@ -348,7 +348,8 @@ function ProjectRow(props: RowProps) {
         day,
         cls: dotCls(m),
         fixed: reached,
-        tip: `Milestone: ${m.title}, ${drag?.id === m.id ? whereTip(m, day) : what}`,
+        tip: `Milestone: ${m.title}, ${what}`,
+        moving: drag?.id === m.id && whereTip(m, day),
         grab: grab(m.id, (d) => (d < on ? on : d), (d) => redate(m, droppedAt(plan, m, d, st, ctx))),
         edit: edit(m.id),
       };
@@ -358,7 +359,8 @@ function ProjectRow(props: RowProps) {
       day: dayOf('done', project.end),
       cls: `done${doneOn ? ' on' : ''}${project.end < on ? ' late' : ''}`,
       fixed: false,
-      tip: `Project end, ${formatDate(dayOf('done', project.end))}${doneOn ? ', in this plan' : ', not in this plan'}`,
+      tip: `Project end, ${formatDate(project.end)}${doneOn ? ', in this plan' : ', not in this plan'}`,
+      moving: drag?.id === 'done' && formatDate(drag.day),
       grab: grab('done', (d) => (d < lowest ? lowest : d), (d) => d !== project.end && run(doneTo(plan, d, st, ctx))),
       edit: edit('done'),
     },
@@ -431,6 +433,12 @@ function ProjectRow(props: RowProps) {
         return (
           <button key={d.key} type="button" className={`cttip${drag?.id === d.key ? ' drag' : ''}`} style={style} aria-label={`${d.tip}. Update date`} data-tip={d.tip} onPointerDown={d.grab} onClick={d.edit}>
             <span className={`pdot ${d.cls}`.trim()} />
+            {/* The day it would land on, while it's dragged; the change says it once it's let go. */}
+            {d.moving && (
+              <span className="dragday" aria-hidden="true">
+                {d.moving}
+              </span>
+            )}
           </button>
         );
       })}
@@ -839,7 +847,7 @@ function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; 
   const from = drag?.day ?? s.from!;
   const to = s.to ? addDays(from, length) : null;
   const when = onceWhen({ type: 'once', from, to });
-  const tip = `One off: ${task.title}, ${when}`;
+  const tip = `One off: ${task.title}, ${onceWhen(s)}`;
   const commit = (d: LocalDate) => {
     if (d !== s.from) void setDates(act, task, moveOnce(s, d));
   };
@@ -863,7 +871,13 @@ function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; 
           data-tip={tip}
           onPointerDown={grab('date', (d) => [addDays(d, -half), on].sort().pop()!, commit)}
           onClick={() => !dragged.current && setEditing(true)}
-        />
+        >
+          {drag && (
+            <span className="dragday" aria-hidden="true">
+              {when}
+            </span>
+          )}
+        </button>
       )}
     </Track>
   );

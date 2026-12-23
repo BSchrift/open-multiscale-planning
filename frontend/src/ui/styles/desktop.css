@@ -158,6 +158,7 @@
 :where([data-layout='desktop']) .planshowrow{display:flex;align-items:baseline;gap:var(--space-2)}
 :where([data-layout='desktop']) .oomark{position:absolute;top:13px;height:10px;min-width:10px;padding:0;border:0;border-radius:var(--radius-block);background:var(--oneoff);cursor:ew-resize;touch-action:none;z-index:calc(var(--z-raised) + 1)}
 :where([data-layout='desktop']) .oomark::before{content:'';position:absolute;inset:-13px -6px}
+:where([data-layout='desktop']) .dragday{position:absolute;bottom:100%;left:50%;z-index:calc(var(--z-raised) + 4);transform:translateX(-50%);padding:var(--space-1) var(--space-2);border-radius:var(--radius-block);background:var(--ink);color:var(--card);font-size:var(--fs-caption);font-weight:var(--fw-regular);white-space:nowrap;pointer-events:none}
 :where([data-layout='desktop']) .collane{position:relative}
 :where([data-layout='desktop']) .oochip{position:absolute;left:0;z-index:calc(var(--z-raised) + 1);height:24px;padding:0 var(--space-2);border:1px solid var(--oneoff);border-left-width:4px;border-radius:var(--radius-block);background:var(--oneoff-tint);color:var(--oneoff-ink);font-size:var(--fs-caption);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 :where([data-layout='desktop']) .pickside .between{flex-wrap:nowrap}

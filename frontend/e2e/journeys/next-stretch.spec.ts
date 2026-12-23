@@ -21,7 +21,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await tab(page, phone, 'Plan');
   const plan = pane(page, 'Plan');
   await plan.getByRole('button', { name: 'Plan your first stretch' }).click();
-  await expect(page.getByText('Your first stretch: Dec 7 to Dec 31')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dec 7 to Dec 31, change dates' })).toBeVisible();
   await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: /Finish$/ }).click();
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(page.getByText('Planned Dec 7 to Dec 31.')).toBeVisible();

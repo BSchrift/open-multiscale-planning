@@ -650,3 +650,12 @@ test('a press held on time gone by drafts nothing, and a toast says why; a quick
   await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('the now line ends with the event it runs behind', async ({ page }) => {
+  const lunch: Seed = { type: 'calendar', id: 'calendar', fields: { connected: true, events: [{ id: 'e1', calendar: 'g', title: 'Lunch with Ana', start: at('13:30'), end: at('14:30') }] } as Seed['fields'] };
+  await open(page, [planned, project, report, block('b1', { task_id: 't1' }, '16:00', '17:00'), lunch]);
+  await settled(page);
+  const right = (selector: string) => page.locator(selector).first().evaluate((el) => el.getBoundingClientRect().right);
+  await expect(page.locator('.day > .nowline')).toHaveCount(1);
+  expect(await right('.day > .nowline')).toBeCloseTo(await right('.day > .cev:has-text("Lunch with Ana")'), 0);
+});

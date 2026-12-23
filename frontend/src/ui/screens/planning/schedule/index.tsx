@@ -427,7 +427,6 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const taskId = cur ? cur.task?.id : editB && isTaskBlock(editB.kind) ? editB.task_id : null;
   const name = taskId ? <TaskName className="rowname" id={taskId} title={title} /> : title;
   const when = b ? `${dayName(b.date)}, ${slotRange(b)} (${formatMinutes(len)})` : '';
-  const context = cur ? cur.context : editB?.kind === 'practice' ? 'Practice' : editB?.kind === 'one_off' ? 'One offs' : editB?.kind === 'inbox' ? 'Inbox' : 'Project';
   const amount =
     !cur || editB || !draftSlot
       ? ''
@@ -465,7 +464,6 @@ export function ScheduleStep(props: ScheduleStepProps) {
   // A practice's other sessions this week, as Place the rest would put them.
   const also = cur?.practice && !editB && usual && usual.length > 1 ? usual.filter((x) => !same(x, usual[0]!)) : [];
   const alsoText = also.length ? `Also this week: ${new Intl.ListFormat('en-GB').format(also.map((x) => `${formatWeekday(x.date)}, ${formatTimeOfDay(x.start)}`))}.` : '';
-  const oneOffCls = (cur?.oneOff ?? editB?.kind === 'one_off') ? 'schoneoff' : '';
   const curKind = cur?.practice ? 'practice' : cur?.oneOff ? 'one_off' : 'project';
 
   const rowParts = (r: SchedRow, i: number) => {
@@ -569,9 +567,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
     </div>
   );
 
-  const buttons = (cls: string) =>
-    editB ? (
-      <div className="row schacts">
+  const editActions = (cls: string) =>
+    editB && (
+      <>
         {/* Not Done: that marks a task done wherever else a block offers it, and this only stops changing the block. */}
         <Button variant="primary" className={cls} type="button" onClick={done}>
           Done editing
@@ -585,25 +583,26 @@ export function ScheduleStep(props: ScheduleStepProps) {
         <Button className={cls} type="button" onClick={() => void remove(editB)}>
           Remove from calendar
         </Button>
-      </div>
-    ) : (
-      <div className="row">
-        {draftSlot && (
-          <Button variant="primary" className={cls} type="button" onClick={() => void place()}>
-            Place here
-          </Button>
-        )}
-        {skipDay ? (
-          <Button className={cls} type="button" onClick={() => void skipThatDay()}>
-            Skip {DAY_NAMES[weekday(skipDay)]}
-          </Button>
-        ) : (
-          <Button className={cls} type="button" onClick={skip}>
-            Skip for now
-          </Button>
-        )}
-      </div>
+      </>
     );
+  /** The placing bar's words and buttons, the same on desktop and phone. */
+  const placeMeta = (
+    <>
+      <span>{cur ? cur.context : placeOf(data.records, taskId, editB?.kind ?? curKind)}</span>
+      {b && (
+        <>
+          {' '}
+          · <span>{when}</span>
+        </>
+      )}
+    </>
+  );
+  const placeButtons = {
+    verb: 'Place here' as const,
+    blocked: !draftSlot,
+    onPlace: () => void place(),
+    cancel: skipDay ? { label: `Skip ${DAY_NAMES[weekday(skipDay)]}`, run: () => void skipThatDay() } : { label: 'Skip for now', run: skip },
+  };
   const said = (
     <>
       {amount && <div className="small">{amount}</div>}
@@ -731,25 +730,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
                 name={title}
                 title={name}
                 titleRef={nowRef}
-                meta={
-                  <>
-                    <span>{cur ? cur.context : placeOf(data.records, taskId, editB?.kind ?? curKind)}</span>
-                    {b && (
-                      <>
-                        {' '}
-                        · <span>{when}</span>
-                      </>
-                    )}
-                  </>
-                }
-                {...(editB
-                  ? { label: `Changing ${title}`, actions: buttons('') }
-                  : {
-                      verb: 'Place here' as const,
-                      blocked: !draftSlot,
-                      onPlace: () => void place(),
-                      cancel: skipDay ? { label: `Skip ${DAY_NAMES[weekday(skipDay)]}`, run: () => void skipThatDay() } : { label: 'Skip for now', run: skip },
-                    })}
+                meta={placeMeta}
+                {...(editB ? { label: `Changing ${title}`, actions: editActions('') } : placeButtons)}
               >
                 {said}
               </PlaceBar>
@@ -919,17 +901,31 @@ export function ScheduleStep(props: ScheduleStepProps) {
               {noneText && <p className="small quiet">{noneText}</p>}
             </div>
           ) : (
-            <>
-              <div ref={dockRef} className={oneOffCls}>
-                <div className="strong">{name}</div>
-                <div className="small quiet">{context}</div>
-                {b && (
-                  <div className="small strong" role="status">
-                    {when}
-                  </div>
-                )}
-                {said}
-              </div>
+            <PlaceBar
+              docked
+              name={title}
+              title={name}
+              titleRef={dockRef}
+              {...(editB ? { label: `Changing ${title}` } : {})}
+              meta={placeMeta}
+              {...(away && b
+                ? {
+                    actions: (
+                      <>
+                        <Button variant="primary" className="grow" type="button" onClick={() => moveTo({ date: day, start: here?.start ?? closestFit(day, b.start, len, kind, ctxOut) ?? b.start })}>
+                          Move to {dayName(day)}
+                        </Button>
+                        <Button className="grow" type="button" onClick={() => setLook({ key: curKey, date: b.date })}>
+                          Back to {dayName(b.date)}
+                        </Button>
+                      </>
+                    ),
+                  }
+                : editB
+                  ? { actions: editActions('grow') }
+                  : placeButtons)}
+            >
+              {said}
               {b && (
                 <div className="row schlen">
                   <label className="small quiet" htmlFor={lenId}>
@@ -950,19 +946,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                   <span className="small strong">{formatMinutes(len)}</span>
                 </div>
               )}
-              {away && b ? (
-                <div className="row">
-                  <Button variant="primary" className="grow" type="button" onClick={() => moveTo({ date: day, start: here?.start ?? closestFit(day, b.start, len, kind, ctxOut) ?? b.start })}>
-                    Move to {dayName(day)}
-                  </Button>
-                  <Button className="grow" type="button" onClick={() => setLook({ key: curKey, date: b.date })}>
-                    Back to {dayName(b.date)}
-                  </Button>
-                </div>
-              ) : (
-                buttons('grow')
-              )}
-            </>
+            </PlaceBar>
           )}
         </div>
       </div>

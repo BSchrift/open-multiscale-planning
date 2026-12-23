@@ -94,6 +94,8 @@ describe('the stylesheet rules', () => {
   it('report a control hidden until hovered', () => {
     const css = '.row:not(:hover) .act { opacity: 0; } .row .act { opacity: 0.5; }';
     expect(rules(cssViolations('screens/a.css', css))).toEqual(['hover: .row:not(:hover) .act { opacity: 0 }']);
+    // × and the length bar on a calendar's block wait for the pointer.
+    expect(cssViolations('screens/a.css', '.evdrag:not(:hover):not(:focus-within) :is(.evx,.evbar) { opacity: 0; }')).toEqual([]);
   });
 
   it("report a layer's slide not multiplied by --motion-distance", () => {

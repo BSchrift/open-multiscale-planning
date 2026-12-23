@@ -37,6 +37,8 @@
 /* One that moves is a slider rather than a button, laid out and tapped like the buttons around it. */
 [data-layout='phone'] div.cev.tlhold { overflow: visible; }
 [data-layout='phone'] div.cev.tlhold::before { content: ''; position: absolute; left: 0; right: 0; top: min(0px, calc((100% - var(--tap)) / 2)); bottom: min(0px, calc((100% - var(--tap)) / 2)); }
+/* The now line ends where the blocks and events do, so none of it shows past the one it runs behind. */
+[data-layout] .day:not(.dragday) > .nowline { right: 4px; }
 /* The block under way keeps its start, so it isn't .evdrag, and still shows its bottom edge on hover. */
 [data-layout='desktop'] .cev:hover > .evh { background: var(--accent); }
 /* An Inbox item's block says Inbox under its title on phone, where no other block has a time line. */
@@ -456,6 +458,7 @@
    drawn as phone.css draws it there: blocks across the day, the one being placed in the placing colour with its grip
    and bottom edge, and closed and gone-by time washed. */
 [data-layout='desktop'] .ptday .cev { left: 4px; right: 4px; display: block; }
+[data-layout='desktop'] .ptday .day > .nowline { right: 4px; }
 [data-layout='desktop'] .ptday .cev.compact { display: flex; }
 [data-layout='desktop'] .ptday .cevt { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 [data-layout='desktop'] .ptday .cevgrip { float: left; width: var(--icon-sm); height: var(--icon-sm); margin-left: calc(-1 * var(--space-1)); }

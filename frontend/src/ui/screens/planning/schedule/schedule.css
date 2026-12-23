@@ -5,7 +5,7 @@
 [data-layout] .schday { margin-top: var(--space-1); }
 [data-layout='phone'] .schlen { flex-wrap: nowrap; }
 /* A placed task's three choices sit two to a row, so none is squeezed onto three lines. */
-[data-layout='phone'] .schacts > .btn.grow { flex: 1 1 40%; }
+[data-layout='phone'] .pksum .placebtns > .btn.grow { flex: 1 1 40%; }
 [data-layout='phone'] .schlen > label, [data-layout='phone'] .schlen > span { flex: none; }
 [data-layout='phone'] .schlen > input { flex: 1; min-width: 0; min-height: 44px; }
 [data-layout='phone'] .schmark { flex: none; width: 20px; text-align: center; }
@@ -27,14 +27,15 @@
 /* A title with nowhere to break, such as a pasted link, breaks anywhere rather than run out of its card, as a task's
    name does. */
 [data-layout] .schedbtn > span:not(.schedmark) { min-width: 0; }
-[data-layout] .schedbtn .subline, [data-layout] .pksum .flowdock > div > .strong { overflow-wrap: break-word; min-width: 0; }
+[data-layout] .schedbtn .subline, [data-layout] .pksum .flowdock .strong { overflow-wrap: break-word; min-width: 0; }
 [data-layout='desktop'] .schedx { flex: none; width: 36px; min-height: 36px; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink-3); font-size: var(--fs-heading); }
 [data-layout='desktop'] .schedx:hover { background: var(--wash); color: var(--ink); }
 /* Practices, drawn as Week draws them: teal with a double edge, and a mark of their own rather than a number. */
 [data-layout='desktop'] .schedrow.is-practice { border-left: 4px double var(--practice); border-radius: 0 var(--radius-control) var(--radius-control) 0; }
-/* The phone's dock is the placing bar there: raised, with a line edge, as Week's is. */
-[data-layout='phone'] .pksum > .flowdock { border-top-color: var(--line); background: var(--raised); }
-/* A one off's own edge, on its row in the phone's list and on the docked card while it's placed. */
+/* On phone the placing bar sits at the foot of the step, under what's left to place, drawn as it is over Today. */
+[data-layout='phone'] .pksum > .flowdock:has(> .dragbar) { padding-bottom: var(--space-3); background: var(--ground); }
+[data-layout='phone'] .pksum .tray.dragbar { position: static; }
+/* A one off's own edge, on its row in the phone's list. */
 [data-layout='phone'] .schoneoff { padding-left: var(--space-2); border-left: var(--edge) dotted var(--oneoff); }
 [data-layout] .is-practice :is(.schedmark, .schmark) { color: var(--ink-2); }
 [data-layout='phone'] .schsheet { margin: 0; padding: 0; list-style: none; }

@@ -745,7 +745,9 @@ describe('Schedule on phone', () => {
     expect(within(strip).getByRole('button', { name: /^Tue Nov 3, T 3, .*, 7am suggested, .* free$/ })).toHaveTextContent('7am');
     expect(screen.getByRole('button', { name: 'All picked tasks, 0 of 3 placed' })).toBeInTheDocument();
     expect(screen.getByText('Collect the sources', { selector: '.strong, .strong .taskname' })).toBeInTheDocument();
-    expect(screen.getByText('Mon Nov 2, 2pm to 4pm (2h)')).toBeInTheDocument();
+    // The one placing bar: its project and the time on one quiet line, then Length and the buttons.
+    expect(within(placing('Collect the sources')).getByRole('status')).toHaveTextContent('Write the report, Gather notes, overdue since Oct 18 · Mon Nov 2, 2pm to 4pm (2h)');
+    expect(within(placing('Collect the sources')).getByRole('slider', { name: 'Length' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Mon Nov 2' })).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: /^Time for Collect the sources/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));

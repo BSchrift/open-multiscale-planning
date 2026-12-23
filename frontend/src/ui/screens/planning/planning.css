@@ -23,6 +23,8 @@
    Each row wraps rather than clipping at 320px or at 200% text, the week going to its own line at the right. */
 :where([data-layout='phone']) .planning .flowtop{flex-wrap:wrap;gap:0;padding-bottom:0}
 :where([data-layout='phone']) .planning .flowtop>*{flex:1 0 100%}
+/* Seven days' hours fit side by side, 12h 30m next to 11h 30m. */
+:where([data-layout='phone']) .planning .wstrip{margin-inline:calc(-1 * var(--space-2))}
 :where([data-layout='phone']) .planning .flowhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 var(--space-2)}
 :where([data-layout='phone']) .planning .flowhead .btn.plain{padding:var(--space-2) 0;font-size:var(--fs-label)}
 :where([data-layout='phone']) .planning .flowhead .wkarrows{margin-left:auto;margin-right:calc(-1 * var(--space-3))}

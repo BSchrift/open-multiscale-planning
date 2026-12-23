@@ -124,8 +124,8 @@ function ruleViolations(file: string, text: string): Violation[] {
     if (/:hover/.test(selector) && fill && !/^(none|transparent)$/.test(fill.trim()) && selector.split(',').some((one) => PLACES.test(one))) found.push({ file, line: at, rule: 'place', text: `${selector} { background: ${fill.trim()} }` });
     if (/content:\s*attr\(data-tip\)/.test(body)) found.push({ file, line: at, rule: 'tooltip', text: `${selector} { content: attr(data-tip) }` });
     if (/\.btn\.plain$/.test(selector) && /font-weight:\s*(?!var\(--fw-strong\))/.test(body)) found.push({ file, line: at, rule: 'type', text: `${selector} { font-weight }` });
-    // A control is there at rest or not at all: never hidden until the pointer finds it.
-    if (/:not\(:hover\)/.test(selector) && /(?:^|;|\s)opacity:\s*0\s*(;|$)/.test(body)) found.push({ file, line: at, rule: 'hover', text: `${selector} { opacity: 0 }` });
+    // A control is there at rest or not at all: never hidden until the pointer finds it, but on a calendar's block.
+    if (/:not\(:hover\)/.test(selector) && !ON_BLOCK.test(selector) && /(?:^|;|\s)opacity:\s*0\s*(;|$)/.test(body)) found.push({ file, line: at, rule: 'hover', text: `${selector} { opacity: 0 }` });
   }
   // Nothing moves, grows or scales outside the no-preference guard, so with less motion it's instant. The busy spinner
   // keeps turning, slower (base.css).
@@ -159,6 +159,8 @@ const KIND_PARTS =
   /\.(kindmark|ptrow|meterfill|keyblock|keyswatch|k-(project|practice|oneoff|maint)|is-(maint|practice)|oochip|schoneoff|pi\.oo|pxghost-home|pxghost-practice|pxleave-\w+|dlname|lanecard|gbar|gdia|msdia|pdot|pspan|oomark|stbar|stdot|stdone|stplanned|seg-\w+|abar|asplit\d|sl|skey|tb|hbar|split|legend|fill|a|b|swatch)\b/;
 /** Chosen: a value being picked. The accent's tint marks nothing else. */
 const CHOSEN = /\[aria-(pressed|checked|selected)='true'\]|\.(on|chk)\b(?![\w-])/;
+/** × and the length bar on a calendar's block, which the block's menu and its keys do too: at rest they'd crowd out its name. */
+const ON_BLOCK = /\.evdrag\S* :is\(\.evx,\s*\.evbar\)$/;
 /** Lists of places, where the wash marks where you are, so nothing takes it on hover. */
 const PLACES = /\.(nav button|tabs button|steptab|flowstep|wday|schedbtn)(?![\w-])/;
 /** What changes an element's size, position or scale, in a transition's list or a keyframe. */

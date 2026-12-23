@@ -266,7 +266,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Suggested | No fill, a dashed outline in the kind's colour. |
 | Planning | A wash with an ink-3 edge. |
 | Inbox, not yet sorted | Planning's wash with a dashed ink-3 edge, the inbox icon and the word Inbox. Once Process files it, it takes its kind's look. |
-| Time range (`RangeRail`) | Not a block, since it holds no time: a rail along the lane's trailing edge across its hours, in the kind's colour and edge style (solid, dotted or dashed), and at its top, with no box, the check circle, the name, the clock and the hours. Blocks across it keep clear of the rail; where a block or an event shares the row's time, the row keeps to the rail's side and that keeps to the other. Missed, the rail takes the line colour and the row shows the dashed-ring badge and the red Overdue pill. On Week's narrow columns the row is the circle and as much of the name as fits, the full name on hover and focus. |
+| Time range (`RangeRail`) | Not a block, since it holds no time: a rail along the lane's trailing edge across its hours, in the kind's colour and edge style (solid, dotted or dashed), and at its top, with no box, the check circle, the name, the clock and the hours. Blocks across it keep clear of the rail; where a block or an event shares the row's time, the row keeps to the rail's side and that keeps to the other. On phone the row beside one is the circle and the name, with the clock and the hours only in its accessible name. Missed, the rail takes the line colour and the row shows the dashed-ring badge and the red Overdue pill. On Week's narrow columns the row is the circle and as much of the name as fits, the full name on hover and focus. |
 | Another calendar's event | Grey stripes with a line-coloured edge. |
 | Another calendar's event that has ended, in the phone's list | The card, keeping its line-coloured edge, since no current-time line passes it there. |
 | Information only | No fill, a dashed line-coloured outline. |
@@ -591,7 +591,8 @@ bar, a sheet, a flow or a block's question is up.
   no tag colour read outside `components/ds/tags.css`;
   no text glyph used as an icon; no button built by hand from the `btn` or `link` class outside `components/ds`; no
   `overflow-wrap: anywhere` outside addresses and descriptions, and no `hyphens: auto`; no sticky or fixed surface on a
-  see-through background, other than the scrims and the cleared Inbox's veil; no control hidden until hovered; no
+  see-through background, other than the scrims and the cleared Inbox's veil; no control hidden until hovered, other than × and the length
+  bar on a calendar's block; no
   layer's slide that ignores `--motion-distance`; nothing that moves or grows outside `prefers-reduced-motion:
   no-preference`; no `aria-modal`, and no `inert` set outside the layer stack; no
   destructive Yes in the accent; a spinner that turns no faster with reduced motion; a kind's colour only where a kind is

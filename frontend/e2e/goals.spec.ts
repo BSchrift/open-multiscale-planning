@@ -308,3 +308,24 @@ test('builds Mon, Tue and Fri with Friday at 9:30, which reopens as kept, with c
   await editor.getByRole('button', { name: 'Cancel' }).click();
   expect(errors).toEqual([]);
 });
+
+test("phone: the browser's back button returns from a project to Goals, on its row, and Back in the app leaves nothing behind it", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'on desktop a project opens in place');
+  await openGoals(page);
+  const goals = page.getByRole('heading', { level: 1, name: 'Goals' });
+  const project = page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' });
+  await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
+  await page.getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
+  await expect(project).toBeVisible();
+  await page.goBack();
+  await expect(goals).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Bake a sourdough loaf/ })).toBeVisible();
+
+  // Back in the app takes the browser's step with it: its depth is Goals' own again.
+  await page.getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
+  await expect(project).toBeVisible();
+  expect(await page.evaluate(() => history.state?.navDepth)).toBe(1);
+  await page.getByRole('button', { name: 'Back to Goals' }).click();
+  await expect(goals).toBeVisible();
+  await expect.poll(() => page.evaluate(() => history.state?.navDepth ?? 0)).toBe(0);
+});

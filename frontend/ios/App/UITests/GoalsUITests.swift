@@ -31,7 +31,7 @@ final class GoalsUITests: ShellTestCase {
         gone(name)
         app.tap(settings, until: name)
         app.replaceText(in: name, with: "Draft ten chapters\n")
-        app.tapAway(app.webText("Saved Draft ten chapters."))
+        app.tapAway(app.webText("Changed Draft ten chapters."))
 
         // Drop and Mark done each ask first, in place of their buttons and of the sheet's own Cancel.
         app.tap(settings, until: name)
@@ -152,8 +152,8 @@ final class GoalsUITests: ShellTestCase {
         let days = app.labeled("Time on each day")
         app.tapLabeled("Different time on some days", until: days)
         app.pickTime(hour: "9", minute: "30", for: app.control(labeled: "Friday", in: days))
-        // The summary as VoiceOver reads it.
-        let summary = app.webText("Summary: 15 minutes on Monday and Tuesday at 7 AM, Friday at 9:30 AM")
+        // The When row, as VoiceOver reads it.
+        let summary = app.labeled("When, 15 minutes on Monday and Tuesday at 7 AM, Friday at 9:30 AM")
         exists(summary)
         app.tapWeb("Save")
         // Its sessions placed at 7am on the days now left out come off, which the same toast goes on to say.
@@ -165,12 +165,14 @@ final class GoalsUITests: ShellTestCase {
 
         // Linked to a goal, it moves under it, so the place for practices with no goal goes. The toast's Undo keeps that
         // place; linked again, the place goes.
+        app.tapLabeled("Where, No goal", until: app.labeled("Goal, No goal"))
         app.pickGoal("Run a 10k", showing: "No goal")
         app.tapWeb("Save")
-        exists(app.webText("Saved Stretch."))
+        exists(app.webText("Changed Stretch."))
         app.tapWeb("Undo")
         exists(noGoal)
         app.tapLabeled(startingWith: "Stretch", until: weekdays)
+        app.tapLabeled("Where, No goal", until: app.labeled("Goal, No goal"))
         app.pickGoal("Run a 10k", showing: "No goal")
         app.tapWeb("Save")
         gone(noGoal)

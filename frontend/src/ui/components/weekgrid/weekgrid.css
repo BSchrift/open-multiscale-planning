@@ -14,11 +14,13 @@
 [data-layout] .colhead.dnhead:hover .strong { text-decoration: underline; text-underline-offset: 2px; }
 /* What was done, then the time worked, on a second line where the column is narrow. A dot parts them on one line: each
    part has it drawn before it, in room the line's start is pulled back over and cut off. */
-[data-layout] .colhead .dnlink, [data-layout] .colhead.tight .dnlink { overflow: hidden; color: var(--ink-3); font-weight: var(--fw-regular); }
+[data-layout] .colhead .dnlink, [data-layout] .colhead.tight .dnlink { clip-path: inset(0 -1em 0 0); color: var(--ink-3); font-weight: var(--fw-regular); }
 [data-layout] .dnlink > span { display: flex; flex-wrap: wrap; align-items: baseline; margin-left: -1em; }
-[data-layout] .dnlink > span > span { white-space: nowrap; }
-[data-layout] .dnlink > span > span::before { content: '·'; display: inline-block; width: 1em; text-align: center; }
-[data-layout] .dnlink .ico { vertical-align: -0.2em; }
+[data-layout] .dnlink > span > span { display: inline-flex; align-items: center; white-space: nowrap; }
+[data-layout] .dnlink > span > span::before { content: '·'; width: 1em; text-align: center; }
+/* A narrow column keeps the words whole and drops the chevron. */
+[data-layout] .colhead.dnhead { container-type: inline-size; }
+@container (max-width: 8.5em) { [data-layout] .dnlink .ico { display: none; } }
 /* While editing, a block that can change shows how instead of a sentence saying so: the drag grip before its title and a
    bar in its bottom corner, where the phone's handle sits, in the block's own ink, beside × (desktop.css). The title's
    first line runs between the grip and ×, each a pixel shorter than drawn so its second line runs under them, the full

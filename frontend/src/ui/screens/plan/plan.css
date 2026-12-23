@@ -684,7 +684,7 @@
 }
 
 /* The key sits directly under the rows. */
-[data-layout] .stproj .tlkey {
+[data-layout] .stproj > .tlkey {
   padding: var(--space-2) 0;
   border-top: var(--border-hairline) solid var(--hairline);
 }
@@ -730,6 +730,12 @@
   position: absolute;
   inset: var(--space-2) auto var(--space-2) 0;
   border-left: var(--edge) dotted var(--oneoff);
+}
+
+/* Phone puts its rule under its name, which the mark stays beside. */
+[data-layout='phone'] .stitem > .kindmark {
+  align-self: flex-start;
+  margin-top: calc((1lh - 1em) / 2);
 }
 
 /* On phone This week is one button, so its title is drawn at Heading in place of a heading inside it. */
@@ -963,4 +969,22 @@
 :root[data-text='large'] [data-layout] .stline {
   flex-direction: column;
   align-items: flex-start;
+}
+
+/* Phone: a planned milestone's date drops under its name there, so neither breaks mid-word. */
+:root[data-text='large'] [data-layout='phone'] .planshowrow {
+  flex-wrap: wrap;
+}
+
+:root[data-text='large'] [data-layout='phone'] .planshowrow > .msdia {
+  flex: none;
+}
+
+:root[data-text='large'] [data-layout='phone'] .planshowrow > .grow {
+  flex-basis: calc(100% - var(--space-8));
+}
+
+:root[data-text='large'] [data-layout='phone'] .planshowrow > :last-child {
+  max-width: none;
+  text-align: start;
 }

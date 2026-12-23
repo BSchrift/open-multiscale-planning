@@ -78,10 +78,8 @@ for (const scheme of ['light', 'dark'] as const) {
     // Yesterday's two missed blocks: the sheet opens by itself on desktop; on phone they wait behind Today's row of
     // what's waiting.
     if (phone) {
-      // On today the row opens Plan today, which starts with them.
-      await dialog(page, 'Plan today', () => page.getByRole('button', { name: '2 to answer' }).click());
-      await page.getByRole('button', { name: '2 to answer' }).click();
-      await dialog(page, '2 blocks to answer', () => page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: 'Answer' }).click());
+      // With nothing left to schedule, the strip footer's row opens them at once.
+      await dialog(page, '2 blocks to answer', () => page.getByRole('button', { name: '2 to answer' }).click());
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
     } else {

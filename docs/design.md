@@ -135,7 +135,7 @@ One family, Instrument Sans, self-hosted. Seven text styles at two weights, 400 
 Phone sizes are set under `[data-layout='phone']`. In the iPhone app they're in points that follow the phone's text-size
 setting: the root takes Body's size from the phone (`font: -apple-system-body`, 17pt at the default setting) and every
 style keeps its ratio to it, so at the default each matches its Apple text style. Layouts must survive text at 200%.
-Bars of fixed columns, the tab bar, a flow's steps and the days of Today's week strip, take Caption only as far as its size at 23pt
+Bars of fixed columns, the tab bar, a flow's steps and the week strip with its head and foot, take Caption only as far as its size at 23pt
 Body, the largest of the usual sizes, as iOS's own bars do; past it their words would run into each other. Each of their
 controls' names says its words in full.
 
@@ -379,8 +379,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   tall on the wash, its parts stacked in kind order (project, practice, one off) with a 2px gap in the surface's colour, or
   `bare` for a single fill. `apart` hides it where words beside it say the same.
 - **`FitBar`** (`components/week`): how full a week is, everywhere it's drawn: a `Meter` of what's planned against the week's
-  open time, with a change not made yet shown pale after it. Its words come from `numbersWords`: "13h 45m planned · 53h 15m
-  free", or "2h over".
+  open time, with a change not made yet shown pale after it. **`WeekSum`** is the bar with its words from `numbersWords`:
+  "13h 45m planned · 53h 15m free", or "13h 45m planned · 2h over" with the warning icon before what's over.
 - **`KindMark`** and **`CalendarKey`**: a kind's edge as a small mark beside its name, and the key that lists every
   kind's edge and, with `strip`, the day strip's free, planned, busy, unavailable, this task and suggested. **`TimelineKey`**
   is a project timeline's, for its diamonds: in plan, done, overdue and a one off's.

@@ -61,7 +61,6 @@ async function openOnPhone(page: Page) {
   await page.clock.install({ time: new Date(at(TUE, '14:00')) });
   await openSeeded(page, records);
   await page.getByRole('button', { name: '5 to answer' }).click();
-  await page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: 'Answer' }).click();
   return errors;
 }
 
@@ -192,7 +191,6 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   await touchDrag(page, two.locator('.missgrab'), { x: top.x + top.width / 2, y: top.y + 200 }, 0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: /2 to answer$/ }).click();
-  await page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: 'Answer' }).click();
   await expect(two).toBeVisible();
   expect(errors).toEqual([]);
 });

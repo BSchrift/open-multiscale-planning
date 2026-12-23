@@ -79,7 +79,7 @@ test('Week shows them as planned, and the day whose time is taken waits above it
   const week = pane(page, phone ? 'Today' : 'Week');
   if (phone) {
     await (await openStrip(page)).getByRole('button', { name: /^Thu/ }).tap();
-    await page.getByRole('button', { name: /^Next week: \d+ to schedule/ }).tap();
+    await page.getByRole('button', { name: /^\d+ next week/ }).tap();
     const card = page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Morning run, Thu, 7am is taken, Practice, 30m, to schedule' });
     await expect(card).toBeVisible();
     await expect(card.getByText('Thu · 7am is taken')).toBeVisible();

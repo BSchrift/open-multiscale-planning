@@ -160,7 +160,15 @@ export async function timeEstimateDrag(page: Page): Promise<number> {
   });
   // From Week, which offers this week's planning, or next week's once this one is planned.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week', exact: true }).click();
-  await page.locator(".pane[aria-label='Week']:visible").getByRole('button', { name: /^(Start planning|Plan next week)$/ }).click(NETWORK);
+  const week = page.locator(".pane[aria-label='Week']:visible");
+  const start = week.getByRole('button', { name: /^(Start planning|Keep going)$/ });
+  const more = week.getByRole('button', { name: /^More/ });
+  await start.or(week.getByRole('button', { name: "Change this week's plan" })).first().waitFor(NETWORK);
+  if (await start.count()) await start.first().click(NETWORK);
+  else {
+    await more.click(NETWORK);
+    await page.getByRole('menuitem', { name: 'Plan next week' }).click(NETWORK);
+  }
   // With items in the Inbox planning opens there; with none it opens on Pick tasks. It shows its first step only once it
   // knows which.
   const toPick = page.getByRole('button', { name: 'Continue to picking tasks' });

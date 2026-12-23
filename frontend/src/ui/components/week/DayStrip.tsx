@@ -113,19 +113,34 @@ export function DayStrip(props: {
               <span>{LETTERS[i]} </span>
               <span className={date === today ? 'todayfig' : undefined}>{Number(date.slice(8))}</span>
             </span>{' '}
-            {tasks > 0 && (
-              <span className="wtasks" aria-hidden="true">
-                <Icon name="list" size={16} />
-                {tasks}
+            {(tasks > 0 || !!waiting) && (
+              <span className="wmarks" aria-hidden="true">
+                {tasks > 0 && (
+                  <span className="wtasks">
+                    <Icon name="list" size={16} />
+                    {tasks}
+                  </span>
+                )}
+                {!!waiting && <Icon name="clock" size={16} />}
               </span>
             )}{' '}
-            {!!waiting && <Icon name="clock" size="text" className="wwait" />}
             {/* A suggestion at the block's own time is the block. */}
             <DayShape ctx={ctx} placed={props.placed} date={date} draft={draft} suggested={suggested && !(draft?.date === date && draft.start === suggested.start) ? suggested : null} />{' '}
             {props.suggestions ? (
               <>
                 <span className="wfree">{freeText}</span>{' '}
-                <span className="wsug">{time || (noFit ? 'No slot' : '')}</span>
+                <span className="wsug">
+                  {time ? (
+                    // At the largest text a time breaks before am or pm, rather than run into the next day's.
+                    <>
+                      {time.slice(0, -2)}
+                      <wbr />
+                      {time.slice(-2)}
+                    </>
+                  ) : (
+                    noFit && 'No slot'
+                  )}
+                </span>
               </>
             ) : (
               <span className="wfree">{noFit ? 'No slot' : freeText}</span>

@@ -30,15 +30,10 @@
   font-weight: var(--fw-strong);
 }
 
-/* A day with work waiting for it in To schedule, such as a set day's practice session. */
-[data-layout] .wday {
-  position: relative;
-}
-
-[data-layout] .wwait {
-  position: absolute;
-  top: 2px;
-  right: 2px;
+/* Under a day's date: how many tasks are on its list, and a clock while work waits for it in To schedule. */
+[data-layout] .wmarks {
+  display: inline-flex;
+  align-items: center;
   color: var(--ink-2);
 }
 
@@ -223,9 +218,13 @@
 }
 
 /* At the larger text sizes a day's hours and its minutes take a line each, rather than run into the next day's. */
-[data-layout='phone'] .sfdays .wfree {
+[data-layout='phone'] .wstrip :is(.wfree, .wsug) {
   white-space: normal;
   text-align: center;
+}
+
+:root[data-text='large'] [data-layout='phone'] .wday.sched {
+  height: auto;
 }
 
 [data-layout='phone'] .sfdays .wshape {

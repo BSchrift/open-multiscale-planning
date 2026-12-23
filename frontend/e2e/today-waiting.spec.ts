@@ -69,7 +69,7 @@ test("work that didn't get done is a To schedule card: a suggested time places i
     notDone('b3', october(28, '10:00')),
   ]);
   // On phone, in the sheet behind Today's row of what's waiting for a time; on desktop, in To schedule above the day.
-  if (phone) await expect(page.getByRole('button', { name: '2 to schedule' })).toBeVisible();
+  if (phone) await expect(page.getByRole('button', { name: '2 today, 2 this week' })).toBeVisible();
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });
   await expect(page.getByText("2 tasks that didn't get done.")).toHaveCount(0);
   const reportCard = lane.getByRole('button', { name: 'Write the report, 1h, Not done today, Project, to schedule' });
@@ -124,6 +124,8 @@ test("on a planned week, what changed since it was planned leads the phone's To 
     project,
     report,
     notes,
+    // Still to schedule, so the phone's footer opens Plan today, which leads to the week's sheet.
+    { type: 'week_pick', id: 'pick:2026-11-02:t3', fields: { week_start: '2026-11-02', task_id: 't3', minutes: 120 } },
     // Unanswered: yesterday's, which the phone's check-in row counts, and this morning's, which this week's line counts.
     block('b5', 't1', at(1, '09:00'), at(1, '10:00')),
     block('b6', 't3', at(2, '09:00'), at(2, '10:00')),
@@ -173,11 +175,11 @@ test("on phone, To schedule's count is the week's, on Today's strip footer as on
     block('b1', 't1', at(2, '09:00'), at(2, '10:00')),
     notDone('b1', at(2, '10:00')),
   ]);
-  // The strip footer counts the week's, whichever day is shown: the pick and the work needing a new time. The one offs
-  // with a day are on their days' lists instead.
-  const count = page.getByRole('button', { name: 'This week: 2 to schedule', exact: true });
-  await expect(count).toBeVisible();
-  await (await openStrip(page)).getByRole('button', { name: /^Wed Nov 4/ }).tap();
+  // The strip footer counts what can go today and the week's: the pick and the work needing a new time. On another day it
+  // counts the week's alone. The one offs with a day are on their days' lists instead.
+  await expect(page.getByRole('button', { name: '2 today, 2 this week', exact: true })).toBeVisible();
+  const count = page.getByRole('button', { name: '2 this week', exact: true });
+  await (await openStrip(page)).getByRole('button', { name: /^Wednesday Nov 4/ }).tap();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wednesday');
   await expect(count).toBeVisible();
   for (const scheme of ['light', 'dark'] as const) {

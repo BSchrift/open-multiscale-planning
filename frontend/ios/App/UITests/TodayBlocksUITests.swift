@@ -82,9 +82,9 @@ final class TodayBlocksUITests: ShellTestCase {
         // end of the Plan today the count opens on today. The task is a card there
         // whose name says why, and it opens to its best times, as "Tue 5pm to 6pm", one of which places it at once. The
         // sheets hide the toast that says so from the tree, so the card going shows it's placed, and the count with it
-        // once the sheet is closed. The count says first which week it counts.
+        // once the sheet is closed.
         scrollTodayToTop(app)
-        let waiting = app.webElement(startingWith: "This week: 1 to schedule")
+        let waiting = app.webElement(startingWith: "1 today")
         let card = app.webButton(startingWith: "Feed the starter, 1h, Not done today, ")
         let best = app.labeled(startingWith: "Suggested times for Feed the starter").descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS ' to '")).firstMatch
@@ -169,9 +169,8 @@ final class TodayBlocksUITests: ShellTestCase {
         let waiting = app.labeled("5 to answer")
         exists(waiting)
         scrollTodayToTop(app)
-        let answer = app.webButton("Answer")
-        app.tap(waiting, until: answer)
-        app.tap(answer, until: app.labeled("5 blocks to answer"))
+        // With nothing left to schedule, the row opens them at once.
+        app.tap(waiting, until: app.labeled("5 blocks to answer"))
 
         app.tapLabeled("Not done: Mix the dough", until: app.labeled("4 blocks to answer"))
         gone(app.labeled("Not done: Mix the dough"))
@@ -195,6 +194,8 @@ final class TodayBlocksUITests: ShellTestCase {
         gone(sheet)
         // Focus going back as a sheet closes can scroll the page, so the footer is brought back to the top first.
         scrollTodayToTop(app)
+        // Three wait to be scheduled by now, so the row opens Plan today, whose Answer opens the sheet.
+        let answer = app.webButton("Answer")
         app.tap(element(app, endingWith: "2 to answer"), until: answer)
         app.tap(answer, until: sheet)
 
@@ -210,9 +211,8 @@ final class TodayBlocksUITests: ShellTestCase {
         app.tap(answer, until: prompt)
         app.tapWeb("Done")
         gone(prompt)
-        // Nothing's left to check in on, and the one not done and the two partly done wait in To schedule. The count says
-        // first which week it counts.
-        exists(app.labeled("This week: 3 to schedule"))
+        // Nothing's left to check in on, and the one not done and the two partly done wait in To schedule.
+        exists(app.labeled(startingWith: "3 today"))
     }
 
     func testAnUnplannedDayOffersNextUpAndTheWeeksPlanningSkipsWithUndoAndBothStayAfterARestart() {

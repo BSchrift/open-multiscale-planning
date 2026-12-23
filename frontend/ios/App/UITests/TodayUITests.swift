@@ -9,7 +9,7 @@ final class TodayUITests: ShellTestCase {
         // To schedule waits in the sheet behind the strip footer's count of what's waiting for a time, which on today
         // opens Plan today first, with a link to it.
         // A button that opens a sheet, which iOS types as a pop-up button: matched by its label alone.
-        let waiting = app.webElement(startingWith: "This week: 1 to schedule")
+        let waiting = app.webElement(startingWith: "1 today")
         exists(waiting)
         // Today opens scrolled down its day, the footer gone up under the folded strip: back at the top, it's in reach.
         scrollTodayToTop(app)
@@ -230,7 +230,7 @@ final class TodayUITests: ShellTestCase {
         // The rest of it waits as a card in To schedule, in the sheet behind the strip footer's count, at the top of the
         // page, through Plan today's link. The card's name says why: its line is part of the name, not text of its own.
         scrollTodayToTop(app)
-        app.openToSchedule(app.webElement(startingWith: "This week: 1 to schedule"), until: app.webButton(startingWith: "Feed the starter, Partly done today, \(set) left, "))
+        app.openToSchedule(app.webElement(startingWith: "1 today"), until: app.webButton(startingWith: "Feed the starter, Partly done today, \(set) left, "))
     }
 
     func testATapOnTodaysDaySelectsABlockAndASecondOpensIt() throws {

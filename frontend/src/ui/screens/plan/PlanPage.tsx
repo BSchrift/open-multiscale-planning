@@ -3,6 +3,7 @@
 // changes a plan: a project opens on its own page on phone and in place on desktop, where milestones and aims change.
 
 import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { addDays, formatDate, formatMonth, thisWeek } from '../../../core/dates';
 import { cadenceLabel, doneInPlan, msInPlan, planningOpens } from '../../../core/plan';
 import type { PlanContext, Stretch } from '../../../core/plan';
@@ -41,6 +42,19 @@ export function Diamond(props: { cls: string; phone: boolean }) {
     <span className="pkey" aria-hidden="true">
       <span className={`pdot ${props.cls}`.trim()} />
     </span>
+  );
+}
+
+/** A card's head: the range directly under its title, clear of any button beside them, so cards side by side line up. */
+function Head(props: { title: string; meta?: string; children?: ReactNode }) {
+  return (
+    <div className="cardhead">
+      <div className="stheadtext">
+        <h2>{props.title}</h2>
+        {props.meta && <p className="small quiet">{props.meta}</p>}
+      </div>
+      {props.children}
+    </div>
   );
 }
 
@@ -88,10 +102,9 @@ function Track(props: { row: StretchRow; st: Stretch; on: string; week: LocalDat
 }
 
 /** Where the largest text drops the shared axis: the row's span and its next date, in words under its track. */
-function spanLine(row: StretchRow, on: LocalDate) {
+function spanLine(row: StretchRow) {
   const { project } = row.plan;
-  const next = row.marks.filter((m) => !m.state.met && m.date >= on).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
-  return `${formatDate(project.start)} to ${formatDate(project.end)}${next ? ` · Next ${dayDate(next.date)}` : ''}`;
+  return `${formatDate(project.start)} to ${formatDate(project.end)}${row.nextDate ? ` · Next ${dayDate(row.nextDate)}` : ''}`;
 }
 
 function Axis(props: { st: Stretch; week: LocalDate; next: Stretch | null }) {
@@ -214,7 +227,7 @@ function StretchProjects(props: { data: PlanData; st: Stretch; axis: Stretch; ne
               <span className="sttime">
                 <Track row={row} st={st} on={on} week={week} next={next} />
                 <span className="stspanline small" aria-hidden="true">
-                  {spanLine(row, on)}
+                  {spanLine(row)}
                   {inNext && ` · ${inNext}`}
                 </span>
               </span>
@@ -231,7 +244,7 @@ function StretchProjects(props: { data: PlanData; st: Stretch; axis: Stretch; ne
             </button>
             {isOpen && (
               <div className="stdetail">
-                <ProjectBody plan={row.plan} ctx={ctx} goals={data.objectives} colourOf={(tag) => colourOf(tag, data.settings)} inPlace />
+                <ProjectBody plan={row.plan} ctx={ctx} goals={data.objectives} colourOf={(tag) => colourOf(tag, data.settings)} />
               </div>
             )}
           </div>
@@ -300,7 +313,7 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
       {`${wk.due} `}
     </span>
   ) : (
-    <span className="stdue small">Nothing due </span>
+    <span className="stdue">Nothing due </span>
   );
   // On phone the card is one button, so its title is drawn at Heading, not a heading inside it.
   const head = (
@@ -336,13 +349,11 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
   }
   return (
     <section className="card stweekcard" aria-label="This week">
-      <div className="cardhead">
-        <h2>This week</h2>
+      <Head title="This week" meta={meta}>
         <Button type="button" onClick={() => nav.go('week')}>
           Open Week
         </Button>
-      </div>
-      <p className="small quiet">{meta}</p>
+      </Head>
       {due}
       {missed && (
         <span className="stmissed">
@@ -424,10 +435,7 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
     <section className="card stcard" aria-label={name}>
       {cur || cadence || planned ? (
         <>
-          <div className="cardhead">
-            <h2>{cur ? 'This stretch' : 'Next stretch'}</h2>
-          </div>
-          <p className="small quiet">{`${range(shown ?? next)}${cadence ? ` · ${cadenceLabel(settings.plan_cadence)}` : ''}`}</p>
+          <Head title={cur ? 'This stretch' : 'Next stretch'} meta={`${range(shown ?? next)}${cadence ? ` · ${cadenceLabel(settings.plan_cadence)}` : ''}`} />
           {cur && week && counts ? (
             <>
               <p className="small stcounts">
@@ -456,11 +464,7 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
           {planning.at && <p className="small">{planning.at}</p>}
         </>
       ) : (
-        <>
-          <div className="cardhead">
-            <h2>{name}</h2>
-          </div>
-        </>
+        <Head title={name} />
       )}
       {cta && (
         <div>

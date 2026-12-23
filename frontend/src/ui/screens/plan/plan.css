@@ -548,9 +548,13 @@
   padding: 0;
 }
 
-/* Its title stays level with This stretch's beside it, whatever Open Week's height. */
+/* Its title and range stay level with This stretch's beside it, whatever Open Week's height. */
 [data-layout] .stweekcard > .cardhead {
   align-items: flex-start;
+}
+
+[data-layout] .stheadtext {
+  min-width: 0;
 }
 
 /* The overdue count's pill sits on the counts' line, and under it where there's no room. */
@@ -572,7 +576,7 @@
   font-weight: var(--fw-strong);
 }
 
-[data-layout] .stcard .small {
+[data-layout] .stcard .small:not(.quiet) {
   color: var(--ink-2);
 }
 
@@ -723,13 +727,25 @@
 }
 
 [data-layout] .stitem {
+  position: relative;
   color: var(--ink);
 }
 
-/* A one off's row: the dotted kind edge on its leading side, as on Today and Week. */
+/* A one off's row: the dotted kind edge on its leading side, as on Today and Week, clear of the lines between rows. */
 [data-layout] .stitem.k-oneoff {
   padding-left: var(--space-3);
+}
+
+[data-layout] .stitem.k-oneoff::before {
+  content: '';
+  position: absolute;
+  inset: var(--space-2) auto var(--space-2) 0;
   border-left: var(--edge) dotted var(--oneoff);
+}
+
+/* Its name starts where a project's and a one off's do, though its double edge is wider. */
+[data-layout] .stitem > .kindmark {
+  margin-right: calc(-1 * var(--border-emphasis));
 }
 
 /* On phone This week is one button, so its title is drawn at Heading in place of a heading inside it. */
@@ -738,7 +754,7 @@
   flex-direction: column;
 }
 
-[data-layout] .stweektitle {
+[data-layout] :is(.stweektitle, .stheadtext > h2) {
   font-size: var(--fs-heading);
   font-weight: var(--fw-strong);
   line-height: var(--lh-heading);

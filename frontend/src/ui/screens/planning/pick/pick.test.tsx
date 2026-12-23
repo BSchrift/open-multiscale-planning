@@ -425,8 +425,11 @@ describe('Pick tasks: two or more overdue milestones', () => {
     const scan = within(sheet).getByRole('checkbox', { name: 'Scan the albums' });
     expect(notes).toBeChecked();
     expect(scan).not.toBeChecked();
-    expect(notes.closest('li')).toHaveTextContent('Gather notesWrite the reportNov 9, was Oct 18');
-    expect(scan.closest('li')).toHaveTextContent('Scan the albumsSort the photosNov 9, was Sep 28Project ends Nov 6');
+    expect(notes.closest('li')).toHaveTextContent('Gather notesOverdueWrite the reportNov 9, was Oct 18');
+    // Each keeps its red diamond, and is ticked with the app's own checkbox.
+    expect(notes.closest('li')!.querySelector('.msdia')).toHaveClass('late');
+    expect(notes).toHaveClass('checkbox');
+    expect(scan.closest('li')).toHaveTextContent('Scan the albumsOverdueSort the photosNov 9, was Sep 28Project ends Nov 6');
     await userEvent.click(within(sheet).getByRole('button', { name: 'In 2 weeks' }));
     expect(within(sheet).getByRole('checkbox', { name: 'Gather notes' }).closest('li')).toHaveTextContent('Nov 16, was Oct 18');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Update 1 date' }));
@@ -1783,6 +1786,19 @@ describe('Pick tasks: this stretch first', () => {
     expect(toggles()[0]).toHaveFocus();
     expect(screen.queryByRole('region', { name: 'Write a cookbook' })).toBeNull();
     expect(screen.queryByText('Ask neighbours for fitter recommendations')).toBeNull();
+  });
+
+  it('on phone, a project outside this stretch says so under its name, after the reason it shows', async () => {
+    await openPlanning({
+      step: 1,
+      layout: 'phone',
+      seed: async (w) => (await seedStretch(w), setWeekPick(w, WEEK, 'c1', 60)),
+    });
+    const cookbook = await screen.findByRole('region', { name: 'Write a cookbook' });
+    const heading = within(cookbook).getByRole('heading', { level: 3 });
+    expect(heading).toHaveTextContent('Write a cookbookIn this week, 1 task in this week, outside this stretch');
+    expect(heading.nextElementSibling).toHaveTextContent(/^Outside this stretch$/);
+    expect(heading.nextElementSibling).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('until this stretch is planned every project shows, with no folds or toggle, and one line says why; so it does with no cadence', async () => {

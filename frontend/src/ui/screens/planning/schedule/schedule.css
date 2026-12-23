@@ -14,7 +14,11 @@
 [data-layout='desktop'] .planning .schedcard.card { padding: var(--space-2); }
 [data-layout='desktop'] .planning .planright.card { padding: var(--space-3) var(--space-4) var(--space-4) var(--space-2); }
 [data-layout='phone'] .planning .weektop { border-bottom: 0; background: var(--ground); }
-[data-layout='phone'] .planning .weektop > .card { padding: var(--space-3) var(--space-3); }
+[data-layout='phone'] .planning .weektop > .card { padding: var(--space-2) var(--space-3); }
+/* Under the flow's own head, the days' bars are short, so the day itself keeps the room it had. */
+[data-layout='phone'] .planning .weektop .wday.sched { min-height: 0; }
+[data-layout='phone'] .planning .weektop .wshape { flex: none; height: calc(var(--space-8) + var(--space-1)); }
+[data-layout='phone'] .planning .weektop .sl { flex: 1 1 0; height: auto; }
 [data-layout='phone'] .planning .card > .daywrap { padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-12) + var(--space-3)); }
 [data-layout='phone'] .planning .card .dragday { margin-bottom: 0; }
 /* The placing bar: the task being placed, pinned above the list, under the frame's pinned tabs and fit line, so its controls stay in reach

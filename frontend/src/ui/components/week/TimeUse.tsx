@@ -1,11 +1,12 @@
-// How a week's time is used, on desktop Week: what's planned and what's free, the fit bar of the two, each kind's time and
-// the events' in words, and the week's warnings, then what changed since the week was planned. The figures are weekNumbers', as every screen's are.
+// How a week's time is used, on desktop Week: the week-fit ring with what's planned and what's free, the fit bar of the two
+// by kind, each kind's time and the events' in words, and the week's warnings, then what changed since the week was planned. The figures are weekNumbers', as every screen's are.
 
 import type { ReactNode } from 'react';
 import { formatMinutes } from '../../../core/dates';
 import { fitState, KIND_LABELS, numbersWords } from '../../../core/weekNumbers';
 import type { NumberKind, WeekNumbers } from '../../../core/weekNumbers';
 import { FitBar } from './FitBar';
+import { FitRing } from './FitRing';
 import { Icon } from '../ds/Icon';
 import './week.css';
 
@@ -32,6 +33,7 @@ export function TimeUse(props: {
     <section className="card stack" aria-label="How this week's time is used">
       <div className="stack8">
         <div className="timeuse">
+          <FitRing share={n.share} state={fitState(n, false)} large />
           <span className="capnum">{words.planned}</span>{' '}
           <span className={n.free < 0 ? 'tufree weekover' : 'tufree'}>
             {n.free < 0 && <Icon name="warning" size={16} className="fwarn" />}

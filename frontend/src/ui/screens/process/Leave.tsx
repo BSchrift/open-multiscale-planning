@@ -46,7 +46,9 @@ export function leave(card: HTMLElement | null, look: Look, kind?: Leaving['kind
   if (!card || !item || !moves()) return null;
   const box = item.getBoundingClientRect();
   const words = look === 'done' ? item.querySelector('.pxedit > span')?.getBoundingClientRect() : undefined;
-  const at = words ? { top: words.top + words.height / 2 - 8, left: words.right + 8 } : { top: box.top, left: box.left };
+  // On phone the next card opens at its top, so the chip goes where the item would be there, not where it had scrolled to.
+  const scrolled = card.matches('.pxflow') ? card.scrollTop + (card.querySelector('.pxscroll')?.scrollTop ?? 0) : 0;
+  const at = words ? { top: words.top + words.height / 2 - 8 + scrolled, left: words.right + 8 } : { top: box.top + scrolled, left: box.left };
   if (look === 'kept') return at;
   const copy = item.cloneNode(true) as HTMLElement;
   copy.classList.add('pxghost', `pxghost-${look}`, ...(kind ? [`pxghost-${kind}`] : []));
@@ -111,8 +113,7 @@ export function LeaveMark(props: { leaving: Leaving; onDone(): void }) {
     <span
       className={`pxleave pxleave-${look}${leaving.look === 'kept' ? ' kept' : ''}`}
       aria-hidden="true"
-      // In view even where the item had scrolled off the top, as it can at large text.
-      style={{ top: `max(${leaving.at.top}px, calc(env(safe-area-inset-top) + var(--space-2)))`, left: leaving.at.left }}
+      style={{ top: leaving.at.top, left: leaving.at.left }}
       onAnimationEnd={() => done.current()}
     >
       {leaving.look === 'done' ? (

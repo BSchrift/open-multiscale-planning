@@ -555,7 +555,7 @@ test('at the largest text, Process keeps at least half the screen for the card, 
   await page.screenshot({ path: info.outputPath('process-53-end.png') });
 });
 
-test("at the largest text, Select's Delete… brings its whole question into view, clear of the tab bar", async ({ page }, info) => {
+test("at the largest text, Delete… in Select and in a row's menu brings its whole question into view, clear of the tab bar", async ({ page }, info) => {
   await page.clock.install({ time: new Date(at(2, '14:10')) });
   await openSeeded(page, Array.from({ length: 8 }, (_, i) => ({ type: 'task', id: `n${i}`, fields: { kind: 'inbox', title: `Item ${i + 1}` } })));
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
@@ -566,16 +566,33 @@ test("at the largest text, Select's Delete… brings its whole question into vie
   await pane.getByRole('button', { name: 'Delete…' }).click();
   const ask = pane.getByRole('alertdialog', { name: 'Delete 2 items?' });
   await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  // With no scrolling: each part is what's drawn at its own middle, not the tab bar or the top of the screen.
-  for (const part of [ask.getByRole('heading'), ask.getByRole('button', { name: 'Yes, delete' }), ask.getByRole('button', { name: 'Cancel' })]) {
-    const seen = () =>
-      part.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        return r.top >= 0 && el.contains(document.elementFromPoint(r.left + r.width / 4, r.top + r.height / 2));
-      });
-    await expect.poll(seen).toBe(true);
-  }
+  // With no scrolling: each part is what's drawn at its own middle, not a bar at the foot or the top of the screen.
+  const whole = async (question: Locator) => {
+    for (const part of [question.getByRole('heading'), question.getByRole('button', { name: 'Yes, delete' }), question.getByRole('button', { name: 'Cancel' })]) {
+      const seen = () =>
+        part.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return r.top >= 0 && el.contains(document.elementFromPoint(r.left + r.width / 4, r.top + r.height / 2));
+        });
+      await expect.poll(seen).toBe(true);
+    }
+  };
+  await whole(ask);
   await page.screenshot({ path: info.outputPath('inbox-53-delete.png') });
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await pane.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+  // A finger held on a row opens its menu, whose Delete… asks in the row's place.
+  const row = pane.locator('.inboxrow').filter({ hasText: 'Item 5' });
+  await row.scrollIntoViewIfNeeded();
+  const box = (await row.boundingBox())!;
+  await row.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, button: 0, clientX: box.x + 40, clientY: box.y + box.height / 2 });
+  const menu = page.getByRole('menu', { name: 'Item 5' });
+  await expect(menu).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' })));
+  await menu.getByRole('menuitem', { name: 'Delete…' }).click();
+  await whole(pane.getByRole('alertdialog', { name: 'Delete Item 5?' }));
+  await page.screenshot({ path: info.outputPath('inbox-53-row-delete.png') });
 });
 
 test("at the largest text, Process's title and description editors stack Save over Cancel, each word inside its button", async ({ page }, info) => {

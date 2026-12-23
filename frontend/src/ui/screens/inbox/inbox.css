@@ -35,8 +35,9 @@
   margin-block: calc(-1 * var(--space-2));
 }
 
-/* While selecting, the list's own actions are the ones to use, so Process and Capture step aside. */
-[data-layout='phone'] .inboxdocked:has(.inboxsel) > .tray,
+/* While selecting, the list's own actions are the ones to use, so Process and Capture step aside. While a row asks,
+   Process does too: its Yes is the one filled button, and nothing covers it. */
+[data-layout='phone'] .inboxdocked:has(.inboxsel, .inboxasking) > .tray,
 [data-layout='phone'] .inboxdocked:has(.inboxsel) > .inboxhead > .btn {
   display: none;
 }

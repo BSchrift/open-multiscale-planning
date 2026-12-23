@@ -190,6 +190,7 @@ for (const px of [17, 53]) {
     const monday = on.getByRole('checkbox', { name: 'Monday' });
     await expect(monday).toBeFocused();
     await expect(on.getByText('Choose at least one day.')).toBeInViewport({ ratio: 1 });
+    await expect(on.locator('.daychip').first()).toBeInViewport({ ratio: 1 });
     // Neither is under the sheet's pinned head or foot.
     const [day, error, foot] = await Promise.all([monday, on.getByText('Choose at least one day.'), form.getByRole('button', { name: 'Cancel' })].map((el) => el.boundingBox()));
     const head = await form.getByRole('heading', { name: 'Add a one off' }).boundingBox();

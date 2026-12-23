@@ -24,7 +24,7 @@ import type { FollowChange } from '../../../../core/setTimes';
 import { sessionDay } from '../../../../core/records';
 import type { Writer } from '../../../../core/records';
 import { colourOf } from '../../../../core/tags';
-import { closestFit, defaultSlot, DRAFT_MIN, DRAWN_DAY, GRID, offers, otherOffers, placeRest, practiceSlots, slotInstants, slotNotes } from '../../../../core/slots';
+import { closestFit, defaultSlot, DRAFT_MIN, DRAWN_DAY, GRID, isTaken, offers, otherOffers, placeRest, practiceSlots, slotInstants, slotNotes } from '../../../../core/slots';
 import { SLIDER_STEP } from '../../../components/EstimateSlider';
 import type { Slot, SlotContext, Work } from '../../../../core/slots';
 import type { LocalDate, Minutes } from '../../../../core/types';
@@ -103,6 +103,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
   // Where each task's block was moved before it's placed, by task and what's left to place, so choosing another task or
   // block, or the same one again, never sends it back to its suggested time.
   const [drafts, setDrafts] = useState<Readonly<Record<string, Slot | undefined>>>({});
+  /** The suggested time a task waited at when a new one was made, by the same key, which holds while it's free. */
+  const [kept, setKept] = useState<{ key: string; slot: Slot } | null>(null);
   // Forgotten on leaving the step, so the guided list starts fresh.
   const [skipped, setSkipped] = useState<readonly string[]>([]);
   const [ask, setAsk] = useState<{ blockId: string; wasMin: Minutes } | null>(null);
@@ -190,19 +192,11 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const draftKey = cur && !editB ? `${cur.id}:${cur.toPlace}` : '';
   // A practice is suggested on its own days at its usual time, as Place the rest would put it.
   const usual = cur?.practice && !editB ? practiceSlots(cur.practice, ctx, model.weekPlan?.skipped_sessions ?? []) : null;
-  const draftSlot = !cur || editB ? null : (drafts[draftKey] ?? usual?.[0] ?? defaultSlot(Math.min(cur.toPlace, cur.length), cur.work, ctx));
+  // A new task fills its day a little, which would move the suggested time to an emptier one, so the task waiting stays
+  // where it was drawn, unless the new one took its time.
+  const stays = kept?.key === draftKey && !isTaken(kept.slot.date, kept.slot.start, kept.slot.end, ctx) ? kept.slot : null;
+  const draftSlot = !cur || editB ? null : (drafts[draftKey] ?? stays ?? usual?.[0] ?? defaultSlot(Math.min(cur.toPlace, cur.length), cur.work, ctx));
   const setDraft = (slot: Slot) => setDrafts((d) => ({ ...d, [draftKey]: slot }));
-  // While a new task is drafted, the one waiting is kept where it's drawn, since the new one fills its day a little, which
-  // can move a suggested time to an emptier one. Then the one waiting is current again, and takes the focus a press on
-  // empty time leaves nowhere.
-  const onNewDraft = () => {
-    if (draftSlot) setDraft(draftSlot);
-    return () => {
-      landOnCurrent();
-      if (document.activeElement !== document.body) return;
-      (phone ? dockRef : nowRef.current ? nowRef : noneRef).current?.focus({ preventScroll: true });
-    };
-  };
   const b: Slot | null = editB ?? draftSlot;
   // Placing takes what the draft overlaps off the calendar, to place again. Until then it only floats over them, and
   // what's under way or done with stays.
@@ -251,6 +245,19 @@ export function ScheduleStep(props: ScheduleStepProps) {
   };
   // Desktop: placing, skipping or finishing with a task moves Now on to the next, so focus lands on it there, at the top.
   const landOnCurrent = () => !phone && land(() => nowRef.current ?? noneRef.current);
+  /**
+   * As a new task is drafted, the one waiting and the day in view are kept where they are. Once the draft has gone, saved
+   * or not, the one waiting is current again, and takes the focus a press on empty time leaves on the page or its pane.
+   */
+  const onNewDraft = () => {
+    if (draftSlot) setKept({ key: draftKey, slot: draftSlot });
+    setLook({ key: curKey, date: day });
+    return () => {
+      landOnCurrent();
+      const place = (phone ? dockRef : nowRef.current ? nowRef : noneRef).current;
+      if (place && document.activeElement?.contains(place)) place.focus({ preventScroll: true });
+    };
+  };
   const skip = () => {
     landOnCurrent();
     if (cur) setSkipped([...skipped, cur.id]);
@@ -904,13 +911,13 @@ export function ScheduleStep(props: ScheduleStepProps) {
             <span className="small strong schlink">All tasks <Icon name="chevron-right" size={16} /></span>
           </button>
           {none ? (
-            <div>
+            <div ref={dockRef} role="group" aria-label={noneTitle} tabIndex={-1}>
               <div className="strong">{noneTitle}</div>
               {noneText && <p className="small quiet">{noneText}</p>}
             </div>
           ) : (
             <>
-              <div ref={dockRef} className={oneOffCls} tabIndex={-1}>
+              <div ref={dockRef} className={oneOffCls} role="group" aria-label={title} tabIndex={-1}>
                 <div className="strong">{name}</div>
                 <div className="small quiet">{context}</div>
                 {b && (

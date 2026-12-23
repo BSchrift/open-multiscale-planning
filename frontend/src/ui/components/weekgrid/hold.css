@@ -59,14 +59,19 @@
 }
 
 /* While a new task is drafted in the Schedule step, the task waiting there steps back: its suggested times go, and its
-   block fades under the draft, which nothing shows through. */
+   block is outlined as a suggestion is, under the draft, which nothing shows through. */
 [data-layout] .drafting :is(.ev-ghost, .cev.ghost) {
   visibility: hidden;
 }
 
 [data-layout] .drafting :is(.evdraft, .dragblock.draft) {
   z-index: var(--z-raised);
-  opacity: 0.4;
+  border-color: transparent;
+  background: var(--card);
+  color: var(--ink-2);
+  box-shadow: none;
+  outline: 1.5px dashed var(--placing);
+  outline-offset: -1.5px;
   pointer-events: none;
 }
 

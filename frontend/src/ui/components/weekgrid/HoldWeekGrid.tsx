@@ -57,6 +57,8 @@ export function HoldWeekGrid(props: WeekGridProps & { holdOff?: boolean; newTask
           at={menu.at}
           onChoose={() => {
             setMenu(null);
+            // So Capture gives focus back to the day, as Esc in the menu does.
+            menu.from.focus({ preventScroll: true });
             hold.create(menu.date, menu.minute);
           }}
           onClose={() => {

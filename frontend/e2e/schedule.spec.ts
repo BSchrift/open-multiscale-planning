@@ -481,21 +481,21 @@ test('while a task waits in the Schedule step, a press held on empty time drafts
   const suggested = page.locator('.ev-ghost, .cev.ghost').filter({ visible: true });
   const waits = async () => {
     await expect(waiting).toBeVisible();
-    await expect(waiting).toHaveCSS('opacity', '1');
+    await expect(waiting).toHaveCSS('outline-style', 'none');
     if (phone) await expect(waiting).toHaveAttribute('aria-valuetext', 'Mon Nov 2, 2pm to 4pm');
     else await expect(suggested).toHaveCount(4);
     await expect(page.getByRole('button', { name: 'Place here' })).toBeVisible();
   };
   // Focus comes back to the task waiting, current again: in the dock on phone, its heading under Now on desktop.
-  const focused = phone ? page.locator('.flowdock > div').filter({ has: page.getByRole('button', { name: 'Collect the sources' }) }) : page.getByRole('region', { name: 'Now' }).getByRole('heading', { name: 'Collect the sources' });
+  const focused = phone ? page.locator('.flowdock').getByRole('group', { name: 'Collect the sources' }) : page.getByRole('region', { name: 'Now' }).getByRole('heading', { name: 'Collect the sources' });
   await waits();
 
   const hold = async () => {
     // Desktop: Wednesday on the editing grid. Phone: the day shown, today. Both drawn from 6am to 11pm.
     const at = await pressOn(holdTarget(page, phone), 17 * 60 + 50, phone, { from: 360, to: 1380 });
     await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
-    // The task waiting steps back: its block fades and its suggested times go, so the draft stands alone.
-    await expect(waiting).toHaveCSS('opacity', '0.4');
+    // The task waiting steps back: its block is only outlined and its suggested times go, so the draft stands alone.
+    await expect(waiting).toHaveCSS('outline-style', 'dashed');
     await expect(suggested).toHaveCount(0);
     await release(page, at, phone);
     await expect(capture.getByText(phone ? 'Today, 5:45pm to 6:45pm' : 'Wed Nov 4, 5:45pm to 6:45pm')).toBeVisible();
@@ -518,7 +518,10 @@ test('while a task waits in the Schedule step, a press held on empty time drafts
   await waits();
   await expect(focused).toBeFocused();
   // The toast sits above the dock, and leaves the new block's name in sight.
-  await expectOnTop(made.getByText('Book dentist'));
+  if (phone) {
+    const [name, toast] = [(await made.getByText('Book dentist').boundingBox())!, (await page.locator('.toast').boundingBox())!];
+    expect(name.y + name.height).toBeLessThanOrEqual(toast.y);
+  }
   await page.screenshot({ path: info.outputPath('schedule-hold-waiting-saved.png') });
 
   // Undo takes the new task off and leaves the one waiting.

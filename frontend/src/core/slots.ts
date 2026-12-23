@@ -121,7 +121,7 @@ export function isPast(date: LocalDate, start: TimeOfDay, ctx: SlotContext): boo
   return date < ctx.earliest.date || (date === ctx.earliest.date && start < ctx.earliest.minutes);
 }
 
-function isTaken(date: LocalDate, start: TimeOfDay, end: TimeOfDay, ctx: SlotContext): boolean {
+export function isTaken(date: LocalDate, start: TimeOfDay, end: TimeOfDay, ctx: SlotContext): boolean {
   return overlaps(ctx.busy, date, start, end) || overlaps(ctx.placed, date, start, end);
 }
 

@@ -476,13 +476,16 @@ p {
   overflow-wrap: anywhere;
 }
 
+/* Kept in sight at the foot of a toast that scrolls, as one above a tall bar does at the largest text sizes. */
 .toastact {
+  position: sticky;
+  bottom: 0;
   flex: none;
   margin-left: auto;
   min-height: var(--tap);
   padding: var(--space-1) var(--space-3);
   border: 0;
-  background: transparent;
+  background: var(--ink);
   color: var(--ink-action);
   font-weight: var(--fw-strong);
 }

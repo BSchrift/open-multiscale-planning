@@ -1124,6 +1124,26 @@ describe.each(['desktop', 'phone'] as const)('hold to create in Schedule, on %s'
     await waitFor(async () => expect(await blocks(t, 't1')).toEqual([[at(WEEK, 17), at(WEEK, 19)]]));
   });
 
+  it('a new task over the suggested time of the task waiting takes it, and the one waiting is suggested another, the day in view staying', async () => {
+    const t = await open({ layout, seed: undated });
+    await waitFor(() => expect(waiting()).toHaveTextContent(/^Collect the sources/));
+    expect(screen.getByText('Mon Nov 2, 5pm to 7pm (2h)')).toBeInTheDocument();
+    // Four to five, moved an hour on with Capture open, onto the start of the time suggested.
+    fireEvent.pointerDown(today(), { clientX: 20, clientY: y(16 * 60), button: 0, pointerType, pointerId: 1 });
+    await pass(450);
+    fireEvent.pointerMove(window, { clientX: 20, clientY: y(17 * 60), pointerType, pointerId: 1 });
+    letGo(17 * 60);
+    const capture = await screen.findByRole('dialog', { name: 'Capture' });
+    expect(within(capture).getByText('Today, 5pm to 6pm')).toBeVisible();
+    await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), 'Book dentist');
+    await userEvent.click(within(capture).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByText('Mon Nov 2, 5pm to 7pm (2h)')).toBeNull());
+    expect(screen.queryByText(/^Overlaps /)).toBeNull();
+    const item = (await listRecords(t.db, 'task')).find((x) => x.kind === 'inbox')!;
+    expect(await blocks(t, item.id as string)).toEqual([[at(WEEK, 17), at(WEEK, 18)]]);
+    if (layout === 'phone') expect(target().dataset.dropDate).toBe(WEEK);
+  });
+
   it('while the step’s task waits, Cancel in Capture saves nothing and the task still waits where it was', async () => {
     const t = await open({ layout });
     await waitFor(() => expect(waiting()).toHaveTextContent(/^Collect the sources/));
@@ -1168,6 +1188,19 @@ describe.each(['desktop', 'phone'] as const)('hold to create in Schedule, on %s'
     letGo(18 * 60);
     expect(await screen.findByRole('dialog', { name: 'Capture' })).toBeInTheDocument();
     expect(draft()).toHaveAttribute('title', '6pm to 7pm');
+  });
+
+  it.runIf(layout === 'desktop')('Capture says what a new task overlaps, the placed block chosen too', async () => {
+    await open({ layout, seed: allPlaced });
+    await userEvent.click(await screen.findByRole('button', { name: /^Collect the sources/ }));
+    await closePopup();
+    const tuesday = document.querySelector<HTMLElement>('.colbody[data-drop-date="2026-11-03"]')!;
+    fireEvent.pointerDown(tuesday, { clientX: 20, clientY: y(8 * 60), button: 0, pointerType, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 20, clientY: y(9 * 60 + 25), pointerType, pointerId: 1 });
+    letGo(9 * 60 + 25);
+    const capture = await screen.findByRole('dialog', { name: 'Capture' });
+    expect(within(capture).getByText(/^Overlaps Collect the sources/)).toBeVisible();
+    expect(draft()).toHaveClass('beside');
   });
 
   it('with nothing left to place, a hold on empty time drafts an hour there, and Capture saves it as an Inbox item with its block', async () => {
@@ -1302,6 +1335,7 @@ describe('a new task in Schedule while a task waits, on desktop', () => {
     // The default hours open at 7am, and nothing is on Thursday yet.
     const item = await save(t, 'Thu Nov 5, 7am to 8am');
     expect(await blocks(t, item.id as string)).toEqual([[at('2026-11-05', 7), at('2026-11-05', 8)]]);
+    await waitFor(() => expect(day).toHaveFocus());
   });
 
   it('a right-click on time gone by offers nothing', async () => {

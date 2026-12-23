@@ -568,9 +568,9 @@ export function WeekGrid(props: WeekGridProps) {
 /** Empty time is a day itself and its closed hours, not a block, an event or a suggested time. */
 const empty = (target: EventTarget) => !(target as Element).closest('.ev:not(.ev-closed), button');
 
-/** The blocks and calendar events on a draft's day at its time. */
+/** The blocks and calendar events on a draft's day at its time, a placed block being changed too, where it's placed. */
 export const sharedWith = (held: Slot, blocks: readonly GridBlock[], ctx: SlotContext) =>
-  [...blocks.filter((b) => !b.draft), ...ctx.busy].filter((o) => o.date === held.date && o.start < held.end && held.start < o.end);
+  [...blocks.filter((b) => !b.draft || ctx.placed.some((p) => p.id === b.id && same(p, b))), ...ctx.busy].filter((o) => o.date === held.date && o.start < held.end && held.start < o.end);
 
 /** Closed hours for project work, merged into runs of half hours. */
 function closedZones(date: LocalDate, ctx: SlotContext, y: (m: number) => number) {

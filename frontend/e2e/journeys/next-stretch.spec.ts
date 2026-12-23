@@ -127,7 +127,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   const date = page.getByRole('form', { name: 'Date for First good loaf' });
   await date.getByLabel('Date for First good loaf').fill('2027-02-19');
   await date.getByRole('button', { name: 'Set date' }).click();
-  await expect(page.getByRole('button', { name: 'Undo: First good loaf, Feb 19.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo: First good loaf, Fri Feb 19.' })).toBeVisible();
 
   // A new project ends with the stretch being planned, and gets a new goal in the same write.
   await page.getByRole('button', { name: 'Add project', exact: true }).click();

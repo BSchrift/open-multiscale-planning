@@ -21,7 +21,7 @@ final class WordsTests: XCTestCase {
         XCTAssertEqual(state("next").nowNextLabel(medium: false), "Now and next. Free until 11am. Next: Call the dentist, starts at 11am.")
         XCTAssertEqual(state("empty").nowNextLabel(medium: true), "Now and next. Nothing planned today. This week isn't planned yet.")
         XCTAssertEqual(state("finished").nowNextLabel(medium: true),
-                       "Now and next. Nothing else planned today. 1 done, 3 hours 14 minutes worked, 1 to answer. Tomorrow at 9am: Draft release notes.")
+                       "Now and next. Nothing else planned today. 3 done, 3 hours 14 minutes worked, 1 to answer. Tomorrow at 9am: Draft release notes.")
         XCTAssertEqual(state("signedout").nowNextLabel(medium: true), "Now and next. Sign in to see your day.")
         XCTAssertEqual(WidgetState(.missing, at: Date()).nowNextLabel(medium: true), "Now and next. Open Multiscale once to show your day here.")
         XCTAssertEqual(WidgetState(.tooNew, at: Date()).nowNextLabel(medium: true), "Now and next. Open Multiscale to update this widget.")

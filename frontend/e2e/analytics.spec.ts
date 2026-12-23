@@ -59,7 +59,14 @@ test('reads a week, moves between weeks, and acts on a pattern', async ({ page }
   await expect(p.getByText('Nov 2 to 8')).toBeVisible();
   await expect(p.getByText('2h worked of 4h planned', { exact: true })).toBeVisible();
   await expect(p.getByRole('meter', { name: 'Learn to bake bread' })).toHaveAttribute('aria-valuetext', '1 hour worked of 3 hours planned');
-  await expect(p.getByRole('img', { name: 'Project tasks: 1 done, 1 not done' })).toBeVisible();
+  await expect(p.getByRole('meter', { name: 'Project tasks' })).toHaveAttribute('aria-valuetext', '50% of 2 blocks done or partly');
+  // How it's counted, behind the button beside the heading.
+  await p.getByRole('button', { name: 'How Reliability is counted' }).click();
+  const rule = page.getByRole('dialog', { name: 'How Reliability is counted' });
+  await expect(rule).toContainText('Done and Partly as a share of the blocks you answered.');
+  await page.keyboard.press('Escape');
+  await expect(rule).toHaveCount(0);
+  await expect(p.getByRole('button', { name: 'How Reliability is counted' })).toBeFocused();
   await expect(p.getByText('1 block to answer')).toBeVisible();
   await expect(p.getByRole('button', { name: 'Next week' })).toBeDisabled();
 

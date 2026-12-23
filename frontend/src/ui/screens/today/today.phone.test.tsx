@@ -162,7 +162,7 @@ describe('Today on phone', () => {
       await w.create('block_outcome', { result: 'done', answered_at: at('16:00') }, outcomeId('b2'));
     };
     await open(answered, { layout: 'phone', now: at('20:30') });
-    expect(await screen.findByRole('button', { name: '2 hours worked today' })).toHaveClass('doneline');
+    expect(await screen.findByRole('button', { name: '2 done, 2 hours worked today' })).toHaveClass('doneline');
   });
 
   it('after midnight, a block under way since before it is drawn from midnight, and the day opens there', async () => {

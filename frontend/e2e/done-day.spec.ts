@@ -55,7 +55,7 @@ test('the totals split time worked by kind, a finished task’s name opens its p
   const phone = info.project.name === 'phone';
   const errors = await openDone(page, phone);
   const totals = done(page).getByRole('region', { name: 'Totals' });
-  await expect(totals).toContainText('3 done · 2h 30m worked');
+  await expect(totals).toContainText('4 done · 2h 30m worked');
   await expect(totals.getByRole('img')).toHaveAccessibleName('1 hour 30 minutes projects, 30 minutes practices, 30 minutes one offs');
   await expect(totals).toContainText('Projects 1h 30m');
   await expect(totals).toContainText('Practices 30m');
@@ -91,6 +91,6 @@ test('a day with nothing finished says so, and Done left on today moves on to th
   await expect(done(page).getByText('Nothing done yet today.')).toBeVisible();
   await expect(done(page).getByRole('button', { name: 'Next day' })).toBeDisabled();
   await done(page).getByRole('button', { name: 'Previous day' }).click();
-  await expect(done(page).getByRole('region', { name: 'Totals' })).toContainText('3 done');
+  await expect(done(page).getByRole('region', { name: 'Totals' })).toContainText('4 done');
   expect(errors).toEqual([]);
 });

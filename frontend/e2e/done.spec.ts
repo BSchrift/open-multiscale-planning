@@ -78,16 +78,16 @@ test('from Today’s line to Done, where a block waiting for an answer is answer
   const phone = info.project.name === 'phone';
   const errors = await open(page);
 
-  const line = page.getByRole('button', { name: '4 done, 4 hours 30 minutes worked today' });
-  await expect(line).toHaveText('4 done · 4h 30m worked');
+  const line = page.getByRole('button', { name: '5 done, 4 hours 30 minutes worked today' });
+  await expect(line).toHaveText('5 done · 4h 30m worked');
   if (phone) await expectTapTarget(line);
   await line.click();
 
   await expect(done(page).getByText('Thursday Nov 12')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Back to Today' })).toBeVisible();
-  await expect(done(page).getByRole('region', { name: 'Totals' })).toContainText('4 done · 4h 30m worked');
-  await expect(group(page, 'Done').getByRole('listitem')).toHaveText([/^10:30amDraft the summary/, /^10:30amDraft chapters/, /^1:30pmPay the water bill/, /^4:52pmWater the plants/]);
-  await expect(group(page, 'Time worked').getByRole('listitem')).toHaveText([/^8:30amPiano practice/, /^11amOutline chapter 3.*1h 30m.*1h.* left$/, /^2pmPlan next week/]);
+  await expect(done(page).getByRole('region', { name: 'Totals' })).toContainText('5 done · 4h 30m worked');
+  await expect(group(page, 'Done').getByRole('listitem')).toHaveText([/^9amPiano practice/, /^10:30amDraft the summary/, /^10:30amDraft chapters/, /^1:30pmPay the water bill/, /^4:52pmWater the plants/]);
+  await expect(group(page, 'Time worked').getByRole('listitem')).toHaveText([/^11amOutline chapter 3.*1h 30m.*1h.* left$/, /^2pmPlan next week/]);
 
   const mark = done(page).getByRole('button', { name: 'Answer: Fix the login redirect' });
   // It comes first, above the totals.
@@ -105,11 +105,11 @@ test('from Today’s line to Done, where a block waiting for an answer is answer
   await expect(group(page, 'To answer')).toHaveCount(0);
   await expect(group(page, 'Done').getByRole('listitem').last()).toHaveText(/^4:52pmWater the plants/);
   await expect(group(page, 'Done').getByRole('listitem').filter({ hasText: 'Fix the login redirect' })).toHaveText(/^4:30pmFix the login redirectWebsite refresh3:30pm to 4:30pm1h/);
-  await expect(done(page).getByRole('region', { name: 'Totals' })).toContainText('5 done · 5h 30m worked');
+  await expect(done(page).getByRole('region', { name: 'Totals' })).toContainText('6 done · 5h 30m worked');
 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(mark).toBeVisible();
-  await expect(done(page).getByRole('region', { name: 'Totals' })).toContainText('4 done · 4h 30m worked');
+  await expect(done(page).getByRole('region', { name: 'Totals' })).toContainText('5 done · 4h 30m worked');
 
   // A day back, and Today comes back.
   await done(page).getByRole('button', { name: 'Previous day' }).click();
@@ -158,7 +158,7 @@ test('Week’s day headings, or on phone the days gone by on Today, open Done on
     // Done lives under More, so More, chosen again, goes back to its list.
     await nav.getByRole('button', { name: 'More' }).click();
     const row = page.getByRole('button', { name: /^Done/ });
-    await expect(row).toContainText('4 done · 4h 30m worked');
+    await expect(row).toContainText('5 done · 4h 30m worked');
     await row.click();
     await expect(page.getByRole('button', { name: 'Back to More' })).toBeVisible();
   } else {
@@ -173,7 +173,7 @@ test('Week’s day headings, or on phone the days gone by on Today, open Done on
 test('Add something you did writes a finished one off to the day shown, with the time it took, from the keyboard, with Undo', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page);
-  await page.getByRole('button', { name: '4 done, 4 hours 30 minutes worked today' }).click();
+  await page.getByRole('button', { name: '5 done, 4 hours 30 minutes worked today' }).click();
   const add = done(page).getByRole('button', { name: 'Add something you did' });
   const field = done(page).getByRole('textbox', { name: 'What you did' });
   const finished = group(page, 'Done').getByRole('listitem');
@@ -210,12 +210,12 @@ test('Add something you did writes a finished one off to the day shown, with the
   await field.press('Escape');
   await expect(field).toHaveCount(0);
   await expect(add).toBeFocused();
-  await expect(finished).toHaveCount(4);
+  await expect(finished).toHaveCount(5);
   await add.click();
   await field.fill('Called the plumber');
   await field.press('Enter');
   await expect(page.getByText('Added Called the plumber to Done on Thursday Nov 12.')).toBeVisible();
   await expect(finished.last()).toHaveText(/^5:40pmCalled the plumberOne off$/);
-  await expect(totals).toContainText('5 done · 4h 30m worked');
+  await expect(totals).toContainText('6 done · 4h 30m worked');
   expect(errors).toEqual([]);
 });

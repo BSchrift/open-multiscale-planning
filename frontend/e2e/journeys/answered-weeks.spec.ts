@@ -102,14 +102,14 @@ test('weeks of answered blocks add up in Analytics, and a pattern changes Schedu
   const a = pane(page, 'Analytics');
   await expect(a.getByText('Nov 30 to Dec 6')).toBeVisible();
   await expect(a.getByRole('region', { name: 'Time by goal, and One offs' }).getByText('1h worked of 2h planned', { exact: true }).first()).toBeVisible();
-  await expect(a.getByRole('img', { name: 'Project tasks: 1 done, 1 not done' })).toBeVisible();
+  await expect(a.getByRole('meter', { name: 'Project tasks' })).toHaveAttribute('aria-valuetext', '50% of 2 blocks done or partly');
   await a.getByRole('button', { name: 'Previous week' }).click();
   await expect(a.getByText('Nov 23 to 29')).toBeVisible();
   await expect(a.getByRole('region', { name: 'Time by goal, and One offs' }).getByText('1h worked of 2h planned', { exact: true }).first()).toBeVisible();
 
   await a.getByRole('radio', { name: 'This stretch' }).click();
   await expect(a.getByText('Oct 1 to Dec 31')).toBeVisible();
-  await expect(a.getByRole('img', { name: 'Project tasks: 5 done, 5 not done' })).toBeVisible();
+  await expect(a.getByRole('meter', { name: 'Project tasks' })).toHaveAttribute('aria-valuetext', '50% of 10 blocks done or partly');
   await expect(a.getByText('Monday evenings rarely hold: 0 of the last 5 blocks were done.')).toBeVisible();
   await expect(a.getByText('Tuesday evenings hold best: 5 of the last 5 blocks were done.')).toBeVisible();
   await a.getByRole('button', { name: 'Stop suggesting them' }).click();

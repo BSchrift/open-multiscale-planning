@@ -76,7 +76,7 @@ final class StateTests: XCTestCase {
     }
 
     func testAFinishedDaySaysTheAppsDoneLine() {
-        XCTAssertEqual(state("finished").doneLine, ["1 done", "3h 14m worked"])
+        XCTAssertEqual(state("finished").doneLine, ["3 done", "3h 14m worked"])
         // Nothing finished, or no time worked: each part only when there is some.
         func line(_ done: Snapshot.Done?) -> [String] {
             var s = Fixtures.snapshot("finished")

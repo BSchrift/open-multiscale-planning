@@ -78,17 +78,17 @@ describe('Done', () => {
     // Each card named inside it, one level under the page's name, the one to act on first.
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['To answer', 'Done', 'Time worked']);
     expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label') ?? r.querySelector('h2')!.textContent)).toEqual(['To answer', 'Totals', 'Done', 'Time worked']);
-    expect(shown(section('Totals'))).toMatch(/^4 done · 4h 30m worked/);
-    expect(within(section('Totals')).getByText('4 done, 4 hours 30 minutes worked')).toHaveClass('sr');
+    expect(shown(section('Totals'))).toMatch(/^5 done · 4h 30m worked/);
+    expect(within(section('Totals')).getByText('5 done, 4 hours 30 minutes worked')).toHaveClass('sr');
     expect(screen.getByRole('img', { name: '3 hours projects, 30 minutes practices, 30 minutes one offs, 30 minutes planning' })).toBeVisible();
     expect(rows('Done')).toEqual([
+      '9amPiano practicePractice8:30am to 9am30m',
       '10:30amDraft the summaryWrite the report, Draft chapters9am to 10:30am1h 30m',
       '10:30amDraft chaptersMilestone reached, Write the report',
       '1:30pmPay the water billOne off1pm to 1:30pm30m',
       '4:52pmWater the plantsOne off',
     ]);
     expect(rows('Time worked')).toEqual([
-      '8:30amPiano practicePractice, 8:30am to 9am30m',
       '11amOutline chapter 3Write the report, 11am to 12:30pm1h 30m1h left',
       '2pmPlan next weekPlanning, 2pm to 2:30pm30m',
     ]);
@@ -96,8 +96,8 @@ describe('Done', () => {
     expect(screen.getByRole('button', { name: 'Answer: Fix the login redirect' })).toHaveClass('plain');
     // Every row has its kind's edge, and none a mark that could be read as an answer.
     const kinds = (name: string) => within(section(name)).getAllByRole('listitem').map((li) => li.className.match(/k-\w+/)?.[0]);
-    expect(kinds('Done')).toEqual(['k-project', 'k-project', 'k-oneoff', 'k-oneoff']);
-    expect(kinds('Time worked')).toEqual(['k-practice', 'k-project', 'k-planning']);
+    expect(kinds('Done')).toEqual(['k-practice', 'k-project', 'k-project', 'k-oneoff', 'k-oneoff']);
+    expect(kinds('Time worked')).toEqual(['k-project', 'k-planning']);
     expect(kinds('To answer')).toEqual(['k-project']);
     expect(document.querySelector('.donepage li .blk')).toBeNull();
     // Today is as far as it goes, and the arrow keeps its place.
@@ -109,7 +109,7 @@ describe('Done', () => {
     await open('phone');
     await onDay('Thursday Nov 12');
     for (const name of ['To answer', 'Done', 'Time worked']) expect(screen.getByRole('heading', { name, level: 2 })).toBeVisible();
-    expect(rows('Time worked')[0]).toBe('8:30amPiano practicePractice30m');
+    expect(rows('Time worked')[0]).toBe('11amOutline chapter 3Write the report1h 30m1h left');
     expect(rows('To answer')).toEqual(['3:30pmFix the login redirectWebsite refresh, until 4:30pmAnswer']);
   });
 
@@ -120,9 +120,9 @@ describe('Done', () => {
       await onDay('Thursday Nov 12');
       // The page is asked again how big its text is, as it is when the app comes back to the front.
       fireEvent(document, new Event('visibilitychange'));
-      expect(rows('Done')[0]).toBe('Draft the summary10:30am · Write the report, Draft chapters9am to 10:30am1h 30m');
-      expect(rows('Done')[3]).toBe('Water the plants4:52pm · One off');
-      expect(rows('Time worked')[0]).toBe('Piano practice8:30am · Practice30m');
+      expect(rows('Done')[1]).toBe('Draft the summary10:30am · Write the report, Draft chapters9am to 10:30am1h 30m');
+      expect(rows('Done')[4]).toBe('Water the plants4:52pm · One off');
+      expect(rows('Done')[0]).toBe('Piano practice9am · Practice8:30am to 9am30m');
       expect(rows('To answer')).toEqual(['Fix the login redirect3:30pm · Website refresh, until 4:30pmAnswer']);
       expect(document.querySelector('.donetime')).toBeNull();
     } finally {
@@ -191,14 +191,14 @@ describe('Done', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(rows('Done')).toContain('4:30pmFix the login redirectWebsite refresh3:30pm to 4:30pm1h');
     expect(screen.queryByRole('region', { name: 'To answer' })).toBeNull();
-    expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('5 done · 5h 30m worked');
+    expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('6 done · 5h 30m worked');
     // Focus follows the row it moved.
     await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^4:30pmFix the login redirect/));
     expect((await getRecord(t.db, 'task', 'login'))?.done_at).toBe(at('16:30'));
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(await screen.findByRole('button', { name: 'Answer: Fix the login redirect' })).toBeVisible();
-    expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
+    expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('5 done · 4h 30m worked');
     expect((await getRecord(t.db, 'task', 'login'))?.done_at).toBeFalsy();
   });
 
@@ -213,7 +213,7 @@ describe('Done', () => {
     await userEvent.click(within(await screen.findByRole('dialog', { name: '1 block to answer' })).getByRole('button', { name: 'Not done: Fix the login redirect' }));
     expect(await screen.findByText("Answered Fix the login redirect with Not done and moved it to To schedule.")).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('region', { name: 'To answer' })).toBeNull());
-    expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
+    expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('5 done · 4h 30m worked');
   });
 
   it('opens a task from its name', async () => {
@@ -233,7 +233,7 @@ describe('Done', () => {
       await userEvent.type(field(), 'Called the plumber{Enter}');
       expect(await screen.findByText('Added Called the plumber to Done on Thursday Nov 12.')).toBeVisible();
       await waitFor(() => expect(rows('Done').at(-1)).toBe('5:40pmCalled the plumberOne off'));
-      expect(section('Totals')).toHaveTextContent('5 done · 4h 30m worked');
+      expect(section('Totals')).toHaveTextContent('6 done · 4h 30m worked');
       // An ordinary finished one off, as any app shows one, with its finish logged as a tick logs it.
       const task = (await added(t.db, 'Called the plumber'))!;
       expect(task).toMatchObject({ kind: 'one_off', project_id: null, estimate_min: null });
@@ -245,7 +245,7 @@ describe('Done', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
       await waitFor(() => expect(rows('Done')).not.toContain('5:40pmCalled the plumberOne off'));
-      expect(section('Totals')).toHaveTextContent('4 done · 4h 30m worked');
+      expect(section('Totals')).toHaveTextContent('5 done · 4h 30m worked');
       expect((await getRecord(t.db, 'task', task.id))?.deleted_at).toBeTruthy();
     });
 
@@ -328,7 +328,7 @@ describe('Done', () => {
       expect(field()).toHaveValue('');
       await userEvent.type(field(), '   {Enter}');
       expect(field()).toBeVisible();
-      expect(rows('Done')).toHaveLength(4);
+      expect(rows('Done')).toHaveLength(5);
       await userEvent.clear(field());
       await userEvent.type(field(), 'Booked the dentist{Enter}');
       expect(await screen.findByText('Added Booked the dentist to Done on Thursday Nov 12.')).toBeVisible();

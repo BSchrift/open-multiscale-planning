@@ -506,6 +506,38 @@ describe('Toast', () => {
     }
   });
 
+  it('moves as its page scrolls, above a marked button in view, and a bar taller than the screen does not count', async () => {
+    let scrolled = 0;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const dock = this.className === 'tall';
+      return DOMRect.fromRect({ x: 0, y: (dock ? 900 : this.textContent === 'Leave' ? 1500 : 0) - scrolled, width: 390, height: dock ? window.innerHeight + 200 : 100 });
+    });
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: (_x: number, y: number) => (y >= 0 && y < window.innerHeight ? screen.queryByText('Leave') : null) });
+    try {
+      await inApp(
+        <>
+          <Host />
+          <div className="tall" data-dock>
+            <button data-dock>Leave</button>
+          </div>
+        </>,
+      );
+      fireEvent.click(screen.getByText('go'));
+      const toast = () => toastOf(screen.getByText('Moved'));
+      expect(toast()).not.toHaveAttribute('data-docked');
+      scrolled = 1100;
+      fireEvent.scroll(document.querySelector('.tall')!);
+      expect(toast()).toHaveAttribute('data-docked');
+      expect(toast().style.getPropertyValue('--dock')).toBe(`${window.innerHeight - 400}px`);
+      scrolled = 1700;
+      fireEvent.scroll(document.querySelector('.tall')!);
+      expect(toast()).not.toHaveAttribute('data-docked');
+    } finally {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
   it('moves above a taller bar that comes in while it shows, as on the next step of a flow, and back down as that goes', async () => {
     function Step() {
       const [dock, setDock] = useState(false);

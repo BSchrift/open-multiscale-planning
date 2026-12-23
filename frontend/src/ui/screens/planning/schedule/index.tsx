@@ -14,7 +14,7 @@
 // shortcut: blocks outside the tag filter aren't veiled on the week yet; they will be once Today and Week veil theirs.
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { FocusEvent, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { moveBlock, nextBlock, placeBlock, placeSession, placeWeekPractices, removeBlock, skipPractice, skipSession, unscheduleBlock } from '../../../../core/blocks';
 import { addDays, formatMinutes, formatTimeOfDay, formatWeekday, localDate, weekday, weekRange } from '../../../../core/dates';
@@ -153,6 +153,12 @@ export function ScheduleStep(props: ScheduleStepProps) {
       stop();
     };
   }, [flash]);
+  // At the accessibility text sizes the step scrolls whole, so what it says, above the dock, is brought into sight from
+  // the buttons below, and again once focus has landed under it.
+  const flashRef = useRef<HTMLDivElement>(null);
+  const showFlash = () => flashRef.current?.scrollIntoView?.({ block: 'nearest' });
+  useEffect(showFlash, [flash]);
+  const dockFocus = (event: FocusEvent) => event.target === event.currentTarget && requestAnimationFrame(showFlash);
   // A change is recorded in the undo history, as the app's toast records it, and Undo here undoes it from there.
   const say = useCallback<Say>(
     (text, o) => {
@@ -659,6 +665,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
     </div>
   );
 
+  // Phone's are marked for the app's toast to keep clear of where the whole step scrolls (Toast.tsx).
+  const choice = { variant: phone ? 'secondary' : 'quiet', className: phone ? 'grow' : 'sm', type: 'button', 'data-dock': phone || undefined } as const;
   const buttons = (cls: string) =>
     editB ? (
       <div className="row schacts">
@@ -680,15 +688,15 @@ export function ScheduleStep(props: ScheduleStepProps) {
       // Drawn again for each one asked about, so a press never lands on the next one's button and focus moves to its name.
       <div key={`${cur?.id} ${skipDay}`} className="row schchoices">
         {draftSlot && (
-          <Button variant="primary" className={cls} type="button" onClick={() => void place()}>
+          <Button {...choice} variant="primary" onClick={() => void place()}>
             Place here
           </Button>
         )}
-        <Button variant={phone ? 'secondary' : 'quiet'} className={cls} type="button" onClick={() => cur && leave(cur)}>
+        <Button {...choice} onClick={() => cur && leave(cur)}>
           Leave unscheduled
         </Button>
         {cur?.practice ? (
-          <Button variant={phone ? 'secondary' : 'quiet'} className={cls} type="button" onClick={() => void (skipDay ? skipThatDay() : skipThisWeek())}>
+          <Button {...choice} onClick={() => void (skipDay ? skipThatDay() : skipThisWeek())}>
             {/* Phone's narrow buttons break every label in two. */}
             <span>
               Skip {phone && <br />}
@@ -696,12 +704,12 @@ export function ScheduleStep(props: ScheduleStepProps) {
             </span>
           </Button>
         ) : (
-          <Button variant={phone ? 'secondary' : 'quiet'} className={cls} type="button" aria-haspopup="dialog" aria-expanded={!!removing?.current} onClick={() => cur && setRemoving({ id: cur.id, current: true })}>
+          <Button {...choice} aria-haspopup="dialog" aria-expanded={!!removing?.current} onClick={() => cur && setRemoving({ id: cur.id, current: true })}>
             Remove from this week
           </Button>
         )}
         {rest.some((r) => r !== cur) && (
-          <Button variant={phone ? 'secondary' : 'quiet'} className={cls} type="button" onClick={() => cur && placeLater(cur)}>
+          <Button {...choice} onClick={() => cur && placeLater(cur)}>
             Place later
           </Button>
         )}
@@ -979,7 +987,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
         {/* Mounted throughout, so a screen reader announces what appears inside it. */}
         <div role="status">
           {flash && (
-            <div className="pktoast">
+            <div ref={flashRef} className="pktoast">
               <span>{flash.text}</span>
               {flash.undo && (
                 <button
@@ -1001,13 +1009,13 @@ export function ScheduleStep(props: ScheduleStepProps) {
             <span className="small strong schlink">All tasks <Icon name="chevron-right" size={16} /></span>
           </button>
           {none ? (
-            <div ref={dockRef} role="group" aria-label={noneTitle} tabIndex={-1}>
+            <div ref={dockRef} role="group" aria-label={noneTitle} tabIndex={-1} onFocus={dockFocus}>
               <div className="strong">{noneTitle}</div>
               {noneText && <p className="small quiet">{noneText}</p>}
             </div>
           ) : (
             <>
-              <div ref={dockRef} className={oneOffCls} role="group" aria-label={title} tabIndex={-1}>
+              <div ref={dockRef} className={oneOffCls} role="group" aria-label={title} tabIndex={-1} onFocus={dockFocus}>
                 <div className="strong">{name}</div>
                 <div className="small quiet">{context}</div>
                 {b && (

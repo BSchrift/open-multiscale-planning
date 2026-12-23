@@ -366,6 +366,8 @@ export function ToastProvider(props: { children: ReactNode }) {
   // Above a bar docked at the foot of the screen, marked data-dock, such as Process's buttons or a flow's Continue, never
   // over it, whatever its height at the text size in use. Only a bar in view counts: not one under a flow opened over it.
   // Bars come and go while it shows, as from one step of a flow to the next, so they're looked for as the page changes.
+  // At the accessibility text sizes a flow scrolls whole, bars and all, so it moves as they do; one taller than the screen
+  // there, such as Schedule's dock, doesn't count, but the buttons it marks do.
   useLayoutEffect(() => {
     const el = toastEl.current;
     if (!showing || !el) return;
@@ -373,7 +375,7 @@ export function ToastProvider(props: { children: ReactNode }) {
     const place = () => {
       const tops = (docks ?? []).flatMap((dock) => {
         const r = dock.getBoundingClientRect();
-        const hit = r.height ? document.elementFromPoint?.(r.left + r.width / 2, r.top + r.height / 2) : null;
+        const hit = r.height && r.height <= window.innerHeight ? document.elementFromPoint?.(r.left + r.width / 2, r.top + r.height / 2) : null;
         return hit && (dock.contains(hit) || el.contains(hit)) ? [r.top] : [];
       });
       if (tops.length) el.style.setProperty('--dock', `${window.innerHeight - Math.min(...tops)}px`);
@@ -392,10 +394,12 @@ export function ToastProvider(props: { children: ReactNode }) {
     const changes = new MutationObserver(find);
     changes.observe(document.body, { childList: true, subtree: true });
     window.addEventListener('resize', place);
+    document.addEventListener('scroll', place, true);
     return () => {
       changes.disconnect();
       watch?.disconnect();
       window.removeEventListener('resize', place);
+      document.removeEventListener('scroll', place, true);
     };
   }, [current, showing]);
 

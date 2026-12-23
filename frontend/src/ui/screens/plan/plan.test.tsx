@@ -689,7 +689,7 @@ describe('Planning ahead', () => {
       await userEvent.click(within(sheet).getByRole('button', { name: 'Open project in Goals' }));
       expect(await screen.findByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
       expect(screen.queryByRole('tablist', { name: 'Planning steps' })).toBeNull();
-      expect(await screen.findByText('Saved your planning.')).toBeVisible();
+      expect(await screen.findByText('Planning saved.')).toBeVisible();
       await waitFor(async () => expect((await getSettings(t.db)).stretch_planning).toMatchObject({ start: '2027-01-01', min: 4 }));
 
       // Plan is a tab on both, and it's kept as it was left.
@@ -709,7 +709,7 @@ describe('Planning ahead', () => {
     it('adds and renames goals, puts one off until after this plan and archives another, each with Undo', async () => {
       const { t } = await flow(layout);
       await userEvent.click(await screen.findByRole('button', { name: 'Add goal' }));
-      await userEvent.type(screen.getByRole('textbox', { name: 'Goal name' }), 'Bake for friends{Enter}');
+      await userEvent.type(screen.getByRole('textbox', { name: 'New goal' }), 'Bake for friends{Enter}');
       expect(await screen.findByRole('region', { name: 'Bake for friends' })).toBeVisible();
       expect(undoButton('Added goal Bake for friends.')).toBeVisible();
 
@@ -748,7 +748,7 @@ describe('Planning ahead', () => {
       });
       expect(await screen.findByRole('heading', { name: 'Step 1 of 5, Goals. What are your goals?' })).toBeVisible();
       expect(screen.getByText(/^A goal is something you want for years/)).toBeVisible();
-      await userEvent.type(screen.getByRole('textbox', { name: 'Goal name' }), 'Keep fit');
+      await userEvent.type(screen.getByRole('textbox', { name: 'New goal' }), 'Keep fit');
       await userEvent.click(screen.getByRole('button', { name: 'Add goal' }));
       expect(await screen.findByRole('region', { name: 'Keep fit' })).toBeVisible();
       // Linking the loose practice is one change, with Undo.
@@ -760,7 +760,7 @@ describe('Planning ahead', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: 'Add goal' })).toHaveFocus());
       cleanup();
       await flow(layout, 'goals', { seed: (w) => updateSettings(w, { plan_stretch: { last_planned: '2026-10-01' } }) });
-      expect(await screen.findByRole('textbox', { name: 'Goal name' })).toBeVisible();
+      expect(await screen.findByRole('textbox', { name: 'New goal' })).toBeVisible();
       expect(next(layout, 'Continue without goals')).toBeVisible();
     });
 
@@ -1487,7 +1487,7 @@ describe('Planning ahead', () => {
       expect(within(menu).getAllByRole('button', { name: /^(Goal|Practice|Project|Task to Inbox)$/ }).map((b) => b.textContent)).toEqual(['Project', 'Task to Inbox', 'Practice', 'Goal']);
       await userEvent.click(within(menu).getByRole('button', { name: 'Goal' }));
       const form = screen.getByRole('form', { name: 'Add goal' });
-      await userEvent.type(within(form).getByRole('textbox', { name: 'Goal name' }), 'Keep fit');
+      await userEvent.type(within(form).getByRole('textbox', { name: 'New goal' }), 'Keep fit');
       await userEvent.click(within(form).getByRole('button', { name: 'Add goal' }));
       await waitFor(() => expect(screen.queryByRole('form', { name: 'Add goal' })).toBeNull());
       expect(undoButton('Added goal Keep fit.')).toBeVisible();

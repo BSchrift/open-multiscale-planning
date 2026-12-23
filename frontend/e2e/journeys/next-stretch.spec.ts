@@ -24,7 +24,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(page.getByRole('button', { name: 'Dec 7 to Dec 31, change dates' })).toBeVisible();
   await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: /Finish$/ }).click();
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
-  await expect(page.getByText('Planned Dec 7 to Dec 31.')).toBeVisible();
+  await expect(page.getByText('Your plan for Dec 7 to Dec 31 is set.')).toBeVisible();
 
   await tab(page, phone, 'Goals');
   const project = await addProject(page, phone, goal, 'Bake a sourdough loaf', '2027-05-28');

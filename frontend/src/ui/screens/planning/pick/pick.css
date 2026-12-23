@@ -233,7 +233,7 @@
 :where([data-layout]) .planning .wsr .lrowtrail{color:var(--ink-2);white-space:nowrap}
 :where([data-layout]) .planning .tk.on{background:var(--accent-tint)}
 :where([data-layout]) .planning .tk.oo.on{background:var(--oneoff-tint)}
-:where([data-layout]) .planning .tk .ckt{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px}
+:where([data-layout]) .planning .tk .ckt{position:relative;z-index:var(--z-raised);display:flex;align-items:center;justify-content:center;width:44px;height:44px}
 :where([data-layout]) .planning .tk .tm{font-size:var(--fs-meta);line-height:1.35;color:var(--ink-3)}
 :where([data-layout]) .planning .tk .tm.tmtags{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2)}
 :where([data-layout]) .planning .tk .tmtags>span:empty{display:none}

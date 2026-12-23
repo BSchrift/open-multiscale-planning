@@ -117,7 +117,7 @@ export function WeekFit(props: { week: LocalDate; preview: FitPreview | null }) 
 
   const { numbers } = fit;
   const { preview } = props;
-  const note = preview?.text ?? (delta ? (delta > 0 ? `+${formatMinutes(delta)}` : `-${formatMinutes(-delta)}`) : null);
+  const note = preview?.text ?? (delta ? (delta > 0 ? `+${formatMinutes(delta)}` : `${formatMinutes(-delta)} freed`) : null);
   const words = fitLine(numbers);
   const { project, practice, one_off, total } = numbers.planned;
   const meter = {

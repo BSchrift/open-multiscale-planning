@@ -511,5 +511,5 @@ test("Plan has no week cards, Today's menu changes the week's plan in planning, 
   await nav.getByRole('button', { name: 'Today' }).tap();
   await page.getByRole('button', { name: 'View and week' }).tap();
   await page.getByRole('menuitem', { name: "Change this week's plan" }).tap();
-  await expect(page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Schedule' })).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Schedule' })).toHaveAttribute('aria-selected', 'true');
 });

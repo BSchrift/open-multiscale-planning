@@ -566,7 +566,7 @@ export function GoalsStep(props: {
       {goals.map(card)}
       {newOpen || goals.length === 0 ? (
         <NewGoalForm
-          label="Goal name"
+          label="New goal"
           submit="Add goal"
           autoFocus={goals.length > 0}
           onAdd={async (title) => !!(await add.goal(title))}

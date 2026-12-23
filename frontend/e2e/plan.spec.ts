@@ -153,7 +153,7 @@ test('plans the next stretch: a milestone in by name and by dragging, then Finis
   await expect(page.getByRole('heading', { name: /Ready for Jan 1 to Mar 31$/ })).toBeVisible();
   await expect(page.getByRole('region', { name: 'What changed' })).toContainText('Added Share a loaf to this plan');
   await finish(page).click();
-  await expect(page.getByText('Planned Jan 1 to Mar 31.')).toBeVisible();
+  await expect(page.getByText('Your plan for Jan 1 to Mar 31 is set.')).toBeVisible();
   const nextPlan = page.getByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' });
   await expect(nextPlan).toContainText('Share a loaf');
   await expect(nextPlan).toContainText('First loaf');
@@ -183,7 +183,7 @@ test('never planned, plans this stretch from today, its end changed, then the ne
   await steps.getByRole('tab', { name: /Finish/ }).click();
   await expect(page.getByRole('heading', { name: /Ready for Nov 2 to Jan 31$/ })).toBeVisible();
   await finish(page).click();
-  await expect(page.getByText('Planned Nov 2 to Jan 31.')).toBeVisible();
+  await expect(page.getByText('Your plan for Nov 2 to Jan 31 is set.')).toBeVisible();
   const stretch = page.getByRole('region', { name: 'This stretch', exact: true });
   await expect(stretch.getByRole('heading', { name: 'Nov 2 to Jan 31' })).toBeVisible();
   await expect(stretch).toContainText('Next planning Sun Jan 24');
@@ -310,7 +310,7 @@ test('Goals asks for some when there are none, and the Inbox lists a big one who
   const cards = page.getByRole('dialog', { name: 'Process Inbox' });
   await expect(cards).toBeVisible();
   // Behind Process the flow is inert, so a screen reader stays on the cards.
-  await expect(page.locator('.planflow')).toHaveAttribute('inert', '');
+  await expect(page.locator('[inert] .planflow, .planflow[inert]')).toHaveCount(1);
   if (phone) await cards.getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
   await page.getByRole('combobox', { name: 'Where it goes' }).fill('One offs');
   await page.keyboard.press('Enter');
@@ -318,7 +318,7 @@ test('Goals asks for some when there are none, and the Inbox lists a big one who
   await expect(page.locator('.toast')).toContainText(/Added Inbox item \d+ to One offs\./);
   // Esc leaves Add to, then closes Process.
   await (phone ? cards.getByRole('button', { name: 'Back to planning' }).click() : page.keyboard.press('Escape').then(() => page.keyboard.press('Escape')));
-  await expect(page.getByText('1 sorted. 213 to sort in Inbox.')).toBeFocused();
+  await expect(page.getByText('1 sorted. 213 still in your Inbox.')).toBeFocused();
   await expect(steps.getByRole('tab', { name: /Inbox, 213 to sort$/ })).toBeVisible();
   expect(errors).toEqual([]);
 });

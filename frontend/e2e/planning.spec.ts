@@ -52,7 +52,8 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   await expect(editor).toHaveCount(0);
   const renamed = page.getByRole('button', { name: /^Write the first chapter/ });
   await expect(renamed).toBeFocused();
-  if (phone) expect((await renamed.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // Its whole row takes the tap.
+  if (phone) expect((await renamed.locator('xpath=ancestor::*[contains(concat(" ", @class, " "), " lrow ")][1]').boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
   // Its time button adds it; then it opens This week and the estimate, which wait for Save.
   const fit = page.locator('.framepin .fitline');
@@ -294,10 +295,10 @@ test('a project past its end reads as a project, and Update date keeps an overdu
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
 
   const past = page.locator('.card', { has: page.getByRole('heading', { name: 'Mend the fence' }) });
-  const mark = past.getByRole('heading', { name: 'Mend the fence' }).locator('.projmark');
+  const mark = past.getByRole('heading', { name: 'Mend the fence' }).locator('.kindmark');
   await expect(mark).toBeVisible();
   // The same blue as the project headings below it.
-  const blue = await page.getByRole('region', { name: 'Write the report' }).locator('.pph .projmark').evaluate((el) => getComputedStyle(el).backgroundColor);
+  const blue = await page.getByRole('region', { name: 'Write the report' }).locator('.pph .kindmark').evaluate((el) => getComputedStyle(el).backgroundColor);
   await expect(mark).toHaveCSS('background-color', blue);
   for (const name of ['Mark project done', 'Update end date', 'Drop project']) {
     const button = past.getByRole('button', { name, exact: true });

@@ -260,7 +260,7 @@ test('at the largest text, each step of weekly planning keeps at least half the 
   for (const step of ['Inbox', 'Pick', 'Schedule', 'Review']) {
     const tab = steps.getByRole('tab', { name: new RegExp(`^${step}`) });
     await tab.click();
-    await expect(tab).toHaveAttribute('aria-current', 'step');
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
     expect(await scrollingShare(page), `${step}'s share of the screen that scrolls`).toBeGreaterThanOrEqual(0.5);
     await page.screenshot({ path: info.outputPath(`planning-${step}-53.png`) });
     await inReach(page.locator('[data-continue]'));
@@ -303,7 +303,7 @@ test('at the largest text, each step of stretch planning keeps at least half the
   for (const step of ['Goals', 'Practices', 'Projects', 'Inbox', 'Finish']) {
     const tab = steps.getByRole('tab', { name: new RegExp(`^${step}`) });
     await tab.click();
-    await expect(tab).toHaveAttribute('aria-current', 'step');
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
     expect(await scrollingShare(page), `${step}'s share of the screen that scrolls`).toBeGreaterThanOrEqual(0.5);
     await page.screenshot({ path: info.outputPath(`stretch-${step}-53.png`) });
     for (const button of await page.locator('.framebar').getByRole('button').all()) await inReach(button);
@@ -312,7 +312,7 @@ test('at the largest text, each step of stretch planning keeps at least half the
 
 /** The words of each task name in Pick broken across two lines, as "chap-ter", each with the name it's in. */
 const brokenWords = (page: Page) =>
-  page.locator('.planning .tk .tt').evaluateAll((names) =>
+  page.locator('.planning .tk .lrowtitle').evaluateAll((names) =>
     names.flatMap((name) => {
       const text = [...name.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!;
       return [...text.textContent!.matchAll(/\S+/g)].flatMap((word) => {
@@ -334,7 +334,7 @@ for (const size of [0, 53]) {
     if (size) await textSize(page, size);
     const row = page.locator('.planning .tk.editrow').filter({ has: page.getByRole('button', { name: 'Write chapter two', exact: true }) });
     await expect(row).toBeVisible();
-    const name = (await row.locator('.tt').boundingBox())!;
+    const name = (await row.locator('.lrowtitle').boundingBox())!;
     const time = (await row.locator('.tp').boundingBox())!;
     if (size) {
       expect(time.y, 'the time button starts below the name').toBeGreaterThanOrEqual(name.y + name.height - 0.5);

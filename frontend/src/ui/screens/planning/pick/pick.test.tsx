@@ -1819,7 +1819,7 @@ describe('Pick tasks: this stretch first', () => {
     await openPlanning({ step: 1, seed: seedStretch });
     const kitchen = await screen.findByRole('region', { name: 'Kitchen renovation' });
     await userEvent.click(within(kitchen).getByRole('button', { name: 'Add task to Kitchen renovation' }));
-    const form = within(kitchen).getByRole('form', { name: 'Add task to Kitchen renovation' });
+    const form = within(kitchen).getByRole('form', { name: 'New task in Kitchen renovation' });
     await userEvent.type(within(form).getByRole('combobox', { name: 'Title' }), 'Ask for a quote');
     await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Milestone' }), 'Book the fitters');
     await userEvent.click(within(form).getByRole('button', { name: 'Add to Nov 2 to 8' }));
@@ -1917,7 +1917,7 @@ describe('Pick tasks: adding while you pick', () => {
     const report = await screen.findByRole('region', { name: 'Write the report' });
     expect(within(report).getByRole('button', { name: 'Add milestone to Write the report' })).toBeInTheDocument();
     await userEvent.click(within(report).getByRole('button', { name: 'Add task to Write the report' }));
-    const form = within(report).getByRole('form', { name: 'Add task to Write the report' });
+    const form = within(report).getByRole('form', { name: 'New task in Write the report' });
     const title = within(form).getByRole('combobox', { name: 'Title' });
     expect(title).toHaveFocus();
     // Inside planning the weeks are named by their dates, the one planned on to start.
@@ -1952,7 +1952,7 @@ describe('Pick tasks: adding while you pick', () => {
     expect(await minutesOf(t, refs!.id)).toBeNull();
     expect(await nextMinutesOf(t, refs!.id)).toBe(60);
     await userEvent.click(within(form).getByRole('button', { name: 'Close' }));
-    expect(within(report).queryByRole('form', { name: 'Add task to Write the report' })).toBeNull();
+    expect(within(report).queryByRole('form', { name: 'New task in Write the report' })).toBeNull();
     expect(within(report).getByRole('button', { name: 'Add task to Write the report' })).toHaveFocus();
 
     // The milestone starts on the last one used.
@@ -1964,7 +1964,7 @@ describe('Pick tasks: adding while you pick', () => {
     const t = await openPlanning({ step: 1, seed: seedWeek });
     const report = await screen.findByRole('region', { name: 'Write the report' });
     await userEvent.click(within(report).getByRole('button', { name: 'Add milestone to Write the report' }));
-    const form = within(report).getByRole('form', { name: 'Add milestone to Write the report' });
+    const form = within(report).getByRole('form', { name: 'New milestone in Write the report' });
     await userEvent.type(within(form).getByRole('textbox', { name: 'Milestone name' }), 'Print and bind');
     await userEvent.click(within(form).getByRole('button', { name: 'Add' }));
     expect(await screen.findByText('Added milestone Print and bind to Write the report.')).toBeInTheDocument();
@@ -1972,12 +1972,12 @@ describe('Pick tasks: adding while you pick', () => {
     // Walk case 3: with no date it's tagged to this stretch, so it reads "by Dec 31" and never folds.
     expect(ms).toMatchObject({ stretch: '2026-10-01', added_on: '2026-11-02' });
     expect(ms.due ?? null).toBeNull();
-    const tasks = within(report).getByRole('form', { name: 'Add task to Write the report' });
+    const tasks = within(report).getByRole('form', { name: 'New task in Write the report' });
     expect(within(tasks).getByRole('combobox', { name: 'Milestone' })).toHaveDisplayValue('Print and bind');
     await userEvent.click(within(tasks).getByRole('button', { name: 'Close' }));
 
     await userEvent.click(within(report).getByRole('button', { name: 'Add milestone to Write the report' }));
-    const dated = within(report).getByRole('form', { name: 'Add milestone to Write the report' });
+    const dated = within(report).getByRole('form', { name: 'New milestone in Write the report' });
     await userEvent.type(within(dated).getByRole('textbox', { name: 'Milestone name' }), 'Send it out');
     fireEvent.change(within(dated).getByLabelText('Date (optional)'), { target: { value: '2026-12-10' } });
     await userEvent.click(within(dated).getByRole('button', { name: 'Add' }));
@@ -2031,7 +2031,7 @@ describe('Pick tasks: adding while you pick', () => {
 
     await userEvent.click(add);
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', { name: 'Task in Write the report' }));
-    expect(within(screen.getByRole('region', { name: 'Write the report' })).getByRole('form', { name: 'Add task to Write the report' })).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Write the report' })).getByRole('form', { name: 'New task in Write the report' })).toBeInTheDocument();
   });
 
   it('select mode hides the adders', async () => {
@@ -2053,7 +2053,7 @@ describe('Pick tasks: adding while you pick', () => {
       'Cancel',
     ]);
     await userEvent.click(within(sheet).getByRole('button', { name: 'Task in Write the report' }));
-    expect(screen.getByRole('dialog', { name: 'Add task to Write the report' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'New task in Write the report' })).toBeInTheDocument();
   });
 
   it.each(['desktop', 'phone'] as const)("on %s, + names no project under Other projects until it's opened, where its task form then opens", async (layout) => {
@@ -2073,7 +2073,7 @@ describe('Pick tasks: adding while you pick', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Show Build the shed, 1 task' }));
     await userEvent.click(plus);
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', { name: 'Task in Build the shed' }));
-    expect(screen.getByRole(layout === 'phone' ? 'dialog' : 'form', { name: 'Add task to Build the shed' })).toBeInTheDocument();
+    expect(screen.getByRole(layout === 'phone' ? 'dialog' : 'form', { name: 'New task in Build the shed' })).toBeInTheDocument();
   });
   describe.each(['desktop', 'phone'] as const)('Title finds the tasks you have, on %s', (layout) => {
     const grid = () => screen.getByRole('grid', { name: 'A new task or one you have' });

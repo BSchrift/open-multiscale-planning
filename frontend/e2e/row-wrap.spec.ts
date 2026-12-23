@@ -120,7 +120,7 @@ test('Pick tasks: a long name and a long link wrap inside the name, with the che
   await page.getByRole('button', { name: 'Show Paint the fence, 5 tasks', exact: true }).click();
   const row = (name: string) => page.locator('.tk.editrow').filter({ has: page.getByRole('button', { name: name, exact: true }) });
   const parts = (r: Locator) => [r.locator('.checkcircle'), r.locator('.tp')];
-  const name = (r: Locator) => r.locator('.tt');
+  const name = (r: Locator) => r.locator('.lrowtitle');
   await expectFirstLine(row(LONG), row('Buy paint'), parts, name);
   await expectFirstLine(row(URL_NAME), row('Buy paint'), parts, name);
   await page.screenshot({ path: info.outputPath(`pick-${info.project.name}.png`), fullPage: !phone });

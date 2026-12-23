@@ -454,7 +454,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   // A project's page is outside planning, so going there says planning is saved, to continue later.
   const openGoals = (params: RouteParams) => {
     nav.go('goals', params);
-    toast.show('Saved your planning.');
+    toast.show('Planning saved.');
   };
   const openGoal = (id: string) => openGoals({ show: id });
   const openProject = (id: string) => openGoals({ project: id });
@@ -792,7 +792,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     adding === 'goal' ? (
       <SheetOnPhone label="Add goal" onClose={doneAdding}>
         <NewGoalForm
-          label="Goal name"
+          label="New goal"
           submit="Add goal"
           onCancel={doneAdding}
           onAdd={async (name) => {

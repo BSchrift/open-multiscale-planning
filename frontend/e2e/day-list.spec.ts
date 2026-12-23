@@ -109,6 +109,60 @@ test.describe('phone', () => {
     await expect(band.getByRole('checkbox', { name: 'Water the plants done' })).toBeChecked();
   });
 
+  // For half a second a ticked row fades with the row after it already under it, and "1 done" closes with its row still in
+  // it: a row more than fits a third of the screen. The list stays pinned through that, and the page where it was.
+  test.describe('ticked with the day scrolled, the list stays pinned and the page stays where it is', () => {
+    test.use({ viewport: { width: 393, height: 852 } });
+    const books = (page: Page) => list(page).getByRole('checkbox', { name: 'Return the library books done' });
+    /** Today scrolled down, and what checks the list has stayed pinned, and the page put, since. */
+    const scrolled = async (page: Page, records: Seed[]) => {
+      await open(page, records);
+      const today = page.locator('.pane[aria-label="Today"]');
+      const band = list(page);
+      await today.evaluate((p) => p.scrollBy(0, 300));
+      await band.evaluate((el) => {
+        const seen = window as unknown as { unpinned: number };
+        seen.unpinned = 0;
+        new MutationObserver(() => void (el.classList.contains('pinned') || seen.unpinned++)).observe(el, { attributeFilter: ['class'] });
+      });
+      const top = await today.evaluate((p) => p.scrollTop);
+      return async () => {
+        await expect(band.locator('.leaving, .foldbox[data-moving]')).toHaveCount(0);
+        expect(await page.evaluate(() => (window as unknown as { unpinned: number }).unpinned)).toBe(0);
+        await expect(band).toHaveClass(/\bpinned\b/);
+        await expect.poll(() => today.evaluate((p) => p.scrollTop)).toBeCloseTo(top, -1);
+      };
+    };
+
+    test('a row, and its Undo', async ({ page }) => {
+      const held = await scrolled(page, SEEDS);
+      await books(page).tap();
+      await expect(list(page).locator('.leaving')).toHaveCount(1);
+      await held();
+      await expect(list(page).getByRole('checkbox', { name: 'Email Sam the figures done' })).toBeFocused();
+      await page.getByRole('button', { name: 'Undo' }).tap();
+      await expect(books(page)).toBeFocused();
+      await held();
+    });
+
+    test('the last row, with "1 done" open under it, and both unticked there', async ({ page }) => {
+      const some = new Set(['t-books', 't-plants']);
+      const held = await scrolled(page, NOTHING.map((s) => (some.has(s.id!) ? SEEDS.find((x) => x.id === s.id)! : s)));
+      const done = (n: number) => list(page).getByRole('button', { name: `${n} done`, exact: true });
+      await done(1).tap();
+      await books(page).tap();
+      await expect(done(2)).toBeVisible();
+      await expect(list(page).getByRole('button', { name: /^For today/ })).toBeFocused();
+      await held();
+      // The last of them unticked closes what's done, over the row it leaves.
+      await list(page).getByRole('checkbox', { name: 'Water the plants done' }).tap();
+      await expect(done(1)).toBeVisible();
+      await books(page).tap();
+      await expect(list(page).getByRole('button', { name: /done$/ })).toHaveCount(0);
+      await held();
+    });
+  });
+
   test("a row's name opens its task, whose Schedule… places it from Today, taking it off the list", async ({ page }) => {
     await open(page);
     await list(page).getByRole('button', { name: '4 more' }).click();
@@ -167,8 +221,14 @@ test.describe('phone', () => {
       const fold = (await band.getByRole('button', { name: /^For today/ }).boundingBox())!;
       expect(fold.y).toBeGreaterThanOrEqual(slim.y + slim.height);
       expect(fold.y).toBeLessThan(slim.y + slim.height + 24);
+      return fold;
     };
-    await opens(SEEDS, '4 more');
+    const fold = await opens(SEEDS, '4 more');
+    // Focus is on the first of the rows it showed, in sight under the heading.
+    const next = list(page).getByRole('checkbox', { name: 'Email Sam the figures done' });
+    await expect(next).toBeFocused();
+    await expect(next).toBeInViewport({ ratio: 1 });
+    expect((await next.boundingBox())!.y).toBeGreaterThan(fold.y + fold.height);
     const open2 = new Set(['t-parcel', 't-books', 't-plants']);
     await opens(NOTHING.map((s) => (open2.has(s.id!) ? SEEDS.find((x) => x.id === s.id)! : s)), '1 done');
 

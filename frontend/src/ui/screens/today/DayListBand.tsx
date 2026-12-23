@@ -48,7 +48,10 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
       // Out of sight, as behind another tab, there's nothing to measure, and it stays as it was.
       if (!el.offsetHeight) return;
       const fold = parseFloat(getComputedStyle(pane).getPropertyValue('--fold-band')) || 0;
-      const fits = !big && fold + el.offsetHeight <= window.innerHeight / 3;
+      // Less what's on its way out: a ticked row as it fades, with the row after it already showing, and "1 done" as it
+      // closes. Unpinned for that half second, the list would take the page with it.
+      const going = [...el.querySelectorAll<HTMLElement>('.dlrow.leaving, .foldbox[data-shut]')].reduce((sum, part) => sum + part.offsetHeight, 0);
+      const fits = !big && fold + el.offsetHeight - going <= window.innerHeight / 3;
       setPinned(fits);
       pane.style.setProperty('--day-list', `${fits ? el.offsetHeight : 0}px`);
     };

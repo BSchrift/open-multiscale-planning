@@ -129,7 +129,10 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   if (phone) {
     // 7. Past the fold: the real heading sticks as its tasks scroll under it, and the strip stays at any scroll.
     const scroll = page.locator('.pkscroll');
-    await scroll.evaluate((el) => el.scrollBy(0, 900));
+    await scroll.evaluate((el) => {
+      const longest = [...el.querySelectorAll<HTMLElement>('.pproj')].sort((a, b) => b.offsetHeight - a.offsetHeight)[0]!;
+      el.scrollBy(0, longest.getBoundingClientRect().top - el.getBoundingClientRect().top + longest.offsetHeight / 2);
+    });
     const stuck = await scroll.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return !!document.elementFromPoint(r.left + 40, r.top + 8)?.closest('.pph');

@@ -135,8 +135,9 @@ controls' names says its words in full.
 - **Sections and screens:** one way each, in `styles/motion.css`, for every screen.
   - A section that opens in place (`Fold`, below) eases its height open from nothing and back in `--dur-slow`, the
     duration of larger surfaces, its content fading in `--dur-medium`, both on `--ease`. The content keeps its own
-    height and is revealed, never squeezed. A section taller than the window opens and closes at once, since most of
-    what moved would be out of sight. Closed from inside, as by a Cancel in it, focus goes to the button that turns it.
+    height and is revealed, never squeezed. Its time starts once its first frame is drawn, so a slow phone still shows
+    all of it. A section taller than the window opens and closes at once, since most of what moved would be out of
+    sight. Closed from inside, as by a Cancel in it, focus goes to the button that turns it.
   - Done tasks that Show N done brings among the others fade in where they go, in that list only; Hide done takes them
     away at once.
   - As the screen changes it slides, in `--dur-slow` on `--ease`, the way the navigation went, which `nav.tsx` works
@@ -332,7 +333,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   reached, then it's hidden and gone. Its content is there as it opens, so focus can go into it straight away. A second
   tap while it moves turns it back from where it is. `className` goes on the box that holds the content, as on the
   element the content was in. `as="span"` draws it in spans, for a line inside a button that shows only while its
-  section is shut or open. It draws nothing of its own, so the reference page doesn't hold it; its component test does.
+  section is shut or open. `notice` is for one with no button of its own, such as Today's scheduling conflict on phone:
+  focus in it as it closes isn't moved to another section's button. It draws nothing of its own, so the reference page doesn't hold it; its component test does.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
   opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
   (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,

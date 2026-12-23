@@ -712,6 +712,100 @@ test("Mark done in Process moves the item it's for, for as long as the tokens sa
   await expect(page.locator('.pxghost')).toHaveCount(0);
 });
 
+test("on phone a conflict dismissed on Today closes as the day slides up into its place, one motion for as long as the tokens say, and Undo slides it back down, on a slow phone too", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "Today's phone layout");
+  await watchMotion(page);
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [
+    ...records,
+    { type: 'week_plan', id: 'week:2026-11-02', fields: { week_start: '2026-11-02', finished_at: '2026-11-02T14:00:00Z' } },
+    { type: 'time_block', id: 'b1', fields: { task_id: 't1', start: '2026-11-02T23:00:00Z', end: '2026-11-03T00:00:00Z', tz: 'America/Chicago' } },
+    { type: 'calendar', id: 'calendar', fields: { connected: true, events: [{ id: 'e1', calendar: 'g1', title: 'Quiz night', start: '2026-11-02T23:00:00Z', end: '2026-11-02T23:30:00Z' }] } },
+  ]);
+  const dismiss = page.getByRole('button', { name: 'Dismiss: Scheduling conflict' });
+  const undo = page.getByRole('button', { name: 'Undo' });
+  await expect(dismiss).toBeVisible();
+  // Today makes the first stretch's planning task once it has drawn, whose row comes in above the day.
+  await expect(page.getByRole('region', { name: 'Plan your first stretch' })).toBeVisible();
+  expect(await stillRunning(page)).toBe(0);
+  const fold = '.foldbox:has(.shiftwarn)';
+  const slow = await token(page, '--dur-slow');
+  const day = () => page.evaluate(() => document.querySelector('.tdphone .tdpager')!.getBoundingClientRect().top);
+  /** Where the day starts all along the motion, from its first moment to its last, and how much of that is the notice's room. */
+  const along = async () => {
+    const held = await holdFold(page, fold, 0);
+    const seen = await page.evaluate(
+      ([s, ms]) => {
+        const notice = document.querySelector<HTMLElement>(s)!;
+        const motions = [notice, notice.firstElementChild!].flatMap((el) => el.getAnimations());
+        const lasts = notice.getAnimations().map((m) => Number(m.effect!.getComputedTiming().duration));
+        const places = [0, 0.1, 0.2, 0.3, 0.5, 0.99].map((part) => {
+          for (const m of motions) m.currentTime = ms * part;
+          return {
+            day: document.querySelector('.tdphone .tdpager')!.getBoundingClientRect().top,
+            room: notice.getBoundingClientRect().height + parseFloat(getComputedStyle(notice).marginBottom),
+          };
+        });
+        return { lasts, places };
+      },
+      [fold, slow] as const,
+    );
+    await held.go();
+    expect(await stillRunning(page)).toBe(0);
+    for (const ms of seen.lasts) expect(ms).toBe(slow);
+    // They move as one: the day is always just under what's left of the notice.
+    for (const at of seen.places) expect(Math.abs(at.day - at.room - (seen.places[0]!.day - seen.places[0]!.room))).toBeLessThan(1);
+    return seen.places.map((at) => at.day);
+  };
+  /** Taps, with the next frame taking 700ms to draw, longer than the motion: how far each part has run by the frame after. */
+  const ranAfterSlowFrame = async (button: Locator) => {
+    await page.evaluate((s) => {
+      const w = window as unknown as { ran?: unknown };
+      delete w.ran;
+      // An event's own time, as the page's clock is the test's.
+      const now = () => new Event('now').timeStamp;
+      const busy = () => {
+        requestAnimationFrame(() => (w.ran = document.querySelector(s)?.getAnimations().map((a) => a.currentTime) ?? null));
+        for (const from = now(); now() - from < 700; );
+      };
+      window.addEventListener('click', () => requestAnimationFrame(busy), { capture: true, once: true });
+    }, fold);
+    await button.tap();
+    await page.waitForFunction(() => 'ran' in window);
+    return page.evaluate(() => (window as unknown as { ran: number[] | null }).ran);
+  };
+
+  const open = await day();
+  await dismiss.tap();
+  const up = await along();
+  const shut = await day();
+  await undo.tap();
+  const down = await along();
+  // From where it was to where it ends, always on its way there and never a jump.
+  expect(Math.abs(up[0]! - open)).toBeLessThan(1);
+  expect(Math.abs(up.at(-1)! - shut)).toBeLessThan(1);
+  expect(Math.abs(down[0]! - shut)).toBeLessThan(1);
+  expect(Math.abs(down.at(-1)! - open)).toBeLessThan(1);
+  for (const [i, y] of up.slice(1).entries()) expect(y).toBeLessThan(up[i]!);
+  for (const [i, y] of down.slice(1).entries()) expect(y).toBeGreaterThan(down[i]!);
+  expect(Math.abs((await day()) - open)).toBeLessThan(1);
+
+  for (const button of [dismiss, undo]) {
+    const ran = await ranAfterSlowFrame(button);
+    expect(ran).not.toHaveLength(0);
+    for (const ms of ran!) expect(ms).toBe(0);
+    expect(await stillRunning(page)).toBe(0);
+  }
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const folds = await page.evaluate(() => window.motion.folds);
+  await dismiss.tap();
+  await expect.poll(async () => Math.abs((await day()) - shut)).toBeLessThan(1);
+  await undo.tap();
+  await expect.poll(async () => Math.abs((await day()) - open)).toBeLessThan(1);
+  expect(await page.evaluate(() => window.motion.folds)).toBe(folds);
+});
+
 test('on phone a tapped block on Today grows into its card for as long as the tokens say', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "Today's phone layout");
   await page.clock.install({ time: NOW });

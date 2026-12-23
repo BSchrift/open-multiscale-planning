@@ -603,23 +603,19 @@ test('a clash with the calendar dismissed goes, leaving the day as it is, and Un
   await expect(dismiss).toBeFocused();
 
   if (phone) {
-    // The planning row below has its bin where Dismiss is once the notice has gone, so the notice keeps its place until
-    // the next tap: tapped twice, or again to check, the second tap lands on nothing.
-    await expect(page.getByRole('region', { name: 'Plan your first stretch' })).toBeVisible();
-    await settled(page);
-    const box = (await dismiss.boundingBox())!;
-    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-    const under = () => page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('button')?.getAttribute('aria-label') ?? null, [x, y]);
-    await page.touchscreen.tap(x, y);
-    await expect(page.getByText('Dismissed the conflict with Quiz night.')).toBeVisible();
-    expect(await under()).toBeNull();
+    // The planning row below slides up into the notice's place, with no other tap, and Undo slides it back down.
     const stretch = page.getByRole('region', { name: 'Plan your first stretch' });
-    const top = (await stretch.boundingBox())!.y;
-    await page.touchscreen.tap(x, y);
-    // That tap puts the toast away, and the page closes up.
-    await expect(page.getByText('Dismissed the conflict with Quiz night.')).toHaveCount(0);
-    await expect.poll(async () => (await stretch.boundingBox())!.y).toBeLessThan(top);
     await expect(stretch).toBeVisible();
+    await settled(page);
+    await expect(page.locator('.foldbox[data-moving]')).toHaveCount(0);
+    const top = (await page.locator('.shiftwarn').boundingBox())!.y;
+    const below = (await stretch.boundingBox())!.y;
+    await dismiss.tap();
+    await expect(page.getByText('Dismissed the conflict with Quiz night.')).toBeVisible();
+    await expect.poll(async () => Math.abs((await stretch.boundingBox())!.y - top)).toBeLessThan(1);
+    await page.getByRole('button', { name: 'Undo' }).tap();
+    await expect(dismiss).toBeFocused();
+    await expect.poll(async () => Math.abs((await stretch.boundingBox())!.y - below)).toBeLessThan(1);
   }
   expect(errors).toEqual([]);
 });
@@ -679,7 +675,7 @@ async function watchText(page: Page) {
   };
 }
 
-test('a clash dismissed never shows again, not for a frame: as the toast comes in, when a sync arrives, or as the space it kept closes', async ({ page }, info) => {
+test('a clash dismissed never shows again, not for a frame: as the toast comes in, when a sync arrives, or as the toast goes', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const events = [{ id: 'e1', calendar: 'g1', title: 'Quiz night', start: at('16:00'), end: at('16:30') }];
   const watch = await watchText(page);
@@ -706,8 +702,10 @@ test('a clash dismissed never shows again, not for a frame: as the toast comes i
   await page.evaluate((sync) => (window as unknown as { multiscaleApply(sync: unknown): Promise<void> }).multiscaleApply(sync), changes);
   await expect(page.getByText('Paint the gate').first()).toBeVisible();
   await watch.frames(60);
-  // On phone the notice's space stays put, on every frame, until the next tap.
-  if (phone) expect((await watch.read()).tops).toHaveLength(1);
+  // What's below only ever moves up into its place, with no other tap, and stays there.
+  const { tops } = await watch.read();
+  expect(tops.length).toBeGreaterThan(1);
+  expect(tops).toEqual([...tops].sort((a, b) => b - a));
 
   await (phone ? page.getByRole('heading', { name: 'Today', level: 1 }).tap() : page.getByRole('heading', { name: 'Today', level: 1 }).click());
   await expect(toast).toHaveCount(0);
@@ -716,8 +714,8 @@ test('a clash dismissed never shows again, not for a frame: as the toast comes i
   const watched = await watch.read();
   expect(watched.changes.map((c) => c.on)).toEqual([true, false]);
   expect(watched.back).toEqual([]);
-  // That tap lets the space go.
-  if (phone) expect(watched.tops.length).toBeGreaterThan(1);
+  // That tap moves nothing.
+  expect(watched.tops).toEqual(tops);
   expect(errors).toEqual([]);
 });
 

@@ -8,7 +8,7 @@
 // On phone, today's blocks ask on themselves, raised on the day, so their questions don't open by themselves: a
 // notification's tap still does. Missed blocks from earlier days wait behind the Review in Today's waiting row.
 
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { createPortal } from 'react-dom';
 import { instantMs, localDate } from '../../../core/dates';
@@ -22,6 +22,7 @@ import { EndPrompt, InStrip, StartCheck, useWaited } from '../../components/bloc
 import { AnswerStrip } from '../../components/ds/Answers';
 import { Button } from '../../components/ds/Button';
 import { MissedSheet } from '../../components/blocks/MissedSheet';
+import { useIsAsker } from './asker';
 import type { TodayData } from './data';
 
 type Open = { kind: 'end'; id: string } | { kind: 'sheet' } | null;
@@ -42,6 +43,7 @@ export function usePrompts(
   const { clock, layout } = useApp();
   const inStrip = layout === 'desktop';
   const slot = useStripSlot();
+  const asker = useIsAsker(useContext(PaneShown) ?? true);
   const [said] = useState(() => new Set<string>());
   const snoozed = useSnoozes();
   const request = usePromptRequest();
@@ -52,7 +54,7 @@ export function usePrompts(
   const day = localDate(now, clock.zone());
   const all = [...recentMissed(data.recent, data.away, clock), ...practicesToLog(data.blocks, data.away, clock)].sort((a, b) => instantMs(a.start) - instantMs(b.start));
   const missed = opts.onItself ? all.filter((b) => localDate(b.start, clock.zone()) !== day) : all;
-  const asks = !opts.onItself && !opts.quiet;
+  const asks = asker && !opts.onItself && !opts.quiet;
   const sheetKey = `missed:${missed.map((b) => b.id).join()}`;
   const starting = checkInDue(data.blocks, data.settings.reminders, data.away, clock, snoozed);
   const find = (id: string) => data.recent.find((b) => b.id === id && !b.result);
@@ -76,7 +78,9 @@ export function usePrompts(
   let other = false;
   /** Names the asking, so it's said once and waits its turn. */
   let key: string | null = null;
-  if (request && find(request.blockId)) {
+  if (!asker) {
+    askingMissed = false;
+  } else if (request && find(request.blockId)) {
     const { blockId, stop } = request;
     prompt = <EndPrompt key={`request:${blockId}:${stop}`} block={find(blockId)!} partly stop={stop} onClose={() => requestPrompt(null)} />;
     key = `request:${blockId}:${stop}`;
@@ -114,7 +118,7 @@ export function usePrompts(
   if (inStrip) {
     const asked = waited && key !== null && prompt;
     const rows = (asked && other ? 1 : 0) + missed.length;
-    const strip = slot && (asked || waiting) && (
+    const strip = slot && asker && (asked || waiting) && (
       <AnswerStrip count={rows}>
         {asked && <InStrip.Provider value={{ key: key!, said }}>{prompt}</InStrip.Provider>}
         {waiting && (

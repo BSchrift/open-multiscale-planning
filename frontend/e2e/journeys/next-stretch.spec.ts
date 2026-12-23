@@ -61,7 +61,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await jumpTo(page, chicago('2026-12-07', '10:31'));
   // It asks how it went: in its prompt, and on phone on the block itself.
   const asked = phone ? await askOnBlock(page, /^Mix the starter, /) : question(page, 'Block ended');
-  await asked.getByRole('button', { name: 'Done', exact: true }).click();
+  await asked.getByRole('button', { name: phone ? 'Done' : 'Done: Mix the starter', exact: true }).click();
   await expect(question(page, 'Block ended')).toHaveCount(0);
 
   // The Saturday after Christmas: the stretch ends Dec 31, so it's time to plan Jan 1 to Mar 31.

@@ -189,6 +189,8 @@
 /* The selected block is the block itself, lifted: where it was, on its own radius and edge, with a higher shadow
    (block.css), grown down to hold what it can do now. The one drawn in the lane hides under it. */
 [data-layout='phone'] .cev.underraised { opacity: 0; }
+/* At once: with less motion, shell.css gives every element's changes a 0.01ms transition. */
+[data-layout='phone'] .day .cev { transition-property: none; }
 [data-layout='phone'] .cev.raised { left: 4px; right: 4px; z-index: calc(var(--z-raised) + 2); display: flex; flex-direction: column; padding: var(--space-2) var(--space-3); overflow: visible; white-space: normal; font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: var(--fw-regular); cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 /* A card, so the block under it doesn't show through: a kind whose fill is a wash, as Inbox and Planning's is, has that
    wash (ink at 7%) laid on the card. */

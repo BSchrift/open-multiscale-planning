@@ -13,9 +13,6 @@
 :where([data-layout='desktop']) .capture{width:100%;justify-content:flex-start;padding-inline:var(--space-3);text-align:left}
 :where([data-layout='desktop']) .capture svg{flex:none;width:var(--icon-sm);height:var(--icon-sm)}
 :where([data-layout='desktop']) .capture span.key{margin-left:auto;color:var(--ink-3);font-size:var(--fs-caption);font-weight:var(--fw-regular);white-space:nowrap}
-:where([data-layout='desktop']) .capdetails{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4);padding:var(--space-2) var(--space-4) var(--space-3);border-top:1px solid var(--hairline);font-size:var(--fs-meta);color:var(--ink-3)}
-:where([data-layout='desktop']) .capdetails label{display:flex;flex-direction:column;gap:var(--space-1)}
-:where([data-layout='desktop']) .capdetails select{min-height:36px;max-width:300px}
 :where([data-layout='desktop']) .gline{display:grid;grid-template-columns:minmax(90px,150px) minmax(0,1fr);gap:var(--space-2);align-items:center;min-height:26px;font-size:var(--fs-meta)}
 :where([data-layout='desktop']) .gtrack{position:relative;height:24px;background:var(--wash)}
 :where([data-layout='desktop']) .ghead{height:18px;background:transparent;font-size:var(--fs-caption);color:var(--ink-3)}
@@ -81,12 +78,10 @@
 :where([data-layout='desktop']) .mform>h2,:where([data-layout='desktop']) .mform>.row{grid-column:1/-1}
 :where([data-layout='desktop']) .inboxrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4);min-height:52px;padding:var(--space-2) 0;border-top:1px solid var(--hairline)}
 :where([data-layout='desktop']) .capoverlay{position:fixed;inset:0;display:flex;justify-content:center;align-items:flex-start;padding:18vh var(--space-4) var(--space-4);background:var(--scrim);z-index:var(--z-overlay)}
-:where([data-layout='desktop']) .capsheet{width:min(560px,100%);background:var(--raised);border-radius:var(--radius-card);overflow:hidden;box-shadow:var(--shadow-3);transition:opacity var(--dur-fast);border:1px solid var(--line)}
-:where([data-layout='desktop']) .capsheet.fade{opacity:0}
+:where([data-layout='desktop']) .capsheet{width:min(560px,100%);background:var(--raised);border-radius:var(--radius-sheet);overflow:hidden;box-shadow:var(--shadow-3);border:1px solid var(--line)}
 :where([data-layout='desktop']) .capinput{display:block;width:100%;height:56px;padding:0 var(--space-4);border:0;outline:0;font-size:var(--fs-heading);background:var(--card)}
 :where([data-layout='desktop']) .capinput:focus-visible{outline:0}
 :where([data-layout='desktop']) .capfoot{display:flex;justify-content:space-between;align-items:center;gap:var(--space-2);min-height:44px;padding:var(--space-1) var(--space-2) var(--space-1) var(--space-4);border-top:1px solid var(--hairline);font-size:var(--fs-meta);color:var(--ink-3)}
-:where([data-layout='desktop']) .capstatus:empty{position:absolute}
 :where([data-layout='desktop']) .capact{display:inline-flex;align-items:center;gap:var(--space-2);min-height:36px;padding:var(--space-1) var(--space-2);border:0;border-radius:var(--radius-block);background:transparent;color:var(--ink-3);font-size:var(--fs-meta)}
 :where([data-layout='desktop']) .capact:hover{background:var(--wash)}
 :where([data-layout='desktop']) .capact.ready{color:var(--accent-text);font-weight:var(--fw-strong)}

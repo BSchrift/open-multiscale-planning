@@ -137,6 +137,13 @@ export interface Platform {
     /** Calls listener on the global capture shortcut. Returns an unsubscribe function. */
     onCapture(listener: () => void): () => void;
   };
+  /** Only in the Mac app: the capture panel, which holds a name typed and not saved as the app's own Capture does. */
+  readonly capturePanel?: {
+    /** The name the panel next opens with, '' for none. */
+    keep(name: string): void;
+    /** The name in the panel, as it's typed there. Returns an unsubscribe function. */
+    onKept(listener: (name: string) => void): () => void;
+  };
   /** Only where native parts draw around the page: the window and menus on desktop, the status bar on iPhone. */
   setAppearance?(appearance: Appearance): Promise<void>;
   /**

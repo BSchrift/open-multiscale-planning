@@ -55,7 +55,7 @@ describe('hold to create on the timeline', () => {
         await userEvent.type(field, 'Book dentist');
         expect(draft()).toHaveTextContent('Book dentist');
         await userEvent.keyboard('{Enter}');
-        expect(await screen.findByText(/^Saved .+ to Inbox, 5:45pm to 6:45pm\.$/)).toBeVisible();
+        expect(await screen.findByText('Saved Book dentist to Inbox for today, 5:45pm.')).toBeVisible();
         expect(draft()).toBeNull();
         const saved = await screen.findByRole(layout === 'phone' ? 'slider' : 'button', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' });
         expect(saved).toHaveClass('k-inbox');
@@ -213,7 +213,7 @@ describe('hold to create on the timeline', () => {
     expect(within(capture).getByText('Today, 5:45pm to 6:30pm')).toBeVisible();
     await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), 'Book dentist');
     await userEvent.keyboard('{Enter}');
-    expect(await screen.findByText(/^Saved .+ to Inbox, 5:45pm to 6:30pm\.$/)).toBeVisible();
+    expect(await screen.findByText('Saved Book dentist to Inbox for today, 5:45pm.')).toBeVisible();
     expect(await listRecords(t.db, 'task')).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'inbox', title: 'Book dentist', estimate_min: 45 })]));
     expect(t.platform.haptics).toEqual([]);
   });
@@ -267,7 +267,7 @@ describe('hold to create on the timeline', () => {
     const capture = await screen.findByRole('dialog', { name: 'Capture' });
     expect(within(capture).getByText('Overlaps Write the report by 30m.')).toBeVisible();
     await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), 'Call the bank{Enter}');
-    expect(await screen.findByText(/^Saved .+ to Inbox, 3:30pm to 4:30pm\.$/)).toBeVisible();
+    expect(await screen.findByText('Saved Call the bank to Inbox for today, 3:30pm.')).toBeVisible();
     expect(screen.queryByText('Schedule both at the same time?')).toBeNull();
   });
 

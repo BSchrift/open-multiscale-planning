@@ -351,8 +351,28 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`Segmented`**: two to four choices of one thing, such as Calendar and List: a `radiogroup` of radios, with arrows,
   Home and End moving the choice and the focus together. Unchosen options are plain text in `--ink-2`; the chosen one takes
   the chosen look. Where its words don't fit on a line, and in the large-text layout, the options stack. On phone each option
-  is at least 44pt across. More than four choices are a `ChoiceField`.
+  is at least 44pt across. `wide` makes it as wide as the fields around it, its choices sharing the width. More than four
+  choices are a `ChoiceField`.
 - **`StepTabs`**: a planning flow's steps, a `tablist` whose current tab takes the current place's look.
+- **A task's day and time** (`TimeFields`, with `.whenfield`, `.whenline` and `.whenadd` in `shell.css`): one section in
+  Capture, the task popup and One offs' add form. Day, then Add time or Time, then Deadline, each label above its fields.
+  A field and its Clear button share a line and a height, the button at the line's end, so Clear day sits over Clear time;
+  at the larger text sizes each field takes the whole width and the Clear button a line of its own at the end. Add day, Add
+  end date, Add time and Add end time are quiet buttons under what they add to. Time is "Time", and a `wide` `Segmented`
+  chooses Time range or Set time. A set time is one time, Starts at, until Add end time (once there's a start) shows Ends at
+  beside it; a range is two times either side of "to". Ends at is never kept: it's the start and the Time estimate together,
+  and typing an end sets the estimate. Its label says the length too, "Ends at · 1h", since the estimate's slider may be off
+  screen; an Ends at emptied goes back to Add end time, the estimate as it was. Capture shows no Deadline with a time, since
+  its start places a block; the popup and the form keep it with a set time, which places itself only when that time is free.
+  Capture's Day is a `DateField`: the day in words (Today, Tomorrow, Thu Dec 17), opening the platform's date picker.
+- **Capture** (`screens/capture`): one filled button, Save, last in the foot, which keeps its disabled look until there's
+  a name. Its field says "Type a thought" and is named "Capture to {place}"; "Saves to {place}" shows once, in Meta
+  `--ink-3` above the buttons, until Add details shows Send to. Send to is a `PlaceField`: Inbox and One offs, then each goal
+  over its projects, their open milestones and its own tasks. A tap outside, a drag down, the × and Esc close Capture and keep
+  what was typed on the device for the next Capture, the Mac panel's included; Cancel clears it. Saving closes it at once, and
+  the toast says "Saved {name} to {place}.", with "for Wed Dec 2, 9am" once a day is set, and Undo. The Mac panel and the
+  iPhone share sheet say the same words beside a tick, and post them to VoiceOver, before they go. The panel draws with copies
+  of the tokens that `tokens.test.ts` keeps the same.
 - **`TextField`**: a field with its label above in Label at the regular weight in `--ink-2`, and help and error text tied
   to it. The error leads with the warning icon. Every field's label sits above it, on both layouts; a slider's value ends its
   label's line.

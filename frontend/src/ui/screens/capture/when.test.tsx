@@ -4,12 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { localToInstant } from '../../../core/dates';
 import { listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { holdTimers, pass, renderApp, renderScreen } from '../../app/testing';
+import { holdTimers, pass, renderApp, renderScreen, sendTo } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
 // Capture's own day and time: it opens with neither, Add day shows Day and, once a day is chosen, Add time shows Starts
 // at, a line says when the block will be and what it overlaps, and Save places it as a hold does, with Undo. A day alone
-// saves with the task and places nothing, and Time's Between two times saves a time range on it.
+// saves with the task and places nothing, and Time's Time range saves a time range on it. A set
+// time's end, shown by Add end time, is its start and Time estimate together, so Ends at and the slider move each other.
 
 afterEach(() => {
   cleanup();
@@ -44,12 +45,19 @@ async function seedMatch(w: Writer) {
 const tasks = (db: Parameters<typeof listRecords>[0]) => listRecords(db, 'task');
 const blocks = (db: Parameters<typeof listRecords>[0]) => listRecords(db, 'time_block');
 const field = () => screen.getByRole('combobox', { name: /^Capture to/ });
-const day = () => screen.getByLabelText<HTMLInputElement>('Day');
+/** Day as it's drawn, a button that says the day in words, and the platform's picker it opens. */
+const day = () => screen.getByRole('button', { name: /^Day, / });
+const picker = () => document.querySelector<HTMLInputElement>('input[type="date"]')!;
 const starts = () => screen.getByLabelText<HTMLInputElement>('Starts at');
-const timeChoice = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Time' });
+const timeChoice = () => screen.getByRole('radiogroup', { name: 'Time' });
+/** One of Time's two choices, as a button in the group. */
+const kind = (name: 'Time range' | 'Set time') => within(timeChoice()).getByRole('radio', { name });
+const chosen = () => within(timeChoice()).getByRole('radio', { checked: true }).textContent;
+const ends = () => screen.getByLabelText<HTMLInputElement>('Ends at');
 const startTime = () => screen.getByLabelText<HTMLInputElement>('Start time');
 const endTime = () => screen.getByLabelText<HTMLInputElement>('End time');
-const slider = () => screen.getByRole('slider', { name: 'Estimate' });
+const slider = () => screen.getByRole('slider', { name: 'Time estimate' });
+const addEnd = () => screen.getByRole('button', { name: 'Add end time' });
 const deadline = () => screen.getByRole('switch', { name: 'Deadline' });
 const addDay = () => screen.getByRole('button', { name: 'Add day' });
 const addTime = () => screen.getByRole('button', { name: 'Add time' });
@@ -83,11 +91,40 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     await screen.findByRole('combobox', { name: 'Capture to Inbox' });
     return { ...t, close };
   };
+  it('Day says its day in words, Today, Tomorrow or Thu Dec 3, and a press opens the platform picker', async () => {
+    await open();
+    await userEvent.click(addDay());
+    expect(day()).toHaveTextContent('Choose a day');
+    for (const [date, said] of [['2026-12-01', 'Today'], ['2026-12-02', 'Tomorrow'], ['2026-12-03', 'Thu Dec 3']] as const) {
+      set(picker(), date);
+      expect(day()).toHaveTextContent(said);
+      expect(day()).toHaveAccessibleName(`Day, ${said}`);
+    }
+    const showPicker = vi.fn();
+    Object.assign(picker(), { showPicker });
+    await userEvent.click(day());
+    expect(showPicker).toHaveBeenCalled();
+  });
+
+  it('Add day and Add details are quiet buttons with their icons, and Clear day and Clear time have no box', async () => {
+    await open();
+    for (const name of ['Add day', 'Add details']) {
+      const adder = screen.getByRole('button', { name });
+      expect(adder).toHaveClass('btn', 'plain');
+      expect(adder.querySelector('.ico')).not.toBeNull();
+    }
+    await userEvent.click(addDay());
+    set(picker(), '2026-12-01');
+    await userEvent.click(addTime());
+    expect(clearDay()).toHaveClass('bare');
+    expect(clearTime()).toHaveClass('bare');
+  });
+
   /** Today at 3pm, as a person gives it: Add day, the day, Add time, the time. */
   const opened = async () => {
     const t = await open();
     await userEvent.click(addDay());
-    set(day(), '2026-12-01');
+    set(picker(), '2026-12-01');
     await userEvent.click(addTime());
     set(starts(), '15:00');
     return t;
@@ -95,7 +132,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
 
   it('opens with no day and no time: only Add day shows, after Add details', async () => {
     await open();
-    expect(screen.queryByLabelText('Day')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Day, / })).toBeNull();
     expect(screen.queryByLabelText('Starts at')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add time' })).toBeNull();
     const actions = screen.getAllByRole('button').map((b) => b.textContent);
@@ -105,7 +142,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
   it('Add day shows Day, empty and focused, with Clear day, and Add time once a day is chosen', async () => {
     await open();
     await userEvent.click(addDay());
-    expect(day().value).toBe('');
+    expect(picker().value).toBe('');
     await waitFor(() => expect(day()).toHaveFocus());
     expect(clearDay()).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Add day' })).toBeNull();
@@ -114,7 +151,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     expect(slider()).toHaveAttribute('aria-valuetext', 'No estimate');
     // Nothing to say of a day not chosen yet.
     expect(screen.queryByText(/No day|Save won/)).toBeNull();
-    set(day(), '2026-12-02');
+    set(picker(), '2026-12-02');
     expect(addTime()).toBeVisible();
     expect(screen.queryByLabelText('Starts at')).toBeNull();
   });
@@ -122,25 +159,29 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
   it('Add time shows Starts at, empty and focused, with Clear time, No estimate becoming 30m, and a start says when the block will be', async () => {
     await open();
     await userEvent.click(addDay());
-    set(day(), '2026-12-01');
+    set(picker(), '2026-12-01');
     await userEvent.click(addTime());
     expect(starts().value).toBe('');
     await waitFor(() => expect(starts()).toHaveFocus());
     expect(clearTime()).toBeVisible();
     expect(slider()).toHaveAttribute('aria-valuetext', '30m');
+    // No end until there's a start for it to follow.
+    expect(screen.queryByRole('button', { name: 'Add end time' })).toBeNull();
     expect(screen.queryByText(/^Today,|Save won/)).toBeNull();
     set(starts(), '15:00');
     expect(screen.getByText('Today, 3pm to 3:30pm')).toBeVisible();
+    await userEvent.click(addEnd());
+    expect(ends().value).toBe('15:30');
     expect(screen.queryByText(/Overlaps/)).toBeNull();
   });
 
   it('a day alone saves the task with that day and no block, the toast saying the day, with Undo', async () => {
     const t = await open();
     await userEvent.click(addDay());
-    set(day(), '2026-12-03');
+    set(picker(), '2026-12-03');
     await userEvent.type(field(), 'Call the bank');
     await userEvent.click(save());
-    expect(await screen.findByText(/^Saved .+ to Inbox, Thu Dec 3\.$/)).toBeVisible();
+    expect(await screen.findByText('Saved Call the bank to Inbox for Thu Dec 3.')).toBeVisible();
     const [task] = await tasks(t.db);
     expect(task).toMatchObject({ kind: 'inbox', title: 'Call the bank', schedule: { type: 'once', from: '2026-12-03' }, next_due: '2026-12-03', estimate_min: null });
     expect(await blocks(t.db)).toEqual([]);
@@ -165,11 +206,11 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     expect(screen.queryByText(/^Today,/)).toBeNull();
     await waitFor(() => expect(addTime()).toHaveFocus());
     expect(slider()).toHaveAttribute('aria-valuetext', 'No estimate');
-    expect(day().value).toBe('2026-12-01');
+    expect(picker().value).toBe('2026-12-01');
     await userEvent.click(addTime());
     set(starts(), '15:00');
     await userEvent.click(clearDay());
-    expect(screen.queryByLabelText('Day')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Day, / })).toBeNull();
     expect(screen.queryByLabelText('Starts at')).toBeNull();
     await waitFor(() => expect(addDay()).toHaveFocus());
     expect(slider()).toHaveAttribute('aria-valuetext', 'No estimate');
@@ -177,7 +218,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
 
   it('follows Day, Starts at and Time, Time setting the end', async () => {
     await opened();
-    set(day(), '2026-12-02');
+    set(picker(), '2026-12-02');
     set(starts(), '09:00');
     expect(screen.getByText('Tomorrow, 9am to 9:30am')).toBeVisible();
     fireEvent.change(slider(), { target: { value: String(EST_STEPS.indexOf(60)) } });
@@ -214,22 +255,20 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     await opened();
     set(starts(), '14:00');
     await waitFor(() => expect(said()).toHaveTextContent('Overlaps Team sync by 30m.'));
-    set(day(), '2026-12-08');
+    set(picker(), '2026-12-08');
     await waitFor(() => expect(said()).toHaveTextContent('Tue Dec 8, 2pm to 2:30pm. Overlaps Planning review by 30m.'));
   });
 
   it('while a field is typed in, keeps what is typed and the line follows; leaving it writes back what gets placed', async () => {
     await opened();
-    // As Chromium sends each part of a date or time typed: nothing written back until the field is left.
-    fireEvent.change(day(), { target: { value: '2026-12-02' } });
+    // As Chromium sends each part of a time typed: nothing written back until the field is left. The picker gives whole
+    // days, so a day gone by moves to today at once.
+    fireEvent.change(picker(), { target: { value: '2026-12-02' } });
     fireEvent.change(starts(), { target: { value: '09:07' } });
     expect(starts().value).toBe('09:07');
     expect(screen.getByText('Tomorrow, 9am to 9:30am')).toBeVisible();
-    fireEvent.change(day(), { target: { value: '2026-01-02' } });
-    expect(day().value).toBe('2026-01-02');
-    fireEvent.change(day(), { target: { value: '2027-01-05' } });
-    fireEvent.focusOut(day());
-    expect(day().value).toBe('2027-01-05');
+    fireEvent.change(picker(), { target: { value: '2027-01-05' } });
+    expect(picker().value).toBe('2027-01-05');
     fireEvent.focusOut(starts());
     expect(starts().value).toBe('09:00');
     expect(screen.getByText(/^Tue Jan 5.*, 9am to 9:30am$/)).toBeVisible();
@@ -239,7 +278,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     await open();
     await userEvent.click(addDay());
     expect(said()).toBeEmptyDOMElement();
-    set(day(), '2026-12-01');
+    set(picker(), '2026-12-01');
     await userEvent.click(addTime());
     expect(said()).toBeEmptyDOMElement();
     set(starts(), '14:00');
@@ -248,12 +287,12 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
 
   it('writes what gets placed back into the fields, says why when more than rounding happened, and an emptied Starts at saves the day alone', async () => {
     const t = await opened();
-    set(day(), '2026-12-02');
+    set(picker(), '2026-12-02');
     set(starts(), '09:07');
     expect(starts().value).toBe('09:00');
     expect(screen.queryByText(/ⓘ|Moved|next quarter hour/)).toBeNull();
-    set(day(), '2026-11-30');
-    expect(day().value).toBe('2026-12-01');
+    set(picker(), '2026-11-30');
+    expect(picker().value).toBe('2026-12-01');
     expect(screen.getByText('Moved to today, the earliest day. Starts at 1:45pm, the next quarter hour.')).toBeVisible();
     expect(starts().value).toBe('13:45');
     set(starts(), '');
@@ -266,30 +305,97 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
   });
 
   describe('Time', () => {
-    it('opens on Starts at once Add time is pressed, offers Starts at and Between two times, and goes back to the time it had', async () => {
+    it('opens on Set time once Add time is pressed, offers Time range and Set time, and goes back to the time it had', async () => {
       await opened();
-      expect(timeChoice()).toHaveValue('at');
-      expect(within(timeChoice()).getAllByRole('option').map((o) => o.textContent)).toEqual(['Starts at', 'Between two times']);
-      await userEvent.selectOptions(timeChoice(), 'Between two times');
-      await userEvent.selectOptions(timeChoice(), 'Starts at');
+      expect(chosen()).toBe('Set time');
+      expect(within(timeChoice()).getAllByRole('radio').map((o) => o.textContent)).toEqual(['Time range', 'Set time']);
+      await userEvent.click(kind('Time range'));
+      await userEvent.click(kind('Set time'));
       expect(starts().value).toBe('15:00');
       expect(slider()).toHaveAttribute('aria-valuetext', '30m');
       expect(screen.getByText('Today, 3pm to 3:30pm')).toBeVisible();
     });
 
+    it('is one time, Starts at, labelled on screen, until Add end time, which waits for a start and shows Ends at', async () => {
+      await open();
+      await userEvent.click(addDay());
+      set(picker(), '2026-12-01');
+      await userEvent.click(addTime());
+      // Its label is on screen, as a range's "to" isn't: a set time reads as one time, a range as two.
+      expect(screen.getByText('Starts at', { selector: 'label' })).not.toHaveClass('sr');
+      expect(screen.queryByLabelText('Ends at')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add end time' })).toBeNull();
+      set(starts(), '15:00');
+      await userEvent.click(addEnd());
+      expect(ends()).toHaveFocus();
+      expect(screen.getByText('Ends at', { selector: 'label' })).not.toHaveClass('sr');
+      expect(screen.queryByRole('button', { name: 'Add end time' })).toBeNull();
+      // Its step is the estimate's 5 minutes, so an end the slider gives, such as 3:50pm, is one the field takes as valid.
+      fireEvent.change(slider(), { target: { value: String(EST_STEPS.indexOf(50)) } });
+      expect(ends().value).toBe('15:50');
+      expect(ends()).toHaveAttribute('step', '300');
+      expect(ends().validity.valid).toBe(true);
+      expect(ends()).toHaveAttribute('min', '15:00');
+      await userEvent.click(kind('Time range'));
+      expect(screen.queryByText('Starts at', { selector: 'label:not(.sr)' })).toBeNull();
+      expect(screen.getByText('Start time', { selector: 'label' })).toHaveClass('sr');
+    });
+
+    it('ends a set time at its start and Time estimate: the slider moves Ends at, Ends at moves the slider, and a new start keeps the length', async () => {
+      await opened();
+      await userEvent.click(addEnd());
+      expect(ends().value).toBe('15:30');
+      // The length beside Ends at, where an end typed changes it, as Time estimate may be off screen.
+      expect(ends()).toHaveAccessibleDescription(/^30m( |$)/);
+      fireEvent.change(slider(), { target: { value: String(EST_STEPS.indexOf(60)) } });
+      expect(ends().value).toBe('16:00');
+      set(ends(), '17:00');
+      expect(slider()).toHaveAttribute('aria-valuetext', '2h');
+      expect(ends()).toHaveAccessibleDescription(/^2h( |$)/);
+      expect(screen.getByText('Today, 3pm to 5pm')).toBeVisible();
+      set(starts(), '16:00');
+      expect(ends().value).toBe('18:00');
+      expect(slider()).toHaveAttribute('aria-valuetext', '2h');
+      expect(screen.getByText('Today, 4pm to 6pm')).toBeVisible();
+    });
+
+    it('keeps an Ends at typed part by part, rounds it to 5 minutes, puts back one not after the start once left, and goes back to Add end time emptied', async () => {
+      await opened();
+      await userEvent.click(addEnd());
+      // As Chromium sends a time half typed: nothing until it's whole, and nothing written over it.
+      fireEvent.change(ends(), { target: { value: '' } });
+      expect(ends().value).toBe('');
+      expect(slider()).toHaveAttribute('aria-valuetext', '30m');
+      fireEvent.change(ends(), { target: { value: '16:43' } });
+      expect(ends().value).toBe('16:43');
+      expect(slider()).toHaveAttribute('aria-valuetext', '1h 45m');
+      fireEvent.focusOut(ends());
+      expect(ends().value).toBe('16:45');
+      set(ends(), '14:00');
+      expect(ends().value).toBe('16:45');
+      // Emptied, the end goes, and Add end time comes back: the estimate, and so the block, stay as they were.
+      set(ends(), '');
+      expect(screen.queryByLabelText('Ends at')).toBeNull();
+      expect(addEnd()).toBeVisible();
+      expect(slider()).toHaveAttribute('aria-valuetext', '1h 45m');
+      expect(screen.getByText('Today, 3pm to 4:45pm')).toBeVisible();
+      await userEvent.click(addEnd());
+      expect(ends().value).toBe('16:45');
+    });
+
     it('waits for Add time: with a day alone there is no Time to choose', async () => {
       await open();
       await userEvent.click(addDay());
-      set(day(), '2026-12-04');
-      expect(screen.queryByRole('combobox', { name: 'Time' })).toBeNull();
+      set(picker(), '2026-12-04');
+      expect(screen.queryByRole('radiogroup', { name: 'Time' })).toBeNull();
       await userEvent.click(addTime());
       await userEvent.click(clearTime());
-      expect(screen.queryByRole('combobox', { name: 'Time' })).toBeNull();
+      expect(screen.queryByRole('radiogroup', { name: 'Time' })).toBeNull();
     });
 
-    it('Between two times starts on the block’s hours and saves a time range on the day, with no block', async () => {
+    it('Time range starts on the block’s hours and saves a time range on the day, with no block', async () => {
       const t = await opened();
-      await userEvent.selectOptions(timeChoice(), 'Between two times');
+      await userEvent.click(kind('Time range'));
       expect(screen.queryByLabelText('Starts at')).toBeNull();
       expect([startTime().value, endTime().value]).toEqual(['15:00', '15:30']);
       expect(screen.getByText('Today, between 3pm and 3:30pm')).toBeVisible();
@@ -299,7 +405,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(screen.getByText('Today, between 3pm and 5pm')).toBeVisible();
       await userEvent.type(field(), 'Pick up the parcel');
       await userEvent.click(save());
-      expect(await screen.findByText(/^Saved .+ to Inbox, today, between 3pm and 5pm\.$/)).toBeVisible();
+      expect(await screen.findByText('Saved Pick up the parcel to Inbox for today, between 3pm and 5pm.')).toBeVisible();
       const [task] = await tasks(t.db);
       expect(task).toMatchObject({ kind: 'inbox', schedule: { type: 'once', from: '2026-12-01' }, between_from: 900, between_to: 1020 });
       expect(task!.time ?? null).toBeNull();
@@ -308,7 +414,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
 
     it('one end alone reads as before or after, and both emptied is the day alone', async () => {
       const t = await opened();
-      await userEvent.selectOptions(timeChoice(), 'Between two times');
+      await userEvent.click(kind('Time range'));
       set(startTime(), '');
       expect(screen.getByText('Today, before 3:30pm')).toBeVisible();
       set(startTime(), '14:00');
@@ -319,14 +425,14 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(screen.queryByText(/^Today,/, { ignore: '.sr, script, style' })).toBeNull();
       await userEvent.type(field(), 'Pick up the parcel');
       await userEvent.click(save());
-      expect(await screen.findByText(/^Saved .+ to Inbox, today\.$/)).toBeVisible();
+      expect(await screen.findByText('Saved Pick up the parcel to Inbox for today.')).toBeVisible();
       const [task] = await tasks(t.db);
       expect([task!.between_from, task!.between_to].map((v) => v ?? null)).toEqual([null, null]);
     });
 
     it('an end before the start is said under the fields, and Save waits with focus on End time', async () => {
       const t = await opened();
-      await userEvent.selectOptions(timeChoice(), 'Between two times');
+      await userEvent.click(kind('Time range'));
       set(endTime(), '14:00');
       expect(screen.getByText('The end time must be after the start time.')).toBeVisible();
       expect(save()).toHaveAccessibleDescription('The end time must be after the start time.');
@@ -338,7 +444,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
 
     it('Clear time takes a range away too', async () => {
       await opened();
-      await userEvent.selectOptions(timeChoice(), 'Between two times');
+      await userEvent.click(kind('Time range'));
       await userEvent.click(clearTime());
       expect(screen.queryByLabelText('Start time')).toBeNull();
       expect(screen.queryByText(/between/)).toBeNull();
@@ -348,12 +454,12 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     it('gives a one off its day with no time of day', async () => {
       const t = await open();
       await userEvent.click(addDay());
-      set(day(), '2026-12-02');
+      set(picker(), '2026-12-02');
       await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+      await sendTo('One offs');
       await userEvent.type(field(), 'Renew passport');
       await userEvent.click(save());
-      expect(await screen.findByText(/^Saved .+ to One offs, tomorrow\.$/)).toBeVisible();
+      expect(await screen.findByText('Saved Renew passport to One offs for tomorrow.')).toBeVisible();
       const [task] = await tasks(t.db);
       expect(task).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-12-02' }, next_due: '2026-12-02' });
       expect(task!.time ?? null).toBeNull();
@@ -365,7 +471,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(screen.queryByRole('switch', { name: 'Deadline' })).toBeNull();
       await userEvent.click(addDay());
       expect(deadline()).toHaveAttribute('aria-checked', 'false');
-      set(day(), '2026-12-04');
+      set(picker(), '2026-12-04');
       await userEvent.click(deadline());
       expect(deadline()).toHaveAttribute('aria-checked', 'true');
       expect(screen.getByText('Due Fri Dec 4')).toBeVisible();
@@ -375,7 +481,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(deadline()).toHaveAttribute('aria-checked', 'true');
       await userEvent.type(field(), 'Renew the car insurance');
       await userEvent.click(save());
-      expect(await screen.findByText(/^Saved .+ to Inbox, due Fri Dec 4\.$/)).toBeVisible();
+      expect(await screen.findByText('Saved Renew the car insurance to Inbox, due Fri Dec 4.')).toBeVisible();
       const [task] = await tasks(t.db);
       expect(task).toMatchObject({ kind: 'inbox', schedule: { type: 'once', from: '2026-12-04' }, deadline: true });
       expect(await blocks(t.db)).toEqual([]);
@@ -384,21 +490,21 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     it('a day gone by moves to today once the field is left', async () => {
       await open();
       await userEvent.click(addDay());
-      set(day(), '2026-11-30');
-      expect(day().value).toBe('2026-12-01');
+      set(picker(), '2026-11-30');
+      expect(picker().value).toBe('2026-12-01');
       expect(screen.getByText('Moved to today, the earliest day.')).toBeVisible();
     });
   });
 
   it('Save makes the task and places its block, closes, says when in a toast with Undo focused, and Undo leaves nothing', async () => {
     const t = await opened();
-    set(day(), '2026-12-02');
+    set(picker(), '2026-12-02');
     set(starts(), '09:00');
     await userEvent.type(field(), 'Pick up the bike');
     await userEvent.click(save());
-    expect(await screen.findByText(/^Saved .+ to Inbox, tomorrow, 9am to 9:30am\.$/)).toBeVisible();
-    // Focus on Undo reads what was placed, and the task's name, which the toast doesn't show.
-    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription('Saved Pick up the bike to Inbox, tomorrow, 9am to 9:30am.');
+    expect(await screen.findByText('Saved Pick up the bike to Inbox for tomorrow, 9am.')).toBeVisible();
+    // Focus on Undo reads what was placed.
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription('Saved Pick up the bike to Inbox for tomorrow, 9am.');
     expect(t.close).toHaveBeenCalled();
     const [task] = await tasks(t.db);
     expect(task).toMatchObject({ kind: 'inbox', title: 'Pick up the bike', estimate_min: 30 });
@@ -414,8 +520,8 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     const t = await opened();
     set(starts(), '14:00');
     await userEvent.type(field(), 'Call the bank{Enter}');
-    expect(await screen.findByText(/^Saved .+ to Inbox, 2pm to 2:30pm\.$/)).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription("Saved Call the bank to Inbox, 2pm to 2:30pm. It's beside Team sync.");
+    expect(await screen.findByText('Saved Call the bank to Inbox for today, 2pm.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription(/^Saved Call the bank to Inbox for today, 2pm\.\s?It's beside Team sync\.$/);
     expect(await blocks(t.db)).toMatchObject([{ start: at('2026-12-01', 840), end: at('2026-12-01', 870) }]);
     expect(screen.queryByText(/Schedule both/)).toBeNull();
   });
@@ -423,10 +529,10 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
   it('places it in a project chosen in Send to', async () => {
     const t = await opened();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
+    await sendTo('Paint the fence');
     await userEvent.type(field(), 'Buy brushes');
     await userEvent.click(save());
-    expect(await screen.findByText(/^Saved .+ to Paint the fence, 3pm to 3:30pm\.$/)).toBeVisible();
+    expect(await screen.findByText('Saved Buy brushes to Paint the fence for today, 3pm.')).toBeVisible();
     const [task] = await tasks(t.db);
     expect(task).toMatchObject({ kind: 'project', project_id: 'p1', title: 'Buy brushes' });
     expect(await blocks(t.db)).toMatchObject([{ task_id: task!.id, start: at('2026-12-01', 900) }]);
@@ -434,13 +540,13 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
 
   it('gives a one off its day and time of day, its block under the id set times use', async () => {
     const t = await opened();
-    set(day(), '2026-12-02');
+    set(picker(), '2026-12-02');
     set(starts(), '09:00');
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+    await sendTo('One offs');
     await userEvent.type(field(), 'Renew passport');
     await userEvent.click(save());
-    expect(await screen.findByText(/^Saved .+ to One offs, tomorrow, 9am to 9:30am\.$/)).toBeVisible();
+    expect(await screen.findByText('Saved Renew passport to One offs for tomorrow, 9am.')).toBeVisible();
     const [task] = await tasks(t.db);
     expect(task).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-12-02' }, next_due: '2026-12-02', time: 540, estimate_min: 30 });
     expect(await blocks(t.db)).toMatchObject([{ id: `due:${task!.id}:2026-12-02`, task_id: task!.id, start: at('2026-12-02', 540) }]);
@@ -463,11 +569,11 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
   it('keeps the toast while Undo has the focus Save gave it, so a block placed out of sight isn’t missed', async () => {
     holdTimers();
     const t = await opened();
-    set(day(), '2026-12-02');
+    set(picker(), '2026-12-02');
     await userEvent.type(field(), 'Pick up the bike{Enter}');
-    await screen.findByText('Saved Pick up the bike to Inbox, tomorrow, 3pm to 3:30pm.');
+    await screen.findByText(/^Saved Pick up the bike to Inbox for tomorrow/);
     await pass(6000);
-    expect(screen.getByText('Saved Pick up the bike to Inbox, tomorrow, 3pm to 3:30pm.')).toBeVisible();
+    expect(screen.getByText(/^Saved Pick up the bike to Inbox for tomorrow/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
     expect(t.close).toHaveBeenCalled();
   });
@@ -480,7 +586,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     expect(screen.queryByRole('listbox')).toBeNull();
     // Time is back under the name on phone too, where the list had put it in Add details.
     expect(slider()).toBeVisible();
-    set(day(), '2026-12-01');
+    set(picker(), '2026-12-01');
     await userEvent.click(addTime());
     set(starts(), '15:00');
     expect(screen.getByText('Today, 3pm to 3:30pm')).toBeVisible();
@@ -530,7 +636,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       await open();
       await userEvent.type(field(), 'Dentist Thursday 3pm');
       await userEvent.click(await screen.findByRole('button', { name: /^Add this day and time/ }));
-      await waitFor(() => expect(day().value).toBe('2026-12-03'));
+      await waitFor(() => expect(picker().value).toBe('2026-12-03'));
       expect(starts().value).toBe('15:00');
       expect(field()).toHaveValue('Dentist');
       expect(screen.getByText('Thu Dec 3, 3pm to 3:30pm')).toBeVisible();
@@ -556,7 +662,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       await userEvent.type(field(), 'Call mum on Friday');
       expect(await screen.findByText('Fri Dec 4?')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Add this day and time: Fri Dec 4' }));
-      await waitFor(() => expect(day().value).toBe('2026-12-04'));
+      await waitFor(() => expect(picker().value).toBe('2026-12-04'));
       expect(screen.queryByLabelText('Starts at')).toBeNull();
       expect(addTime()).toBeVisible();
       expect(slider()).toHaveAttribute('aria-valuetext', 'No estimate');
@@ -576,30 +682,30 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(await screen.findByText('Due Fri Dec 4?')).toBeVisible();
       await waitFor(() => expect(heard()).toHaveTextContent('Due Fri Dec 4? Add this deadline.'));
       await userEvent.click(screen.getByRole('button', { name: 'Add this deadline: Due Fri Dec 4' }));
-      await waitFor(() => expect(day().value).toBe('2026-12-04'));
+      await waitFor(() => expect(picker().value).toBe('2026-12-04'));
       expect(screen.queryByRole('combobox', { name: 'Time' })).toBeNull();
       expect(deadline()).toHaveAttribute('aria-checked', 'true');
       expect(screen.getByText('Due Fri Dec 4')).toBeVisible();
       expect(field()).toHaveValue('Renew the car insurance');
       await userEvent.click(save());
-      expect(await screen.findByText(/^Saved .+ to Inbox, due Fri Dec 4\.$/)).toBeVisible();
+      expect(await screen.findByText('Saved Renew the car insurance to Inbox, due Fri Dec 4.')).toBeVisible();
       const [task] = await tasks(t.db);
       expect(task).toMatchObject({ title: 'Renew the car insurance', schedule: { type: 'once', from: '2026-12-04' }, deadline: true });
       expect(await blocks(t.db)).toEqual([]);
     });
 
-    it('a time range is offered with its hours, and taken opens Between two times on them, saving a time range with no block', async () => {
+    it('a time range is offered with its hours, and taken opens Time range on them, saving a time range with no block', async () => {
       const t = await open();
       await userEvent.type(field(), 'Pick up the parcel between 3 and 5');
       expect(await screen.findByText('Today, 3pm to 5pm?')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Add this day and time: Today, 3pm to 5pm' }));
-      await waitFor(() => expect(timeChoice()).toHaveValue('between'));
-      expect([day().value, startTime().value, endTime().value]).toEqual(['2026-12-01', '15:00', '17:00']);
+      await waitFor(() => expect(chosen()).toBe('Time range'));
+      expect([picker().value, startTime().value, endTime().value]).toEqual(['2026-12-01', '15:00', '17:00']);
       expect(screen.getByText('Today, between 3pm and 5pm')).toBeVisible();
       expect(screen.queryByRole('switch', { name: 'Deadline' })).toBeNull();
       expect(field()).toHaveValue('Pick up the parcel');
       await userEvent.click(save());
-      expect(await screen.findByText(/^Saved .+ to Inbox, today, between 3pm and 5pm\.$/)).toBeVisible();
+      expect(await screen.findByText('Saved Pick up the parcel to Inbox for today, between 3pm and 5pm.')).toBeVisible();
       const [task] = await tasks(t.db);
       expect(task).toMatchObject({ title: 'Pick up the parcel', schedule: { type: 'once', from: '2026-12-01' }, between_from: 900, between_to: 1020 });
       expect(await blocks(t.db)).toEqual([]);
@@ -610,10 +716,10 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       await userEvent.type(field(), 'Call Sam after 2pm');
       expect(await screen.findByText('Today, after 2pm?')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Add this day and time: Today, after 2pm' }));
-      await waitFor(() => expect(timeChoice()).toHaveValue('between'));
+      await waitFor(() => expect(chosen()).toBe('Time range'));
       expect([startTime().value, endTime().value]).toEqual(['14:00', '']);
       expect(screen.getByText('Today, after 2pm')).toBeVisible();
-      await userEvent.selectOptions(timeChoice(), 'Starts at');
+      await userEvent.click(kind('Set time'));
       expect(starts().value).toBe('14:00');
       await userEvent.click(clearDay());
       expect(field()).toHaveValue('Call Sam after 2pm');
@@ -630,14 +736,14 @@ describe('Capture with a day and time, in the app', () => {
     };
     await userEvent.type(await capture(), 'Call the bank');
     await userEvent.click(addDay());
-    set(day(), '2026-12-01');
+    set(picker(), '2026-12-01');
     await userEvent.click(addTime());
     set(starts(), '15:00');
     await userEvent.click(save());
-    await screen.findByText(/^Saved .+ to Inbox, 3pm to 3:30pm\.$/);
+    await screen.findByText('Saved Call the bank to Inbox for today, 3pm.');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull());
     await capture();
-    expect(screen.queryByLabelText('Day')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Day, / })).toBeNull();
     expect(addDay()).toBeVisible();
   });
 });

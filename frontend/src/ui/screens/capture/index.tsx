@@ -8,20 +8,21 @@
 // There the field is also a search of the tasks you have: its list starts on the new task, which Enter saves as ever,
 // then lists the tasks the calendar's finder offers, and picking one has the finder put that task in the time instead.
 // Time waits there in Add details, first: the drafted time already gives the length, and the list is under the name.
-// On its own, Capture searches the tasks you have too, but lists them only once what's typed matches one, so a new
-// thought meets no list until then; once open, the list stays, down to the new task alone, until the field is cleared,
-// so the sheet changes size once rather than on each key. On phone Time then waits in Add details, as on a draft, so
-// the sheet fits above the keyboard. Picking one opens it in its popup, in Capture's place, rather than making a
+// On its own, Capture searches the tasks you have too, but lists them only while what's typed matches one, so a new
+// thought meets no list, and the list closes once only the new task is left in it. On phone Time then waits in Add
+// details, as on a draft, so the sheet fits above the keyboard. Picking one opens it in its popup, in Capture's place, rather than making a
 // duplicate.
-// On its own, it opens with no day and no time, as the task popup does: Add day shows Day under Estimate, and once a day
-// is chosen Add time shows Time, on Starts at, each empty until filled, with Clear day taking both away and Clear time the
-// time. A day alone saves with the task, and its Deadline switch makes the day a deadline. With a start, a line says
-// when the block will be and what it overlaps, and Save places it as a hold's does, with Undo; Time can instead be
-// Between two times, which saves a time range on the day and no block. An emptied Starts at, or a range with neither
-// end, is the day alone. A day and time, a deadline (by Friday) or a time range (between 3 and 5, after 2pm) found in
+// On its own, it opens with no day and no time, as the task popup does: Add day shows Day under Time estimate, and once
+// a day is chosen Add time shows Time, on Set time, its Starts at empty until filled, with Clear day taking both away and
+// Clear time the time. A day alone saves with the task, and its Deadline switch makes the day a deadline. With a start,
+// Add end time shows Ends at, where Time estimate ends it, and typing an end sets Time estimate; a line says when the
+// block will be and what it overlaps, and Save places it as a hold's does, with Undo. Time can instead be a Time range,
+// which saves a range on the day and no block. An emptied Starts at, or a range with neither end, is the day alone. A day and time, a deadline (by Friday) or a time range (between 3 and 5, after 2pm) found in
 // the name is only ever offered, and fills them once taken. While Day shows, the list of tasks you have is closed: the
 // row is for the new task, and picking another would drop its day.
 // On phone it's a sheet, which a drag down from its top closes, as a tap outside it does.
+// What's typed stays on the device until it's saved or Cancel clears it: a tap outside, a drag down, Close and Esc close
+// Capture and keep the name, the details and the links taken, and the next Capture opens with them.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FocusEvent, FormEvent, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react';
@@ -29,7 +30,7 @@ import { createPortal } from 'react-dom';
 import { protocol } from '@multiscale/config';
 import { addToBacklog, backlogTitle, isBacklog } from '../../../core/backlog';
 import { placeBlock } from '../../../core/blocks';
-import { captureWhen, fieldTime, findWhen, firstOverlap, nextFreeStart, timeField } from '../../../core/captureSlot';
+import { captureWhen, fieldTime, findWhen, firstOverlap, lengthTo, nextFreeStart, timeField } from '../../../core/captureSlot';
 import type { FoundWhen, WhenFields } from '../../../core/captureSlot';
 import { captureTitle, MAX_TITLE } from '../../../core/captureTitle';
 import { addressKey, findLinks, fingerprint, MAX_ANSWERED, tidyTitle } from '../../../core/linkOffers';
@@ -40,17 +41,16 @@ import { dayFields, validateBetween } from '../../../core/dayList';
 import type { Between } from '../../../core/dayList';
 import { NO_ESTIMATE_MIN } from '../../../core/plan';
 import type { PlanChange, RecordWrite } from '../../../core/plan';
-import { inboxCount } from '../../../core/queries';
 import { dueBlockId, listRecords, setWeekPick } from '../../../core/records';
 import { DRAWN_DAY, GRID, slotInstants, weekContext } from '../../../core/slots';
 import type { Slot, WorkKind } from '../../../core/slots';
 import type { Fields, LocalDate, Minutes } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import type { Layout, ScreenProps } from '../../app/registry';
+import { useLargeText } from '../../app/largeText';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
 import { DraftAttachments, recordOf } from '../../components/attachments/Attachments';
-import { dragToClose } from '../../components/dragToClose';
 import { dayWord } from '../../components/blocks/describe';
 import type { NewAttachment } from '../../components/attachments/Attachments';
 import { keepFocus, LinkOffer } from '../../components/attachments/LinkOffer';
@@ -62,20 +62,24 @@ import { NotesField } from '../../components/notes/NotesField';
 import { emptyDraft, oneOffFields } from '../../components/oneoff/draft';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
-import type { ToastStep } from '../../components/Toast';
 import { useDialogFocus } from '../../components/useDialogFocus';
 import './capture.css';
+import { ActionBar } from '../../components/ds/ActionBar';
 import { Button } from '../../components/ds/Button';
+import { DateField } from '../../components/ds/Fields';
 import { Switch } from '../../components/ds/Controls';
+import { PlaceField } from '../../components/editors/PlaceField';
+import type { PlaceGroup, PlaceOption } from '../../components/editors/PlacePicker';
+import { TimeFields } from '../../components/TimeFields';
+import type { TimeChoice } from '../../components/TimeFields';
 import { Icon } from '../../components/ds/Icon';
+import { useKept } from './kept';
+import type { Kept } from './kept';
 import { useOwnFinder, useTaskSearch } from './TaskSearch';
 
 const ONE_OFFS = 'oneoffs';
 /** A goal's backlog in the Send to choice: `b:<goal id>`. */
 const BACKLOG = 'b:';
-/** How long desktop shows what it saved before it fades and closes. */
-const SAVED_MS = 700;
-const FADE_MS = 120;
 /** How long the day and time rest before a screen reader hears the line, so a wheel turning isn't read at each step. */
 const SAY_WHEN_MS = 600;
 
@@ -145,12 +149,8 @@ export interface TaskFinder {
   pick(key: string): Promise<boolean>;
 }
 
-/** The row's Time: none until Add time, then a start, which places a block, or a time range. */
-type TimeKind = 'none' | 'at' | 'between';
-const TIME_KINDS: readonly { value: TimeKind; label: string }[] = [
-  { value: 'at', label: 'Starts at' },
-  { value: 'between', label: 'Between two times' },
-];
+/** The row's Time: none until Add time, then a set time, whose start places a block, or a time range. */
+type TimeKind = 'none' | TimeChoice;
 
 /**
  * Capture's own Day, Time, Starts at, a time range's two ends and the day alone's Deadline, as the fields hold them, and
@@ -186,11 +186,17 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const toast = useToast();
   const { platform, clock } = useApp();
   const projects = useQuery((sql) => listRecords(sql, 'project'), []).data?.filter((p) => p.state === 'active' && !isBacklog(p)) ?? [];
-  const goals = useQuery((sql) => listRecords(sql, 'objective'), []).data?.filter((g) => g.state !== 'archived') ?? [];
-  const [text, setText] = useState('');
+  const goals = useQuery((sql) => listRecords(sql, 'objective'), []).data?.filter((g) => g.state !== 'archived').sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity)) ?? [];
+  // shortcut: attachments, the estimate and the day and time aren't kept; keep them too if people miss them.
+  const [kept, setKept] = useKept();
+  const [was] = useState(kept);
+  const [text, setText] = useState(was?.text ?? '');
   const finder = slot ? slot.finder : props.finder;
   // While the finder places a task, which may first ask about a block it lands on, Capture stands aside.
   const [picking, setPicking] = useState(false);
+  useEffect(() => {
+    if (was?.text) slot?.onName?.(was.text);
+  }, []);
   const type = (value: string) => {
     setText(value);
     setNotice('');
@@ -198,24 +204,22 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     slot?.onName?.(value);
     perf.stopAfterPaint('capture.key');
   };
-  const [details, setDetails] = useState(false);
-  const [where, setWhere] = useState('');
-  const [milestone, setMilestone] = useState('');
+  const [details, setDetails] = useState(!!(was?.notes || was?.where));
+  const [where, setWhere] = useState(was?.where ?? '');
+  const [milestone, setMilestone] = useState(was?.milestone ?? '');
   // Once Send to is a project or One offs, the task can go in this week or next too. An Inbox item gets its week when
   // it's processed, a backlog task waits for its project, and one captured into a time on the calendar has its time.
   const [week, setWeek] = useState<WeekChoice>(null);
   const weekable = !slot && (where === ONE_OFFS || (!!where && !where.startsWith(BACKLOG)));
   const chosenWeek = weekable ? week : null;
-  // The chosen project's open milestones, soonest due first.
+  // Every open milestone, soonest due first, for Send to to list under its project.
   const milestones =
     useQuery(
       async (sql) =>
-        where && where !== ONE_OFFS && !where.startsWith(BACKLOG)
-          ? (await listRecords(sql, 'milestone'))
-              .filter((m) => m.project_id === where && !m.met_at && !m.dropped_at)
-              .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.title.localeCompare(b.title))
-          : [],
-      [where],
+        (await listRecords(sql, 'milestone'))
+          .filter((m) => !m.met_at && !m.dropped_at)
+          .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.title.localeCompare(b.title)),
+      [],
     ).data ?? [];
   const [estimate, setEstimate] = useState<Minutes>(0);
   // Its own day and time, as the row's fields hold them, and why the last change moved them; null until Add day, as each
@@ -231,7 +235,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const [taken, setTaken] = useState<{ was: string; now: string; words: string } | null>(null);
   // What a screen reader hears of a change to the name it didn't type: a day and time taken out, or put back.
   const [notice, setNotice] = useState('');
-  // With a time, Estimate is the block's length, which the calendar keeps, never under a quarter hour; so it is with
+  // With a time, Time estimate is the block's length, which the calendar keeps, never under a quarter hour; so it is with
   // Starts at, so the line and the slider never disagree.
   const est = slot ? slot.slot.end - slot.slot.start : estimate;
   const setTime = (minutes: Minutes) => {
@@ -240,17 +244,29 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     setEstimate(timeKind === 'at' ? Math.max(GRID, minutes) : minutes);
     if (sched) say(SAY_WHEN_MS);
   };
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(was?.notes ?? '');
   const [drafts, setDrafts] = useState<NewAttachment[]>([]);
   // Web addresses in the name or description, offered as links one at a time, each taken or dismissed here: one taken
   // has the name as it was and as the site's name left it. Saved with the task, the links taken and every one answered.
-  const [links, setLinks] = useState<{ found: FoundLink; taken?: { was: string; now: string } }[]>([]);
+  const [links, setLinks] = useState<Kept['links']>(was?.links ?? []);
   // The field typed in last, while it has focus, where an address at the end may still be being typed. A paste ends it.
   const [typing, setTyping] = useState<'title' | 'notes' | null>(null);
   const pasted = useRef(false);
   const typedIn = (field: 'title' | 'notes') => {
     setTyping(pasted.current ? null : field);
     pasted.current = false;
+  };
+  // Kept as it changes, so however Capture closes, even with the app, nothing typed is lost.
+  useEffect(() => {
+    const empty = !text.trim() && !notes.trim() && !where && links.length === 0;
+    if (!empty) setKept({ text, notes, where, milestone, links });
+    else if (kept) setKept(null);
+  }, [text, notes, where, milestone, links]);
+  // Cancel and Save are the only ways that let it go.
+  const forget = () => setKept(null);
+  const cancel = () => {
+    forget();
+    close();
   };
   const nameRef = useRef<HTMLInputElement>(null);
   const linkRef = useRef<HTMLButtonElement>(null);
@@ -265,19 +281,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // A day and time in the name dismissed, by its words, while the name holds them.
   const [timeDismissed, setTimeDismissed] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
-  const [saved, setSaved] = useState<string | null>(null);
-  const [fade, setFade] = useState(false);
-  // On desktop the app's toast says it again with Undo as Capture closes, so the two never show at once. Closed sooner,
-  // it says so then.
-  const unsaid = useRef<{ message: string; step: ToastStep } | null>(null);
-  const sayUnsaid = useRef<() => void>(() => undefined);
-  sayUnsaid.current = () => {
-    const said = unsaid.current;
-    unsaid.current = null;
-    if (said) toast.show(said.message, { step: said.step });
-  };
-  useEffect(() => () => sayUnsaid.current(), []);
-  const ids = { field: useId(), where: useId(), milestone: useId(), when: useId(), overlap: useId(), note: useId() };
+  const ids = { field: useId(), when: useId(), overlap: useId(), note: useId() };
   const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly NewAttachment[], at: Slot | undefined, into: WeekChoice) => {
     const goal = where.startsWith(BACKLOG) ? where.slice(BACKLOG.length) : null;
     const task = goal ? await addToBacklog(w, goal, fields, clock) : await w.create('task', fields);
@@ -304,7 +308,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
         { type: 'task', id: task, fields: gone },
       ],
     };
-    return { waiting: await inboxCount(w.sql), kept, task, undo: await recorded(w.sql, undo) };
+    return { kept, task, undo: await recorded(w.sql, undo) };
   });
 
   const project = projects.find((p) => p.id === where)?.title;
@@ -342,14 +346,14 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     : between && !rangeError && when?.date
       ? `${dayWord(when.date, today)}, ${betweenWords(between)}`
       : deadline && when?.date
-        ? `Due ${dueDay(when.date, today)}`
+        ? `Due ${inSentence(when.date, today)}`
         : null;
   const described = sched ? [whenText && ids.when, clash && ids.overlap, rowNote && ids.note].filter(Boolean).join(' ') : '';
   // The phone's line, which takes focus, reads itself and then what it overlaps or why it moved.
   const lineDescribed = [clash && ids.overlap, rowNote && ids.note].filter(Boolean).join(' ');
   // A day and time in the name, offered while the row is closed, and only placed once taken. Read at each key, so the
   // offer shows as soon as it's typed; a screen reader hears it once typing pauses, through the task list's status line.
-  const found = !slot && !sched && !saved ? findWhen(text, earliest) : null;
+  const found = !slot && !sched ? findWhen(text, earliest) : null;
   const offered = found && found.words !== timeDismissed && offerWords(found, today);
   const offerAction = found?.deadline ? 'Add this deadline' : 'Add this day and time';
 
@@ -378,10 +382,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // VoiceOver reads it and no picker covers the sheet, or Day when there's no start. After Add day or Add time, the field
   // it shows; after Clear day or Clear time, the Add button it brings back, so a keyboard carries on from there.
   const refs = {
-    day: useRef<HTMLInputElement>(null),
+    day: useRef<HTMLButtonElement>(null),
     starts: useRef<HTMLInputElement>(null),
     addTime: useRef<HTMLButtonElement>(null),
-    kind: useRef<HTMLSelectElement>(null),
+    from: useRef<HTMLInputElement>(null),
     end: useRef<HTMLInputElement>(null),
   };
   const addDayRef = useRef<HTMLButtonElement>(null);
@@ -389,7 +393,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const [focusTo, setFocusTo] = useState<'row' | 'day' | 'starts' | 'addTime' | 'addDay' | null>(null);
   useEffect(() => {
     if (!focusTo || (focusTo === 'row' && !weekKnown)) return;
-    const row = (phone ? whenRef.current : (refs.starts.current ?? refs.kind.current)) ?? refs.day.current;
+    const row = (phone ? whenRef.current : (refs.starts.current ?? refs.from.current)) ?? refs.day.current;
     ({ row, day: refs.day.current, starts: refs.starts.current, addTime: refs.addTime.current, addDay: addDayRef.current })[focusTo]?.focus();
     setFocusTo(null);
   });
@@ -426,7 +430,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   };
   /**
    * Fills the row with what was found in the name, which comes out of it: Day, and Starts at when there's a time, a time
-   * range on Between two times, or a deadline with Deadline on.
+   * range on Time range, or a deadline with Deadline on.
    */
   const takeWhen = (from: FoundWhen) => {
     const timed = from.start !== null;
@@ -479,6 +483,12 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     }
     say(SAY_WHEN_MS);
   };
+  // Ends at: where the block ends, from its start and Time estimate, which an end typed sets, so the two never disagree.
+  const rowEnd = timeKind === 'at' && rowSlot ? timeField(rowSlot.end) : '';
+  const onEnd = (value: string) => {
+    const length = lengthTo(rowSlot?.start ?? null, value);
+    if (length !== null) setTime(length);
+  };
   const toNextFree = () => {
     if (next === null || !sched) return;
     setSched({ ...sched, at: timeField(next), note: undefined });
@@ -488,22 +498,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     setFocusTo('row');
   };
 
-  useEffect(() => {
-    if (!saved) return;
-    const timers = [
-      setTimeout(() => setFade(true), SAVED_MS),
-      setTimeout(() => {
-        sayUnsaid.current();
-        close();
-      }, SAVED_MS + FADE_MS),
-    ];
-    return () => timers.forEach(clearTimeout);
-  }, [saved, close]);
-
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const title = captureTitle(text);
-    if (!title || saved || save.pending) return;
+    if (!title || save.pending) return;
     // A range that ends before it starts waits, the line under it saying why.
     if (rangeError) return void refs.end.current?.focus();
     // The row's time as the clock now has it, so a start the clock has passed while Capture was open moves on. With no
@@ -517,106 +515,93 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     const dated = dayAlone ? { ...fields, ...dayFields(dayAlone, null, { between, deadline }) } : fields;
     const done = await save.run(answered.length ? { ...dated, link_offers_answered: answered.slice(-MAX_ANSWERED) } : dated, [...drafts, ...taken], at, chosenWeek);
     if (done === undefined) return perf.cancel('capture.save');
+    forget();
     const { kept, task, undo } = done;
     for (const [id, file] of kept) await platform.files.put(id, file);
-    if (at || dayAlone) {
-      // In the middle of a sentence: 'tomorrow', but 'Thu Dec 3'.
-      const on = (date: LocalDate) => dayWord(date, today).replace(/^To(day|morrow)$/, 'to$1');
-      const message = at
-        ? `Saved ${title} to ${place}, ${at.date === today ? '' : `${on(at.date)}, `}${slotRange(at)}.`
+    // Capture closes at once, and the app's toast says what was saved and where, for when once it's set, and Undo.
+    const on = at?.date ?? dayAlone;
+    const day = on && inSentence(on, today);
+    const when = at
+      ? ` for ${day}, ${formatTimeOfDay(at.start)}`
+      : !day
+        ? chosenWeek
+          ? ` for ${chosenWeek} week`
+          : ''
         : deadline
-          ? `Saved ${title} to ${place}, due ${dueDay(dayAlone!, today)}.`
-          : `Saved ${title} to ${place}, ${on(dayAlone!)}${between ? `, ${betweenWords(between)}` : ''}.`;
-      const step = { name: 'Save', subject: { type: 'task' as const, id: task }, ...undo };
-      if (slot) toast.show(message, { step });
-      else {
-        // The control that saved goes with Capture, so focus moves to Undo, which holds the toast until the next tap,
-        // and a screen reader hears what was placed, and beside what.
-        const beside = at && weekCtx && firstOverlap(at, weekCtx)?.title;
-        toast.show(message, { step, focusUndo: true, ...(beside ? { spoken: `It's beside ${beside}.` } : {}) });
-      }
-      perf.stopAfterPaint('capture.save');
-      close();
-      return;
-    }
-    const message = `Saved ${title} to ${where ? savesTo : 'Inbox'}.`;
+          ? `, due ${day}`
+          : ` for ${day}${between ? `, ${betweenWords(between)}` : ''}`;
+    const message = `Saved ${title} to ${place}${when}.`;
     const step = { name: 'Save', subject: { type: 'task' as const, id: task }, ...undo };
-    if (phone) {
-      toast.show(message, { step });
-      close();
-    } else {
-      unsaid.current = { message, step };
-      setText('');
-      setNotes('');
-      setDrafts([]);
-      setLinks([]);
-      setTimeDismissed(null);
-      setSched(null);
-      setSaved(message);
-    }
+    if ((at || dayAlone) && !slot) {
+      // The control that saved goes with Capture, so focus moves to Undo, which holds the toast until the next tap,
+      // and a screen reader hears what the block is beside.
+      const beside = at && weekCtx && firstOverlap(at, weekCtx)?.title;
+      toast.show(message, { step, focusUndo: true, ...(beside ? { spoken: `It's beside ${beside}.` } : {}) });
+    } else toast.show(message, { step });
+    close();
     perf.stopAfterPaint('capture.save');
   };
 
-  const whereSelect = (
-    <select
-      id={ids.where}
-      className="field"
-      value={where}
-      onChange={(e) => {
-        setWhere(e.target.value);
-        setMilestone('');
-        setWeek(null);
+  // Send to's places, as every place list has them: Inbox and One offs, then each goal over its projects, their open
+  // milestones and its own tasks. Each key is where it saves, or a milestone of it.
+  const inProjects = (own: typeof projects): PlaceOption[] =>
+    own.flatMap((p): PlaceOption[] => [
+      { key: p.id, label: p.title, kind: 'project' },
+      ...milestones
+        .filter((m) => m.project_id === p.id)
+        .map((m): PlaceOption => ({ key: `${p.id}/${m.id}`, label: `${p.title}, ${m.title}`, shown: m.title, said: `${m.title}, in ${p.title}`, kind: 'milestone' })),
+    ]);
+  const loose = projects.filter((p) => !goals.some((g) => g.id === p.objective_id));
+  const places: PlaceGroup[] = [
+    {
+      key: 'top',
+      options: [
+        { key: '', label: 'Inbox', kind: 'inbox' },
+        { key: ONE_OFFS, label: 'One offs', kind: 'oneoffs' },
+      ],
+    },
+    ...goals.map((g) => ({
+      key: g.id,
+      label: g.title,
+      options: [...inProjects(projects.filter((p) => p.objective_id === g.id)), { key: `${BACKLOG}${g.id}`, label: backlogTitle(g.title), shown: 'No project' }],
+    })),
+    ...(loose.length ? [{ key: 'loose', label: 'No goal', options: inProjects(loose) }] : []),
+  ];
+  const sendTo = (
+    <PlaceField
+      label="Send to"
+      groups={places}
+      value={milestone ? `${where}/${milestone}` : where}
+      onChange={(key) => {
+        const [to, of] = key.split('/') as [string, string | undefined];
+        if (to !== where) setWeek(null);
+        setWhere(to);
+        setMilestone(of ?? '');
       }}
-    >
-      <option value="">Inbox</option>
-      <option value={ONE_OFFS}>One offs</option>
-      {goals.map((g) => (
-        <option key={g.id} value={`${BACKLOG}${g.id}`}>
-          {backlogTitle(g.title)}
-        </option>
-      ))}
-      {projects.length > 0 && (
-        <optgroup label="Projects">
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title}
-            </option>
-          ))}
-        </optgroup>
-      )}
-    </select>
+    />
   );
   const weekPills = weekable && <WeekPills className="stacked capweek" value={week} onChange={setWeek} />;
-  const milestoneSelect = milestones.length > 0 && (
-    <select id={ids.milestone} className="field" value={milestone} onChange={(e) => setMilestone(e.target.value)}>
-      <option value="">No milestone</option>
-      {milestones.map((m) => (
-        <option key={m.id} value={m.id}>
-          {m.title}
-        </option>
-      ))}
-    </select>
-  );
   // The search: the new task first, then the tasks you have that match, which details fold away, as they're only for a
-  // new task. From a calendar it's there from the start; on its own, from when what's typed first matches until the
-  // field is cleared. Matches are only found while the list can show.
+  // new task. From a calendar it's there from the start; once something is typed, on both, only while it matches a task.
+  // Matches are only found while the list can show.
   const typed = text.trim();
-  const [listed, setListed] = useState(false);
   const newWords = `Add task to ${where ? place : 'Inbox'}`;
   const pick = async (key: string) => {
     if (!finder || picking) return;
     setPicking(true);
-    if (!(await finder.pick(key))) setPicking(false);
+    if (!(await finder.pick(key))) return setPicking(false);
+    // What was typed found the task, so it isn't a thought to keep; anything in the details still is.
+    setKept(notes.trim() || where || links.length ? { text: '', notes, where, milestone, links } : null);
   };
   // The next address not yet answered here, once it's ended, while the task has room for another attachment.
   const answeredKeys = new Set([...links.map((l) => l.found.key), ...drafts.flatMap((d) => (d.kind === 'link' ? [addressKey(d.url)] : []))]);
   const roomForLink = drafts.length + links.filter((l) => l.taken).length < protocol.attachments.maxPerTask;
-  const linkOffer = (!saved && roomForLink && findLinks(text, notes, { title: typing === 'title', notes: typing === 'notes' }).find((f) => !answeredKeys.has(f.key))) || null;
+  const linkOffer = (roomForLink && findLinks(text, notes, { title: typing === 'title', notes: typing === 'notes' }).find((f) => !answeredKeys.has(f.key))) || null;
   const search = useTaskSearch({
     finder,
     typed,
-    active: !details && !saved && !sched,
-    show: (total) => !!slot || (!!typed && (listed || total > 0)),
+    active: !details && !sched,
+    show: (total) => (typed ? total > 0 : !!slot),
     newWords,
     onNew: () => form.current?.requestSubmit(),
     onPick: (key) => void pick(key),
@@ -626,30 +611,29 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
         .filter(Boolean)
         .join(' '),
   });
-  const listing = !!finder && (!!slot || (!sched && !!typed && (listed || search.total > 0)));
-  if (!slot && listing !== listed) setListed(listing);
+  const listing = !!finder && !sched && (typed ? search.total > 0 : !!slot);
   const listShown = search.shown;
   // With a time to follow, the line or the draft takes each step as the thumb moves.
-  const slider = <EstimateSlider label="Estimate" value={est} onChange={setTime} {...(slot || sched ? { onMove: setTime } : {})} />;
+  const slider = <EstimateSlider label="Time estimate" value={est} onChange={setTime} {...(slot || sched ? { onMove: setTime } : {})} />;
   // Under the name from the start, but in Add details on a draft, whose time already gives the length, and on phone
   // while the list is open, which needs the room above the keyboard.
   const [time, detailsTime] = slot || (phone && listing) ? [null, slider] : [slider, null];
-  // Under the name: when the new task's block will be, and what it overlaps or why it moved.
+  // Under the name on both layouts: when the new task's block will be, and what it overlaps or why it moved.
   const held = slot && (
     <>
       <p className="capwhen">
-        <Icon name="calendar" size={16} />
+        <Icon name="calendar" size="text" />
         <span>{`${dayWord(slot.slot.date, today)}, ${slotRange(slot.slot)}`}</span>
       </p>
       {slot.overlap && (
         <p className="capwhen">
-          <Icon name="warning" size={16} />
+          <Icon name="warning" size="text" />
           <span>{slot.overlap}</span>
         </p>
       )}
       {slot.note && (
         <p className="capwhen">
-          <Icon name="info" size={16} />
+          <Icon name="info" size="text" />
           <span>{slot.note}</span>
         </p>
       )}
@@ -666,13 +650,13 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     <>
       {whenText && (
         <p className="capwhen" ref={whenRef} {...(phone ? { tabIndex: -1, ...(lineDescribed ? { 'aria-describedby': lineDescribed } : {}) } : {})}>
-          <Icon name={between ? 'clock' : 'calendar'} size={16} />
+          <Icon name={between ? 'clock' : 'calendar'} size="text" />
           <span id={ids.when}>{whenText}</span>
         </p>
       )}
       {clash && (
         <p className="capwhen">
-          <Icon name="warning" size={16} />
+          <Icon name="warning" size="text" />
           {phone ? (
             <span id={ids.overlap}>{clash.words}</span>
           ) : (
@@ -685,7 +669,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       {clash && phone && nextFree && <p className="capwhen capnext">{nextFree}</p>}
       {rowNote && (
         <p className="capwhen">
-          <Icon name={rangeError ? 'warning' : 'info'} size={16} />
+          <Icon name={rangeError ? 'warning' : 'info'} size="text" />
           <span id={ids.note}>{rowNote}</span>
         </p>
       )}
@@ -695,15 +679,16 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       </span>
     </>
   );
-  const row = sched && !saved && (
+  const row = sched && (
     <ScheduleRow
-      layout={layout}
       fields={sched}
+      end={rowEnd}
       today={today}
       describedBy={described}
       refs={refs}
       onInput={onRowInput}
       onSettle={onRowSettle}
+      onEnd={onEnd}
       onAddTime={addTime}
       onKind={onKind}
       onDeadline={(on) => {
@@ -716,13 +701,13 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   );
   // Add day, beside Add details until Day shows in the row, whose Clear day brings it back. It waits while a day and
   // time found in the name is offered.
-  const addDayButton = (className: string) =>
+  const addDayButton = () =>
     !slot &&
     !sched &&
     !offered && (
-      <button className={className} type="button" ref={addDayRef} onClick={addDay}>
+      <Button variant="quiet" size="compact" type="button" icon="plus" ref={addDayRef} onClick={addDay}>
         Add day
-      </button>
+      </Button>
     );
   // Typed on since the line was read, the name may no longer hold it: then the line is left to change.
   const takeOffer = () => {
@@ -731,7 +716,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   };
   const offer = offered && (
     <p className="capwhen capoffer">
-      <Icon name={found?.between ? 'clock' : 'calendar'} size={16} />
+      <Icon name={found?.between ? 'clock' : 'calendar'} size="text" />
       <span>
         <span>{`${offered}?`}</span>{' '}
         <Button variant="link" type="button" aria-label={`${offerAction}: ${offered}`} onClick={takeOffer} {...keepFocus}>
@@ -748,7 +733,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
         }}
         {...keepFocus}
       >
-        <Icon name="close" size={16} />
+        <Icon name="close" size="text" />
       </button>
     </p>
   );
@@ -789,7 +774,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
         l.taken
           ? [
               <p key={l.found.key} className="linkoffer">
-                <Icon name="link" size={16} />
+                <Icon name="link" size="text" />
                 <span className="linkoffertext">
                   <span>
                     Link <span aria-hidden="true">·</span> {l.found.site}
@@ -838,30 +823,59 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   };
   const combo = search.combo;
   const list = search.list;
-  const detailsToggle = (className: string) => (
-    <button className={className} type="button" aria-expanded={details} onClick={() => setDetails(!details)}>
+  const detailsToggle = () => (
+    <Button variant="quiet" size="compact" type="button" icon={details ? 'minus' : 'plus'} aria-expanded={details} onClick={() => setDetails(!details)}>
       {details ? 'Hide details' : 'Add details'}
-    </button>
+    </Button>
+  );
+
+  // Where it saves, said once: over Cancel and Save, in Send to while the details are open, or in the first row of the
+  // phone's list, which needs the room above the keyboard. At the largest text it scrolls with the fields, so only Cancel
+  // and Save are pinned.
+  const large = useLargeText();
+  const savesLine = !details && !(phone && listShown) && <span className="capsaves">{`Saves to ${savesTo}`}</span>;
+  // Save keeps the disabled look until there's a name; pressed then, it does nothing.
+  const saveProps = {
+    type: 'submit' as const,
+    disabled: !typed,
+    ...(typed ? { onPointerDown: saveTapped } : {}),
+    ...(described ? { 'aria-describedby': described } : {}),
+  };
+  // Cancel clears what was typed and closes it, and takes away a draft waiting on the calendar; a tap outside, a drag
+  // down, Close and Esc close it and keep what was typed.
+  // Pinned at the sheet's foot as Sheet's own footer is, but in the form, so Enter in the name submits it.
+  const buttons = (
+    <ActionBar
+      primary={
+        <Button variant="primary" {...saveProps} {...(phone ? {} : { keys: 'return' as const })}>
+          Save
+        </Button>
+      }
+    >
+      <Button type="button" onClick={cancel}>
+        Cancel
+      </Button>
+    </ActionBar>
+  );
+  const phoneFoot = (
+    <div className="sheetfoot" data-dock>
+      {!large && savesLine}
+      {buttons}
+    </div>
   );
 
   if (picking) return null;
   if (phone) {
     return (
       // Listing on its own, it may rise higher above the keyboard; a draft's sheet keeps clear of the draft above it.
-      <Sheet label="Capture" ownTop onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
+      // Its head says Capture, and where it saves is said once, over Cancel and Save, pinned at its foot.
+      <Sheet title="Capture" onClose={close} className={`capture${listShown && !slot ? ' caplisting' : ''}`}>
         <form ref={form} className={`stack capform${listShown ? ' listing' : ''}`} onSubmit={submit}>
-          {/* Its top, the grabber and the heading, drags the sheet down to close it. */}
-          <div className="capgrab" onPointerDown={(e) => dragToClose(e, close)}>
-            <div className="capgrabber" aria-hidden="true" />
-            <label className="strong" htmlFor={ids.field}>
-              Capture to {place}
-            </label>
-          </div>
-          {held}
           <input
             id={ids.field}
             className="field"
             autoFocus
+            aria-label={`Capture to ${place}`}
             maxLength={MAX_TITLE}
             value={text}
             placeholder="Type a thought"
@@ -876,6 +890,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
               typedIn('title');
             }}
           />
+          {held}
           {offer}
           {linkLines}
           {list}
@@ -883,41 +898,20 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
           {row}
           {rowLines}
           <div className="row caplinks">
-            {detailsToggle('link')}
-            {addDayButton('link')}
+            {detailsToggle()}
+            {addDayButton()}
           </div>
+          {large && savesLine}
           {details && (
             <>
               {detailsTime}
-              <div className="stack8">
-                <label className="small quiet" htmlFor={ids.where}>
-                  Send to
-                </label>
-                {whereSelect}
-              </div>
-              {milestoneSelect && (
-                <div className="stack8">
-                  <label className="small quiet" htmlFor={ids.milestone}>
-                    Milestone
-                  </label>
-                  {milestoneSelect}
-                </div>
-              )}
+              {sendTo}
               {weekPills}
               {description}
               {attachments}
             </>
           )}
-          {/* Cancel closes it as a tap outside or a drag down does, and takes away a draft waiting on the calendar. It's
-              the way to close that a screen reader or a switch can reach. */}
-          <div className="capbtns">
-            <Button type="button" onClick={close}>
-              Cancel
-            </Button>
-            <Button variant="primary" type="submit" onPointerDown={saveTapped} {...(described ? { 'aria-describedby': described } : {})}>
-              Save
-            </Button>
-          </div>
+          {phoneFoot}
         </form>
       </Sheet>
     );
@@ -931,16 +925,16 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       className={`capoverlay${slot ? ' beside' : ''}`}
       onPointerDown={(e) => onDraft(e) && slot?.onGrab?.(e)}
       onPointerMove={(e) => (e.currentTarget.style.cursor = { move: 'grab', resize: 'ns-resize', none: '' }[onDraft(e) ?? 'none'])}
-      // A press on the draft keeps Capture open, and the name field its focus.
-      onMouseDown={(e) => (onDraft(e) ? e.preventDefault() : e.target === e.currentTarget && !text.trim() && close())}
+      // A press on the draft keeps Capture open, and the name field its focus; a press anywhere else closes it, keeping
+      // what was typed.
+      onMouseDown={(e) => (onDraft(e) ? e.preventDefault() : e.target === e.currentTarget && close())}
     >
-      <DesktopSheet fade={fade} onClose={close} {...(slot?.anchor ? { anchor: slot.anchor } : {})}>
-        <form ref={form} onSubmit={submit}>
+      <DesktopSheet onClose={close} {...(slot?.anchor ? { anchor: slot.anchor } : {})}>
+        <form ref={form} className="capform" onSubmit={submit}>
           <input
             className="capinput"
             autoFocus
             aria-label={`Capture to ${place}`}
-            readOnly={!!saved}
             maxLength={MAX_TITLE}
             value={text}
             placeholder="Type a thought"
@@ -959,62 +953,29 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
           {offer}
           {linkLines}
           {list}
-          {time && <div className="captime">{time}</div>}
-          {row}
-          {rowLines}
-          {details && !saved && (
-            <div className="capdetails">
-              {detailsTime}
-              <div className="capplace">
-                <div className="capfield">
-                  <label htmlFor={ids.where}>Send to</label>
-                  {whereSelect}
-                </div>
-                {milestoneSelect && (
-                  <div className="capfield">
-                    <label htmlFor={ids.milestone}>Milestone</label>
-                    {milestoneSelect}
-                  </div>
-                )}
-              </div>
-              {weekPills}
-              {description}
-              {attachments}
+          {(time || row || details) && (
+            <div className="stack capbody">
+              {time}
+              {row}
+              {rowLines}
+              {details && (
+                <>
+                  {detailsTime}
+                  {sendTo}
+                  {weekPills}
+                  {description}
+                  {attachments}
+                </>
+              )}
             </div>
           )}
           <div className="capfoot">
-            {/* Mounted empty from the start: screen readers skip a live region that arrives already filled. */}
-            <span className="capstatus" role="status">
-              {saved && (
-                <>
-                  <Icon name="done" size={16} />{' '}
-                  {saved}
-                </>
-              )}
+            <span className="row">
+              {savesLine}
+              {detailsToggle()}
+              {addDayButton()}
             </span>
-            {!saved && (
-              <>
-                <span className="row">
-                  <span>Saves to {savesTo}</span>
-                  {detailsToggle('capact')}
-                  {addDayButton('capact capsetwhen')}
-                </span>
-                <span className="row capkeys">
-                  <button className="capact" type="button" onClick={close}>
-                    <kbd className="keycap" aria-hidden="true">
-                      esc
-                    </kbd>
-                    Cancel
-                  </button>
-                  <button className={`capact${text.trim() ? ' ready' : ''}`} type="submit" onPointerDown={saveTapped} {...(described ? { 'aria-describedby': described } : {})}>
-                    <kbd className="keycap" aria-hidden="true">
-                      <Icon name="return" size="text" />
-                    </kbd>
-                    Save
-                  </button>
-                </span>
-              </>
-            )}
+            {buttons}
           </div>
         </form>
       </DesktopSheet>
@@ -1025,11 +986,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   return root ? createPortal(desktop, root) : desktop;
 }
 
-/** "today", "tomorrow" or "Fri Dec 4", after Due. */
-function dueDay(date: LocalDate, today: LocalDate): string {
-  const word = dayWord(date, today);
-  return word === 'Today' || word === 'Tomorrow' ? word.toLowerCase() : word;
-}
+/** In the middle of a sentence: "today", "tomorrow" or "Fri Dec 4". */
+const inSentence = (date: LocalDate, today: LocalDate) => dayWord(date, today).replace(/^To(day|morrow)$/, 'to$1');
 
 /**
  * "Thu Dec 3, 3pm": a day and time found in the name, which places as found, said as the row's line says it, or the day
@@ -1037,133 +995,99 @@ function dueDay(date: LocalDate, today: LocalDate): string {
  */
 function offerWords(found: FoundWhen, today: LocalDate): string {
   const b = found.between;
-  if (found.deadline) return `Due ${dueDay(found.date, today)}`;
+  if (found.deadline) return `Due ${inSentence(found.date, today)}`;
   if (b) return `${dayWord(found.date, today)}, ${b.from != null && b.to != null ? `${formatTimeOfDay(b.from)} to ${formatTimeOfDay(b.to)}` : betweenWords(b)}`;
   return found.start === null ? dayWord(found.date, today) : `${dayWord(found.date, today)}, ${formatTimeOfDay(found.start)}`;
 }
 
 /**
- * Day, with Clear day, then Add time once a day is chosen, or Time with Starts at or the range's two ends, and Clear time,
- * each field with its label: on phone above it, side by side until the text is too large for both; on desktop beside
- * it, in one line under Estimate, the range on a line of its own. As they're typed in or turned, the line follows
- * (onInput); once a field is left, onSettle writes back what gets placed. Not on the browser's change: Chromium sends one
- * for each part of a date or time as it's typed, and writing back then would undo the part half typed.
+ * Day, with Clear day, then Add time once a day is chosen, or Time (TimeFields, as the task popup and One offs' add form
+ * show it), then the day alone's Deadline. On phone each label sits above its field; on desktop beside it, in the column
+ * Time estimate's label is in (capture.css, .capgrid). As the fields are typed in or turned, the line follows (onInput);
+ * once a field is left, onSettle writes back what gets placed. Not on the browser's change: Chromium sends one for each
+ * part of a date or time as it's typed, and writing back then would undo the part half typed. Ends at is the block's
+ * end, from its start and Time estimate; a whole time typed in it sets Time estimate (onEnd).
  */
 function ScheduleRow(props: {
-  layout: Layout;
   fields: RowFields;
+  /** Ends at: the block's end, '' with no start. */
+  end: string;
   today: LocalDate;
   describedBy: string;
   refs: {
-    day: RefObject<HTMLInputElement | null>;
+    day: RefObject<HTMLButtonElement | null>;
     starts: RefObject<HTMLInputElement | null>;
     addTime: RefObject<HTMLButtonElement | null>;
-    kind: RefObject<HTMLSelectElement | null>;
+    from: RefObject<HTMLInputElement | null>;
     end: RefObject<HTMLInputElement | null>;
   };
   onInput(fields: RowFields): void;
   onSettle(fields: RowFields): void;
+  onEnd(value: string): void;
   onAddTime(): void;
   onKind(kind: TimeKind): void;
   onDeadline(on: boolean): void;
   onClearTime(): void;
   onClearDay(): void;
 }) {
-  const { fields, layout, refs } = props;
-  const ids = { date: useId(), kind: useId(), at: useId() };
+  const { fields, refs } = props;
   const described = props.describedBy ? { 'aria-describedby': props.describedBy } : {};
-  const field = (name: 'date' | 'at' | 'from' | 'to') => ({
+  const field = (name: 'at' | 'from' | 'to') => ({
     name,
-    className: 'field',
     value: fields[name],
     ...described,
     onChange: (e: ChangeEvent<HTMLInputElement>) => props.onInput({ ...fields, [name]: e.target.value }),
     onBlur: (e: FocusEvent<HTMLInputElement>) => props.onSettle({ ...fields, [name]: e.target.value }),
   });
-  const date = <input id={ids.date} type="date" min={props.today} ref={refs.day} {...field('date')} />;
-  const kind = fields.kind !== 'none' && (
-    <select id={ids.kind} className="field" ref={refs.kind} value={fields.kind} {...described} onChange={(e) => props.onKind(e.target.value as TimeKind)}>
-      {TIME_KINDS.map((k) => (
-        <option key={k.value} value={k.value}>
-          {k.label}
-        </option>
-      ))}
-    </select>
-  );
-  const at = <input id={ids.at} type="time" step={GRID * 60} ref={refs.starts} {...field('at')} />;
-  const clearDay = <Button variant="icon" size="compact" icon="close" label="Clear day" type="button" onClick={props.onClearDay} />;
-  const clearTime = <Button variant="icon" size="compact" icon="close" label="Clear time" type="button" onClick={props.onClearTime} />;
-  const addTime = fields.kind === 'none' && isDay(fields.date) && (
-    <Button size="compact" type="button" icon="plus" ref={refs.addTime} onClick={props.onAddTime}>
-      Add time
-    </Button>
-  );
   // A deadline goes with the day alone: a start places a block, and a time range is a must already.
   const deadline = fields.kind === 'none' && <Switch checked={fields.deadline} onChange={props.onDeadline} label="Deadline" />;
-  const range = fields.kind === 'between' && (
-    <div className="capbetween">
-      <input type="time" step={GRID * 60} aria-label="Start time" {...field('from')} />
-      <span aria-hidden="true">to</span>
-      <input type="time" step={GRID * 60} aria-label="End time" ref={refs.end} {...field('to')} />
-      {clearTime}
-    </div>
-  );
-  // On phone each label sits above its field, as Send to's does, so the field keeps its own type and ink.
-  const above = (id: string, label: string, control: ReactNode) => (
-    <div className="stack8">
-      <label className="small quiet" htmlFor={id}>
-        {label}
-      </label>
-      {control}
-    </div>
-  );
-  return layout === 'phone' ? (
-    <>
-      <div className="capsched">
-        {above(
-          ids.date,
-          'Day',
-          <div className="row capclear">
-            {date}
-            {clearDay}
-          </div>,
-        )}
-        {addTime && <div>{addTime}</div>}
-        {kind && above(ids.kind, 'Time', kind)}
-        {fields.kind === 'at' &&
-          above(
-            ids.at,
-            'Starts at',
-            <div className="row capclear">
-              {at}
-              {clearTime}
-            </div>,
-          )}
-      </div>
-      {range}
-      {deadline}
-    </>
-  ) : (
+  return (
     <div className="capsched">
-      <span className="capclear">
-        <label>Day {date}</label>
-        {clearDay}
-      </span>
-      {addTime}
-      {kind && <label>Time {kind}</label>}
-      {fields.kind === 'at' && (
-        <span className="capclear">
-          <label>Starts at {at}</label>
-          {clearTime}
+      {/* The day in words, Today, Tomorrow or Thu Dec 3, over the platform's own picker, whose every pick is a whole day. */}
+      <div className="stack8 whenfield">
+        <span className="fieldlabel" aria-hidden="true">
+          Day
         </span>
-      )}
-      {range}
+        <div className="whenline">
+          <DateField
+            label="Day"
+            labelled
+            value={fields.date}
+            shown={(date) => dayWord(date, props.today)}
+            placeholder="Choose a day"
+            min={props.today}
+            fieldRef={refs.day}
+            {...described}
+            onChange={(date) => props.onSettle({ ...fields, date })}
+          />
+          <Button variant="icon" size="compact" icon="close" label="Clear day" type="button" onClick={props.onClearDay} />
+        </div>
+      </div>
+      {fields.kind === 'none'
+        ? isDay(fields.date) && (
+            <div className="whenadd">
+              <Button variant="quiet" size="compact" type="button" icon="plus" ref={refs.addTime} onClick={props.onAddTime}>
+                Add time
+              </Button>
+            </div>
+          )
+        : (
+            <TimeFields
+              kind={fields.kind}
+              onKind={props.onKind}
+              fields={{ start: { ...field('at'), ref: refs.starts }, from: { ...field('from'), ref: refs.from }, to: { ...field('to'), ref: refs.end } }}
+              end={props.end}
+              onEnd={props.onEnd}
+              describedBy={props.describedBy}
+              onClear={props.onClearTime}
+            />
+          )}
       {deadline && <div className="capdeadline">{deadline}</div>}
     </div>
   );
 }
 
-function DesktopSheet(props: { fade: boolean; onClose(): void; anchor?(): DOMRect | undefined; children: ReactNode }) {
+function DesktopSheet(props: { onClose(): void; anchor?(): DOMRect | undefined; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   // Beside the draft, on the side with room, its top level with the draft's. A draft too wide for either side, as on
   // Today's timeline, has it below, or above where there's no room below. Kept on screen, and placed again after each
@@ -1185,7 +1109,7 @@ function DesktopSheet(props: { fade: boolean; onClose(): void; anchor?(): DOMRec
     el.style.top = `${Math.max(BESIDE_PX, Math.min(y, innerHeight - h - BESIDE_PX))}px`;
   });
   return (
-    <div ref={ref} className={`capsheet${props.fade ? ' fade' : ''}`} role="dialog" aria-label="Capture" tabIndex={-1}>
+    <div ref={ref} className="capsheet capdesk" role="dialog" aria-label="Capture" tabIndex={-1}>
       {props.children}
     </div>
   );

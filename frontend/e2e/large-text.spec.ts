@@ -144,18 +144,18 @@ for (const width of [390, 375]) {
       expect(list2.y + list2.height, `at ${body}pt`).toBeLessThanOrEqual(saved.y + 0.5);
       await expectTapTarget(save);
       await page.screenshot({ path: info.outputPath(`capture-list-${width}-${body}.png`) });
-      await page.keyboard.press('Escape');
+      await sheet.getByRole('button', { name: 'Cancel' }).click();
       await expect(sheet).toHaveCount(0);
     }
   });
 
-  test(`at ${width}pt wide, Capture's Estimate, its slider and what it reads fit the sheet at every text size, with no sideways scroll`, async ({ page }, info) => {
+  test(`at ${width}pt wide, Capture's Time estimate, its slider and what it reads fit the sheet at every text size, with no sideways scroll`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page);
     await page.getByRole('button', { name: 'Capture a task' }).click();
     const sheet = page.getByRole('dialog', { name: 'Capture' });
-    const slider = sheet.getByRole('slider', { name: 'Estimate' });
-    const parts = [sheet.getByText('Estimate', { exact: true }), slider, sheet.getByText('No estimate', { exact: true })];
+    const slider = sheet.getByRole('slider', { name: 'Time estimate' });
+    const parts = [sheet.getByText('Time estimate', { exact: true }), slider, sheet.getByText('No estimate', { exact: true })];
     // The iPhone's text sizes as body text, from the smallest to the largest accessibility size.
     for (const body of [14, 15, 16, 17, 19, 21, 23, 28, 33, 40, 47, 53]) {
       await textSize(page, body);
@@ -166,6 +166,15 @@ for (const width of [390, 375]) {
         const at = (await part.boundingBox())!;
         expect(at.x, `at ${body}pt`).toBeGreaterThanOrEqual(box.x);
         expect(at.x + at.width, `at ${body}pt`).toBeLessThanOrEqual(box.x + box.width);
+      }
+      // At the usual size, the label on one line beside the slider and No estimate.
+      if (body === 17) {
+        const lines = await parts[0]!.evaluate((el) => {
+          const words = document.createRange();
+          words.selectNodeContents(el);
+          return new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size;
+        });
+        expect(lines, 'Time estimate on one line at 17pt').toBe(1);
       }
       await expectTapTarget(slider);
     }

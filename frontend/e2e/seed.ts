@@ -148,6 +148,16 @@ export async function textSize(page: Page, body: number): Promise<void> {
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 }
 
+/**
+ * Capture's Send to: opens the place picker, under the field or as a sheet, and picks a place, a milestone as the list
+ * says it: "Primer on, in Paint the fence".
+ */
+export async function sendTo(page: Page, name: string): Promise<void> {
+  await page.getByRole('dialog', { name: 'Capture' }).getByRole('button', { name: /^Send to, / }).click();
+  await page.getByRole('dialog', { name: 'Send to' }).getByRole('option', { name, exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Send to' })).toHaveCount(0);
+}
+
 /** Once a sheet or popup, and what it sits in, has finished moving in, so it's measured where it rests. */
 export async function arrived(layer: Locator): Promise<void> {
   await expect(layer).toBeVisible();

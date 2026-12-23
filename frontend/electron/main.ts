@@ -291,14 +291,26 @@ function openCapture() {
   const pressed = Date.now();
   if (!captureWindow) createCaptureWindow();
   void captureDrawn.then(() => {
-    captureWindow?.webContents.send('capture:pressed', pressed);
+    captureWindow?.webContents.send('capture:pressed', pressed, keptCapture);
     captureWindow?.show();
     captureWindow?.focus();
   });
 }
 
+/** A name typed in Capture and not saved: the page's for the panel to open with, and the panel's for the page to keep. */
+let keptCapture = '';
+function keepCapture(event: IpcMainEvent, name: unknown) {
+  if (typeof name !== 'string') return;
+  if (event.sender === mainWindow.webContents) keptCapture = name;
+  else if (event.sender === captureWindow?.webContents) {
+    keptCapture = name;
+    if (pageReady) mainWindow.webContents.send('capture:kept', name);
+  }
+}
+
 function savesThroughPage() {
   const saves = new Map<string, { resolve(): void; reject(err: Error): void }>();
+  ipcMain.on('capture:keep', keepCapture);
   ipcMain.on('capture:done', (event: IpcMainEvent, id: unknown, error: unknown) => {
     if (event.sender !== mainWindow.webContents || typeof id !== 'string') return;
     const save = saves.get(id);
@@ -668,7 +680,8 @@ function start() {
     const title = cleanCapture(text);
     if (!title) throw new Error('Nothing to save');
     await saveThroughPage(title);
-    captureWindow?.hide();
+    // The panel shows what it saved, then asks to be put away.
+    return title;
   });
   handleFrom(capture, 'capture:dismiss', () => captureWindow?.hide());
 

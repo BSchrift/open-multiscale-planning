@@ -957,7 +957,7 @@ describe("hold to create on Today's day", () => {
     expect(within(capture).getByText('Thu Nov 5, 7pm to 8pm')).toBeVisible();
     await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), 'Book dentist');
     await userEvent.keyboard('{Enter}');
-    expect(await screen.findByText('Saved Book dentist to Inbox, Thu Nov 5, 7pm to 8pm.')).toBeVisible();
+    expect(await screen.findByText(/^Saved .* to Inbox for /)).toBeVisible();
     await waitFor(() => expect(draft()).toBeNull());
     expect(await screen.findByRole('slider', { name: /^Book dentist, Inbox, 7pm to 8pm/ })).toBeVisible();
     expect(screen.getByRole('heading', { level: 1, name: 'Thursday' })).toBeVisible();

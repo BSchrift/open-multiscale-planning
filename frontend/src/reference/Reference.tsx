@@ -13,6 +13,8 @@ import { EstimateSlider } from '../ui/components/EstimateSlider';
 import { PlaceField } from '../ui/components/editors/PlaceField';
 import { WeekPills } from '../ui/components/ds/WeekPills';
 import { InboxClear } from '../ui/components/inbox/InboxClear';
+import { TimeFields } from '../ui/components/TimeFields';
+import type { TimeChoice } from '../ui/components/TimeFields';
 import { FitBar } from '../ui/components/week/FitBar';
 import type { WeekNumbers } from '../core/weekNumbers';
 
@@ -123,6 +125,32 @@ function Tags(props: { phone: boolean }) {
       <Filtered id="two" initial={{ tags: ['errands', 'work'], match: 'any' }} phone={props.phone} />
       <Filtered id="three" initial={{ tags: ['errands', 'work', 'town'], match: 'all' }} phone={props.phone} />
       <Filtered id="long" initial={{ tags: ['quarterly-planning-and-review'], match: 'any' }} phone={props.phone} />
+    </Part>
+  );
+}
+
+/** A task's day and time as Capture, the task popup and One offs' add form show it: Day, then Time as a set time, and a range. */
+function DayAndTime() {
+  const [kind, setKind] = useState<TimeChoice>('at');
+  const none = { onChange: () => {} };
+  return (
+    <Part title="A task's day and time">
+      <div className="stack8 whenfield">
+        <label className="small quiet" htmlFor="refday">
+          Day
+        </label>
+        <div className="whenline">
+          <input id="refday" className="field" type="date" value="2026-12-17" {...none} />
+          <Button variant="icon" icon="close" label="Clear day" />
+        </div>
+        <div className="whenadd">
+          <Button variant="quiet" size="compact" icon="plus">
+            Add end date
+          </Button>
+        </div>
+      </div>
+      <TimeFields kind={kind} onKind={setKind} fields={{ start: { value: '18:00', ...none }, from: { value: '09:00', ...none }, to: { value: '17:00', ...none } }} end="18:30" onEnd={() => {}} onClear={() => {}} />
+      <TimeFields kind="between" fields={{ start: none, from: { value: '09:00', ...none }, to: { value: '17:00', ...none } }} end="" onEnd={() => {}} onClear={() => {}} />
     </Part>
   );
 }
@@ -290,6 +318,7 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         <CalendarKey strip />
         <ConfirmQuestion question="Delete Kitchen renovation?" line="Its 4 tasks go too." yes="Yes, delete" verb="destructive" onYes={() => {}} onCancel={() => {}} />
       </Part>
+      <DayAndTime />
 
       <Tags phone={props.layout === 'phone'} />
 

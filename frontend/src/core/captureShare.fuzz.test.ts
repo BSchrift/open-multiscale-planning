@@ -56,7 +56,9 @@ describe('captureShare', () => {
         for (const s of [r.title, r.notes ?? '']) expect(s).not.toMatch(/[\x00-\x08\x0b\x0c\x0e-\x1f\r\u2028\u2029]/);
         if (r.cut) expect(r.notes).not.toBeNull();
         if (r.link !== null) {
-          expect(r.link).toBe(r.title);
+          // The address shared alone is the title too; a page's, after its title, is the share's second and last line.
+          const lines = c.trim().split('\n');
+          expect([r.title, lines.length === 2 ? lines[1]!.trim() : null]).toContain(r.link);
           expect(r.link).not.toMatch(/\s/);
           expect(r.link.length).toBeLessThanOrEqual(MAX_LINK);
           expect(r.link).toMatch(/^https?:\/\//i);
@@ -73,7 +75,8 @@ describe('captureShare', () => {
       if (r === null) return;
       const c = clean(text);
       if (r.cut) return expect(c.includes(r.notes!)).toBe(true);
-      expect([norm(`${r.title} ${r.notes ?? ''}`), norm(r.notes ?? '')]).toContain(norm(c));
+      const page = r.link !== null && r.link !== r.title ? ` ${r.link}` : '';
+      expect([norm(`${r.title} ${r.notes ?? ''}${page}`), norm(`${r.notes ?? ''}${page}`)]).toContain(norm(c));
     });
   });
 

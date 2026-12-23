@@ -129,6 +129,11 @@
   padding: var(--space-1) var(--space-3);
 }
 
+/* Quiet stays flush with the text above it when compact too, as it is on phone. */
+[data-layout='desktop'] .btn.sm.plain:not(.pills) {
+  padding-inline: 0 var(--space-3);
+}
+
 [data-layout='desktop'] .btn.sm.btn-icon {
   min-width: var(--tap-compact);
   padding: 0;
@@ -362,6 +367,21 @@
   min-height: var(--tap);
 }
 
+/* Wide: as wide as the fields around it, its choices sharing the width. */
+.seg.segwide {
+  display: flex;
+}
+
+.seg.segwide:not(.stacked) > button {
+  flex: 1 1 0;
+}
+
+/* One to a line there, each as tall as its words. */
+:root[data-text='large'] .seg.segwide > button {
+  flex: none;
+  width: 100%;
+}
+
 .seg > button[aria-checked='true'] {
   border-color: var(--accent-text);
   background: var(--accent-tint);
@@ -441,6 +461,12 @@
 
 .fieldbtn .ico {
   color: var(--ink-2);
+}
+
+/* At the largest text the icon stays 24px, so a long word in the value has the room to show whole. */
+:root[data-text='large'] .fieldbtn .ico {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
 }
 
 /* The platform's date picker opens from here, so it hangs from the field; the button over it is what's seen and pressed. */
@@ -861,8 +887,11 @@
   border-left: var(--edge) dotted var(--oneoff);
 }
 
+/* Two dashes, drawn: a dashed border this short closes up into the project's solid bar. */
 .kindmark.k-inbox {
-  border-left: var(--edge) dashed var(--ink-2);
+  width: var(--edge);
+  border-left: 0;
+  background: linear-gradient(var(--ink-2) 40%, transparent 40% 60%, var(--ink-2) 60%);
 }
 
 /* CalendarKey: the kinds as 12x16 mini blocks in their tint and edge, then the strip's states. Sized in em, at least

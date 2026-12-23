@@ -64,6 +64,8 @@ export interface HarnessOptions {
   onUndo?: Platform['onUndo'];
   /** As in the Mac app, whose Edit › Undo names what it would undo. */
   setUndoItem?: Platform['setUndoItem'];
+  /** As in the Mac app, whose capture panel keeps a name typed and not saved. */
+  capturePanel?: Platform['capturePanel'];
   /** As on an iPhone with the App Group the widgets read: usually memoryWidgets(). */
   widgets?: Widgets;
   /** As in a browser that can show a page's notifications. */
@@ -99,6 +101,7 @@ async function prepare(options: HarnessOptions) {
     options.showMenu ? { showMenu: options.showMenu } : {},
     options.onUndo ? { onUndo: options.onUndo } : {},
     options.setUndoItem ? { setUndoItem: options.setUndoItem } : {},
+    options.capturePanel ? { capturePanel: options.capturePanel } : {},
     options.widgets ? { widgets: options.widgets } : {},
   );
   if (options.notificationPermission) Object.assign(platform.notifications, { permission: options.notificationPermission });
@@ -357,6 +360,22 @@ export async function renderApp(options: HarnessOptions & { initial?: Route } = 
 export function expectOnePrimary(view: ParentNode = document.body): void {
   const filled = [...view.querySelectorAll<HTMLElement>('.btn.pri')].filter((b) => !b.closest('[inert], [hidden], [aria-hidden="true"]'));
   if (filled.length > 1) throw new Error(`Two filled buttons in one view: ${filled.map((b) => `"${b.textContent?.trim() || b.getAttribute('aria-label')}"`).join(', ')}`);
+}
+
+/** Capture's Send to: opens the place picker and picks a place, a milestone as the list says it: "Primer on, in Paint the fence". */
+export async function sendTo(name: string): Promise<void> {
+  await userEvent.click(screen.getByRole('button', { name: /^Send to, / }));
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Send to' })).getByRole('option', { name }));
+}
+
+/** The places Send to's picker lists, in order, as they're said; the picker is closed again after. */
+export async function sendToPlaces(): Promise<string[]> {
+  await userEvent.click(screen.getByRole('button', { name: /^Send to, / }));
+  const names = within(screen.getByRole('dialog', { name: 'Send to' }))
+    .getAllByRole('option')
+    .map((b) => b.getAttribute('aria-label') ?? b.textContent ?? '');
+  await userEvent.keyboard('{Escape}');
+  return names;
 }
 
 const inWords = (text: string) => text.toLowerCase().replace(/(\d+)h(?: (\d+)m)?/g, (_, h, m) => spokenMinutes(Number(h) * 60 + Number(m ?? 0))).replace(/(\d+)m\b/g, (_, m) => spokenMinutes(Number(m)));

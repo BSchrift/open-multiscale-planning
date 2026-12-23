@@ -142,10 +142,13 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   expect(await running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length)).toBe(1);
 
   const capture = await captureWindow(running);
-  const field = capture.getByRole('textbox', { name: 'Capture' });
+  const field = capture.getByRole('textbox', { name: 'Capture to Inbox' });
   await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute('placeholder', 'Type a thought');
+  // In the app's font, which the panel carries beside its stylesheet.
+  await expect.poll(() => capture.evaluate(async () => (await document.fonts.load('17px "Instrument Sans Variable"')).length)).toBeGreaterThan(0);
   // This window gets no database of its own.
-  expect(await capture.evaluate(() => Object.keys((window as unknown as { multiscaleCapture: object }).multiscaleCapture))).toEqual(['save', 'dismiss']);
+  expect(await capture.evaluate(() => Object.keys((window as unknown as { multiscaleCapture: object }).multiscaleCapture))).toEqual(['save', 'dismiss', 'onOpen', 'keep']);
   expect(await capture.evaluate(() => 'multiscaleElectron' in window)).toBe(false);
   // Served by the app's own scheme, as the main page is, from a folder of its own, and its CSP still holds.
   expect(capture.url()).toBe('multiscale-app://capture/capture.html');
@@ -162,16 +165,32 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   await expect(capture.getByRole('alert')).toBeHidden();
   expect(await inbox(page)).toEqual([]);
 
+  expect(await capture.evaluate(() => typeof (document as { ariaNotify?: unknown }).ariaNotify)).toBe('function');
+  await capture.evaluate(() => {
+    const announced: string[] = ((window as unknown as { announced: string[] }).announced = []);
+    (document as unknown as { ariaNotify(words: string): void }).ariaNotify = (words) => void announced.push(words);
+  });
   await field.fill('Paint the fence');
   await field.press('Enter');
+  // A tick and the app's toast's words, in a status VoiceOver reads, then the panel goes.
+  await expect(capture.getByRole('status')).toHaveText('Saved Paint the fence to Inbox.');
+  // Said as an announcement of the system's too, which goes on once the panel has gone.
+  expect(await capture.evaluate(() => (window as unknown as { announced: string[] }).announced)).toEqual(['Saved Paint the fence to Inbox.']);
   await expect.poll(() => inbox(page)).toEqual([{ title: 'Paint the fence' }]);
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length)).toBe(1);
 
-  // Opens again with an empty field.
+  // Opens again with an empty field, the last save's words gone. Esc puts it away and keeps what was typed, which the
+  // next press brings back.
   await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
   await expect(field).toHaveValue('');
+  await expect(capture.getByRole('status')).toHaveText('');
+  await field.fill('Half a thought');
   await field.press('Escape');
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length)).toBe(1);
+  await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
+  await expect(field).toHaveValue('Half a thought');
+  await field.fill('');
+  await field.press('Escape');
 
   const outbox = await page.evaluate(() =>
     (window.multiscaleElectron as ElectronBridge).db.all("SELECT field FROM outbox WHERE field = 'title'", []),
@@ -181,6 +200,28 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   await running.close();
   const again = await launch();
   expect(await inbox(again.page)).toEqual([{ title: 'Paint the fence' }]);
+});
+
+test("what's typed and not saved in the capture key's window or the app's own Capture is there in the other", async () => {
+  const { app: running, page } = await launch();
+  await pastSetup(page);
+  const panel = (await captureWindow(running)).getByRole('textbox', { name: 'Capture to Inbox' });
+  await expect(panel).toBeFocused();
+  await panel.fill('Half a thought');
+  await panel.press('Escape');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Capture/ }).click();
+  const name = page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' });
+  await expect(name).toHaveValue('Half a thought');
+  await name.fill('A whole thought');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
+  await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
+  await expect(panel).toHaveValue('A whole thought');
+  // Saved from the panel, it's gone from both.
+  await panel.press('Enter');
+  await expect.poll(() => inbox(page)).toEqual([{ title: 'A whole thought' }]);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Capture/ }).click();
+  await expect(name).toHaveValue('');
 });
 
 test('a save that fails keeps the text and says so', async () => {
@@ -193,7 +234,7 @@ test('a save that fails keeps the text and says so', async () => {
     await db.exec('COMMIT');
   });
   const capture = await captureWindow(running);
-  const field = capture.getByRole('textbox', { name: 'Capture' });
+  const field = capture.getByRole('textbox', { name: 'Capture to Inbox' });
   await field.fill('Paint the fence');
   await field.press('Enter');
   await expect(capture.getByRole('alert')).toBeVisible();
@@ -581,8 +622,8 @@ test('a new capture shortcut from Settings replaces the old one, shows in the tr
   // Its items open capture, and bring back the window once it's closed.
   await running.evaluate(() => globalThis.trayMenu.items.find((i) => i.label === 'Capture')!.click());
   const capture = running.windows().find((w) => w.url().endsWith('capture.html'))!;
-  await expect(capture.getByRole('textbox', { name: 'Capture' })).toBeFocused();
-  await capture.getByRole('textbox', { name: 'Capture' }).press('Escape');
+  await expect(capture.getByRole('textbox', { name: 'Capture to Inbox' })).toBeFocused();
+  await capture.getByRole('textbox', { name: 'Capture to Inbox' }).press('Escape');
   await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.close());
   await expect.poll(() => visibleWindows(running)).toBe(0);
   await running.evaluate(() => globalThis.trayMenu.items.find((i) => i.label.startsWith('Open '))!.click());
@@ -659,14 +700,11 @@ test('Edit › Undo undoes typing in a text field, and outside one the newest ch
   await field.pressSequentially('Return the books');
   await page.keyboard.press('Enter');
   await expect.poll(items).toEqual([{ title: 'Return the books' }]);
-  // Capture says it saved once the save is done, and only then does closing it hand the save to the app's toast. The
-  // row is in the database a moment before that, so Escape as soon as it's there could close Capture with no toast.
-  await expect(page.getByRole('dialog', { name: 'Capture' }).getByRole('status')).toContainText(/^\s*Saved .+ to Inbox\./);
-  await page.keyboard.press('Escape');
+  // Capture closes once the save is done, as the app's toast says what it saved.
   await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
   // Capture's toast, which puts the save in the undo history as Capture goes. Undo before it, on a slow runner, found
   // nothing to undo.
-  await expect(page.locator('.toast')).toContainText(/^\s*Saved .+ to Inbox\./);
+  await expect(page.locator('.toast')).toContainText('Saved Return the books to Inbox.');
   await undo();
   await expect.poll(items).toEqual([]);
 });
@@ -771,7 +809,7 @@ test('quitting with edits not yet saved in an open task asks first, and Cancel k
   await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
   await expect.poll(() => running.windows().some((w) => w.url().endsWith('capture.html'))).toBe(true);
   const capture = running.windows().find((w) => w.url().endsWith('capture.html'))!;
-  await expect(capture.getByRole('textbox', { name: 'Capture' })).toBeFocused();
+  await expect(capture.getByRole('textbox', { name: 'Capture to Inbox' })).toBeFocused();
 
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('.toast')).toContainText('Changed Return the books.');

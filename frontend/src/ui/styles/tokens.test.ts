@@ -208,6 +208,22 @@ describe('the colour tokens', () => {
     expect([light, dark]).toEqual([themes.light.get('--ground'), themes.dark.get('--ground')]);
   });
 
+  // The Mac capture panel is a page of its own with no access to the app's stylesheet, so it keeps a copy of the tokens it
+  // draws with, the same in each theme, and the app's font.
+  it("give the Mac capture panel the app's raised surface, edge, ink, danger and Heading type, in each theme", () => {
+    const panel = readFileSync(join(import.meta.dirname, '../../../electron/capture.css'), 'utf8');
+    const copy = (start: string) => {
+      const at = panel.indexOf(`${start} {`);
+      const body = panel.slice(at, panel.indexOf('}', at));
+      return new Map([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()]));
+    };
+    const names = ['--raised', '--line', '--ink', '--ink-3', '--danger'];
+    const pick = (from: Map<string, string>, keys: string[]) => keys.map((k) => [k, from.get(k)]);
+    expect(pick(copy(':root'), [...names, '--fs-heading', '--lh-heading'])).toEqual(pick(themes.light, [...names, '--fs-heading', '--lh-heading']));
+    expect(pick(copy('  :root'), names)).toEqual(pick(themes.dark, names));
+    expect(panel).toContain(`font-family: ${themes.light.get('--font')};`);
+  });
+
   it('set the matching color-scheme, so scrollbars and form controls follow', () => {
     expect(css).toMatch(/:root \{\s*color-scheme: light;/);
     expect(css).toMatch(/:root:not\(\[data-theme='light'\]\) \{\s*color-scheme: dark;/);

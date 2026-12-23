@@ -66,6 +66,16 @@ describe('Search', () => {
     expect(screen.getByText('2 tasks, 2 notes, 7 done, 1 goal', { selector: '.srstatus' })).toBeInTheDocument();
   });
 
+  it('draws each key inside the end of its button, esc on Close and Return on Open', async () => {
+    await open();
+    await userEvent.type(field(), 'fence');
+    for (const [name, key] of [['Close', 'Escape'], ['Open', 'Enter']] as const) {
+      const button = await screen.findByRole('button', { name });
+      expect(button).toHaveAttribute('aria-keyshortcuts', key);
+      expect(button.lastElementChild).toHaveClass('keycap');
+    }
+  });
+
   it("shows where a match is when it isn't in the title, and a known #tag narrows to it", async () => {
     await open();
     await userEvent.type(field(), 'cedar');

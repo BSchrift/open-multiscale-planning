@@ -21,8 +21,8 @@
 // the name is only ever offered, and fills them once taken. While Day shows, the list of tasks you have is closed: the
 // row is for the new task, and picking another would drop its day.
 // On phone it's a sheet, which a drag down from its top closes, as a tap outside it does.
-// What's typed stays on the device until it's saved or Cancel clears it: a tap outside, a drag down, Close and Esc close
-// Capture and keep the name, the details and the links taken, and the next Capture opens with them.
+// Once something is typed, a press outside, a drag down, Close and Esc ask before letting it go, in the place of Cancel and
+// Save. Cancel there goes on with it; Capture's own Cancel lets it go without asking.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FocusEvent, FormEvent, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react';
@@ -67,13 +67,12 @@ import { ActionBar } from '../../components/ds/ActionBar';
 import { Button } from '../../components/ds/Button';
 import { DateField } from '../../components/ds/Fields';
 import { Switch } from '../../components/ds/Controls';
+import { ConfirmQuestion } from '../../components/ds/Parts';
 import { PlaceField } from '../../components/editors/PlaceField';
 import type { PlaceGroup, PlaceOption } from '../../components/editors/PlacePicker';
 import { TimeFields } from '../../components/TimeFields';
 import type { TimeChoice } from '../../components/TimeFields';
 import { Icon } from '../../components/ds/Icon';
-import { useKept } from './kept';
-import type { Kept } from './kept';
 import { useOwnFinder, useTaskSearch } from './TaskSearch';
 
 const ONE_OFFS = 'oneoffs';
@@ -186,26 +185,21 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const { platform, clock } = useApp();
   const projects = useQuery((sql) => listRecords(sql, 'project'), []).data?.filter((p) => p.state === 'active' && !isBacklog(p)) ?? [];
   const goals = useQuery((sql) => listRecords(sql, 'objective'), []).data?.filter((g) => g.state !== 'archived').sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity)) ?? [];
-  // shortcut: attachments, the estimate and the day and time aren't kept; keep them too if people miss them.
-  const [kept, setKept] = useKept();
-  const [was] = useState(kept);
-  const [text, setText] = useState(was?.text ?? '');
+  const [text, setText] = useState('');
   const finder = slot ? slot.finder : props.finder;
   // While the finder places a task, which may first ask about a block it lands on, Capture stands aside.
   const [picking, setPicking] = useState(false);
-  useEffect(() => {
-    if (was?.text) slot?.onName?.(was.text);
-  }, []);
   const type = (value: string) => {
     setText(value);
     setNotice('');
+    setAsking(false);
     search.light(0);
     slot?.onName?.(value);
     perf.stopAfterPaint('capture.key');
   };
-  const [details, setDetails] = useState(!!(was?.notes || was?.where));
-  const [where, setWhere] = useState(was?.where ?? '');
-  const [milestone, setMilestone] = useState(was?.milestone ?? '');
+  const [details, setDetails] = useState(false);
+  const [where, setWhere] = useState('');
+  const [milestone, setMilestone] = useState('');
   // Once Send to is a project or One offs, the task can go in this week or next too. An Inbox item gets its week when
   // it's processed, a backlog task waits for its project, and one captured into a time on the calendar has its time.
   const [week, setWeek] = useState<WeekChoice>(null);
@@ -243,11 +237,11 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     setEstimate(timeKind === 'at' ? Math.max(GRID, minutes) : minutes);
     if (sched) say(SAY_WHEN_MS);
   };
-  const [notes, setNotes] = useState(was?.notes ?? '');
+  const [notes, setNotes] = useState('');
   const [drafts, setDrafts] = useState<NewAttachment[]>([]);
   // Web addresses in the name or description, offered as links one at a time, each taken or dismissed here: one taken
   // has the name as it was and as the site's name left it. Saved with the task, the links taken and every one answered.
-  const [links, setLinks] = useState<Kept['links']>(was?.links ?? []);
+  const [links, setLinks] = useState<{ found: FoundLink; taken?: { was: string; now: string } }[]>([]);
   // The field typed in last, while it has focus, where an address at the end may still be being typed. A paste ends it.
   const [typing, setTyping] = useState<'title' | 'notes' | null>(null);
   const pasted = useRef(false);
@@ -255,19 +249,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     setTyping(pasted.current ? null : field);
     pasted.current = false;
   };
-  // Kept as it changes, so however Capture closes, even with the app, nothing typed is lost.
-  useEffect(() => {
-    const empty = !text.trim() && !notes.trim() && !where && links.length === 0;
-    if (!empty) setKept({ text, notes, where, milestone, links });
-    else if (kept) setKept(null);
-  }, [text, notes, where, milestone, links]);
-  // Cancel and Save are the only ways that let it go.
-  const forget = () => setKept(null);
-  const cancel = () => {
-    forget();
-    close();
-  };
   const nameRef = useRef<HTMLInputElement>(null);
+  const [asking, setAsking] = useState(false);
   const linkRef = useRef<HTMLButtonElement>(null);
   // Set by Remove, for the offer back in its place to take focus once drawn.
   const toOffer = useRef(false);
@@ -514,7 +497,6 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     const dated = dayAlone ? { ...fields, ...dayFields(dayAlone, null, { between, deadline }) } : fields;
     const done = await save.run(answered.length ? { ...dated, link_offers_answered: answered.slice(-MAX_ANSWERED) } : dated, [...drafts, ...taken], at, chosenWeek);
     if (done === undefined) return perf.cancel('capture.save');
-    forget();
     const { kept, task, undo } = done;
     for (const [id, file] of kept) await platform.files.put(id, file);
     // Capture closes at once, and the app's toast says what was saved and where, for when once it's set, and Undo.
@@ -826,6 +808,13 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     </Button>
   );
 
+  // Every way out but Cancel asks once something is typed; again while it asks, as Esc on the question, they go back.
+  const keepOn = () => {
+    setAsking(false);
+    nameRef.current?.focus();
+  };
+  const leave = () => (!typed ? close() : asking ? keepOn() : setAsking(true));
+  const question = asking && <ConfirmQuestion question="Discard this capture?" line={typed} yes="Yes, discard" verb="primary" onYes={close} onCancel={keepOn} />;
   // Where it saves, said once: over Cancel and Save, or in Send to while the details are open.
   const savesLine = !details && <span className="capsaves">{`Saves to ${savesTo}`}</span>;
   // Save keeps the disabled look until there's a name; pressed then, it does nothing.
@@ -846,15 +835,19 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
         </Button>
       }
     >
-      <Button type="button" onClick={cancel}>
+      <Button type="button" onClick={close}>
         Cancel
       </Button>
     </ActionBar>
   );
   const phoneFoot = (
     <div className="sheetfoot" data-dock>
-      {savesLine}
-      {buttons}
+      {question || (
+        <>
+          {savesLine}
+          {buttons}
+        </>
+      )}
     </div>
   );
 
@@ -863,7 +856,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     return (
       // Listing on its own, it may rise higher above the keyboard; a draft's sheet keeps clear of the draft above it.
       // Its head says Capture, and where it saves is said once, over Cancel and Save, pinned at its foot.
-      <Sheet title="Capture" onClose={close} className={`capture${listShown && !slot ? ' caplisting' : ''}`}>
+      <Sheet title="Capture" onClose={leave} asks={!!typed} className={`capture${listShown && !slot ? ' caplisting' : ''}`}>
         <form ref={form} className={`stack capform${listShown ? ' listing' : ''}`} onSubmit={submit}>
           <input
             id={ids.field}
@@ -918,11 +911,16 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       className={`capoverlay${slot ? ' beside' : ''}`}
       onPointerDown={(e) => onDraft(e) && slot?.onGrab?.(e)}
       onPointerMove={(e) => (e.currentTarget.style.cursor = { move: 'grab', resize: 'ns-resize', none: '' }[onDraft(e) ?? 'none'])}
-      // A press on the draft keeps Capture open, and the name field its focus; a press anywhere else closes it, keeping
-      // what was typed.
-      onMouseDown={(e) => (onDraft(e) ? e.preventDefault() : e.target === e.currentTarget && close())}
+      // A press on the draft keeps Capture open, and the name field its focus; a press anywhere else closes it, or asks.
+      onMouseDown={(e) => {
+        if (onDraft(e)) return e.preventDefault();
+        if (e.target !== e.currentTarget) return;
+        // The question takes focus as it opens, which the press would take away again.
+        e.preventDefault();
+        leave();
+      }}
     >
-      <DesktopSheet onClose={close} {...(slot?.anchor ? { anchor: slot.anchor } : {})}>
+      <DesktopSheet onClose={leave} {...(slot?.anchor ? { anchor: slot.anchor } : {})}>
         <form ref={form} className="capform" onSubmit={submit}>
           <input
             className="capinput"
@@ -962,14 +960,18 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
               )}
             </div>
           )}
-          <div className="capfoot">
-            <span className="row">
-              {savesLine}
-              {detailsToggle()}
-              {addDayButton()}
-            </span>
-            {buttons}
-          </div>
+          {question ? (
+            <div className="capask">{question}</div>
+          ) : (
+            <div className="capfoot">
+              <span className="row">
+                {savesLine}
+                {detailsToggle()}
+                {addDayButton()}
+              </span>
+              {buttons}
+            </div>
+          )}
         </form>
       </DesktopSheet>
     </div>

@@ -368,8 +368,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **Capture** (`screens/capture`): one filled button, Save, last in the foot, which keeps its disabled look until there's
   a name. Its field says "Type a thought" and is named "Capture to {place}"; "Saves to {place}" shows once, in Meta
   `--ink-3` above the buttons, until Add details shows Send to. Send to is a `PlaceField`: Inbox and One offs, then each goal
-  over its projects, their open milestones and its own tasks. A tap outside, a drag down, the × and Esc close Capture and keep
-  what was typed on the device for the next Capture, the Mac panel's included; Cancel clears it. Saving closes it at once, and
+  over its projects, their open milestones and its own tasks. Once something is typed a tap outside, a drag down, the ×
+  and Esc ask "Discard this capture?" through `ConfirmQuestion`, in the foot's place; Cancel lets it go without asking. Saving closes it at once, and
   the toast says "Saved {name} to {place}.", with "for Wed Dec 2, 9am" once a day is set, and Undo. The Mac panel and the
   iPhone share sheet say the same words beside a tick, and post them to VoiceOver, before they go. The panel draws with copies
   of the tokens that `tokens.test.ts` keeps the same.

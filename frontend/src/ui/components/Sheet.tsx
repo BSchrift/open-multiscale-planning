@@ -32,6 +32,8 @@ export function Sheet(props: {
   footer?: ReactNode;
   /** Closing would lose unsaved changes: the ways out leave it open and say so. */
   dirty?: boolean;
+  /** The ways out may ask before it closes, as Capture's do once something is typed: a drag springs back rather than taking it off the screen. */
+  asks?: boolean;
   /** On phone it draws its own top, grabber and all, that drags it closed, such as Capture's with its field's label. */
   ownTop?: boolean;
   /** Out of the way while something held in it is dragged onto the page behind, which is live meanwhile to be let go on. */
@@ -92,13 +94,13 @@ export function Sheet(props: {
       onClick={(event) => event.stopPropagation()}
     >
       {phone && !props.ownTop && (
-        <div className="sheetgrab" onPointerDown={(event) => dragToClose(event, leave)}>
+        <div className="sheetgrab" onPointerDown={(event) => dragToClose(event, leave, props.asks || props.dirty)}>
           <div className="grabber" aria-hidden="true" />
         </div>
       )}
       {props.title && (
         // On phone the head drags the sheet down too, as its grabber does, but for its Close.
-        <div ref={head} className="sheethead" onPointerDown={phone ? (event) => !(event.target as Element).closest('button') && dragToClose(event, leave) : undefined}>
+        <div ref={head} className="sheethead" onPointerDown={phone ? (event) => !(event.target as Element).closest('button') && dragToClose(event, leave, props.asks || props.dirty) : undefined}>
           <h2 id={headingId}>{props.title}</h2>
           {CLOSE_AS === 'icon' ? (
             <Button variant="icon" type="button" icon="close" label="Close" onClick={leave} />

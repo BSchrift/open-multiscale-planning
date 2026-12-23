@@ -845,15 +845,21 @@ test('phone: the Capture sheet drags down from its top to close as a tap outside
   expect(Math.round((await sheet.boundingBox())!.y)).toBe(Math.round(rest));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-  // Far enough down, it slides the rest of the way out and closes as a tap outside does: nothing is saved, focus goes
-  // back to the button that opened it, and the next Capture opens with what was typed, which Cancel then clears.
+  // Far enough down, with something typed, it springs back and asks.
+  const question = sheet.getByRole('alertdialog', { name: 'Discard this capture?' });
+  await fingerOnGrabber(page, [100, 240], { down: true, up: true });
+  await expect(question).toBeVisible();
+  await sheet.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+  expect(Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(844);
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(field).toBeFocused();
+  await field.fill('');
+  // Empty, it slides the rest of the way out and closes as a tap outside does, and focus goes back to the button that
+  // opened it.
   expect(await fingerOnGrabber(page, [100, 240], { down: true, up: true })).toBe(1);
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Capture a task' })).toBeFocused();
   await expect(nav(page).getByRole('button', { name: 'Inbox, 3 to sort' })).toBeVisible();
-  await page.getByRole('button', { name: 'Capture a task' }).click();
-  await expect(field).toHaveValue('Return the books');
-  await sheet.getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Capture a task' }).click();
   await expect(field).toHaveValue('');
 });

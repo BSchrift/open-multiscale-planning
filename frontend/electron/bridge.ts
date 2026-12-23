@@ -34,9 +34,6 @@ export interface ElectronBridge {
   onWake?(listener: () => void): () => void;
   /** The capture shortcut, pressed while the app's window is in front, opens the page's own Capture. Apps from before it lack it. */
   onOpenCapture?(listener: () => void): () => void;
-  /** The name the capture window opens with, and the one typed there and not saved. Apps from before them lack them. */
-  keepCapture?(name: string): void;
-  onKeptCapture?(listener: (name: string) => void): () => void;
   /** The capture window asks for a saved title. Reports back with done, passing the error if it failed. */
   onCapture(listener: (id: string, title: string) => void): () => void;
   captureDone(id: string, error?: string): void;

@@ -23,7 +23,6 @@ import type { AreaId, Presentation, RouteParams, TabId } from './registry';
 import { lazyScreen, preloadScreens, ScreenBoundary } from './screenLoad';
 import { useApp, useQuery } from './store';
 import { useCaptureShortcut } from './captureShortcut';
-import { useKeptOnPanel } from '../screens/capture/kept';
 import { useCalendarConnectToast } from '../screens/settings/useCalendarCall';
 import { DEFAULT_SHORTCUT, shortcutLabel } from '../../platform/shortcut';
 import type { Platform } from '../../platform/types';
@@ -478,7 +477,6 @@ function OverlayScreen() {
   const nav = useNav();
   // Cmd+Z on every screen, here as it stands aside while Process is open.
   useUndoKeys(overlay?.area === 'process');
-  useKeptOnPanel(overlay?.area === 'capture');
   // Telemetry reports the screen on show, which is the only place it learns it. Here, as the overlay is only read here.
   const screen = overlay?.area ?? nav.flow?.area ?? nav.route.area;
   useEffect(() => {

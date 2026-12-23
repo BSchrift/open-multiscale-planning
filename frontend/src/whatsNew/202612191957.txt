@@ -1,1 +1,1 @@
-Capture keeps what you typed when you close it, and brings it back next time.
+Capture asks before you close it with something typed.

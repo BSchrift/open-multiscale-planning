@@ -148,7 +148,7 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   // In the app's font, which the panel carries beside its stylesheet.
   await expect.poll(() => capture.evaluate(async () => (await document.fonts.load('17px "Instrument Sans Variable"')).length)).toBeGreaterThan(0);
   // This window gets no database of its own.
-  expect(await capture.evaluate(() => Object.keys((window as unknown as { multiscaleCapture: object }).multiscaleCapture))).toEqual(['save', 'dismiss', 'onOpen', 'keep']);
+  expect(await capture.evaluate(() => Object.keys((window as unknown as { multiscaleCapture: object }).multiscaleCapture))).toEqual(['save', 'dismiss', 'onOpen']);
   expect(await capture.evaluate(() => 'multiscaleElectron' in window)).toBe(false);
   // Served by the app's own scheme, as the main page is, from a folder of its own, and its CSP still holds.
   expect(capture.url()).toBe('multiscale-app://capture/capture.html');
@@ -179,8 +179,7 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   await expect.poll(() => inbox(page)).toEqual([{ title: 'Paint the fence' }]);
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length)).toBe(1);
 
-  // Opens again with an empty field, the last save's words gone. Esc puts it away and keeps what was typed, which the
-  // next press brings back.
+  // Opens again with an empty field, the last save's words gone. Esc puts it away and drops what was typed.
   await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
   await expect(field).toHaveValue('');
   await expect(capture.getByRole('status')).toHaveText('');
@@ -188,8 +187,7 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   await field.press('Escape');
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length)).toBe(1);
   await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
-  await expect(field).toHaveValue('Half a thought');
-  await field.fill('');
+  await expect(field).toHaveValue('');
   await field.press('Escape');
 
   const outbox = await page.evaluate(() =>
@@ -225,20 +223,6 @@ test("the capture key opens the app's own Capture while its window is in front, 
   const typed = panel.getByRole('textbox', { name: 'Capture to Inbox' });
   await expect(typed).toBeFocused();
   await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
-
-  // What's typed and not saved in the one is there in the other.
-  await typed.fill('Half a thought');
-  await typed.press('Escape');
-  await inFront(true);
-  await running.evaluate(({ app: a }) => void a.emit('capture-key'));
-  const name = page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' });
-  await expect(name).toHaveValue('Half a thought');
-  await name.fill('A whole thought');
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
-  await inFront(false);
-  await running.evaluate(({ app: a }) => void a.emit('capture-key'));
-  await expect(typed).toHaveValue('A whole thought');
 });
 
 test('a save that fails keeps the text and says so', async () => {

@@ -83,7 +83,6 @@ describe('Capture on desktop', () => {
     await userEvent.type(field(), '{Enter}');
     expect(await tasks(t.db)).toEqual([]);
     expect(t.close).not.toHaveBeenCalled();
-    await userEvent.type(field(), 'Half a thought');
     await userEvent.keyboard('{Escape}');
     expect(t.close).toHaveBeenCalled();
     expect(await tasks(t.db)).toEqual([]);
@@ -297,9 +296,20 @@ describe('Capture on phone', () => {
     const top = () => document.querySelector('.sheetgrab')!;
     const sheet = () => screen.getByRole('dialog', { name: 'Capture' });
 
-    it('follows the finger, and let go far enough down closes it as a tap outside does', async () => {
+    it('with something typed, springs back up and asks once let go far enough down', async () => {
       const t = await open('phone');
       await userEvent.type(field(), 'Call the bank');
+      finger('pointerdown', top(), 100, 1000);
+      finger('pointermove', window, 300, 1400);
+      finger('pointerup', window, 300, 1600);
+      expect(t.close).not.toHaveBeenCalled();
+      expect(sheet().style.transform).toBe('');
+      expect(screen.getByRole('alertdialog', { name: 'Discard this capture?' })).toBeInTheDocument();
+      expect(field()).toHaveValue('Call the bank');
+    });
+
+    it('follows the finger, and let go far enough down closes it as a tap outside does', async () => {
+      const t = await open('phone');
       finger('pointerdown', top(), 100, 1000);
       finger('pointermove', window, 140, 1100);
       expect(sheet().style.transform).toBe('translateY(40px)');
@@ -395,16 +405,14 @@ describe("Capture's title, foot and Save", () => {
     expect(screen.queryByText('Saves to Inbox')).toBeNull();
   });
 
-  it('on phone the sheet is titled Capture, with Close in its head, which keeps what was typed', async () => {
+  it('on phone the sheet is titled Capture, with Close in its head, which asks once something is typed', async () => {
     const t = await open('phone');
     const sheet = screen.getByRole('dialog', { name: 'Capture' });
     expect(within(sheet).getByRole('heading', { name: 'Capture' })).toBeInTheDocument();
     await userEvent.type(field(), 'Half a thought');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
-    expect(t.close).toHaveBeenCalled();
-    cleanup();
-    await open('phone');
-    expect(field()).toHaveValue('Half a thought');
+    expect(t.close).not.toHaveBeenCalled();
+    expect(screen.getByRole('alertdialog', { name: 'Discard this capture?' })).toBeInTheDocument();
   });
 
   it.each(['desktop', 'phone'] as const)('on %s Save is the one filled button, disabled until there is a name', async (layout) => {
@@ -442,55 +450,55 @@ describe("Capture's labels", () => {
   });
 });
 
-describe('A draft kept on the device', () => {
-  it.each(['desktop', 'phone'] as const)('on %s, closing it any way but Cancel keeps what was typed, and the next Capture opens with it', async (layout) => {
+describe('Leaving Capture with something typed', () => {
+  const question = () => screen.queryByRole('alertdialog', { name: 'Discard this capture?' });
+
+  it.each(['desktop', 'phone'] as const)('on %s, a press outside asks, Cancel with focus, and goes on where it was or lets it go', async (layout) => {
     const t = await open(layout);
-    await userEvent.type(field(), 'Half a thought');
-    await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.type(screen.getByRole('textbox', { name: 'Description' }), 'More of it');
-    // A press outside it, the scrim on phone and the page around it on desktop.
     const outside = document.querySelector(layout === 'phone' ? '.scrim' : '.capoverlay')!;
-    fireEvent.pointerDown(outside);
-    fireEvent.mouseDown(outside);
-    fireEvent.click(outside);
+    const press = () => {
+      fireEvent.pointerDown(outside);
+      fireEvent.mouseDown(outside);
+      fireEvent.click(outside);
+    };
+    await userEvent.type(field(), 'Half a thought');
+    press();
+    expect(t.close).not.toHaveBeenCalled();
+    expect(question()).toHaveAccessibleDescription('Half a thought');
+    expectOnePrimary();
+    const cancel = within(question()!).getByRole('button', { name: 'Cancel' });
+    expect(cancel).toHaveFocus();
+    await userEvent.click(cancel);
+    expect(question()).toBeNull();
+    expect(field()).toHaveFocus();
+    expect(field()).toHaveValue('Half a thought');
+    press();
+    await userEvent.click(within(question()!).getByRole('button', { name: 'Yes, discard' }));
     expect(t.close).toHaveBeenCalled();
     expect(await tasks(t.db)).toEqual([]);
-    cleanup();
-    await open(layout);
-    expect(field()).toHaveValue('Half a thought');
-    expect(screen.getByRole('group', { name: 'Description' })).toHaveTextContent('More of it');
   });
 
-  it('Esc closes it and keeps it', async () => {
+  it('Esc asks too, and Esc again goes back to the name', async () => {
     const t = await open();
     await userEvent.type(field(), 'Half a thought');
     await userEvent.keyboard('{Escape}');
-    expect(t.close).toHaveBeenCalled();
-    cleanup();
-    await open();
-    expect(field()).toHaveValue('Half a thought');
+    expect(question()).not.toBeNull();
+    await userEvent.keyboard('{Escape}');
+    expect(question()).toBeNull();
+    expect(field()).toHaveFocus();
+    expect(t.close).not.toHaveBeenCalled();
   });
 
-  it.each(['desktop', 'phone'] as const)('on %s, Cancel clears it, and carries no key', async (layout) => {
-    const t = await open(layout);
+  it.each(['desktop', 'phone'] as const)('on %s, empty it closes without asking, and Capture\'s own Cancel never asks', async (layout) => {
+    let t = await open(layout);
+    await userEvent.keyboard('{Escape}');
+    expect(t.close).toHaveBeenCalled();
+    cleanup();
+    t = await open(layout);
     await userEvent.type(field(), 'Half a thought');
-    const cancel = screen.getByRole('button', { name: 'Cancel' });
-    expect(cancel).not.toHaveAttribute('aria-keyshortcuts');
-    expect(cancel.querySelector('.keycap')).toBeNull();
-    await userEvent.click(cancel);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(question()).toBeNull();
     expect(t.close).toHaveBeenCalled();
-    cleanup();
-    await open(layout);
-    expect(field()).toHaveValue('');
-  });
-
-  it('is gone once saved', async () => {
-    const t = await open();
-    await userEvent.type(field(), 'Call the bank{Enter}');
-    await waitFor(() => expect(t.close).toHaveBeenCalled());
-    cleanup();
-    await open();
-    expect(field()).toHaveValue('');
   });
 });
 
@@ -911,6 +919,7 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
     await userEvent.type(field(), 'Book');
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(t.close).toHaveBeenCalledOnce();
+    await userEvent.clear(field());
     await userEvent.keyboard('{Escape}');
     expect(t.close).toHaveBeenCalledTimes(2);
     expect(await tasks(t.db)).toEqual([]);
@@ -988,7 +997,7 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
 
     it('Esc closes it with nothing placed or saved', async () => {
       const t = await find();
-      await userEvent.type(search(), 'Writ{ArrowDown}{Escape}');
+      await userEvent.type(search(), '{ArrowDown}{Escape}');
       expect(t.close).toHaveBeenCalledOnce();
       expect(t.pick).not.toHaveBeenCalled();
       expect(await tasks(t.db)).toEqual([]);

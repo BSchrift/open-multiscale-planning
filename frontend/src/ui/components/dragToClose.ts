@@ -33,8 +33,8 @@ function springPath(from: number, to: number, v: number) {
   return [...path, to];
 }
 
-/** For the sheet top's onPointerDown. */
-export function dragToClose(event: ReactPointerEvent<HTMLElement>, onClose: () => void) {
+/** For the sheet top's onPointerDown. With `stays`, closing asks first, so a drag springs back rather than taking the sheet off the screen. */
+export function dragToClose(event: ReactPointerEvent<HTMLElement>, onClose: () => void, stays = false) {
   if (event.button !== 0) return;
   const sheet = event.currentTarget.closest<HTMLElement>('[role="dialog"]');
   if (!sheet) return;
@@ -89,8 +89,11 @@ export function dragToClose(event: ReactPointerEvent<HTMLElement>, onClose: () =
     if (e.type === 'pointerup') move(e);
     const v = velocity(samples, e.timeStamp);
     // Never while pushing it back up: that's someone changing their mind.
-    const closing = e.type === 'pointerup' && v > -SWIPE.flick && (down >= CLOSE_PX || (down >= FLICK_MIN_PX && v >= SWIPE.flick));
-    if (closing && still()) return onClose();
+    const far = e.type === 'pointerup' && v > -SWIPE.flick && (down >= CLOSE_PX || (down >= FLICK_MIN_PX && v >= SWIPE.flick));
+    // One that asks before it closes springs back up, with the question.
+    const closing = far && !stays;
+    if (far && (stays || still())) onClose();
+    if (closing && still()) return;
     if (!closing) place(0);
     if ((!closing && !down) || still()) return layers(false);
     // Closing, it goes to just below the screen, untouchable on the way, then closes.

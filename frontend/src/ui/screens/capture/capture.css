@@ -94,6 +94,19 @@
   background: var(--raised);
 }
 
+/* Discard this capture? takes the foot's place, pinned as it is, without a box of its own inside the sheet's. */
+[data-layout='desktop'] .capask {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-raised);
+  border-top: 1px solid var(--hairline);
+  background: var(--raised);
+}
+
+[data-layout='phone'] .sheet.capture .sheetfoot > .confirmq {
+  padding: 0;
+}
+
 /* From a hold on a calendar, or Capture's own day and time: the day and time, then what it overlaps or why it moved. A
    line that wraps, at larger text or with a long title, keeps its icon on the first line. */
 .capwhen {

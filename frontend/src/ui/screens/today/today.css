@@ -240,7 +240,7 @@
    inside that padding itself, so a tap or focus on it would scroll the page to show it, and the sticky pill with it,
    till the day came down from under it. Today holds the time being read itself, as the page fills in (place.ts), so the
    browser's own scroll anchoring, which web views don't all have, doesn't move it as well. */
-[data-layout='phone'] .pane:has(.sffold) { scroll-padding-top: 100px; }
+[data-layout='phone'] .pane:has(.sffold) { scroll-padding-top: var(--strip-row); }
 [data-layout='phone'] .pane:has(.tdphone) {
   scroll-padding-top: calc(var(--pane-start) + var(--fold-band, 56px) + var(--space-2));
   overflow-anchor: none;

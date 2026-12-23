@@ -66,6 +66,15 @@ test('week arrows reach any week and This week comes back', async ({ page }, inf
   await expect(weekTitled(page, phone, 'This week')).toBeVisible();
   const previous = page.getByRole('button', { name: 'Previous week' });
   if (phone) await expectTapTarget(previous);
+  // On desktop the next arrow stays under the pointer, whatever the range's length or the page's actions that week.
+  const next = page.getByRole('button', { name: 'Next week', exact: true });
+  const at = phone ? null : await next.boundingBox();
+  for (let i = 0; at && i < 6; i++) {
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await expect(weekTitled(page, phone, i ? `In ${i + 1} weeks` : 'Next week')).toBeVisible();
+    expect(await next.boundingBox()).toEqual(at);
+  }
+  if (at) await page.getByRole('button', { name: 'This week', exact: true }).click();
   for (let i = 0; i < 3; i++) await previous.click();
   // Titled by how long ago, with no line to explain it.
   await expect(weekTitled(page, phone, '3 weeks ago')).toBeVisible();

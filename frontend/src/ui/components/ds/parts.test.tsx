@@ -373,6 +373,15 @@ describe('PageHead', () => {
     expect(menu.querySelector('.mdanger')).toBeNull();
   });
 
+  it('makes the one item More would hold a button of its own', () => {
+    render(
+      <On>
+        <PageHead title="Last week" actions={[{ id: 'stats', label: "See that week's analytics", run: vi.fn(), menu: true }]} />
+      </On>,
+    );
+    expect(names(screen.getAllByRole('button'))).toEqual(["See that week's analytics"]);
+  });
+
   it('shows the first two actions on desktop and the rest under More, a danger one last after a separator', async () => {
     render(
       <On>

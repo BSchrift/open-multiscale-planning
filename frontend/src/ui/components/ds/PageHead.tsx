@@ -24,7 +24,7 @@ export interface PageAction {
   danger?: boolean;
   /** One that opens a panel beside the page, such as Week's Shift days: whether it's open, said on its button. */
   expanded?: boolean;
-  /** Always under More, however few buttons show. */
+  /** Under More, however few buttons show, unless it's all More would hold. */
   menu?: boolean;
   /** Last, after a separator, in ink: one that isn't Delete or Drop but undoes a lot, such as Reset. */
   apart?: boolean;
@@ -43,7 +43,7 @@ export function actionEntries(actions: readonly PageAction[]): MenuEntry[] {
 }
 
 function MoreMenu(props: { label: string; actions: readonly PageAction[] }) {
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const [at, setAt] = useState<{ x: number; y: number; end: boolean } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   if (!props.actions.length) return null;
   return (
@@ -58,7 +58,7 @@ function MoreMenu(props: { label: string; actions: readonly PageAction[] }) {
         aria-expanded={!!at}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
-          setAt({ x: r.right, y: r.bottom });
+          setAt({ x: r.right, y: r.bottom, end: true });
         }}
       />
       {at && (
@@ -108,8 +108,11 @@ export function PageHead(props: {
   const { layout } = useApp();
   const actions = props.actions ?? [];
   const phone = layout === 'phone';
-  const shown = phone ? [] : actions.filter((a) => !a.danger && !a.menu && !a.apart).slice(0, SHOWN_ON_DESKTOP);
-  const rest = actions.filter((a) => !shown.includes(a));
+  const first = phone ? [] : actions.filter((a) => !a.danger && !a.menu && !a.apart).slice(0, SHOWN_ON_DESKTOP);
+  const held = actions.filter((a) => !first.includes(a));
+  // On desktop, a menu that would hold one item is that item's button.
+  const lone = !phone && held.length === 1 && !held[0]!.danger;
+  const [shown, rest] = lone ? [[...first, held[0]!], []] : [first, held];
   useWindowTitle(props.windowTitle ?? (typeof props.title === 'string' ? props.title : undefined));
   const large = useLargeText();
   const row = useRef<HTMLDivElement>(null);

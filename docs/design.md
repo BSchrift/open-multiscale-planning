@@ -383,10 +383,10 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   phone puts every one in its page menu, in the same order. A danger action goes last after a separator. On phone
   `onCapture` puts Capture first in the action slot, a secondary button with the plus icon, on every main page, so
   nothing floats over the content. It names the window after the page in view (`windowTitle` where a step says more).
-  Once the title has scrolled away it folds into one line at the top, but not at the accessibility text sizes. An action with `menu` is always under More, and
-  one with `apart`, such as Week's Reset, is last after a separator, in ink.
+  Once the title has scrolled away it folds into one line at the top, but not at the accessibility text sizes. An action with `menu` is under More, and
+  one with `apart`, such as Week's Reset, is last after a separator, in ink. On desktop the one item More would hold is its own button.
 - **`TimeNav`**: the date label between its arrows, with This week or Today at the end of its row whenever another week
-  or day shows, so the arrows never move: `<TimeNav unit="week" at={week} current={thisWeek} onGo={go} label="Dec 7
+  or day shows, so the arrows never move; `after` puts more, such as a planning time, past them: `<TimeNav unit="week" at={week} current={thisWeek} onGo={go} label="Dec 7
   to 13" />`. It fills PageHead's `meta` line on Week, phone Today, Analytics and Done, and gives the planning flows their
   week arrows. `first` and `last` bound it; an arrow at a bound is aria-disabled. At large text the dates wrap between
   the arrows, and This week or Today goes under them.

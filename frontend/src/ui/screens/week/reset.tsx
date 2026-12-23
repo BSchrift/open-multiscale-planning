@@ -101,7 +101,11 @@ export function ResetWeek(props: {
         </Button>
       )}
       {/* In place, as an ellipsis control's question is: one line, a primary Yes, reset, and Cancel with Esc. */}
-      {asking && <ConfirmQuestion question={`${label}?`} line={resetLine(r, name)} yes="Yes, reset" onYes={confirm} onCancel={cancel} />}
+      {asking && (
+        <div className="card stack">
+          <ConfirmQuestion question={`${label}?`} line={resetLine(r, name)} yes="Yes, reset" onYes={confirm} onCancel={cancel} />
+        </div>
+      )}
     </>
   );
 }

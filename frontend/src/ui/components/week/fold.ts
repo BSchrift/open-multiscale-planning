@@ -5,7 +5,7 @@
 
 /** The scroll over which the docked day row folds. */
 export const FOLD = 72;
-/** The day row's height, and the slim bar's band it folds to: the slim bar and its margin. */
+/** The day row's height at the usual text sizes, and the slim bar's band it folds to: the slim bar and its margin. */
 const ROW = 100;
 export const BAR = 56;
 /** With reduced motion, how far past docking the bar takes the day row's place, at once. */
@@ -22,7 +22,7 @@ export function foldProgress(scrollTop: number, dock: number, reduced: boolean):
 }
 
 export interface FoldPaint {
-  /** The ground and card behind the day row, scaled from the top: 100pt to 56pt. */
+  /** The ground and card behind the day row, scaled from the top: 100pt to 56pt, or from its own height at large text. */
   rowScale: number;
   cardOpacity: number;
   slimBgOpacity: number;
@@ -37,11 +37,14 @@ export interface FoldPaint {
   folded: boolean;
 }
 
-/** What each layer draws at a fold. The ground band reveals at most 44pt while 72pt scrolls under, so no gap opens. */
-export function foldPaint(p: number): FoldPaint {
+/**
+ * What each layer draws at a fold. The ground band reveals 44pt while 72pt scrolls under, so no gap opens; that holds
+ * for a row up to 128pt tall (--strip-row stops at 123).
+ */
+export function foldPaint(p: number, row = ROW): FoldPaint {
   const q = clamp((p - 0.4) / 0.6);
   return {
-    rowScale: 1 - ((ROW - BAR) / ROW) * p,
+    rowScale: 1 - ((row - BAR) / row) * p,
     cardOpacity: 1 - clamp((p - 0.6) / 0.4),
     slimBgOpacity: q,
     daysOpacity: 1 - clamp(p / 0.5),

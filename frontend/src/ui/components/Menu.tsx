@@ -53,7 +53,14 @@ export const keyText = (shortcut: string) => shortcut.replace('Alt+', /Mac/.test
 const EDGE = 8;
 const BACK = 'menu:back';
 
-export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: { x: number; y: number }; onChoose(id: string): void; onClose(): void }) {
+/** Where a menu opens: x is its left edge, or with `end`, under a button at the end of its row, its right edge. */
+export interface MenuAt {
+  x: number;
+  y: number;
+  end?: boolean;
+}
+
+export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: MenuAt; onChoose(id: string): void; onClose(): void }) {
   const { label, entries, at } = props;
   const { layout } = useApp();
   const phone = layout === 'phone';
@@ -88,7 +95,7 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
     if (!panel) return;
     const box = panel.getBoundingClientRect();
     const [w, h] = [window.innerWidth, window.innerHeight];
-    panel.style.left = `${Math.max(EDGE, Math.min(at.x, w - box.width - EDGE))}px`;
+    panel.style.left = `${Math.max(EDGE, Math.min(at.end ? at.x - box.width : at.x, w - box.width - EDGE))}px`;
     panel.style.top = `${Math.max(EDGE, at.y + box.height > h - EDGE ? Math.min(at.y, h - EDGE) - box.height : at.y)}px`;
   }, [at, open, phone]);
   useLayoutEffect(() => {

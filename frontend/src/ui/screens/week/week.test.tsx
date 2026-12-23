@@ -140,7 +140,10 @@ describe("next week's planning task", () => {
     await t.write((w) => w.create('time_block', { task_id: 'planning:week:2026-11-09', start: at('17:00', '2026-11-08'), end: at('17:30', '2026-11-08'), tz: ZONE }));
     expect(await screen.findByRole('button', { name: /^Plan the week of Nov 9, Sun Nov 8, 5pm to 5:30pm, Planning\./ })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
-    expect(await screen.findByText(/ · Planning: Sun Nov 8, 5pm$/)).toBeVisible();
+    // Past the arrows, so stepping through weeks never moves the next arrow.
+    const when = await screen.findByText('Planning: Sun Nov 8, 5pm');
+    expect(when.previousElementSibling).toContainElement(screen.getByRole('button', { name: 'Next week' }));
+    expect(when.nextElementSibling).toBe(screen.getByRole('button', { name: 'This week' }));
   });
 });
 
@@ -319,12 +322,12 @@ describe('Week on desktop', () => {
     expect(screen.getByText('Wed Nov 4 is packed')).toBeVisible();
     expect(screen.getByText('30m free of 5h available that day.')).toBeVisible();
     expect(screen.queryByText('Mon Nov 2 is packed')).toBeNull();
-    // A day gone by and today say what was finished instead, and open Done.
+    // A day gone by with nothing finished has no figure, and today counts its free time.
     const heads = document.querySelectorAll('.colhead');
     expect(heads[0]).not.toHaveClass('tight');
-    expect(heads[0]!.querySelector('.free')).toHaveTextContent('Nothing done');
+    expect(heads[0]!.querySelector('.free')).toHaveTextContent('');
     expect(heads[2]).toHaveClass('tight');
-    expect(heads[2]!.querySelector('.free')).toHaveTextContent('Nothing done');
+    expect(heads[2]!.querySelector('.free')).toHaveTextContent('30m free');
     expect(heads[3]!.querySelector('.free')).toHaveTextContent('7h free');
     expect(screen.getByRole('button', { name: /^Paint the fence, Mon Nov 2, 5pm to 10pm, One off\./ })).toBeVisible();
   });
@@ -338,8 +341,7 @@ describe('Week on desktop', () => {
     });
     const tuesday = await screen.findByRole('button', { name: 'Done on Tue Nov 3: 2 done' });
     expect(tuesday).toHaveTextContent('Tue Nov 3 2 done');
-    expect(screen.getByRole('button', { name: 'Done on Wed Nov 4: nothing done' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /^Done on Thu Nov 5/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Done on / })).toEqual([tuesday]);
     await userEvent.click(tuesday);
     expect(t.nav().route).toMatchObject({ area: 'done', params: { day: TUE } });
   });
@@ -387,7 +389,7 @@ describe('Week on desktop', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText('Oct 26 to Nov 1')).toBeVisible();
     expect(screen.queryByRole('meter')).toBeNull();
-    expect([...document.querySelectorAll('.colhead .free')].map((el) => el.textContent!.trim())).toEqual(Array(7).fill('Nothing done'));
+    expect([...document.querySelectorAll('.colhead .free')].map((el) => el.textContent!.trim())).toEqual(Array(7).fill(''));
 
     await userEvent.click(screen.getByRole('button', { name: 'This week' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Next week' }));
@@ -407,8 +409,9 @@ describe('Week on desktop', () => {
     expect(screen.queryByRole('button', { name: "Change this week's plan" })).toBeNull();
     for (let i = 0; i < 9; i++) await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText('Aug 24 to 30')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: "See that week's analytics" }));
+    // The one thing More would hold is its own button.
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: "See that week's analytics" }));
     expect(t.nav().route).toMatchObject({ area: 'analytics', params: { week: '2026-08-24' } });
   });
 

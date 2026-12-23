@@ -96,6 +96,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Under a page's title it's wide enough for a range across months, so the next arrow stays under the pointer. */
+.pageheadmeta .timenavlabel {
+  min-width: 8.5em;
+  text-align: center;
+}
+
 /* PageLayout: two columns from about 1100 CSS px, the aside under the main column below that. */
 .pagelayout {
   display: grid;
@@ -572,6 +578,7 @@ button.lrowtitle:focus-visible::after {
 .barcolmarks {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-1);
   color: var(--ink-2);
 }
 

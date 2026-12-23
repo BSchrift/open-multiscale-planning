@@ -46,7 +46,6 @@ import { CalendarPage, PlacingBar } from '../../components/ds/Calendar';
 import { PageHead } from '../../components/ds/PageHead';
 import { weekPageActions } from './pageActions';
 import { WeekSum } from '../../components/week/WeekSum';
-import { AnswerSlot } from '../../components/blocks/BlockPrompts';
 import { useLanding } from './landing';
 import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
 import type { Shortened } from '../../components/editors/SplitAsk';
@@ -120,8 +119,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     setShifting(false);
     shiftBtn.current?.focus();
   }, []);
-  // Reset's confirm, opened from PageHead's More.
-  const moreBtn = { get current() { return headButton('More actions'); } };
+  // Reset's confirm, opened from PageHead's More, or from its own button on next week, where it's all More would hold.
+  const moreBtn = { get current() { return headButton('More actions') ?? headButton("Reset next week's plan…"); } };
   const [resetAsking, setResetAsking] = useState(false);
   // What changed since this week was planned ends its summary card; Check in opens the missed blocks here.
   const missed = isThis ? missedBlocks(data.blocks, data.records.away, clock) : [];
@@ -379,7 +378,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
           unit="week"
           at={props.week}
           current={model.current}
-          label={[props.label, props.planningAt].filter(Boolean).join(' · ')}
+          label={props.label}
+          after={props.planningAt}
           {...(plan ? { first: model.current, last: weekStart(plan.last) } : {})}
           onGo={(to) => props.goWeek(to, plan && planAt ? { ...planAt, date: addDays(planAt.date, diffDays(props.week, to)) } : undefined)}
         />
@@ -438,7 +438,6 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   return (
     <div ref={root} className="wide week">
       <CalendarPage label="Calendar" head={head} placing={placingBar}>
-      <AnswerSlot />
       {!placing && <ResetWeek data={data} offset={offset} asking={{ open: resetAsking, set: setResetAsking }} menu={moreBtn} />}
       {card && <PlanCard card={card} />}
       {planningFor && <PlanningTimes for={planningFor} name={planningFor === model.current ? 'this week' : 'next week'} onClose={() => setPlanningFor(null)} />}

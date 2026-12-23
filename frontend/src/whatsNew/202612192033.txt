@@ -1,1 +1,1 @@
-Week is now one calendar page: a short head, the placing bar at the foot, questions at the top.
+Week is now one calendar page: a short head, and the placing bar at the foot.

@@ -103,6 +103,7 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .gdia.done,.msdia.done,:where([data-layout='desktop']) .pdot.done{outline:2px solid var(--project);outline-offset:2px}
 /* Inline it keeps a plain diamond's footprint, ring and all, so the names after them line up. */
 .msdia.done{width:8px;height:8px;margin-inline:calc(var(--space-1) + 1px) calc(var(--space-2) + 1px);outline-offset:1px}
+:where([data-layout='desktop']) .pkey .pdot.done{top:1px;left:1px;width:8px;height:8px;outline-offset:1px}
 /* A project timeline's key (TimelineKey): its diamonds and its line for today. */
 .timekey{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-4);color:var(--ink-2)}
 .timekey span{display:inline-flex;align-items:center}

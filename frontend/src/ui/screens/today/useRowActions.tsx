@@ -1,12 +1,14 @@
 // What a row of a day's list does besides its tick. Dragged onto the day, held first on phone and at once with a mouse,
 // it's placed where it's let go, its ghost saying the hours it would take; a drop on a block asks first, as To
 // schedule's cards do. On desktop a right-click, or Shift-F10 or the menu key on its name, opens Mark done, Schedule
-// (the suggested times, and Choose a time) and Move to (Tomorrow, the week's other days, and Pick a day in the popup).
+// (the suggested times, and Choose a time) and Move to (Tomorrow, the week's other days, and Pick a day in the popup),
+// but no Move to for a repeating task, whose days are its schedule's: a day would replace the repeat.
 
 import { useState } from 'react';
 import type { KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { addDays, formatTimeOfDay, formatWeekdayLong, today, weekStart } from '../../../core/dates';
 import type { DayListRow } from '../../../core/dayList';
+import { isRepeating } from '../../../core/schedule';
 import type { Slot } from '../../../core/slots';
 import type { LocalDate, Task } from '../../../core/types';
 import { useNav } from '../../app/nav';
@@ -53,12 +55,16 @@ export function useRowActions(date: LocalDate) {
         { id: 'choose', label: 'Choose a time…' },
       ],
     },
-    {
-      id: 'move',
-      label: 'Move to',
-      icon: 'week',
-      submenu: [...days.map((d, n) => ({ id: `day:${d}`, label: n === 0 ? 'Tomorrow' : formatWeekdayLong(d) })), 'separator', { id: 'pick', label: 'Pick a day…' }],
-    },
+    ...(isRepeating(task)
+      ? []
+      : [
+          {
+            id: 'move',
+            label: 'Move to',
+            icon: 'week' as const,
+            submenu: [...days.map((d, n) => ({ id: `day:${d}`, label: n === 0 ? 'Tomorrow' : formatWeekdayLong(d) })), 'separator' as const, { id: 'pick', label: 'Pick a day…' }],
+          },
+        ]),
   ];
   const choose = (row: DayListRow, id: string) => {
     const { task } = row;

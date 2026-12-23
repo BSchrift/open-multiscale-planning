@@ -113,6 +113,23 @@ describe('Plan today', () => {
     await waitFor(() => expect(within(sheet).queryByRole('button', { name: 'Any time: Buy rye flour' })).toBeNull());
   });
 
+  it("a repeating task's missed time has no Any time, which put one date in place of its repeat", async () => {
+    await open(
+      async (w) => {
+        await morning(w);
+        await w.create('task', { kind: 'one_off', title: 'Water the plants', estimate_min: 15, schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-10-28' }, next_due: '2026-11-04' }, 'plants');
+        await w.create('time_block', { task_id: 'plants', start: at('10:00', '2026-10-28'), end: at('10:15', '2026-10-28'), tz: ZONE }, 'wet');
+        await w.create('block_outcome', { result: 'not', answered_at: at('09:00') }, outcomeId('wet'));
+      },
+      { layout: 'phone' },
+    );
+    const sheet = await plan('phone');
+    expect(timeOf(sheet, 'Water the plants')).toBeVisible();
+    expect(within(sheet).getByRole('button', { name: 'Choose a time: Water the plants' })).toBeVisible();
+    expect(within(sheet).getByRole('button', { name: 'Any time: Renew the passport' })).toBeVisible();
+    expect(within(sheet).queryByRole('button', { name: 'Any time: Water the plants' })).toBeNull();
+  });
+
   it("the footer counts the taps in one line, and its Undo takes back the last one", async () => {
     const t = await open(morning, { layout: 'phone' });
     const sheet = await plan('phone');

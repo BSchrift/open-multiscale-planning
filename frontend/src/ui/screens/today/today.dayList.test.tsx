@@ -314,6 +314,15 @@ describe("a row of the day's list", () => {
     expect(await within(column).findByRole('checkbox', { name: 'Buy stamps done' })).toBeVisible();
   });
 
+  it("on desktop, a repeating task's menu has no Move to, which put one date in place of its repeat", async () => {
+    await open(async (w) => {
+      await w.create('task', { kind: 'one_off', title: 'Water the plants', estimate_min: 15, schedule: { type: 'recurring', every: 1, unit: 'week', anchor: DAY }, next_due: DAY }, 'plants');
+    });
+    fireEvent.contextMenu(within(await band()).getByRole('button', { name: 'Water the plants, One off, 15 minutes' }), { clientX: 50, clientY: 50 });
+    const menu = await screen.findByRole('menu', { name: 'Water the plants' });
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Mark done', 'Schedule']);
+  });
+
   it('on desktop, Shift-F10 on a name opens its menu, whose Schedule places it at a suggested time and Mark done ticks it', async () => {
     const t = await open(day);
     const column = await band();

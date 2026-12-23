@@ -1,7 +1,7 @@
 import { expect, test } from './platform';
 import type { Page, Route } from '@playwright/test';
 // By pane rather than by content, so this keeps working whatever each screen goes on to render.
-import { openSeeded, pane, settled, textSize } from './seed';
+import { openSeeded, pane, screenStill, settled, textSize } from './seed';
 import type { Seed } from './seed';
 
 test('starts at setup on an empty database, then shows the shell', async ({ page }, info) => {
@@ -150,6 +150,7 @@ test('phone: each tab scrolled to the end leaves nothing under the + button, at 
       await tabButton(page, tab).click();
       await expect(pane(page, tab)).toBeVisible();
       await settled(page);
+      await screenStill(page);
       expect(await underCapture(page), `${tab} at ${body}pt`).toEqual([]);
       await page.screenshot({ path: info.outputPath(`end-${tab}-${body}.png`) });
     }
@@ -162,6 +163,7 @@ test("phone: the page doesn't show beside or under the floating tab bar as it sc
   await tabButton(page, 'Inbox').click();
   const inbox = pane(page, 'Inbox');
   await expect(inbox.getByText('Thing to sort 12')).toBeAttached();
+  await screenStill(page);
   const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
   const view = page.viewportSize()!;
   // Beside the bar, clear of its rounded corners, and under it to the foot of the screen.

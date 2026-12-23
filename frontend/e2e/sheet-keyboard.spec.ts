@@ -72,9 +72,11 @@ async function inReach(sheet: Locator, top: number, controls: Locator[]): Promis
 }
 
 /**
- * Whether the caret in a text area shows: above the bar and the keyboard, with nothing drawn over it. A text area's
- * caret has no range in the page to measure, so a copy of the field, holding the text up to the caret and a mark at its
- * end, laid over the field and scrolled with it, gives the caret's rect. Says where it is when it doesn't show.
+ * Whether the caret in a text area shows: above the bar and the keyboard, with space between it and the bar and nothing
+ * drawn over it. The app leaves 16px there (scroll-padding in shell.css and task.css), and this asks for half, as the
+ * browser rounds where it scrolls to. A text area's caret has no range in the page to measure, so a copy of the field,
+ * holding the text up to the caret and a mark at its end, laid over the field and scrolled with it, gives the caret's
+ * rect. Says where it is when it doesn't show.
  */
 async function caretShows(field: Locator, bar: Locator, keyboardTop: number): Promise<string> {
   const barTop = await bar.evaluate((el) => el.getBoundingClientRect().top);
@@ -97,8 +99,8 @@ async function caretShows(field: Locator, bar: Locator, keyboardTop: number): Pr
       copy.remove();
       const x = Math.min(caret.left + 1, box.right - 2);
       const over = [caret.top + 1, caret.bottom - 1].map((y) => document.elementFromPoint(x, y)).find((hit) => hit !== area);
-      if (!over && caret.top >= 0 && caret.bottom <= barTop && caret.bottom <= keyboardTop) return 'shows';
-      return `the caret, ${Math.round(caret.top)} to ${Math.round(caret.bottom)}, is under ${over?.outerHTML.slice(0, 60) ?? 'nothing'}; the bar starts at ${Math.round(barTop)}`;
+      if (!over && caret.top >= 0 && caret.bottom + 8 <= barTop && caret.bottom <= keyboardTop) return 'shows';
+      return `the caret, ${caret.top.toFixed(2)} to ${caret.bottom.toFixed(2)}, is under ${over?.outerHTML.slice(0, 60) ?? 'nothing'}; the bar starts at ${barTop.toFixed(2)}`;
     },
     { barTop, keyboardTop },
   );

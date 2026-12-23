@@ -325,6 +325,28 @@ describe('block prompts', () => {
     expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
   });
 
+  it("asks once with Today open twice, as Plan's way to To schedule opens it over its own page", async () => {
+    const t = await renderApp({
+      layout: 'desktop',
+      seed: async (w) => {
+        await w.create('week_plan', { week_start: '2026-11-02', finished_at: '2026-11-02T14:00:00Z' }, weekPlanId('2026-11-02'));
+        await w.create('task', { kind: 'one_off', title: 'Write the report' }, 't1');
+        await w.create('time_block', { task_id: 't1', start: '2026-11-02T18:00:00Z', end: '2026-11-02T18:30:00Z', tz: 'America/Chicago' }, 'b0');
+        await w.create('time_block', { task_id: 't1', start: '2026-11-02T20:00:00Z', end: '2026-11-02T21:00:00Z', tz: 'America/Chicago' }, 'b2');
+      },
+    });
+    await screen.findByRole('group', { name: 'Block ended' });
+    await userEvent.click(tab('Plan'));
+    await showsPane('Plan');
+    await userEvent.click(await screen.findByRole('button', { name: '1 block to answer' }));
+    await screen.findByRole('region', { name: 'To schedule' });
+    t.clock.set('2026-11-02T20:10:00Z');
+    await act(() => t.write((w) => w.create('task', { kind: 'inbox', title: 'Rake the leaves' })));
+    expect(await screen.findByRole('group', { name: 'Have you started?' })).toBeVisible();
+    expect(screen.queryAllByRole('group', { name: /^(Have you started\?|Block ended)$/ })).toHaveLength(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('leaves focus where it is when another device answers an open prompt', async () => {
     const t = await renderApp({ seed: running });
     await screen.findByRole('region', { name: 'Current block' });

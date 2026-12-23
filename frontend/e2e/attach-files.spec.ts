@@ -118,3 +118,31 @@ test('Process adds a file from Add details, and its chip counts it', async ({ pa
   await attached.getByRole('button', { name: 'Close' }).click();
   await expect(card.getByRole('button', { name: 'Attachments, 1 file' })).toBeVisible();
 });
+
+test('Capture keeps a file while a day and time are set, and sends it once the task is saved', async ({ page, baseURL }, info) => {
+  const phone = info.project.name === 'phone';
+  const server = await openSignedIn(page, baseURL!, phone);
+  await (phone ? page.getByRole('button', { name: 'Capture a task' }) : page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ })).click();
+  const capture = page.getByRole('dialog', { name: 'Capture' });
+  await capture.getByRole('combobox', { name: /^Capture to/ }).fill('Collect the keys');
+  await capture.getByRole('button', { name: 'Add details' }).click();
+  const attached = capture.getByRole('region', { name: 'Attachments' });
+  await expect(attached.getByRole('button', { name: 'Add file' })).toBeVisible();
+  await choose(attached, LEASE);
+  await expect(attached.getByText('Uploads when you save')).toBeVisible();
+
+  await capture.getByRole('button', { name: 'Add day', exact: true }).click();
+  await capture.getByLabel('Day', { exact: true }).fill('2026-11-03');
+  await capture.getByLabel('Day', { exact: true }).blur();
+  await capture.getByRole('button', { name: 'Add time', exact: true }).click();
+  await capture.getByLabel('Starts at', { exact: true }).fill('10:00');
+  await capture.getByLabel('Starts at', { exact: true }).blur();
+  await expect(attached.getByRole('button', { name: `Remove ${LEASE.name}` })).toBeVisible();
+  // The row, its long name and all, stays inside the sheet.
+  expect(await capture.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+  await capture.getByRole('button', { name: 'Save' }).click();
+  server.letGo();
+  await page.clock.runFor(5_000);
+  await expect.poll(() => server.uploaded).toEqual([{ type: 'application/pdf', body: PDF }]);
+});

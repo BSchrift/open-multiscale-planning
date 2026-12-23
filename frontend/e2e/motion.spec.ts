@@ -559,19 +559,25 @@ test('with reduced motion nothing moves: folds open and shut and the screen chan
 // Each lasts as long as its token says, in a build as in development, by the animations' own timing: a build writes 200ms
 // as .2s, and code that read the number alone drew 0.2ms of motion. These three take a duration from the stylesheet in
 // code, so nothing but a build shows it wrong. CI runs this spec on one at both sizes (e2e/built, and the Mac app's).
-test('a page that takes its time still slides in, for as long as the tokens say, if it draws within --dur-medium', async ({ page }, info) => {
+test('the page left waits as long as the tokens say for a page still to draw, and a page slides in for as long as they say', async ({ page }, info) => {
   test.skip(onMac, "screens' code isn't fetched over a network the test can hold");
   const phone = info.project.name === 'phone';
   const release = await holdCode(page, phone);
   await openGoals(page);
+  // Only the test moves the page's timers on, so a slow machine can't run the wait out. Animations play as they would.
   await page.clock.pauseAt(new Date(NOW.getTime() + 60_000));
-  await watchMoved(page, '.pane[data-enter]');
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: phone ? /^More/ : /^One offs/ }).click();
-  const held = page.locator('.pane[data-leave=""]');
-  await expect(held).toHaveAttribute('aria-label', 'Goals');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await nav.getByRole('button', { name: phone ? /^More/ : /^One offs/ }).click();
+  const left = page.locator('.pane[data-leave=""]');
+  await expect(left).toHaveAttribute('aria-label', 'Goals');
   await page.clock.runFor((await token(page, '--dur-medium')) - 1);
-  await expect(held).toHaveCount(1);
+  await expect(left).toHaveCount(1);
+  await page.clock.runFor(1);
+  await expect(left).toHaveCount(0);
   release();
+
+  await watchMoved(page, '.pane[data-enter]');
+  await nav.getByRole('button', { name: 'Goals' }).click();
   const [slide] = await moved(page);
   expect(slide!.ms).toEqual([await token(page, '--dur-slow')]);
   expect(slide!.travels).toBeGreaterThan(page.viewportSize()!.width / 2);
@@ -595,7 +601,7 @@ test("Mark done in Process moves the item it's for, for as long as the tokens sa
   await expect(page.locator('.pxghost')).toHaveCount(0);
 });
 
-test("on phone a tapped block on Today grows into its card for as long as the tokens say", async ({ page }, info) => {
+test('on phone a tapped block on Today grows into its card for as long as the tokens say', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "Today's phone layout");
   await page.clock.install({ time: NOW });
   await openSeeded(page, [

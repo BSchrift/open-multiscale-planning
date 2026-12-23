@@ -117,8 +117,9 @@ sees it:
   lasts what its token says and goes somewhere, on a build at both sizes.
 - **It drops code for development.** The hooks the specs seed through (`main.tsx`), skipping first-run setup in the
   browser, and showing What's new off the iPhone.
-- **React mounts everything once.** In development `StrictMode` runs each effect twice, so code that only works the
-  second time passes there. The Mac app's run of the desktop specs is on a build, and would fail.
+- **React runs each effect once as something mounts.** In development `StrictMode` runs it twice, so code that only works
+  the second time passes there, and code that only works once looks broken: a tapped block on the phone's Today didn't
+  grow. The Mac app's run of the desktop specs is on a build.
 - **It splits the stylesheets by screen,** so rules of equal weight in two of them can apply in another order. At
   desktop size, the Mac app's run sees it; at phone size, only the motion spec and the iPhone's own tests do.
 - **It renames functions and classes.** Nothing reads one: the errors code tells apart set their `name` as a string.

@@ -189,5 +189,22 @@ const mac = base.extend<{ electronApp: ElectronApplication }>({
   },
 });
 
-export const test = onMac ? (mac as unknown as typeof base) : base;
+/** A page coming in or a page left, while the screen changes: pages slide as it does (app/motion.ts). */
+const sliding = (page: Page) => page.locator('.pane[data-enter], .pane[data-leave]').first();
+
+/**
+ * Every click, and every check that waits, holds until a change of screen has come to rest. Playwright presses a button
+ * once two frames in a row draw it in one place, which on a busy machine it can be part way across the screen, so the
+ * press landed beside it. A read that doesn't wait, such as boundingBox, still needs seed.ts's screenStill first.
+ */
+export const test = (onMac ? (mac as unknown as typeof base) : base).extend({
+  page: async ({ page }, use) => {
+    await page.addLocatorHandler(sliding(page), async () => {});
+    await use(page);
+  },
+});
+
+/** Lets a test press and check a page while it slides, for one about the slide itself or about taps in quick succession. */
+export const actMidSlide = (page: Page) => page.removeLocatorHandler(sliding(page));
+
 export { expect };

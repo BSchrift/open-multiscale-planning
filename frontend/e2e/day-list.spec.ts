@@ -2,9 +2,9 @@
 // more", ticked in place; "For tomorrow" on the day after; and at the accessibility text sizes, scrolling with the page,
 // folded. Today has its list with nothing on it too, open on Add task, which opens Capture on that day.
 
-import { expect, test } from './platform';
+import { actMidSlide, expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectOnTop, expectTapTarget, openSeeded, pane, readRecord, screenStill } from './seed';
+import { expectOnTop, expectTapTarget, openSeeded, pane, readRecord, screenStill, seed, settled } from './seed';
 import type { Seed } from './seed';
 import { openStrip } from './today';
 
@@ -110,7 +110,8 @@ test.describe('phone', () => {
   });
 
   // For half a second a ticked row fades with the row after it already under it, and "1 done" closes with its row still in
-  // it: a row more than fits a third of the screen. The list stays pinned through that, and the page where it was.
+  // it: a row more than fits a third of the screen. And the row after can be taller, by its name. The list stays pinned
+  // through that, and the page where it was.
   test.describe('ticked with the day scrolled, the list stays pinned and the page stays where it is', () => {
     test.use({ viewport: { width: 393, height: 852 } });
     const books = (page: Page) => list(page).getByRole('checkbox', { name: 'Return the library books done' });
@@ -160,6 +161,157 @@ test.describe('phone', () => {
       await books(page).tap();
       await expect(list(page).getByRole('button', { name: /done$/ })).toHaveCount(0);
       await held();
+    });
+  });
+
+  test('the last row under "1 done" unticked from the keyboard, focus goes with it to its circle, and the page stays where it is', async ({ page }) => {
+    const some = new Set(['t-books', 't-plants']);
+    await open(page, NOTHING.map((s) => (some.has(s.id!) ? SEEDS.find((x) => x.id === s.id)! : s)));
+    await settled(page);
+    const today = page.locator('.pane[aria-label="Today"]');
+    await list(page).getByRole('button', { name: '1 done' }).tap();
+    const plants = list(page).getByRole('checkbox', { name: 'Water the plants done' });
+    await expect(plants).toBeChecked();
+    await expect(list(page).locator('.foldbox[data-moving]')).toHaveCount(0);
+    const top = await today.evaluate((p) => p.scrollTop);
+    await plants.focus();
+    await page.keyboard.press('Space');
+    await expect(list(page).getByRole('button', { name: '1 done' })).toHaveCount(0);
+    // Until what's done has closed, the row is there twice, once out of reach.
+    await expect(list(page).locator('.foldbox[data-moving]')).toHaveCount(0);
+    await expect(plants).not.toBeChecked();
+    await expect(plants).toBeFocused();
+    expect(await today.evaluate((p) => p.scrollTop)).toBeCloseTo(top, 0);
+  });
+
+  test('a row unticked that goes behind "1 more", focus goes to the heading, and the page stays where it is', async ({ page }) => {
+    const some = new Set(['t-books', 't-email', 't-plants']);
+    await open(page, NOTHING.map((s) => (some.has(s.id!) ? SEEDS.find((x) => x.id === s.id)! : s)));
+    await settled(page);
+    await list(page).getByRole('button', { name: '1 done' }).tap();
+    const plants = list(page).getByRole('checkbox', { name: 'Water the plants done' });
+    await expect(list(page).locator('.foldbox[data-moving]')).toHaveCount(0);
+    const today = page.locator('.pane[aria-label="Today"]');
+    const top = await today.evaluate((p) => p.scrollTop);
+    await plants.focus();
+    await page.keyboard.press('Space');
+    await expect(list(page).getByRole('button', { name: '1 more' })).toBeVisible();
+    await expect(list(page).locator('.foldbox[data-moving]')).toHaveCount(0);
+    await expect(plants).toHaveCount(0);
+    await expect(list(page).getByRole('button', { name: /^For today/ })).toBeFocused();
+    expect(await today.evaluate((p) => p.scrollTop)).toBeCloseTo(top, 0);
+  });
+
+  test.describe('its rows changing under it, a pinned list stays pinned past a third of the screen, and the page stays put', () => {
+    const LONG = 'Ask the plumber about the kitchen tap, the boiler service and whether the radiator in the hall can move';
+    // With no estimate, so a tick leaves the week's total above the list on the lines it's on.
+    const row = (id: string, title: string): Seed => ({ type: 'task', id, fields: { title, kind: 'one_off', ...once('2026-12-09') } });
+    /** Today with these on its list, in this order, at a body text size, scrolled down the day. */
+    const scrolled = async (page: Page, titles: string[], body = 17) => {
+      await page.addInitScript(
+        (px) =>
+          addEventListener('DOMContentLoaded', () => {
+            const style = document.createElement('style');
+            style.textContent = `[data-layout='phone'] { --pt: calc(${px}px / 17) !important; }`;
+            document.head.append(style);
+          }),
+        body,
+      );
+      // 9am, with a block at 11am, so there's a day to scroll down, and nothing to schedule, whose count comes in later.
+      const morning = SEEDS.filter((s) => s.type !== 'task' || s.id === 't-outline').map((s) => (s.id === 'b-outline' ? { ...s, fields: { ...s.fields, start: at(9, '11:00'), end: at(9, '12:00') } } : s));
+      await open(page, [...morning, ...titles.map((title, i) => row(`a${i}`, title))], '09:00');
+      await settled(page);
+      await expect(list(page)).toHaveClass(/\bpinned\b/);
+      await page.locator('.pane[aria-label="Today"]').evaluate((p) => p.scrollBy(0, 400));
+    };
+    /** Where the page is scrolled, where 9pm is drawn on the screen, and the list, to the pixel. */
+    const placed = async (page: Page) => {
+      await expect(list(page).locator('.leaving, .foldbox[data-moving]')).toHaveCount(0);
+      return page.evaluate(() => {
+        const band = document.querySelector<HTMLElement>('.dlband')!;
+        const nine = [...document.querySelectorAll('.dppane:not(.dpside) .dayhr')].find((h) => h.textContent === '9pm')!;
+        return { scroll: band.closest('.pane')!.scrollTop, nine: nine.getBoundingClientRect().top, pinned: band.classList.contains('pinned'), tall: band.offsetHeight };
+      });
+    };
+    const same = (a: number, b: number) => expect(Math.abs(a - b), `${a} is not ${b}`).toBeLessThanOrEqual(1);
+
+    for (const [what, next, body] of [
+      ['a short name', 'Water the plants', 17],
+      ['a name on three lines', LONG, 17],
+      ['a name on two lines at the largest usual text', 'Ask the plumber about the kitchen tap and the boiler', 23],
+    ] as const) {
+      test(`a tick that brings up ${what}, and its Undo`, async ({ page }) => {
+        await scrolled(page, ['Buy stamps', 'Call the bank', next, 'Sweep the yard'], body);
+        const before = await placed(page);
+        await list(page).getByRole('checkbox', { name: 'Buy stamps done' }).tap();
+        await expect(list(page).getByRole('checkbox', { name: `${next} done` })).toBeVisible();
+        const after = await placed(page);
+        expect(after.pinned).toBe(true);
+        same(after.scroll, before.scroll);
+        // Taller by the name alone, which the day under it makes way for.
+        same(after.nine - before.nine, after.tall - before.tall);
+        await page.getByRole('button', { name: 'Undo' }).tap();
+        await expect(list(page).getByRole('checkbox', { name: 'Buy stamps done' })).toBeVisible();
+        const back = await placed(page);
+        expect([back.pinned, back.tall]).toEqual([true, before.tall]);
+        same(back.scroll, before.scroll);
+        same(back.nine, before.nine);
+      });
+    }
+
+    test.describe('until', () => {
+      /** Pinned, though past a third, by a tick that brought up a name on three lines. */
+      const past = async (page: Page) => {
+        await scrolled(page, ['Buy stamps', 'Call the bank', LONG, 'Sweep the yard']);
+        await list(page).getByRole('checkbox', { name: 'Buy stamps done' }).tap();
+        await expect(list(page).getByRole('checkbox', { name: `${LONG} done` })).toBeVisible();
+        const now = await placed(page);
+        expect(now.pinned).toBe(true);
+        return now;
+      };
+
+      test('"1 more" is tapped, which brings its heading into view', async ({ page }) => {
+        await past(page);
+        await list(page).getByRole('button', { name: '1 more' }).tap();
+        await expect(list(page)).not.toHaveClass(/\bpinned\b/);
+        await expectOnTop(list(page).getByRole('button', { name: /^For today/ }));
+      });
+
+      test('Today shows again from another tab, where the page was', async ({ page }) => {
+        const { scroll, nine } = await past(page);
+        const nav = page.getByRole('navigation', { name: 'Main' });
+        await nav.getByRole('button', { name: 'Plan' }).tap();
+        await expect(pane(page, 'Plan')).toBeVisible();
+        await screenStill(page);
+        await nav.getByRole('button', { name: 'Today' }).tap();
+        await screenStill(page);
+        await expect(list(page)).not.toHaveClass(/\bpinned\b/);
+        const back = await placed(page);
+        same(back.scroll, scroll);
+        same(back.nine, nine);
+      });
+
+      test('the page is at its top, where nothing moves for it', async ({ page }) => {
+        await past(page);
+        const today = page.locator('.pane[aria-label="Today"]');
+        await today.evaluate((p) => p.scrollTo(0, 0));
+        await expect(list(page)).not.toHaveClass(/\bpinned\b/);
+        expect(await today.evaluate((p) => p.scrollTop)).toBe(0);
+        await expect(list(page).getByRole('button', { name: /^For today/ })).toBeInViewport({ ratio: 1 });
+      });
+
+      test('it passes half the space under the day row, as on a small phone at large text: then the day stays where it is', async ({ page }) => {
+        await page.setViewportSize({ width: 375, height: 667 });
+        await scrolled(page, ['Buy stamps'], 23);
+        const before = await placed(page);
+        // As a sync brings one.
+        await seed(page, [row('b1', LONG)]);
+        await expect(list(page).getByRole('button', { name: /^For today, 2 tasks/ })).toBeAttached();
+        await expect(list(page)).not.toHaveClass(/\bpinned\b/);
+        const after = await placed(page);
+        expect(after.tall).toBeGreaterThan((667 - 56) / 2);
+        same(after.nine - before.nine, after.tall - before.tall);
+      });
     });
   });
 
@@ -232,7 +384,8 @@ test.describe('phone', () => {
     const open2 = new Set(['t-parcel', 't-books', 't-plants']);
     await opens(NOTHING.map((s) => (open2.has(s.id!) ? SEEDS.find((x) => x.id === s.id)! : s)), '1 done');
 
-    // A small phone fits one task and Add task: a second, added from the list, unpins it, focus still on Add task in view.
+    // A small phone fits one task and Add task in a third: with a second, added from the list, it stays pinned, focus still
+    // on Add task in view.
     await page.setViewportSize({ width: 375, height: 667 });
     const one = NOTHING.map((s) => (s.id === 't-books' ? SEEDS.find((x) => x.id === s.id)! : s));
     await open(page, one);
@@ -243,7 +396,7 @@ test.describe('phone', () => {
     await page.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Fried rice');
     await page.getByRole('button', { name: 'Save' }).tap();
     await expect(band.getByRole('button', { name: 'Fried rice, Inbox' })).toBeVisible();
-    await expect(band).not.toHaveClass(/\bpinned\b/);
+    await expect(band).toHaveClass(/\bpinned\b/);
     await expect(add).toBeFocused();
     await expectOnTop(add);
     await expectOnTop(band.getByRole('button', { name: /^For today/ }));
@@ -282,7 +435,8 @@ test.describe('phone', () => {
     await nav.getByRole('button', { name: 'Plan' }).tap();
     await expect(pane(page, 'Plan')).toBeVisible();
     await screenStill(page);
-    // Stopped half way through its slide, then let on.
+    // Stopped half way through its slide, where it's measured and tapped, then let on.
+    await actMidSlide(page);
     await nav.getByRole('button', { name: 'Today' }).tap();
     await page.waitForFunction(() => document.querySelector('.pane[aria-label="Today"][data-enter]')?.getAnimations().some((a) => a.playState === 'running'));
     const slides = (to: 'pause' | 'play') =>
@@ -464,6 +618,19 @@ test.describe('desktop', () => {
     await expect(page.getByText(/^Placed Buy stamps, /)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(list(page).getByRole('checkbox', { name: 'Buy stamps done' })).toHaveCount(0);
+  });
+
+  test('the last row under "1 done" unticked, focus goes with it to its circle among the open rows', async ({ page }) => {
+    await open(page);
+    const column = list(page);
+    await column.getByRole('button', { name: '1 done' }).click();
+    const plants = column.getByRole('checkbox', { name: 'Water the plants done' });
+    await expect(plants).toBeChecked();
+    await plants.click();
+    await expect(column.getByRole('button', { name: '1 done' })).toHaveCount(0);
+    await expect(column.locator('.foldbox[data-moving]')).toHaveCount(0);
+    await expect(plants).not.toBeChecked();
+    await expect(plants).toBeFocused();
   });
 
   test('a tick marks a row done with Undo, and focus goes on to the next circle', async ({ page }) => {

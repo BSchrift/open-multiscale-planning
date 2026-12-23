@@ -57,6 +57,8 @@ export async function openBlock(page: Page, block: Locator, phone: boolean): Pro
     await ((await over.count()) > 0 ? over.or(row) : block).tap();
   }
   await expect(block).toHaveAccessibleName(/Selected\.$/);
+  // Once it has grown into its card: Playwright scrolls the day to reach one still moving, away from where it was measured.
+  await page.evaluate(() => Promise.all([...document.querySelectorAll('.day .cev.raised')].flatMap((card) => card.getAnimations()).map((a) => a.finished.catch(() => undefined))));
   await page.locator('.day .cev.raised:not(.settling) .rctitle').or(row).tap();
 }
 

@@ -19,6 +19,7 @@ import { useRowActions } from './useRowActions';
 export function DayListColumn(props: { rows: DayListRow[]; before: DayListRow[]; blocks: readonly DayBlock[]; today: LocalDate }) {
   const { rows, before, blocks, today } = props;
   const titleId = useId();
+  const doneId = useId();
   const column = useRef<HTMLElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
   const [showDone, setShowDone] = useState(false);
@@ -53,12 +54,12 @@ export function DayListColumn(props: { rows: DayListRow[]; before: DayListRow[];
       )}
       <AddLine day={today} today={today}>
         {done.length > 0 && (
-          <Button variant="quiet" size="compact" className="dldone" type="button" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+          <Button variant="quiet" size="compact" className="dldone" type="button" aria-expanded={showDone} aria-controls={doneId} onClick={() => setShowDone(!showDone)}>
             {done.length} done
           </Button>
         )}
       </AddLine>
-      <Fold open={showDone && done.length > 0}>
+      <Fold open={showDone && done.length > 0} id={doneId}>
         <ul role="list" className="dllist">
           {done.map(draw)}
         </ul>

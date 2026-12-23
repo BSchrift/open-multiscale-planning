@@ -32,9 +32,11 @@ export function useNoDay(props: {
   /** The list's heading, where focus goes once nothing is left here. */
   head: RefObject<HTMLElement | null>;
   actions?: RowActions;
+  /** As its button opens it. */
+  onOpen?(): void;
   /** As a task is given the day shown, before it moves up. */
   onGiven?(id: string): void;
-}): { turn: ReactNode; list: ReactNode; open: boolean; opened: boolean } {
+}): { turn: ReactNode; list: ReactNode; open: boolean } {
   const { day, today, head } = props;
   const act = useWeekActions();
   const land = useFocusLanding();
@@ -46,8 +48,6 @@ export function useNoDay(props: {
   const twice = () => performance.now() - gaveAt.current < TWICE_MS;
   const listId = useId();
   const [open, setOpen] = useStickyState('today.noDayOpen', false);
-  // Opened by a press here, rather than as it was kept.
-  const [pressed, setPressed] = useState(false);
   const [all, setAll] = useState(false);
   const rows = day < today ? [] : props.rows;
   const words = dayWords(day, today);
@@ -107,7 +107,7 @@ export function useNoDay(props: {
   const { listed, fading, focus, draw } = useDayRows(rows, today, list, head, { ...props.actions, end });
 
   // A row just ticked is still here as it fades.
-  if (!listed.length) return { turn: null, list: null, open: false, opened: false };
+  if (!listed.length) return { turn: null, list: null, open: false };
   const shown = all ? listed : listed.slice(0, SHOWN_ROWS + fading);
   const more = listed.length - shown.length;
   return {
@@ -124,8 +124,8 @@ export function useNoDay(props: {
           aria-label={noDaySaid(rows.length, weekStart(day), weekStart(today))}
           onClick={() => {
             if (twice()) return;
+            if (!open) props.onOpen?.();
             setOpen(!open);
-            setPressed(!open);
             setAll(false);
           }}
         >
@@ -157,6 +157,5 @@ export function useNoDay(props: {
       </Fold>
     ),
     open,
-    opened: open && pressed,
   };
 }

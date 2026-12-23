@@ -119,6 +119,7 @@ test.describe('phone', () => {
     const today = page.locator('.pane[aria-label="Today"]');
     await today.evaluate((p) => p.scrollBy(0, 300));
     const top = await today.evaluate((p) => p.scrollTop);
+    const tall = (await band.boundingBox())!.height;
     await band.evaluate((el) => {
       const seen = window as unknown as { unpinned: number };
       seen.unpinned = 0;
@@ -128,8 +129,9 @@ test.describe('phone', () => {
       await expect(band.locator('.leaving, .foldbox[data-moving]')).toHaveCount(0);
       expect(await page.evaluate(() => (window as unknown as { unpinned: number }).unpinned)).toBe(0);
       await expect(band).toHaveClass(/\bpinned\b/);
-      // But for what the list itself is shorter by, as the row there has a second line.
-      await expect.poll(() => today.evaluate((p, was) => Math.abs(p.scrollTop - was), top)).toBeLessThan(24);
+      // But for what the list itself is taller or shorter by.
+      const by = Math.abs((await band.boundingBox())!.height - tall);
+      await expect.poll(() => today.evaluate((p, was) => Math.abs(p.scrollTop - was), top)).toBeLessThanOrEqual(by + 2);
     };
     await button(band, 'Today, add day: Fix the gate').tap();
     await expect(noDay(band)).toHaveCount(0);
@@ -179,6 +181,26 @@ test.describe('phone', () => {
     await sheet.getByRole('radio', { name: 'Thursday, December 10' }).tap();
     await expect(page.getByText('Moved Read the chapter 2 notes to Thursday, no set time')).toBeVisible();
     await expect(fri.getByRole('checkbox', { name: 'Read the chapter 2 notes done' })).toHaveCount(0);
+  });
+
+  test('kept open, on a coming day whose list appears once the week has tasks for it, it is held to a third of the screen as any list first drawn is', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('multiscale.today.noDayOpen', 'true'));
+    await open(page, DAY);
+    const days = await openStrip(page);
+    await days.getByRole('button', { name: /^Fri/ }).click();
+    await expect(page.getByRole('region', { name: /^For / })).toHaveCount(0);
+    // One, then none, then three.
+    await seed(page, picked('n-kettle', 'Descale the kettle', 15));
+    const fri = list(page, 'For Fri');
+    await expect(fri).toHaveClass(/\bpinned\b/);
+    await seed(page, [{ type: 'task', id: 'n-kettle', fields: { done_at: at(9, '12:00') } }]);
+    await expect(fri).toHaveCount(0);
+    await seed(page, WAITING);
+    await expect(noDay(fri)).toHaveAttribute('aria-expanded', 'true');
+    // Over a third, though under half the space under the day row, where a list already pinned would stay.
+    const [height, room] = [(await fri.boundingBox())!.height, page.viewportSize()!.height];
+    expect(height).toBeLessThan((room - 80) / 2);
+    await expect(fri).not.toHaveClass(/\bpinned\b/);
   });
 
   test('at the largest text its button and each row fit the screen, the days under the name', async ({ page }) => {
@@ -257,6 +279,23 @@ test.describe('desktop', () => {
     await expect(sheet.getByRole('checkbox', { name: 'Fix the gate done' })).toBeVisible();
     await expect(button(sheet, 'Today, add day: Fix the gate')).toHaveCount(0);
   });
+});
+
+test('the last done row unticked from the keys takes focus with it, not to No day yet', async ({ page }) => {
+  const done: Seed = { type: 'task', id: 't-plants', fields: { title: 'Water the plants', kind: 'one_off', ...once('2026-12-09'), done_at: at(9, '09:00') } };
+  await open(page, [...DAY.filter((s) => s.id !== 't-email' && s.id !== 't-stamps'), ...WAITING, done]);
+  const box = list(page);
+  await button(box, '1 done').click();
+  const plants = box.getByRole('checkbox', { name: 'Water the plants done' });
+  await expect(page.locator('.foldbox[data-moving]')).toHaveCount(0);
+  await plants.focus();
+  await page.keyboard.press('Space');
+  await expect(button(box, '1 done')).toHaveCount(0);
+  // Its old row stays drawn while what's done closes.
+  await expect(page.locator('.foldbox[data-moving]')).toHaveCount(0);
+  await expect(plants).toBeFocused();
+  await expect(plants).not.toBeChecked();
+  await expect(noDay(box)).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('a row dragged onto the day is placed there, and a press held on its day button moves nothing', async ({ page }, info) => {

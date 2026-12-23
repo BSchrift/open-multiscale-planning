@@ -6,12 +6,13 @@
 // stays drawn, out of reach, until the new one has come in. Each ends with nothing left running and focus where it was
 // or on the new page, the page takes taps while it comes in, nothing scrolls sideways, and with reduced motion nothing
 // runs at all. No fixed waits: each waits on the motion's own end, or holds it where the test looks.
-import { chooseFromMenu, expect, onMac, test } from './platform';
+import { actMidSlide, chooseFromMenu, expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openSeeded, pane, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
+test.beforeEach(({ page }) => actMidSlide(page));
 
 const NOW = new Date('2026-11-02T20:00:00Z'); // Monday 2pm
 
@@ -53,7 +54,56 @@ declare global {
       arrived: string[];
       screens: { page: string | null; way: string | undefined; focus: string | null; drawn: boolean; coming: Moving; leaving: Moving[]; sideways: boolean }[];
     };
+    moved: Moved[];
   }
+}
+
+/** Something that moved: how long each of its animations lasts, by its own timing, and how far that takes its edges, in pixels. */
+interface Moved {
+  ms: number[];
+  travels: number;
+}
+
+/** A duration token in milliseconds as the browser reads it: a computed duration is in seconds, however the stylesheet writes it. */
+const token = (page: Page, name: string) =>
+  page.evaluate((n) => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.transitionDuration = `var(${n})`;
+    const seconds = parseFloat(getComputedStyle(probe).transitionDuration);
+    probe.remove();
+    return Math.round(seconds * 1000);
+  }, name);
+
+/** From now on, notes each thing matching `selector` as it starts to move, before the browser has drawn a frame of it. */
+async function watchMoved(page: Page, selector: string) {
+  await page.evaluate((s) => {
+    window.moved = [];
+    const seen = new WeakSet<Element>();
+    new MutationObserver(() => {
+      for (const el of document.querySelectorAll(s)) {
+        const motions = el.getAnimations();
+        if (seen.has(el) || !motions.length) continue;
+        seen.add(el);
+        const ms = motions.map((m) => Number(m.effect!.getComputedTiming().duration));
+        const was = motions.map((m) => m.currentTime);
+        const edges = (part: number) => {
+          motions.forEach((m, i) => (m.currentTime = ms[i]! * part));
+          const r = el.getBoundingClientRect();
+          return [r.left, r.top, r.right, r.bottom];
+        };
+        // Short of its end, where it would finish.
+        const [from, to] = [edges(0), edges(0.99)];
+        motions.forEach((m, i) => (m.currentTime = was[i]!));
+        window.moved.push({ ms: ms.map((d) => Math.round(d * 100) / 100), travels: Math.max(...from.map((edge, i) => Math.abs(edge - to[i]!))) });
+      }
+    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-enter'] });
+  }, selector);
+}
+
+/** What has moved since watchMoved, once anything has. */
+async function moved(page: Page): Promise<Moved[]> {
+  await expect.poll(() => page.evaluate(() => window.moved.length)).toBeGreaterThan(0);
+  return page.evaluate(() => window.moved);
 }
 
 /**
@@ -158,6 +208,20 @@ async function stillRunning(page: Page): Promise<number> {
     await Promise.allSettled(finite().map((a) => a.finished));
     return finite().length;
   });
+}
+
+/**
+ * Holds the code of One offs, on phone More, until the test lets it come, as on a slow first load: the dev server's file,
+ * or a build's.
+ */
+async function holdCode(page: Page, phone: boolean): Promise<() => void> {
+  let release!: () => void;
+  const coming = new Promise<void>((resolve) => (release = resolve));
+  await page.route(phone ? /\/MorePage[-.]/ : /\/oneoffs(\/index\.tsx|-)/, async (route) => {
+    await coming;
+    await route.continue();
+  });
+  return release;
 }
 
 async function openGoals(page: Page, more: Seed[] = []) {
@@ -340,9 +404,9 @@ const inbox: Seed[] = Array.from({ length: 30 }, (_, i): Seed => ({ type: 'task'
 test('between tabs the new page slides in from the side its tab is on, pushing the page left out the other, taking taps and focus as it does', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openGoals(page, inbox);
-  // A page waits up to --dur-medium to draw from its data before it slides in, and after that is just there (the
-  // deadline has its own test in motion.test.ts). The Mac app on CI's virtual display can take longer than that going
-  // back to a tab, so here the wait is long enough for every page to slide: what's checked is which way.
+  // A page waits up to --dur-medium to draw from its data before it slides in, and after that is just there (the last
+  // tests here check the wait, and motion.test.ts the deadline). A slow machine can take longer than that going back to a
+  // tab, so here the wait is long enough for every page to slide: what's checked is which way.
   await page.evaluate(() => document.documentElement.style.setProperty('--dur-medium', '2000ms'));
   const nav = page.getByRole('navigation', { name: 'Main' });
   const screens = () => page.evaluate(() => window.motion.screens);
@@ -514,13 +578,7 @@ test('nothing scrolls sideways while pages slide, at the largest text too', asyn
 });
 
 test("a page whose screen's code is still coming doesn't slide in empty: the page left holds still until it has drawn, then goes", async ({ page }, info) => {
-  // The code of One offs, on phone More, waits until the test lets it come, as on a slow first load.
-  let release!: () => void;
-  const coming = new Promise<void>((resolve) => (release = resolve));
-  await page.route(info.project.name === 'phone' ? /\/app\/MorePage\.tsx/ : /\/screens\/oneoffs\/index\.tsx/, async (route) => {
-    await coming;
-    await route.continue();
-  });
+  const release = await holdCode(page, info.project.name === 'phone');
   await openGoals(page);
   // Goals stays where it is, under, until the page has something on it: read as the tap is handled, since a page with
   // nothing by --dur-medium is just there once it has.
@@ -556,4 +614,68 @@ test('with reduced motion nothing moves: folds open and shut and the screen chan
   expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.pane')].map((p) => getComputedStyle(p).transform).filter((t) => t !== 'none'))).toEqual([]);
   expect(await page.evaluate(() => ({ folds: window.motion.folds, screens: window.motion.screens.length }))).toEqual({ folds: 0, screens: 0 });
   expect(await stillRunning(page)).toBe(0);
+});
+
+// Each lasts as long as its token says, in a build as in development, by the animations' own timing: a build writes 200ms
+// as .2s, and code that read the number alone drew 0.2ms of motion. These three take a duration from the stylesheet in
+// code, so nothing but a build shows it wrong. CI runs this spec on one at both sizes (e2e/built, and the Mac app's).
+test('the page left waits as long as the tokens say for a page still to draw, and a page slides in for as long as they say', async ({ page }, info) => {
+  test.skip(onMac, "screens' code isn't fetched over a network the test can hold");
+  const phone = info.project.name === 'phone';
+  const release = await holdCode(page, phone);
+  await openGoals(page);
+  // Only the test moves the page's timers on, so a slow machine can't run the wait out. Animations play as they would.
+  await page.clock.pauseAt(new Date(NOW.getTime() + 60_000));
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await nav.getByRole('button', { name: phone ? /^More/ : /^One offs/ }).click();
+  const left = page.locator('.pane[data-leave=""]');
+  await expect(left).toHaveAttribute('aria-label', 'Goals');
+  await page.clock.runFor((await token(page, '--dur-medium')) - 1);
+  await expect(left).toHaveCount(1);
+  await page.clock.runFor(1);
+  await expect(left).toHaveCount(0);
+  release();
+
+  await watchMoved(page, '.pane[data-enter]');
+  await nav.getByRole('button', { name: 'Goals' }).click();
+  const [slide] = await moved(page);
+  expect(slide!.ms).toEqual([await token(page, '--dur-slow')]);
+  expect(slide!.travels).toBeGreaterThan(page.viewportSize()!.width / 2);
+});
+
+test("Mark done in Process moves the item it's for, for as long as the tokens say", async ({ page }) => {
+  await openGoals(page, [{ type: 'task', id: 'i2', fields: { kind: 'inbox', title: 'Fix the gate' } }]);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
+  await page.getByRole('button', { name: 'Process 2 items' }).click();
+  const card = page.getByRole('dialog', { name: 'Process Inbox' });
+  await expect(card.getByRole('heading', { level: 1, name: 'Book the car service' })).toBeVisible();
+  await watchMoved(page, '.pxghost');
+  await card.getByRole('button', { name: 'Mark done', exact: true }).click();
+  await expect(card.getByRole('heading', { level: 1, name: 'Fix the gate' })).toBeVisible();
+  const [medium, fast] = [await token(page, '--dur-medium'), await token(page, '--dur-fast')];
+  const gone = await moved(page);
+  expect(gone).toHaveLength(1);
+  // The item's change alone, or with the time its picture holds and fades (docs/design.md).
+  for (const ms of gone[0]!.ms) expect([medium, medium + 2 * fast]).toContain(ms);
+  expect(gone[0]!.travels).toBeGreaterThan(8);
+  await expect(page.locator('.pxghost')).toHaveCount(0);
+});
+
+test('on phone a tapped block on Today grows into its card for as long as the tokens say', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "Today's phone layout");
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [
+    ...records,
+    { type: 'week_plan', id: 'week:2026-11-02', fields: { week_start: '2026-11-02', finished_at: '2026-11-02T14:00:00Z' } },
+    { type: 'time_block', id: 'b1', fields: { task_id: 't1', start: '2026-11-02T23:00:00Z', end: '2026-11-03T00:00:00Z', tz: 'America/Chicago' } },
+  ]);
+  // Not the next block within the hour, which Today raises by itself.
+  const block = page.getByRole('slider', { name: /^Shape the dough, 5pm to 6pm/ });
+  await expect(block).toBeVisible();
+  await watchMoved(page, '.cev.raised');
+  await block.click();
+  const [grown] = await moved(page);
+  const medium = await token(page, '--dur-medium');
+  expect(grown!.ms.every((ms) => ms === medium), `${grown!.ms} are all ${medium}`).toBe(true);
+  expect(grown!.travels).toBeGreaterThan(8);
 });

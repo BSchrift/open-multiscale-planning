@@ -60,6 +60,23 @@ export function mannWhitney(a: readonly number[], b: readonly number[]): number 
  */
 export const inTurn = <T>(builds: readonly T[], round: number): T[] => builds.map((_, i) => builds[(i + round) % builds.length]!);
 
+/**
+ * Waits for a long setup for as long as it gets on: until left() is 0, or it hasn't gone down for stuckMs. A slow runner
+ * takes twice as long as a fast one over the same work, so one limit on the whole of it fails a setup that's only slow.
+ */
+export async function untilDone(
+  what: string,
+  left: () => Promise<number>,
+  { stuckMs, now = Date.now, wait = () => new Promise<void>((r) => void setTimeout(r, 1000)) }: { stuckMs: number; now?(): number; wait?(): Promise<void> },
+): Promise<void> {
+  const all = await left();
+  for (let [least, since, n] = [all, now(), all]; n > 0; n = await left()) {
+    if (n < least) [least, since] = [n, now()];
+    if (now() - since >= stuckMs) throw new Error(`${what} got no further in ${stuckMs / 1000} s: ${n} of ${all} left`);
+    await wait();
+  }
+}
+
 export type Verdict = 'slower' | 'faster' | 'unchanged';
 
 /** The percentiles compared, p95 first: the one a change is told by when both moved. */

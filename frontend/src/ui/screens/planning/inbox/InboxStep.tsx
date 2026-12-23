@@ -35,7 +35,8 @@ export function InboxStep(props: { week: LocalDate; layout: Layout; onNext(): vo
   const process = (item?: string) => nav.openOverlay('process', item ? { planning: week, item } : { planning: week });
   const start = processWords(shown?.length ?? 0, filter);
   // While the Inbox has items, Process them is the step's primary, with Continue beside it.
-  useNextName(shown?.length ? { own: { text: start.text, label: start.name, run: () => process() } } : {});
+  // Until its items are read it says nothing, and the frame holds its button back.
+  useNextName(shown ? (shown.length ? { own: { text: start.text, label: start.name, run: () => process() } } : {}) : null);
   if (!data || !shown) return null;
   const { rows, settings } = data;
   const known = tags ?? [];

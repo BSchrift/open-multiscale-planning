@@ -121,20 +121,29 @@ test('plans the next stretch: a milestone in by name and by dragging, then Finis
   await expect(add).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByRole('button', { name: /^Undo:/ })).toHaveCount(0);
 
-  // By dragging its hollow diamond into the band.
-  const diamond = page.getByRole('button', { name: 'Milestone: Share a loaf, May 1, not in this plan. Update date' });
-  if (phone) await expectTapTarget(diamond);
-  const track = page.getByRole('group', { name: /^Bake a sourdough loaf, Oct 1 to Jun 30/ });
-  const box = (await track.boundingBox())!;
-  const from = (await diamond.boundingBox())!;
-  // The axis runs from two weeks before today to a week after the latest end.
-  const lo = day('2026-10-19');
-  const hi = day('2027-07-07');
-  const x = box.x + ((day('2027-02-15') - lo) / (hi - lo)) * box.width;
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(x, from.y + from.height / 2, { steps: 8 });
-  await page.mouse.up();
+  if (phone) {
+    // The diamonds are drawn only on phone, so its date is set from its row.
+    const date = page.getByRole('button', { name: 'May 1, update date for Share a loaf' });
+    await expectTapTarget(date);
+    await date.click();
+    const form = page.getByRole('form', { name: 'Date for Share a loaf' });
+    await form.getByLabel('Date for Share a loaf').fill('2027-02-15');
+    await form.getByRole('button', { name: 'Set date' }).click();
+  } else {
+    // By dragging its hollow diamond into the band.
+    const diamond = page.getByRole('button', { name: 'Milestone: Share a loaf, May 1, not in this plan. Update date' });
+    const track = page.getByRole('group', { name: /^Bake a sourdough loaf, Oct 1 to Jun 30/ });
+    const box = (await track.boundingBox())!;
+    const from = (await diamond.boundingBox())!;
+    // The axis runs from two weeks before today to a week after the latest end.
+    const lo = day('2026-10-19');
+    const hi = day('2027-07-07');
+    const x = box.x + ((day('2027-02-15') - lo) / (hi - lo)) * box.width;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, from.y + from.height / 2, { steps: 8 });
+    await page.mouse.up();
+  }
   await expect(page.getByRole('button', { name: /^Undo: Added Share a loaf to this plan, Feb 1\d\.$/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove milestone Share a loaf from this plan' })).toHaveAttribute('aria-pressed', 'true');
   await expect(phone ? page.locator('.framebar').getByRole('button', { name: 'Continue with 2 milestones' }) : page.getByRole('button', { name: 'Continue with 2 milestones' })).toBeVisible();
@@ -165,7 +174,7 @@ test('never planned, plans this stretch from today, its end changed, then the ne
   const dates = page.getByRole('form', { name: 'First stretch dates' });
   await dates.getByLabel('Ends').fill('2027-01-31');
   await dates.getByRole('button', { name: 'Set dates' }).click();
-  await expect(page.getByText('Your first stretch: Nov 2 to Jan 31')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nov 2 to Jan 31, change dates' })).toBeVisible();
 
   const steps = page.getByRole('tablist', { name: 'Planning steps' });
   await steps.getByRole('tab', { name: /Projects/ }).click();

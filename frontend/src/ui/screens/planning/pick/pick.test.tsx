@@ -144,7 +144,7 @@ describe('Pick tasks: one list', () => {
     });
     const tasks = await screen.findByRole('region', { name: 'Write the report' });
     const heads = within(tasks).getAllByRole('heading', { level: 4 }).map((h) => h.textContent);
-    expect(heads[0]).toMatch(/^Milestone: Gather notes, Overdue/);
+    expect(heads[0]).toMatch(/^Milestone: Gather notes Overdue/);
     expect(heads.at(-1)).toMatch(/^Project end, Dec 15/);
     expect(within(rowOf('Collect the sources')).getByText(/milestone overdue/)).toBeInTheDocument();
     expect(within(rowOf('Write chapter one')).getByText(/due Nov 9/)).toBeInTheDocument();
@@ -250,7 +250,7 @@ describe('Pick tasks: overdue where it is', () => {
     const report = await screen.findByRole('region', { name: 'Write the report' });
     const ask = within(report).getByRole('group', { name: 'Milestone: Gather notes, Overdue' });
     // The title in ink, and Overdue as a pill.
-    expect(ask).toHaveTextContent('Milestone: Gather notes, OverdueWas due Oct 18. 0 of 1 task done, 2h left.');
+    expect(ask).toHaveTextContent('Milestone: Gather notes OverdueWas due Oct 18. 0 of 1 task done, 2h left.');
     expect(within(ask).getByText('Overdue', { selector: '.pill' }).querySelector('[data-icon="warning"]')).not.toBeNull();
     for (const name of ['Mark milestone done: Gather notes', 'Update date: Gather notes', 'Drop milestone: Gather notes']) expect(within(ask).getByRole('button', { name })).toBeInTheDocument();
     expect(ask.nextElementSibling).toContainElement(rowOf('Collect the sources'));
@@ -797,7 +797,7 @@ describe('Pick tasks on phone', () => {
     await openPlanning({ step: 1, layout: 'phone', seed: seedWeek });
     const ask = await screen.findByRole('group', { name: 'Milestone: Gather notes, Overdue' });
     expect(cardOf('Write the report')).toContainElement(ask);
-    expect(within(ask).getByRole('heading')).toHaveTextContent(/^Milestone: Gather notes, Overdue$/);
+    expect(within(ask).getByRole('heading')).toHaveAccessibleName('Milestone: Gather notes, Overdue');
     const answer = within(ask).getByRole('button', { name: 'Answer: Gather notes, overdue since Oct 18' });
     expect(answer).toHaveAttribute('aria-expanded', 'false');
     expect(within(ask).queryByRole('button', { name: 'Update date: Gather notes' })).toBeNull();

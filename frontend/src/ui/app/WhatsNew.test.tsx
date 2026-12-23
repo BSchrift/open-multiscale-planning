@@ -37,8 +37,12 @@ describe("what's new on the iPhone", () => {
     // The line before the newest two: ids held for other changes can leave gaps between them.
     sawUpTo(WHATS_NEW[2]!.id);
     const first = await renderApp(IPHONE);
-    await settle();
-    const sheet = await screen.findByRole('dialog', { name: TITLE });
+    // The first launch here loads its code too, which React draws up to 0.3 seconds later, and it's idle from then.
+    await vi.waitFor(async () => {
+      await settle();
+      expect(whatsNew()).not.toBeNull();
+    });
+    const sheet = screen.getByRole('dialog', { name: TITLE });
     // The title, then What's new over the update's date and its lines.
     expect(within(sheet).getAllByRole('heading').map((h) => h.textContent)).toEqual([TITLE, "What's new"]);
     expect(within(sheet).getByRole('heading', { name: TITLE, level: 2 })).toBeVisible();

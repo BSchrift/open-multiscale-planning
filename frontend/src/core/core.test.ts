@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { describe, expect, it, vi } from 'vitest';
-import { clockWins, fixedClock, formatClock, nextClock, observeClock, parseClock } from './clock';
+import { clockWins, fixedClock, formatClock, nextClock, observeClock, parseClock, systemClock } from './clock';
 import {
   addDays,
   addMonths,
@@ -93,6 +93,27 @@ const RELEASED = {
     practice: ['id', 'objective_id', 'title', 'target_min', 'per', 'days', 'preferred_times', 'state', 'deleted_at'],
   },
 };
+
+describe("the device's clock", () => {
+  // Working out the reminders asked for the zone once for each open task, after every change: 40 ms on a slowed-down phone
+  // with a year of data, which the letters being typed in Capture waited for.
+  it('asks the device for its zone once however often it is read in one go, and again the next time', async () => {
+    let zone = 'America/Chicago';
+    const asked = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function () {
+      return { resolvedOptions: () => ({ timeZone: zone }) } as Intl.DateTimeFormat;
+    } as never);
+    try {
+      expect(Array.from({ length: 1000 }, () => systemClock.zone()).every((z) => z === zone)).toBe(true);
+      expect(asked).toHaveBeenCalledTimes(1);
+      // The Mac wakes somewhere else.
+      zone = 'Europe/Paris';
+      await Promise.resolve();
+      expect(systemClock.zone()).toBe('Europe/Paris');
+    } finally {
+      asked.mockRestore();
+    }
+  });
+});
 
 describe('hybrid clock', () => {
   it('round trips and sorts as text', () => {

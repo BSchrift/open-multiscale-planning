@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Practice, Project, Task } from '../../../core/types';
 import { openFindable, search } from './existing';
 
@@ -26,6 +26,22 @@ describe('search as you type', () => {
     const once = read;
     expect(['bu', 'buy', 'buy p', 'buy x'].map(matches)).toEqual([1, 1, 1, 0]);
     expect(read).toBe(once);
+  });
+
+  // Each opening reads the tasks again, nearly all as they were, and folding five years of them took longer than the gap
+  // between two of a quick typist's keys.
+  it('folds a text once, though Capture opens again on tasks read anew', () => {
+    const opened = () => openFindable(['Sharpen the chisels', 'Oil the bench'].map((title, i) => task(`s${i}`, title, { kind: 'inbox', notes: `Note ${i} on tools` })), [], [], []);
+    const titles = (typed: string) => search(opened(), typed).flatMap((g) => g.tasks.map((t) => t.title));
+    expect(titles('ben')).toEqual(['Oil the bench']);
+    const lower = vi.spyOn(String.prototype, 'toLowerCase');
+    try {
+      expect(titles('ben')).toEqual(['Oil the bench']);
+      // Only what's typed.
+      expect(lower).toHaveBeenCalledTimes(1);
+    } finally {
+      lower.mockRestore();
+    }
   });
 });
 

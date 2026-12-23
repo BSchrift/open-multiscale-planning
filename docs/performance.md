@@ -91,7 +91,9 @@ What the runs showed beside the numbers:
   overtaken, and catching up was slow: its strip, footer and day's list each read the week and worked it out again, with
   the page held for 0.2 to 0.6 seconds each time on CI's runner, and the next save waited for it. Since 22 December 2026
   the week is read and worked out once for everything on the page (`screens/week/useWeek.ts`), and the page behind Capture
-  on the phone waits until Capture closes (`Db.hold` in `core/db.ts`).
+  on the phone waits until Capture closes (`Db.hold` in `core/db.ts`). Since 23 December the reminders, read again
+  after every change, no longer draw the whole app again with them (`OutOfSight` in `ui/app/Shell.tsx`), which on the
+  phone came as the next capture's first letters were typed, and Capture looks for matches in a pause between keys.
 
 The baseline run took 5 minutes 11 seconds: about a minute to start the stack and build the app, a minute and a half
 to seed the account (35 s) and time the browser and the Mac app, and under three for the iPhone, two of them its first

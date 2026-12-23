@@ -4,7 +4,7 @@
 // time?" first where it lands on a block, and its toast has Undo. A new task's draft never asks: it keeps its overlap.
 // Apart from Capture, which the app's first chunk carries, so Week's data loads only with a calendar.
 
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { weekStart } from '../../../core/dates';
 import { DRAWN_DAY } from '../../../core/slots';
 import type { Layout } from '../../app/registry';
@@ -31,8 +31,9 @@ function Draft(props: { layout: Layout; close(): void; slot: CaptureSlot }) {
   const { landing, takeOff, asking } = useLanding(read?.model.blocks ?? [], week);
   const found = useMemo(() => (read ? findable(read.data, read.model, at, to) : null), [read, at]);
 
+  const find = useCallback((typed: string) => (found ? search(found, typed) : []), [found]);
   const finder: TaskFinder = {
-    find: (typed) => (found ? search(found, typed) : []),
+    find,
     pick: async (key) => {
       const x = found && [...found.todo, ...found.other].find((f) => f.key === key);
       if (!x) return false;

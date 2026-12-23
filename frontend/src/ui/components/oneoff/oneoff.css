@@ -22,10 +22,6 @@
   font-size: var(--fs-label);
   line-height: var(--lh-label);
 }
-/* Add tag starts where the fields do. */
-[data-layout='desktop'] .oneoffform .tagfieldsec > .btn.plain {
-  padding-inline-start: 0;
-}
 [data-layout] .oneoffform > .estslider > .estval {
   grid-area: 1 / 2;
   min-width: 0;
@@ -100,6 +96,22 @@
   white-space: normal;
   text-align: start;
 }
+/* Its capsule hugs the words, which start where the title does; the target round it is clear. */
+[data-layout] .btn.plain.ooday,
+[data-layout] .btn.plain.ooday:is(:hover, :active) {
+  background: none;
+}
+.oodayword {
+  margin-inline: calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--wash);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.ooday:is(:hover, :active) > .oodayword {
+  background: var(--pressed);
+}
 [data-layout='desktop'] .btn.plain.ooday {
   --reach: calc((var(--tap-compact) - 1lh) / 2);
   --aside: var(--space-1);
@@ -115,7 +127,10 @@
 }
 /* Each button keeps its words on one line, and the last wraps under when they don't all fit. */
 :root:not([data-text='large']) .oodate > .btnrow > .btn {
-  flex-shrink: 0;
+  flex: 0 0 auto;
+}
+:root:not([data-text='large']) .oodate > .btnrow > .btn.grow {
+  flex-grow: 1;
 }
 /* At the large text sizes the editor takes the row's whole width, under its tick. */
 :root[data-text='large'] [data-layout='phone'] .tickrow .oodate {

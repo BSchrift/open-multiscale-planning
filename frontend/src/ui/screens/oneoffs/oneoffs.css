@@ -17,6 +17,13 @@
   margin-inline-start: auto;
 }
 
+/* On desktop the tag filter follows the title, on the rest of its line. */
+[data-layout='desktop'] .oneoffs .pageheadsum {
+  display: flex;
+  flex: 1 1 8em;
+  min-width: 0;
+}
+
 /* The slot measures itself, so it says how wide it is to wrap by: its Tags button, or with tags chosen the whole line. */
 [data-layout='phone'] .oocontrols > .tagslot {
   flex: 1 1 5em;

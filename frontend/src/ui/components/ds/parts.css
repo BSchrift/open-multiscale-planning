@@ -23,6 +23,14 @@
   height: 0;
 }
 
+/* Past the pane's own padding, which a sticky top counts from, to the very top; across the gutters on phone. */
+[data-layout='desktop'] .pageheadfold {
+  top: calc(-1 * var(--space-6));
+}
+[data-layout='phone'] .pageheadfold {
+  top: calc(-1 * var(--pane-start));
+  margin-inline: calc(-1 * var(--space-4));
+}
 .pageheadfold > span {
   position: absolute;
   inset-inline: 0;
@@ -36,6 +44,9 @@
   font-weight: var(--fw-strong);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+[data-layout='phone'] .pageheadfold > span {
+  padding-inline: var(--space-4);
 }
 
 .pageheadrow {

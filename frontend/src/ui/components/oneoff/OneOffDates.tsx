@@ -167,7 +167,7 @@ export function useOneOffDay(task: Task): { control: ReactNode; editor: ReactNod
         aria-label={`${day ? `${day.shown}, ${verb.toLowerCase()}` : verb} for ${task.title}`}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        {day?.shown ?? verb}
+        <span className="oodayword">{day?.shown ?? verb}</span>
       </Button>
     ),
     editor: open && <OneOffDateForm task={task} onClose={close} />,

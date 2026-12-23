@@ -11,6 +11,7 @@ import type { LocalDate } from '../../../core/types';
 import { useStickyState } from '../../app/store';
 import { useDayRows } from '../../components/day/useDayRows';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 import { NewTimeRow } from './NewTimeRow';
 import { useRowActions } from './useRowActions';
@@ -104,8 +105,7 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
             </Button>
           )}
         </div>
-        {!folded && (
-          <div id={listId}>
+        <Fold open={!folded} id={listId}>
             <NewTimeRow rows={before} today={today} />
             {shown.length > 0 && <ul className="dllist">{shown.map(draw)}</ul>}
             {done.length > 0 && more === 0 && (
@@ -113,9 +113,10 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
                 {done.length} done
               </Button>
             )}
-            {showDone && more === 0 && done.length > 0 && <ul className="dllist">{done.map(draw)}</ul>}
-          </div>
-        )}
+            <Fold open={showDone && more === 0 && done.length > 0}>
+              <ul className="dllist">{done.map(draw)}</ul>
+            </Fold>
+        </Fold>
       </div>
       {actions.shown}
     </section>

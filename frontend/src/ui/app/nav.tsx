@@ -7,11 +7,14 @@
 //   nav.openOverlay('capture');            // above everything
 //
 // Each tab keeps its page and scroll: panes stay mounted but hidden. Tapping the tab you're on goes to its root.
+// Going to a tab, into a page and back out of it slides the screen the way the change went (motion.ts).
 
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { areaOn, DESKTOP_TABS, PHONE_TABS, tabForArea, tabLabel } from './registry';
 import type { AreaId, Layout, RouteParams, TabId } from './registry';
+import { screenMoves } from './motion';
+import type { ScreenMotion } from './motion';
 
 export interface Route {
   area: TabId;
@@ -25,7 +28,7 @@ export interface Overlay {
   params: RouteParams;
 }
 
-interface NavState {
+export interface NavState {
   tab: TabId;
   stacks: Partial<Record<TabId, Route[]>>;
   flow: Overlay | null;
@@ -85,6 +88,22 @@ export function useOverlay(): Overlay | null {
 const root = (tab: TabId): Route => ({ area: tab, params: {} });
 const stackOf = (state: NavState, tab: TabId): Route[] => state.stacks[tab] ?? [root(tab)];
 
+/**
+ * Which way a change moves the screen, from what it did: forward into a page, from this tab or another, as from Search;
+ * back out of one; and, to another tab, across the tabs in their order (`tabs`), from the right to one further right or
+ * further down the sidebar, from the left to one the other way. A press of a tab's button (`byTab`) always goes across,
+ * even onto a page opened there from the tab left. Nothing for a flow, which covers the screen in its own way, or when
+ * the tab's pages stay as they were.
+ */
+export function screenMotion(was: NavState, now: NavState, tabs: readonly TabId[], byTab = false): ScreenMotion | null {
+  if (was.flow || now.flow) return null;
+  const [from, to] = [stackOf(was, was.tab), stackOf(now, now.tab)];
+  if (was.tab === now.tab) return to.length === from.length ? null : to.length > from.length ? 'forward' : 'back';
+  if (!byTab && to[to.length - 1]!.returnTab === was.tab) return 'forward';
+  if (!byTab && from[from.length - 1]!.returnTab === now.tab) return 'back';
+  return tabs.indexOf(now.tab) > tabs.indexOf(was.tab) ? 'next' : 'previous';
+}
+
 export function NavProvider(props: { layout: Layout; initial?: Route; children: ReactNode }) {
   const { layout, initial, children } = props;
   const [state, setState] = useState<NavState>(() => {
@@ -97,6 +116,16 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
       topSignal: 0,
     };
   });
+  // Which way a change moves the screen, said as it's worked out, for the page it shows to come in that way as it's
+  // drawn (Shell.tsx). Said again on each change, so a later one wins, and dropped once drawn, so nothing else uses it.
+  const move = useCallback((change: (s: NavState) => NavState, byTab = false) => {
+    setState((s) => {
+      const now = change(s);
+      screenMoves(screenMotion(s, now, layout === 'phone' ? PHONE_TABS : DESKTOP_TABS, byTab));
+      return now;
+    });
+  }, [layout]);
+  useLayoutEffect(() => screenMoves(null));
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const openOverlay = useCallback((area: AreaId, params: RouteParams = {}) => setOverlay({ area, params }), []);
   const closeOverlay = useCallback(() => setOverlay(null), []);
@@ -104,7 +133,7 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
   const go = useCallback(
     (to: AreaId, params: RouteParams = {}) => {
       const area = areaOn(to, layout);
-      setState((s) => {
+      move((s) => {
         const tab = tabForArea(area, layout);
         const isRoot = area === tab && Object.keys(params).length === 0;
         const returnTab = tab === s.tab ? undefined : s.tab;
@@ -119,28 +148,30 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
         return { ...s, tab, flow: null, stacks: { ...s.stacks, [tab]: stack } };
       });
     },
-    [layout],
+    [layout, move],
   );
 
   const selectTab = useCallback((to: TabId) => {
     // A widget's This week link selects Week, which on phone is Today's.
     const tab = areaOn(to, layout);
-    setState((s) =>
-      s.tab === tab && !s.flow
-        ? { ...s, stacks: { ...s.stacks, [tab]: [root(tab)] }, topSignal: s.topSignal + 1 }
-        : { ...s, tab, flow: null, stacks: { ...s.stacks, [tab]: stackOf(s, tab) } },
+    move(
+      (s) =>
+        s.tab === tab && !s.flow
+          ? { ...s, stacks: { ...s.stacks, [tab]: [root(tab)] }, topSignal: s.topSignal + 1 }
+          : { ...s, tab, flow: null, stacks: { ...s.stacks, [tab]: stackOf(s, tab) } },
+      true,
     );
-  }, [layout]);
+  }, [layout, move]);
 
   const back = useCallback(() => {
-    setState((s) => {
+    move((s) => {
       const stack = stackOf(s, s.tab);
       const top = stack[stack.length - 1]!;
       if (stack.length < 2) return s;
       const stacks = { ...s.stacks, [s.tab]: stack.slice(0, -1) };
       return { ...s, stacks, tab: top.returnTab ?? s.tab };
     });
-  }, []);
+  }, [move]);
 
   const value = useMemo<Nav>(() => {
     const stack = stackOf(state, state.tab);

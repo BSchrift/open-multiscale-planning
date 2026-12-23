@@ -61,8 +61,9 @@ test("a tab's page is out of the layout while another tab shows, and comes back 
 
   await tabButton(page, 'Today').click();
   await expect(pane(page, 'Today')).toBeVisible();
+  // Out of the layout once Today has come in over it.
   const hidden = page.locator(".pane[aria-label='Inbox']");
-  expect(await hidden.evaluate((el) => getComputedStyle(el).display)).toBe('none');
+  await expect.poll(() => hidden.evaluate((el) => getComputedStyle(el).display)).toBe('none');
 
   await tabButton(page, 'Inbox').click();
   await expect(inbox).toBeVisible();

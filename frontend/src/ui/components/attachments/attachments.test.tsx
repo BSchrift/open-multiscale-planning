@@ -67,8 +67,8 @@ async function open(options: HarnessOptions & { signedIn?: boolean; layout?: Lay
 const photoFile = (name = 'Whiteboard.png', size = 3) => new File([new Uint8Array(size)], name, { type: 'image/png' });
 
 describe('attachments in the popup', () => {
-  // As Address takes focus, the iPhone settles which fields its keyboard bar's arrows reach, and leaves out one that
-  // something covers, as the popup's buttons do a field scrolled under them.
+  // As Address takes focus, the iPhone settles which fields its keyboard bar's arrows reach, and leaves out one that's
+  // covered or off the screen.
   it("Add link shows both of its fields before Address takes focus, so the keyboard's Next reaches the name", async () => {
     const { section } = await open({ signedIn: false });
     const scrolled: [Element, unknown, boolean][] = [];

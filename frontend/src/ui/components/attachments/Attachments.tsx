@@ -296,8 +296,8 @@ function LinkForm(props: { onAdd(link: NewAttachment): unknown; onCancel(): void
   const ids = { url: useId(), name: useId() };
   const form = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLInputElement>(null);
-  // Not autoFocus, which brings only Address into view. As a field takes focus, the iPhone settles which fields its
-  // keyboard bar's arrows reach, leaving out any that something covers, as the popup's buttons then did the name.
+  // Not autoFocus: the iPhone settles which fields its keyboard bar's arrows reach as a field takes focus, before the
+  // page scrolls to it, and leaves out any that's covered or off the screen, as the name then was.
   useLayoutEffect(() => {
     form.current?.scrollIntoView?.({ block: 'nearest' });
     first.current?.focus();

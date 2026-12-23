@@ -181,8 +181,7 @@ final class CaptureUITests: ShellTestCase {
         app.toolbars.firstMatch.buttons["Done"].tap()
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: patience), "the keyboard is still up. On screen:\n\(app.debugDescription)")
         app.tapWeb("Add this day and time: Tomorrow, 4pm", until: app.webButton("Clear day"))
-        // Time range and Set time are pressed or not, so iOS calls them switches.
-        app.tap(app.page.switches["Time range"], until: app.webElement(startingWith: "Tomorrow, between 4pm and "))
+        app.tap(app.webElement("Time range"), until: app.webElement(startingWith: "Tomorrow, between 4pm and "))
         XCTAssertFalse(app.webElement("Starts at").exists, "Starts at is still there with Time range")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Capture with Time range"

@@ -579,6 +579,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const [menu, setMenu] = useState(false);
   const [adding, setAdding] = useState<Exclude<AddKind, 'task'> | null>(null);
   const [changing, setChanging] = useState(false);
+  const datesId = useId();
   const leaveDates = useRef<(() => boolean) | null>(null);
   // The Inbox as Process opened on it, so the step can say what it sorted once Process closes.
   const [ran, setRan] = useState<string[] | null>(null);
@@ -879,14 +880,18 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       <span className={phone ? 'small quiet grow' : undefined}>
         {datesLabel}: {range(st)}{' '}
       </span>
-      {!changing && (
-        <button className="link small" type="button" onClick={() => setChanging(true)}>
-          Change
-        </button>
-      )}
+      {/* In place on desktop, under it, where pressing it again leaves the dates as Esc does; in a sheet on phone. */}
+      <button
+        className="link small"
+        type="button"
+        {...(phone ? { 'aria-haspopup': 'dialog' } : { 'aria-expanded': changing, 'aria-controls': datesId })}
+        onClick={() => (changing ? leaveDates.current?.() : setChanging(true))}
+      >
+        Change
+      </button>
     </>
   );
-  const nextDates = changing && (
+  const nextDates = (
     <NextDates data={data} st={st} first={first} held={held?.change ?? null} onClose={() => setChanging(false)} leaveRef={leaveDates} />
   );
   const fitBar = step !== 'finish' && <FitBlock fit={fit} />;
@@ -1004,7 +1009,9 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
           </Button>
         </div>
       </div>
-      {nextDates}
+      <Fold open={changing} id={datesId}>
+        {nextDates}
+      </Fold>
       <div className="stepsnav">
         <Button size="compact" className="steparrow" type="button" aria-label="Previous step" disabled={at === 0} onClick={() => go(steps[at - 1]!)}>
           <Icon name="chevron-left" />

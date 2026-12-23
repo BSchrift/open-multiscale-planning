@@ -27,9 +27,13 @@ function gapBeside(fold: HTMLElement): number {
   return column ? parseFloat(style.rowGap) || 0 : 0;
 }
 
-/** The button that opens and shuts it: the one naming it in aria-controls, else the nearest before it that says it's shut. */
+/** The button naming it in aria-controls. */
+const naming = (fold: HTMLElement) =>
+  (fold.id && [...document.querySelectorAll<HTMLElement>('[aria-controls]')].find((b) => b.getAttribute('aria-controls')!.split(/\s+/).includes(fold.id))) || null;
+
+/** The button that opens and shuts it: the one naming it, else the nearest before it that says it's shut. */
 function control(fold: HTMLElement): HTMLElement | null {
-  const named = fold.id && [...document.querySelectorAll<HTMLElement>('[aria-controls]')].find((b) => b.getAttribute('aria-controls')!.split(/\s+/).includes(fold.id));
+  const named = naming(fold);
   if (named) return named;
   for (let box = fold.parentElement; box; box = box.parentElement) {
     const before = [...box.querySelectorAll<HTMLElement>('[aria-expanded="false"]')].filter((b) => b.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -40,18 +44,22 @@ function control(fold: HTMLElement): HTMLElement | null {
 
 /**
  * `className` goes on the box that holds the content, as on the element the content would have been put in. `as="span"`
- * draws it in spans, for a part of a line inside a button.
+ * draws it in spans, for a part of a line inside a button. `notice` is for one that comes and goes with no button of its
+ * own, so focus in it as it closes isn't moved to another's.
  */
-export function Fold(props: { open: boolean; children: ReactNode; id?: string; className?: string; as?: 'span' }) {
+export function Fold(props: { open: boolean; children: ReactNode; id?: string; className?: string; as?: 'span'; notice?: boolean }) {
   const { open } = props;
   const ref = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>(open ? 'open' : 'closed');
   // Focus inside as it starts to close, as on a Cancel in it, goes to its button rather than with what goes.
   const refocus = useRef(false);
+  // Whether a button named it while it was open. One that goes with what the fold held, as "1 done" does with the last row
+  // unticked, leaves focus to whatever shut it, rather than to some other section's button.
+  const named = useRef(false);
   // A tap while it moves turns it around from where it is.
   const now: Phase = open ? (phase === 'closed' ? 'start' : phase === 'closing' ? 'opening' : phase) : phase === 'closed' ? phase : 'closing';
   if (now !== phase) {
-    if (now === 'closing') refocus.current = !!ref.current?.contains(document.activeElement);
+    if (now === 'closing') refocus.current = !props.notice && !!ref.current?.contains(document.activeElement);
     setPhase(now);
   }
   // What it showed while open, kept while it closes, as what it's given may go with the choice that closes it.
@@ -62,8 +70,12 @@ export function Fold(props: { open: boolean; children: ReactNode; id?: string; c
   useLayoutEffect(() => {
     const el = ref.current;
     const turn = ++settled.current;
+    if (el && phase !== 'closing' && phase !== 'closed') named.current = !!naming(el);
     if (!el || phase === 'open' || phase === 'closed') return;
-    if (phase === 'closing' && refocus.current) control(el)?.focus();
+    if (phase === 'closing' && refocus.current) {
+      if (named.current && !naming(el)) (document.activeElement as HTMLElement | null)?.blur();
+      else control(el)?.focus();
+    }
     refocus.current = false;
     const end = phase === 'closing' ? 'closed' : 'open';
     if (still()) return setPhase(end);
@@ -74,9 +86,15 @@ export function Fold(props: { open: boolean; children: ReactNode; id?: string; c
       return setPhase('opening');
     }
     const moving = [el, el.firstElementChild].flatMap((box) => box?.getAnimations?.() ?? []);
+    if (!moving.length) return setPhase(end);
     // Taller than the window, most of what moved would be out of sight while each frame laid out the page again.
     if ((el.firstElementChild as HTMLElement).offsetHeight > innerHeight) for (const a of moving) a.finish();
-    if (!moving.length) return setPhase(end);
+    else {
+      // Its time starts once the browser has drawn it where it starts from: a slow phone can take longer than the whole
+      // motion to draw that frame, and what's under it would jump rather than slide.
+      for (const a of moving) a.pause();
+      requestAnimationFrame(() => requestAnimationFrame(() => turn === settled.current && moving.forEach((a) => a.play())));
+    }
     // A motion cut short, as when its page is hidden while it moves, ends it too; one turned around has a later turn.
     void Promise.allSettled(moving.map((a) => a.finished)).then(() => turn === settled.current && setPhase(end));
   }, [phase]);

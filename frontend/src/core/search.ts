@@ -65,20 +65,23 @@ export interface Matcher {
   readonly empty: boolean;
   /** Whether an item has every tag typed, and every word typed starts a word of one of its texts or tags. */
   test(texts: readonly (string | null | undefined)[], tags?: readonly string[] | null): boolean;
+  /** Whether every word typed starts a word of one of these, each already as words() gives it. */
+  among(fields: readonly string[]): boolean;
 }
 
 export function matcher(typed: string, known: readonly string[] = []): Matcher {
   const query = readQuery(typed, known);
   const needles = query.words.map(needle);
+  const among = (fields: readonly string[]) => needles.every((n) => fields.some((f) => f.includes(n)));
   return {
+    among,
     query,
     empty: !needles.length && !query.tags.length,
     test(texts, tags) {
       const own = tags ?? [];
       if (!query.tags.every((tag) => own.includes(tag))) return false;
       if (!needles.length) return true;
-      const fields = [...texts.map(words), words(own.join(' '))];
-      return needles.every((n) => fields.some((f) => f.includes(n)));
+      return among([...texts.map(words), words(own.join(' '))]);
     },
   };
 }

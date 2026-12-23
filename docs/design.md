@@ -135,8 +135,9 @@ controls' names says its words in full.
 - **Sections and screens:** one way each, in `styles/motion.css`, for every screen.
   - A section that opens in place (`Fold`, below) eases its height open from nothing and back in `--dur-slow`, the
     duration of larger surfaces, its content fading in `--dur-medium`, both on `--ease`. The content keeps its own
-    height and is revealed, never squeezed. A section taller than the window opens and closes at once, since most of
-    what moved would be out of sight. Closed from inside, as by a Cancel in it, focus goes to the button that turns it.
+    height and is revealed, never squeezed. Its time starts once its first frame is drawn, so a slow phone still shows
+    all of it. A section taller than the window opens and closes at once, since most of what moved would be out of
+    sight. Closed from inside, as by a Cancel in it, focus goes to the button that turns it.
   - Done tasks that Show N done brings among the others fade in where they go, in that list only; Hide done takes them
     away at once.
   - As the screen changes it slides, in `--dur-slow` on `--ease`, the way the navigation went, which `nav.tsx` works
@@ -223,9 +224,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   `more`) and `live`.
   Hidden from screen readers; the control around it carries the name.
 - **`Button`**: `<Button variant="primary">Save</Button>`. Variants: `primary` (the one filled button in a view),
-  `secondary` (the default, outlined at 3:1), `quiet` (text), `destructive` (outlined, or `filled` when it's the
-  confirming choice), `icon` (only an icon, named in full by `label`) and `link` (an underlined action inside a line
-  of text). `size="compact"` is 36px on desktop and changes nothing on phone, where every button is 44pt. `icon` and
+  `secondary` (the default, outlined at 3:1), `quiet` (text, flush with the text above it at every size), `destructive`
+  (outlined, or `filled` when it's the confirming choice), `icon` (only an icon, named in full by `label`) and `link` (an
+  underlined action inside a line of text). `size="compact"` is 36px on desktop and changes nothing on phone, where every
+  button is 44pt. `icon` and
   `iconEnd` put an icon before or after the label. Without a `type` it behaves as a plain `<button>`, so one in a form
   submits it. `pills` is a quiet button that holds pills, outlined at 3:1 to show they're chosen, as the tag filter's
   is when on: the look only, so it says nothing to a screen reader. A list row's equal choices on phone, as on Pick and
@@ -254,11 +256,27 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   in a form whose labels sit above their fields, `className="stacked"` puts "Add to" above the pills in the label style.
   It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
   toggle the pills while one has focus.
-- **`Segmented`**: two or three views of one thing, such as Calendar and List.
+- **`Segmented`**: two or three views of one thing, such as Calendar and List. `wide` makes it as wide as the fields
+  around it, its choices sharing the width.
+- **A task's day and time** (`TimeFields`, with `.whenfield`, `.whenline` and `.whenadd` in `shell.css`): one section in
+  Capture, the task popup and One offs' add form. Day, then Add time or Time, then Deadline. Each label sits above its
+  fields, or in desktop's Capture in the column Time estimate's label is in, every control starting at one edge. A field
+  and its Clear button share a line and a height, the button at the line's end, so Clear day sits over Clear time; at
+  the larger text sizes each field takes the whole width and the Clear button a line of its own at the end, Day's and
+  Time's together. Add day, Add end date, Add time and Add end time are quiet buttons under what they add to. Time is
+  "Time", and a `wide` `Segmented` chooses Time range or Set time. A set time is one time, Starts at, labelled over it,
+  until Add end time (once there's a start) shows Ends at beside it, also labelled; a range is two times either side of
+  "to". Ends at is never kept: it's the start and the Time estimate together, and typing an end sets the estimate. Its
+  label says the length too, "Ends at · 1h", since the estimate's slider may be off screen; an Ends at emptied goes back
+  to Add end time, the estimate as it was. Add tag lines up with them, its plus as big and growing with the text alike.
+  Capture shows no Deadline with a time, since its start places a block; the popup and the form keep it with a set
+  time, which places itself only when that time is free. Capture's Add day stays a link in its foot, beside Add details.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
-- **Sliders**: `EstimateSlider` sets a time estimate or an aim. Every `<input type="range">` takes one look from
-  `shell.css`: a 6px `--line` track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under
-  3:1. The hour slider in Settings draws its own two handles.
+- **Sliders**: `EstimateSlider` sets a time estimate or an aim. Its value keeps the width of its none label, such as
+  No estimate, whatever it reads, so the track keeps its length and place; on phone the label takes its words' room
+  first, on one line at the usual sizes. Every `<input type="range">` takes one look from `shell.css`: a 6px `--line`
+  track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under 3:1. The hour slider in
+  Settings draws its own two handles.
 - **`Card`**: a section card named by its heading, with the section's actions beside it.
 - **`ListRow`**: a row's title and meta line, then its trailing icons in one fixed column, so a pencil and a chevron
   line up from row to row.
@@ -319,7 +337,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   reached, then it's hidden and gone. Its content is there as it opens, so focus can go into it straight away. A second
   tap while it moves turns it back from where it is. `className` goes on the box that holds the content, as on the
   element the content was in. `as="span"` draws it in spans, for a line inside a button that shows only while its
-  section is shut or open. It draws nothing of its own, so the reference page doesn't hold it; its component test does.
+  section is shut or open. `notice` is for one with no button of its own, such as Today's scheduling conflict on phone:
+  focus in it as it closes isn't moved to another section's button. It draws nothing of its own, so the reference page doesn't hold it; its component test does.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
   opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
   (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
@@ -391,6 +410,11 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 - **Do** give each view one filled button. **Don't** fill a second one to make it stand out; make it secondary.
 - **Do** say a state with a shape, an icon and a word. **Don't** say it with colour alone, and don't strike anything
   but Done.
+- **Do** give a heading that stays pinned as a list scrolls an opaque ground, a wash going over the card's own colour.
+  **Don't** let what's under it show through.
+- **Do** let a list's second column, or a row's buttons, go underneath when a window is too narrow for both. **Don't**
+  squeeze a row's name into what's left.
+- **Do** keep a line still as something shows in it for a moment, by giving that a place that's already there.
 - **Do** add a new component to this page and the reference page in the same change. **Don't** add a token for one
   screen: change the design, here, or use what's there.
 

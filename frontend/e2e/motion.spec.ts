@@ -5,10 +5,12 @@
 // between tabs, the new page comes in from the side its tab is on and pushes the page left out the other. The page left
 // stays drawn, out of reach, until the new one has come in. Each ends with nothing left running and focus where it was
 // or on the new page, the page takes taps while it comes in, nothing scrolls sideways, and with reduced motion nothing
-// runs at all. No fixed waits: each waits on the motion's own end, or holds it where the test looks.
+// runs at all. No fixed waits, and nothing read a number of frames after a tap, which on a busy machine can be after the
+// motion has ended: each waits on the motion's own end, or holds it where the test looks from the moment it starts.
 import { actMidSlide, chooseFromMenu, expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openSeeded, pane, textSize } from './seed';
+import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
+import { openSeeded, pane, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -55,6 +57,8 @@ declare global {
       screens: { page: string | null; way: string | undefined; focus: string | null; drawn: boolean; coming: Moving; leaving: Moving[]; sideways: boolean }[];
     };
     moved: Moved[];
+    /** What a test holds part way (hold, below), and what lets it run on. */
+    holding?: { held: Map<Animation, Element>; stop(): void; go(): void };
   }
 }
 
@@ -110,6 +114,8 @@ async function moved(page: Page): Promise<Moved[]> {
  * Counts each fold's transition as it starts, each row's fade in with its text, and each page as it starts to come in,
  * with the way it came and whether its screen had drawn. For each page it also stops every page moving at a quarter of
  * the way through, notes where each is, how it's drawn and whether anything scrolls sideways, then lets them run on.
+ * Rows and pages are noted as they're marked to move (app/motion.ts), before the browser draws a frame: by the event that
+ * says a motion has started, one that took a single slow frame is over, and no longer marked.
  */
 async function watchMotion(page: Page) {
   await page.addInitScript(() => {
@@ -119,10 +125,8 @@ async function watchMotion(page: Page) {
       const fold = e.target as Element;
       if (fold.classList?.contains('foldbox') && !fold.closest('button') && (e as TransitionEvent).propertyName === 'grid-template-rows') window.motion.folds++;
     });
-    document.addEventListener('animationstart', (e) => {
-      const el = e.target as HTMLElement;
-      if (el.hasAttribute?.('data-arrive')) window.motion.arrived.push(el.textContent ?? '');
-      if (!el.classList?.contains('pane') || !el.dataset.enter || (e as AnimationEvent).animationName !== 'screen-in') return;
+    const seen = new WeakSet<Animation>();
+    const note = (el: HTMLElement) => {
       const moving = [...document.querySelectorAll<HTMLElement>('.pane[data-enter], .pane[data-leave]')];
       const motions = moving.flatMap((p) => p.getAnimations());
       // As each was: one a test holds stays held.
@@ -151,21 +155,71 @@ async function watchMotion(page: Page) {
         m.currentTime = was[i]![0] ?? 0;
         if (was[i]![1] !== 'paused') m.play();
       });
-    });
+    };
+    new MutationObserver(() => {
+      for (const row of document.querySelectorAll<HTMLElement>('[data-arrive]')) {
+        const [fade] = row.getAnimations();
+        if (!fade || seen.has(fade)) continue;
+        seen.add(fade);
+        window.motion.arrived.push(row.textContent ?? '');
+      }
+      const page = document.querySelector<HTMLElement>('.pane[data-enter]');
+      const slide = page?.getAnimations().find((a) => (a as CSSAnimation).animationName === 'screen-in');
+      if (!page || !slide || seen.has(slide)) return;
+      seen.add(slide);
+      // A turn later: the still copy of a page that back takes away is put in just after the change (leaveCopy).
+      queueMicrotask(() => note(page));
+    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-enter', 'data-arrive'] });
   });
 }
 
-/** Holds every page moving `ms` into its motion, once the page coming in has started, so a test can look and tap mid-way; `go` lets them run on. */
-async function holdPages(page: Page, ms = 125) {
-  await page.waitForFunction(() => document.querySelector('.pane[data-enter]')?.getAnimations().some((a) => a.playState === 'running'));
-  await page.evaluate((at) => {
-    for (const a of [...document.querySelectorAll('.pane')].flatMap((p) => p.getAnimations())) {
-      a.pause();
-      a.currentTime = at;
-    }
-  }, ms);
-  return { go: () => page.evaluate(() => document.querySelectorAll<HTMLElement>('.pane').forEach((p) => p.getAnimations().forEach((a) => a.play()))) };
+/**
+ * Holds everything `selector` names `ms` into its motion, from the moment `press` starts it and before the browser has
+ * drawn a frame of it, so however slow the machine is, it's there for a test to look at and tap. Held by a rate of 0
+ * rather than a pause, since a fold plays its own motion once it has been drawn where it starts (Fold.tsx). Held by the
+ * time one of `starts` is; `go` lets it all run on. A later hold takes over from one not let go, whose motions stay where
+ * they're held until `press` turns them around.
+ */
+async function hold(page: Page, selector: string, starts: string, ms: number, press: () => Promise<void>) {
+  await page.evaluate(
+    ([s, at]) => {
+      window.holding?.stop();
+      const before = [...(window.holding?.held.keys() ?? [])];
+      const held = new Map<Animation, Element>();
+      const watch = new MutationObserver(() => {
+        for (const el of document.querySelectorAll(s)) {
+          for (const a of el.getAnimations()) {
+            if (held.has(a) || before.includes(a) || a.playState === 'finished') continue;
+            held.set(a, el);
+            a.playbackRate = 0;
+            a.currentTime = at;
+          }
+        }
+      });
+      watch.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-moving', 'data-shut', 'data-enter', 'data-leave'] });
+      window.holding = {
+        held,
+        stop: () => watch.disconnect(),
+        go() {
+          watch.disconnect();
+          for (const a of [...before, ...held.keys()]) {
+            // One that a later change has replaced, or that an earlier go let run out, has nothing left to play.
+            if (a.playState === 'idle' || a.playState === 'finished') continue;
+            a.playbackRate = 1;
+            a.play();
+          }
+        },
+      };
+    },
+    [selector, ms] as const,
+  );
+  await press();
+  await page.waitForFunction((s) => [...window.holding!.held.values()].some((el) => el.matches(s)), starts);
+  return { go: () => page.evaluate(() => window.holding!.go()) };
 }
+
+/** Holds the pages a change of screen moves, `ms` in. */
+const holdPages = (page: Page, press: () => Promise<void>, ms = 125) => hold(page, '.pane', '.pane[data-enter]', ms, press);
 
 /** Where a page is, as a share of its width from where it rests, and where its edges are. */
 const placed = (page: Page, selector: string) =>
@@ -177,32 +231,19 @@ const placed = (page: Page, selector: string) =>
     return { x: ((r.left - from) / r.width) * 100, shift: r.left - from, left: r.left, right: r.right, from: el.style.getPropertyValue('--from') };
   }, selector);
 
-/** Holds a fold's motion `ms` in, once it has started; `go` lets it run on. */
-async function holdFold(page: Page, selector: string, ms: number) {
-  await page.waitForFunction((s) => document.querySelector(s)?.getAnimations().some((a) => a.playState === 'running'), selector);
-  await page.evaluate(
-    ([s, at]) => {
-      const box = document.querySelector(s)!;
-      for (const a of [box, box.firstElementChild!].flatMap((el) => el.getAnimations())) {
-        a.pause();
-        a.currentTime = at;
-      }
-    },
-    [selector, ms] as const,
-  );
-  return { go: () => page.evaluate(() => document.getAnimations().forEach((a) => a.play())) };
-}
+/** Holds a fold's motion, its height's and its content's, `ms` in. */
+const holdFold = (page: Page, selector: string, ms: number, press: () => Promise<void>) => hold(page, `${selector}, ${selector} > .foldin`, selector, ms, press);
 
 /**
- * Waits for every motion that ends to end, then says how many are still running, which should be none. The 0.01ms
- * transitions shell.css gives every colour change with reduced motion aren't motion, and WebKit leaves some at their
- * start, so they don't count.
+ * Waits for every motion that ends to end, then says how many are still running, which should be none. A fold's counts
+ * from the tap, before its time has started (Fold.tsx). The 0.01ms transitions shell.css gives every colour change with
+ * reduced motion aren't motion, and WebKit leaves some at their start, so they don't count.
  */
 async function stillRunning(page: Page): Promise<number> {
   return page.evaluate(async () => {
     const finite = () => document.getAnimations().filter((a) => {
       const timing = a.effect?.getComputedTiming();
-      return a.playState === 'running' && timing?.endTime !== Infinity && Number(timing?.duration) > 1;
+      return (a.playState === 'running' || a.playState === 'paused') && timing?.endTime !== Infinity && Number(timing?.duration) > 1;
     });
     await Promise.allSettled(finite().map((a) => a.finished));
     await Promise.allSettled(finite().map((a) => a.finished));
@@ -266,8 +307,7 @@ test('a fold eases open and shut, revealing its content at its own height, keepi
   await expect(goal).toBeFocused();
 
   // Part way open, the fold is part of its height and what's in it is at its own: revealed, not squeezed.
-  await page.keyboard.press('Enter');
-  const held = await holdFold(page, '.goal > .foldbox', 60);
+  const held = await holdFold(page, '.goal > .foldbox', 60, () => page.keyboard.press('Enter'));
   const part = await box(page, '.goal > .foldbox');
   expect(part).toBeGreaterThan(0);
   expect(part).toBeLessThan(full);
@@ -339,17 +379,15 @@ test('a second tap while a fold moves turns it around from where it is', async (
   await openGoals(page);
   const goal = pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ });
   const fold = pane(page, 'Goals').locator('.goal > .foldbox');
-  await goal.click();
-  const held = await holdFold(page, '.goal > .foldbox', 60);
+  await holdFold(page, '.goal > .foldbox', 60, () => goal.click());
   await expect(fold).toHaveAttribute('data-moving');
   const part = await box(page, '.goal > .foldbox');
-  await goal.click();
-  await expect(goal).toHaveAttribute('aria-expanded', 'false');
+  expect(part).toBeGreaterThan(0);
   // Shutting from where it was, not from open or shut.
-  const turned = await box(page, '.goal > .foldbox');
-  expect(turned).toBeGreaterThan(0);
-  expect(turned).toBeLessThanOrEqual(part + 1);
-  await held.go();
+  const turned = await holdFold(page, '.goal > .foldbox', 0, () => goal.click());
+  await expect(goal).toHaveAttribute('aria-expanded', 'false');
+  expect(Math.abs((await box(page, '.goal > .foldbox')) - part)).toBeLessThanOrEqual(1);
+  await turned.go();
   expect(await stillRunning(page)).toBe(0);
   await expect(fold).toBeHidden();
   await goal.click();
@@ -359,20 +397,70 @@ test('a second tap while a fold moves turns it around from where it is', async (
 
 test('a fold taller than the window opens and shuts at once', async ({ page }) => {
   await openGoals(page, tall);
-  // A frame after the tap: the short fold still moves, the tall one has opened.
-  const movingAfterTap = (name: string) =>
+  // As the tap is handled, before a frame: the short fold has all its motion to come, and the tall one's is already over.
+  const movesOnTap = (name: string) =>
     page.evaluate(async (name) => {
       const goal = [...document.querySelectorAll<HTMLElement>('.pane:not([aria-hidden="true"]) .goal')].find((g) => g.textContent!.includes(name))!;
       goal.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
-      await new Promise(requestAnimationFrame);
-      await new Promise(requestAnimationFrame);
-      return goal.querySelector(':scope > .foldbox')!.hasAttribute('data-moving');
+      // React draws the change in a microtask queued as the click was handled.
+      await Promise.resolve();
+      return goal.querySelector(':scope > .foldbox')!.getAnimations().some((a) => a.playState !== 'finished');
     }, name);
-  expect(await movingAfterTap('Learn to bake bread')).toBe(true);
-  expect(await movingAfterTap('Fix up the house')).toBe(false);
+  expect(await movesOnTap('Learn to bake bread')).toBe(true);
+  expect(await movesOnTap('Fix up the house')).toBe(false);
   await expect(pane(page, 'Goals').getByRole('button', { name: /^Room 30/ })).toBeVisible();
-  expect(await movingAfterTap('Fix up the house')).toBe(false);
+  expect(await movesOnTap('Fix up the house')).toBe(false);
   expect(await stillRunning(page)).toBe(0);
+});
+
+test("Pick's sections ease: a milestone's Hide and Show, what the toggle hides and shows, and an overdue milestone's answers", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await watchMotion(page);
+  await page.clock.install({ time: PICK_NOW });
+  // Without the albums one milestone is overdue, so it asks on its own line; and with no Inbox, planning opens on Pick.
+  await openSeeded(page, SAMPLE.filter((r) => r.id !== 'photo' && r.fields.project_id !== 'photo' && r.fields.kind !== 'inbox'));
+  await startPlanningOnToday(page);
+  await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();
+  /** What a press eases: how many sections started to move, once all of them have stopped. */
+  const eased = async (press: () => Promise<void>) => {
+    expect(await stillRunning(page)).toBe(0);
+    const was = await page.evaluate(() => window.motion.folds);
+    await press();
+    await expect.poll(() => page.evaluate(() => window.motion.folds)).toBeGreaterThan(was);
+    expect(await stillRunning(page)).toBe(0);
+    return (await page.evaluate(() => window.motion.folds)) - was;
+  };
+  const task = (title: string) => page.getByRole('button', { name: `Edit task ${title}`, exact: true });
+
+  const kitchen = page.getByRole('region', { name: 'Kitchen renovation', exact: true });
+  expect(await eased(() => kitchen.getByRole('button', { name: /^Hide 1 task/ }).click())).toBe(1);
+  await expect(task('Ask neighbours for fitter recommendations')).toHaveCount(0);
+  expect(await eased(() => kitchen.getByRole('button', { name: /^Show 1 task/ }).click())).toBe(1);
+  await expect(task('Ask neighbours for fitter recommendations')).toBeVisible();
+
+  // The toggle: the kitchen's, the guitar's and the shed's milestones, the cookbook whole, and the paused project's line.
+  const lede = page.locator('.plede').getByRole('button');
+  expect(await eased(() => lede.click())).toBe(5);
+  await expect(task('List the recipes')).toHaveCount(0);
+  expect(await eased(() => lede.click())).toBe(5);
+  await expect(task('List the recipes')).toBeVisible();
+
+  // The answers open under the milestone's line on phone. Its date editor is in place on desktop, and a sheet on phone.
+  const ask = page.getByRole('group', { name: /^Milestone: Gather notes/ });
+  const drop = ask.getByRole('button', { name: 'Drop Gather notes' });
+  if (phone) {
+    const answer = ask.getByRole('button', { name: /^Answer: Gather notes/ });
+    expect(await eased(() => answer.click())).toBe(1);
+    await expect(drop).toBeVisible();
+    expect(await eased(() => answer.click())).toBe(1);
+    await expect(drop).toHaveCount(0);
+  } else {
+    const update = ask.getByRole('button', { name: 'Update date: Gather notes' });
+    expect(await eased(() => update.click())).toBe(1);
+    await expect(ask.getByRole('textbox', { name: 'Date for Gather notes' })).toBeFocused();
+    expect(await eased(() => ask.getByRole('button', { name: 'Cancel' }).click())).toBe(1);
+    await expect(update).toBeFocused();
+  }
 });
 
 test('done tasks Show done brings fade in, in that list only, and Hide done takes them away at once', async ({ page }, info) => {
@@ -398,16 +486,20 @@ test('done tasks Show done brings fade in, in that list only, and Hide done take
   expect(await page.evaluate(() => window.motion.arrived.length)).toBe(1);
 });
 
+/**
+ * A page waits up to --dur-medium to draw from its data before it slides in, and after that is just there (the last tests
+ * here check the wait, and motion.test.ts the deadline). A slow machine can take longer than that going back to a page,
+ * so with this the wait is long enough for every page to slide, for a test of how it does.
+ */
+const waitForPages = (page: Page) => page.evaluate(() => document.documentElement.style.setProperty('--dur-medium', '2000ms'));
+
 /** Enough to sort that Inbox scrolls. */
 const inbox: Seed[] = Array.from({ length: 30 }, (_, i): Seed => ({ type: 'task', id: `in${i}`, fields: { kind: 'inbox', title: `Sort thing ${i + 1}` } }));
 
 test('between tabs the new page slides in from the side its tab is on, pushing the page left out the other, taking taps and focus as it does', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openGoals(page, inbox);
-  // A page waits up to --dur-medium to draw from its data before it slides in, and after that is just there (the last
-  // tests here check the wait, and motion.test.ts the deadline). A slow machine can take longer than that going back to a
-  // tab, so here the wait is long enough for every page to slide: what's checked is which way.
-  await page.evaluate(() => document.documentElement.style.setProperty('--dur-medium', '2000ms'));
+  await waitForPages(page);
   const nav = page.getByRole('navigation', { name: 'Main' });
   const screens = () => page.evaluate(() => window.motion.screens);
   const leaving = page.locator('.pane[data-leave]');
@@ -427,8 +519,7 @@ test('between tabs the new page slides in from the side its tab is on, pushing t
   // To Goals, right of it: Goals comes in from the right, pushing Inbox out to the left, edge to edge. Goals has focus as
   // it starts to come in, and Inbox, still drawn, is out of reach.
   const goal = pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ });
-  await nav.getByRole('button', { name: 'Goals' }).click();
-  const held = await holdPages(page);
+  const held = await holdPages(page, () => nav.getByRole('button', { name: 'Goals' }).click());
   await expect(pane(page, 'Goals')).toBeFocused();
   await expect(leaving).toHaveAttribute('aria-label', 'Inbox');
   await expect(leaving).toBeVisible();
@@ -476,11 +567,9 @@ test('between tabs the new page slides in from the side its tab is on, pushing t
   expect(Math.abs(back.leaving[0]!.x - back.coming.x - 100)).toBeLessThanOrEqual(1);
 
   // Back to the tab being left, while the new page comes in: each turns around from where it is.
-  await nav.getByRole('button', { name: 'Goals' }).click();
-  await holdPages(page, 40);
+  await holdPages(page, () => nav.getByRole('button', { name: 'Goals' }).click(), 40);
   const [going, coming] = [await placed(page, '.pane[aria-label="Inbox"]'), await placed(page, '.pane[aria-label="Goals"]')];
-  await nav.getByRole('button', { name: /^Inbox/ }).click();
-  const turned = await holdPages(page, 0);
+  const turned = await holdPages(page, () => nav.getByRole('button', { name: /^Inbox/ }).click(), 0);
   const [inboxBack, goalsAway] = [await placed(page, '.pane[aria-label="Inbox"]'), await placed(page, '.pane[aria-label="Goals"]')];
   expect(Math.abs(inboxBack.x - going.x)).toBeLessThan(1);
   expect(Math.abs(goalsAway.x - coming.x)).toBeLessThan(1);
@@ -491,8 +580,7 @@ test('between tabs the new page slides in from the side its tab is on, pushing t
   await expect(leaving).toHaveCount(0);
 
   // A second tap on the tab bar while a page comes in lands where it says, the first page left going with it.
-  await nav.getByRole('button', { name: 'Goals' }).click();
-  const first = await holdPages(page);
+  const first = await holdPages(page, () => nav.getByRole('button', { name: 'Goals' }).click());
   await nav.getByRole('button', { name: 'Today' }).click();
   await first.go();
   expect(await stillRunning(page)).toBe(0);
@@ -534,8 +622,8 @@ test('into a page the new one pushes in from the right over the page left, which
 
   // Back: a still copy of the project's page slides off to the right over Goals, which comes back from a third of the
   // way left, brightening, live as it does.
-  await page.getByRole('button', { name: 'Back to Goals' }).click();
-  const back = await holdPages(page);
+  await waitForPages(page);
+  const back = await holdPages(page, () => page.getByRole('button', { name: 'Back to Goals' }).click());
   await expect(leaving).toHaveCount(1);
   await expect(leaving).toContainText('Bake a sourdough loaf');
   await expect(leaving).not.toHaveAttribute('aria-label');
@@ -562,6 +650,7 @@ test('nothing scrolls sideways while pages slide, at the largest text too', asyn
   test.skip(info.project.name !== 'phone', "the phone's text sizes");
   await openGoals(page);
   await textSize(page, 53);
+  await waitForPages(page);
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('button', { name: /^Inbox/ }).click();
   await expect(pane(page, 'Inbox')).toBeVisible();
@@ -659,6 +748,107 @@ test("Mark done in Process moves the item it's for, for as long as the tokens sa
   for (const ms of gone[0]!.ms) expect([medium, medium + 2 * fast]).toContain(ms);
   expect(gone[0]!.travels).toBeGreaterThan(8);
   await expect(page.locator('.pxghost')).toHaveCount(0);
+});
+
+test("on phone a conflict dismissed on Today closes as the day slides up into its place, one motion for as long as the tokens say, and Undo slides it back down, on a slow phone too", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "Today's phone layout");
+  await watchMotion(page);
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [
+    ...records,
+    { type: 'week_plan', id: 'week:2026-11-02', fields: { week_start: '2026-11-02', finished_at: '2026-11-02T14:00:00Z' } },
+    { type: 'time_block', id: 'b1', fields: { task_id: 't1', start: '2026-11-02T23:00:00Z', end: '2026-11-03T00:00:00Z', tz: 'America/Chicago' } },
+    { type: 'calendar', id: 'calendar', fields: { connected: true, events: [{ id: 'e1', calendar: 'g1', title: 'Quiz night', start: '2026-11-02T23:00:00Z', end: '2026-11-02T23:30:00Z' }] } },
+  ]);
+  const dismiss = page.getByRole('button', { name: 'Dismiss: Scheduling conflict' });
+  const undo = page.getByRole('button', { name: 'Undo' });
+  await expect(dismiss).toBeVisible();
+  // Today makes the first stretch's planning task once it has drawn, whose row comes in above the day.
+  await expect(page.getByRole('region', { name: 'Plan your first stretch' })).toBeVisible();
+  expect(await stillRunning(page)).toBe(0);
+  const fold = '.foldbox:has(.shiftwarn)';
+  const slow = await token(page, '--dur-slow');
+  const day = () => page.evaluate(() => document.querySelector('.tdphone .tdpager')!.getBoundingClientRect().top);
+  /** Where the day starts all along the motion, from its first moment to its last, and how much of that is the notice's room. */
+  const along = async (button: Locator) => {
+    const held = await holdFold(page, fold, 0, () => button.tap());
+    const seen = await page.evaluate(
+      ([s, ms]) => {
+        const notice = document.querySelector<HTMLElement>(s)!;
+        const motions = [notice, notice.firstElementChild!].flatMap((el) => el.getAnimations());
+        const lasts = notice.getAnimations().map((m) => Number(m.effect!.getComputedTiming().duration));
+        const places = [0, 0.1, 0.2, 0.3, 0.5, 0.99].map((part) => {
+          for (const m of motions) m.currentTime = ms * part;
+          return {
+            day: document.querySelector('.tdphone .tdpager')!.getBoundingClientRect().top,
+            room: notice.getBoundingClientRect().height + parseFloat(getComputedStyle(notice).marginBottom),
+          };
+        });
+        return { lasts, places };
+      },
+      [fold, slow] as const,
+    );
+    await held.go();
+    expect(await stillRunning(page)).toBe(0);
+    for (const ms of seen.lasts) expect(ms).toBe(slow);
+    // They move as one: the day is always just under what's left of the notice.
+    for (const at of seen.places) expect(Math.abs(at.day - at.room - (seen.places[0]!.day - seen.places[0]!.room))).toBeLessThan(1);
+    return seen.places.map((at) => at.day);
+  };
+  /**
+   * Taps, with the first frame of the motion taking 700ms to draw, longer than all of it: how far each part has run by
+   * the frame after. The frame counted from is the motion's own, not the tap's, since the notice only starts to move once
+   * the change has been saved and read back.
+   */
+  const ranAfterSlowFrame = async (button: Locator) => {
+    await page.evaluate((s) => {
+      const w = window as unknown as { ran?: unknown };
+      delete w.ran;
+      // An event's own time, as the page's clock is the test's.
+      const now = () => new Event('now').timeStamp;
+      const busy = () => {
+        requestAnimationFrame(() => (w.ran = document.querySelector(s)?.getAnimations().map((a) => a.currentTime) ?? null));
+        for (const from = now(); now() - from < 700; );
+      };
+      const starts = new MutationObserver(() => {
+        if (!document.querySelector(s)?.getAnimations().length) return;
+        starts.disconnect();
+        requestAnimationFrame(busy);
+      });
+      starts.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-moving'] });
+    }, fold);
+    await button.tap();
+    await page.waitForFunction(() => 'ran' in window);
+    return page.evaluate(() => (window as unknown as { ran: number[] | null }).ran);
+  };
+
+  const open = await day();
+  const up = await along(dismiss);
+  const shut = await day();
+  const down = await along(undo);
+  // From where it was to where it ends, always on its way there and never a jump.
+  expect(Math.abs(up[0]! - open)).toBeLessThan(1);
+  expect(Math.abs(up.at(-1)! - shut)).toBeLessThan(1);
+  expect(Math.abs(down[0]! - shut)).toBeLessThan(1);
+  expect(Math.abs(down.at(-1)! - open)).toBeLessThan(1);
+  for (const [i, y] of up.slice(1).entries()) expect(y).toBeLessThan(up[i]!);
+  for (const [i, y] of down.slice(1).entries()) expect(y).toBeGreaterThan(down[i]!);
+  expect(Math.abs((await day()) - open)).toBeLessThan(1);
+
+  for (const button of [dismiss, undo]) {
+    const ran = await ranAfterSlowFrame(button);
+    expect(ran).not.toHaveLength(0);
+    for (const ms of ran!) expect(ms).toBe(0);
+    expect(await stillRunning(page)).toBe(0);
+  }
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const folds = await page.evaluate(() => window.motion.folds);
+  await dismiss.tap();
+  await expect.poll(async () => Math.abs((await day()) - shut)).toBeLessThan(1);
+  await undo.tap();
+  await expect.poll(async () => Math.abs((await day()) - open)).toBeLessThan(1);
+  expect(await page.evaluate(() => window.motion.folds)).toBe(folds);
 });
 
 test('on phone a tapped block on Today grows into its card for as long as the tokens say', async ({ page }, info) => {

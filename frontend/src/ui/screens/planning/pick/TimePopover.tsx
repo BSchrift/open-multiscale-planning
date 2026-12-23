@@ -4,7 +4,8 @@
 // this week's calendar, that's said in place of the This week slider, until a bigger estimate leaves some to add. It
 // starts with no day unless it has one: Add day shows the week as a one-row calendar to give it a day from, for that
 // day's list, and once it has a day Add time gives it a time range on it. Each has its Clear, and both wait for Save
-// too. A repeat has neither here.
+// too. A repeat has neither here. Until one is changed here it says what the task has, so a change made elsewhere while
+// it's open, or an Undo still being read back as it opens, shows and is never put back by Save.
 
 import { useId, useRef, useState } from 'react';
 import { addDays, formatMinutes, formatWeekday, today } from '../../../../core/dates';
@@ -98,13 +99,16 @@ export function TimePopover(props: {
   onClose(): void;
 }) {
   const { row } = props;
+  // Each is undefined until it's changed here, and the task's own until then.
   const had = dayOf(row);
-  const [day, setDay] = useState<LocalDate | ''>(had);
+  const [ownDay, setDay] = useState<LocalDate | ''>();
+  const day = ownDay ?? had;
   // Add day shows the calendar before one is chosen, and it stays when the chosen day is tapped again.
   const [dayOpen, setDayOpen] = useState(false);
   const hadBetween = betweenOf(row.c.task);
-  // null until Add time, then each end as typed.
-  const [range, setRange] = useState<{ from: string; to: string } | null>(hadBetween && { from: hhmm(hadBetween.from), to: hhmm(hadBetween.to) });
+  // null for no time, until Add time, then each end as typed.
+  const [ownRange, setRange] = useState<{ from: string; to: string } | null>();
+  const range = ownRange !== undefined ? ownRange : hadBetween && { from: hhmm(hadBetween.from), to: hhmm(hadBetween.to) };
   // Which Clear was pressed last, so focus lands on the Add it brings back.
   const [cleared, setCleared] = useState<'day' | 'time' | null>(null);
   const [error, setError] = useState('');
@@ -112,12 +116,14 @@ export function TimePopover(props: {
   // A day outside the week stays a choice, before Monday, so opening this never changes it.
   if (had && !days.includes(had)) days.unshift(had);
   const now = minutesLeft(row.c.task);
-  const [estimate, setEstimate] = useState(now);
+  const [ownEstimate, setEstimate] = useState<Minutes>();
+  const estimate = ownEstimate ?? now;
   // What's already on this week's calendar comes off whatever the estimate becomes.
   const left = Math.max(0, estimate - row.c.ahead);
   const full = !left && row.c.ahead > 0;
   // Added here, or all of it already, it follows the estimate until its own slider moves.
-  const [week, setWeek] = useState<Minutes | null>(row.c.picked && row.c.week < row.c.left ? row.c.week : null);
+  const [ownWeek, setWeek] = useState<Minutes>();
+  const week = ownWeek ?? (row.c.picked && row.c.week < row.c.left ? row.c.week : null);
   // All on the calendar, the week isn't asked, so Save leaves its share as it was.
   const shown = full ? (row.c.picked ? row.c.week : 0) : week === null ? left : Math.min(week, left);
   const stops = weekStops(left);

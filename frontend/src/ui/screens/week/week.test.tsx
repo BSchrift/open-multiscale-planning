@@ -808,6 +808,32 @@ describe("Week's band", () => {
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'notes'))?.schedule ?? null).toBeNull());
   });
 
+  // Its days are its schedule's: a day given by a drop took the place of the whole repeat. The chip is Wednesday's, and the
+  // card is for last week's time, which was missed.
+  it.each([
+    ['chip', async () => (await screen.findByRole('checkbox', { name: 'Water the plants done' })).closest('.dlchip')!],
+    ['To schedule card', () => screen.findByRole('button', { name: 'Water the plants, 30m, Not done Oct 28, One off, to schedule' })],
+  ] as const)("a repeating task's %s let go over another day's band keeps its repeat and stays where it was", async (_what, find) => {
+    const repeat = { type: 'recurring' as const, every: 1, unit: 'week' as const, anchor: WED };
+    const t = await open({
+      seed: async (w) => {
+        await planned(w);
+        await w.create('task', { kind: 'one_off', title: 'Water the plants', estimate_min: 30, schedule: repeat, next_due: WED }, 'plants');
+        await w.create('time_block', { task_id: 'plants', start: at('10:00', '2026-10-28'), end: at('10:30', '2026-10-28'), tz: ZONE }, 'missed');
+        await w.create('block_outcome', { result: 'not', answered_at: at('09:00') }, outcomeId('missed'));
+      },
+    });
+    const dragged = await find();
+    pointAt(() => band(FRI));
+    drag(dragged, { x: 50, y: 20 });
+    // A change of its own, saved after anything the drop wrote.
+    await t.write((w) => w.create('task', { kind: 'one_off', title: 'Later' }, 'later'));
+    expect(await getRecord(t.db, 'task', 'plants')).toMatchObject({ schedule: repeat, next_due: WED });
+    expect(await find()).toBeVisible();
+    expect(within(band(WED)).getByRole('checkbox', { name: 'Water the plants done' })).toBeVisible();
+    expect(screen.queryByText(/^Moved Water the plants/)).toBeNull();
+  });
+
   it("a chip dragged onto a day's hours is placed there", async () => {
     const t = await open({ seed: days });
     const chip = (await screen.findByRole('checkbox', { name: 'Renew the passport done' })).closest('.dlchip')!;

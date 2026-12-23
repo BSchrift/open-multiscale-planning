@@ -1,0 +1,58 @@
+# The steps of the iPhone tests' job, after its checkout, for the workflows that run it: ci.yml, and ios-by-hand.yml. A
+# composite action rather than a reusable workflow, whose jobs' checks GitHub names after the caller's job and their own:
+# this way CI's stay ios-simulator (NO) and (YES).
+name: iPhone tests
+description: Builds the app and runs its tests on an iPhone Simulator, with the extensions off or on
+inputs:
+  extensions:
+    description: Whether the app is built with its extensions, NO or YES
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      with:
+        node-version: 26
+        cache: npm
+        cache-dependency-path: frontend/package-lock.json
+    - run: npm ci --ignore-scripts
+      shell: bash
+      working-directory: frontend
+    # Capacitor's and SQLCipher's frameworks come from GitHub's release downloads, which fail now and then. So the
+    # Swift packages are cached by Package.resolved and, when the cache doesn't have them, resolved before the build
+    # with retries, into the DerivedData the build uses. With them cached, the build resolves its package graph from
+    # them as it starts, so a step of its own would only load the project twice. The cache is saved as soon as it's
+    # filled, so a run whose tests fail still keeps it.
+    - id: spm
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: |
+          ~/Library/Caches/org.swift.swiftpm
+          frontend/ios/DerivedData/SourcePackages
+        key: spm-${{ runner.os }}-${{ hashFiles('frontend/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+    - name: Resolve Swift packages
+      if: steps.spm.outputs.cache-hit != 'true'
+      run: ../scripts/retry.sh "the Swift packages" xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App -derivedDataPath ios/DerivedData
+      shell: bash
+      working-directory: frontend
+    - if: steps.spm.outputs.cache-hit != 'true'
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: |
+          ~/Library/Caches/org.swift.swiftpm
+          frontend/ios/DerivedData/SourcePackages
+        key: ${{ steps.spm.outputs.cache-primary-key }}
+    - run: make test-ios
+      shell: bash
+      env:
+        MULTISCALE_RUNS: ${{ inputs.extensions }}
+        IOS_RESULTS: ${{ runner.temp }}/ios-results
+    # Kept even when the job passes, since a test marked as an expected failure passes the job with its screenshots. The
+    # job's summary lists them.
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      if: always()
+      with:
+        name: ios-results-${{ inputs.extensions }}
+        path: ${{ runner.temp }}/ios-results
+        retention-days: 7
+        if-no-files-found: ignore

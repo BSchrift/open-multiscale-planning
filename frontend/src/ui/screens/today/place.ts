@@ -13,9 +13,11 @@ import { foldedBand } from '../../components/week/StripFold';
 /** The day the strip shows, and Today's page around it. */
 const shownDay = () => document.querySelector<HTMLElement>('.tdphone .tdpager .dppane:not(.dpside)');
 const root = () => document.querySelector<HTMLElement>('.tdphone');
+/** How tall the day's list is while it's pinned, else 0. */
+const pinnedList = () => root()?.querySelector<HTMLElement>('.dlband.pinned')?.offsetHeight ?? 0;
 /** The screen y under the folded slim bar, where the day shows from, and under the day's list while that's pinned there. */
 const lineOf = (page: HTMLElement) =>
-  page.getBoundingClientRect().top + parseFloat(getComputedStyle(page).paddingTop) + foldedBand(page) + (root()?.querySelector<HTMLElement>('.dlband.pinned')?.offsetHeight ?? 0);
+  page.getBoundingClientRect().top + parseFloat(getComputedStyle(page).paddingTop) + foldedBand(page) + pinnedList();
 
 /** Made once for Today's page: `watch` after each render, `land` where the day opens, `stop` as Today goes. */
 export function todayPlace() {
@@ -29,6 +31,8 @@ export function todayPlace() {
   let landed = false;
   // Landed on the day's list, or the card to plan, rather than a time: what's then held where it is, as a selector.
   let held: string | null = null;
+  // How tall the list pinned over the time kept was, as it was last placed.
+  let list = 0;
 
   const put = () => {
     // Out of sight, as behind another tab, there's nothing to measure.
@@ -44,7 +48,11 @@ export function todayPlace() {
       // An hour's label is centred on its line, so the minute lands a label lower, the label whole under the slim bar.
       kept = { minute: pending, below: shownDay()?.querySelector<HTMLElement>('.dayhr')?.offsetHeight ?? 0 };
       pending = null;
+    } else if (kept && list && !pinnedList()) {
+      // The list over it has unpinned: the day stays where it is, with what the list covered now showing above it.
+      kept = { ...kept, below: kept.below + list };
     }
+    list = pinnedList();
     const y = kept && yOf(shownDay(), kept.minute);
     const by = y === null || y === undefined ? 0 : y - (lineOf(page) + kept!.below);
     // Only a move, since setting the scroll at all stops a fling that's still going.
@@ -59,6 +67,7 @@ export function todayPlace() {
     const day = shownDay();
     const first = day?.querySelector('[data-drop-from][data-drop-to]')?.getBoundingClientRect();
     kept = first?.height && first.top < lineOf(page) ? keepTime(day, lineOf(page)) : null;
+    list = pinnedList();
   };
 
   return {
@@ -82,8 +91,9 @@ export function todayPlace() {
     land(): boolean {
       const mark = shownDay()?.querySelector<HTMLElement>('[data-open]');
       if (!page || !mark) return false;
-      // Not pinned, as at the accessibility text sizes, the day's list leads: Today lands with it just under the day row.
-      held = root()?.querySelector('.dlband:not(.pinned)') ? '.dlband' : null;
+      // Not pinned, as at the accessibility text sizes, the day's list leads, if it has anything on it: Today lands with
+      // it just under the day row.
+      held = root()?.querySelector('.dlband:not(.pinned, .dlempty)') ? '.dlband' : null;
       kept = null;
       pending = held ? null : Number(mark.dataset.open);
       landed = true;

@@ -1,13 +1,14 @@
-// Pick tasks as rows: what needs a new time, in one group above the rest, then projects soonest first with their open
-// tasks under milestones, One offs, the projects that can't be planned now, and those past their end. Both layouts draw
-// from this.
+// Pick tasks as rows: what needs a new time, in one group above the rest, then projects with their open tasks under
+// milestones, One offs, the projects that can't be planned now, and those past their end. Both layouts draw from this.
 //
-// This stretch first: a task is in this stretch when its milestone is in the plan of the current stretch, or of the
-// next once that's planned, and one with no milestone when its project ends in one. Filters hide only what can wait.
-// A milestone with anything in it that needs you shows whole, wherever it is: overdue, due by the Monday after the
-// week, suggested or in the week. So does a project whose pill says it needs you, or that's new since
-// the stretch was planned. Anything else outside this stretch folds in place, counted, and a project with nothing that
-// needs you is hidden whole until asked for. Until a stretch is planned nothing is filtered, and the view says why.
+// Every project that has started by the week's end shows its tasks; one that starts later is among those that can't be
+// planned now, a line saying when. This stretch first: a task is in this stretch when its milestone is in the plan of
+// the current stretch, or of the next once that's planned, and one with no milestone when its project ends in one. Its
+// projects, and any with something that needs you, come before the rest, each part soonest first. What's outside it
+// shows too, until it's hidden (Outside.tsx), which hides only what can wait. A milestone with anything in it that
+// needs you stays, wherever it is: overdue, due by the Monday after the week, suggested or in the week. So does a
+// project whose pill says it needs you, or that's new since the stretch was planned. Until a stretch is planned
+// nothing is outside it, and the view says so.
 
 import type { AimRow } from '../../../../core/capacity';
 import type { Clock } from '../../../../core/clock';
@@ -93,7 +94,7 @@ export interface PickGroup {
   outside: boolean;
   /** Something in it needs you, so no filter, fold or switch hides it. */
   must: boolean;
-  /** Folded while what's outside this stretch is hidden. */
+  /** Outside this stretch with nothing that needs you, so it can be hidden, in place under its name and count. */
   folded: boolean;
   /** Its open tasks, as a fold counts them: '2 tasks, 1h 30m, 1 with no estimate'. */
   open: number;
@@ -116,18 +117,18 @@ export interface PickProject {
   planned: Minutes;
   /** In this stretch: a milestone of it is in a plan, or Done is. */
   inStretch: boolean;
-  /** Shown before anything outside this stretch is asked for. */
+  /** Stays while what's outside this stretch is hidden. */
   shown: boolean;
-  /** New since the stretch was planned, so it shows whole, with nothing folded. */
+  /** New since the stretch was planned, so it stays whole, with nothing folded. */
   whole: boolean;
   reason?: PickReason;
-  /** Its open tasks hidden while what's outside this stretch is: those folded, or all of them when it's hidden. */
+  /** Its open tasks outside this stretch that can be hidden: those folded, or all of them when it goes whole. */
   more: number;
   /** In the list: with a tag chosen, only a project with a task that has it is. */
   listed: boolean;
   /**
-   * Shown, with no aim, nothing suggested and nothing that needs you, nor in the week, so it starts closed under Other
-   * projects. Kept as it was when the step was entered, so adding time to one doesn't move it.
+   * With no aim, nothing suggested and nothing that needs you, nor in the week, so it's under Other projects. Kept as it
+   * was when the step was entered, so adding time to one doesn't move it.
    */
   quiet: boolean;
 }
@@ -356,9 +357,13 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
       ...(reason ? { reason } : {}),
       more: groups.filter((g) => !shown || g.folded).reduce((n, g) => n + g.open, 0),
       listed: !tags?.tags.length || groups.some((g) => g.rows.length > 0),
-      quiet: shown && !aimOf(project.id) && !groups.some((g) => g.must),
+      quiet: !aimOf(project.id) && !groups.some((g) => g.must),
     };
   });
+
+  // This stretch's own and what needs you first; what's outside it after them, each part still soonest first.
+  const first = (p: PickProject) => p.inStretch || p.groups.some((g) => g.must);
+  projects.sort((a, b) => Number(first(b)) - Number(first(a)));
 
   /** The first reason that applies, most pressing first. */
   function reasonFor(s: ProjectStatus, whole: boolean, rows: PickTask[], groups: PickGroup[]): PickReason {
@@ -437,7 +442,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
       return { plan, status: s, sum: plan.project.state === 'paused' ? `${open}. Can't be planned while paused.` : `${open}. ${s.word}.` };
     });
 
-  // What the toggle reveals: folds in shown projects, and the projects hidden whole, in the list's order.
+  // What the toggle hides: folds in the projects that stay, and the projects that go whole, in the list's order.
   const where = projects.filter((p) => p.more > 0).map((p) => ({ id: p.plan.project.id, title: p.plan.project.title, n: p.more, hidden: !p.shown }));
   const dates = projects.flatMap((p) => p.groups.filter((g) => (!p.shown || g.folded) && g.open).map((g) => g.date)).sort();
   const outside = {
@@ -510,7 +515,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
     stretch: cadence ? (stretches[0] ?? st) : undefined,
     stretches,
     filter,
-    /** Why nothing is filtered, when it isn't. */
+    /** Why nothing is outside this stretch, when there's none planned. */
     why: filter ? null : cadence ? { unplanned: st } : ('no cadence' as const),
     outside,
     needYou,
@@ -582,7 +587,7 @@ export function holdOrder(now: PickView, was: PickView, dropped: readonly PickTa
   const projectKey = (p: PickProject) => p.plan.project.id;
   const projects = held(pulled.projects, was.projects.map(projectKey), projectKey).map((p) => {
     const before = was.projects.find((x) => projectKey(x) === projectKey(p));
-    // One added since, such as a project made here, opens where it lands.
+    // One added since, such as a project made here, goes in the list itself.
     return before ? { ...p, quiet: before.quiet, groups: heldGroups(p.groups, before.groups) } : { ...p, quiet: false };
   });
   const oneOffGroups = heldGroups(pulled.oneOffs.groups, was.oneOffs.groups);

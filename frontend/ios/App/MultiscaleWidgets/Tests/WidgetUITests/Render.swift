@@ -34,9 +34,21 @@ enum Render {
         .environment(\.dynamicTypeSize, text)
         .environment(\.colorScheme, look == .light ? .light : .dark)
         .environment(\.widgetRenderingMode, look == .tinted ? .accented : .fullColor)
+        // Into a bitmap of its own, whose pixels are there once it's drawn. On iOS 27 the renderer's own cgImage could be
+        // read before its were: the first picture of a run read as empty when the Simulator was slow, and was whole in the
+        // file saved from it a moment later.
         let renderer = ImageRenderer(content: framed)
         renderer.scale = 3
-        guard let image = renderer.cgImage else { fatalError("Nothing rendered") }
+        var image: CGImage?
+        renderer.render(rasterizationScale: renderer.scale) { size, draw in
+            let context = CGContext(data: nil, width: Int(size.width * renderer.scale), height: Int(size.height * renderer.scale),
+                                    bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.scaleBy(x: renderer.scale, y: renderer.scale)
+            draw(context)
+            image = context.makeImage()
+        }
+        guard let image else { fatalError("Nothing rendered") }
         return Result(image: image, needed: box.size, room: room)
     }
 
@@ -47,9 +59,12 @@ enum Render {
     static func inked(_ image: CGImage, look: WidgetLook) -> Double {
         let width = image.width, height = image.height
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        // Drawn while the array lends its memory: a context made with &pixels keeps an address good only for that call.
+        pixels.withUnsafeMutableBytes {
+            let context = CGContext(data: $0.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
         // The centre pixel of the top-left margin is the card.
         let at = (16 * 3 / 2) * width * 4 + (40 * 3) * 4
         let card = (Int(pixels[at]), Int(pixels[at + 1]), Int(pixels[at + 2]))

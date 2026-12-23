@@ -8,9 +8,8 @@ import { useMemo } from 'react';
 import { weekStart } from '../../../core/dates';
 import { DRAWN_DAY } from '../../../core/slots';
 import type { Layout } from '../../app/registry';
-import { useApp, useQuery } from '../../app/store';
-import { loadWeek, weekModel } from '../week/data';
 import { useLanding } from '../week/landing';
+import { useWeek } from '../week/useWeek';
 import { useWeekActions } from '../week/useWeekActions';
 import { findable, search } from './existing';
 import { Capture } from '.';
@@ -25,14 +24,12 @@ export function DraftCapture(props: { layout: Layout; close(): void; slot: Captu
 
 function Draft(props: { layout: Layout; close(): void; slot: CaptureSlot }) {
   const { slot, close } = props;
-  const { clock } = useApp();
   const at = slot.slot;
   const week = weekStart(at.date);
-  const data = useQuery((sql, c) => loadWeek(sql, c, week), [week]).data;
-  const model = useMemo(() => data && weekModel(data, clock), [data, clock]);
+  const read = useWeek(week);
   const act = useWeekActions();
-  const { landing, takeOff, asking } = useLanding(model?.blocks ?? [], week);
-  const found = useMemo(() => (data && model ? findable(data, model, at, to) : null), [data, model, at]);
+  const { landing, takeOff, asking } = useLanding(read?.model.blocks ?? [], week);
+  const found = useMemo(() => (read ? findable(read.data, read.model, at, to) : null), [read, at]);
 
   const finder: TaskFinder = {
     find: (typed) => (found ? search(found, typed) : []),

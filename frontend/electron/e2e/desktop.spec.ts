@@ -646,7 +646,7 @@ test('Edit › Undo undoes typing in a text field, and outside one the newest ch
   await pastSetup(page);
   // Today drawn with its data before typing: Chromium ends a field's undo step when anything leaves the page, as Today's
   // empty placeholder does once its data arrives, and Undo then took back only what was typed after it.
-  await expect(page.getByRole('region', { name: 'Today' }).getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Today' }).getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
   // As chosen from the menu, or by ⌘Z where the page leaves it alone, which names the window in front.
   const undo = () => running.evaluate(({ BrowserWindow, Menu }) => void Menu.getApplicationMenu()!.getMenuItemById('undo')!.click(undefined, BrowserWindow.fromId(1)));
   const items = () => page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.all("SELECT title FROM task WHERE kind = 'inbox' AND deleted_at IS NULL", []));

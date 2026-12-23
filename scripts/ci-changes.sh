@@ -12,7 +12,8 @@
 #     security policy the build writes into the iPhone app's page as a meta tag (frontend/electron/security.ts).
 #   - what builds it and runs its tests: cap sync (ios-sync.mjs, build-lock.sh), test-target.mjs, make test-ios (the
 #     Makefile and scripts/test-ios.sh, with the local stack it starts where Docker runs, and the widgets' renders,
-#     scripts/test-widget-renders.sh, which run beside it), and .github/workflows/ci.yml, which sets up the job.
+#     scripts/test-widget-renders.sh, which run beside it), and .github/workflows/ci.yml and
+#     .github/actions/ios-simulator, which set up the job.
 # The rest of the web app, its build and its config run in the iPhone's WebKit as in the browser e2e's phone project,
 # which every pull request runs, so they don't run the iPhone tests, even where they branch on the iPhone or feed its
 # native code. Main runs them after the merge, and the ios label asks for them on a pull request.
@@ -40,7 +41,8 @@ ios_input() {
     frontend/electron/security.ts) return 0 ;;
     # What builds the app and runs its tests.
     frontend/scripts/ios-sync.mjs | frontend/scripts/build-lock.sh | frontend/scripts/test-target.mjs) return 0 ;;
-    scripts/test-ios.sh | scripts/test-widget-renders.sh | scripts/local-stack.sh | Makefile | .github/workflows/ci.yml) return 0 ;;
+    scripts/test-ios.sh | scripts/test-widget-renders.sh | scripts/local-stack.sh | Makefile) return 0 ;;
+    .github/workflows/ci.yml | .github/actions/ios-simulator/*) return 0 ;;
     *) return 1 ;;
   esac
 }

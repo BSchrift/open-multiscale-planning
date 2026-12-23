@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -50,6 +50,7 @@ describe('scripts/ci-changes.sh', () => {
       'scripts/local-stack.sh',
       'Makefile',
       '.github/workflows/ci.yml',
+      '.github/actions/ios-simulator/action.yml',
     ]) {
       assert.ok(runsIos('pull_request', [path]), path);
     }
@@ -84,6 +85,7 @@ describe('scripts/ci-changes.sh', () => {
       'scripts/e2e.sh',
       'site/index.html',
       '.github/workflows/mac-release.yml',
+      '.github/workflows/ios-by-hand.yml',
       'compose.yaml',
     ]) {
       assert.ok(!runsIos('pull_request', [path]), path);
@@ -269,22 +271,31 @@ describe('docs/testing/iphone-native.md', () => {
   });
 });
 
+type Step = { run?: string; uses?: string; env?: Record<string, string>; with?: Record<string, unknown> };
+type Workflow = {
+  on: Record<string, unknown>;
+  concurrency?: { group: string; 'cancel-in-progress': unknown };
+  jobs: Record<
+    string,
+    {
+      name?: string;
+      'runs-on': string;
+      env?: Record<string, string>;
+      needs?: string[];
+      if?: string;
+      outputs?: Record<string, string>;
+      strategy?: { 'fail-fast'?: boolean; matrix?: Record<string, unknown> };
+      steps: Step[];
+    }
+  >;
+};
+const workflow = (file: string) => parse(readFileSync(join(repo, '.github/workflows', file), 'utf8')) as Workflow;
+
 describe('the iPhone job in .github/workflows/ci.yml', () => {
-  const ci = parse(readFileSync(join(repo, '.github/workflows/ci.yml'), 'utf8')) as {
-    on: Record<string, unknown>;
-    jobs: Record<
-      string,
-      {
-        'runs-on': string;
-        env?: Record<string, string>;
-        needs?: string[];
-        if?: string;
-        outputs?: Record<string, string>;
-        strategy?: { 'fail-fast'?: boolean; matrix?: Record<string, unknown> };
-        steps: { run?: string; uses?: string; env?: Record<string, string>; with?: Record<string, unknown> }[];
-      }
-    >;
-  };
+  const ci = workflow('ci.yml');
+  // The job's steps after its checkout, which the iPhone tests started by hand run too.
+  const actionFile = join(repo, '.github/actions/ios-simulator/action.yml');
+  const action = parse(readFileSync(actionFile, 'utf8')) as { runs: { using: string; steps: Step[] } };
 
   it('waits for the changes job on Linux and runs only when it says so', () => {
     const { 'ios-simulator': simulator, changes: job } = ci.jobs;
@@ -316,15 +327,17 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
     assert.deepEqual(simulator.strategy?.matrix, { extensions: ['NO', 'YES'] });
     // One failing build doesn't stop the other, so a run shows every failure.
     assert.equal(simulator.strategy?.['fail-fast'], false);
-    const test = simulator.steps.find((step) => step.run === 'make test-ios');
-    assert.equal(test?.env?.MULTISCALE_RUNS, '${{ matrix.extensions }}');
-    const upload = simulator.steps.find((step) => step.uses?.startsWith('actions/upload-artifact@'));
-    assert.match(String(upload?.with?.name), /\$\{\{ matrix\.extensions \}\}/);
+    const tests = simulator.steps.find((step) => step.uses === './.github/actions/ios-simulator');
+    assert.equal(tests?.with?.extensions, '${{ matrix.extensions }}');
+    const test = action.runs.steps.find((step) => step.run === 'make test-ios');
+    assert.equal(test?.env?.MULTISCALE_RUNS, '${{ inputs.extensions }}');
+    const upload = action.runs.steps.find((step) => step.uses?.startsWith('actions/upload-artifact@'));
+    assert.match(String(upload?.with?.name), /\$\{\{ inputs\.extensions \}\}/);
   });
 
   // The SDK an app is built with decides how the system draws around it, so the tests see the app as TestFlight gets it.
   it('builds the app and its widgets on the Mac and Xcode that TestFlight uploads it from', () => {
-    const testflight = (parse(readFileSync(join(repo, '.github/workflows/testflight.yml'), 'utf8')) as typeof ci).jobs.testflight!;
+    const testflight = workflow('testflight.yml').jobs.testflight!;
     assert.match(testflight.env?.DEVELOPER_DIR ?? '', /^\/Applications\/Xcode_[\d.]+\.app\/Contents\/Developer$/);
     for (const name of ['ios-simulator', 'widgets']) {
       const job = ci.jobs[name]!;
@@ -337,11 +350,13 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
   // set on main and the rest each night.
   it('runs every iPhone test on each push to main, with nothing narrowing the run to some of them', () => {
     assert.deepEqual(ci.on.push, { branches: ['main'] });
-    const test = ci.jobs['ios-simulator']!.steps.find((step) => step.run === 'make test-ios')!;
+    const test = action.runs.steps.find((step) => step.run === 'make test-ios')!;
     // MULTISCALE_ONLY runs one class, and a deployment's ENV only the signed-in test (scripts/test-ios.sh).
     assert.deepEqual(Object.keys(test.env ?? {}).sort(), ['IOS_RESULTS', 'MULTISCALE_RUNS']);
     assert.match(readFileSync(join(repo, 'Makefile'), 'utf8'), /^test-ios:\n\t@scripts\/test-ios\.sh\n/m);
-    assert.doesNotMatch(readFileSync(join(repo, '.github/workflows/ci.yml'), 'utf8'), /only-testing|skip-testing|testPlan|MULTISCALE_ONLY/);
+    for (const file of [join(repo, '.github/workflows/ci.yml'), actionFile]) {
+      assert.doesNotMatch(readFileSync(file, 'utf8'), /only-testing|skip-testing|testPlan|MULTISCALE_ONLY/, file);
+    }
   });
 
   // Branch protection names one check, ios, rather than one per build.
@@ -439,6 +454,33 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
     assert.deepEqual(conditional, ['ios-simulator', 'ios', 'widgets']);
     assert.deepEqual(ci.jobs.widgets!.needs, ['changes']);
     assert.equal(ci.jobs.widgets!.if, "needs.changes.outputs.widgets == 'true'");
+  });
+});
+
+describe('the iPhone tests started by hand, .github/workflows/ios-by-hand.yml', () => {
+  const byHand = workflow('ios-by-hand.yml');
+
+  it('start only by hand', () => {
+    assert.deepEqual(Object.keys(byHand.on), ['workflow_dispatch']);
+  });
+
+  it("are CI's iPhone job alone, on the same Mac, without the jobs it waits for", () => {
+    const { needs, if: when, ...job } = workflow('ci.yml').jobs['ios-simulator']!;
+    assert.ok(needs && when);
+    assert.deepEqual(byHand.jobs, { 'ios-by-hand': job });
+  });
+
+  // GitHub takes a required check from any workflow's job of that name on the commit, so a result of this run's must
+  // never pass for one of another workflow's.
+  it("report under a name that is no other workflow's", () => {
+    const others = readdirSync(join(repo, '.github/workflows')).filter((file) => file !== 'ios-by-hand.yml');
+    const names = others.flatMap((file) => Object.entries(workflow(file).jobs).flatMap(([id, job]) => [id, job.name ?? id]));
+    assert.ok(names.includes('ios') && names.includes('cla'));
+    assert.deepEqual(names.filter((name) => name.startsWith('ios-by-hand')), []);
+  });
+
+  it("run once per branch, a newer start taking the older one's Macs", () => {
+    assert.deepEqual(byHand.concurrency, { group: 'ios-by-hand-${{ github.ref }}', 'cancel-in-progress': true });
   });
 });
 

@@ -1,6 +1,6 @@
 // Desktop's list of the day's tasks with no time: "For today", a column beside the Now card and the timeline, held in
-// view as the page scrolls. Every open row shows; ticked ones fold away under "N done". What's left from before this
-// week is one row at the top that opens planning, counted in the heading.
+// view as the page scrolls. Every open row shows, then Add task; ticked ones fold away under "N done". What's left from
+// before this week is one row at the top that opens planning, counted in the heading. It's there with nothing on it too.
 
 import { useId, useRef, useState } from 'react';
 import type { DayListRow } from '../../../core/dayList';
@@ -9,19 +9,20 @@ import type { LocalDate } from '../../../core/types';
 import { useDayRows } from '../../components/day/useDayRows';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
+import { AddLine } from './AddLine';
 import { NewTimeRow } from './NewTimeRow';
 import { useRowActions } from './useRowActions';
 
 export function DayListColumn(props: { rows: DayListRow[]; before: DayListRow[]; today: LocalDate }) {
   const { rows, before, today } = props;
   const titleId = useId();
+  const doneId = useId();
   const column = useRef<HTMLElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
   const [showDone, setShowDone] = useState(false);
   const actions = useRowActions(today);
   const { listed, done, draw } = useDayRows(rows, today, column, head, actions);
   const count = listCount([...rows, ...before]);
-  if (!rows.length && !before.length) return null;
   return (
     <section ref={column} className="card dlcol" aria-labelledby={titleId}>
       <div className="dlchead">
@@ -35,12 +36,14 @@ export function DayListColumn(props: { rows: DayListRow[]; before: DayListRow[];
       </div>
       <NewTimeRow rows={before} today={today} />
       {listed.length > 0 && <ul className="dllist">{listed.map(draw)}</ul>}
-      {done.length > 0 && (
-        <Button variant="quiet" size="compact" className="dldone" type="button" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
-          {done.length} done
-        </Button>
-      )}
-      <Fold open={showDone && done.length > 0}>
+      <AddLine day={today} today={today}>
+        {done.length > 0 && (
+          <Button variant="quiet" size="compact" className="dldone" type="button" aria-expanded={showDone} aria-controls={doneId} onClick={() => setShowDone(!showDone)}>
+            {done.length} done
+          </Button>
+        )}
+      </AddLine>
+      <Fold open={showDone && done.length > 0} id={doneId}>
         <ul className="dllist">{done.map(draw)}</ul>
       </Fold>
       {actions.shown}

@@ -1,8 +1,9 @@
-// What's outside this stretch, and how it's shown. Work that needs you always shows; the rest folds in place under its
-// milestone, counted, and a project with nothing that needs you waits whole. The lede line says how much and where,
-// and is a toggle; the end of the list repeats it, and once open links to where tasks opened, above it. Both are one
-// state, kept for the week on this device, so a new week starts at this stretch. Focus stays on the button pressed,
-// nothing scrolls by itself, and a live region says once where the tasks opened.
+// What's outside this stretch, which shows until it's hidden. The lede line says how much there is, and is the toggle
+// that hides it and shows it again; the end of the list repeats it. Hidden, work that needs you stays; the rest folds in
+// place under its milestone, counted, and a project with nothing that needs you goes whole, with its count at the end of
+// the list. Shown again, the end of the list links to where tasks opened, above it. Both toggles are one state, kept for
+// the week on this device, so a new week starts with everything showing. Focus stays on the button pressed, nothing
+// scrolls by itself, and a live region says once where the tasks opened.
 
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -20,15 +21,14 @@ import { Icon } from '../../../components/ds/Icon';
 export const foldKey = (s: PickProject, g: PickGroup) => `${s.plan.project.id}:${g.key}`;
 
 export function useOutside(view: PickView, week: LocalDate) {
-  const [open, setOpen] = useStickyState<boolean>(`pick.outside.${week}`, false);
+  const [open, setOpen] = useStickyState<boolean>(`pick.outside.${week}`, true);
   // Folds opened or closed one at a time, until the toggle sets them all.
   const [folds, setFolds] = useState<Record<string, boolean>>({});
   const [said, setSaid] = useState('');
-  // Each goal's backlog group, closed until opened, and each Later group, One offs' and a backlog's.
-  const [backlogs, setBacklogs] = useState<Record<string, boolean>>({});
+  // Each Later group opened this visit, One offs' and a backlog's, since what's in it was put off.
   const [later, setLater] = useState<Record<string, boolean>>({});
-  // Each project under Other projects opened this visit, which stays open.
-  const [quiet, setQuiet] = useState<Record<string, boolean>>({});
+  // Each project under Other projects, and each goal's backlog group, closed this visit, until the toggle shows them all.
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
   // What showed by itself this visit stays, so nothing leaves under the pointer once it stops needing you.
   const seen = useRef(new Set<string>());
   for (const p of view.projects) {
@@ -36,7 +36,7 @@ export function useOutside(view: PickView, week: LocalDate) {
     for (const g of p.groups) if (!g.folded) seen.current.add(foldKey(p, g));
   }
   const filter = view.filter;
-  /** Shown by itself, rather than by the toggle. */
+  /** Stays when the toggle hides the rest. */
   const own = (s: PickProject) => !filter || seen.current.has(s.plan.project.id);
   const foldable = (s: PickProject, g: PickGroup) => filter && g.folded && own(s) && !seen.current.has(foldKey(s, g));
   const isOpen = (s: PickProject, g: PickGroup) => !foldable(s, g) || (folds[foldKey(s, g)] ?? open);
@@ -47,49 +47,49 @@ export function useOutside(view: PickView, week: LocalDate) {
     visible: (s: PickProject) => own(s) || (filter && open),
     foldable,
     isOpen,
-    /** A row the toggle or a fold showed, which focus can be moved to. */
+    /** A row the toggle or a fold shows, which focus can be moved to. */
     revealed: (s: PickProject, g: PickGroup) => filter && (!own(s) || foldable(s, g)),
     setFold: (s: PickProject, g: PickGroup, to: boolean) => setFolds((f) => ({ ...f, [foldKey(s, g)]: to })),
-    quietOpen: (projectId: string) => !!quiet[projectId],
-    openQuiet: (projectId: string) => setQuiet((q) => ({ ...q, [projectId]: true })),
-    backlogOpen: (goalId: string) => !!backlogs[goalId],
-    toggleBacklog: (goalId: string) => setBacklogs((b) => ({ ...b, [goalId]: !b[goalId] })),
+    closed: (id: string) => !!closed[id],
+    toggleClosed: (id: string) => setClosed((c) => ({ ...c, [id]: !c[id] })),
     laterOpen: (fold: string) => !!later[fold],
     toggleLater: (fold: string) => setLater((l) => ({ ...l, [fold]: !l[fold] })),
-    /** Paused projects and those not started wait behind the toggle while there's one. */
+    /** Paused projects and those not started go with the toggle while there's one. */
     others: !filter || open || n === 0,
     toggle: () => {
       setOpen(!open);
       setFolds({});
-      setSaid(open ? '' : `Showing ${plural(n, 'more task', 'more tasks')}, in date order: ${where.map((w) => `${w.n} in ${w.title}`).join(', ')}.`);
+      if (!open) setClosed({});
+      setSaid(open ? '' : `Showing ${plural(n, 'more task', 'more tasks')}: ${where.map((w) => `${w.n} in ${w.title}`).join(', ')}.`);
     },
   };
 }
 export type Outside = ReturnType<typeof useOutside>;
 
-/** '1 folded in their projects, 4 in Write a cookbook', and when the earliest of them is due. */
-export function outsideWords(view: PickView) {
+/** '1 in their projects, 4 in Write a cookbook', hidden '1 folded in their projects', and when the earliest is due. */
+export function outsideWords(view: PickView, open: boolean) {
   const { folded, where, earliest } = view.outside;
-  const parts = [folded ? `${folded} folded in their projects` : '', ...where.filter((w) => w.hidden).map((w) => `${w.n} in ${w.title}`)].filter(Boolean);
+  const parts = [folded ? `${folded} ${open ? '' : 'folded '}in their projects` : '', ...where.filter((w) => w.hidden).map((w) => `${w.n} in ${w.title}`)].filter(Boolean);
   return { where: parts.join(', '), earliest: earliest ? ` Earliest due ${formatDate(earliest)}.` : '' };
 }
 
 /** The toggle's name, the same on both buttons. */
 const toggleName = (view: PickView, open: boolean) => (open ? `Hide ${plural(view.outside.n, 'task')} outside this stretch` : `Show ${plural(view.outside.n, 'more task', 'more tasks')} outside this stretch`);
 
-/** The lede: how many tasks show, how many more are outside this stretch and where, and the toggle. */
+/** The lede: how many tasks show, how many of them, or how many more and where, are outside this stretch, and the toggle. */
 export function Lede(props: { view: PickView; out: Outside; phone: boolean; descId: string }) {
   const { view, out, phone } = props;
-  const all = [...view.projects.flatMap((p) => p.groups.flatMap((g) => g.rows)), ...view.oneOffs.rows].filter((r) => !r.done).length;
+  const all = [...view.projects.flatMap((p) => p.groups.flatMap((g) => g.rows)), ...view.backlogs.flatMap((b) => b.rows), ...view.oneOffs.rows].filter((r) => !r.done).length;
   const { n } = view.outside;
-  const words = outsideWords(view);
+  const words = outsideWords(view, out.open);
   if (!view.filter) return null;
   const shown = out.open ? all : all - n;
+  const more = out.open ? n : `${n} more`;
   return (
     <div className="plede">
       <p className="small">
         <strong>{plural(shown, 'task')}</strong>
-        {n === 0 ? ', all in this stretch.' : phone ? <> · {n} more outside this stretch</> : <>, this stretch first · <strong>{n} more</strong> outside it: {words.where}</>}
+        {n === 0 ? ', all in this stretch.' : phone ? <> · {more} outside this stretch</> : <>, this stretch first · <strong>{more}</strong> outside it{out.open ? '' : `: ${words.where}`}</>}
       </p>
       {n > 0 && (
         <>
@@ -105,12 +105,12 @@ export function Lede(props: { view: PickView; out: Outside; phone: boolean; desc
   );
 }
 
-/** The end of the list: the toggle again, and once open, links to where tasks opened, above it. */
+/** The end of the list: the toggle again, and once it has shown what was hidden, links to where tasks opened, above it. */
 export function EndToggle(props: { view: PickView; out: Outside; descId: string }) {
   const { view, out } = props;
   const { n, where } = view.outside;
   if (!view.filter || n === 0) return null;
-  const words = outsideWords(view);
+  const words = outsideWords(view, out.open);
   const cant = view.others.map((o) =>
     o.plan.project.state === 'paused' ? `${o.plan.project.title} is paused, so it can't be planned.` : `${o.plan.project.title} starts ${formatDate(o.plan.project.start)}, so it can't be planned yet.`,
   );
@@ -137,7 +137,7 @@ export function EndToggle(props: { view: PickView; out: Outside; descId: string 
         {toggleName(view, out.open)}
       </button>
       {out.open ? (
-        <p className="small">They opened in date order, above: {links}</p>
+        out.said && <p className="small">They opened above: {links}</p>
       ) : (
         <p className="small">
           {where.map((w) => `${w.title} ${w.n}`).join(', ')}.{words.earliest} {cant.join(' ')}
@@ -147,17 +147,17 @@ export function EndToggle(props: { view: PickView; out: Outside; descId: string 
   );
 }
 
-/** Why nothing is filtered: no stretch planned yet, or no stretches at all. And planned milestones with nothing under them. */
+/** That no stretch is planned yet, so nothing is outside it, with the way to plan one. And planned milestones with nothing under them. */
 export function StretchLine(props: { view: PickView }) {
   const { view } = props;
   const nav = useNav();
   const toast = useToast();
-  if (view.why === 'no cadence') return <p className="pstretch small">You plan without stretches, so every project shows.</p>;
+  if (view.why === 'no cadence') return null;
   if (view.why) {
     const st = view.why.unplanned;
     return (
       <p className="pstretch small">
-        {formatDate(st.start)} to {formatDate(st.end)} isn't planned yet, so every project shows.{' '}
+        {formatDate(st.start)} to {formatDate(st.end)} isn't planned yet.{' '}
         <button
           className="link small"
           type="button"

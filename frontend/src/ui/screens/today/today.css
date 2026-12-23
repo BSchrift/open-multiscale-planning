@@ -257,6 +257,10 @@
 [data-layout='phone'] .dlband.pinned * {
   scroll-margin-top: calc(-1 * var(--space-2));
 }
+/* Its heading, brought back as the list unpins, stops where it was while pinned. */
+[data-layout='phone'] .tdpaged .dlband:not(.pinned) .dlfold {
+  scroll-margin-top: calc(var(--space-1) - var(--space-2));
+}
 [data-layout='phone'] .dlband {
   margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-4)) 0;
   padding: var(--space-1) var(--space-4);
@@ -313,8 +317,35 @@
   right: calc(var(--icon-md) + var(--space-2));
   transform: translateY(-50%);
 }
-.dlband .dldone {
-  align-self: flex-start;
+/* Add task, and "N done" at the end of its line, wrapping under it at the largest text. */
+.dladd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+[data-layout] .dladd .dldone {
+  padding-inline: var(--space-3) 0;
+}
+/* Wrapped under Add task, it starts where the names do. */
+.dlbig .dladd .btn.dldone {
+  padding-inline-start: calc(var(--edge) + var(--tap) + 2 * var(--space-1) - var(--border-hairline));
+}
+/* On phone its plus is under the check circles and its words under the names, with room for the focus ring below. */
+[data-layout='phone'] .dladd {
+  padding-bottom: var(--space-1);
+}
+[data-layout='phone'] .dladd > .btn:first-child {
+  gap: var(--space-4);
+  padding-inline-start: calc(var(--edge) + var(--space-1) + (var(--tap) - var(--icon-md)) / 2 - var(--border-hairline));
+}
+/* At the accessibility sizes the list scrolls with the page: focus coming back here as Capture saves brings it clear of the
+   toast, which is several lines tall. */
+.dlbig .dladd > .btn:first-child {
+  scroll-margin-bottom: 40vh;
+}
+[data-layout='desktop'] :is(.dllist, .dlnew) + .dladd {
+  margin-top: var(--space-2);
 }
 /* "4 need a new time": a link above the list, not a task, so no circle; its icon sits where the circles do. */
 .dlnew {

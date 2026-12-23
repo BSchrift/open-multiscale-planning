@@ -1,6 +1,7 @@
 // A day's list as it's drawn, on the phone's band and the desktop column: the open rows, with a row just ticked kept in
 // its place in Done's look until it has faded, then the ticked rows. Each row ticks with Undo, and focus goes on to the
-// next row's circle, or the one before, or the list's heading, once the ticked row has gone.
+// next row's circle, or the one before, or the list's heading, once the ticked row has gone. Unticked, a row goes back
+// among the open ones and takes focus with it.
 
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
@@ -39,9 +40,17 @@ export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: 
       next.delete(id);
       return next;
     });
-  const circle = (title: string) => list.current?.querySelector<HTMLElement>(`input[aria-label="${CSS.escape(`${title} done`)}"]`);
+  const circle = (title: string) => list.current?.querySelector<HTMLInputElement>(`input[aria-label="${CSS.escape(`${title} done`)}"]`);
   const toggle = (row: DayListRow) => {
-    if (row.done) return void ticks.untick(row);
+    if (row.done) {
+      land(() => {
+        const at = circle(row.task.title);
+        // Still among the ticked until it's saved; then the first with its name is open, unless it's behind "1 more".
+        if (at?.checked && !at.closest('[inert]')) return null;
+        return at && !at.checked ? at : head.current;
+      });
+      return void ticks.untick(row);
+    }
     const at = listed.findIndex((r) => r.task.id === row.task.id);
     const after = open[open.indexOf(row) + 1] ?? open[open.indexOf(row) - 1];
     land(() => (after ? circle(after.task.title) : head.current));

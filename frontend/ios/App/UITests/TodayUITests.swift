@@ -89,18 +89,19 @@ final class TodayUITests: ShellTestCase {
 
     /**
      * Where Today's day is clear to press: below the week's strip, which stays over the day as it scrolls, folded into
-     * its slim bar, and above the Capture button. The tree still places a block that's gone under either, so a press
-     * there lands on them instead.
+     * its slim bar, and the day's list pinned under that, which ends with Add task, and above the Capture button. The
+     * tree still places a block that's gone under either, so a press there lands on them instead.
      */
     private func todaysClearBand(_ app: XCUIApplication) -> (top: () -> CGFloat, bottom: CGFloat) {
         let strip = app.webElement("Choose a day")
         let slim = app.page.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH '. Show the week'")).firstMatch
+        let add = app.webButton("Add task for today")
         let capture = app.webButton("Capture a task")
         // Folded, as Today opens, or open, scrolled to the top.
         let either = NSPredicate { _, _ in slim.exists || strip.exists }
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: either, object: nil)], timeout: patience), .completed, "Today's week strip isn't drawn")
         exists(capture)
-        return ({ (slim.exists ? slim.frame.maxY : strip.frame.maxY) + 44 }, capture.frame.minY - 22)
+        return ({ max(slim.exists ? slim.frame.maxY : strip.frame.maxY, add.exists ? add.frame.maxY : 0) + 44 }, capture.frame.minY - 22)
     }
 
     func testABlockHeldOnTodaysDayThenDraggedDownMovesLater() throws {
@@ -340,18 +341,20 @@ final class TodayUITests: ShellTestCase {
         }
     }
 
-    /// The day's tasks with no time are a list pinned under the day row, three rows then "1 more": it stays there as the
-    /// day scrolls, VoiceOver reads each row by its task and kind, its controls are 44pt, and a tick says so with Undo.
+    /// The day's tasks with no time are a list pinned under the day row, two rows, Add task and "2 more": it stays there as
+    /// the day scrolls, VoiceOver reads each row by its task and kind, its controls are 44pt, and a tick says so with Undo.
     func testTodaysListIsPinnedUnderTheDayRowAndTicksInPlace() throws {
         let app = launchApp(seed: "Seed day list")
         let slim = app.page.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH '. Show the week'")).firstMatch
         let heading = app.webButton(startingWith: "For today, 4 tasks")
         exists(heading)
         exists(slim)
-        let more = app.webButton("1 more")
+        let more = app.webButton("2 more")
         exists(more)
+        let add = app.webButton("Add task for today")
+        exists(add)
         exists(app.webButton("Buy flour, One off"))
-        for target in [heading, more] {
+        for target in [heading, more, add] {
             XCTAssertGreaterThanOrEqual(target.frame.height, 44, "\(target.label) is under 44pt")
         }
         // It stays just under the day row as the day scrolls on to the evening.

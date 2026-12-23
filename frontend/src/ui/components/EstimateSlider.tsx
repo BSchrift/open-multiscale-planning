@@ -192,11 +192,14 @@ export function EstimateSlider(props: {
           send(to);
         }}
       />
-      {/* One column of fixed width: the field opens over the button, which keeps its place, so nothing moves. */}
+      {/* One column of fixed width: the field opens over the button, which keeps its place, so nothing moves. The
+          button holds the room "No estimate" takes (data-none, shell.css), so the slider's track keeps its length and
+          place whatever the value reads. */}
       <span className="small estval">
         <button
           type="button"
           className={isOpen ? 'estbtn under' : 'estbtn'}
+          data-none={read(0)}
           aria-label={`${read(resting)}, edit ${name}`}
           onClick={(event) => (wheel ? void turn(event.currentTarget) : open(resting ? formatMinutes(resting) : '', true))}
         >

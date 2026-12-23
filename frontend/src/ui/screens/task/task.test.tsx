@@ -316,6 +316,14 @@ describe('the task popup', () => {
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText("Moved Water the plants to Report, Project end. Repeats stay with One offs, so it won't repeat.")).toBeVisible();
     expect(await record(repeating.t, 'o2')).toMatchObject({ kind: 'project', schedule: null, next_due: null });
+    cleanup();
+
+    // The Inbox holds no repeat either.
+    await open('o2');
+    popup = await screen.findByRole('dialog', { name: 'Water the plants' });
+    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Inbox');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText("Moved Water the plants to Inbox. Repeats stay with One offs, so it won't repeat.")).toBeVisible();
   });
 
   it('keeps the date an Inbox item has as it becomes a one off', async () => {
@@ -668,10 +676,48 @@ describe("the popup's day, deadline and time of day", () => {
     await userEvent.click(within(popup).getByRole('button', { name: 'Add time' }));
     await userEvent.click(within(popup).getByRole('button', { name: 'Set time' }));
     expect(within(popup).queryByLabelText('Start time')).toBeNull();
-    fireEvent.change(within(popup).getByLabelText('Set time'), { target: { value: '09:30' } });
+    fireEvent.change(within(popup).getByLabelText('Starts at'), { target: { value: '09:30' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await screen.findByText(/^Saved Return the drill\./);
     expect(await record(t, 'o1')).toMatchObject({ time: 570 });
+  });
+
+  it("ends a one off's set time at its start and Time estimate, each moving the other, and saves both", async () => {
+    const { t } = await open('o1');
+    const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add time' }));
+    await userEvent.click(within(popup).getByRole('button', { name: 'Set time' }));
+    // Time and its choice share one name, as in Capture and One offs' add form.
+    expect(within(popup).getByRole('group', { name: 'Time' })).toBeInTheDocument();
+    const ends = () => within(popup).getByLabelText<HTMLInputElement>('Ends at');
+    // A set time is one time until Add end time, which waits for a start.
+    expect(within(popup).queryByRole('button', { name: 'Add end time' })).toBeNull();
+    fireEvent.change(within(popup).getByLabelText('Starts at'), { target: { value: '09:30' } });
+    expect(within(popup).queryByLabelText('Ends at')).toBeNull();
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add end time' }));
+    expect(ends()).toHaveFocus();
+    // With no estimate there's no end, until one is typed, which gives it one. Left empty, it goes again.
+    expect(ends().value).toBe('');
+    expect(ends()).not.toHaveAccessibleDescription();
+    fireEvent.focusOut(ends());
+    expect(within(popup).queryByLabelText('Ends at')).toBeNull();
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add end time' }));
+    fireEvent.change(ends(), { target: { value: '10:15' } });
+    // The length shows beside Ends at as it's typed, since Time estimate, at the popup's top, may be off screen.
+    expect(ends()).toHaveAccessibleDescription('45m');
+    fireEvent.focusOut(ends());
+    const slider = within(popup).getByRole('slider', { name: 'Time estimate' });
+    expect(slider).toHaveAttribute('aria-valuetext', '45m');
+    fireEvent.change(slider, { target: { value: String(EST_STEPS.indexOf(60)) } });
+    expect(ends().value).toBe('10:30');
+    expect(ends()).toHaveAccessibleDescription('1h');
+    // An end not after the start goes back once left.
+    fireEvent.change(ends(), { target: { value: '09:00' } });
+    fireEvent.focusOut(ends());
+    expect(ends().value).toBe('10:30');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await screen.findByText(/^Saved Return the drill\./);
+    expect(await record(t, 'o1')).toMatchObject({ time: 570, estimate_min: 60 });
   });
 
   it('refuses an end time before the start', async () => {
@@ -689,6 +735,8 @@ describe("the popup's day, deadline and time of day", () => {
     await open('o1');
     const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
     await userEvent.click(within(popup).getByRole('button', { name: 'Add end date' }));
+    // Focus goes on to the field the button brought, rather than being lost with the button.
+    expect(within(popup).getByLabelText('End date')).toHaveFocus();
     fireEvent.change(within(popup).getByLabelText('End date'), { target: { value: '2026-11-09' } });
     expect(within(popup).queryByRole('switch', { name: 'Deadline' })).toBeNull();
     expect(within(popup).queryByRole('button', { name: 'Add time' })).toBeNull();
@@ -698,7 +746,7 @@ describe("the popup's day, deadline and time of day", () => {
     expect(within(repeat).queryByRole('button', { name: 'Add day' })).toBeNull();
     await userEvent.click(within(repeat).getByRole('button', { name: 'Add time' }));
     expect(within(repeat).queryByRole('button', { name: 'Time range' })).toBeNull();
-    expect(within(repeat).getByLabelText('Set time')).toHaveFocus();
+    expect(within(repeat).getByLabelText('Starts at')).toHaveFocus();
   });
 
   it('gives an Inbox item a day and a time range, keeping it in the Inbox', async () => {

@@ -103,7 +103,9 @@
   border-bottom: 1px solid var(--hairline);
 }
 
-[data-layout] .pkhead {
+/* A group's label in the list. All keys (process/Keys.tsx) borrows it for its groups; phone Pick tasks' header shares
+   the class name but not the look. */
+[data-layout] :is(.pkopts, .pxkeygroups) .pkhead {
   padding: var(--space-3) var(--space-4) var(--space-1);
   font-size: var(--fs-meta);
   font-weight: var(--fw-strong);
@@ -120,10 +122,6 @@
   min-height: 48px;
   padding: var(--space-2) var(--space-4);
   font-size: var(--fs-label);
-}
-
-[data-layout='phone'] .pkhead {
-  padding: var(--space-3) var(--space-4) var(--space-1);
 }
 
 /* A search in a sheet on phone, Process's picker's and SearchSelect's: its field stays put while the list under it

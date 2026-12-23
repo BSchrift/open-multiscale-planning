@@ -110,24 +110,6 @@ const mac = base.extend<{ electronApp: ElectronApplication }>({
       ...(colorScheme ? { colorScheme } : {}),
       ...(locale ? { locale } : {}),
     });
-    await app.evaluate(({ Menu, Notification, shell }) => {
-      const g = globalThis as { menuChoice?: string | null; menuShown?: unknown[]; browserUrls?: string[] };
-      // Stands in for macOS's menu: it keeps what it was asked to draw, then chooses the item chooseFromMenu named, once,
-      // else closes with no choice.
-      Menu.prototype.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
-        const said = (items: Electron.MenuItem[]): unknown[] => items.map((i) => (i.type === 'separator' ? '-' : i.submenu ? { [i.label]: said(i.submenu.items) } : i.label));
-        g.menuShown = said(this.items);
-        const label = g.menuChoice;
-        g.menuChoice = null;
-        this.items.flatMap((i) => [i, ...(i.submenu?.items ?? [])]).find((i) => i.label === label)?.click();
-        options?.callback?.();
-      };
-      // A link the app hands to the system's browser is kept for the test rather than opened on this computer, and a
-      // reminder isn't shown on its screen: desktop.spec.ts checks both reach macOS.
-      g.browserUrls = [];
-      shell.openExternal = async (url: string) => void g.browserUrls!.push(url);
-      Notification.prototype.show = () => undefined;
-    });
     await app.context().tracing.start({ screenshots: true, snapshots: true });
     await use(app);
     // As the browser's trace: retain-on-failure keeps it.
@@ -146,6 +128,34 @@ const mac = base.extend<{ electronApp: ElectronApplication }>({
     const app = electronApp;
     const page = await app.firstWindow();
     apps.set(page, app);
+    // Nothing touches the app until its window is up, with its first frame on screen, which has an entry of its own. On a
+    // machine that hasn't run it yet, the page can be ready seconds before Chromium draws, and no animation starts until
+    // then, so none ends. And the first call into the main process, made while the window makes its first request, can
+    // leave it on Chromium's error page (electron/e2e/offline.spec.ts).
+    await page.waitForFunction(() => document.getElementById('root')?.childElementCount && performance.getEntriesByName('first-contentful-paint').length);
+    // A size set before the app shows its window is cut to the screen's as it shows.
+    await app.evaluate(({ BrowserWindow }) => {
+      const main = BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().endsWith('capture.html'))!;
+      return main.isVisible() ? undefined : new Promise<void>((resolve) => main.once('show', () => resolve()));
+    });
+    await app.evaluate(({ Menu, Notification, shell }) => {
+      const g = globalThis as { menuChoice?: string | null; menuShown?: unknown[]; browserUrls?: string[] };
+      // Stands in for macOS's menu: it keeps what it was asked to draw, then chooses the item chooseFromMenu named, once,
+      // else closes with no choice.
+      Menu.prototype.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
+        const said = (items: Electron.MenuItem[]): unknown[] => items.map((i) => (i.type === 'separator' ? '-' : i.submenu ? { [i.label]: said(i.submenu.items) } : i.label));
+        g.menuShown = said(this.items);
+        const label = g.menuChoice;
+        g.menuChoice = null;
+        this.items.flatMap((i) => [i, ...(i.submenu?.items ?? [])]).find((i) => i.label === label)?.click();
+        options?.callback?.();
+      };
+      // A link the app hands to the system's browser is kept for the test rather than opened on this computer, and a
+      // reminder isn't shown on its screen: desktop.spec.ts checks both reach macOS.
+      g.browserUrls = [];
+      shell.openExternal = async (url: string) => void g.browserUrls!.push(url);
+      Notification.prototype.show = () => undefined;
+    });
     // The window's own size stands in for a browser context's viewport, set and read as the specs do, rather than an
     // emulated one. It can't go below the app's smallest, 900 by 600. A size the screen can't hold, as a laptop's can't
     // hold 1000 tall, is emulated over the largest window it can, so a spec runs the same on any Mac; CI's screen holds
@@ -174,7 +184,6 @@ const mac = base.extend<{ electronApp: ElectronApplication }>({
     // Electron takes no baseURL, so a relative address resolves against the project's here, as in a browser context.
     const goto = page.goto.bind(page);
     page.goto = (url, options) => goto(baseURL ? new URL(url, baseURL).href : url, options);
-    await page.waitForFunction(() => document.getElementById('root')?.childElementCount);
     await captureLoaded(app);
     await use(page);
   },

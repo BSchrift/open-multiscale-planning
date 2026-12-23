@@ -7,7 +7,7 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 | --- | --- | --- | --- | --- |
 | First-run setup: sign-in skipped, unavailable hours, a first goal or thought | covered (settings: "first run: skips sign-in…"; setup: "first run counts its steps and Back returns to each…", "first run picks up at the step it was on after a reload"; shell) | covered (same) | covered (desktop: "launches to first-run setup…"; every journey's first run) | covered (testFirstRunSetupThenItRemembersAfterARestart) |
 | First run's Calendar step | missing (needs a sign-in) | missing | missing | missing |
-| The sections, in order; Source code link | covered (settings-sections: "Settings has each section in order…") | covered (same) | covered (same) | missing |
+| The groups, in order; Source code link | covered (settings-sections: "Settings has its groups in order…") | covered (same) | covered (same) | missing |
 | Account | partly (signed out, in settings: "edits settings in place"; signed in is "Sign-in and sync" below) | partly (same) | covered (sync: sign-in and restart) | covered (testSignInFromSettingsThenWorkMadeHereReachesTheServer) |
 | Available hours and the weekly one offs aim | covered (settings: "edits settings in place"; settings-sections: "the weekly one offs aim moves up from No aim…", by arrow keys; slider unit: "counts every arrow key while earlier saves read back between them", for the aim and the estimate) | covered (same) | covered (same) | missing |
 | Planning cadence | covered (settings: "edits settings in place"; plan; stretch) | covered (same) | covered (same) | missing |
@@ -18,7 +18,7 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 | Appearance | covered (settings: "appearance follows the system live until chosen…") | covered (same) | covered (desktop: "Appearance in Settings sets the native theme and the window background…") | missing |
 | Every slider's track and its fill at 3:1 on cards and sheets, light and dark (the hour slider draws its own) | covered (reference: "draws every component and block state…"; colours: tokens.test.ts "draw every slider’s track…") | covered (same) | partly (the same style, in Chromium as the browser draws it; colours: tokens.test.ts) | partly (the same style, in WebKit as phone runs it; colours: tokens.test.ts; not on a device) |
 | Keyboard: single-key shortcuts in Process and Today's P | covered (settings-sections: "desktop: Keyboard turns single-key shortcuts on…"; inbox: "keyboard shortcuts on the desktop card…"; today: "on desktop, P pauses…"; today.now.test: "P alone does nothing until…") | n/a | covered (same) | n/a |
-| Capture shortcut | n/a (apps only) | n/a | covered (desktop: "a new capture shortcut from Settings replaces the old one…") | n/a |
+| Keyboard's capture shortcut | n/a (apps only) | n/a | covered (desktop: "a new capture shortcut from Settings replaces the old one…") | n/a |
 | Updates | n/a (apps only) | n/a | partly (unit tests only; the section shows only in builds with a release feed) | partly (unit tests only) |
 | Data retention | covered (settings: "Data retention says what's kept and for how long…") | covered (same) | covered (same) | missing |
 | Diagnostics: export the diagnostic log | covered (settings: "Export diagnostic log downloads a file of what happened here…") | covered (same) | covered (desktop: "Export diagnostic log in Settings saves the file where it's put…") | partly (testAFileToSaveGoesToTheShareSheetByItsName, from the test page rather than Settings) |

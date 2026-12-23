@@ -1,4 +1,4 @@
-// The steps for installing the new Mac app by hand, for an app too old to replace itself. Settings › Updates and the
+// The steps for installing the new Mac app by hand, for an app too old to replace itself. Settings › About and the
 // sidebar's notice open it. Its sheet is a layer, so what's behind it is inert while it's open.
 
 import { useEffect } from 'react';

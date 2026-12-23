@@ -766,7 +766,7 @@ function Updates(props: { updates: Updater; first: First }) {
   );
 }
 
-function About(props: { layout: Layout; first: First }) {
+function About(props: { first: First }) {
   const { updates, privacyUrl, sync } = useApp();
   const nav = useNav();
   const { data: status } = useQuery((sql) => syncStatus(sql), [], { status: true });
@@ -816,7 +816,7 @@ export default function Screen(props: ScreenProps) {
       <Appearance layout={layout} />
       {layout === 'desktop' && <Keyboard />}
       {layout === 'phone' ? <TagsRow /> : <TagsSection />}
-      <About layout={layout} first={first} />
+      <About first={first} />
     </div>
   );
 }

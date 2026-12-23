@@ -475,8 +475,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
     const sub = isSkipped ? 'Skipped' : last ? `${formatWeekday(last.date)}, ${formatTimeOfDay(last.start)}${r.blocks.length > 1 ? `, and ${r.blocks.length - 1} more` : ''}` : '';
     // A day whose set time is taken says so, under the warning, even while it's the one being placed.
     if (r.why && !isSkipped) return { on, sub: `${dayName(r.why.date)} · ${whySaid(r.why.why, false)}`, mark: <Icon name="warning" size={16} /> };
-    // The one being placed says what it's for: the bar over the week has its name and time.
-    return { on, sub: on ? r.context : sub, mark: on ? <Icon name="chevron-right" size={16} /> : r.toPlace <= 0 ? <Icon name="done" size={16} /> : isSkipped ? <Icon name="minus" size={16} /> : r.practice ? null : String(i + 1) };
+    // The one being placed says nothing more: the bar over the week has what it's for and its time.
+    return { on, sub: on ? '' : sub, mark: on ? <Icon name="chevron-right" size={16} /> : r.toPlace <= 0 ? <Icon name="done" size={16} /> : isSkipped ? <Icon name="minus" size={16} /> : r.practice ? null : String(i + 1) };
   };
   // Practices are up first, then tasks, each a list of its own. Tasks are numbered in the order they come up.
   const groups = [
@@ -733,7 +733,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                 titleRef={nowRef}
                 meta={
                   <>
-                    <span>{placeOf(data.records, taskId, editB?.kind ?? curKind)}</span>
+                    <span>{cur ? cur.context : placeOf(data.records, taskId, editB?.kind ?? curKind)}</span>
                     {b && (
                       <>
                         {' '}

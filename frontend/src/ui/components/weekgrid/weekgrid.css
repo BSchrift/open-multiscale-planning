@@ -58,7 +58,7 @@
 [data-layout='desktop'] :is(.pane, .flowpane):has(.gridfit) { scroll-padding-top: calc(var(--pin-top, 0px) + var(--placebar-h, 0px) + var(--space-12) + var(--space-2)); }
 
 /* Add task here, at the pointer (HoldWeekGrid): a button that floats. */
-[data-layout] .btn.addhere { position: fixed; z-index: calc(var(--z-overlay) + 1); background: var(--raised); box-shadow: var(--shadow-2); }
+[data-layout] .btn.addhere { position: fixed; z-index: var(--z-dialog); background: var(--raised); box-shadow: var(--shadow-2); }
 
 /* A band chip's name takes up to two lines in its row, then ends with an ellipsis. */
 [data-layout='desktop'] .collane .oochip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; padding-block: 0; white-space: normal; overflow-wrap: break-word; line-height: var(--lh-caption); }

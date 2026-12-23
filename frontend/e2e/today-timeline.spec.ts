@@ -242,8 +242,8 @@ test('the block under way keeps its start and changes only its end, from its edg
   await settled(page);
   // Under way, it's a button on phone too, since it no longer moves.
   const b = page.getByRole('button', { name: /^Now, Paint the fence, 1:30pm to 3pm, One off\./ });
-  // Mid-screen on phone, clear of the edges where a drag scrolls the day on.
-  await b.evaluate((el, phone) => el.scrollIntoView({ block: phone ? 'center' : 'nearest' }), phone);
+  // Mid-screen, clear of the edges where a drag scrolls the day on.
+  await b.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   if (phone) {
     // Half an hour at the phone's 72pt.
     const grip = b.locator('.rz');

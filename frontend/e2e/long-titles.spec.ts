@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openSeeded, startPlanningThenUndo } from './seed';
 import type { Seed } from './seed';
@@ -51,7 +51,11 @@ async function expectContained(page: Page, screen: string, root?: Locator) {
     const name = (el: Element) => `${el.tagName.toLowerCase()}${[...el.classList].map((c) => `.${c}`).join('')}`;
     const page = document.documentElement;
     if (page.scrollWidth > page.clientWidth) out.add(`the page scrolls sideways: ${page.scrollWidth}px in ${page.clientWidth}px`);
-    if (root.scrollWidth > root.clientWidth + 1) out.add(`the screen scrolls sideways: ${root.scrollWidth}px in ${root.clientWidth}px`);
+    if (root.scrollWidth > root.clientWidth + 1) {
+      const right = root.getBoundingClientRect().right;
+      const past = [...root.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > right + 1).slice(0, 2);
+      out.add(`the screen scrolls sideways: ${root.scrollWidth}px in ${root.clientWidth}px, past it ${past.map(name).join(', ')}`);
+    }
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let text = walker.nextNode(); text; text = walker.nextNode()) {
       if (!text.textContent?.includes('Supercalifragilistic')) continue;
@@ -122,7 +126,7 @@ test('a 200-character title with nowhere to break stays inside its card', async 
   await page.locator('.pane[aria-hidden="false"]').getByRole('button', { name: 'Process 1 item' }).click();
   await expectContained(page, 'the Process card', page.getByRole('dialog', { name: 'Process Inbox' }));
   await page.screenshot({ path: info.outputPath('process.png'), fullPage: true });
-  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Exit' }).click();
+  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Close' }).click();
 
   await tab('Plan');
   await expectContained(page, 'Plan');
@@ -134,7 +138,7 @@ test('a 200-character title with nowhere to break stays inside its card', async 
 
   await tab('Today');
   await startPlanningThenUndo(page);
-  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: phone ? 'Schedule' : '3. Schedule' }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
   await expectContained(page, 'Schedule');
   await page.screenshot({ path: info.outputPath('schedule.png'), fullPage: true });
 

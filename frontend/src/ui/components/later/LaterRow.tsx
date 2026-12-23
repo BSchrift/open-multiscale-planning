@@ -2,12 +2,11 @@
 // their estimate in words and Back with its whole weekday, since "30m" and "Mon" read badly aloud (core/later.ts).
 
 import type { Ref } from 'react';
-import { formatMinutes } from '../../../core/dates';
+import { formatMinutes, spokenMinutes } from '../../../core/dates';
 import { backWords, untilWords } from '../../../core/later';
 import type { LocalDate, Minutes, Task } from '../../../core/types';
 import { useApp } from '../../app/store';
 import { Button } from '../ds/Button';
-import { spokenMinutes } from '../planning/usePlanning';
 import { useOpenTask } from '../task/TaskName';
 import { TaskRow } from '../TaskRow';
 import './later.css';

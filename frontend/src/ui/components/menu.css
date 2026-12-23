@@ -52,7 +52,7 @@
 .cmenu .mi:hover,
 .cmenu .mi:focus,
 .cmenu .mi[aria-expanded='true'] {
-  background: var(--accent-tint);
+  background: var(--wash);
   box-shadow: inset 4px 0 0 var(--accent);
   outline: none;
 }

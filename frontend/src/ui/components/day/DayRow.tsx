@@ -101,7 +101,7 @@ export function DayChip(props: {
   return (
     <div className={`dlchip ${kind.cls}${missed ? ' goneby' : ''}`} style={props.style} onPointerDown={props.onPointerDown}>
       <CheckCircle checked={row.done} label={`${task.title} done`} onChange={(_, box) => props.onToggle(row, box)} />
-      <button className="dlname" type="button" title={task.title} aria-label={said} onClick={() => open(task.id)}>
+      <button className="dlname" type="button" data-tip={task.title} aria-label={said} onClick={() => open(task.id)}>
         {task.kind === 'inbox' && <Icon name="inbox" size={16} className="dlinbox" />}
         {task.title}
       </button>

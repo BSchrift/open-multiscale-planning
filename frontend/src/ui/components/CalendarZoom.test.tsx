@@ -34,19 +34,19 @@ describe("a calendar's zoom", () => {
     const group = screen.getByRole('group', { name: 'Calendar zoom' });
     const [zoomOut, zoomIn] = [screen.getByRole('button', { name: 'Zoom out' }), screen.getByRole('button', { name: 'Zoom in' })];
     expect(group).toContainElement(zoomOut);
-    expect(zoomOut).toHaveAttribute('title', 'Zoom out');
-    expect(zoomIn).toHaveAttribute('title', 'Zoom in');
-    expect(zoomOut).toBeDisabled();
+    expect(zoomOut).toHaveAttribute('data-tip', 'Zoom out');
+    expect(zoomIn).toHaveAttribute('data-tip', 'Zoom in');
+    expect(zoomOut).toHaveAttribute('aria-disabled', 'true');
     for (const step of [1.6, 2.4, 3.2]) {
       await userEvent.click(zoomIn);
       expect(seen).toBe(step);
     }
-    expect(zoomIn).toBeDisabled();
+    expect(zoomIn).toHaveAttribute('aria-disabled', 'true');
     for (const step of [2.4, 1.6, 1]) {
       await userEvent.click(zoomOut);
       expect(seen).toBe(step);
     }
-    expect(zoomOut).toBeDisabled();
+    expect(zoomOut).toHaveAttribute('aria-disabled', 'true');
     cleanup();
     // Between steps, as a pinch leaves it, each button goes to the next step its way.
     render(<Zoomed from={2} />);

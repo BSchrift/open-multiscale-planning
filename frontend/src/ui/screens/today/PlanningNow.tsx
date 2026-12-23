@@ -33,7 +33,7 @@ export function usePlanningNow(block: BlockRow) {
   const range = formatRange(block.start, block.end, clock.zone());
   const freeIt = async () => {
     const done = await free.run();
-    if (done) toast.show(`Freed ${range}.`, { step: { name: 'Free', subject: { type: 'time_block', id: block.id }, ...done }, focusUndo: true });
+    if (done) toast.show(`Removed the ${range} block.`, { step: { name: 'Free', subject: { type: 'time_block', id: block.id }, ...done }, focusUndo: true });
   };
   return {
     range,
@@ -54,11 +54,11 @@ export function PlanningNow(props: { block: BlockRow; layout: Layout }) {
       <h2>{block.title}</h2>
       <div className="small quiet">
         {now.range}
-        {now.inbox ? ` · ${now.inbox} in your Inbox` : ''}
+        {now.inbox ? ` · ${now.inbox} to sort in Inbox` : ''}
       </div>
       {now.planned && <p>This week is already planned.</p>}
       <div className="row">
-        <Button variant={now.action.primary ? 'primary' : 'secondary'} className={grow} type="button" disabled={now.action.pending} onClick={now.action.run}>
+        <Button variant={now.action.primary ? 'primary' : 'secondary'} className={grow} type="button" pending={now.action.pending} onClick={now.action.run}>
           {now.action.label}
         </Button>
       </div>

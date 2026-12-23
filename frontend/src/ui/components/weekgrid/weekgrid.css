@@ -19,9 +19,6 @@
 [data-layout] .evgrip { float: left; display: flex; margin-left: calc(-1 * var(--space-1)); margin-bottom: -1px; }
 [data-layout] .evbar { position: absolute; right: var(--space-1); bottom: 1px; width: 16px; height: 3px; border-radius: var(--radius-pill); background: currentColor; pointer-events: none; }
 
-/* The tooltip for a cut name, fixed over the page above its box, since a day column clips what's inside it. */
-.tooltip.gridtip { position: fixed; bottom: auto; transform: translate(-50%, calc(-100% - var(--space-1))); pointer-events: auto; }
-
 /* Seven days that don't fit scroll sideways under a sticky hour gutter; the scroll stops clear of it. */
 [data-layout='desktop'] .gridbox { scroll-padding-inline-start: 48px; }
 [data-layout='desktop'] .gridbox:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

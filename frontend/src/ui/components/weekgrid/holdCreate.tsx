@@ -28,7 +28,7 @@ import './hold.css';
 /** Long enough for the ring's spread, which is twice --dur-slow. */
 const RING_MS = 600;
 
-export const PAST_TIME = 'That time has gone by. Hold on a later time.';
+export const PAST_TIME = "Couldn't add a block: that time has gone by.";
 
 /** The draft a hold made, which the calendar draws while it's held and while Capture is open on it. */
 export interface HeldDraft {
@@ -84,13 +84,13 @@ export function DraftBlock(props: { hold: { draft: HeldDraft | null; draftRef: R
       ref={draftRef}
       className={`cev holddraft ${blockClass('project', 'placing', { short })}${short ? ' compact' : ''}${draft.fresh ? ' pop' : ''}`}
       style={{ top: props.top, height, left: props.beside ? '50%' : '4px', right: '4px' }}
-      title={time}
+      data-tip={time}
       aria-hidden="true"
     >
       <span className="cevt">
         <span className="blktitle">
           {lines ? '' : `${formatTimeOfDay(start)} `}
-          {draft.name.trim() || 'New task'}
+          {draft.name.trim() || 'Untitled'}
         </span>
       </span>
       {lines && <span className="time">{time}</span>}

@@ -38,6 +38,9 @@ import type { FitPreview, NextName } from './WeekFit';
 import './planning.css';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { StepTabs } from '../../components/ds/StepTabs';
+import { useTitle } from '../../app/title';
+import { oneSentence } from '../../../core/sentence';
 
 const STEPS = ['1. Inbox', '2. Pick tasks', '3. Schedule', '4. Review'] as const;
 const PHONE_STEPS = ['Inbox', 'Pick', 'Schedule', 'Review'] as const;
@@ -113,6 +116,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
     }),
     [],
   );
+  useTitle(`Plan the week, ${STEPS[step]!.slice(3)}`);
   // Each step starts at its top. Focus left behind, by the screen underneath or a step's own button that went away,
   // goes to the current step's tab, which names the step.
   useEffect(() => {
@@ -120,7 +124,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
     const heading = arrived.current ? root.current?.querySelector<HTMLElement>('h2[tabindex="-1"]') : null;
     arrived.current = false;
     if (heading) heading.focus({ preventScroll: true });
-    else if (!root.current?.contains(document.activeElement)) root.current?.querySelector<HTMLElement>('[aria-current="step"]')?.focus({ preventScroll: true });
+    else if (!root.current?.contains(document.activeElement)) root.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
   }, [step, opened]);
   // Drawn, a mark the debug build passes on to XCUITest (BridgeViewController.swift), which waits for it before it
   // reads or taps the flow: the tree can keep a flow it read before it drew. Cleared first, so the page holds one.
@@ -160,11 +164,11 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
     const done = await finish.run(next);
     if (!done) return;
     const zone = clock.zone();
-    const freed = done.freed && `${formatWeekday(localDate(done.freed, zone))} ${formatTime(done.freed, zone)}`;
-    const planned = freed ? `Week planned. ${freed} is free again.` : done.minutes && !next ? `Week planned in ${formatMinutes(done.minutes)}.` : 'Week planned.';
-    const message = next ? `${planned} Next planning ${planningWhen(next)}.` : planned;
+    const freed = done.freed && `${formatWeekday(localDate(done.freed, zone))}, ${formatTime(done.freed, zone)}`;
+    const planned = done.minutes && !next && !freed ? `Planned the week in ${formatMinutes(done.minutes)}.` : 'Planned the week.';
+    const message = oneSentence(planned, freed && `Removed its ${freed} block.`, next && `Scheduled the next planning for ${planningWhen(next)}.`);
     toast.show(message, {
-      step: { name: 'Finish plan', subject: { type: 'task', id: weekPlanningId(week) }, ...(freed ? { words: 'Week planned.' } : {}), reverse: done.reverse, wrote: done.wrote },
+      step: { name: 'Finish plan', subject: { type: 'task', id: weekPlanningId(week) }, ...(freed ? { words: 'Planned the week.' } : {}), reverse: done.reverse, wrote: done.wrote },
     });
     close();
   };
@@ -240,30 +244,32 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   );
   // The Inbox counts its items and Schedule what's left to place; at 0 the tab is muted, with no number, so 0 never
   // reads as a score.
-  const tabs = (labels: readonly string[], className: string) => (
-    <nav className={className} aria-label="Planning steps">
-      {labels.map((label, i) => {
+  const tabs = (labels: readonly string[]) => (
+    <StepTabs
+      label="Planning steps"
+      phone={layout === 'phone'}
+      value={step}
+      onChange={go}
+      tabs={labels.map((label, i) => {
         const n = counts[i];
         const left = i === 0 ? `${n} ${n === 1 ? 'item' : 'items'}` : `${n} to place`;
-        return (
-          <button
-            key={label}
-            type="button"
-            className={`${className === 'steps' ? 'steptab' : 'flowstep'}${i === step ? ' on' : ''}${n === 0 ? ' none' : ''}`}
-            aria-current={i === step ? 'step' : undefined}
-            aria-label={n === undefined ? undefined : `${label}, ${n ? left : 'nothing to decide'}`}
-            onClick={() => go(i)}
-          >
-            {label}
-            {!!n && (
-              <span className="stepcount" aria-hidden="true">
-                {n}
-              </span>
-            )}
-          </button>
-        );
+        return {
+          key: i,
+          ...(n === undefined ? {} : { name: `${label}, ${n ? left : 'nothing to decide'}` }),
+          ...(n === 0 ? { className: 'none' } : {}),
+          children: (
+            <>
+              {label}
+              {!!n && (
+                <span className="stepcount" aria-hidden="true">
+                  {n}
+                </span>
+              )}
+            </>
+          ),
+        };
       })}
-    </nav>
+    />
   );
 
   // The header, the same on every step: Save and exit and the week, then Does it fit, then the steps, last, right above
@@ -281,7 +287,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
             {weekArrows}
           </div>
           {fit}
-          {tabs(PHONE_STEPS, 'flowsteps')}
+          {tabs(PHONE_STEPS)}
         </div>
         {body}
         {/* The tabs go back a step, so the bar holds only Continue and +. */}
@@ -297,16 +303,14 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
             {next(step)}
           </Button>
           {/* On a step with things to add, + is Add; on one that makes a new task at a time, New task; elsewhere it captures to the Inbox. */}
-          <button
+          <Button
             ref={addRef}
-            className="flowcap"
+            icon="plus"
+            label={addItems ? 'Add a task, one off, milestone or project' : newTask ? 'Add task' : 'Capture a task'}
             type="button"
             aria-haspopup={addItems ? 'dialog' : undefined}
-            aria-label={addItems ? 'Add a task, one off, milestone or project' : newTask ? 'New task' : 'Capture a task'}
             onClick={() => (addItems ? setMenu(true) : newTask ? newTask() : nav.openOverlay('capture'))}
-          >
-            <Icon name="plus" />
-          </button>
+          />
         </div>
         {menuEl}
       </div>
@@ -339,7 +343,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
         <Button size="compact" className="steparrow" type="button" aria-label="Previous step" disabled={step === 0} onClick={() => go(step - 1)}>
           <Icon name="chevron-left" />
         </Button>
-        {tabs(STEPS, 'steps')}
+        {tabs(STEPS)}
         <Button size="compact" className="steparrow" type="button" aria-label="Next step" disabled={step === STEPS.length - 1} onClick={() => go(step + 1)}>
           <Icon name="chevron-right" />
         </Button>

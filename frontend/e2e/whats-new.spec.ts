@@ -3,7 +3,7 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { entriesFromFiles, newestId, WHATS_NEW_IDS_KEY, WHATS_NEW_KEY } from '../src/core/whatsNew';
 import { expectTapTarget, saved, seed } from './seed';
@@ -47,9 +47,9 @@ test('a new install shows nothing, then an update shows its new lines once, date
   await expect(sheet(page).getByText(/^[A-Z][a-z]{2} \d{1,2}$/)).toBeVisible();
   await expect(sheet(page).getByRole('listitem')).toHaveText(WHATS_NEW.slice(0, 2).map((e) => e.text));
   await expect(sheet(page)).toBeFocused();
-  await expectTapTarget(sheet(page).getByRole('button', { name: 'Got it' }));
+  await expectTapTarget(sheet(page).getByRole('button', { name: 'Close' }));
 
-  await sheet(page).getByRole('button', { name: 'Got it' }).click();
+  await sheet(page).getByRole('button', { name: 'Close' }).click();
   await expect(sheet(page)).toHaveCount(0);
   expect(await seen(page)).toBe(String(NEWEST));
   await expect(page.locator('.pane[aria-hidden="false"]')).toBeFocused();

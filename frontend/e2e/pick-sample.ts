@@ -68,7 +68,7 @@ export const SAMPLE: Seed[] = [
   task('c2', 'cookbook', 'recipes', 'Test the bread recipe', 120),
   task('c3', 'cookbook', 'recipes', 'Photograph the dishes', 180),
   task('c4', 'cookbook', 'recipes', 'Find a printer', 30),
-  // Behind pace outside this stretch, with an undated milestone and a task with no estimate.
+  // Behind outside this stretch, with an undated milestone and a task with no estimate.
   { type: 'project', id: 'guitar', fields: { title: 'Learn the guitar', state: 'active', start: '2026-05-01', end: '2027-01-31' } },
   { type: 'milestone', id: 'songs', fields: { project_id: 'guitar', title: 'Learn three songs' } },
   task('g1', 'guitar', 'songs', 'Practise the chords', 30),

@@ -6,6 +6,7 @@ import type { Ref } from 'react';
 import type { Weekday } from '../../core/types';
 import './daychips.css';
 import { Button } from './ds/Button';
+import { Icon } from './ds/Icon';
 
 const NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const FILLS: readonly [string, Weekday[]][] = [
@@ -21,10 +22,10 @@ export function DayChips(props: { legend: string; days: readonly Weekday[]; onCh
     props.onChange(props.days.includes(d) ? props.days.filter((x) => x !== d) : [...props.days, d].sort((a, b) => a - b));
   return (
     <fieldset className="daychipset stack8">
-      <legend className="small quiet">{props.legend}</legend>
+      <legend className="fieldlabel">{props.legend}</legend>
       <div className="daychipfill" role="group" aria-label="Fill in days">
         {FILLS.map(([label, days]) => (
-          <Button key={label} type="button" size="compact" onClick={() => props.onChange(days)}>
+          <Button key={label} variant="quiet" type="button" size="compact" onClick={() => props.onChange(days)}>
             {label}
           </Button>
         ))}
@@ -53,6 +54,7 @@ export function DayChips(props: { legend: string; days: readonly Weekday[]; onCh
       </div>
       {props.error && (
         <div className="fielderr" id={errorId}>
+          <Icon name="warning" size="text" />
           {props.error}
         </div>
       )}

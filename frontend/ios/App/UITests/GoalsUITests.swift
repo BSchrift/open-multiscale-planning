@@ -7,9 +7,9 @@ final class GoalsUITests: ShellTestCase {
     func testANewGoalsProjectIsSetUpMarkedDoneAfterAskingAndRestoredThenTheGoalIsRenamedAndDeletedWithUndo() {
         // Its toasts stay for Undo, which on CI's Simulator has taken longer to reach than a toast stays by itself.
         let app = launchApp(seed: "Seed plan", toastsStay: true)
-        let newGoal = app.page.textFields["New goal"]
+        let newGoal = app.page.textFields["Goal name"]
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
-        app.tapWeb("New goal", until: newGoal)
+        app.tapWeb("Add goal", until: newGoal)
         app.type("Write a book\n", into: newGoal)
 
         let name = app.page.textFields["Name"]
@@ -17,7 +17,7 @@ final class GoalsUITests: ShellTestCase {
         app.tapWeb("Add project", until: name)
         app.type("Draft chapters\n", into: name)
         // It ends where the stretch it was added in ends.
-        exists(app.labeled(startingWith: "Project added, "))
+        exists(app.labeled(startingWith: "Added Draft chapters, "))
         // Project settings, at the foot of the project's page, opens a dialog, so iOS calls it a pop-up button: matched
         // by its label alone.
         let settings = app.labeled("Project settings")
@@ -31,7 +31,7 @@ final class GoalsUITests: ShellTestCase {
         gone(name)
         app.tap(settings, until: name)
         app.replaceText(in: name, with: "Draft ten chapters\n")
-        app.tapAway(app.webText("Saved Draft ten chapters."))
+        app.tapAway(app.webText("Changed Draft ten chapters."))
 
         // Drop and Mark done each ask first, in place of their buttons. The question's Cancel comes after the dialog's
         // own.
@@ -51,7 +51,8 @@ final class GoalsUITests: ShellTestCase {
         app.tap(restore, until: app.webText("Restored Draft ten chapters."))
 
         // Back on Goals as it was left, the goal still open.
-        let goalName = app.page.textFields["Goal name"]
+        // Its field's name says which goal, after the words it's labelled with.
+        let goalName = app.page.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Goal name, '")).firstMatch
         app.tapWeb("Rename Write a book", until: goalName)
         app.replaceText(in: goalName, with: "Write two books\n")
         exists(app.webText("Renamed to Write two books."))
@@ -98,7 +99,7 @@ final class GoalsUITests: ShellTestCase {
         app.hideKeyboard()
         app.tapLast("Close")
         gone(title)
-        let task = app.labeled("Edit task Proof the dough, 1h")
+        let task = app.labeled("Proof the dough, 1h")
         exists(task)
 
         // A new milestone needs a date, from the system's calendar.
@@ -157,7 +158,7 @@ final class GoalsUITests: ShellTestCase {
         exists(summary)
         app.tapWeb("Save")
         // Its sessions placed at 7am on the days now left out come off, which the same toast goes on to say.
-        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Saved Stretch: 15m on Mon and Tue around 7am, Fri around 9:30am.")).firstMatch)
+        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Changed Stretch to 15m on Mon and Tue around 7am, Fri around 9:30am")).firstMatch)
 
         app.tapLabeled(startingWith: "Stretch", until: weekdays)
         exists(summary)
@@ -167,7 +168,7 @@ final class GoalsUITests: ShellTestCase {
         // place; linked again, the place goes.
         app.pickOption("Run a 10k", in: "Goal", showing: "No goal")
         app.tapWeb("Save")
-        exists(app.webText("Saved Stretch."))
+        exists(app.webText("Changed Stretch."))
         app.tapWeb("Undo")
         exists(noGoal)
         app.tapLabeled(startingWith: "Stretch", until: weekdays)
@@ -280,7 +281,7 @@ private extension XCUIApplication {
      * same name, and a question asked in place, such as Drop's, has a Cancel after its dialog's own.
      */
     func tapLast(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
-        let named = page.buttons.matching(NSPredicate(format: "label == %@", label))
+        let named = webButtons("label == %@", label)
         MultiscaleUITests.exists(named.firstMatch, file: file, line: line)
         named.element(boundBy: named.count - 1).tap()
     }

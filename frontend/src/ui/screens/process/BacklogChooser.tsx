@@ -128,7 +128,6 @@ export function BacklogSheet(props: { goals: readonly BacklogGoal[]; dateOff: st
       <div className="pxbacklogpick">
         {goals.map((g) => (
           <button key={g.id} className="pickrow" type="button" aria-pressed={g.id === chosen} onClick={() => setChosen(g.id)}>
-            <span className="kring" aria-hidden="true" />
             <span className="grow">
               <span className="strong lineblock">{g.title}</span>
               <span className="small quiet lineblock">{tasksLine(g.open)}</span>

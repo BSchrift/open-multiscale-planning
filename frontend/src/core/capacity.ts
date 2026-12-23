@@ -5,7 +5,7 @@ import { isBacklog } from './backlog';
 import { weeksTime } from './analytics';
 import type { AnalyticsData } from './analytics';
 import type { Clock } from './clock';
-import { formatDate, formatMinutes, formatWeekday, instantMs, thisWeek, weekDates } from './dates';
+import { formatDay, formatMinutes, instantMs, thisWeek, weekDates } from './dates';
 import { dayAvail, dayBase, dayBaseAhead, dayFree, spansAhead, TIGHT_SHARE } from './slots';
 import type { SlotContext, Span, WorkKind } from './slots';
 import { ONE_OFFS_BUCKET } from './types';
@@ -176,7 +176,7 @@ export function weekAlerts(ctx: SlotContext, aims: AimRow[], pushback: Minutes):
   for (const day of dayLoads(ctx)) {
     if (day.tight) {
       alerts.push({
-        title: `${formatWeekday(day.date)} ${formatDate(day.date)} is packed`,
+        title: `${formatDay(day.date)} is packed`,
         text: `${formatMinutes(day.free)} free of ${formatMinutes(day.base)} available that day.`,
       });
     }

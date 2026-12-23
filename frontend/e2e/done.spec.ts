@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
@@ -83,7 +83,7 @@ test('from Today’s line to Done, where a block not marked yet is marked finish
   if (phone) await expectTapTarget(line);
   await line.click();
 
-  await expect(done(page).getByRole('heading', { name: 'Thursday, Nov 12' })).toBeVisible();
+  await expect(done(page).getByRole('heading', { name: 'Thursday Nov 12' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Back to Today' })).toBeVisible();
   await expect(done(page).getByRole('region', { name: 'Totals' })).toContainText('4 done · 4h 30m worked');
   await expect(group(page, 'Done').getByRole('listitem')).toHaveText([/^10:30amDraft the summary/, /^10:30amDraft chapters/, /^1:30pmPay the water bill/, /^4:52pmWater the plants/]);
@@ -96,9 +96,9 @@ test('from Today’s line to Done, where a block not marked yet is marked finish
     await expectTapTarget(done(page).getByRole('button', { name: 'Next day' }));
   }
   await mark.click();
-  const sheet = page.getByRole('dialog', { name: '1 missed block' });
+  const sheet = page.getByRole('dialog', { name: '1 block to answer' });
   await sheet.getByRole('button', { name: 'Done: Fix the login redirect', exact: true }).click();
-  await expect(page.getByText('Fix the login redirect: done.')).toBeVisible();
+  await expect(page.getByText('Answered Fix the login redirect with Done.')).toBeVisible();
   await expect(sheet).toHaveCount(0);
   await expect(group(page, 'Not marked yet')).toHaveCount(0);
   await expect(group(page, 'Done').getByRole('listitem').last()).toHaveText(/^4:52pmWater the plants/);
@@ -111,12 +111,12 @@ test('from Today’s line to Done, where a block not marked yet is marked finish
 
   // A day back, and Today comes back.
   await done(page).getByRole('button', { name: 'Previous day' }).click();
-  await expect(done(page).getByRole('heading', { name: 'Wednesday, Nov 11' })).toBeVisible();
+  await expect(done(page).getByRole('heading', { name: 'Wednesday Nov 11' })).toBeVisible();
   await expect(group(page, 'Done').getByRole('listitem')).toHaveText([/^11:30amFix the date picker on SafariWebsite refresh10am to 11:30am · 1h 30m$/]);
   const today = done(page).getByRole('button', { name: 'Today', exact: true });
   if (phone) await expectTapTarget(today);
   await today.click();
-  await expect(done(page).getByRole('heading', { name: 'Thursday, Nov 12' })).toBeVisible();
+  await expect(done(page).getByRole('heading', { name: 'Thursday Nov 12' })).toBeVisible();
   await expect(done(page).getByRole('button', { name: 'Next day' })).toBeDisabled();
   expect(errors).toEqual([]);
 });
@@ -144,7 +144,7 @@ test('Week’s day headings, or on phone the days gone by on Today, open Done on
     await expect(page.getByRole('button', { name: /^Fri Nov 13 \d+ done/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Wed Nov 11 1 done' }).click();
   }
-  await expect(done(page).getByRole('heading', { name: 'Wednesday, Nov 11' })).toBeVisible();
+  await expect(done(page).getByRole('heading', { name: 'Wednesday Nov 11' })).toBeVisible();
   await expect(page.getByRole('button', { name: phone ? 'Back to Today' : 'Back to Week' })).toBeVisible();
 
   if (phone) {
@@ -159,7 +159,7 @@ test('Week’s day headings, or on phone the days gone by on Today, open Done on
     await side.click();
     await expect(side).toHaveAttribute('aria-current', 'page');
   }
-  await expect(done(page).getByRole('heading', { name: 'Thursday, Nov 12' })).toBeVisible();
+  await expect(done(page).getByRole('heading', { name: 'Thursday Nov 12' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -174,7 +174,7 @@ test('Add something you did writes a finished one off to the day shown, with the
 
   // A day gone by, with the time it took: it ends that day, after a block that long.
   await done(page).getByRole('button', { name: 'Previous day' }).click();
-  await expect(done(page).getByRole('heading', { name: 'Wednesday, Nov 11' })).toBeVisible();
+  await expect(done(page).getByRole('heading', { name: 'Wednesday Nov 11' })).toBeVisible();
   if (phone) await expectTapTarget(add);
   await add.click();
   await expect(field).toBeFocused();
@@ -185,7 +185,7 @@ test('Add something you did writes a finished one off to the day shown, with the
   await expect(slider).toHaveAttribute('aria-valuetext', '30m');
   if (phone) await expectTapTarget(done(page).getByRole('button', { name: 'Add', exact: true }));
   await field.press('Enter');
-  await expect(page.getByText('Added Fixed the garden gate to Done on Wednesday, Nov 11.')).toBeVisible();
+  await expect(page.getByText('Added Fixed the garden gate to Done on Wednesday Nov 11.')).toBeVisible();
   await expect(finished).toHaveText([/^11:30amFix the date picker on Safari/, /^11:59pmFixed the garden gateOne off11:29pm to 11:59pm · 30m$/]);
   await expect(totals).toContainText('2 done · 2h worked');
   await expect(field).toHaveCount(0);
@@ -197,7 +197,7 @@ test('Add something you did writes a finished one off to the day shown, with the
   // Today: Esc puts the line away with nothing added, and Enter adds it now, last in the list.
   await done(page).getByRole('button', { name: 'Today', exact: true }).click();
   // The day's line is drawn afresh once today's list has loaded, so Add waits for today's heading.
-  await expect(done(page).getByRole('heading', { name: 'Thursday, Nov 12' })).toBeVisible();
+  await expect(done(page).getByRole('heading', { name: 'Thursday Nov 12' })).toBeVisible();
   await add.click();
   await field.fill('Booked the dentist');
   await field.press('Escape');
@@ -207,7 +207,7 @@ test('Add something you did writes a finished one off to the day shown, with the
   await add.click();
   await field.fill('Called the plumber');
   await field.press('Enter');
-  await expect(page.getByText('Added Called the plumber to Done on Thursday, Nov 12.')).toBeVisible();
+  await expect(page.getByText('Added Called the plumber to Done on Thursday Nov 12.')).toBeVisible();
   await expect(finished.last()).toHaveText(/^5:40pmCalled the plumberOne off$/);
   await expect(totals).toContainText('5 done · 4h 30m worked');
   expect(errors).toEqual([]);

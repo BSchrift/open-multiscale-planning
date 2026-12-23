@@ -10,7 +10,7 @@ import type { HarnessOptions } from '../../app/testing';
 afterEach(cleanup);
 afterEach(() => localStorage.clear());
 
-// The harness clock reads Monday, Nov 2 at 2pm in Chicago.
+// The harness clock reads Monday Nov 2 at 2pm in Chicago.
 const ZONE = 'America/Chicago';
 const WEEK = '2026-11-02';
 const NEXT = '2026-11-09';

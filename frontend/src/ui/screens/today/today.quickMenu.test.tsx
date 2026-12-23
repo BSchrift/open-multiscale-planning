@@ -45,7 +45,7 @@ describe("a block's quick menu", () => {
     expect(within(menu).getByRole('menuitem', { name: 'Done' })).toHaveFocus();
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Done' }));
     expect(screen.queryByRole('menu')).toBeNull();
-    expect(await screen.findByText('Marked Write the report done. Its 4pm block came off the calendar, so that time is free.')).toBeVisible();
+    expect(await screen.findByText('Marked Write the report done and removed its 4pm block.')).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(NOW));
   });
 
@@ -125,7 +125,7 @@ describe("a block's quick menu", () => {
     });
     rightClick(await screen.findByRole('button', { name: /^Piano practice, 6pm to 6:30pm/ }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove from calendar' }));
-    expect(await screen.findByText("Removed Piano practice from Mon 6pm. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText("Removed Piano practice from Mon, 6pm and moved it to To schedule.")).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'session:pr:2026-11-02')).toMatchObject({ cancelled: true });
     // It waits in To schedule, with its set time first.
     const lane = await screen.findByRole('region', { name: 'To schedule' });
@@ -158,7 +158,7 @@ describe("a block's quick menu", () => {
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.start).toBe(at('16:00')));
 
     await choose(['Remove from calendar']);
-    expect(await screen.findByText("Removed Write the report from the calendar. It's in To schedule on Week.")).toBeVisible();
+    expect(await screen.findByText("Removed Write the report from the calendar and moved it to To schedule.")).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBeNull());
 
@@ -185,7 +185,7 @@ describe("a block's quick menu", () => {
 
     // Replace sends the fence back to To schedule, with one Undo for both.
     await userEvent.click(within(await tomorrow()).getByRole('button', { name: 'Replace' }));
-    expect(await screen.findByText('Moved Write the report to tomorrow, 4pm. Removed Paint the fence from the calendar.')).toBeVisible();
+    expect(await screen.findByText('Moved Write the report to tomorrow, 4pm and removed Paint the fence from the calendar.')).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: at('16:00', TOMORROW) });
     expect((await getRecord(t.db, 'time_block', 'b2'))?.cancelled).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -223,13 +223,13 @@ describe("a block's quick menu", () => {
 
     rightClick(await report());
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Start now' }));
-    expect(await screen.findByText('Started Write the report. It now runs 2pm to 3pm.')).toBeVisible();
+    expect(await screen.findByText('Started Write the report, now 2pm to 3pm.')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.started_at).toBeNull());
 
     rightClick(await report());
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove from calendar' }));
-    expect(await screen.findByText("Removed Write the report from the calendar. It's in To schedule on Week.")).toBeVisible();
+    expect(await screen.findByText("Removed Write the report from the calendar and moved it to To schedule.")).toBeVisible();
   });
 
   it('Partly on a block gone by asks for the time left, as the end of a block does', async () => {
@@ -251,7 +251,7 @@ describe("a block's quick menu", () => {
       },
     });
     rightClick(await report());
-    expect(await screen.findByText('Marked Write the report done. Its 4pm block came off the calendar, so that time is free.')).toBeVisible();
+    expect(await screen.findByText('Marked Write the report done and removed its 4pm block.')).toBeVisible();
     expect(screen.queryByRole('menu')).toBeNull();
     expect(shown).toEqual([
       [

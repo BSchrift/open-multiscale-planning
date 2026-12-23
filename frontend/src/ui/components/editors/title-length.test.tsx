@@ -45,7 +45,7 @@ const rows: Row[] = [
       const t = await goals();
       await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
       await userEvent.click(screen.getByRole('button', { name: 'Rename Learn to bake bread' }));
-      const field = screen.getByRole('textbox', { name: 'Goal name' });
+      const field = screen.getByRole('textbox', { name: /^Goal name, / });
       return { t, field, submit: () => userEvent.click(screen.getByRole('button', { name: 'Save' })), saved: same('objective', 'g1') };
     },
   },
@@ -54,7 +54,7 @@ const rows: Row[] = [
     async open() {
       const t = await goals();
       await screen.findByRole('heading', { level: 1, name: 'Goals' });
-      const field = screen.getByRole('textbox', { name: 'New goal' });
+      const field = screen.getByRole('textbox', { name: 'Goal name' });
       return { t, field, submit: () => userEvent.type(field, '{Enter}'), saved: newest('objective', ['g1']) };
     },
   },

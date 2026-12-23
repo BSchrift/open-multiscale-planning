@@ -2,7 +2,9 @@
 // as Process closes on a clear Inbox, which holds a moment then quickly fades; a toast shown with it waits for it.
 //
 //   const toast = useToast();
-//   toast.show('Task moved', { undo: () => restore() });
+//   toast.show('Moved Call Sam to Later.', { undo: () => restore() });
+//   toast.show('Updated Multiscale.', { act: { label: "What's new", run: () => open() } });
+//   toast.show("Couldn't save your change."); // Stays until it's seen.
 //   toast.show('Moved Renew passport to Wed 10am.', { step: { name: 'Move', subject: { type: 'task', id }, ...recorded } });
 //   toast.check('Inbox clear', '12 items processed', true, INBOX_CHECK);
 //   toast.undo(); // Cmd+Z
@@ -12,9 +14,21 @@ import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, 
 import type { ReactNode } from 'react';
 import { TOAST_UNDO_MS, undoMessage, useUndoHistory } from '../app/undoHistory';
 import type { UndoStep } from '../app/undoHistory';
+import { useApp } from '../app/store';
+import { Button } from './ds/Button';
 import { DoneCheck } from './ds/DoneCheck';
+import { topLayer } from './layers';
 
 const PLAIN_MS = 3500;
+/** The last buttons of the phone sheet on top, which end it whether or not they're pinned, for the toast to sit above. */
+function sheetFoot(): HTMLElement[] {
+  const sheet = topLayer();
+  if (!sheet?.matches("[data-layout='phone'] .sheet")) return [];
+  const last = [...sheet.querySelectorAll<HTMLElement>('.btn')].at(-1);
+  const row = last?.closest<HTMLElement>('.row, .btnrow') ?? last;
+  return row && !row.closest('[data-dock]') ? [row] : [];
+}
+
 /** What keeps Esc for itself while it's open. Not desktop's corner prompt, which has Esc only with focus inside it. */
 const OPEN = '[role=dialog]:not(.prompt), [role=menu], [role=listbox]';
 /** Inputs that take no typing. */
@@ -30,6 +44,8 @@ const CHECK_MS = 1200;
 const FADE_MS = 200;
 /** How long Undo, given focus by the change it undoes, ignores keys: a second press of the key that saved, from habit. */
 const KEY_GUARD_MS = 500;
+/** How long a screen has after an Undo to read back what changed, before focus is placed for it. */
+const UNDONE_MS = 300;
 
 /** A change for the undo history. Its words are the toast's message unless given. */
 export type ToastStep = Omit<UndoStep, 'words'> & { words?: string };
@@ -41,6 +57,8 @@ declare global {
      * toast, and the check, then stays until a tap.
      */
     multiscaleToastsStay?: boolean;
+    /** Kept by the iPhone app: whether VoiceOver is running (BridgeViewController.swift). */
+    multiscaleScreenReader?: boolean;
   }
 }
 
@@ -49,13 +67,19 @@ interface ToastOptions {
   undo?: () => void | Promise<unknown>;
   /** Records the change in the undo history, and shows an Undo button that undoes it from there. */
   step?: ToastStep;
+  /**
+   * Another way on than Undo, such as What's new, Connect or Choose a time, for something that also has a lasting place in
+   * the app. The toast stays until the next action or Esc.
+   */
+  act?: { label: string; run(): void };
   /** Moves focus to Undo, for when the control that made the change has gone. */
   focusUndo?: boolean;
   /** Said after the message but not shown, such as what the change leaves free. */
   spoken?: string;
   /**
    * Stays until the next action, such as a tap, or Esc, rather than going after a few seconds: for a change made out of
-   * sight. A toast with Undo for a change made from the keyboard always does.
+   * sight. A toast with Undo for a change made from the keyboard always does, and so does one with another action, one
+   * saying what couldn't be done, and any with an action while a screen reader runs.
    */
   stay?: boolean;
 }
@@ -117,6 +141,8 @@ interface Current extends ToastOptions {
   key: number;
   /** Its step's name, when its Undo is the undo history's. */
   name?: string;
+  /** What its step changed, which focus goes to once Undo has brought it back. */
+  subject?: string;
 }
 
 interface Check {
@@ -141,6 +167,7 @@ export function ToastProvider(props: { children: ReactNode }) {
   const messageId = useId();
   const cardEl = useRef<HTMLDivElement>(null);
   const history = useUndoHistory();
+  const { platform } = useApp();
   // The toast showing, for Cmd+Z: not one waiting for the check.
   const shown = useRef<Current | null>(null);
   shown.current = check ? null : current;
@@ -181,8 +208,9 @@ export function ToastProvider(props: { children: ReactNode }) {
           if (outcome.kind !== 'done') show(undoMessage(outcome));
         };
       }
-      if (options.undo && fromKeys.current) options.stay = true;
-      setCurrent({ ...options, ...(name ? { name } : {}), message, key: ++counter.current });
+      const heard = (options.undo || options.act) && platform.screenReader?.();
+      if ((options.undo && fromKeys.current) || options.act || heard || message.startsWith("Couldn't")) options.stay = true;
+      setCurrent({ ...options, ...(name ? { name } : {}), ...(step ? { subject: step.subject.id } : {}), message, key: ++counter.current });
     };
     return {
       show,
@@ -204,7 +232,7 @@ export function ToastProvider(props: { children: ReactNode }) {
         return () => void watchers.current.delete(listener);
       },
     };
-  }, [history]);
+  }, [history, platform]);
   // What Cmd+Z would undo changes with the history and with the toast showing.
   useEffect(() => {
     const tell = () => watchers.current.forEach((listener) => listener());
@@ -276,7 +304,7 @@ export function ToastProvider(props: { children: ReactNode }) {
     // on its click: on phone the toast holds space above the bottom bar, and put away as the finger went down, the page
     // moved under it, so the release pressed whatever had moved there.
     return onTaps((target) => {
-      if (!target.closest?.('.toastact')) setCurrent(null);
+      if (!target.closest?.('.toast button')) setCurrent(null);
     });
   }, [current, !!check]);
 
@@ -378,7 +406,7 @@ export function ToastProvider(props: { children: ReactNode }) {
     };
     const read = () => {
       sized?.disconnect();
-      docks = [...document.querySelectorAll<HTMLElement>('[data-dock]')];
+      docks = [...document.querySelectorAll<HTMLElement>('[data-dock]'), ...sheetFoot()];
       for (const dock of [el, ...docks]) sized?.observe(dock);
       place();
     };
@@ -386,13 +414,41 @@ export function ToastProvider(props: { children: ReactNode }) {
     const changed = typeof MutationObserver === 'undefined' ? null : new MutationObserver(read);
     changed?.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-dock'] });
     window.addEventListener('resize', place);
+    // A sheet sliding in is measured again where it comes to rest.
+    document.addEventListener('animationend', place);
     return () => {
+      document.removeEventListener('animationend', place);
       sized?.disconnect();
       changed?.disconnect();
       window.removeEventListener('resize', place);
       rootStyle.removeProperty('--toast-h');
     };
   }, [current, showing]);
+
+  /**
+   * Where focus goes once a toast that holds it has gone, asked as it goes: to what Undo brought back, else into the layer
+   * Tab came from, else to where it came from, else the page's heading, so it never falls to the body. After an Undo it
+   * gives the screen `wait` ms to read back what changed and place focus itself, as the Inbox does on Process.
+   */
+  const leaveFocus = (wait = 0) => {
+    const inside = !!toastEl.current?.contains(document.activeElement);
+    const from = cameFrom.current;
+    const id = current?.subject;
+    return () => {
+      const until = Date.now() + wait;
+      const place = () => {
+        if (!inside || (document.activeElement && document.activeElement !== document.body)) return;
+        const layer = topLayer();
+        const back = id ? document.querySelector<HTMLElement>(`[data-task="${CSS.escape(id)}"]`) : null;
+        if (!back && Date.now() < until) return void requestAnimationFrame(place);
+        const to = layer
+          ? from && layer.contains(from) ? from : layer
+          : back?.matches('button, a, [tabindex]') ? back : (back?.querySelector<HTMLElement>('button') ?? (from?.isConnected ? from : null));
+        (to ?? document.querySelector<HTMLElement>('.flowpane, .pane[aria-hidden="false"]'))?.focus({ preventScroll: true });
+      };
+      requestAnimationFrame(place);
+    };
+  };
 
   const paused = held.focus || held.hover;
   useEffect(() => {
@@ -419,16 +475,29 @@ export function ToastProvider(props: { children: ReactNode }) {
         {current && !check && (
           <div
             ref={toastEl}
-            className={current.undo ? 'toast withaction' : 'toast'}
-            onFocus={() => setHeld((h) => ({ ...h, focus: true }))}
+            className="toast"
+            onFocus={(e) => {
+              setHeld((h) => ({ ...h, focus: true }));
+              if (!e.currentTarget.contains(e.relatedTarget)) cameFrom.current = e.relatedTarget as HTMLElement | null;
+            }}
             onBlur={(e) => {
               if (!e.currentTarget.contains(e.relatedTarget)) setHeld((h) => ({ ...h, focus: false }));
             }}
+            // Reached by Tab from a layer's last control, Tab past either end goes back there. Not for desktop's corner
+            // prompt, which doesn't keep Tab in.
+            onKeyDown={(e) => {
+              if (e.key !== 'Tab' || !cameFrom.current?.isConnected || !cameFrom.current.closest('[data-layer]')) return;
+              const buttons = [...e.currentTarget.querySelectorAll('button')];
+              if (document.activeElement !== (e.shiftKey ? buttons[0] : buttons.at(-1))) return;
+              e.preventDefault();
+              cameFrom.current.focus();
+            }}
           >
             {/* A new element for each message, so screen readers announce it even when it repeats the last. */}
-            <span key={current.key} id={messageId}>
+            <span key={current.key} id={messageId} className="toastwords">
               {current.message}
-              {current.spoken && <span className="sr">{`${/[.!?]$/.test(current.message) ? '' : '.'} ${current.spoken}`}</span>}
+              {current.spoken && ' '}
+              {current.spoken && <span className="sr">{current.spoken}</span>}
             </span>
             {current.undo && (
               <button
@@ -437,27 +506,46 @@ export function ToastProvider(props: { children: ReactNode }) {
                 ref={undoEl}
                 // Given focus by the change, it reads what it undoes, as the polite message can go unheard under focus.
                 {...(current.focusUndo ? { 'aria-describedby': messageId } : {})}
-                // Reached by Tab from a dialog's last control, Tab goes back there, either way. Not for desktop's corner
-                // prompt, which doesn't keep Tab in.
-                onFocus={(e) => void (cameFrom.current = e.relatedTarget as HTMLElement | null)}
                 onKeyDown={(e) => {
                   // An Enter held down to save repeats onto Undo once focus moves there, which would undo the save.
-                  if (e.key === 'Enter' && e.repeat) return e.preventDefault();
-                  if (e.key !== 'Tab' || !cameFrom.current?.isConnected || !cameFrom.current.closest('[role=dialog]:not(.prompt)')) return;
-                  e.preventDefault();
-                  cameFrom.current.focus();
+                  if (e.key === 'Enter' && e.repeat) e.preventDefault();
                 }}
                 onClick={(e) => {
                   // A click from a key, Enter or Space, just after focus was moved here, is the key that saved pressed
                   // again; a pointer's click always counts.
                   if (current.focusUndo && e.detail === 0 && Date.now() - focusedAt.current < KEY_GUARD_MS) return;
-                  void current.undo?.();
+                  const left = leaveFocus(UNDONE_MS);
+                  void Promise.resolve(current.undo?.()).then(left);
                   setCurrent(null);
                 }}
               >
                 Undo
               </button>
             )}
+            {current.act && (
+              <button
+                className="toastact"
+                type="button"
+                onClick={() => {
+                  current.act!.run();
+                  setCurrent(null);
+                }}
+              >
+                {current.act.label}
+              </button>
+            )}
+            <Button
+              variant="icon"
+              icon="close"
+              label="Close message"
+              type="button"
+              className="toastclose"
+              onClick={() => {
+                const left = leaveFocus();
+                setCurrent(null);
+                left();
+              }}
+            />
           </div>
         )}
       </div>

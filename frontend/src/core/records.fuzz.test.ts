@@ -8,7 +8,7 @@ import type { Db } from './db';
 import { applyRemote, ID_PATTERN, practiceSessionId, rebaseClocks, sessionDay, transact } from './records';
 import type { Fields, RecordChange } from './types';
 import { openTestDb } from '../platform/node-sqlite';
-import { anyText, clockString, fc, fuzz, fuzzAsync, fuzzRuns, jsonValue, printableId, PROTOTYPE_KEYS, validDay } from '../test/fuzz';
+import { anyText, clockString, fc, fuzz, fuzzAsync, jsonValue, printableId, PROTOTYPE_KEYS, validDay } from '../test/fuzz';
 
 const NOW = Date.parse('2026-11-02T15:00:00Z');
 const HOUR = 60 * 60_000;
@@ -194,7 +194,7 @@ describe('applyRemote properties', () => {
         expect(await applyRemote(db, batch)).toBe(0);
         expect(await dump(db)).toEqual(once);
       },
-      { runs: fuzzRuns(40) },
+      { runs: 40 },
     );
   });
 
@@ -205,7 +205,7 @@ describe('applyRemote properties', () => {
         const db = await freshDb();
         await applyRemote(db, batch as RecordChange[]);
       },
-      { runs: fuzzRuns(40) },
+      { runs: 40 },
     );
   });
 
@@ -224,7 +224,7 @@ describe('applyRemote properties', () => {
         expect(await getMeta(parts, META.clock)).toBe(await getMeta(whole, META.clock));
         expect(await outbox(parts)).toEqual(await outbox(whole));
       },
-      { runs: fuzzRuns(40) },
+      { runs: 40 },
     );
   });
 
@@ -251,7 +251,7 @@ describe('applyRemote properties', () => {
           for (const field of PROTOTYPE_KEYS) if (expected.held.get(row.id)?.clocks.has(field)) expect(Object.hasOwn(clocks, field)).toBe(true);
         }
       },
-      { runs: fuzzRuns(40) },
+      { runs: 40 },
     );
   });
 
@@ -270,7 +270,7 @@ describe('applyRemote properties', () => {
         expect(await dump(db)).toEqual(before);
         expect(notify).not.toHaveBeenCalled();
       },
-      { runs: fuzzRuns(40) },
+      { runs: 40 },
     );
   });
 
@@ -286,7 +286,7 @@ describe('applyRemote properties', () => {
         expect(row!.type).toBe('task');
         expect(canon(JSON.parse(row!.data))).toBe(canon({ title: 'Mine', 'x-new': v }));
       },
-      { runs: fuzzRuns(40) },
+      { runs: 40 },
     );
   });
 
@@ -377,7 +377,7 @@ describe('write path properties', () => {
           else expect(next.clock > prev.clock).toBe(true);
         }
       },
-      { runs: fuzzRuns(40) },
+      { runs: 40 },
     );
   });
 
@@ -394,7 +394,7 @@ describe('write path properties', () => {
         expect(await transact(db, fixedClock(NOW + 1000), (w) => w.set('task', 'r0', same as Fields<'task'>))).toEqual({});
         expect(await dump(db)).toEqual(before);
       },
-      { runs: fuzzRuns(40) },
+      { runs: 40 },
     );
   });
 
@@ -408,7 +408,7 @@ describe('write path properties', () => {
         expect(made.ok).toBe(ID_PATTERN.test(id));
         if (!made.ok) expect(await dump(db)).toEqual(before);
       },
-      { runs: fuzzRuns(40), examples: [['x'.repeat(200)], ['x'.repeat(201)], [''], ['a b']] },
+      { runs: 40, examples: [['x'.repeat(200)], ['x'.repeat(201)], [''], ['a b']] },
     );
   });
 
@@ -425,7 +425,7 @@ describe('write path properties', () => {
         }
         expect((await outbox(db)).map((r) => r.field).sort()).toEqual(Object.keys(fields).sort());
       },
-      { runs: fuzzRuns(40) },
+      { runs: 40 },
     );
   });
 
@@ -539,7 +539,7 @@ describe('rebaseClocks properties', () => {
         await rebaseClocks(db, fixedClock(NOW));
         expect(await dump(db)).toEqual(after);
       },
-      { runs: fuzzRuns(30), examples },
+      { runs: 30, examples },
     );
   });
 });

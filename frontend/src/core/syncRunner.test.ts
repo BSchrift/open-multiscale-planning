@@ -1159,7 +1159,7 @@ describe('startAppSync', () => {
     t.sync.stop();
   });
 
-  it('Erase and sign in with no account to make the device erases nothing, and syncing carries on', async () => {
+  it('Yes, delete and sign in with no account to make the device erases nothing, and syncing carries on', async () => {
     const t = await app();
     await flush();
     const id = await transact(t.platform.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' }));
@@ -1275,7 +1275,7 @@ describe('startAppSync', () => {
       t.sync.stop();
     });
 
-    it("Erase and sign in leaves nothing of the old account on the device, and brings the new one's", async () => {
+    it("Yes, delete and sign in leaves nothing of the old account on the device, and brings the new one's", async () => {
       const t = await askedToSwitch();
       const device = await getMeta(t.db, META.deviceId);
       await setMeta(t.db, META.minAppSchema, '4');

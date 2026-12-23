@@ -59,7 +59,13 @@ let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
 extension XCUIApplication {
     var page: XCUIElement { webViews.firstMatch }
-    func webButton(_ label: String) -> XCUIElement { page.buttons[label] }
+    /// The page's buttons, those that open a dialog, a list or a menu included, such as a task's name in a row: WebKit gives
+    /// iOS those (aria-haspopup) as pop-up or menu buttons, a type of their own.
+    func webButtons(_ format: String, _ words: String) -> XCUIElementQuery {
+        let types = [XCUIElement.ElementType.button, .popUpButton, .menuButton].map(\.rawValue)
+        return page.descendants(matching: .any).matching(NSPredicate(format: "\(format) AND elementType IN %@", words, types))
+    }
+    func webButton(_ label: String) -> XCUIElement { webButtons("label == %@", label).firstMatch }
     func webText(_ text: String) -> XCUIElement { page.staticTexts[text] }
     /// A bold or italic word, or a heading's styled part, as the start or end of its line: iOS 26's WebKit gives it as a
     /// text of its own, iOS 27's as part of the line's one text. A word still between its marks doesn't match.
@@ -77,7 +83,7 @@ extension XCUIApplication {
     var captureField: XCUIElement { searchField("Capture to Inbox") }
     /// For labels that go on with a count or a time.
     func webButton(startingWith prefix: String) -> XCUIElement {
-        page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+        webButtons("label BEGINSWITH %@", prefix).firstMatch
     }
     func tapWeb(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
         let button = webButton(label)

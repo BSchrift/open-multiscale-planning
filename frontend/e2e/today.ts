@@ -43,22 +43,21 @@ export async function showNow(page: Page, phone: boolean): Promise<Locator> {
 
 /**
  * Opens a block from the day: a click on desktop; on phone the first tap selects it, raising it as a card over it, and a
- * second, on the card, opens it. In the phone's list the block's own button is the card's tap, under its buttons.
+ * second, on the card, opens it. In the phone's list the block's own button is the card's tap, under its buttons. Today
+ * can change from one to the other between the taps, as it does a moment after the text grows, so each tap is aimed at
+ * whichever is drawn as it lands, not at the one drawn before.
  */
 export async function openBlock(page: Page, block: Locator, phone: boolean): Promise<void> {
   if (!phone) return block.click();
-  if (await block.evaluate((el) => !!el.closest('.tdlist'))) {
-    if (!(await block.getAttribute('aria-label'))?.endsWith('Selected.')) await block.tap();
-    await expect(block).toHaveAccessibleName(/Selected\.$/);
-    return block.tap();
-  }
+  const row = block.and(page.locator('.tdlist [data-block]'));
   if (!(await block.getAttribute('aria-label'))?.endsWith('Selected.')) {
-    // Selected by Today rather than a tap, it's drawn in its lane over its block, so the tap that grows it lands there.
-    const over = page.locator(`.cev.raised.inlane[data-raised="${await block.getAttribute('data-block')}"]`);
-    await ((await over.count()) > 0 ? over.locator('.blktitle') : block).tap();
+    // Selected by Today rather than a tap, the calendar draws it in its lane over its block, so the tap that grows it
+    // lands there.
+    const over = page.locator(`.day .cev.raised.inlane[data-raised="${await block.getAttribute('data-block')}"] .blktitle`);
+    await ((await over.count()) > 0 ? over.or(row) : block).tap();
   }
   await expect(block).toHaveAccessibleName(/Selected\.$/);
-  await nowCard(page, true).locator('.rctitle').tap();
+  await page.locator('.day .cev.raised:not(.settling) .rctitle').or(row).tap();
 }
 
 /**
@@ -128,7 +127,7 @@ export async function openStrip(page: Page): Promise<Locator> {
  * among them, and missed blocks. On today the count opens Plan today first, whose link leads there.
  */
 export async function waitingSheet(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: /\d+ to schedule|missed blocks? to check in on|^Connect Google Calendar$/ }).click();
+  await page.getByRole('button', { name: /\d+ to schedule|\d+ to answer|^Connect Google Calendar$/ }).click();
   const plan = page.getByRole('dialog', { name: 'Plan today' });
   const sheet = page.getByRole('dialog', { name: 'To schedule' });
   await expect(plan.or(sheet)).toBeVisible();

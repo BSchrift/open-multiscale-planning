@@ -42,7 +42,7 @@ describe('the stylesheet rules', () => {
   it('report each raw colour, size, space, radius, shadow, layer and duration', () => {
     const css = `.a { color: #fff; background: rgba(0, 0, 0, 0.3); border-color: white; font-size: 13px; font-weight: 600;
       padding: 6px var(--space-2); gap: 10px; border-radius: 10px; box-shadow: 0 2px 8px var(--scrim); z-index: 12;
-      transition: transform 0.3s ease; animation: pop 200ms both; }`;
+      transition: opacity 0.3s ease; animation: pop 200ms both; }`;
     expect(rules(cssViolations('a.css', css))).toEqual([
       'colour: color: #fff',
       'colour: background: rgba(0, 0, 0, 0.3)',
@@ -54,7 +54,7 @@ describe('the stylesheet rules', () => {
       'radius: border-radius: 10px',
       'shadow: box-shadow: 0 2px 8px var(--scrim)',
       'layer: z-index: 12',
-      'motion: transition: transform 0.3s ease',
+      'motion: transition: opacity 0.3s ease',
       'motion: animation: pop 200ms both',
     ]);
   });
@@ -111,7 +111,7 @@ describe('the stylesheet rules', () => {
 
 describe('the component rules', () => {
   it('report a text glyph used as an icon', () => {
-    const tsx = `export const A = () => <div><span>Done today ›</span>{open ? '▾' : '▸'}<b title="× is fine here">x</b></div>;`;
+    const tsx = `export const A = () => <div><span>Done today ›</span>{open ? '▾' : '▸'}<Pill label="× is fine here">x</Pill></div>;`;
     expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['glyph: ›', 'glyph: ▾', 'glyph: ▸']);
   });
 
@@ -154,6 +154,50 @@ describe('the component rules', () => {
   it('pass text and buttons that use the shared components', () => {
     const tsx = `export const A = () => <Button variant="primary">Save <Icon name="chevron-right" /></Button>;`;
     expect(tsxViolations('screens/a.tsx', tsx)).toEqual([]);
+  });
+});
+
+describe('the rules about looks', () => {
+  it('keep kind colour to work, a project or practice, its timeline, meters and legends', () => {
+    const css = `.mhead { border-left: 4px solid var(--oneoff); } .kindmark.k-oneoff { border-left: 4px dotted var(--oneoff); } .pn { color: var(--project-ink); }`;
+    expect(rules(cssViolations('a.css', css))).toEqual(['kind: .mhead { var(--oneoff) }', 'kind: .pn { var(--project-ink) }']);
+    expect(cssViolations('components/ds/block.css', '.any { background: var(--project-tint); }')).toEqual([]);
+  });
+
+  it("keep the accent's tint to what's chosen, and never mix a fill of the accent", () => {
+    const css = `.now { background: var(--accent-tint); } .chip[aria-pressed='true'] { background: var(--accent-tint); } .col { background: color-mix(in srgb, var(--accent) 16%, transparent); }`;
+    expect(rules(cssViolations('a.css', css))).toEqual(['tint: .now { --accent-tint }', 'tint: .col { background: color-mix(in srgb, var(--accent) 16%, transparent) }']);
+  });
+
+  it('give no hover fill to a list of places, where the wash says which you are in', () => {
+    expect(rules(cssViolations('a.css', `.nav button:hover { background: var(--wash); } .nav button:hover { color: var(--ink); } .btn:hover { background: var(--wash); }`))).toEqual([
+      'place: .nav button:hover { background: var(--wash) }',
+    ]);
+  });
+
+  it('move nothing outside the no-preference guard, by a transition, a keyframe or a script', () => {
+    const css = `.a { transition: transform var(--dur-fast) var(--ease); } .b { transition: opacity var(--dur-fast) var(--ease); } .c { animation: grow var(--dur-slow) var(--ease); }
+      @media (prefers-reduced-motion: no-preference) { .d { animation: grow var(--dur-slow) var(--ease); } }
+      @keyframes grow { from { max-height: 0; } }`;
+    expect(rules(cssViolations('a.css', css))).toEqual(['guard: .a { transition: transform var(--dur-fast) var(--ease) }', 'guard: .c { animation: grow var(--dur-slow) var(--ease) }']);
+    expect(rules(tsxViolations('a.tsx', `const go = () => el.animate([{ opacity: 0 }], 200);`))).toEqual(['guard: .animate(']);
+    expect(tsxViolations('a.tsx', `const go = () => still() || el.animate([{ opacity: 0 }], 200);`)).toEqual([]);
+  });
+
+  it('draw every tooltip with data-tip, and name a task by its title', () => {
+    const tsx = `export const A = () => <><button title="Close" /><Sheet title="Tags" /><button aria-label={\`Edit task \${t}\`} /></>;`;
+    expect(rules(tsxViolations('a.tsx', tsx))).toEqual(['tooltip: <button title', 'name: Edit task']);
+    expect(rules(cssViolations('a.css', '.x:hover::after { content: attr(data-tip); }'))).toEqual(['tooltip: .x:hover::after { content: attr(data-tip) }']);
+  });
+
+  it('keep a button whose change is being saved as it was: busy, never disabled or renamed', () => {
+    const tsx = `export const A = () => <><Button disabled={!ok || save.pending}>Save</Button><Button busy={going}>{going ? 'Syncing…' : 'Sync now'}</Button><Button disabled={!ok}>Add</Button></>;`;
+    expect(rules(tsxViolations('a.tsx', tsx))).toEqual(['busy: disabled={!ok || save.pending}', 'busy: Syncing…']);
+  });
+
+  it("fill Yes in the destructive colour for Drop and Delete alone", () => {
+    const tsx = `export const A = () => <><Button variant="destructive" filled>Yes, reset</Button><Button variant="destructive" filled>Yes, delete</Button></>;`;
+    expect(rules(tsxViolations('a.tsx', tsx))).toEqual(['confirm: Yes, reset in the destructive fill']);
   });
 });
 

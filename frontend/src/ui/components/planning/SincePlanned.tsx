@@ -1,4 +1,4 @@
-// What changed since the week was planned (core/queue.ts sincePlanned): the missed blocks to check in on and what's new
+// What changed since the week was planned (core/queue.ts sincePlanned): the blocks to answer and what's new
 // in the Inbox. On phone it's the first group of To schedule's sheet, holding the check-in row as it was; on desktop,
 // the start of Week's To schedule row. No new row anywhere, and nothing opens by itself.
 
@@ -43,7 +43,7 @@ export function SinceGroup(props: { since: SincePlanned | null; missed: { title:
           missed.review();
         }}
       >
-        Review
+        Answer
       </Button>
     </div>
   );

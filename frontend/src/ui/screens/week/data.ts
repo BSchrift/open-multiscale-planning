@@ -278,7 +278,7 @@ export function weekModel(d: WeekData, device: Clock) {
         });
       }
       const offers = practiceSlots(p, ctx, skippedSessions).slice(0, 3);
-      const line = `${x.sessions} more this week${x.missed ? `, ${x.missed} missed` : ''} · ${formatMinutes(x.length)} each`;
+      const line = `${x.sessions} more this week${x.missed ? `, ${x.missed} not done` : ''} · ${formatMinutes(x.length)} each`;
       return [{ ...each, id: p.id, left: x.minutes, line, sessions: x.sessions, offers, note: offers[0]?.note }];
     }),
   ].sort((a, b) => (a.dates?.from ?? '~').localeCompare(b.dates?.from ?? '~'));

@@ -56,8 +56,8 @@ export function ShiftPanel(props: { plan: ShiftPlan; connected: boolean; onClose
     const first = plan.moves[0];
     if (!done || !first) return;
     onClose();
-    toast.show(props.connected ? 'Rest of today shifted. Time blocks calendar will update.' : 'Rest of today shifted.', {
-      step: { name: 'Shift rest of today', words: 'Rest of today shifted.', subject: { type: 'time_block', id: first.block.id }, ...done },
+    toast.show('Shifted the rest of today.', {
+      step: { name: 'Shift rest of today', subject: { type: 'time_block', id: first.block.id }, ...done },
     });
   };
 
@@ -86,7 +86,7 @@ export function ShiftPanel(props: { plan: ShiftPlan; connected: boolean; onClose
       </ul>
       {plan.runs_past !== null && <p className="small">That runs past {formatTimeOfDay(plan.runs_past)}.</p>}
       <div className="row">
-        <Button variant="primary" className={phone ? ' grow' : ''} type="button" disabled={write.pending} onClick={() => void apply()}>
+        <Button variant="primary" className={phone ? ' grow' : ''} type="button" pending={write.pending} onClick={() => void apply()}>
           Apply
         </Button>
         <Button type="button" onClick={() => nav.openFlow('planning', { week: thisWeek(clock), step: 'schedule' })}>

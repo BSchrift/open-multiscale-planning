@@ -1,10 +1,12 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Card, Chip, FieldButton, Icon, ListRow, Segmented, Switch, TextField } from '.';
+import { Card, Chip, Empty, Icon, ItemRow, Loading, ListRow, Segmented, Switch, TextField } from '.';
+
+import { expectItemRows } from '../../app/testing';
 
 afterEach(cleanup);
 const css = readFileSync(join(import.meta.dirname, 'ds.css'), 'utf8');
@@ -24,13 +26,13 @@ describe('Chip', () => {
 describe('Card', () => {
   it('is a section named by its heading, with its actions beside it', () => {
     render(
-      <Card title="To schedule" actions={<button type="button">Schedule one at a time</button>}>
+      <Card title="To schedule" actions={<button type="button">Schedule…</button>}>
         <p>Nothing waiting.</p>
       </Card>,
     );
     const card = screen.getByRole('region', { name: 'To schedule' });
     expect(card).toHaveClass('card');
-    expect(card.querySelector('.cardhead button')).toHaveTextContent('Schedule one at a time');
+    expect(card.querySelector('.cardhead button')).toHaveTextContent('Schedule…');
   });
 });
 
@@ -104,10 +106,46 @@ describe('Segmented', () => {
   });
 });
 
-describe('FieldButton', () => {
-  it('is named by its label, then its value, and says it opens a popup', () => {
-    render(<FieldButton label="Day" value="Tomorrow" onClick={() => {}} />);
-    const field = screen.getByRole('button', { name: 'Day Tomorrow' });
-    expect(field).toHaveAttribute('aria-haspopup', 'dialog');
+describe('ItemRow', () => {
+  const row = (extra = {}) => (
+    <ItemRow id="t1" title="Collect the sources" states={['has details', 'done']} marks={<Icon name="notes" />} onOpen={() => {}} meta="1h · Due Wed" metaSaid="1 hour, due Wednesday" trailing={<button type="button">Choose a time</button>} {...extra} />
+  );
+  it('is opened by its title, named by it then its marks, with its meta and its action beside that button', () => {
+    render(row());
+    const title = screen.getByRole('button', { name: 'Collect the sources, has details, done' });
+    expect(title).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(title).not.toHaveAccessibleDescription();
+    expect(screen.getByText('1 hour, due Wednesday')).not.toHaveAttribute('aria-hidden');
+    expect(title.contains(screen.getByRole('button', { name: 'Choose a time' }))).toBe(false);
+    expect(document.querySelector('.itemrow [data-icon^="chevron"]')).toBeNull();
+    expectItemRows();
+  });
+
+  it('is refused with a control in its title, or a meta line nobody hears', () => {
+    const { container } = render(row({ meta: <span aria-hidden="true">1h</span>, metaSaid: undefined }));
+    expect(() => expectItemRows(container)).toThrow('hidden from screen readers');
+    cleanup();
+    render(row({ marks: <button type="button">x</button> }));
+    expect(() => expectItemRows()).toThrow('nested');
+  });
+});
+
+describe('Loading and Empty', () => {
+  it('draws the head at once, a spinner after half a second, and says so only when it is slow', () => {
+    vi.useFakeTimers();
+    render(<Loading title="Analytics" said="Preparing your export." />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Analytics' })).toBeVisible();
+    expect(document.querySelector('.spinner')).toBeNull();
+    act(() => void vi.advanceTimersByTime(600));
+    expect(document.querySelector('.spinner')).not.toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('');
+    act(() => void vi.advanceTimersByTime(4000));
+    expect(screen.getByRole('status')).toHaveTextContent('Preparing your export.');
+    vi.useRealTimers();
+  });
+
+  it('says an empty list in one line', () => {
+    render(<Empty>Nothing done yet today.</Empty>);
+    expect(screen.getByText('Nothing done yet today.').tagName).toBe('P');
   });
 });

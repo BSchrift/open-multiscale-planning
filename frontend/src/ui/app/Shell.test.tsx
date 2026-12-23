@@ -5,7 +5,7 @@ import { answerBlock } from '../../core/blocks';
 import { listRecords, outcomeId, updateSettings, weekPlanId } from '../../core/records';
 import type { Writer } from '../../core/records';
 import { setAppearance } from './appearance';
-import { AREAS, DESKTOP_TABS, PHONE_TABS, tabForArea } from './registry';
+import { AREAS, DESKTOP_TABS, MORE_ROWS, PHONE_TABS, tabForArea } from './registry';
 import type { AreaId } from './registry';
 import { fakeUpdater, renderApp, renderScreen } from './testing';
 import type { AppSync } from '../../core/syncRunner';
@@ -52,12 +52,26 @@ describe('shell on desktop', () => {
     // Opened on a day, it's a page above Done's own, which stays hidden.
     expect(await screen.findByRole('region', { name: 'Done' })).toBeVisible();
     expect(tab('Done')).toHaveAttribute('aria-current', 'page');
-    expect(await screen.findByRole('heading', { name: 'Monday, Nov 2', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Monday Nov 2', level: 1 })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Previous day' }));
-    expect(await screen.findByRole('heading', { name: 'Sunday, Nov 1', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Sunday Nov 1', level: 1 })).toBeVisible();
     // Choosing Done again comes back to today.
     await userEvent.click(tab('Done'));
-    expect(await screen.findByRole('heading', { name: 'Monday, Nov 2', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Monday Nov 2', level: 1 })).toBeVisible();
+  });
+
+  it('in the Mac app, ⌘1 to ⌘9 open the places in the sidebar’s order and ⌘, opens Settings, each naming the window', async () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    await renderApp({ kind: 'electron', layout: 'desktop' });
+    await showsPane('Today');
+    const places = [...document.querySelectorAll<HTMLElement>('.nav button')];
+    expect(places.map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual([...'123456789'].map((n) => `Meta+${n}`).concat('Meta+,'));
+    for (const [i, name] of ['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings'].entries()) {
+      fireEvent.keyDown(document.body, { key: i === 9 ? ',' : String(i + 1), metaKey: true });
+      await waitFor(() => expect(places[i]).toHaveAttribute('aria-current', 'page'));
+      await waitFor(() => expect(document.title).toBe(`${name} – Multiscale`));
+    }
+    vi.restoreAllMocks();
   });
 
   it('switches tabs, and keeps the old one mounted but hidden', async () => {
@@ -86,7 +100,7 @@ describe('shell on desktop', () => {
     expect(screen.queryByRole('region', { name: 'Today' })).toBeNull();
     await userEvent.click(tab('Today'));
     await userEvent.click(await screen.findByRole('button', { name: 'Start planning' }));
-    expect(await screen.findByRole('region', { name: 'Plan your week' })).toBe(document.querySelector('.flowpane'));
+    expect(await screen.findByRole('region', { name: 'Plan the week' })).toBe(document.querySelector('.flowpane'));
   });
 
   it('counts the inbox live', async () => {
@@ -281,7 +295,7 @@ describe('shell on phone', () => {
   it('has exactly five tabs and a Capture button, and no side navigation', async () => {
     await renderApp({ layout: 'phone' });
     await showsPane('Today');
-    expect(within(main()).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Today', 'Plan', 'Inbox', 'Goals', 'More']);
+    expect(within(main()).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Today', 'Inbox', 'Plan', 'Goals', 'More']);
     expect(screen.getByRole('button', { name: 'Capture a task' })).toBeInTheDocument();
   });
 
@@ -312,7 +326,7 @@ describe('shell on phone', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Done: nothing done yet today' }));
     await showsPane('Done');
     expect(tab('More')).toHaveAttribute('aria-current', 'page');
-    expect(await screen.findByRole('heading', { name: 'Monday, Nov 2' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Monday Nov 2' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Back to Today' }));
     await showsPane('Today');
     await userEvent.click(tab('More'));
@@ -375,6 +389,9 @@ describe('navigation', () => {
 
   it('has a tab for every page on desktop, and on phone only five', () => {
     expect(PHONE_TABS).toHaveLength(5);
+    // One order of places: the phone's tabs, then More's rows, each follow the sidebar's.
+    const places = DESKTOP_TABS.filter((t) => t !== 'more');
+    for (const order of [PHONE_TABS.filter((t) => t !== 'more'), MORE_ROWS]) expect(order).toEqual(places.filter((t) => order.includes(t)));
     for (const tabId of DESKTOP_TABS) if (tabId !== 'more') expect(AREAS[tabId]).toBeDefined();
   });
 });
@@ -488,7 +505,8 @@ describe('a ready Mac app update', () => {
     expect(statusIn()).toHaveTextContent('Update ready. Installs when Multiscale quits or your Mac restarts.');
     await userEvent.click(within(main()).getByRole('button', { name: 'Restart to update' }));
     expect(updates.app!.restart).toHaveBeenCalled();
-    expect(within(main()).getByRole('button', { name: 'Restarting…' })).toBeDisabled();
+    expect(within(main()).getByRole('button', { name: 'Restart to update' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByText('Restarting to update.')).toBeInTheDocument();
   });
 
   it('hides with Later until the app next opens', async () => {
@@ -506,12 +524,12 @@ describe('a ready Mac app update', () => {
     await showsPane('Today');
     // Opened at login, the window starts hidden: nothing until it shows.
     await act(async () => await Promise.resolve());
-    expect(screen.queryByText('Multiscale updated.')).toBeNull();
+    expect(screen.queryByText('Updated Multiscale.')).toBeNull();
     hidden.mockReturnValue('visible');
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
-    expect(await screen.findByText('Multiscale updated.')).toBeVisible();
+    expect(await screen.findByText('Updated Multiscale.')).toBeVisible();
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
-    expect(screen.getAllByText('Multiscale updated.')).toHaveLength(1);
+    expect(screen.getAllByText('Updated Multiscale.')).toHaveLength(1);
   });
 
   it('reopens on Settings after Restart to update, and says a moved app can leave the disk image', async () => {
@@ -519,7 +537,7 @@ describe('a ready Mac app update', () => {
     await showsPane('Settings');
     cleanup();
     await renderApp({ updates: fakeUpdater({ state: 'current' }, { app: { moved: true } }) });
-    expect(await screen.findByText('Multiscale is in Applications now. You can eject the disk image.')).toBeVisible();
+    expect(await screen.findByText('Moved Multiscale to Applications.')).toBeVisible();
   });
 });
 
@@ -568,13 +586,13 @@ describe('a Google consent finished in the browser', () => {
     await renderApp({ sync });
     await showsPane('Today');
     finish('connected');
-    expect(await screen.findByText('Calendar connected.')).toBeVisible();
+    expect(await screen.findByText('Connected Google Calendar.')).toBeVisible();
     const said: [string, string][] = [
-      ['google_account_taken', 'Calendar not connected. This Google account is connected to another Multiscale account. Disconnect it there, or connect a different Google account.'],
-      ['google_scopes_missing', 'Calendar not connected. Leave every permission Google asks for ticked, then connect again.'],
-      ['invalid_state', 'Calendar not connected.'],
-      ['calendar_failed', 'Calendar not connected.'],
-      ['offline', "Couldn't reach the server. Try again when you're online."],
+      ['google_account_taken', "Couldn't connect Google Calendar: this Google account is connected to another Multiscale account."],
+      ['google_scopes_missing', "Couldn't connect Google Calendar: every permission Google asks for has to stay ticked."],
+      ['invalid_state', "Couldn't connect Google Calendar."],
+      ['calendar_failed', "Couldn't connect Google Calendar."],
+      ['offline', "Couldn't reach Google Calendar: you're offline."],
     ];
     for (const [outcome, words] of said) {
       finish(outcome);
@@ -587,6 +605,6 @@ describe('a Google consent finished in the browser', () => {
     await renderApp({ sync, firstRun: true });
     await screen.findByRole('heading', { level: 1 });
     finish('google_account_taken');
-    expect(await screen.findByText(/This Google account is connected to another Multiscale account/)).toBeVisible();
+    expect(await screen.findByText("Couldn't connect Google Calendar: this Google account is connected to another Multiscale account.")).toBeVisible();
   });
 });

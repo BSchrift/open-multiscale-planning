@@ -111,7 +111,7 @@ final class OfflineUITests: XCTestCase {
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app, file: file, line: line)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"), file: file, line: line)
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"), file: file, line: line)
-        app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Edit task \(toProject)"), file: file, line: line)
+        app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "\(toProject)"), file: file, line: line)
         onTab("More", app.webButton(startingWith: "One offs"), in: app, file: file, line: line)
         app.tapWeb(startingWith: "One offs", until: app.webElement("\(toOneOffs) done"), file: file, line: line)
     }
@@ -188,7 +188,7 @@ extension SignedInUITests {
         app.tapWeb("Add to One offs")
         exists(app.webText("Added \(oneOff) to One offs."))
         // Process goes on to the next item, which a deployment's Inbox may hold besides this run's.
-        app.tapWeb("Exit")
+        app.tapWeb("Close")
         onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
         app.tapWeb("Sync now")
@@ -236,7 +236,7 @@ extension SignedInUITests {
         app.launchLoaded()
         // Still here, once, and the launch's sync sends it.
         openInbox(app, until: app.webButton(title))
-        XCTAssertEqual(app.page.buttons.matching(NSPredicate(format: "label == %@", title)).count, 1)
+        XCTAssertEqual(app.webButtons("label == %@", title).count, 1)
         _ = try once([title], on: other)
         delete(title, in: app, from: other)
     }

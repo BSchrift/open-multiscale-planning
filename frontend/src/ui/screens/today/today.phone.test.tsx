@@ -30,6 +30,16 @@ describe('Today on phone', () => {
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.started_at).toBeTruthy());
   });
 
+  it('a raised block hides the one in its lane, so its edge and handle are drawn once', async () => {
+    await open(day, { layout: 'phone', now: at('11:00') });
+    const lane = await screen.findByRole('slider', { name: /^Paint the fence, 3pm to 4pm/ });
+    await userEvent.click(lane);
+    const card = await raisedCard();
+    // The card carries the kind's edge itself.
+    expect(card).toHaveClass([...lane.classList].find((c) => c.startsWith('k-'))!);
+    expect(lane).toHaveClass('underraised');
+  });
+
   it('the current-time line says what its words say, in the slot beside its dot, which an event at now keeps clear of', async () => {
     await open(day, { layout: 'phone', now: at('11:00') });
     const line = await screen.findByRole('img', { name: 'Now, 11am, free until 3pm' });

@@ -564,7 +564,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
       {drafted && draft && (
         <PlaceBar
           name={drafted.title}
-          meta={`${cur ? cur.context : placeOf(data.records, drafted.task?.id, drafted.kind)} · ${when(draft)}`}
+          meta={`${placeOf(data.records, drafted.task?.id, drafted.kind)} · ${when(draft)}`}
           notes={slotNotes({ ...draft, id: 'draft' }, drafted.work, model.ctx)}
           verb="Place here"
           onPlace={() => void place(drafted, draft)}

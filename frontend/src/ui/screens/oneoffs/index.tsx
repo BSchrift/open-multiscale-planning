@@ -2,8 +2,8 @@
 // repeating ones in their own group, then those set to Later in a closed group of their own, then everything finished.
 // A Later one that came back on its day says Back for a week, first among the undated. One-time ones ticked today wait
 // behind Show completed until the day changes. The tag filter's slot after the title shows only the one offs with the
-// chosen tags, and Done tasks only the finished ones with them. Add one off, at the end of the title's row or of phone's
-// row of controls, opens the form that adds one in a sheet.
+// chosen tags, and Done tasks only the finished ones with them. The form that adds one is above the list, folded to its
+// title and Add one off until the title has text.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
@@ -29,7 +29,7 @@ import { ShowCompleted } from '../../components/ShowCompleted';
 import { FinishedTasks } from './FinishedTasks';
 import { oneOffList } from './rows';
 import './oneoffs.css';
-import { Button, Empty, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
+import { Empty, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { TagPills } from '../../components/ds/TagPill';
 
 export default function OneOffsScreen({ layout }: ScreenProps) {
@@ -56,7 +56,6 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
     const { placed, writes } = await placeSetTimes(w, clock, { ...fields, id } as Task);
     return { id, placed, rec: await recorded(w.sql, { writes }) };
   });
-  const [adding, setAdding] = useState(false);
   const repeatingId = useId();
   const phone = layout === 'phone';
 
@@ -64,7 +63,6 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
     const done = await create.run(fields);
     if (done === undefined) return false;
     if (done.placed.length) toast.show(placedMessage(done.placed, clock), { step: { name: 'Place', subject: { type: 'task', id: done.id }, ...done.rec } });
-    setAdding(false);
     return true;
   };
   const tagColour = (tag: string) => (data ? colourOf(tag, data.settings) : colourOf(tag, {}));
@@ -163,30 +161,21 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
     />
   );
 
-  const add = (
-    <Button type="button" className="ooadd" onClick={() => setAdding(true)}>
-      Add one off
-    </Button>
-  );
-
   return (
     <div className={phone ? 'stack oneoffs' : 'wrap stack32 oneoffs'}>
       <section className="stack8">
         {phone ? (
           <>
             {title}
-            <div className="oocontrols">
-              {slot}
-              {add}
-            </div>
+            {slot}
           </>
         ) : (
           <div className="tagtitle">
             {title}
             {slot}
-            {add}
           </div>
         )}
+        <OneOffForm folds onSave={save} {...(filter ? { tags: filter.tags } : {})} />
         {filter && all.length > 0 && rows.length === 0 ? (
           <Empty>{nothingTagged('One offs', filter)}</Empty>
         ) : data && !all.length ? (
@@ -243,7 +232,6 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
           }}
         />
       )}
-      {adding && <OneOffForm sheet onSave={save} onCancel={() => setAdding(false)} tags={filter?.tags} />}
     </div>
   );
 }

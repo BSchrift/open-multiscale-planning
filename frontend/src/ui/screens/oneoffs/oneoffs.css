@@ -4,30 +4,6 @@
   padding-inline-start: var(--space-2);
 }
 
-/* The page's controls end with Add one off: the title's row on desktop, a row of their own under it on phone. */
-[data-layout='phone'] .oocontrols {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-[data-layout] .ooadd {
-  flex: none;
-  margin-inline-start: auto;
-}
-
-/* The slot measures itself, so it says how wide it is to wrap by: its Tags button, or with tags chosen the whole line. */
-[data-layout='phone'] .oocontrols > .tagslot {
-  flex: 1 1 5em;
-}
-[data-layout='phone'] .oocontrols > .tagslot:has(.tagcount) {
-  flex-basis: 100%;
-}
-:root[data-text='large'] [data-layout='phone'] .ooadd {
-  flex: 1 1 auto;
-}
-
 [data-layout='phone'] .oneoffs > section > .card {
   margin-top: var(--space-1);
 }

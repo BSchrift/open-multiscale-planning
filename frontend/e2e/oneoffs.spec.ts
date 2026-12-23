@@ -154,21 +154,3 @@ test('repeats weekly on chosen days, and changing it keeps them', async ({ page 
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(pane(page, 'One offs').getByText(/^Every weekday/)).toBeVisible();
 });
-
-test('phone: a tall sheet rises above the keyboard without its top going off the screen', async ({ page }, info) => {
-  test.skip(info.project.name !== 'phone', 'The keyboard is a phone matter');
-  await openOneOffs(page, true);
-  const sheet = await addOneOff(page);
-  // The twelve months make the sheet taller than the room a keyboard leaves.
-  await choose(sheet, 'Repeats', 'Some months');
-  const height = page.viewportSize()!.height;
-  // As in the Capture sheet's test: what app/keyboard.ts would set for a 336pt keyboard.
-  await page.evaluate((room) => {
-    document.documentElement.style.setProperty('--keyboard', '336px');
-    document.documentElement.style.setProperty('--viewport', `${room}px`);
-  }, height - 336);
-  await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(height - 336);
-  expect((await sheet.boundingBox())!.y).toBeGreaterThanOrEqual(0);
-  await expect(sheet.getByLabel('Title')).toBeInViewport();
-  await page.screenshot({ path: info.outputPath('tall-sheet-keyboard.png') });
-});

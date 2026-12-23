@@ -1,5 +1,5 @@
-// The form that adds a one off, with every way it can repeat, and its tags. One offs opens it in a sheet on both layouts;
-// planning's Pick draws it in place. A one off is changed in its popup, which shows the same repeat fields. Pick's, given a
+// The form that adds a one off, with every way it can repeat, and its tags. One offs keeps it on the page, folded to its
+// title and Add one off until the title has text; planning's Pick draws it in place. A one off is changed in its popup, which shows the same repeat fields. Pick's, given a
 // chip for what it finds, makes Title a search of the tasks you have, as Capture's field is. Each error shows under its
 // field, and Add one off moves focus to the first field with one.
 
@@ -19,7 +19,6 @@ import { Chip, FieldError, Segmented, Switch, TextField } from '../ds/Controls';
 import { ChoiceField } from '../ds/Fields';
 import { TagField, useTagList } from '../ds/TagField';
 import { ActionBar } from '../ds/ActionBar';
-import { Sheet } from '../Sheet';
 import './oneoff.css';
 import { FindTitle } from '../../screens/capture/TaskSearch';
 import type { FoundChip } from '../../screens/capture/TaskSearch';
@@ -336,8 +335,8 @@ export function OneOffForm(props: {
   onSave(fields: Fields<'task'>): unknown;
   /** Shows Cancel, and takes focus to the title, for a form opened from a button. */
   onCancel?(): void;
-  /** Draws it in a sheet of its own, which onCancel closes: a dialog on desktop. */
-  sheet?: boolean;
+  /** Only its title and Add one off until the title has text, for a page's own form: then the rest, with Cancel to fold it. */
+  folds?: boolean;
   /** More fields for where it's added from, above the buttons. */
   extra?: ReactNode;
   /** Makes Title a search of the tasks you have, with this beside what it finds, such as Pick's week chip. */
@@ -348,7 +347,9 @@ export function OneOffForm(props: {
   const { layout } = useApp();
   const today = useToday();
   const [draft, setDraft] = useState(() => emptyDraft(today));
-  const [tags, setTags] = useState<readonly string[]>(props.tags ?? []);
+  // Until its own are chosen, the filter's as they are now, since a page's form outlasts a change of filter.
+  const [own, setTags] = useState<readonly string[] | null>(null);
+  const tags = own ?? props.tags ?? [];
   const known = useTagList();
   const settings = useQuery((sql) => getSettings(sql), []).data;
   const [problem, setProblem] = useState<DraftProblem | null>(null);
@@ -372,9 +373,19 @@ export function OneOffForm(props: {
     if (wrong) return setProblem(wrong);
     if ((await props.onSave({ ...oneOffFields(draft, today), ...(tags.length ? { tags: [...tags] } : {}) })) === false) return;
     setDraft((d) => ({ ...d, title: '', from: '', to: '', ranged: false, deadline: false, betweenFrom: '', betweenTo: '', tod: 'none', time: '', notes: undefined }));
-    setTags(props.tags ?? []);
+    setTags(null);
     setAdded((n) => n + 1);
   };
+  const folded = !!props.folds && !draft.title.trim();
+  // Folding again starts afresh, with focus back in the title.
+  const fold = () => {
+    setDraft(emptyDraft(today));
+    setTags(null);
+    setProblem(null);
+    setAdded((n) => n + 1);
+    form.current?.querySelector('input')?.focus();
+  };
+  const cancel = props.onCancel ?? (props.folds && !folded ? fold : undefined);
 
   const untitled = problem?.field === 'title' ? problem.text : undefined;
   const buttons = (
@@ -385,16 +396,16 @@ export function OneOffForm(props: {
         </Button>
       }
     >
-      {props.onCancel && (
-        <Button type="button" onClick={props.onCancel}>
+      {cancel && (
+        <Button type="button" onClick={cancel}>
           Cancel
         </Button>
       )}
     </ActionBar>
   );
-  const fields = (
-    <form ref={form} id={formId} className={`stack oneoffform${props.sheet || phone ? '' : ' panel'}`} aria-label="Add a one off" onSubmit={submit} noValidate>
-      {!props.sheet && <h2>Add a one off</h2>}
+  return (
+    <form ref={form} id={formId} className={`stack oneoffform${props.folds ? ' card folds' : phone ? '' : ' panel'}${folded ? ' folded' : ''}`} aria-label="Add a one off" onSubmit={submit} noValidate>
+      {!props.folds && <h2>Add a one off</h2>}
       {props.chip ? (
         <div className="stack8">
           <FindTitle
@@ -412,27 +423,21 @@ export function OneOffForm(props: {
           {untitled && <FieldError id={errorId}>{untitled}</FieldError>}
         </div>
       ) : (
-        // In a sheet the title takes focus, so typing can start at once.
         <TextField label="Title" autoFocus={!!props.onCancel} value={draft.title} onChange={(title) => put({ title })} {...(untitled ? { error: untitled } : {})} />
       )}
-      <RepeatFields draft={draft} put={put} added={added} problem={problem} />
-      <EstimateSlider label="Time" value={draft.estimate} onChange={(estimate) => put({ estimate })} />
-      {/* The tag list is read on first reaching the field, by pointer or by Tab. */}
-      <div onFocus={known.load} onPointerDown={known.load}>
-        <TagField key={added} tags={tags} onChange={setTags} known={known.known} colourOf={(tag) => colourOf(tag, settings ?? {})} phone={phone} />
-      </div>
-      <NotesField key={added} value={draft.notes ?? ''} onChange={(notes) => put({ notes })} />
-      {props.extra}
-      {!props.sheet && buttons}
+      {!folded && (
+        <>
+          <RepeatFields draft={draft} put={put} added={added} problem={problem} />
+          <EstimateSlider label="Time" value={draft.estimate} onChange={(estimate) => put({ estimate })} />
+          {/* The tag list is read on first reaching the field, by pointer or by Tab. */}
+          <div onFocus={known.load} onPointerDown={known.load}>
+            <TagField key={added} tags={tags} onChange={setTags} known={known.known} colourOf={(tag) => colourOf(tag, settings ?? {})} phone={phone} />
+          </div>
+          <NotesField key={added} value={draft.notes ?? ''} onChange={(notes) => put({ notes })} />
+          {props.extra}
+        </>
+      )}
+      {buttons}
     </form>
   );
-  if (!props.sheet) return fields;
-  const typed = !!draft.title.trim() || !!draft.notes?.trim() || !!draft.from || !sameTags(tags, props.tags ?? []);
-  return (
-    <Sheet title="Add a one off" tall={phone} dirty={typed} footer={buttons} onClose={() => props.onCancel?.()}>
-      {fields}
-    </Sheet>
-  );
 }
-
-const sameTags = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((tag) => b.includes(tag));

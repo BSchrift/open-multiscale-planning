@@ -1,4 +1,22 @@
 /* The one off form and date editor. Shared tokens and classes come from the app styles. */
+
+/* On One offs' page it's folded to one line, its title and Add one off, until the title has text. The button lines up with
+   the field under its label, so an error under the field moves neither. */
+[data-layout] .oneoffform.folds.folded {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+}
+[data-layout] .oneoffform.folded > .actionbar {
+  margin-top: calc(var(--lh-label) + var(--space-1));
+}
+:root[data-text='large'] [data-layout] .oneoffform.folds.folded {
+  grid-template-columns: minmax(0, 1fr);
+}
+:root[data-text='large'] [data-layout] .oneoffform.folded > .actionbar {
+  margin-top: 0;
+}
 [data-layout] .oomonths {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

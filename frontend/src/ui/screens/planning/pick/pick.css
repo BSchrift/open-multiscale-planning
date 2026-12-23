@@ -7,10 +7,10 @@
 
 :where([data-layout='phone']) .sheet .pastacts .btn{flex:1 1 auto}
 
-/* One list of every project's tasks, the week's shape beside it. */
-:where([data-layout='desktop']) .planning .colC{display:flex;gap:var(--space-6);align-items:flex-start}
-:where([data-layout='desktop']) .planning .cleft{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:var(--space-3)}
-:where([data-layout='desktop']) .planning .cright{flex:0 0 340px;position:sticky;top:48px;display:flex;flex-direction:column;gap:var(--space-3)}
+/* One list of every project's tasks, the week's shape beside it, or under it in a window without room for both. */
+:where([data-layout='desktop']) .planning .colC{display:flex;flex-wrap:wrap;gap:var(--space-6);align-items:flex-start}
+:where([data-layout='desktop']) .planning .cleft{flex:999 1 360px;min-width:0;display:flex;flex-direction:column;gap:var(--space-3)}
+:where([data-layout='desktop']) .planning .cright{flex:1 1 340px;position:sticky;top:48px;display:flex;flex-direction:column;gap:var(--space-3)}
 :where([data-layout='desktop']) .planning .pickhead{flex-wrap:nowrap;align-items:flex-end;gap:var(--space-2) var(--space-4)}
 /* Kept in view, under Does it fit, however far the cards scroll. */
 :where([data-layout='desktop']) .planning .cleft>.selbar{position:sticky;top:32px;z-index:calc(var(--z-raised) + 4)}
@@ -93,6 +93,11 @@
 :where([data-layout]) .planning .ntacts{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--space-1) var(--space-3);color:var(--ink-2)}
 :where([data-layout]) .planning .ntacts .link{min-height:var(--tap-compact);font-weight:var(--fw-strong)}
 :where([data-layout]) .planning .ntrow.done .tm{color:var(--ink-3)}
+/* In a narrow list its answers go under the title too, rather than leave it a letter's width. */
+:where([data-layout='desktop']) .planning .tk.ntrow{display:flex;flex-wrap:wrap}
+:where([data-layout='desktop']) .planning .ntrow>.ckt{flex:none}
+:where([data-layout='desktop']) .planning .ntrow>.tkw{flex:1 1 220px}
+:where([data-layout='desktop']) .planning .ntrow>.ntacts{margin-left:auto}
 :where([data-layout='phone']) .planning .ntrow{grid-template-columns:44px minmax(0,1fr)}
 :where([data-layout='phone']) .planning .ntrow>.ntacts{grid-column:2;justify-content:flex-start;padding-bottom:var(--space-1)}
 :where([data-layout='phone']) .planning .ntacts .link{min-height:var(--tap)}

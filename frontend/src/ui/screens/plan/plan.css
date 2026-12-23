@@ -953,19 +953,15 @@
 }
 
 [data-layout='desktop'] .stitemtext {
-  flex-direction: row;
+  flex-flow: row wrap;
   align-items: baseline;
-  gap: var(--space-3);
+  gap: 0 var(--space-3);
 }
 
-/* A practice's rule and week time wrap under each other, leaving its name whole. */
+/* A date, or a practice's rule and week time, goes under a name that fills the row, leaving it whole. */
 [data-layout='desktop'] .stitemtext > .grow {
   flex-shrink: 0;
   max-width: 100%;
-}
-
-[data-layout='desktop'] .stitemtext > .small {
-  text-align: right;
 }
 
 @media (max-width: 880px) {

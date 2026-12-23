@@ -582,8 +582,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   );
   const weekPills = weekable && <WeekPills className="stacked capweek" value={week} onChange={setWeek} />;
   // The search: the new task first, then the tasks you have that match, which details fold away, as they're only for a
-  // new task. From a calendar it's there from the start; on its own, while what's typed matches a task. Matches are only
-  // found while the list can show.
+  // new task. From a calendar it's there from the start; once something is typed, on both, only while it matches a task.
+  // Matches are only found while the list can show.
   const typed = text.trim();
   const newWords = `Add task to ${where ? place : 'Inbox'}`;
   const pick = async (key: string) => {
@@ -601,7 +601,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     finder,
     typed,
     active: !details && !sched,
-    show: (total) => !!slot || (!!typed && total > 0),
+    show: (total) => (typed ? total > 0 : !!slot),
     newWords,
     onNew: () => form.current?.requestSubmit(),
     onPick: (key) => void pick(key),
@@ -611,7 +611,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
         .filter(Boolean)
         .join(' '),
   });
-  const listing = !!finder && (!!slot || (!sched && !!typed && search.total > 0));
+  const listing = !!finder && !sched && (typed ? search.total > 0 : !!slot);
   const listShown = search.shown;
   // With a time to follow, the line or the draft takes each step as the thumb moves.
   const slider = <EstimateSlider label="Time estimate" value={est} onChange={setTime} {...(slot || sched ? { onMove: setTime } : {})} />;

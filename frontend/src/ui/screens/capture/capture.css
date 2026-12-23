@@ -123,10 +123,12 @@
   scroll-padding-top: var(--space-16);
 }
 
+/* The foot's buttons end where the fields do, with a sheet foot's room around them. */
 [data-layout='desktop'] .capdesk .capfoot {
   position: sticky;
   bottom: 0;
   z-index: var(--z-raised);
+  padding: var(--space-2) var(--space-4) var(--space-4);
   background: var(--raised);
 }
 
@@ -203,6 +205,17 @@
   column-gap: var(--space-6);
 }
 
+/* Their icons as big as Add time's (shell.css, .whenadd), so the four line up, words and all. */
+[data-layout='phone'] .caplinks > .btn .ico {
+  width: max(var(--icon-md), 1em);
+  height: max(var(--icon-md), 1em);
+}
+
+/* On desktop Day and Send to are as tall as the time fields and the name's other fields around them. */
+[data-layout='desktop'] .capform .fieldbtn {
+  min-height: var(--tap);
+}
+
 /* The adders in desktop's foot keep its Meta type, flush with the place before them. */
 [data-layout='desktop'] .capfoot .btn.plain {
   font-size: var(--fs-meta);
@@ -240,9 +253,10 @@
   min-height: 0;
 }
 
-/* The head and the foot close up around it too, so a small phone has room for a match above its keyboard. */
+/* The head and the foot close up around it too, so a small phone has room for a match above its keyboard, with the
+   grabber and the name's focus ring left whole. */
 [data-layout='phone'] .sheet.caplisting {
-  gap: 0;
+  gap: var(--space-1);
 }
 
 [data-layout='phone'] .sheet.caplisting > .sheetgrab {

@@ -4,9 +4,9 @@
 // and the milestone's line is red text. Work that needs a new time is in its own group above (NewTime.tsx). A
 // milestone outside this stretch with nothing that needs you folds in place, named and counted; opened, it stays on
 // its line as Hide, and focus moves to the first task it showed. A project's heading carries its aim's meter. Then One
-// offs; Other projects, the projects with no aim, nothing suggested and nothing that needs you, each one line with its
-// task count until opened, in place; the projects that can't be planned now, and a dashed card when there's nothing to
-// plan from. A project in the list itself never opens or closes.
+// offs; Other projects, the projects with no aim, nothing suggested and nothing that needs you, open as those above are,
+// each with a name that closes it to one line with its task count; the projects that can't be planned now, and a dashed
+// card when there's nothing to plan from. A project in the list itself never opens or closes.
 
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
@@ -26,6 +26,7 @@ import { PickRow } from './PickRow';
 import { AimMeter } from './WeekShape';
 import type { PickProps } from './PickStep';
 import type { Selection } from './Select';
+import { Fold } from '../../../components/ds/Fold';
 import { Icon } from '../../../components/ds/Icon';
 import { plural } from '../../../../core/words';
 
@@ -136,12 +137,13 @@ function Group(props: ListProps & { s: PickProject; group: PickGroup; head: stri
 
 /**
  * A project's name after its mark, with the reason it shows when it's outside this stretch: shown as a tag, read as part
- * of the name.
+ * of the name. closes: its name is a button that closes and opens it, as under Other projects.
  */
-export function ProjectSection(props: ListProps & { s: PickProject }) {
-  const { s, phone, out } = props;
+export function ProjectSection(props: ListProps & { s: PickProject; closes?: boolean }) {
+  const { s, phone, out, closes } = props;
   const { project } = s.plan;
   const head = `ph-${project.id}`;
+  const listId = useId();
   if (!s.listed || !out.visible(s)) return null;
   // A task added to a folded milestone, not in the week, stays folded: focus goes to the fold, which counts it.
   const folded = (milestone: string | null) => {
@@ -150,34 +152,63 @@ export function ProjectSection(props: ListProps & { s: PickProject }) {
   };
   const toFold = (milestone: string | null) =>
     setTimeout(() => document.querySelector<HTMLElement>(`[data-fold="${project.id}:${milestone ?? 'none'}"]`)?.focus());
-  return (
-    <section className="pproj" aria-label={project.title} data-project={project.id}>
-      <h3 className="pph">
-        {/* Its rows are described by its name alone, not the aim's figures. */}
-        <span className="pn" id={head}>
-          <span className="projmark" aria-hidden="true" />
-          {project.title}
-        </span>
-        {s.reason && (
-          <>
-            <span className={`rtag ${s.reason.tone}`.trim()} aria-hidden="true">
-              {phone ? s.reason.short : s.reason.long}
-            </span>
-            <span className="sr">, {s.reason.sr}</span>
-          </>
-        )}
-        {s.aim && (
-          <span className="ppaim">
-            <AimMeter aim={s.aim} />
+  const name = (
+    <>
+      {/* Its rows are described by its name alone, not the aim's figures. */}
+      <span className="pn" id={head}>
+        <span className="projmark" aria-hidden="true" />
+        {project.title}
+      </span>
+      {s.reason && (
+        <>
+          <span className={`rtag ${s.reason.tone}`.trim()} aria-hidden="true">
+            {phone ? s.reason.short : s.reason.long}
           </span>
-        )}
-      </h3>
+          <span className="sr">, {s.reason.sr}</span>
+        </>
+      )}
+      {s.aim && (
+        <span className="ppaim">
+          <AimMeter aim={s.aim} />
+        </span>
+      )}
+    </>
+  );
+  const tasks = (
+    <>
       {s.groups.map((g) => (
         <Group key={g.key} {...props} group={g} head={head} />
       ))}
       {s.groups.length === 0 && <p className="small quiet emptyline">No open tasks.</p>}
-      {/* On phone the bottom bar's + adds to the project under the sticky name, so only its form shows here. */}
-      {!props.select.on && <CardAdder {...props} plan={s.plan} links={!phone} folded={folded} toFold={toFold} />}
+      {/* On phone the bottom bar's + adds to the project under the sticky name, which the last ones, under Other
+          projects, may never reach, so only those have the links there. */}
+      {!props.select.on && <CardAdder {...props} plan={s.plan} links={!phone || !!closes} folded={folded} toFold={toFold} />}
+    </>
+  );
+  const open = !closes || !out.closed(project.id);
+  return (
+    // Closed, it isn't the project in view that the phone's + adds to.
+    <section className="pproj" aria-label={project.title} data-project={open ? project.id : undefined}>
+      <h3 className="pph">
+        {closes ? (
+          <button className="pphb" type="button" aria-expanded={open} aria-controls={listId} onClick={() => out.toggleClosed(project.id)}>
+            <span className="pphw">
+              {name}
+              {!open && <span className="ppr small">{plural(s.groups.reduce((n, g) => n + g.open, 0), 'task')}</span>}
+            </span>
+            <Icon name={open ? 'chevron-down' : 'chevron-right'} size={16} />
+          </button>
+        ) : (
+          name
+        )}
+      </h3>
+      {closes ? (
+        <Fold open={open} id={listId}>
+          {tasks}
+        </Fold>
+      ) : (
+        tasks
+      )}
     </section>
   );
 }
@@ -216,54 +247,22 @@ export function OneOffsSection(props: ListProps) {
   );
 }
 
-/** Starts closed under Other projects, unless a tag is chosen, when only what has it shows anyway. */
-export const folds = (props: ListProps, s: PickProject) => s.quiet && !props.tags.filter;
+/** Under Other projects, unless a tag is chosen, when only what has it shows anyway. */
+export const underOther = (props: PickProps, s: PickProject) => s.quiet && !props.tags.filter;
 
-/**
- * Other projects: each one line with its task count, which opens it in place, where it stays while the step is open,
- * whatever is added to it. Focus moves to its first task.
- */
+/** Other projects, each open until its name closes it, and staying here while the step is open, whatever is added to it. */
 export function OtherProjects(props: ListProps) {
-  const { out } = props;
   const id = useId();
-  const opened = useRef<string | null>(null);
-  const quiet = props.view.projects.filter((s) => folds(props, s) && s.listed && out.visible(s));
-  useEffect(() => {
-    const to = opened.current;
-    opened.current = null;
-    if (to) document.querySelector<HTMLElement>(`.pproj[data-project="${to}"] .tt`)?.focus();
-  });
-  if (!quiet.length) return null;
+  const others = props.view.projects.filter((s) => underOther(props, s) && s.listed && props.out.visible(s));
+  if (!others.length) return null;
   return (
     <div className="pothers" role="group" aria-labelledby={id}>
       <h3 id={id} className="pothh">
-        Other projects · {quiet.length}
+        Other projects · {others.length}
       </h3>
-      {quiet.map((s) => {
-        const { project } = s.plan;
-        if (out.quietOpen(project.id)) return <ProjectSection key={project.id} {...props} s={s} />;
-        const tasks = plural(s.groups.reduce((n, g) => n + g.open, 0), 'task');
-        return (
-          <button
-            key={project.id}
-            className="pquiet"
-            type="button"
-            aria-expanded={false}
-            aria-label={`Show ${project.title}, ${tasks}`}
-            onClick={() => {
-              opened.current = project.id;
-              out.openQuiet(project.id);
-            }}
-          >
-            <span className="pn">
-              <span className="projmark" aria-hidden="true" />
-              {project.title}
-            </span>
-            <span className="ppr small">{tasks}</span>
-            <Icon name="chevron-down" size={16} />
-          </button>
-        );
-      })}
+      {others.map((s) => (
+        <ProjectSection key={s.plan.project.id} {...props} s={s} closes />
+      ))}
     </div>
   );
 }

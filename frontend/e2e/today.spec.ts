@@ -75,7 +75,7 @@ test('Pause and Resume, beside the time worked, pause and resume the block under
   // No ring: a Meter of the time worked, and Pause in words.
   const meter = now.getByRole('meter', { name: 'Time worked' });
   await expect(meter).toHaveAttribute('aria-valuetext', '22 minutes worked of 1 hour planned');
-  await expect(meter).toContainText('22m of 1h');
+  await expect(now.getByText('Time worked 22m')).toBeVisible();
   await expect(now.getByRole('button', { name: 'What the ring means' })).toHaveCount(0);
   const ring = now.getByRole('button', { name: 'Pause', exact: true });
   await expect(ring).toBeVisible();

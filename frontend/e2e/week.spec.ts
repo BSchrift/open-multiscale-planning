@@ -319,6 +319,8 @@ test('desktop: in a narrow window the week scrolls sideways with each day still 
   const sideways = () => grid.evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(await sideways()).toBeLessThanOrEqual(0);
   const [heading, pane] = [page.locator('.colhead:visible').first(), page.locator('.pane', { has: grid })];
+  // Short enough that the page scrolls past the headings.
+  await page.setViewportSize({ width: 1360, height: 600 });
   await pane.evaluate((el) => (el.scrollTop = el.scrollHeight));
   const top = await pane.evaluate((el) => el.getBoundingClientRect().top);
   await expect.poll(async () => Math.round((await heading.boundingBox())!.y - top)).toBe(0);

@@ -11,14 +11,15 @@ import { useDialogFocus } from './useDialogFocus';
 const EDGE = 16;
 
 function Anchored(props: { label: string; onClose(): void; children: ReactNode }) {
-  const ref = useDialogFocus<HTMLDivElement>(props.onClose);
+  // A popover, not a layer: the page beside it stays live.
+  const ref = useDialogFocus<HTMLDivElement>(props.onClose, { layer: false });
   const { onClose } = props;
   useEffect(() => {
     // A press in a popup above it, such as a task's popup an add form opened, or on a toast's Undo, isn't a press away;
     // one in the dialog it's in, such as Process's card, is.
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element;
-      const above = target.closest?.('[role="dialog"][aria-modal="true"]');
+      const above = target.closest?.('[data-layer]');
       if (!ref.current?.contains(target) && !(above && !above.contains(ref.current)) && !target.closest?.('.toast')) onClose();
     };
     document.addEventListener('pointerdown', onPointerDown);

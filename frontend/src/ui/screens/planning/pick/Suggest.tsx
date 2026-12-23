@@ -21,9 +21,10 @@ import { Chip } from '../../../components/ds/Controls';
 import { Icon } from '../../../components/ds/Icon';
 import { goToNeed, needOf, NeedDialog } from './NeedYou';
 import type { PickProps } from './PickStep';
+import { KindMark } from '../../../components/ds/Parts';
 
 /** 'Tue 9am' */
-const timeWords = (s: Slot) => `${formatWeekday(s.date)} ${formatTimeOfDay(s.start)}`;
+const timeWords = (s: Slot) => `${formatWeekday(s.date)}, ${formatTimeOfDay(s.start)}`;
 
 const KIND: Record<string, BlockKind> = { practice: 'practice', one_off: 'one_off', planning: 'planning', inbox: 'inbox' };
 
@@ -58,7 +59,7 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
         <div key={g.where} className="sggroup" role="group" aria-label={g.where}>
           <div className="sghead" aria-hidden="true">
             <span>
-              <span className={`projmark${g.where === 'One offs' ? ' oo' : ''}`} />
+              <KindMark kind={g.where === 'One offs' ? 'oneoff' : 'project'} />
               {g.where}
             </span>
           </div>
@@ -162,9 +163,9 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
             <>
               {' · '}
               <strong>{need.n} need you</strong>{' '}
-              <button className="link small" type="button" aria-haspopup="dialog" aria-label={`Show the ${need.n} that need you`} onClick={() => setNeeds(true)}>
+              <Button variant="link" className="small" type="button" aria-haspopup="dialog" aria-label={`Show the ${need.n} that need you`} onClick={() => setNeeds(true)}>
                 Show
-              </button>
+              </Button>
             </>
           )}
         </p>

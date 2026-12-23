@@ -189,7 +189,7 @@ final class RemindersUITests: ShellTestCase {
     }
 
     /**
-     * The ring of the block under way, named for what a tap does: "Pause, 20 minutes spent, 25% of the block", or
+     * The ring of the block under way, named for what a tap does: "Pause, 20 minutes worked, 25% of the block", or
      * Resume. It's on the block's card, which a tap on the block grows it into. After a launch the block isn't grown, so
      * `growing` taps it, by its name, which starts with the Now it shows; once grown, it stays so through the answers
      * below, and a tap on it then would open its popup.
@@ -197,7 +197,7 @@ final class RemindersUITests: ShellTestCase {
     @discardableResult
     private func ring(_ action: String, of title: String, in app: XCUIApplication, growing: Bool = false,
                       file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-        let ring = app.page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS ' spent, '", "\(action), ")).firstMatch
+        let ring = app.page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS ' worked, '", "\(action), ")).firstMatch
         if growing { app.tapWeb(anyStartingWith: "Now, \(title), ", until: ring, file: file, line: line) }
         return ring
     }

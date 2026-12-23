@@ -421,14 +421,14 @@ describe('TagFilter', () => {
   it('shows Any and All once two tags are ticked, and names and draws them joined by or, or by and', async () => {
     render(<Slot initial={{ tags: ['errands'], match: 'any' }} />);
     await userEvent.click(button());
-    expect(screen.queryByRole('group', { name: 'Match' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Match' })).toBeNull();
     await userEvent.click(screen.getByRole('option', { name: '#work, 1 here' }));
     expect(button().getAttribute('aria-label')).toBe('Tags, showing #errands or #work');
     expect(button().textContent).toBe('#errandsor#work');
     expect(status()).toBe('Showing tags errands or work, 3 of 7');
-    const match = screen.getByRole('group', { name: 'Match' });
-    expect(within(match).getByRole('button', { name: 'Any' }).getAttribute('aria-pressed')).toBe('true');
-    await userEvent.click(within(match).getByRole('button', { name: 'All' }));
+    const match = screen.getByRole('radiogroup', { name: 'Match' });
+    expect(within(match).getByRole('radio', { name: 'Any' }).getAttribute('aria-checked')).toBe('true');
+    await userEvent.click(within(match).getByRole('radio', { name: 'All' }));
     expect(button().getAttribute('aria-label')).toBe('Tags, showing #errands and #work');
     expect(status()).toBe('Showing tags errands and work, 3 of 7');
     await userEvent.click(screen.getByRole('option', { name: '#town, 2 here' }));

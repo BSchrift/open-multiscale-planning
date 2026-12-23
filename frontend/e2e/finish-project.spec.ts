@@ -55,7 +55,7 @@ test('Mark project done on Pick sends each task where it was chosen, and one Und
   await expect(dialog.getByRole('button', { name: 'All 4 tasks, Mixed' })).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/finish-mixed-${info.project.name}.png` });
   await dialog.getByRole('button', { name: 'Yes, mark done' }).click();
-  await expect(page.getByText('Marked Kitchen renovation done. Moved 2 tasks, marked 1 done, deleted 1.')).toBeVisible();
+  await expect(page.getByText('Marked Kitchen renovation done, moved 2 tasks, marked 1 done and deleted 1.')).toBeVisible();
   expect((await readRecord(page, 'project', 'kitchen'))?.state).toBe('finished');
   expect(await readRecord(page, 'task', 'k1')).toHaveProperty('done_at');
   expect(await readRecord(page, 'task', 'k2')).toMatchObject({ project_id: 'backlog:home' });
@@ -74,13 +74,13 @@ test("Drop project in stretch planning's Overdue sends All 4 tasks to One offs",
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
   await planStretch(page);
-  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Projects/ }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: /Projects/ }).click();
   await page.getByRole('button', { name: 'Drop project: Kitchen renovation' }).click();
   const dialog = page.getByRole('dialog', { name: 'Drop Kitchen renovation?' });
   await dialog.getByRole('button', { name: 'All 4 tasks, Choose' }).click();
   await page.getByRole('listbox', { name: 'Places' }).getByRole('option', { name: 'One offs' }).click();
   await dialog.getByRole('button', { name: 'Yes, drop' }).click();
-  await expect(page.getByText('Dropped Kitchen renovation. Moved 4 tasks to One offs.').first()).toBeVisible();
+  await expect(page.getByText('Dropped Kitchen renovation and moved 4 tasks to One offs.').first()).toBeVisible();
   expect((await readRecord(page, 'project', 'kitchen'))?.state).toBe('dropped');
   for (const id of ['k1', 'k2', 'k3', 'k4']) expect(await readRecord(page, 'task', id)).toMatchObject({ kind: 'one_off', project_id: null });
 });
@@ -106,7 +106,7 @@ test("Mark done on the project's past-end panel asks where the tasks still on Ch
   await page.getByRole('listbox', { name: 'Places' }).getByRole('option', { name: 'Home, No project' }).click();
   await expect(yes).not.toHaveAttribute('aria-disabled');
   await yes.click();
-  await expect(page.getByText('Marked Kitchen renovation done. Moved 3 tasks, marked 1 done.')).toBeVisible();
+  await expect(page.getByText('Marked Kitchen renovation done, moved 3 tasks and marked 1 done.')).toBeVisible();
   expect(await readRecord(page, 'task', 'k3')).toMatchObject({ kind: 'inbox', project_id: null });
   expect(await readRecord(page, 'task', 'k4')).toMatchObject({ project_id: 'backlog:home', moved_from: 'fitters' });
 });

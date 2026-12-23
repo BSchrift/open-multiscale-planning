@@ -22,7 +22,7 @@ const records: Seed[] = [
   { type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Rake the leaves' } },
 ];
 
-const steps = (page: Page) => page.getByRole('navigation', { name: 'Planning steps' });
+const steps = (page: Page) => page.getByRole('tablist', { name: 'Planning steps' });
 
 async function startPlanning(page: Page, extra: readonly Seed[] = []) {
   await page.clock.install({ time: NOW });
@@ -44,13 +44,13 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
 
   // Pick: one list, each project's tasks under its name. A task's title opens its popup, and a rename shows at once,
   // with focus back on the title.
-  await page.getByRole('button', { name: /^Edit task Write chapter one/ }).click();
+  await page.getByRole('button', { name: /^Write chapter one/ }).click();
   const editor = page.getByRole('dialog', { name: 'Write chapter one' });
   await editor.getByRole('button', { name: 'Rename Write chapter one' }).click();
   await editor.getByRole('textbox', { name: 'Name' }).fill('Write the first chapter');
   await editor.getByRole('button', { name: 'Save' }).click();
   await expect(editor).toHaveCount(0);
-  const renamed = page.getByRole('button', { name: /^Edit task Write the first chapter/ });
+  const renamed = page.getByRole('button', { name: /^Write the first chapter/ });
   await expect(renamed).toBeFocused();
   if (phone) expect((await renamed.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
@@ -79,9 +79,9 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   const done = page.getByRole('checkbox', { name: 'Mark done: Write the first chapter' });
   if (phone) await expectTapTarget(done.locator('xpath=..'));
   await done.click();
-  await expect(page.getByText('Write the first chapter done. 4h freed.')).toBeVisible();
+  await expect(page.getByText('Marked Write the first chapter done.')).toBeVisible();
   await expect(done).toBeChecked();
-  await expect(fit.locator('.fdelta')).toHaveText('4h freed');
+  await expect(fit.locator('.fdelta')).toHaveText('-4h');
   await page.screenshot({ path: info.outputPath(`pick-done-${info.project.name}.png`) });
   await done.click();
   await expect(done).not.toBeChecked();
@@ -105,7 +105,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
 
   if (phone) {
     // Does it fit opens what it's worked out from, the same words as its line.
-    await page.getByRole('button', { name: /^Does it fit\? .* planned, .*free of / }).click();
+    await page.getByRole('button', { name: /^Does it fit\? .* planned, .* free$/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Does it fit?' });
     await expect(sheet.getByRole('term')).toHaveText(['Available', 'Events', 'Free', 'Projects', 'Practices', 'One offs']);
     await page.screenshot({ path: info.outputPath(`fit-sheet-${info.project.name}.png`) });
@@ -127,7 +127,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
     await expect(suggested).toHaveCount(0);
     await expect(page.getByRole('button', { name: /this week: Bake a test loaf$/ })).toBeVisible();
 
-    await steps(page).getByRole('button', { name: 'Review' }).click();
+    await steps(page).getByRole('tab', { name: 'Review' }).click();
   } else {
     const week = page.getByRole('region', { name: 'Planned', exact: true });
     await expect(week.getByRole('img', { name: 'Weekly aim 4h, 6h planned, reached' })).toBeVisible();
@@ -139,7 +139,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
     await expect(suggested).toHaveCount(0);
     await expect(page.getByRole('button', { name: /this week: Bake a test loaf$/ })).toBeVisible();
 
-    await steps(page).getByRole('button', { name: '4. Review' }).click();
+    await steps(page).getByRole('tab', { name: '4. Review' }).click();
   }
 
   // Does it fit stays on every step.
@@ -154,7 +154,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   await page.screenshot({ path: info.outputPath(`review-${info.project.name}.png`) });
   await page.getByRole('button', { name: 'Finish plan' }).click();
   await expect(steps(page)).toHaveCount(0);
-  await expect(page.getByText('Week planned.')).toBeVisible();
+  await expect(page.getByText(/^Planned the week/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -272,7 +272,7 @@ test('on phone, Open the day from a time in Add suggested draws that time dashed
   await page.getByRole('button', { name: /^Add suggested/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Add suggested' });
   const time = sheet.getByRole('button', { name: /^Time for Bake a test loaf: / });
-  // Its name ends with the time's words, such as 'Tue 5pm'.
+  // Its name ends with the time's words, such as 'Tue, 5pm'.
   const at = (await time.getAttribute('aria-label'))!.split(' ').at(-1)!;
   await time.click();
   await sheet.getByRole('button', { name: /^Open the day: / }).click();
@@ -294,10 +294,10 @@ test('a project past its end reads as a project, and Update date keeps an overdu
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
 
   const past = page.locator('.card', { has: page.getByRole('heading', { name: 'Mend the fence' }) });
-  const mark = past.getByRole('heading', { name: 'Mend the fence' }).locator('.projmark');
+  const mark = past.getByRole('heading', { name: 'Mend the fence' }).locator('.kindmark');
   await expect(mark).toBeVisible();
   // The same blue as the project headings below it.
-  const blue = await page.getByRole('region', { name: 'Write the report' }).locator('.pph .projmark').evaluate((el) => getComputedStyle(el).backgroundColor);
+  const blue = await page.getByRole('region', { name: 'Write the report' }).locator('.pph .kindmark').evaluate((el) => getComputedStyle(el).backgroundColor);
   await expect(mark).toHaveCSS('background-color', blue);
   for (const name of ['Mark project done', 'Update end date', 'Drop project']) {
     const button = past.getByRole('button', { name, exact: true });
@@ -318,7 +318,7 @@ test('a project past its end reads as a project, and Update date keeps an overdu
   if (phone) await expectTapTarget(editor.getByRole('button', { name: 'Set date' }));
   await page.screenshot({ path: info.outputPath(`pick-update-date-${info.project.name}.png`) });
   await editor.getByRole('button', { name: 'Set date' }).click();
-  await expect(page.getByText('Kept Gather notes, due Nov 12. Added 2h.')).toBeVisible();
+  await expect(page.getByText('Kept Gather notes, due Nov 12 and added 2h.')).toBeVisible();
   await expect(ask).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^2h this week: Collect the sources/ })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -344,7 +344,7 @@ test('adds a task while picking, from the card or from Add, in this week, with U
     await expect(page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Project' })).toBeVisible();
     await page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Task in Write the report' }).click();
   }
-  const form = page.getByRole('form', { name: 'New task in Write the report' });
+  const form = page.getByRole('form', { name: 'Add task to Write the report' });
   await form.getByRole('combobox', { name: 'Milestone' }).selectOption({ label: 'Draft chapters' });
   await form.getByRole('combobox', { name: 'Title' }).fill('Outline chapter three');
   await page.keyboard.press('Enter');
@@ -373,7 +373,7 @@ test('week arrows have no limit, with This week to come back, and the step is ke
   await page.getByRole('button', { name: 'Save and exit' }).click();
   await expect(steps(page)).toHaveCount(0);
   await page.getByRole('button', { name: /Start planning|Continue planning/ }).first().click();
-  await expect(steps(page).locator('[aria-current="step"]')).toHaveText(/Pick/);
+  await expect(steps(page).locator('[aria-selected="true"]')).toHaveText(/Pick/);
 });
 
 // The owner's report, Dec 5: marking a task done sometimes rearranged the list. Write the report ranks first by its
@@ -402,8 +402,8 @@ test('marking tasks done in Pick moves no row, until Pick is entered again', asy
   await page.mouse.move(0, 0);
   await page.screenshot({ path: info.outputPath(`pick-after-done-${info.project.name}.png`) });
 
-  await steps(page).getByRole('button', { name: /^(3\. )?Schedule/ }).click();
-  await steps(page).getByRole('button', { name: /^(2\. )?Pick/ }).click();
+  await steps(page).getByRole('tab', { name: /^(3\. )?Schedule/ }).click();
+  await steps(page).getByRole('tab', { name: /^(2\. )?Pick/ }).click();
   await expect.poll(order).toEqual(['b1', 't1', 't2', 'o1']);
 });
 
@@ -426,7 +426,7 @@ test("Start planning on next week plans next week, and this week's plan waits wh
   }
   await expect(steps(page)).toBeVisible();
   await expect(page.getByText('Nov 9 to 15', { exact: true })).toBeVisible();
-  await expect(steps(page).locator('[aria-current="step"]')).toHaveText(/Inbox/);
+  await expect(steps(page).locator('[aria-selected="true"]')).toHaveText(/Inbox/);
   await expect(page.getByRole('heading', { name: 'Inbox' })).toBeVisible();
   await page.screenshot({ path: info.outputPath(`next-week-plan-${info.project.name}.png`) });
 
@@ -435,7 +435,7 @@ test("Start planning on next week plans next week, and this week's plan waits wh
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Today' }).click();
   await page.getByRole('button', { name: 'Start planning' }).first().click();
   await expect(page.getByText('Nov 2 to 8', { exact: true })).toBeVisible();
-  await expect(steps(page).locator('[aria-current="step"]')).toHaveText(/Pick/);
+  await expect(steps(page).locator('[aria-selected="true"]')).toHaveText(/Pick/);
 });
 
 /**
@@ -523,7 +523,7 @@ test('dragging an estimate in Pick follows the mouse and saves once, where it wa
   // Letting go sets the popover's draft; Save writes it, once.
   expect(await commits(page)).toBe(before);
   await page.getByRole('dialog', { name: 'Collect the sources' }).getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Collect the sources, 6h this week, 6h estimate.')).toBeVisible();
+  await expect(page.getByText('Changed Collect the sources to 6h this week, 6h estimate.')).toBeVisible();
   expect(await commits(page)).toBe(before + 1);
   await page.screenshot({ path: info.outputPath('pick-estimate-drag.png') });
 

@@ -123,9 +123,9 @@ export function EndToggle(props: { view: PickView; out: Outside; descId: string 
   const links: ReactNode[] = where.map((w, i) => (
     <span key={w.id}>
       {i > 0 && <span aria-hidden="true"> · </span>}
-      <button className="link small" type="button" aria-label={`Go to ${w.title}`} onClick={() => goTo(w.id)}>
+      <Button variant="link" className="small" type="button" aria-label={`Go to ${w.title}`} onClick={() => goTo(w.id)}>
         {w.title}
-      </button>
+      </Button>
     </span>
   ));
   return (
@@ -158,16 +158,16 @@ export function StretchLine(props: { view: PickView }) {
     return (
       <p className="pstretch small">
         {formatDate(st.start)} to {formatDate(st.end)} isn't planned yet, so every project shows.{' '}
-        <button
-          className="link small"
+        <Button
+          variant="link" className="small"
           type="button"
           onClick={() => {
             nav.go('plan');
-            toast.show('Planning saved.');
+            toast.show('Saved your planning.');
           }}
         >
           Plan this stretch
-        </button>
+        </Button>
       </p>
     );
   }

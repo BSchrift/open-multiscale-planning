@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Suspense } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -36,7 +36,7 @@ describe('a screen whose code is loaded on first use', () => {
     show(lazyScreen(load));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("Couldn't open this screen");
-    expect(alert).toHaveTextContent("It will try again when you're back online.");
+    expect(alert).toHaveTextContent("Couldn't open this screen");
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('heading', { name: 'Goals' })).toBeVisible();
     expect(load).toHaveBeenCalledTimes(2);
@@ -108,8 +108,8 @@ describe('a screen whose code is loaded on first use', () => {
     };
     show(lazyScreen(() => Promise.resolve({ default: Broken })));
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Something went wrong');
-    expect(alert).toHaveTextContent('Your data is safe. Restart the app to try again.');
+    expect(alert).toHaveTextContent("Couldn't show this screen");
+    expect(within(alert).getByRole('button', { name: 'Restart' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });

@@ -11,7 +11,7 @@
 
 import { isBacklog } from './backlog';
 import type { Clock } from './clock';
-import { addDays, formatDate, formatWeekday, formatWeekdayLong, nowInstant, thisWeek, today, weekStart } from './dates';
+import { addDays, formatDate, formatDay, formatWeekday, formatWeekdayLong, nowInstant, thisWeek, today, weekStart } from './dates';
 import { applyPlanChange, nextStretch } from './plan';
 import type { CadenceSettings, PlanChange, RecordWrite } from './plan';
 import { futureBlocks, futurePicks } from './queries';
@@ -117,7 +117,7 @@ export function laterChoices(settings: CadenceSettings, on: LocalDate): { until:
     { until: null, label: 'No date' },
     {
       until: monday,
-      label: `Until ${formatWeekday(monday)}, ${formatDate(monday)}`,
+      label: `Until ${formatDay(monday)}`,
     },
     ...(stretch
       ? [

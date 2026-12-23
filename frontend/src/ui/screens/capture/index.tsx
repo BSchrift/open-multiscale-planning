@@ -517,28 +517,29 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     const dated = dayAlone ? { ...fields, ...dayFields(dayAlone, null, { between, deadline }) } : fields;
     const done = await save.run(answered.length ? { ...dated, link_offers_answered: answered.slice(-MAX_ANSWERED) } : dated, [...drafts, ...taken], at, chosenWeek);
     if (done === undefined) return perf.cancel('capture.save');
-    const { waiting, kept, task, undo } = done;
+    const { kept, task, undo } = done;
     for (const [id, file] of kept) await platform.files.put(id, file);
     if (at || dayAlone) {
-      const word = dayAlone && dayWord(dayAlone, today);
+      // In the middle of a sentence: 'tomorrow', but 'Thu Dec 3'.
+      const on = (date: LocalDate) => dayWord(date, today).replace(/^To(day|morrow)$/, 'to$1');
       const message = at
-        ? `Saved to ${place}, ${at.date === today ? '' : `${dayWord(at.date, today)}, `}${slotRange(at)}`
+        ? `Saved ${title} to ${place}, ${at.date === today ? '' : `${on(at.date)}, `}${slotRange(at)}.`
         : deadline
-          ? `Saved to ${place}, due ${dueDay(dayAlone!, today)}`
-          : `Saved to ${place}, ${word === 'Today' || word === 'Tomorrow' ? word.toLowerCase() : word}${between ? `, ${betweenWords(between)}` : ''}`;
+          ? `Saved ${title} to ${place}, due ${dueDay(dayAlone!, today)}.`
+          : `Saved ${title} to ${place}, ${on(dayAlone!)}${between ? `, ${betweenWords(between)}` : ''}.`;
       const step = { name: 'Save', subject: { type: 'task' as const, id: task }, ...undo };
       if (slot) toast.show(message, { step });
       else {
         // The control that saved goes with Capture, so focus moves to Undo, which holds the toast until the next tap,
         // and a screen reader hears what was placed, and beside what.
         const beside = at && weekCtx && firstOverlap(at, weekCtx)?.title;
-        toast.show(message, { step, focusUndo: true, spoken: beside ? `${title}, beside ${beside}.` : `${title}.` });
+        toast.show(message, { step, focusUndo: true, ...(beside ? { spoken: `It's beside ${beside}.` } : {}) });
       }
       perf.stopAfterPaint('capture.save');
       close();
       return;
     }
-    const message = where ? `Saved to ${savesTo}` : phone ? 'Saved to Inbox' : `Saved to Inbox, ${waiting} waiting`;
+    const message = `Saved ${title} to ${where ? savesTo : 'Inbox'}.`;
     const step = { name: 'Save', subject: { type: 'task' as const, id: task }, ...undo };
     if (phone) {
       toast.show(message, { step });
@@ -601,7 +602,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // field is cleared. Matches are only found while the list can show.
   const typed = text.trim();
   const [listed, setListed] = useState(false);
-  const newWords = where ? `New task in ${place}` : 'New Inbox task';
+  const newWords = `Add task to ${where ? place : 'Inbox'}`;
   const pick = async (key: string) => {
     if (!finder || picking) return;
     setPicking(true);
@@ -657,9 +658,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // The row's own lines, the hold's look in the row's place: when, what it overlaps with Next free time (on phone a row
   // of its own, a full tap target), and why the fields moved. Not live: the status line says them.
   const nextFree = next !== null && (
-    <button className="link" type="button" onClick={toNextFree}>
+    <Button variant="link" type="button" onClick={toNextFree}>
       {`Next free time, ${formatTimeOfDay(next)}`}
-    </button>
+    </Button>
   );
   const rowLines = sched && (
     <>
@@ -733,9 +734,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       <Icon name={found?.between ? 'clock' : 'calendar'} size={16} />
       <span>
         <span>{`${offered}?`}</span>{' '}
-        <button className="link" type="button" aria-label={`${offerAction}: ${offered}`} onClick={takeOffer} {...keepFocus}>
+        <Button variant="link" type="button" aria-label={`${offerAction}: ${offered}`} onClick={takeOffer} {...keepFocus}>
           {offerAction}
-        </button>
+        </Button>
       </span>
       <button
         className="offerx"
@@ -793,9 +794,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
                   <span>
                     Link <span aria-hidden="true">·</span> {l.found.site}
                   </span>{' '}
-                  <button className="link" type="button" aria-label={`Remove link: ${l.found.site}`} onClick={() => removeLink(l)}>
+                  <Button variant="link" type="button" aria-label={`Remove link: ${l.found.site}`} onClick={() => removeLink(l)}>
                     Remove
-                  </button>
+                  </Button>
                 </span>
               </p>,
             ]
@@ -847,7 +848,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   if (phone) {
     return (
       // Listing on its own, it may rise higher above the keyboard; a draft's sheet keeps clear of the draft above it.
-      <Sheet label="Capture" onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
+      <Sheet label="Capture" ownTop onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
         <form ref={form} className={`stack capform${listShown ? ' listing' : ''}`} onSubmit={submit}>
           {/* Its top, the grabber and the heading, drags the sheet down to close it. */}
           <div className="capgrab" onPointerDown={(e) => dragToClose(e, close)}>
@@ -863,7 +864,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             autoFocus
             maxLength={MAX_TITLE}
             value={text}
-            placeholder="What's on your mind?"
+            placeholder="Type a thought"
             {...combo}
             ref={nameRef}
             onFocus={opened}
@@ -1007,7 +1008,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
                   </button>
                   <button className={`capact${text.trim() ? ' ready' : ''}`} type="submit" onPointerDown={saveTapped} {...(described ? { 'aria-describedby': described } : {})}>
                     <kbd className="keycap" aria-hidden="true">
-                      ↵
+                      <Icon name="return" size="text" />
                     </kbd>
                     Save
                   </button>
@@ -1184,7 +1185,7 @@ function DesktopSheet(props: { fade: boolean; onClose(): void; anchor?(): DOMRec
     el.style.top = `${Math.max(BESIDE_PX, Math.min(y, innerHeight - h - BESIDE_PX))}px`;
   });
   return (
-    <div ref={ref} className={`capsheet${props.fade ? ' fade' : ''}`} role="dialog" aria-modal="true" aria-label="Capture" tabIndex={-1}>
+    <div ref={ref} className={`capsheet${props.fade ? ' fade' : ''}`} role="dialog" aria-label="Capture" tabIndex={-1}>
       {props.children}
     </div>
   );

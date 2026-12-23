@@ -367,7 +367,7 @@ test("a block's end reminder keeps Mark done off the button beside Close, and an
           block_id: 'b1',
           at: reminderAt,
           title: 'Block ended',
-          body: '1h spent. Is Paint the fence done?',
+          body: '1h worked. Is Paint the fence done?',
           actions: [
             { id: 'still_going', title: 'Still going' },
             { id: 'task_finished', title: 'Mark done' },
@@ -565,14 +565,14 @@ test('a new capture shortcut from Settings replaces the old one, shows in the tr
   };
 
   let section = await settings();
-  await expect(section.getByText('Opens capture from anywhere: ⇧⌘Space')).toBeVisible();
+  await expect(section.getByText(/^Opens capture from anywhere: ⇧⌘Space/)).toBeVisible();
   await section.getByRole('button', { name: 'Change' }).click();
   // Escape leaves it as it was.
   await section.getByRole('button', { name: 'Press the new keys, or Escape' }).press('Escape');
   await section.getByRole('button', { name: 'Change' }).click();
   await section.getByRole('button', { name: 'Press the new keys, or Escape' }).press('Control+Alt+Shift+KeyK');
-  await expect(section.getByRole('status')).toHaveText('Capture opens with ⌃⌥⇧K now.');
-  await expect(section.getByText('Opens capture from anywhere: ⌃⌥⇧K')).toBeVisible();
+  await expect(section.getByRole('status')).toHaveText(/^Capture opens with ⌃⌥⇧K.* now\.$/);
+  await expect(section.getByText(/^Opens capture from anywhere: ⌃⌥⇧K/)).toBeVisible();
   expect(await registered(running)).toEqual([true, false]);
 
   const items = await running.evaluate(() => globalThis.trayMenu.items.map((i) => ({ label: i.label, accelerator: i.accelerator ?? null, role: i.role ?? null })));
@@ -592,9 +592,9 @@ test('a new capture shortcut from Settings replaces the old one, shows in the tr
   ({ app: running, page } = await launch());
   expect(await registered(running)).toEqual([true, false]);
   section = await settings();
-  await expect(section.getByText('Opens capture from anywhere: ⌃⌥⇧K')).toBeVisible();
-  await section.getByRole('button', { name: 'Use ⇧⌘Space' }).click();
-  await expect(section.getByRole('status')).toHaveText('Capture opens with ⇧⌘Space now.');
+  await expect(section.getByText(/^Opens capture from anywhere: ⌃⌥⇧K/)).toBeVisible();
+  await section.getByRole('button', { name: 'Use Shift Command Space' }).click();
+  await expect(section.getByRole('status')).toHaveText(/^Capture opens with ⇧⌘Space.* now\.$/);
   expect(await registered(running)).toEqual([false, true]);
 });
 
@@ -609,7 +609,7 @@ test('closing the window keeps the edits not yet saved in an open task, for when
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible())).toBe(true);
   await expect(popup.getByLabel('Description')).toHaveValue('Two are overdue');
   await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.toast')).toContainText('Saved Return the books.');
+  await expect(page.locator('.toast')).toContainText('Changed Return the books.');
   const notes = await page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.all("SELECT notes FROM task WHERE title = 'Return the books'", []));
   expect(notes).toEqual([{ notes: 'Two are overdue' }]);
 });
@@ -646,7 +646,7 @@ test('Edit › Undo undoes typing in a text field, and outside one the newest ch
   await pastSetup(page);
   // Today drawn with its data before typing: Chromium ends a field's undo step when anything leaves the page, as Today's
   // empty placeholder does once its data arrives, and Undo then took back only what was typed after it.
-  await expect(page.getByRole('region', { name: 'Today' }).getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(page.locator('.pane[aria-label="Today"]:not(:has(.loading))').getByRole('heading', { name: 'Today' })).toBeVisible();
   // As chosen from the menu, or by ⌘Z where the page leaves it alone, which names the window in front.
   const undo = () => running.evaluate(({ BrowserWindow, Menu }) => void Menu.getApplicationMenu()!.getMenuItemById('undo')!.click(undefined, BrowserWindow.fromId(1)));
   const items = () => page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.all("SELECT title FROM task WHERE kind = 'inbox' AND deleted_at IS NULL", []));
@@ -661,12 +661,12 @@ test('Edit › Undo undoes typing in a text field, and outside one the newest ch
   await expect.poll(items).toEqual([{ title: 'Return the books' }]);
   // Capture says it saved once the save is done, and only then does closing it hand the save to the app's toast. The
   // row is in the database a moment before that, so Escape as soon as it's there could close Capture with no toast.
-  await expect(page.getByRole('dialog', { name: 'Capture' }).getByRole('status')).toContainText('Saved to Inbox');
+  await expect(page.getByRole('dialog', { name: 'Capture' }).getByRole('status')).toContainText(/^\s*Saved .+ to Inbox\./);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
   // Capture's toast, which puts the save in the undo history as Capture goes. Undo before it, on a slow runner, found
   // nothing to undo.
-  await expect(page.locator('.toast')).toContainText('Saved to Inbox');
+  await expect(page.locator('.toast')).toContainText(/^\s*Saved .+ to Inbox\./);
   await undo();
   await expect.poll(items).toEqual([]);
 });
@@ -774,7 +774,7 @@ test('quitting with edits not yet saved in an open task asks first, and Cancel k
   await expect(capture.getByRole('textbox', { name: 'Capture' })).toBeFocused();
 
   await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.toast')).toContainText('Saved Return the books.');
+  await expect(page.locator('.toast')).toContainText('Changed Return the books.');
   // Saved, it quits without asking: asked, the test's Cancel would keep it open.
   const closed = running.waitForEvent('close');
   await running.evaluate(({ app: a }) => a.quit());

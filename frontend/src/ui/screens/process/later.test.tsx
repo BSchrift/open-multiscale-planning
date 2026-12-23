@@ -12,7 +12,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-// The harness clock is Monday Nov 2, 2pm in Chicago; with the default cadence the next stretch starts Jan 1.
+// Moved the start of The harness clock is Monday Nov 2, 2pm in Chicago; with the default cadence the next stretch to Jan 1.
 async function seed(w: Writer) {
   await w.create('objective', { title: 'Learn to bake bread', state: 'active' }, 'g1');
   await w.create(
@@ -71,7 +71,7 @@ describe('Later in Process, desktop', () => {
         .map((b) => b.textContent),
     ).toEqual(['Skip', 'Mark done', 'Later', 'More']);
     expect(btn('Later')).toHaveAttribute('aria-keyshortcuts', 'Alt+L');
-    expect(legend()).toEqual(['↩Choose', 'Alt+SSkip', 'Alt+FMark done', 'Alt+LLater', 'Alt+ZUndo', 'Alt+HAll keys']);
+    expect(legend()).toEqual(['Choose', 'Alt+SSkip', 'Alt+FMark done', 'Alt+LLater', 'Alt+ZUndo', 'Alt+HAll keys']);
   });
 
   it(
@@ -89,8 +89,8 @@ describe('Later in Process, desktop', () => {
         .getAllByRole('button')
         .filter((b) => b.dataset.later);
       // Each named by the words it shows.
-      expect(rows.map((b) => b.getAttribute('aria-label'))).toEqual(['No date', 'Until Mon, Nov 9, Next week', 'Until Jan 1, Next stretch', 'Until a date…']);
-      expect(rows.map((b) => b.textContent)).toEqual(['1No date', '2Until Mon, Nov 9Next week', '3Until Jan 1Next stretch', '4Until a date…']);
+      expect(rows.map((b) => b.getAttribute('aria-label'))).toEqual(['No date', 'Until Mon Nov 9, Next week', 'Until Jan 1, Next stretch', 'Until a date…']);
+      expect(rows.map((b) => b.textContent)).toEqual(['1No date', '2Until Mon Nov 9Next week', '3Until Jan 1Next stretch', '4Until a date…']);
       expect(rows.map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual(['1 Alt+1', '2 Alt+2', '3 Alt+3', '4 Alt+4']);
       await waitFor(() => expect(rows[0]).toHaveFocus());
       await userEvent.keyboard('{Enter}');
@@ -194,7 +194,7 @@ describe('Later in Process, desktop', () => {
     fireEvent.keyDown(title(), { key: '˙', code: 'KeyH', altKey: true });
     const sheet = screen.getByRole('dialog', { name: 'All keys' });
     const done = within(sheet).getByRole('region', { name: 'Done with it' });
-    expect([...done.querySelectorAll('.pxkeys > div')].map((r) => r.textContent?.replace(/^\S+?(?=[A-Z][a-z])/, ''))).toEqual([
+    expect([...done.querySelectorAll('.pxkeys dd')].map((r) => r.textContent)).toEqual([
       'Skip',
       'Mark done',
       'Later',
@@ -222,13 +222,13 @@ describe('Later in Process, phone', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Later' });
     expect([...sheet.querySelectorAll('.pxlaterrow')].map((b) => b.getAttribute('aria-label'))).toEqual([
       'No date',
-      'Until Mon, Nov 9, Next week',
+      'Until Mon Nov 9, Next week',
       'Until Jan 1, Next stretch',
       'Until a date…',
     ]);
     await userEvent.click(
       within(sheet).getByRole('button', {
-        name: 'Until Mon, Nov 9, Next week',
+        name: 'Until Mon Nov 9, Next week',
       }),
     );
     expect(await screen.findByRole('heading', { name: 'Book a haircut', level: 1 })).toBeInTheDocument();

@@ -8,7 +8,7 @@
   color: inherit;
   font: inherit;
   text-align: left;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; min-width: 0;
 }
 
 @media (hover: hover) {
@@ -16,6 +16,11 @@
     text-decoration: underline;
     text-underline-offset: 2px;
   }
+}
+
+/* Down to the name in a row, so a long word breaks inside it. */
+[data-layout] :has(> .taskname.rowname) {
+  min-width: 0;
 }
 
 /* In a row, the name fills its line, and on phone takes a whole tap target. */

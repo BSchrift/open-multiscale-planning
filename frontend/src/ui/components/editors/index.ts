@@ -25,3 +25,4 @@ export { ProjectAdd } from './ProjectAdd';
 export { TaskEditor } from './TaskEditor';
 export { DATE_UNSET, UNSAVED, useLeave } from './useLeave';
 export { usePlanChange } from './usePlanChange';
+export { PlaceField } from './PlaceField';

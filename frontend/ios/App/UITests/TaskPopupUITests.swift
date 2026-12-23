@@ -33,7 +33,7 @@ final class TaskPopupUITests: ShellTestCase {
         exists(app.webText("Summary: 30 minutes on Monday, Tuesday and Friday, around 7 AM"))
         app.tapWeb("Save")
         // The sessions placed at 7am on the days now dropped come off, which the same toast goes on to say.
-        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Saved Morning run: 30m on Mon, Tue and Fri, around 7am.")).firstMatch)
+        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Changed Morning run to 30m on Mon, Tue and Fri, around 7am")).firstMatch)
         // Undo puts back every day, which the row's week shows before it's opened. On CI a tap on Undo just after the save
         // was once lost: the toast stayed, the row still said 1h 30m, and the popup opened on Monday, Tuesday and Friday.
         app.tapWeb("Undo", until: app.webElement(startingWith: "Morning run 0m of 3h 30m"))
@@ -46,7 +46,7 @@ final class TaskPopupUITests: ShellTestCase {
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
-        app.tapWeb(startingWith: "Edit task Mix the dough")
+        app.tapWeb(startingWith: "Mix the dough")
         // The popup opens on the task's name, read as its heading, so the keyboard stays down until a field is tapped.
         exists(app.webButton("Rename Mix the dough"))
         let keyboard = app.keyboards.element
@@ -69,7 +69,7 @@ final class TaskPopupUITests: ShellTestCase {
         app.tapWeb("Save")
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "the editor is still open")
 
-        app.tapWeb(startingWith: "Edit task Mix the dough")
+        app.tapWeb(startingWith: "Mix the dough")
         exists(app.webButton("Edit description"))
         exists(app.webText(styled: "rye"))
         XCTAssertFalse(app.page.textViews["Description"].exists)
@@ -112,7 +112,7 @@ final class TaskPopupUITests: ShellTestCase {
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
 
-        app.tapWeb(startingWith: "Edit task Mix the dough")
+        app.tapWeb(startingWith: "Mix the dough")
         let description = app.page.textViews["Description"]
         exists(description)
         description.tap()
@@ -126,7 +126,7 @@ final class TaskPopupUITests: ShellTestCase {
         // Save's toast sits over Add task for the five seconds it stays, and a tap meanwhile lands on the toast. Add task
         // alone can read as in reach in the moment before the toast slides in, so the tap waits for the toast to come and
         // go, then for Add task to be in reach.
-        let saved = app.webText("Saved Mix the dough.")
+        let saved = app.webText("Changed Mix the dough.")
         exists(saved)
         XCTAssertTrue(saved.waitForNonExistence(timeout: patience), "Save's toast is still there. On screen:\n\(app.debugDescription)")
         let title = app.searchField("Title")
@@ -143,7 +143,7 @@ final class TaskPopupUITests: ShellTestCase {
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
-        app.tapWeb(startingWith: "Edit task Mix the dough")
+        app.tapWeb(startingWith: "Mix the dough")
         let value = app.page.buttons.matching(NSPredicate(format: "label ENDSWITH ', edit time estimate'")).firstMatch
         exists(value)
         value.tap()
@@ -164,7 +164,7 @@ final class TaskPopupUITests: ShellTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
         XCTAssertTrue(hours.waitForNonExistence(timeout: patience), "the wheel stayed open")
         app.tapWeb("Save")
-        app.tapWeb(startingWith: "Edit task Mix the dough")
+        app.tapWeb(startingWith: "Mix the dough")
         exists(app.webButton("5h 20m, edit time estimate"))
     }
 
@@ -173,7 +173,7 @@ final class TaskPopupUITests: ShellTestCase {
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
-        app.tapWeb(startingWith: "Edit task Mix the dough")
+        app.tapWeb(startingWith: "Mix the dough")
         let value = app.page.buttons.matching(NSPredicate(format: "label ENDSWITH ', edit time estimate'")).firstMatch
         exists(value)
         value.tap()

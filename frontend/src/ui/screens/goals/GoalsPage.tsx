@@ -57,7 +57,7 @@ function RenameGoal(props: { goal: Objective; save(title: string): Promise<unkno
           maxLength={MAX_TITLE}
           {...tie.field()}
           className="field grow"
-          aria-label="Goal name"
+          aria-label={`Goal name, ${props.goal.title}`}
           autoFocus
           value={name}
           onChange={(event) => {
@@ -132,7 +132,7 @@ function DeleteGoal(props: { goal: Objective; onClose(): void; onDeleted(): void
           ))}
       </div>
       <div className="row">
-        <Button {...btn} variant="primary" type="button" disabled={!data || remove.pending} onClick={confirm}>
+        <Button {...btn} variant="destructive" filled type="button" disabled={!data} pending={remove.pending} onClick={confirm}>
           Yes, delete
         </Button>
         <Button {...btn} type="button" onClick={props.onClose}>
@@ -350,7 +350,6 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     if (phone) {
       return (
         <button ref={headRef(key)} className="projbtn backlogbtn" type="button" aria-label={`No project, ${summary}`} onClick={() => nav.go('goals', { backlog: goal.id })}>
-          <span className="kring" aria-hidden="true" />
           <span className="grow">
             <span className="lineblock">No project</span>
             <span className="small quiet lineblock">{summary}</span>
@@ -366,7 +365,6 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
             <span className="qcaret" aria-hidden="true">
               <Icon name={open[key] ? 'chevron-down' : 'chevron-right'} size={16} />
             </span>
-            <span className="kring" aria-hidden="true" />
             <span className="row grow">
               <span className="strong">No project</span>
               <span className="small quiet">{summary}</span>
@@ -469,7 +467,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                 <Button
                   variant={phone ? 'quiet' : 'secondary'} size="compact"
                   type="button"
-                  onClick={change(goal, { state: 'not_now', not_now_until: nextStretch(ctx.settings, on).start }, 'Not now', `${goal.title}: not now.`, () => heads.current.get(goal.id))}
+                  onClick={change(goal, { state: 'not_now', not_now_until: nextStretch(ctx.settings, on).start }, 'Not now', `Moved ${goal.title} to Not now.`, () => heads.current.get(goal.id))}
                 >
                   Yes, not now
                 </Button>
@@ -537,7 +535,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
       {!phone && (
         <form className="row newgoal" onSubmit={submitGoal}>
           <label className="small quiet" htmlFor="newgoal">
-            New goal
+            Goal name
           </label>
           <input maxLength={MAX_TITLE} id="newgoal" className="field grow" value={newGoal} onChange={(event) => setNewGoal(event.target.value)} />
           <Button type="submit">
@@ -553,7 +551,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
         <>
           <div className="row">
             <Button variant="quiet" icon="plus" type="button" aria-expanded={newGoalOpen} onClick={() => setNewGoalOpen(!newGoalOpen)}>
-              New goal
+              Add goal
             </Button>
             {!loosePractices.length && !looseProjects.length && (
               <Button variant="quiet" icon="plus" type="button" onClick={() => setAdding({ kind: 'practice', goal: null })}>
@@ -563,7 +561,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
           </div>
           {newGoalOpen && (
             <form className="row nowrap" onSubmit={submitGoal}>
-              <input maxLength={MAX_TITLE} className="field grow" aria-label="New goal" autoFocus value={newGoal} onChange={(event) => setNewGoal(event.target.value)} />
+              <input maxLength={MAX_TITLE} className="field grow" aria-label="Goal name" autoFocus value={newGoal} onChange={(event) => setNewGoal(event.target.value)} />
               <Button type="submit">
                 Add
               </Button>

@@ -84,7 +84,7 @@ test('Week: a time range is a rail in its day\'s column, with its circle and nam
   const wed = page.locator('[data-drop-date="2026-12-09"]');
   const row = wed.locator('.rngrow', { has: page.getByRole('checkbox', { name: 'Pick up the parcel done' }) });
   await expect(row).toBeVisible();
-  await expect(row.getByRole('button', { name: 'Pick up the parcel, Inbox, between 3pm and 5pm' })).toHaveAttribute('title', 'Pick up the parcel');
+  await expect(row.getByRole('button', { name: 'Pick up the parcel, Inbox, between 3pm and 5pm' })).toHaveAttribute('data-tip', 'Pick up the parcel');
   await expect(page.locator('.wklegend').getByText('Time range')).toBeVisible();
   await page.locator('.wkgrid').evaluate((el) => el.scrollIntoView({ block: 'start' }));
   await page.screenshot({ path: shots('week-desktop-light') });

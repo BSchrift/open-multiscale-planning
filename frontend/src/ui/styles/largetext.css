@@ -1,0 +1,59 @@
+/* The large-text layout: the shell marks the root data-text='large' at the accessibility text sizes (Body past 23pt:
+   AX1 and up on phone, Larger on desktop), and the words get the room. Buttons in a row stack full width in the DOM's
+   order, the primary first, as ActionBar renders them, so focus and reading order match the screen; never CSS order.
+   Sliders run full width and labels sit above fields; a row's trailing column drops under its words; heads, step tabs,
+   fit lines, legends and sticky headings scroll with the page, so only the tab bar and the one bar holding the view's
+   primary stay pinned; sheets open full height. */
+
+:root[data-text='large'] .btnrow {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+:root[data-text='large'] .btnrow > * {
+  width: 100%;
+}
+
+:root[data-text='large'] .btn {
+  white-space: normal;
+}
+
+:root[data-text='large'] input[type='range'] {
+  width: 100%;
+}
+
+:root[data-text='large'] .lrow {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A line of a name with its state or its button wraps rather than run off its card. */
+:root[data-text='large'] [data-layout] :is(.between, .pillrow) {
+  flex-wrap: wrap;
+}
+
+:root[data-text='large'] [data-layout] :is(.between, .pillrow) > :not(.btn) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+:root[data-text='large'] .itemrow {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+:root[data-text='large'] .itemtrail {
+  grid-column: 2;
+}
+
+:root[data-text='large'] .lrowtrail {
+  justify-self: start;
+}
+
+:root[data-text='large'] [data-layout] :is(.weektop, .pph, .dlband.pinned, .taxis, .pkaxis, .planpin, .planleft, .pickside, .cright, .wkshiftcol, .dlcol, .schednow) {
+  position: static;
+}
+
+:root[data-text='large'] [data-layout='phone'] .sheet {
+  height: min(100vh, var(--sheet-room));
+  height: min(100dvh, var(--sheet-room));
+  max-height: var(--sheet-room);
+}

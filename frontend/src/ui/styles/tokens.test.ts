@@ -41,9 +41,14 @@ const DERIVED: [string, string, number, string?][] = [
   ['placing-tint', 'placing', 0.16],
 ];
 const EFFECTS = ['shadow-1', 'shadow-2', 'shadow-3', 'scrim', 'check'];
+// The disabled look's own colours, the values of a role or a derived colour, kept apart so Increase Contrast leaves them.
+const DISABLED: [string, string][] = [
+  ['disabled-ink', 'ink-3'],
+  ['disabled-edge', 'hairline'],
+];
 // The eight tag colours, each an ink and the fill under it: 16 roles, drawn only inside a tag's pill.
 const TAGS = TAG_COLOURS.flatMap((colour) => [`tag-${colour}`, `tag-${colour}-fill`]);
-const colourNames = [...ROLES, ...TAGS, ...DERIVED.map(([name]) => name), ...EFFECTS].map((name) => `--${name}`);
+const colourNames = [...ROLES, ...TAGS, ...DERIVED.map(([name]) => name), ...DISABLED.map(([name]) => name), ...EFFECTS].map((name) => `--${name}`);
 
 type Rgba = [number, number, number, number];
 function parse(colour: string): Rgba {
@@ -91,6 +96,7 @@ const TAG_NAME = 6.5;
 const PAIRS: [string, string, number][] = [
   ...['ground', 'card', 'raised', 'wash', 'pressed', 'accent-tint'].map((bg): [string, string, number] => ['ink', bg, BODY]),
   ...['ground', 'card', 'raised', 'wash'].map((bg): [string, string, number] => ['ink-2', bg, BODY]),
+  ['ink-2', 'accent-tint', BODY],
   ...['ground', 'card', 'raised', 'wash', 'pressed', 'accent-tint', 'project-tint', 'practice-tint', 'oneoff-tint'].map((bg): [string, string, number] => ['ink-3', bg, BODY]),
   ...['ground', 'card', 'raised', 'accent-tint'].map((bg): [string, string, number] => ['accent-text', bg, BODY]),
   ['on-accent', 'accent', BODY],
@@ -113,6 +119,23 @@ const PAIRS: [string, string, number][] = [
   ['card', 'ink', BODY],
   ['ground', 'ink', BODY],
   ['ink-action', 'ink', BODY],
+  // A field's placeholder, on a field and on a sheet.
+  ['ink-3', 'card', BODY],
+  ['ink-3', 'raised', BODY],
+  // A keycap inside a primary button, in the button's own ink.
+  ['on-accent', 'accent', BODY],
+  // The chosen segment and chip (Chip's look), and an unchosen segment on Segmented's track.
+  ['accent-text', 'accent-tint', BODY],
+  ['ink-2', 'wash', BODY],
+  // A tooltip: card-coloured text on ink, as the toast takes.
+  ['card', 'ink', BODY],
+  // The Overdue pill, and a Delete in danger ink on a menu or sheet.
+  ['danger', 'danger-tint', BODY],
+  ['danger', 'raised', 5.7],
+  // The chosen look's edge on Segmented's track, and the edges the stretch's band and the this-week column draw on a
+  // timeline's track.
+  ['accent-text', 'wash', PART],
+  ['line', 'wash', PART],
   // Control boundaries, focus rings, kind edges, bars and meters: 3:1 against what's beside them.
   ...['card', 'ground', 'raised'].map((bg): [string, string, number] => ['line', bg, PART]),
   ...['card', 'ground', 'raised'].map((bg): [string, string, number] => ['focus', bg, PART]),
@@ -129,6 +152,11 @@ const PAIRS: [string, string, number][] = [
   ['placing', 'card', PART],
   ['placing', 'accent-tint', PART],
   ...['warn', 'ok', 'danger'].map((part): [string, string, number] => [part, 'wash', PART]),
+  // Every chart and meter fill, at full strength, against the --wash track and the card it sits on.
+  ...['project', 'practice', 'oneoff', 'accent', 'ok', 'warn', 'danger'].flatMap((fill): [string, string, number][] => [
+    [fill, 'wash', PART],
+    [fill, 'card', PART],
+  ]),
   // A tag's name on its fill, and the focus ring of a pill's remove button, or of a pill chosen to remove, on that fill.
   ...TAG_COLOURS.flatMap((colour): [string, string, number][] => [
     [`tag-${colour}`, `tag-${colour}-fill`, TAG_NAME],
@@ -147,11 +175,13 @@ const OVER: [string, string, string, number][] = [
   ['warn', 'warn-tint', 'raised', BODY],
   ['warn', 'warn-tint', 'ground', BODY],
   ['ink-3', 'wash', 'ground', BODY],
+  // The current place, on a page's own ground: the sidebar, and a strip.
+  ['ink', 'wash', 'ground', BODY],
 ];
 
 describe('the colour tokens', () => {
   it('are the 27 roles, the 16 tag colours, the colours derived from the roles and the shadows, in dark under the same names', () => {
-    const colours = [...light.keys()].filter((name) => !/^--(font|fw-|fs-|lh-|space-|radius-|border-|edge|tap|icon-|mark|z-|dur-|ease|pt)/.test(name));
+    const colours = [...light.keys()].filter((name) => !/^--(font|fw-|fs-|lh-|space-|radius-|border-|edge|tap|icon-|mark|meter-h|toast-h|z-|dur-|ease|motion-|pt)/.test(name));
     expect(colours.sort()).toEqual([...colourNames].sort());
     expect([...themes.dark.keys()].sort()).toEqual(colours.sort());
     expect(themes.chosenDark).toEqual(themes.dark);
@@ -206,6 +236,10 @@ describe('the colour tokens', () => {
       }
     });
 
+    it.each(DISABLED)('give %s the value of %s', (name, of) => {
+      expect(raw(name)).toBe(raw(of));
+    });
+
     // Two roles closer than that can't be told apart, so one of them is a shade nobody can choose between.
     it('keep roles apart by ΔE 5, unless one is the other', () => {
       const close = ROLES.flatMap((a, i) =>
@@ -243,7 +277,7 @@ describe('the colour tokens', () => {
     });
 
     // The focus ring around a toast's button sits on the toast, which is ink, so the usual ring won't do.
-    it.each(['.toastact', '.pktoast button'])('ring a focused %s at 3:1 on its toast', (button) => {
+    it.each(['.toastact', '.toastclose', '.pktoast button', '.plundo button', '.planundo button'])('ring a focused %s at 3:1 on its toast', (button) => {
       const rules = readFileSync(join(import.meta.dirname, 'shell.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split('}');
       const rule = rules.find((r) => r.split('{')[0]!.split(',').some((s) => s.trim() === `${button}:focus-visible`));
       const ring = /outline-color: var\(--([\w-]+)\)/.exec(rule ?? '')?.[1] ?? 'focus';
@@ -291,6 +325,30 @@ describe('the colour tokens', () => {
   });
 });
 
+// Increase Contrast (prefers-contrast: more) deepens the third ink to the second and hairlines to the 3:1 line; every
+// pair still holds on that set, in both themes.
+describe.each(['light', 'dark'] as const)('under Increase Contrast, in %s', (theme) => {
+  const more = css.slice(css.indexOf('@media (prefers-contrast: more)'));
+  const remap = new Map([...more.slice(0, more.indexOf('}\n}')).matchAll(/(--[\w-]+):\s*var\((--[\w-]+)\);/g)].map((m) => [m[1]!, m[2]!]));
+  const raw = (name: string) => themes[theme].get(remap.get(`--${name}`) ?? `--${name}`) ?? '';
+  const card = () => parse(raw('card'));
+  const colour = (name: string) => over(parse(raw(name)), card());
+
+  it('take --ink-3 to --ink-2 and --hairline to --line, and leave the disabled look alone', () => {
+    expect(Object.fromEntries(remap)).toEqual({ '--ink-3': '--ink-2', '--hairline': '--line' });
+  });
+
+  it.each(PAIRS)('%s on %s meets %s:1', (fg, bg, least) => {
+    const surface = colour(bg);
+    expect(contrast(over(parse(raw(fg)), surface), surface)).toBeGreaterThanOrEqual(least);
+  });
+
+  it.each(OVER)('%s on %s over %s meets %s:1', (fg, bg, under, least) => {
+    const surface = over(parse(raw(bg)), parse(raw(under)));
+    expect(contrast(over(parse(raw(fg)), surface), surface)).toBeGreaterThanOrEqual(least);
+  });
+});
+
 // The design's budget (docs/design.md): a new size, space or layer means changing the design, not adding a token.
 describe('the scales', () => {
   const names = (prefix: string) => [...light.keys()].filter((name) => name.startsWith(prefix));
@@ -331,6 +389,33 @@ describe('the scales', () => {
     expect(durations).toHaveLength(3);
     // Transitions take 250ms or less.
     expect(Math.max(...durations)).toBeLessThanOrEqual(250);
+  });
+
+  // Apple's Title 1 at Body 17, 23 and 53pt (the default, xxxL and AX5): 28, 34 and 58.
+  it("size phone Title as Apple's Title 1 within a point, Display as Title and 12, and Heading as Body", () => {
+    const phone = block("[data-layout='phone']");
+    const title = (pt: number) => Math.min(...[...phone.get('--fs-title')!.matchAll(/calc\(([\d.]+) \* var\(--pt\) \+ ([\d.]+)px\)/g)].map((m) => Number(m[1]) * pt + Number(m[2])));
+    for (const [body, want] of [[17, 28], [23, 34], [53, 58]] as const) expect(Math.abs(title(body / 17) - want)).toBeLessThanOrEqual(1);
+    expect(phone.get('--lh-title')).toBe('calc(var(--fs-title) * 1.2)');
+    expect(phone.get('--fs-display')).toBe('calc(var(--fs-title) + 12px)');
+    expect(phone.get('--lh-display')).toBe('calc(var(--fs-display) + 4px)');
+    expect(phone.get('--fs-heading')).toBe('var(--fs-body)');
+  });
+
+  // Settings' Text size on desktop, Body 15, 19 and 23: Body's family grows by Body's own ratio, and Title and Display by
+  // Apple's Title 1 at the same Body (28, 30 and 34), so a page's title doesn't outgrow its window.
+  it.each([
+    ['large', 19 / 15, 30 / 28],
+    ['larger', 23 / 15, 34 / 28],
+  ] as const)("scale desktop's text at %s, Body's family by Body and titles by Title 1, in whole pixels", (step, body, title) => {
+    const sized = block(`:root[data-textsize='${step}'] [data-layout='desktop']`);
+    for (const style of ['display', 'title', 'heading', 'body', 'label', 'meta', 'caption']) {
+      const factor = style === 'title' || style === 'display' ? title : body;
+      expect(sized.get(`--fs-${style}`), style).toBe(`${Math.round(px(`--fs-${style}`) * factor)}px`);
+      expect(sized.get(`--lh-${style}`), style).toBe(`${Math.round(px(`--lh-${style}`) * factor)}px`);
+    }
+    // In a window narrow enough for the phone layout, the same choice sizes the phone's text.
+    expect(css).toContain(`:root[data-textsize='${step}'] {\n  --pt: calc(${step === 'large' ? 19 : 23}px / 15);`);
   });
 
   it('give phone text its larger sizes, following the iPhone text-size setting in the app', () => {

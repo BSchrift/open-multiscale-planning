@@ -61,17 +61,10 @@ export function usePlanningRequest(): LocalDate | null {
 }
 
 /** 'Fri 5pm' */
-export const shortTime = (s: Slot) => `${formatWeekday(s.date)} ${formatTimeOfDay(s.start)}`;
+export const shortTime = (s: Slot) => `${formatWeekday(s.date)}, ${formatTimeOfDay(s.start)}`;
 /** 'Friday, Nov 6 at 5pm', for a control's name. */
 export const longTime = (s: Slot) => `${formatDayLong(s.date)} at ${formatTimeOfDay(s.start)}`;
 
-/** '30 minutes', '1 hour 15 minutes': what a screen reader says for '1h 15m'. */
-export function spokenMinutes(minutes: Minutes): string {
-  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return [h ? unit(h, 'hour') : '', m || !h ? unit(m, 'minute') : ''].filter(Boolean).join(' ');
-}
 
 async function loadInput(sql: Sql, clock: Clock, p: PlanningFor) {
   const current = thisWeek(clock);
@@ -141,9 +134,9 @@ export function usePlanningActions() {
   /** The undo history names each change by the planning task it was done to. */
   const of = (p: PlanningFor) => ({ type: 'task' as const, id: planningId(p) });
   const schedule = (p: PlanningFor, slot: Slot) =>
-    withUndo((w) => schedulePlanning(w, p, slotInstants(slot, zone), clock), `Planning scheduled for ${shortTime(slot)}.`, { name: 'Schedule', subject: of(p) });
+    withUndo((w) => schedulePlanning(w, p, slotInstants(slot, zone), clock), `Scheduled planning for ${shortTime(slot)}.`, { name: 'Schedule', subject: of(p) });
   const both = (s: Both, week: LocalDate, slot: Slot) =>
-    withUndo((w) => scheduleBoth(w, s, week, slotInstants(slot, zone), clock), `Planning scheduled for ${shortTime(slot)}.`, { name: 'Schedule', subject: of(s) });
+    withUndo((w) => scheduleBoth(w, s, week, slotInstants(slot, zone), clock), `Scheduled planning for ${shortTime(slot)}.`, { name: 'Schedule', subject: of(s) });
 
   return {
     pending,
@@ -153,7 +146,7 @@ export function usePlanningActions() {
     remove: (p: PlanningFor) =>
       withUndo(
         (w) => deletePlanning(w, p, clock),
-        `Planning for ${isWeek(p) ? `the week of ${formatDate(p)}` : `${formatDate(p.stretch.start)} to ${formatDate(p.stretch.end)}`} deleted.`,
+        `Deleted planning for ${isWeek(p) ? `the week of ${formatDate(p)}` : `${formatDate(p.stretch.start)} to ${formatDate(p.stretch.end)}`}.`,
         { name: 'Delete', subject: of(p) },
       ),
     skip: (week: LocalDate) =>
@@ -161,7 +154,7 @@ export function usePlanningActions() {
     /** Both plans in one block, the stretch's, covering the week. */
     scheduleBoth: both,
     removeBoth: (s: Both, week: LocalDate) =>
-      withUndo((w) => deleteBoth(w, s, week, clock), `Planning for ${formatDate(s.stretch.start)} to ${formatDate(s.stretch.end)} and the week of ${formatDate(week)} deleted.`, {
+      withUndo((w) => deleteBoth(w, s, week, clock), `Deleted planning for ${formatDate(s.stretch.start)} to ${formatDate(s.stretch.end)} and the week of ${formatDate(week)}.`, {
         name: 'Delete',
         subject: of(s),
       }),
@@ -172,7 +165,7 @@ export function usePlanningActions() {
         until = started.until;
         return started.reverse;
       });
-      if (done && until) toast.show(`Planning until ${formatTime(until, zone)}.`, { step: { name: 'Start', subject: of(s), ...done } });
+      if (done && until) toast.show(`Started planning until ${formatTime(until, zone)}.`, { step: { name: 'Start', subject: of(s), ...done } });
       nav.openFlow('plan');
     },
     /**
@@ -191,8 +184,8 @@ export function usePlanningActions() {
         until = started.until;
         return { writes: [...started.reverse.writes, ...mark.writes] };
       });
-      if (done && marked) toast.show(`Marked ${marked} missed.`, { step: { name: 'Mark missed', subject: of(p), ...done } });
-      else if (done && until) toast.show(`Planning until ${formatTime(until, zone)}.`, { step: { name: 'Start', subject: of(p), ...done } });
+      if (done && marked) toast.show(`Marked ${marked} ${marked === 1 ? 'task' : 'tasks'} not done.`, { step: { name: 'Mark not done', subject: of(p), ...done } });
+      else if (done && until) toast.show(`Started planning until ${formatTime(until, zone)}.`, { step: { name: 'Start', subject: of(p), ...done } });
       if (isWeek(p)) nav.openFlow('planning', { week: p });
       else nav.openFlow('plan');
     },

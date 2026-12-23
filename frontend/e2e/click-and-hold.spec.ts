@@ -111,7 +111,7 @@ test('Today: a click that wobbles opens any block, one that moves included; a mo
   // On phone a tap selects a block, and a second, on the card it's raised as, opens it.
   for (const [title, block] of blocks) await opens(page, title, () => (phone ? openBlock(page, block, true) : wobblyClick(page, block)));
   // None of those clicks moved anything.
-  await expect(page.getByText(/ is now /)).toHaveCount(0);
+  await expect(page.getByText(/^Moved /)).toHaveCount(0);
 
   // Dragged half an hour: 15px at desktop's first zoom, 36pt on the phone's day. A finger holds first; a mouse doesn't,
   // with the page's clock standing still to show nothing waits for a hold.
@@ -125,16 +125,18 @@ test('Today: a click that wobbles opens any block, one that moves included; a mo
     await page.mouse.move(from.x, from.y + 15, { steps: 2 });
     await page.mouse.up();
   }
-  await expect(page.getByText('Write the report is now 4:30pm to 5:30pm.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to 4:30pm to 5:30pm.')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   if (!phone) {
+    // Its toast sits over the foot of the day, where the block now ends.
+    await page.getByRole('button', { name: 'Close message' }).click();
     // Its bottom edge changes its length, also with no hold: 15px is half an hour longer.
     const edge = (await day.getByRole('button', { name: /^Write the report, 4:30pm to 5:30pm/ }).locator('.evh').boundingBox())!;
     const at = { x: edge.x + edge.width / 3, y: edge.y + edge.height / 2 };
     await withClockStill(page, () => grabMouse(page, at));
     await page.mouse.move(at.x, at.y + 15, { steps: 4 });
     await page.mouse.up();
-    await expect(page.getByText(/^Write the report is now 4:30pm to 6pm\./)).toBeVisible();
+    await expect(page.getByText(/^Moved Write the report to 4:30pm to 6pm/)).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
   expect(errors).toEqual([]);
@@ -153,7 +155,7 @@ test('Week, desktop: a click that wobbles opens a block or a card, and a mouse d
 
   // Moved by hand, from Move…'s Choose a time, it waits on the grid to drag.
   await block.click();
-  await page.getByRole('dialog', { name: 'Write the report' }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Write the report' }).getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   const report = page.getByRole('group', { name: /^Write the report, Mon Nov 2, 4pm to 5pm, .* Being placed\./ });
   await expect(report).toBeFocused();
@@ -182,7 +184,7 @@ test("Week on phone's Today: a block moved by hand doesn't move under a swipe ac
   const errors = await open(page);
   await todayRead(page, true);
   await openBlock(page, page.getByRole('region', { name: "Today's timeline" }).getByRole('slider', { name: /^Write the report, 4pm to 5pm/ }), true);
-  await page.getByRole('dialog', { name: 'Write the report' }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Write the report' }).getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   const report = page.getByRole('slider', { name: /^Time for Write the report/ });
   await expect(report).toHaveAttribute('aria-valuetext', 'Mon Nov 2, 4pm to 5pm');
@@ -213,7 +215,7 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
     await holdInPlace(page, report);
     await expect(menu('Write the report').getByRole('menuitem')).toHaveText(['Done', 'Start now', 'Move to', 'Open', 'Remove from calendar', 'Delete task…']);
     // Nothing moved, and the popup stayed shut.
-    await expect(page.getByText(/ is now /)).toHaveCount(0);
+    await expect(page.getByText(/^Moved /)).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     for (const item of await menu('Write the report').getByRole('menuitem').all()) await expectTapTarget(item);
     // The item focused as it opens is lit by an accent edge at 3:1 against the menu: its wash alone is about 1.2:1 in dark.
@@ -271,7 +273,7 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
     await page.emulateMedia({ colorScheme: 'light' });
     await page.keyboard.press('Enter');
   }
-  await expect(page.getByText('Marked Write the report done. Its 4pm block came off the calendar, so that time is free.')).toBeVisible();
+  await expect(page.getByText('Marked Write the report done and removed its 4pm block.')).toBeVisible();
   await expect(report).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(report).toBeVisible();
@@ -307,7 +309,7 @@ test("Today: Move… in a block's popup offers its quick menu's new times, and t
   await openBlock(page, report, phone);
   const section = page.getByRole('dialog', { name: 'Write the report' }).getByRole('region', { name: 'Time block' });
   const buttons = section.getByRole('button');
-  await expect(buttons).toHaveText(['Start now', 'Mark done', 'Move…', 'Remove from calendar']);
+  await expect(buttons).toHaveText(['Start now', 'Mark done', 'Move to…', 'Remove from calendar']);
   // Every one fits inside the section, wrapping onto a second line if it must, and on phone each is a full tap target.
   const box = (await section.boundingBox())!;
   for (const b of await buttons.all()) {
@@ -319,7 +321,7 @@ test("Today: Move… in a block's popup offers its quick menu's new times, and t
   await shot('popup-move');
   await dark('popup-move');
 
-  const move = section.getByRole('button', { name: 'Move…' });
+  const move = section.getByRole('button', { name: 'Move to…' });
   await (phone ? move.tap() : move.click());
   const menu = page.getByRole('menu', { name: 'Move to' });
   await expect(menu.getByRole('menuitem')).toHaveText(['Next free time, 5pm', 'Tomorrow, 4pm', 'Choose a time…']);
@@ -360,7 +362,7 @@ test("Today: Move to, Tomorrow asks first when tomorrow has a block at that time
   await expect(page.getByText(/^Moved /)).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`today-tomorrow-ask-${info.project.name}.png`) });
   await press(ask.getByRole('button', { name: 'Replace' }));
-  await expect(page.getByText('Moved Write the report to tomorrow, 4pm. Removed Paint the fence from the calendar.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to tomorrow, 4pm and removed Paint the fence from the calendar.')).toBeVisible();
   await expect(report).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(report).toBeVisible();
@@ -375,7 +377,7 @@ test("Today: Move… in a block's popup, Tomorrow asks first when tomorrow has a
   await report.scrollIntoViewIfNeeded();
   await openBlock(page, report, phone);
   const section = page.getByRole('dialog', { name: 'Write the report' }).getByRole('region', { name: 'Time block' });
-  await press(section.getByRole('button', { name: 'Move…' }));
+  await press(section.getByRole('button', { name: 'Move to…' }));
   await press(page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Tomorrow, 4pm' }));
   const ask = page.getByRole('dialog', { name: 'Schedule both at the same time?' });
   await expect(ask).toContainText('Write the report overlaps Paint the fence.');
@@ -383,7 +385,7 @@ test("Today: Move… in a block's popup, Tomorrow asks first when tomorrow has a
   await expect(page.getByText(/^Moved /)).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`popup-tomorrow-ask-${info.project.name}.png`) });
   await press(ask.getByRole('button', { name: 'Replace' }));
-  await expect(page.getByText('Moved Write the report to tomorrow, 4pm. Removed Paint the fence from the calendar.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to tomorrow, 4pm and removed Paint the fence from the calendar.')).toBeVisible();
   await expect(report).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(report).toBeVisible();

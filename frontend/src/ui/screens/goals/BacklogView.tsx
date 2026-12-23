@@ -7,9 +7,10 @@
 // row's right-click offers Later.
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { Icon } from '../../components/ds/Icon';
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { backlogTitle, isBacklog, moveFromBacklog, orderBetween, projectFromBacklog, untouchedSince } from '../../../core/backlog';
-import { formatDate, formatMinutes, nowInstant, thisWeek, today } from '../../../core/dates';
+import { formatDate, formatMinutes, nowInstant, spokenMinutes, thisWeek, today } from '../../../core/dates';
 import { backSince, backWords, isLater, untilWords } from '../../../core/later';
 import { laterOfProject } from '../../../core/queries';
 import { applyPlanChange, minutesLeft } from '../../../core/plan';
@@ -31,7 +32,6 @@ import { BackLine } from '../../components/later/LaterRow';
 import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
 import { NoteMark } from '../../components/notes/NoteMark';
-import { spokenMinutes } from '../../components/planning/usePlanning';
 import { ShowCompleted, useTickAway } from '../../components/ShowCompleted';
 import { useOpenTask } from '../../components/task/TaskName';
 import { useFocusLanding } from '../../components/useFocusLanding';
@@ -58,9 +58,9 @@ export function SelectToggleBar(props: { selecting: boolean; count: number; onAl
     <div className="inboxbar backlogbar">
       {props.selecting && (
         <>
-          <button className="link" type="button" onClick={props.onAll}>
+          <Button variant="link" type="button" onClick={props.onAll}>
             Select all
-          </button>
+          </Button>
           <span className="inboxcount" role="status">
             {props.count} selected
           </span>
@@ -174,7 +174,7 @@ export function BacklogBody(props: {
     if (!focusAfter || goingBack) return;
     setFocusAfter(null);
     const next = focusAfter.after.map((id) => bringBacks.current.get(id)).find((b) => b?.isConnected);
-    const back = [...document.querySelectorAll<HTMLElement>('.backlogtasks .rowbtn')].find((b) => b.getAttribute('aria-label')?.startsWith(`Edit task ${focusAfter.title},`));
+    const back = [...document.querySelectorAll<HTMLElement>('.backlogtasks .rowbtn')].find((b) => b.getAttribute('aria-label')?.startsWith(`${focusAfter.title},`));
     (next ?? foldRef.current?.querySelector<HTMLElement>('.laterfold') ?? back)?.focus();
   }, [focusAfter, goingBack]);
   const bringBack = async (task: Task) => {
@@ -349,7 +349,7 @@ export function BacklogBody(props: {
           <button
             className="rowbtn"
             type="button"
-            aria-label={`Edit task ${t.title}, ${meta}${since ? `, untouched since ${formatDate(since)}` : ''}${t.notes ? ', has details' : ''}${tags.length ? `, tags: ${tags.join(', ')}` : ''}`}
+            aria-label={`${t.title}, ${meta}${since ? `, untouched since ${formatDate(since)}` : ''}${t.notes ? ', has details' : ''}${tags.length ? `, tags: ${tags.join(', ')}` : ''}`}
             onPointerDown={phone ? byRow.press(t.id, t.title) : undefined}
             onClick={() => openTask(t.id)}
           >
@@ -379,7 +379,7 @@ export function BacklogBody(props: {
             onPointerDown={byHandle.press(t.id, t.title)}
             onKeyDown={keys(t, index)}
           >
-            <span aria-hidden="true">⠿</span>
+            <Icon name="drag" />
           </button>
         )}
       </div>
@@ -395,9 +395,9 @@ export function BacklogBody(props: {
       {open.length > 0 && (
         <SelectToggleBar selecting={selecting} count={selected.length} onAll={() => setPicked(new Set(open.map((t) => t.id)))}>
           {/* One button that changes its words, so focus stays on it either way. */}
-          <button
+          <Button
             ref={toggleRef}
-            className="link inboxtoggle"
+            variant="link" className="inboxtoggle"
             type="button"
             aria-label={selecting ? undefined : `Select tasks in ${list}`}
             onClick={() => {
@@ -407,7 +407,7 @@ export function BacklogBody(props: {
             }}
           >
             {selecting ? 'Cancel' : 'Select'}
-          </button>
+          </Button>
         </SelectToggleBar>
       )}
       {selecting && (
@@ -415,7 +415,7 @@ export function BacklogBody(props: {
           {asking ? (
             <div ref={actsRef} className="inboxacts" role="alert">
               <span className="strong small">Delete {plural(selected.length, 'task')}?</span>
-              <Button variant="destructive" filled size="compact" type="button" disabled={!selected.length || change.pending} onClick={deleteSelected}>
+              <Button variant="destructive" filled size="compact" type="button" disabled={!selected.length} pending={change.pending} onClick={deleteSelected}>
                 Yes, delete
               </Button>
               <Button size="compact" type="button" data-keep onClick={() => ask(false)}>
@@ -428,7 +428,7 @@ export function BacklogBody(props: {
                 Make a project
               </Button>
               {moves.length > 0 && (
-                <Button ref={moveRef} size="compact" type="button" aria-haspopup="menu" aria-expanded={!!moveAt} disabled={!selected.length || change.pending} onClick={openMoves}>
+                <Button ref={moveRef} size="compact" type="button" aria-haspopup="menu" aria-expanded={!!moveAt} disabled={!selected.length} pending={change.pending} onClick={openMoves}>
                   Move to…
                 </Button>
               )}
@@ -474,7 +474,7 @@ export function BacklogBody(props: {
                     <button
                       className="rowbtn"
                       type="button"
-                      aria-label={`Edit task ${t.title}, ${until}${t.estimate_min ? `, ${spokenMinutes(t.estimate_min)}` : ''}${t.notes ? ', has details' : ''}`}
+                      aria-label={`${t.title}, ${until}${t.estimate_min ? `, ${spokenMinutes(t.estimate_min)}` : ''}${t.notes ? ', has details' : ''}`}
                       onClick={() => openTask(t.id)}
                     >
                       <span className="grow">

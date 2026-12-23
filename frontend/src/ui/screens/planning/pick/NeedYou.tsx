@@ -55,9 +55,9 @@ export function NeedYou(props: PickProps & { phone: boolean }) {
     goToNeed(item, answer);
   };
   const show = n > 0 && (
-    <button ref={showRef} className="link small" type="button" aria-haspopup="dialog" aria-label={phone ? words.link : `Show the ${n} that need you`} onClick={() => setOpen(true)}>
+    <Button ref={showRef} variant="link" className="small" type="button" aria-haspopup="dialog" aria-label={phone ? words.link : `Show the ${n} that need you`} onClick={() => setOpen(true)}>
       {phone ? 'Show' : `Show the ${n}`}
-    </button>
+    </Button>
   );
   return (
     <>
@@ -132,9 +132,9 @@ export function NeedDialog(props: PickProps & { phone: boolean; onClose(): void;
                       {formatMinutes(item.row.adds)}
                     </button>
                   ) : (
-                    <button className="link answer" type="button" aria-label={`${kind === 'add' ? 'Go to' : 'Answer:'} ${item.title}`} onClick={() => props.onGo(item, kind === 'answer')}>
+                    <Button variant="link" className="answer" type="button" aria-label={`${kind === 'add' ? 'Go to' : 'Answer:'} ${item.title}`} onClick={() => props.onGo(item, kind === 'answer')}>
                       {kind === 'add' ? 'Go to it' : 'Answer'}
-                    </button>
+                    </Button>
                   )}
                 </li>
               ))}

@@ -149,7 +149,7 @@ public struct WeekState: Equatable, Sendable {
         case .noData: return "This week. Open Multiscale once to show your week here."
         case .newWeek: return "This week, \(range). Open Multiscale to show this week here."
         case .tooNew: return "This week. Open Multiscale to update this widget."
-        case .unplanned: return "This week, \(range), isn't planned yet. Plan your week."
+        case .unplanned: return "This week, \(range), isn't planned yet."
         case .planned: break
         }
         func said(_ text: WidgetText, _ said: String, placeholder: String) -> String { redacted && text.sensitive ? placeholder : said }

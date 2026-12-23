@@ -121,7 +121,7 @@ export function DayStrip(props: {
                 flex items, they're not drawn. */}
             <span>
               <span>{LETTERS[i]} </span>
-              <span className="strong">{Number(date.slice(8))}</span>
+              <span className={date === today ? 'todayfig' : undefined}>{Number(date.slice(8))}</span>
             </span>{' '}
             {tasks > 0 && (
               <span className="wtasks" aria-hidden="true">
@@ -129,7 +129,7 @@ export function DayStrip(props: {
                 {tasks}
               </span>
             )}{' '}
-            {!!waiting && <span className="wwait" aria-hidden="true" />}
+            {!!waiting && <Icon name="clock" size="text" className="wwait" />}
             {/* A suggestion at the block's own time is the block. */}
             <DayShape ctx={ctx} placed={props.placed} date={date} draft={draft} suggested={suggested && !(draft?.date === date && draft.start === suggested.start) ? suggested : null} />{' '}
             {props.suggestions ? (

@@ -385,10 +385,10 @@ function Body(props: { plan: PlanTodayModel; checkIn: ReactNode; onClose(): void
       {group('For today', day)}
       {schedule.length + day.length === 0 && <p className="quiet">Nothing is waiting for today.</p>}
       {props.onWeek && (
-        <button className="link ptweek" type="button" onClick={props.onWeek}>
+        <Button variant="link" className="ptweek" type="button" onClick={props.onWeek}>
           To schedule this week
           <Icon name="chevron-right" size={16} />
-        </button>
+        </Button>
       )}
       <div className="ptfoot" role="status">
         {plan.said && (

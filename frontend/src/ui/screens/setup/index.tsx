@@ -79,7 +79,7 @@ export default function Screen(props: ScreenProps) {
       <div className={`${layout === 'phone' ? 'stack setup' : 'wrap stack setup'} welcome`}>
         <p className="signing" role="status">
           <span className="spinner" aria-hidden="true" />
-          Signing in…
+          Signing in.
         </p>
       </div>
     );
@@ -127,7 +127,7 @@ export default function Screen(props: ScreenProps) {
           <p>Connect it to plan around your events and see your blocks in Google.</p>
           <div className="row">
             {back}
-            <Button {...btn} variant="primary" type="button" disabled={busy} onClick={() => void call(sync.connectCalendar)}>
+            <Button {...btn} variant="primary" type="button" pending={busy} onClick={() => void call(sync.connectCalendar)}>
               Connect
             </Button>
             {next(false, 'Skip')}

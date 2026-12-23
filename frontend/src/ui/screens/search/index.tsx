@@ -47,7 +47,7 @@ const HEADINGS: Record<Group['kind'], string> = { task: 'Tasks', note: 'Notes', 
 const ALL_WORDS: Record<Group['kind'], (n: number) => string> = {
   task: (n) => `Show all ${n} tasks`,
   note: (n) => `Show all ${n} notes`,
-  done: (n) => `Show all ${n} done`,
+  done: (n) => `All ${n} done`,
   place: (n) => `Show all ${n} goals and projects`,
 };
 const NONE: readonly string[] = [];
@@ -277,7 +277,7 @@ export default function SearchScreen(props: ScreenProps) {
               {choices.length > 0 && (
                 <button className="capact ready" type="button" onClick={() => choose(choices[lit])}>
                   <kbd className="keycap" aria-hidden="true">
-                    ↵
+                    <Icon name="return" size="text" />
                   </kbd>
                   Open
                 </button>
@@ -294,7 +294,7 @@ export default function SearchScreen(props: ScreenProps) {
 function SearchDialog(props: { onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   return (
-    <div ref={ref} className="capsheet srsheet" role="dialog" aria-modal="true" aria-label="Search" tabIndex={-1}>
+    <div ref={ref} className="capsheet srsheet" role="dialog" aria-label="Search" tabIndex={-1}>
       {props.children}
     </div>
   );

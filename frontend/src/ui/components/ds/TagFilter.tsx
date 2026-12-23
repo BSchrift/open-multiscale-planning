@@ -32,7 +32,7 @@ export function nothingTagged(where: string, filter: Filter): string {
 
 /** Someone typing, or working in a dialog, whose keys Alt+T would take. */
 const busy = () =>
-  !!document.querySelector('[aria-modal="true"]') ||
+  !!document.querySelector('[data-layer]') ||
   !!document.activeElement?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"]');
 
 export function TagFilter(props: {
@@ -154,7 +154,7 @@ export function TagFilter(props: {
           aria-expanded={open}
           aria-keyshortcuts="Alt+T"
           label={filter ? `Tags, showing ${filter.tags.length === 1 ? 'only ' : ''}${tagsNamed(filter)}` : 'Tags, showing all'}
-          title="Show only a tag (⌥T)"
+          data-tip="Show only a tag (⌥T)"
           onClick={() => (open ? close() : setOpen(true))}
         >
           {held ?? 'Tags'}
@@ -276,7 +276,8 @@ function Picker(props: {
 
 /** The picker on desktop, hung under the button. A press outside it, the button aside, closes it. */
 function Popover(props: { label: string; wrap: RefObject<HTMLDivElement | null>; onClose(): void; children: ReactNode }) {
-  const ref = useDialogFocus<HTMLDivElement>(props.onClose);
+  // A popover, not a layer: the page beside it stays live.
+  const ref = useDialogFocus<HTMLDivElement>(props.onClose, { layer: false });
   const { wrap, onClose } = props;
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {

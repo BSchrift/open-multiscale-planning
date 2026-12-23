@@ -3,6 +3,7 @@
 // work, and still inside a field, so each shows with what it needs: ⌥ on a Mac, Alt+ elsewhere.
 
 import { keyText } from '../../components/Menu';
+import { keyFace, Keys } from '../../components/ds/Button';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/ds/Button';
 
@@ -18,16 +19,13 @@ export function Legend(props: { keys: readonly (readonly [cap: string, label: st
     <div className="pxlegend" aria-hidden="true">
       {props.keys.map(([cap, label]) => (
         <span key={label}>
-          <kbd className="keycap">{cap}</kbd>
+          <kbd className="keycap">{keyFace(cap)}</kbd>
           {label}
         </span>
       ))}
     </div>
   );
 }
-
-/** The keys whose caps are a glyph or short word, as a screen reader should say them. */
-const SAID: Record<string, string> = { '↩': 'Return', esc: 'Escape' };
 
 /** Every key, in four groups: the item, where it goes, finishing it, and around the card. */
 export function AllKeys(props: { cap(k: string): string; week: readonly [key: string, label: string][]; later?: boolean; onClose(): void }) {
@@ -47,12 +45,12 @@ export function AllKeys(props: { cap(k: string): string; week: readonly [key: st
         ['↩', 'Choose a place, then add it'],
         ...props.week.map(([k, label]): [string, string] => [cap(k), label]),
         [cap('U'), 'Change the milestone'],
-        [cap('M'), 'New milestone'],
+        [cap('M'), 'Add milestone'],
         [cap('B'), 'A goal, no project'],
         [`${cap('1')} to 9`, 'A goal, in the list of goals'],
         [cap('K'), 'Save as a note'],
-        [cap('P'), 'New practice'],
-        [cap('G'), 'New goal'],
+        [cap('P'), 'Add practice'],
+        [cap('G'), 'Add goal'],
       ],
     ],
     [
@@ -90,16 +88,7 @@ export function AllKeys(props: { cap(k: string): string; week: readonly [key: st
               {keys.map(([k, what]) => (
                 <div key={`${k} ${what}`}>
                   <dt>
-                    <kbd className="keycap">
-                      {SAID[k] ? (
-                        <>
-                          <span aria-hidden="true">{k}</span>
-                          <span className="sr">{SAID[k]}</span>
-                        </>
-                      ) : (
-                        k
-                      )}
-                    </kbd>
+                    <Keys keys={k} cap />
                   </dt>
                   <dd>{what}</dd>
                 </div>

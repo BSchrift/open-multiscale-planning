@@ -127,7 +127,7 @@ export async function settled(page: Page): Promise<void> {
  * browser's hit is it or inside it. Scrolled into view first, as in a popover taller than its room.
  */
 export async function expectOnTop(target: Locator): Promise<void> {
-  await expect(target).toBeVisible();
+  await arrived(target);
   await target.scrollIntoViewIfNeeded();
   const covered = await target.evaluate((e) => {
     const r = e.getBoundingClientRect();
@@ -146,6 +146,19 @@ export async function expectOnTop(target: Locator): Promise<void> {
 export async function textSize(page: Page, body: number): Promise<void> {
   await page.addStyleTag({ content: `[data-layout='phone'] { --pt: calc(${body}px / 17) !important; }` });
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+}
+
+/** Once a sheet or popup, and what it sits in, has finished moving in, so it's measured where it rests. */
+export async function arrived(layer: Locator): Promise<void> {
+  await expect(layer).toBeVisible();
+  await layer.evaluate((e) =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect instanceof KeyframeEffect && a.effect.getComputedTiming().endTime !== Infinity && a.effect.target?.contains(e))
+        .map((a) => a.finished.catch(() => {})),
+    ),
+  );
 }
 
 /** Checks a control is at least 44pt each way, the smallest a finger can hit reliably. */
@@ -191,11 +204,17 @@ export async function go(page: Page, label: string, heading: string | RegExp = l
   // Inbox carries its count.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: new RegExp(`^${label}( \\d+)?$`) }).click();
   await expect(pane(page, label).getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+  await drawn(page);
+}
+
+/** The screen showing is drawn with what it holds, not only its name at the head of a page still loading. */
+export async function drawn(page: Page): Promise<void> {
+  await expect(page.locator('.pane[aria-hidden="false"]:not(:has(.loading)) h1').first()).toBeVisible();
 }
 
 /**
  * Presses Sync now and waits for it to finish, allowing for a deployment's slower network. A sync already under way
- * finishes first, since the button reads Syncing… until then, so a caller that may meet one passes a timeout for it.
+ * finishes first, since the button is off until then, so a caller that may meet one passes a timeout for it.
  */
 export async function syncNow(page: Page, timeout = 30_000) {
   await go(page, 'Settings');
@@ -203,7 +222,7 @@ export async function syncNow(page: Page, timeout = 30_000) {
   await expect(account(page).getByRole('button', { name: SYNCING, disabled: true })).toHaveCount(0, { timeout });
 }
 
-/** Sync now's button while a sync runs: Syncing…, or in a bundle from before, Sync now greyed out. */
+/** Sync now's button while a sync runs: busy under its own name, or in a bundle from before, Syncing…. */
 export const SYNCING = /^(Syncing…|Sync now)$/;
 
 /** Today's card to plan a week, "Plan Nov 2 to 8". */
@@ -241,9 +260,9 @@ export const planPrompt = (page: Page): Locator =>
  */
 export async function startPlanningThenUndo(page: Page) {
   await startPlanningOnToday(page);
-  await expect(page.getByRole('navigation', { name: 'Planning steps' })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Planning steps' })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByText(/^Planning until /)).toHaveCount(0);
+  await expect(page.getByText(/^Started planning until /)).toHaveCount(0);
 }
 
 /** A one off's row. */

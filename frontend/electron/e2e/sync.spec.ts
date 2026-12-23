@@ -213,7 +213,7 @@ test('what one device enters reaches the other, offline edits converge, and a re
   await go(b.page, 'One offs');
   // Done today, it waits behind Show done.
   await oneOffRow(b.page, hinges).getByRole('checkbox', { name: `${hinges} done` }).click();
-  await expect(pane(b.page, 'One offs').getByRole('button', { name: 'Show 1 done in One offs' })).toBeVisible();
+  await expect(pane(b.page, 'One offs').getByRole('button', { name: 'Done today, 1' })).toBeVisible();
   await syncNow(a.page);
   await expect(account(a.page).getByText('Offline', { exact: true })).toBeVisible();
 
@@ -224,7 +224,7 @@ test('what one device enters reaches the other, offline edits converge, and a re
   for (const d of [a, b]) {
     await go(d.page, 'One offs');
     await expect(oneOffRow(d.page, fence)).toContainText(`${formatDate(later)}, `);
-    await pane(d.page, 'One offs').getByRole('button', { name: 'Show 1 done in One offs' }).click();
+    await pane(d.page, 'One offs').getByRole('button', { name: 'Done today, 1' }).click();
     await expect(oneOffRow(d.page, hinges).getByRole('checkbox', { name: `${hinges} done` })).toBeChecked();
     expect((await record(d, fenceId))!.schedule).toMatchObject({ type: 'once', from: later });
     expect((await record(d, hingesId))!.schedule).toMatchObject({ type: 'once', from: soon });
@@ -280,7 +280,7 @@ test('dragging and resizing a block moved by hand on the Week grid moves it on t
   await go(a.page, 'Week', 'This week');
   // Move…'s Choose a time in its popup: it waits on the grid, on its own, until Move here.
   await a.page.getByRole('button', { name: new RegExp(`^${title}, `) }).click();
-  await a.page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await a.page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Move to…', exact: true }).click();
   await a.page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   const block = a.page.getByRole('group', { name: new RegExp(`^${title}, `) });
   await block.scrollIntoViewIfNeeded();

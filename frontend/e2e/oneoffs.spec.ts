@@ -57,11 +57,12 @@ test('lists, ticks until the day changes, and shows what was finished', async ({
   await expect(page.getByText('Marked Return the drill done.')).toBeVisible();
   await expect(drill).toHaveCount(0);
   await expect(pane(page, 'One offs').getByRole('checkbox', { name: 'Tidy the shed done' })).toBeFocused();
-  const show = pane(page, 'One offs').getByRole('button', { name: 'Show 1 done in One offs' });
+  const show = pane(page, 'One offs').getByRole('button', { name: 'Done today, 1' });
   if (phone) await expectTapTarget(show);
   await show.click();
   await expect(drill).toBeChecked();
-  await expect(pane(page, 'One offs').getByText('Done today', { exact: true })).toBeVisible();
+  // The fold's label, then the row's own line.
+  await expect(pane(page, 'One offs').getByText('Done today', { exact: true })).toHaveCount(2);
   const plants = pane(page, 'One offs').getByRole('checkbox', { name: 'Feed the fish done' });
   await plants.click();
   await expect(pane(page, 'One offs').getByText('Done today, next Mon Nov 16')).toBeVisible();

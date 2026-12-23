@@ -101,7 +101,7 @@ test('Times a week with a longer session and no set time saves as one line, and 
   await editor.getByRole('radio', { name: 'Any time' }).click();
   await expect(editor.getByLabel('Usual time')).toHaveCount(0);
   await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved Stretch: 3 times a week, 30m each, preferably on weekends, any time.')).toBeVisible();
+  await expect(page.getByText('Changed Stretch to 3 times a week, 30m each, preferably on weekends, any time.')).toBeVisible();
 
   editor = await open();
   await expect(editor.getByRole('radio', { name: 'Times a week' })).toBeChecked();

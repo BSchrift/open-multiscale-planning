@@ -52,7 +52,7 @@ test("Raise estimates lengthens a project's open tasks by how far its work ran o
   const p = pane(page, 'Analytics');
   await expect(p.getByText('Sourdough tasks take about 50% longer than you estimate.')).toBeVisible();
   await p.getByRole('button', { name: 'Raise estimates' }).click();
-  await expect(page.locator('.toast')).toContainText('Estimates raised');
+  await expect(page.locator('.toast')).toContainText('Raised estimates in Sourdough.');
   await expect(p.getByText('Sourdough tasks now start with longer estimates.')).toBeVisible();
   await expect(p.getByRole('button', { name: 'Raise estimates' })).toHaveCount(0);
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
@@ -65,7 +65,7 @@ test("Raise estimates lengthens a project's open tasks by how far its work ran o
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
   await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
   await page.getByRole('button', { name: /^Sourdough/ }).click();
-  await expect(page.getByRole('button', { name: 'Edit task Bake for friends, 1h 30m' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Edit task Try a rye loaf, 3h' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Bake for friends, 1h 30m' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try a rye loaf, 3h' })).toBeVisible();
   expect(errors).toEqual([]);
 });

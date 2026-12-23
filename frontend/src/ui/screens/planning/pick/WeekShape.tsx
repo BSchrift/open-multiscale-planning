@@ -98,9 +98,9 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
           )}
           {(view.projects.length > 0 || !!view.oneOffs.aim) && (
             <div className="editrow">
-              <button ref={aimsRef} className="link small" type="button" aria-haspopup="dialog" aria-expanded={open === 'aims'} onClick={() => setOpen(open === 'aims' ? null : 'aims')}>
+              <Button ref={aimsRef} variant="link" className="small" type="button" aria-haspopup="dialog" aria-expanded={open === 'aims'} onClick={() => setOpen(open === 'aims' ? null : 'aims')}>
                 Change aims for this week
-              </button>
+              </Button>
               {open === 'aims' && <AimsPopover {...props} onClose={close(aimsRef.current)} />}
             </div>
           )}

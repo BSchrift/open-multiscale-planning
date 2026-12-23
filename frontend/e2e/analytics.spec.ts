@@ -58,7 +58,7 @@ test('reads a week, moves between weeks, and acts on a pattern', async ({ page }
 
   await expect(p.getByText('Nov 2 to Nov 8')).toBeVisible();
   await expect(p.getByText('This week, so far')).toBeVisible();
-  await expect(p.getByText('2h delivered of 4h planned, with the week still in progress.')).toBeVisible();
+  await expect(p.getByText('2h worked of 4h planned, with the week still in progress.')).toBeVisible();
   await expect(p.getByRole('img', { name: 'Project tasks: 1 done, 0 partly, 1 not done' })).toBeVisible();
   await expect(p.getByText("1 block went unanswered and isn't included.", { exact: false })).toBeVisible();
   await expect(p.getByRole('button', { name: 'Next week' })).toBeDisabled();

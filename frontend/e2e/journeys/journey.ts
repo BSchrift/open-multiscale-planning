@@ -3,7 +3,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { chooseFromMenu, home, onMac } from '../platform';
-import { pane } from '../seed';
+import { drawn, pane } from '../seed';
 
 export { pane };
 
@@ -57,6 +57,7 @@ export async function tab(page: Page, phone: boolean, name: string) {
     await nav.getByRole('button', { name: new RegExp(`^${name}`) }).click();
   }
   await expect(pane(page, name).getByRole('heading').first()).toBeVisible();
+  await drawn(page);
 }
 
 /** Sets an estimate or aim slider to a step: 5-minute steps to 2h, so 12 is 1h and 18 is 1h 30m. */
@@ -139,7 +140,7 @@ export async function addTasks(page: Page | Locator, milestone: string, tasks: r
   }
   await editor.getByRole('button', { name: 'Close' }).click();
   await expect(editor).toHaveCount(0);
-  for (const t of tasks) await expect(page.getByRole('button', { name: `Edit task ${t.title}, ${t.estimate}` })).toBeVisible();
+  for (const t of tasks) await expect(page.getByRole('button', { name: `${t.title}, ${t.estimate}` })).toBeVisible();
 }
 
 /**

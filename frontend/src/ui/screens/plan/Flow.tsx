@@ -65,6 +65,9 @@ import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
+import { StepTabs } from '../../components/ds/StepTabs';
+import { useTitle } from '../../app/title';
+import { oneSentence } from '../../../core/sentence';
 
 const STEPS: StepKey[] = ['goals', 'practices', 'projects', 'inbox', 'finish'];
 const NAMES: Record<StepKey, string> = { start: 'Start', goals: 'Goals', practices: 'Practices', projects: 'Projects', inbox: 'Inbox', finish: 'Finish' };
@@ -310,7 +313,7 @@ function Aims(props: { fit: Fit; st: Stretch; phone: boolean; act: Act }) {
                   onChange={(weekly_aim) =>
                     void act(
                       `aim-${project.id}`,
-                      `Weekly aim changed: ${project.title}`,
+                      `Changed ${project.title}'s weekly aim.`,
                       (w) => applyPlanChange(w, { writes: [{ type: 'project', id: project.id, fields: { weekly_aim } }] }),
                       true,
                     )
@@ -367,7 +370,6 @@ function FinishStep(props: {
     .filter((g) => !planned.some((p) => p.project.objective_id === g.id))
     .map((g) => g.title);
   const warn = phone ? 'warn wrapwarn' : 'warn small';
-  const link = phone ? 'btn' : 'link small';
   return (
     <div className={phone ? 'stack' : 'wrap stack'}>
       <StepHead head={props.head}>Ready for {range(st)}</StepHead>
@@ -376,16 +378,16 @@ function FinishStep(props: {
           fit={fit}
           whole
           onOver={
-            <button className={link} type="button" onClick={() => props.onGo('projects')}>
+            <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" onClick={() => props.onGo('projects')}>
               Back to Projects
-            </button>
+            </Button>
           }
         />
         {fit.plans.length > 0 && (
           <div>
-            <button className="link small" type="button" aria-expanded={aims} onClick={() => setAims(!aims)}>
+            <Button variant="link" className="small" type="button" aria-expanded={aims} onClick={() => setAims(!aims)}>
               {aims ? 'Hide weekly aims' : 'Set weekly aims'}
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -393,9 +395,9 @@ function FinishStep(props: {
       {props.unseen.length > 0 && (
         <div className={warn}>
           <span className="grow">Not looked at: {andList(props.unseen.map((s) => NAMES[s]))}.</span>
-          <button className={link} type="button" onClick={() => props.onGo(props.unseen[0]!)}>
+          <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" onClick={() => props.onGo(props.unseen[0]!)}>
             Look now
-          </button>
+          </Button>
         </div>
       )}
       {overdue.length > 0 && (
@@ -416,7 +418,7 @@ function FinishStep(props: {
           {lines.length === 0 && <p className="quiet">No milestones in this plan yet.</p>}
           {lines.map((line) => (
             <div key={line.key} className="small">
-              <span className={`strong${line.key === 'oneoffs' ? ' mhead' : ''}`}>{line.title}:</span> {line.items}
+              <span className="strong">{line.title}:</span> {line.items}
             </div>
           ))}
         </div>
@@ -431,9 +433,9 @@ function FinishStep(props: {
               <div key={c.key} className="between small changed">
                 <span className="grow">{c.text}</span>
                 {c.reverse && (
-                  <button className={link} type="button" aria-label={`Undo: ${c.text}`} onClick={() => props.onUndo(c.key)}>
+                  <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" aria-label={`Undo: ${c.text}`} onClick={() => props.onUndo(c.key)}>
                     Undo
-                  </button>
+                  </Button>
                 )}
               </div>
             ))
@@ -518,7 +520,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => {
         close();
         nav.go('goals', { show: id });
-        toast.show('Planning saved.');
+        toast.show('Saved your planning.');
       });
   const openProject = (id: string) =>
     void time
@@ -527,7 +529,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => {
         close();
         nav.go('goals', { project: id });
-        toast.show('Planning saved.');
+        toast.show('Saved your planning.');
       });
   // Finishing saves the plan and finishes its planning task, freeing what's left of its block; Undo puts both back.
   const save = useMutation(async (w, fields: Fields<'settings'>, andWeek: boolean) => {
@@ -622,6 +624,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     if (shared) shareNow();
   }, [shared]);
 
+  useTitle(`Plan ahead, ${NAMES[step]}`);
   // Each step starts at its top, with focus on its heading. Opening it writes its key, which also maps a released
   // app's step number once, and notes it as looked at.
   useEffect(() => {
@@ -631,7 +634,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     root.current?.querySelector('.scroll')?.scrollTo?.({ top: 0 });
     head.current?.focus({ preventScroll: true });
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    root.current?.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+    root.current?.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
   }, [step]);
 
   // Once Process closes, focus goes to the line saying what it sorted, since the button that opened it may have gone.
@@ -671,7 +674,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       const i = s.lastIndexOf(key);
       return i < 0 ? s : [...s.slice(0, i), ...s.slice(i + 1)];
     });
-    setSaid(`Undone: ${entry.text}`);
+    setSaid(`Undid: ${entry.text}`);
   };
   // The newest change made since opening that can still be undone.
   const pinned = [...session].reverse().map((key) => flow.changes.find((c) => c.key === key && c.reverse)).find(Boolean);
@@ -694,9 +697,9 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     const sorted = flow.inbox !== null && data.inbox.every((i) => flow.inbox!.includes(i.id));
     resetFlow();
     const zone = clock.zone();
-    const freed = done.closed.freed && ` ${formatWeekday(localDate(done.closed.freed, zone))} ${formatTime(done.closed.freed, zone)} is free again.`;
-    const words = `Your plan for ${range(st)} is set.`;
-    toast.show(`${words}${freed || ''}`, {
+    const freed = done.closed.freed && `Removed its ${formatWeekday(localDate(done.closed.freed, zone))}, ${formatTime(done.closed.freed, zone)} block.`;
+    const words = `Planned ${range(st)}.`;
+    toast.show(oneSentence(words, freed), {
       step: { name: 'Finish', subject: { type: 'task', id: stretchPlanningId(planning.stretch.start) }, ...(freed ? { words } : {}), ...done.rec, apply: (w) => unfinish(w, done) },
     });
     close();
@@ -717,7 +720,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     nav.openOverlay('process', item ? { ...stretch, item } : stretch);
   };
   const sortedCount = ran && ran.filter((id) => !inbox.some((i) => i.id === id)).length;
-  const summary = ran && !overlay ? `${sortedCount} sorted. ${inbox.length ? `${inbox.length} still in your Inbox.` : 'Your Inbox is clear.'}` : null;
+  const summary = ran && !overlay ? `${sortedCount} sorted. ${inbox.length ? `${inbox.length} to sort in Inbox.` : 'Inbox clear.'}` : null;
   const inboxNext = (sorted: boolean) => {
     writeFlow({ inbox: sorted ? inbox.map((i) => i.id) : null });
     next();
@@ -837,37 +840,34 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const main = step === 'finish' ? () => finish(true) : mainProcesses ? () => process() : step === 'inbox' ? () => inboxNext(true) : next;
 
   const tabs = (
-    <nav className={phone ? 'flowsteps' : 'steps'} aria-label="Planning steps">
-      {steps.map((key, i) => {
+    <StepTabs
+      label="Planning steps"
+      phone={phone}
+      value={step}
+      onChange={go}
+      tabs={steps.map((key, i) => {
         const done = flow.done.includes(key);
         const n = counts[key];
-        return (
-          <button
-            key={key}
-            type="button"
-            className={`${phone ? 'flowstep' : 'steptab'}${key === step ? ' on' : ''}`}
-            aria-current={key === step ? 'step' : undefined}
-            aria-label={`${phone ? '' : `${i + 1}. `}${NAMES[key]}${done ? ', done' : ''}${n ? `, ${n.long}` : ''}`}
-            onClick={() => go(key)}
-          >
-            {phone ? (
-              <>
-                <span className="stepname">{NAMES[key]}</span>
-                <span className="stepmark" aria-hidden="true">
-                  {done ? <Icon name="done" size={16} /> : (n?.short.split(' ')[0] ?? '')}
-                </span>
-              </>
-            ) : (
-              <>
-                {i + 1}. {NAMES[key]}
-                {done && <span className="stepmark"><Icon name="done" size={16} /></span>}
-                {n && <span className="stepmark">· {n.short}</span>}
-              </>
-            )}
-          </button>
-        );
+        return {
+          key,
+          name: `${phone ? '' : `${i + 1}. `}${NAMES[key]}${done ? ', done' : ''}${n ? `, ${n.long}` : ''}`,
+          children: phone ? (
+            <>
+              <span className="stepname">{NAMES[key]}</span>
+              <span className="stepmark" aria-hidden="true">
+                {done ? <Icon name="done" size={16} /> : (n?.short.split(' ')[0] ?? '')}
+              </span>
+            </>
+          ) : (
+            <>
+              {i + 1}. {NAMES[key]}
+              {done && <span className="stepmark"><Icon name="done" size={16} /></span>}
+              {n && <span className="stepmark">· {n.short}</span>}
+            </>
+          ),
+        };
       })}
-    </nav>
+    />
   );
 
   const datesLabel = first ? 'Your first stretch' : data.settings.plan_cadence ? 'Next stretch' : 'Planning for';
@@ -877,9 +877,9 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         {datesLabel}: {range(st)}{' '}
       </span>
       {!changing && (
-        <button className="link small" type="button" onClick={() => setChanging(true)}>
+        <Button variant="link" className="small" type="button" onClick={() => setChanging(true)}>
           Change
-        </button>
+        </Button>
       )}
     </>
   );
@@ -909,7 +909,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     adding === 'goal' ? (
       <SheetOnPhone label="Add goal" onClose={doneAdding}>
         <NewGoalForm
-          label="New goal"
+          label="Goal name"
           submit="Add goal"
           onCancel={doneAdding}
           onAdd={async (name) => {
@@ -924,12 +924,10 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     ) : adding === 'practice' ? (
       <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onClose={doneAdding} />
     ) : null;
-  // Behind Process or the capture form, the flow is inert: VoiceOver on iPhone doesn't reliably keep to aria-modal.
-  const inert = !!overlay || undefined;
 
   if (phone) {
     return (
-      <div ref={root} className="planflow" inert={inert}>
+      <div ref={root} className="planflow">
         <h1 className="sr">{title}</h1>
         <div className="flowtop two">
           <Button type="button" onClick={exit}>
@@ -953,9 +951,9 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         {showPinned && (
           <div className="flowdock plundo" data-dock>
             <span className="small grow">{pinned.text}</span>
-            <Button type="button" aria-label={`Undo: ${pinned.text}`} onClick={() => void undo(pinned.key)}>
+            <button className="toastact" type="button" aria-label={`Undo: ${pinned.text}`} onClick={() => void undo(pinned.key)}>
               Undo
-            </Button>
+            </button>
           </div>
         )}
         {step === 'finish' && (
@@ -966,15 +964,11 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
           </div>
         )}
         <div className="flowbot" data-dock>
-          <button className="icbtn" type="button" aria-label="Previous step" disabled={at === 0} onClick={() => go(steps[at - 1]!)}>
-            <Icon name="chevron-left" />
-          </button>
+          <Button variant="icon" icon="chevron-left" label="Previous step" type="button" disabled={at === 0} onClick={() => go(steps[at - 1]!)} />
           <Button variant="primary" className="grow" type="button" label={mainProcesses ? startWords.name : undefined} onClick={main}>
             {mainLabel}
           </Button>
-          <button ref={addRef} className="flowcap" type="button" aria-haspopup="dialog" aria-label="Add a goal, practice, project or Inbox task" onClick={() => setMenu(true)}>
-            <Icon name="plus" />
-          </button>
+          <Button ref={addRef} icon="plus" label="Add a goal, practice, project or Inbox task" type="button" aria-haspopup="dialog" onClick={() => setMenu(true)} />
         </div>
         {menuEl}
         {addForm}
@@ -983,7 +977,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   }
 
   return (
-    <div ref={root} className="wide stack24 planflow" inert={inert}>
+    <div ref={root} className="wide stack24 planflow">
       <div className="between">
         <div className="stack8">
           <h1>{title}</h1>
@@ -1017,9 +1011,9 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
           {showPinned && (
             <div className="planundo">
               <span className="grow">{pinned.text}</span>
-              <Button size="compact" type="button" aria-label={`Undo: ${pinned.text}`} onClick={() => void undo(pinned.key)}>
+              <button className="toastact" type="button" aria-label={`Undo: ${pinned.text}`} onClick={() => void undo(pinned.key)}>
                 Undo
-              </Button>
+              </button>
             </div>
           )}
         </div>

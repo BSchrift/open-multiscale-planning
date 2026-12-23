@@ -1,20 +1,28 @@
 // The shared components, in one place (docs/design.md). The sheet, the toast and the status pill were built before
 // this folder and are re-exported from where they live.
+export { ActionBar } from './ActionBar';
 export { AnswerBadge } from './AnswerBadge';
 export type { Answer } from './AnswerBadge';
 export { blockClass, BlockMarks, blockState, LOOK } from './Block';
 export type { BlockLook, BlockState } from './Block';
-export { Button } from './Button';
-export { Card, ListRow } from './Layout';
+export { Button, Keycap, Keys, keysSaid, Spinner } from './Button';
+export type { Key } from './Button';
+export { Card, Empty, Failed, ItemRow, ListRow, Loading } from './Layout';
 export { Chip, Segmented, Switch, TextField } from './Controls';
+export { ChoiceField, DateField, FieldButton } from './Fields';
 export { DoneCheck } from './DoneCheck';
+export { CalendarKey, ConfirmQuestion, FoldHeader, KindMark, Meter, Stepper } from './Parts';
+export type { Kind } from './Parts';
 export { Icon, ICON_NAMES } from './Icon';
 export type { IconName } from './Icon';
-export { Pill } from '../Pill';
+export { Pill, STATES } from '../Pill';
+export { StepTabs } from './StepTabs';
+export type { StepTab } from './StepTabs';
 export { TagField, useTagList } from './TagField';
 export { TagFills } from './TagFills';
 export { nothingTagged, TagFilter, tagsNamed, useFilterTags, useTagFilter } from './TagFilter';
 export { TagPill, TagPills } from './TagPill';
+export { Tooltips } from './Tooltip';
 export type { TagSize } from './TagPill';
 export type { PillTone } from '../Pill';
 export { Sheet } from '../Sheet';

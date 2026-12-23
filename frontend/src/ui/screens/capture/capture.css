@@ -70,11 +70,11 @@
   display: block;
 }
 
-/* As an iPhone's own sheets draw it, near the top: 4px above it and 7px under it put the heading at the sheet's padding. */
+/* As an iPhone's own sheets draw it, near the top: 4px above it and under it, as the match list has no height to spare. */
 [data-layout='phone'] .capgrabber {
   width: 36px;
   height: 5px;
-  margin: 0 auto calc(var(--space-2) - 1px);
+  margin: 0 auto var(--space-1);
   border-radius: var(--radius-block);
   background: var(--line);
 }
@@ -297,7 +297,7 @@
 /* A title wraps rather than being cut short, so it can be read whole at the larger text sizes. */
 [data-layout='phone'] .capform .pktitle {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; min-width: 0;
 }
 
 /* Beside the draft, with no scrim, so the time chosen stays in view. */

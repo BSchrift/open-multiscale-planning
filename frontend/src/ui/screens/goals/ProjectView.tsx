@@ -218,7 +218,7 @@ export function ProjectBody(props: {
           <button
             className="rowbtn"
             type="button"
-            aria-label={`Edit task ${t.title}, ${when ? `${when}, ` : ''}${meta}${lateSaid(late)}${t.notes ? ', has details' : ''}${tags.length ? `, tags: ${tags.join(', ')}` : ''}`}
+            aria-label={`${t.title}, ${when ? `${when}, ` : ''}${meta}${lateSaid(late)}${t.notes ? ', has details' : ''}${tags.length ? `, tags: ${tags.join(', ')}` : ''}`}
             onPointerDown={phone ? press(t.id, t.title) : undefined}
             onClick={() => openTask(t.id)}
           >
@@ -390,9 +390,9 @@ export function ProjectBody(props: {
         {latest?.text && (
           <>
             <span className="grow">{latest.text}</span>
-            <button className="link small" type="button" onClick={() => void undo.run(plan)}>
+            <Button variant="link" className="small" type="button" onClick={() => void undo.run(plan)}>
               Undo
-            </button>
+            </Button>
           </>
         )}
       </div>
@@ -405,12 +405,16 @@ export function ProjectBody(props: {
 
       <HomeNotes home={{ type: 'project', id: plan.project.id }} filter={filter} />
 
-      <button className={layout === 'phone' ? 'card projbtn morerow' : 'link small settingsbtn'} type="button" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
-        <span>Project settings</span>
-        {layout === 'phone' && (
+      {layout === 'phone' ? (
+        <button className="card projbtn morerow" type="button" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
+          <span>Project settings</span>
           <Icon name="chevron-right" className="chev" />
-        )}
-      </button>
+        </button>
+      ) : (
+        <Button variant="link" className="small settingsbtn" type="button" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
+          <span>Project settings</span>
+        </Button>
+      )}
       {settingsOpen && (
         <ProjectSettings
           plan={plan}
@@ -483,7 +487,7 @@ function ProjectSettings(props: {
     if (!moved && !Object.keys(fields).length) return props.onClose();
     if ('objective_id' in fields) props.onMoved?.(form.objective_id);
     const writes = [{ type: 'project' as const, id: project.id, fields }, ...(moved ? moveDone(plan, end, ctx, 'start' in fields ? start : undefined).writes : [])];
-    if (await apply(() => ({ writes }), { message: `Saved ${title}.`, name: 'Save', subject: { type: 'project', id: project.id } })) props.onClose();
+    if (await apply(() => ({ writes }), { message: `Changed ${title}.`, name: 'Save', subject: { type: 'project', id: project.id } })) props.onClose();
   };
 
   return (

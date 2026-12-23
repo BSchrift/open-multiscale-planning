@@ -6,12 +6,15 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { colourOf, TAG_COLOURS } from '../core/tags';
 import type { TagColour, TagFilter as Filter } from '../core/tags';
-import { AnswerBadge, blockClass, BlockMarks, Button, Card, Chip, DoneCheck, Icon, ICON_NAMES, ListRow, Pill, Segmented, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
+import { AnswerBadge, blockClass, BlockMarks, Button, CalendarKey, Card, Chip, ChoiceField, ConfirmQuestion, DateField, DoneCheck, Empty, Failed, FoldHeader, Icon, ICON_NAMES, ItemRow, KindMark, ListRow, Meter, Pill, Segmented, STATES as PILLS, Stepper, StepTabs, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
 import type { BlockLook, BlockState } from '../ui/components/ds';
 import { OutcomeTag } from '../ui/components/blocks/Outcome';
 import { EstimateSlider } from '../ui/components/EstimateSlider';
+import { PlaceField } from '../ui/components/editors/PlaceField';
 import { WeekPills } from '../ui/components/ds/WeekPills';
 import { InboxClear } from '../ui/components/inbox/InboxClear';
+import { FitBar } from '../ui/components/week/FitBar';
+import type { WeekNumbers } from '../core/weekNumbers';
 
 const ROLES = ['ground', 'card', 'raised', 'ink', 'ink-2', 'ink-3', 'line', 'accent', 'on-accent', 'accent-text', 'accent-tint', 'focus',
   'project', 'project-tint', 'project-ink', 'practice', 'practice-tint', 'practice-ink', 'oneoff', 'oneoff-tint', 'oneoff-ink', 'on-kind', 'placing',
@@ -19,6 +22,8 @@ const ROLES = ['ground', 'card', 'raised', 'ink', 'ink-2', 'ink-3', 'line', 'acc
 const STYLES = ['display', 'title', 'heading', 'body', 'label', 'meta', 'caption'];
 const KINDS: BlockLook[] = ['project', 'practice', 'oneoff', 'planning', 'inbox', 'event', 'info'];
 const STATES: BlockState[] = ['planned', 'now', 'done', 'partly', 'notdone', 'goneby', 'placing', 'drop', 'suggested'];
+// 13h 45m planned of 67h.
+const WEEK = { planned: { project: 600, practice: 150, one_off: 75, total: 825 }, free: 3195 } as WeekNumbers;
 const RESULT = { done: 'done', partly: 'partly', notdone: 'not' } as const;
 
 function Part(props: { title: string; children: ReactNode }) {
@@ -171,18 +176,38 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
           <Button variant="destructive" filled>
             Yes, delete
           </Button>
-          <Button variant="icon" icon="close" label="Close" />
+          <Button icon="plus" label="Add" />
           <Button icon="plus">Capture</Button>
           <Button iconEnd="chevron-right">Done today</Button>
           <Button variant="link">See this week's analytics</Button>
+          <Button variant="icon" icon="close" label="Close" />
           <Button disabled>Disabled</Button>
+          <Button variant="primary" disabled>
+            Disabled primary
+          </Button>
+        </div>
+        <div className="refgrid">
+          <Button variant="primary" busy>
+            Saving
+          </Button>
+          <Button busy>Busy</Button>
+          <Button variant="quiet" busy>
+            Busy quiet
+          </Button>
+          <Button variant="destructive" filled busy>
+            Deleting
+          </Button>
+          <Button variant="primary" keys="return">
+            Save
+          </Button>
+          <Button keys="esc">Cancel</Button>
         </div>
         <div className="refgrid">
           <Button variant="primary" size="compact">
             Compact primary
           </Button>
           <Button size="compact">Compact</Button>
-          <Button variant="icon" size="compact" icon="pen" label="Rename" />
+          <Button size="compact" icon="pen" label="Rename" />
         </div>
       </Part>
 
@@ -221,6 +246,7 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
           <Chip pressed>Mon</Chip>
           <Chip pressed={false}>Tue</Chip>
           <Segmented<'calendar' | 'list'> label="Timeline view" options={[['calendar', 'Calendar'], ['list', 'List']]} value={view} onChange={setView} />
+          <Segmented<'end' | 'now'> label="Stop" stacked options={[['end', 'At the end of the block'], ['now', 'Now']]} value="end" onChange={() => {}} />
           <Switch checked={on} onChange={setOn} label="Add to this week" />
           <Switch checked={false} onChange={() => {}} label="Remind me" />
           <WeekPills value="next" onChange={() => {}} />
@@ -228,14 +254,41 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         </div>
         <TextField label="Title" value="Call the bank" onChange={() => {}} help="Short and specific" />
         <TextField label="Estimate" value="" onChange={() => {}} error="Give it an estimate" />
+        <ChoiceField<'once' | 'week'> label="Repeats" value="week" options={[['once', 'Never'], ['week', 'Every week']]} onChange={() => {}} />
+        <DateField label="Day" value="2026-11-07" shown={() => 'Sat Nov 7'} onChange={() => {}} />
+        <PlaceField label="Belongs to" groups={[{ key: 'g', options: [{ key: 'p', label: 'Build the garden shed, Lay the base', kind: 'milestone' }] }]} value="p" onChange={() => {}} />
+        <div className="small quiet" id="ref-times">
+          How many times
+        </div>
+        <Stepper labelledBy="ref-times" value={3} steps={[1, 2, 3, 4, 5, 6, 7]} shown={(n) => `${n} a week`} said={(n) => `${n} times a week`} less="Fewer times" more="More times" onChange={() => {}} />
         <EstimateSlider label="Time estimate" value={320} onChange={() => {}} />
         <Editing />
         <div className="refgrid">
-          <Pill tone="red">Overdue</Pill>
-          <Pill tone="amber">Behind</Pill>
-          <Pill tone="green">On track</Pill>
-          <Pill tone="grey">Paused</Pill>
+          {Object.entries(PILLS).map(([word, { tone }]) => (
+            <Pill key={word} tone={tone}>
+              {word}
+            </Pill>
+          ))}
+          <Pill tone="reason">Due Friday</Pill>
         </div>
+      </Part>
+
+      <Part title="Parts">
+        <FoldHeader label="Done today" count={3} open={false} onToggle={() => {}} />
+        <FoldHeader label="Done today" count={3} open onToggle={() => {}} />
+        <Meter label="Planned this week" now={420} max={600} parts={{ project: 240, practice: 120, oneoff: 60 }} said="7 hours of 10 planned">
+          7h of 10h planned
+        </Meter>
+        <FitBar numbers={WEEK} state="calm" extra={240} />
+        <StepTabs label="Planning steps" phone={props.layout === 'phone'} value={1} onChange={() => {}} tabs={['Inbox', 'Pick tasks', 'Schedule'].map((step, key) => ({ key, children: <span>{step}</span> }))} />
+        <div className="refgrid">
+          <KindMark kind="project" />
+          <KindMark kind="practice" />
+          <KindMark kind="oneoff" />
+          <Button variant="icon" icon="info" label="About planned time" />
+        </div>
+        <CalendarKey strip />
+        <ConfirmQuestion question="Delete Kitchen renovation?" line="Its 4 tasks go too." yes="Yes, delete" verb="destructive" onYes={() => {}} onCancel={() => {}} />
       </Part>
 
       <Tags phone={props.layout === 'phone'} />
@@ -245,6 +298,24 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
           <ListRow title="Call the bank" trailing={<><Icon name="pen" /><Icon name="chevron-right" /></>} />
           <ListRow title="Fix the gate" meta="2h estimate" trailing={<><Icon name="pen" /><Icon name="chevron-right" /></>} />
         </Card>
+      </Part>
+
+      <Part title="Item rows, an empty list and a failed screen">
+        <Card title="This week">
+          <ItemRow
+            title="Collect the sources"
+            states={['has details']}
+            marks={<Icon name="notes" size={16} />}
+            lead={<KindMark kind="project" />}
+            meta="1h · Due Wed"
+            metaSaid="1 hour, due Wednesday"
+            onOpen={() => {}}
+            trailing={<Button size="compact">Schedule…</Button>}
+          />
+          <ItemRow title="Return the drill" states={['done']} done lead={<KindMark kind="oneoff" />} meta="15m" metaSaid="15 minutes" onOpen={() => {}} />
+        </Card>
+        <Empty action={<Button variant="quiet">Add a task</Button>}>No tasks yet.</Empty>
+        <Failed title="Couldn't show this screen" action={<Button variant="primary">Restart</Button>} />
       </Part>
 
       <Part title="Calendar blocks">
@@ -262,15 +333,26 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         </div>
       </Part>
 
-      <Part title="Toast and sheet">
-        <div className="toast withaction" style={{ position: 'static' }}>
-          <span>Marked done after 19m.</span>
+      <Part title="Toast, popup and sheet">
+        <div className="toast" style={{ position: 'static', transform: 'none', animation: 'none' }}>
+          <span className="toastwords">Marked Revise chapter three done after 19m.</span>
           <button className="toastact" type="button">
             Undo
           </button>
+          <Button variant="icon" icon="close" label="Close message" className="toastclose" />
         </div>
-        <div className="sheet stack8" role="dialog" aria-label="Block ended" style={{ position: 'static', transform: 'none' }}>
-          <h3>Block ended</h3>
+        <div className={props.layout === 'phone' ? 'imenu' : 'cmenu'} role="menu" aria-label="Revise chapter three" style={{ position: 'static', transform: 'none', animation: 'none' }}>
+          {(['Open', 'Start now', 'Move to…'] as const).map((word) => (
+            <button key={word} className="mi" type="button" role="menuitem">
+              <span>{word}</span>
+            </button>
+          ))}
+        </div>
+        <div className="sheet headed stack8" role="dialog" aria-labelledby="ref-sheet" style={{ position: 'static', transform: 'none', animation: 'none' }}>
+          <div className="sheethead">
+            <h2 id="ref-sheet">Block ended</h2>
+            <Button variant="icon" icon="close" label="Close" />
+          </div>
           <p>Revise chapter three</p>
           <div className="refgrid">
             <Button variant="primary" icon="done">

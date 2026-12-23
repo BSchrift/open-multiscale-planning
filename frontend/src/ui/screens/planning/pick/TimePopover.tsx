@@ -68,7 +68,7 @@ function WeekCalendar(props: { days: readonly LocalDate[]; today: LocalDate; val
             }}
           >
             <span className="pickcalwd">{formatWeekday(d)[0]}</span>
-            <span className="pickcalnum">{Number(d.slice(8))}</span>
+            <span className={d === props.today ? 'pickcalnum todayfig' : 'pickcalnum'}>{Number(d.slice(8))}</span>
           </button>
         ))}
       </div>
@@ -291,13 +291,13 @@ export function TimePopover(props: {
           </Button>
         ))}
       <div className="row timeacts">
-        <button className="link small" type="button" onClick={props.onDone}>
+        <Button variant="link" className="small" type="button" onClick={props.onDone}>
           Mark done
-        </button>
+        </Button>
         {row.c.picked && (
-          <button className="link small" type="button" onClick={props.onRemove}>
+          <Button variant="link" className="small" type="button" onClick={props.onRemove}>
             Remove from this week
-          </button>
+          </Button>
         )}
       </div>
       {/* Where the task is, on the pill line every week choice uses: the week after moves it there at once, and the week

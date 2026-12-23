@@ -75,13 +75,13 @@ export function SelectBar(props: PickProps & { rows: readonly PickTask[]; sel: R
         <span className="sr" aria-live="polite">
           {spoken}
         </span>
-        <button className="link small" type="button" onClick={() => sel.set(props.rows)}>
+        <Button variant="link" className="small" type="button" onClick={() => sel.set(props.rows)}>
           Select all shown ({props.rows.length})
-        </button>
+        </Button>
         {props.phone && (
-          <button className="link small" type="button" onClick={props.onCancel}>
+          <Button variant="link" className="small" type="button" onClick={props.onCancel}>
             Cancel
-          </button>
+          </Button>
         )}
       </div>
       <div className="selacts">

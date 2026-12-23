@@ -68,7 +68,7 @@ export function SplitAsk(props: { ask: Shortened; sheet?: boolean; onDone(): voi
     // Nothing is written: Undo puts the block back to its length before the shortening.
     const back = { ...ask.slot, end: ask.slot.start + ask.wasMin };
     const reverse: PlanChange = { writes: [{ type: 'time_block', id: ask.blockId, fields: slotInstants(back, clock.zone()) }] };
-    await withUndo(async () => reverse, `Split ${ask.title}: ${rest} stays to schedule.`, { name: 'Split', subject: { type: 'time_block', id: ask.blockId } });
+    await withUndo(async () => reverse, `Split ${ask.title} and left ${rest} to schedule.`, { name: 'Split', subject: { type: 'time_block', id: ask.blockId } });
   };
   const change = async () => {
     props.onDone();
@@ -76,8 +76,8 @@ export function SplitAsk(props: { ask: Shortened; sheet?: boolean; onDone(): voi
     if (!done) return;
     // The reverse holds the estimate it replaced.
     const was = done.reverse.writes.find((x) => x.type === 'task')?.fields.estimate_min as Minutes;
-    const now = `${ask.title} is now ${formatMinutes(Math.max(GRID, was - by))}.`;
-    toast.show(`${now} Its estimate was ${formatMinutes(was)}.`, {
+    const now = `Changed ${ask.title} to ${formatMinutes(Math.max(GRID, was - by))}.`;
+    toast.show(`Changed ${ask.title} from ${formatMinutes(was)} to ${formatMinutes(Math.max(GRID, was - by))}.`, {
       step: { name: 'Change estimate', words: now, subject: { type: 'task', id: ask.taskId }, ...done },
     });
   };

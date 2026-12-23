@@ -8,6 +8,13 @@ import type { BlockResult } from '../../../core/types';
 import { renderScreen } from '../../app/testing';
 import { moreLine } from './moreLine';
 
+/** What has these words as its tooltip. */
+function tipped(tip: string): HTMLElement {
+  const el = document.querySelector<HTMLElement>(`[data-tip="${tip}"]`);
+  if (!el) throw new Error(`Nothing has the tooltip "${tip}"`);
+  return el;
+}
+
 afterEach(cleanup);
 
 const ZONE = 'America/Chicago';
@@ -51,9 +58,9 @@ describe('analytics on desktop, week view', () => {
     expect(screen.getByRole('button', { name: 'Week' })).toHaveAttribute('aria-pressed', 'true');
     expect(await screen.findByText('Nov 2 to Nov 8')).toBeVisible();
     expect(screen.getByText('This week, so far')).toBeVisible();
-    expect(screen.getByText('2h delivered of 4h planned, with the week still in progress.')).toBeVisible();
-    expect(screen.getByTitle('Learn to bake bread: 1h delivered of 3h planned')).toHaveTextContent('1h of 3h');
-    expect(screen.getByTitle('One offs: 1h delivered of 1h planned')).toHaveClass('mnt');
+    expect(screen.getByText('2h worked of 4h planned, with the week still in progress.')).toBeVisible();
+    expect(tipped('Learn to bake bread: 1h worked of 3h planned')).toHaveTextContent('1h of 3h');
+    expect(tipped('One offs: 1h worked of 1h planned')).toHaveClass('mnt');
     expect(screen.getByRole('img', { name: 'Project tasks: 1 done, 0 partly, 1 not done' })).toBeVisible();
     expect(screen.getByRole('img', { name: 'One offs: 1 done, 0 partly, 0 not done' })).toBeVisible();
     expect(screen.getByText('50%')).toBeVisible();
@@ -70,7 +77,7 @@ describe('analytics on desktop, week view', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText('Oct 26 to Nov 1')).toBeVisible();
     expect(screen.getByText('Past week')).toBeVisible();
-    expect(screen.getByText('0m delivered of 0m planned.')).toBeVisible();
+    expect(screen.getByText('0m worked of 0m planned.')).toBeVisible();
     for (let i = 0; i < 6; i++) await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText('Sep 14 to Sep 20')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled();
@@ -98,7 +105,7 @@ describe('analytics on desktop, week view', () => {
       await w.create('practice', { objective_id: 'g1', title: 'Knead dough', target_min: 70, per: 'week', state: 'active' }, 'pr1');
       await block(w, { practice: 'pr1' }, '2026-11-03', 420, 60, 'done');
     });
-    const row = await screen.findByTitle('Knead dough: 1h of 1h 10m target');
+    const row = await waitFor(() => tipped('Knead dough: 1h of 1h 10m target'));
     expect(row).toHaveTextContent('1h of 1h 10m');
     expect(row).toHaveClass('prac');
   });
@@ -152,7 +159,7 @@ describe('analytics, stretch view', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Suggest them again' }));
     await waitFor(async () => expect((await getSettings(t.db)).avoided_slots).toEqual([]));
     expect(await screen.findByRole('button', { name: 'Stop suggesting them' })).toBeVisible();
-    expect(screen.getByText('Suggesting those times again.')).toBeVisible();
+    expect(screen.getByText('Started suggesting those times again.')).toBeVisible();
   });
 
   it('raises estimates on open tasks, with Undo', async () => {
@@ -217,7 +224,7 @@ describe('analytics on phone', () => {
     expect(within(row).getByText('2 done')).toBeVisible();
     expect(within(row).getByText('0 partly')).toBeVisible();
     expect(within(row).getByText('0 not done')).toBeVisible();
-    expect(screen.getByRole('img', { name: 'One offs: 2h delivered of 2h planned' })).toHaveClass('amaint');
+    expect(screen.getByRole('img', { name: 'One offs: 2h worked of 2h planned' })).toHaveClass('amaint');
     expect(container.querySelector('.hbar, .trow, table')).toBeNull();
     expect(screen.getByRole('button', { name: 'Previous week' }).querySelector('svg.ico')).not.toBeNull();
     expect(screen.getByText('Each bar is one week, on the same scale. The selected week is darker, with its date in bold.')).toBeVisible();

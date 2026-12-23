@@ -8,6 +8,7 @@
 // task count until opened, in place; the projects that can't be planned now, and a dashed card when there's nothing to
 // plan from. A project in the list itself never opens or closes.
 
+import { Button } from '../../../components/ds/Button';
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useNav } from '../../../app/nav';
@@ -28,6 +29,7 @@ import type { PickProps } from './PickStep';
 import type { Selection } from './Select';
 import { Icon } from '../../../components/ds/Icon';
 import { plural } from '../../../../core/words';
+import { KindMark } from '../../../components/ds/Parts';
 
 export interface ListProps extends PickProps {
   phone: boolean;
@@ -91,9 +93,9 @@ function Group(props: ListProps & { s: PickProject; group: PickGroup; head: stri
   // A row of a project in this stretch is described by the project's heading; one outside it says where it's from.
   const where = g.outside ? { source: `, ${title}, outside this stretch` } : { describedBy: props.head };
   const hide = foldable && (
-    <button
+    <Button
       ref={foldRef}
-      className="link small foldhide"
+      variant="link" className="small foldhide"
       type="button"
       data-fold={foldKey(s, g)}
       aria-expanded
@@ -104,7 +106,7 @@ function Group(props: ListProps & { s: PickProject; group: PickGroup; head: stri
       }}
     >
       Hide {tasks}
-    </button>
+    </Button>
   );
   const head = (
     <h4 className={`gh${g.late ? ' late' : ''}`} aria-label={`${g.isMs ? 'Milestone: ' : ''}${g.head}`}>
@@ -155,7 +157,7 @@ export function ProjectSection(props: ListProps & { s: PickProject }) {
       <h3 className="pph">
         {/* Its rows are described by its name alone, not the aim's figures. */}
         <span className="pn" id={head}>
-          <span className="projmark" aria-hidden="true" />
+          <KindMark kind="project" />
           {project.title}
         </span>
         {s.reason && (
@@ -205,10 +207,10 @@ export function OneOffsSection(props: ListProps) {
       {!view.oneOffs.groups.some((g) => !g.later) && !props.tags.filter && <p className="small quiet emptyline">Nothing due this week.</p>}
       {n > 0 && (
         <p className="pinbox small">
-          {n} still in your Inbox. Sort them to pick them here.{' '}
-          <button className="link small" type="button" onClick={props.onInbox}>
+          {n} to sort in Inbox.{' '}
+          <Button variant="link" className="small" type="button" onClick={props.onInbox}>
             Go to Inbox
-          </button>
+          </Button>
         </p>
       )}
       {!props.select.on && <OneOffAdder {...props} />}
@@ -256,7 +258,7 @@ export function OtherProjects(props: ListProps) {
             }}
           >
             <span className="pn">
-              <span className="projmark" aria-hidden="true" />
+              <KindMark kind="project" />
               {project.title}
             </span>
             <span className="ppr small">{tasks}</span>
@@ -273,7 +275,7 @@ export function OtherLine(props: { title: string; pill: ReactNode; sum: string }
   return (
     <section className="pother" aria-label={props.title}>
       <span className="pn">
-        <span className="projmark" aria-hidden="true" />
+        <KindMark kind="project" />
         {props.title}
       </span>
       {props.pill}
@@ -303,16 +305,16 @@ export function EmptyCard(props: { children?: ReactNode }) {
       <p>No projects to plan from yet.</p>
       <div className="row">
         {props.children}
-        <button
-          className="link small"
+        <Button
+          variant="link" className="small"
           type="button"
           onClick={() => {
             nav.go('goals');
-            toast.show('Planning saved.');
+            toast.show('Saved your planning.');
           }}
         >
           Go to Goals
-        </button>
+        </Button>
       </div>
     </div>
   );

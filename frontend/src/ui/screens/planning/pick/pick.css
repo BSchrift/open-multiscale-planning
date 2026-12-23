@@ -15,7 +15,7 @@
 /* Kept in view, under Does it fit, however far the cards scroll. */
 :where([data-layout='desktop']) .planning .cleft>.selbar{position:sticky;top:32px;z-index:calc(var(--z-raised) + 4)}
 :where([data-layout='desktop']) .planning .pickhead>.row{flex:none}
-:where([data-layout]) .planning .selbtn[aria-pressed='true']{border-color:var(--accent);background:var(--accent-tint);color:var(--project-ink)}
+:where([data-layout]) .planning .selbtn[aria-pressed='true']{border-color:var(--accent-text);background:var(--accent-tint);color:var(--accent-text);box-shadow:inset 0 0 0 var(--border-hairline) var(--accent-text);font-weight:var(--fw-strong)}
 :where([data-layout]) .planning .plist{padding:0;overflow:visible}
 /* A project's name is a band over its tasks, with the reason it shows when it's outside this stretch. */
 :where([data-layout]) .planning .pproj{display:flex;flex-direction:column;padding:0 var(--space-3) var(--space-2)}
@@ -25,12 +25,7 @@
 :where([data-layout]) .planning .pn{min-width:0;font-weight:var(--fw-strong)}
 :where([data-layout]) .planning .ppr{margin-left:auto;font-weight:var(--fw-regular);color:var(--ink-2)}
 :where([data-layout]) .planning .rtag{display:inline-flex;align-items:center;gap:var(--space-1);padding:1px var(--space-2);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--card);color:var(--ink-2);font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:1.5}
-:where([data-layout]) .planning .rtag::before{content:'';flex:none;width:6px;height:6px;border:1.5px solid currentColor;transform:rotate(45deg)}
 :where([data-layout]) .planning .rtag.red{border-color:var(--danger);background:var(--danger-tint);color:var(--danger)}
-:where([data-layout]) .planning .rtag.blue{border-color:var(--hairline);background:var(--accent-tint);color:var(--project-ink)}
-:where([data-layout]) .planning .rtag.new::before{border-radius:var(--radius-circle);transform:none;background:currentColor}
-:where([data-layout]) .planning .pproj.oo{box-shadow:inset 4px 0 0 var(--oneoff)}
-:where([data-layout]) .planning .pproj.oo .pn{color:var(--oneoff-ink)}
 :where([data-layout]) .planning .pinbox{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);margin:var(--space-2) 0 var(--space-1) var(--space-4);color:var(--ink-2)}
 :where([data-layout]) .planning .pinbox .link{min-height:var(--tap)}
 :where([data-layout]) .planning .pother{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);min-height:44px;padding:var(--space-2) var(--space-4);color:var(--ink-3)}
@@ -43,10 +38,10 @@
 :where([data-layout]) .planning .plede p{flex:1 1 auto;min-width:0;margin:0;color:var(--ink-2)}
 :where([data-layout]) .planning .plede strong{color:var(--ink)}
 :where([data-layout]) .planning .plede .btn{flex:none}
-:where([data-layout]) .planning .pstretch{margin:0;padding:var(--space-2) var(--space-4);border-radius:var(--radius-control);background:var(--accent-tint);color:var(--ink)}
+:where([data-layout]) .planning .pstretch{margin:0;padding:var(--space-2) var(--space-4);border-radius:var(--radius-control);background:var(--card);color:var(--ink);border:1px solid var(--hairline)}
 :where([data-layout]) .planning .pstretch .link{min-height:var(--tap)}
-:where([data-layout]) .planning .fold{display:flex;align-items:flex-start;gap:var(--space-2);width:100%;min-height:44px;margin:var(--space-1) 0;padding:var(--space-3) var(--space-3);border:1px dashed var(--line);border-radius:var(--radius-control);background:transparent;color:var(--project-ink);font-size:var(--fs-label);text-align:left}
-:where([data-layout]) .planning .fold:hover{background:var(--accent-tint)}
+:where([data-layout]) .planning .fold{display:flex;align-items:flex-start;gap:var(--space-2);width:100%;min-height:44px;margin:var(--space-1) 0;padding:var(--space-3) var(--space-3);border:1px dashed var(--line);border-radius:var(--radius-control);background:transparent;color:var(--accent-text);font-size:var(--fs-label);text-align:left}
+:where([data-layout]) .planning .fold:hover{background:var(--wash)}
 :where([data-layout]) .planning .fold .foldh{font-weight:var(--fw-strong)}
 :where([data-layout]) .planning .foldc{flex:none;width:12px;color:var(--ink-2)}
 :where([data-layout]) .planning .msl .foldhide{flex:none;min-height:var(--tap);margin-left:auto;padding:0 var(--space-2)}
@@ -54,7 +49,7 @@
 :where([data-layout]) .planning .pend{display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-2) var(--space-4);border:1px solid var(--hairline);border-radius:var(--radius-control);background:var(--card)}
 :where([data-layout]) .planning .pend p{margin:0 0 0 calc(var(--space-4) + var(--space-1));color:var(--ink-2)}
 :where([data-layout]) .planning .pend .link{min-height:var(--tap)}
-:where([data-layout]) .planning .endtog{display:flex;align-items:center;gap:var(--space-2);min-height:44px;padding:0;border:0;background:transparent;color:var(--project-ink);font-size:var(--fs-body);font-weight:var(--fw-strong);text-align:left}
+:where([data-layout]) .planning .endtog{display:flex;align-items:center;gap:var(--space-2);min-height:44px;padding:0;border:0;background:transparent;color:var(--accent-text);font-size:var(--fs-body);font-weight:var(--fw-strong);text-align:left}
 /* What needs you, by Continue on desktop and over the bottom bar on phone, and the list Show opens. */
 :where([data-layout]) .planning .needyou{padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);background:var(--wash);color:var(--ink-2)}
 :where([data-layout]) .planning .needyou strong{color:var(--ink)}
@@ -83,7 +78,6 @@
 /* Needs a new time, its own card above the projects: each row answered by a week pill or Drop, on the row's right on
    desktop and under the title on phone. */
 :where([data-layout]) .planning .ntgroup .pph{border-radius:var(--radius-control) var(--radius-control) 0 0}
-:where([data-layout]) .planning .ntrow .tm .projmark{width:8px;height:8px;margin-right:var(--space-1);border-radius:var(--radius-circle)}
 :where([data-layout]) .planning .ntacts{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--space-1) var(--space-3);color:var(--ink-2)}
 :where([data-layout]) .planning .ntacts .link{min-height:var(--tap-compact);font-weight:var(--fw-strong)}
 :where([data-layout]) .planning .ntrow.done .tm{color:var(--ink-3)}
@@ -116,7 +110,7 @@
 :where([data-layout]) .planning .pothh{margin:0;padding:var(--space-3) var(--space-4) var(--space-1);font-size:var(--fs-meta);font-weight:var(--fw-strong);color:var(--ink-2)}
 :where([data-layout]) .planning .pquiet{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:44px;padding:var(--space-2) var(--space-4);border:0;border-top:1px solid var(--hairline);background:transparent;color:var(--ink);font-size:var(--fs-body);font-weight:var(--fw-strong);text-align:left}
 :where([data-layout]) .planning .pquiet:hover{background:var(--wash)}
-:where([data-layout]) .planning .pquiet .pn{min-width:0;overflow-wrap:anywhere}
+:where([data-layout]) .planning .pquiet .pn{min-width:0;overflow-wrap: break-word}
 :where([data-layout]) .planning .pquiet .ppr{flex:none;margin-left:auto}
 :where([data-layout]) .planning .pquiet .ico{flex:none;color:var(--ink-2)}
 :where([data-layout]) .planning .pothers .pproj{border-top:1px solid var(--hairline)}
@@ -130,11 +124,10 @@
 :where([data-layout]) .sglist{display:flex;flex-direction:column;gap:var(--space-3)}
 :where([data-layout]) .sggroup{border:1px solid var(--hairline);border-radius:var(--radius-control);background:var(--card);overflow:hidden}
 :where([data-layout]) .sghead{display:flex;align-items:center;min-height:44px;padding:var(--space-2) var(--space-3);background:var(--wash);font-weight:var(--fw-strong);color:var(--ink)}
-:where([data-layout]) .sghead .projmark.oo{background:var(--oneoff)}
 :where([data-layout]) .sgrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;column-gap:var(--space-2);min-height:56px;padding:var(--space-1) var(--space-3) var(--space-1) 0}
 :where([data-layout]) .sgrow>input{justify-self:center;width:20px;height:20px;margin:0;accent-color:var(--accent)}
 :where([data-layout]) .sgrow .tkw{display:flex;flex-direction:column;min-width:0}
-:where([data-layout]) .sgrow .tt{font-size:var(--fs-label);overflow-wrap:anywhere}
+:where([data-layout]) .sgrow .tt{font-size:var(--fs-label);overflow-wrap: break-word; min-width: 0}
 :where([data-layout]) .sgrow .tm,:where([data-layout]) .sgrow .tq{font-size:var(--fs-meta);color:var(--ink-2)}
 :where([data-layout]) .sgrow .sgtime{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap-compact);padding:0 var(--space-3);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--card);color:var(--accent-text);font-size:var(--fs-label);font-weight:var(--fw-strong);white-space:nowrap}
 :where([data-layout='phone']) .sgrow .sgtime{min-height:var(--tap)}
@@ -168,18 +161,16 @@
 :where([data-layout]) .planning .wsr .mmeter{width:84px}
 :where([data-layout]) .planning .wsr .wn{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink)}
 :where([data-layout]) .planning .wsr>:last-child{color:var(--ink-2);white-space:nowrap;text-align:right}
-:where([data-layout]) .planning .wsr.oo .wn{color:var(--oneoff-ink)}
 :where([data-layout]) .planning .wkshape>.btn{align-self:flex-start}
 :where([data-layout]) .planning .wkshape>.editrow{display:flex;align-items:flex-start}
 :where([data-layout]) .planning .wkshape>.btn.pri{align-self:stretch}
 /* Select mode: the bar, a selection's checkbox and its one tint. */
-:where([data-layout]) .planning .selbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3) var(--space-2) var(--space-4);border:1px solid var(--hairline);border-radius:var(--radius-control);background:var(--accent-tint)}
+:where([data-layout]) .planning .selbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3) var(--space-2) var(--space-4);border:1px solid var(--hairline);border-radius:var(--radius-control);background:var(--card)}
 :where([data-layout]) .planning .selhead,:where([data-layout]) .planning .selacts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 :where([data-layout]) .planning .selhead{flex:1 1 auto}
 :where([data-layout]) .planning .selc{margin-right:auto;font-weight:var(--fw-strong)}
-:where([data-layout]) .planning .btn[aria-disabled='true']{border-color:var(--hairline);background:var(--wash);color:var(--ink-3);cursor:default}
-:where([data-layout]) .planning .tk.chk{background:var(--accent-tint)}
-:where([data-layout]) .planning .tk.oo.chk{background:var(--oneoff-tint)}
+:where([data-layout]) .planning .btn[aria-disabled='true']:not([aria-busy='true'],[data-saving]){border-color:var(--hairline);background:var(--wash);color:var(--ink-3);cursor:default}
+:where([data-layout]) .planning .tk.chk{background:var(--accent-tint);box-shadow:inset 0 0 0 var(--border-emphasis) var(--accent-text)}
 /* Add suggested's preview: a ticked row per task. */
 :where([data-layout='desktop']) .planning .wkshape .qpop{left:-8px;right:-8px;width:auto}
 /* The This week column is sticky, so the page never scrolls one into view: it fits the room left below its link, and
@@ -219,7 +210,7 @@
 :where([data-layout='phone']) .planning .wklist{padding:var(--space-1) var(--space-4) var(--space-3)}
 :where([data-layout='phone']) .planning .pig{margin:0;padding:var(--space-2) 0 var(--space-1);font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(--ink-3)}
 :where([data-layout='phone']) .planning .pi{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:center;gap:var(--space-1);min-height:44px;font-size:var(--fs-meta)}
-:where([data-layout='phone']) .planning .pi.oo{padding-left:var(--space-2);box-shadow:inset 3px 0 0 var(--oneoff)}
+:where([data-layout='phone']) .planning .pi.oo{padding-left:var(--space-2);border-left:var(--edge) dotted var(--oneoff)}
 :where([data-layout='phone']) .planning .pi .pit{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 :where([data-layout='phone']) .planning .pi .pim{min-width:var(--tap);min-height:var(--tap);padding:0 var(--space-1);border:0;background:transparent;color:var(--ink-2);text-decoration:underline dotted;text-underline-offset:3px;white-space:nowrap}
 :where([data-layout='phone']) .planning .pi .pix{width:var(--tap);height:var(--tap);padding:0;border:0;background:transparent;color:var(--ink-3);font-size:var(--fs-body)}
@@ -231,10 +222,8 @@
 :where([data-layout='phone']) .planning.pflow:has(.selbar.ph) .pkscroll{padding-bottom:calc(var(--space-16) + var(--space-12))}
 :where([data-layout='phone']) .planning .selbar.ph .selacts .btn{flex:1 1 auto;padding-inline:var(--space-2)}
 
-/* A task row: done circle, title and why, and one time button. Picked is a tint, blue or purple for a one off. */
+/* A task row: done circle, title and why, and one time button. Picked shows on its time button. */
 :where([data-layout]) .planning .tk{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;column-gap:var(--space-2);min-height:48px;padding:var(--space-1) var(--space-2) var(--space-1) 0;border-radius:var(--radius-control)}
-:where([data-layout]) .planning .tk.on{background:var(--accent-tint)}
-:where([data-layout]) .planning .tk.oo.on{background:var(--oneoff-tint)}
 :where([data-layout]) .planning .tk .ckt{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px}
 :where([data-layout]) .planning .tk .tkw{min-width:0;display:flex;flex-direction:column;align-items:flex-start;padding:var(--space-1) 0}
 :where([data-layout]) .planning .tk .tt{padding:0;border:0;background:transparent;color:inherit;font-size:var(--fs-label);line-height:1.35;text-align:left}
@@ -242,17 +231,14 @@
 :where([data-layout]) .planning .tk .tm{font-size:var(--fs-meta);line-height:1.35;color:var(--ink-3)}
 :where([data-layout]) .planning .tk .tm.tmtags{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2)}
 :where([data-layout]) .planning .tk .tmtags>span:empty{display:none}
-:where([data-layout]) .planning .tk .tm .why{color:var(--project-ink)}
-:where([data-layout]) .planning .tk.oo .tm .why{color:var(--oneoff-ink)}
+:where([data-layout]) .planning .tk .tm .why{color:var(--ink-2)}
 :where([data-layout]) .planning .tk.done .tt{color:var(--ink-3);text-decoration:line-through}
 :where([data-layout]) .planning .tk .tq{padding-right:var(--space-2);font-size:var(--fs-meta);color:var(--ink-3);white-space:nowrap}
-:where([data-layout]) .planning .tp{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-width:84px;height:32px;padding:0 var(--space-3);border:1px solid var(--hairline);border-radius:var(--radius-pill);background:var(--card);color:var(--accent-text);font-size:var(--fs-label);font-weight:var(--fw-strong);white-space:nowrap;font-variant-numeric:tabular-nums}
-/* Picked, a soft fill, so solid blue is left for Continue. */
-:where([data-layout]) .planning .tp.on{background:var(--project-tint);color:var(--project-ink)}
-:where([data-layout]) .planning .tp.oo{border-color:var(--hairline);color:var(--oneoff)}
-:where([data-layout]) .planning .tp.oo.on{background:var(--oneoff-tint);color:var(--oneoff-ink)}
+:where([data-layout]) .planning .tp{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-width:84px;height:32px;padding:0 var(--space-3);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--card);color:var(--ink);font-size:var(--fs-label);font-weight:var(--fw-regular);white-space:nowrap;font-variant-numeric:tabular-nums}
+/* Picked takes the chosen look, so solid blue is left for Continue. */
+:where([data-layout]) .planning .tp.on{background:var(--accent-tint);color:var(--accent-text);border-color:var(--accent-text);box-shadow:inset 0 0 0 var(--border-hairline) var(--accent-text);font-weight:var(--fw-strong)}
 :where([data-layout]) .planning .tp .tv{font-size:var(--fs-caption);opacity:.85}
-:where([data-layout]) .planning .tp:hover{box-shadow:0 0 0 3px var(--project-tint)}
+:where([data-layout]) .planning .tp:hover{background:var(--wash)}
 /* Its tooltip, on hover and on keyboard focus, beside the circle so the row above stays in view. Esc puts it away. */
 :where([data-layout]) .planning .tk .tip{position:absolute;left:40px;top:50%;z-index:calc(var(--z-raised) + 4);transform:translateY(-50%);padding:var(--space-1) var(--space-2);border-radius:var(--radius-block);background:var(--ink);color:var(--on-accent);font-size:var(--fs-caption);white-space:nowrap;pointer-events:none;visibility:hidden}
 :where([data-layout]) .planning .tk .ckt:is(:hover,:has(:focus-visible)):not(.tipoff) .tip{visibility:visible}
@@ -269,23 +255,23 @@
 :where([data-layout]) .planning .pickadd{align-self:flex-start}
 :where([data-layout]) .planning .pickwhen{display:flex;flex-direction:column;gap:var(--space-1)}
 :where([data-layout]) .planning .pickwhenhead{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
-/* The day, from a one-row calendar of the week: each day's letter over its date in a circle, today ringed, the chosen day
-   filled. Seven to a row while they fit; at the larger text sizes four and three, each circle no wider than its column. */
+/* The day, from a one-row calendar of the week: each day's letter over its date in a circle, today's on an ink disc,
+   the chosen day in the chosen look. Seven to a row while they fit; at the larger text sizes four and three, each circle no wider than its column. */
 :where([data-layout]) .planning .pickcalbox{container-type:inline-size;font-size:var(--fs-label);line-height:var(--lh-label)}
 :where([data-layout]) .planning .pickcal{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 :where([data-layout]) .planning .pickcal>button{display:flex;flex-direction:column;align-items:center;gap:var(--space-1);min-width:0;min-height:var(--tap-compact);padding:var(--space-1) 0;border:0;border-radius:var(--radius-control);background:transparent;color:var(--ink);font:inherit;cursor:pointer}
 :where([data-layout='phone']) .planning .pickcal>button{min-height:var(--tap)}
 :where([data-layout]) .planning .pickcalwd{color:var(--ink-3);font-size:var(--fs-caption);line-height:var(--lh-caption)}
 :where([data-layout]) .planning .pickcalnum{display:grid;place-items:center;width:min(2.25em,100%);aspect-ratio:1;border-radius:var(--radius-circle);font-variant-numeric:tabular-nums}
-:where([data-layout='desktop']) .planning .pickcal>[aria-checked='false']:hover .pickcalnum{background:var(--wash)}
-:where([data-layout]) .planning .pickcal>[aria-current='date'] .pickcalnum{box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent-text);font-weight:var(--fw-strong)}
-:where([data-layout]) .planning .pickcal>[aria-checked='true'] .pickcalnum{background:var(--accent);color:var(--on-accent);font-weight:var(--fw-strong)}
+:where([data-layout='desktop']) .planning .pickcal>[aria-checked='false']:not([aria-current='date']):hover .pickcalnum{background:var(--wash)}
+:where([data-layout]) .planning .pickcal>[aria-checked='true']{background:var(--accent-tint);box-shadow:inset 0 0 0 var(--border-emphasis) var(--accent-text);font-weight:var(--fw-strong)}
 @container (max-width:16em){:where([data-layout]) .planning .pickcal{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}}
 :where([data-layout]) .planning .picktimes{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2)}
 /* Side by side while each has room for a time; at the larger text sizes the second wraps under the first. */
 :where([data-layout]) .planning .picktimes>.field{flex:1 1 7em;min-width:0;padding-inline:var(--space-2)}
 :where([data-layout='phone']) .planning .tk{min-height:52px}
-:where([data-layout='phone']) .planning .tk .tt{display:flex;align-items:center;min-height:var(--tap);font-size:var(--fs-meta)}
+/* A tap tall on one line, with the words in the middle; a long name grows from there, its long words broken inside it. */
+:where([data-layout='phone']) .planning .tk .tt{display:block;max-width:100%;min-height:var(--tap);padding-block:max(0px,calc((var(--tap) - 1.35em) / 2));font-size:var(--fs-meta)}
 :where([data-layout='phone']) .planning .tk .tkw{padding:0}
 :where([data-layout='phone']) .planning .tk .tpw{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
 :where([data-layout='phone']) .planning .tp{min-width:64px;padding:0 var(--space-3)}
@@ -303,10 +289,9 @@
 /* Adding while you pick: one adder at the foot of an open card, + One off, and a dashed + Add project card last. */
 :where([data-layout]) .planning .pkadd{display:flex;align-items:center;gap:var(--space-1);min-height:34px;padding-left:var(--space-2)}
 :where([data-layout]) .planning .pkadd .addlink{display:inline-flex;align-items:center;min-height:32px;padding:0 var(--space-2);border:0;border-radius:var(--radius-block);background:transparent;color:var(--accent-text);font-size:var(--fs-label);font-weight:var(--fw-strong)}
-:where([data-layout]) .planning .pkadd .addlink:hover{background:var(--accent-tint)}
-:where([data-layout]) .planning .pkadd .addlink.oo{color:var(--oneoff)}
+:where([data-layout]) .planning .pkadd .addlink:hover{background:var(--wash)}
 :where([data-layout]) .planning .pkadd .dot{color:var(--ink-3)}
-:where([data-layout]) .planning .pproj>.inlineform,:where([data-layout]) .planning .pproj>.addform{margin:var(--space-1) 0;padding:var(--space-3) var(--space-3);border-radius:var(--radius-control);background:var(--accent-tint);box-shadow:inset 0 0 0 1px var(--hairline)}
+:where([data-layout]) .planning .pproj>.inlineform,:where([data-layout]) .planning .pproj>.addform{margin:var(--space-1) 0;padding:var(--space-3) var(--space-3);border-radius:var(--radius-control);background:var(--card);box-shadow:inset 0 0 0 1px var(--hairline)}
 :where([data-layout='phone']) .planning .pkadd{min-height:var(--tap)}
 :where([data-layout='phone']) .planning .pkadd .addlink{min-height:var(--tap)}
 /* A goal's backlog group: a disclosure, closed at first, with a hollow ring's blue edge rather than a project's stripe. */
@@ -314,7 +299,7 @@
 :where([data-layout]) .planning .blfold:hover{background:var(--wash)}
 :where([data-layout]) .planning .blfold .caret{width:14px;color:var(--ink-3)}
 /* A long name, or a pasted link with nowhere to break, wraps inside its column, and the circle and the time stay beside its first line. Each column centres what it holds in the row's first 44px, so a one-line row looks as it always has. */
-:where([data-layout]) .planning .tk .tt{overflow-wrap:anywhere}
+:where([data-layout]) .planning .tk .tt{overflow-wrap: break-word; min-width: 0}
 :where([data-layout]) .planning .tk.editrow{align-items:start}
 :where([data-layout]) .planning .tk.editrow .tkw{min-height:var(--tap);justify-content:center}
 :where([data-layout]) .planning .tk.editrow>:is(.tq,.tpw){display:flex;align-items:center;min-height:var(--tap)}

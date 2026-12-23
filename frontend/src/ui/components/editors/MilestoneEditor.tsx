@@ -134,7 +134,7 @@ function Fields(props: {
       return;
     }
     const writes = [{ type: 'milestone' as const, id: m.id, fields: { title, start: start || null } }, ...(moved?.writes ?? [])];
-    if (await apply(() => ({ writes }), { message: `Saved ${title}.`, name: 'Save', subject: { type: 'milestone', id: m.id } })) onClose();
+    if (await apply(() => ({ writes }), { message: `Changed ${title}.`, name: 'Save', subject: { type: 'milestone', id: m.id } })) onClose();
   };
 
   const togglePlan = async () => {
@@ -193,9 +193,9 @@ function Fields(props: {
             </>
           ) : (
             <div>
-              <button className="link small" type="button" onClick={() => setStartOpen(true)}>
+              <Button variant="link" className="small" type="button" onClick={() => setStartOpen(true)}>
                 Add start date
-              </button>
+              </Button>
             </div>
           )}
         </>

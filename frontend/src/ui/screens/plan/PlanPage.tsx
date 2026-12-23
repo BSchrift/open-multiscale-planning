@@ -17,7 +17,7 @@ import { useOpenPractice } from '../../components/blocks/BlockName';
 import { practiceRule } from '../../components/editors/PracticeSchedule';
 import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
-import { diamondClass, MilestoneDiamond, TimelineDiamond } from '../../components/MilestoneDiamond';
+import { diamondClass, MilestoneDiamond, TimelineDiamond, TimelineKey } from '../../components/MilestoneDiamond';
 import { Pill } from '../../components/Pill';
 import { useOpenTask } from '../../components/task/TaskName';
 import { axisMonths, axisPercent } from '../../components/TimelineBar';
@@ -32,6 +32,7 @@ import type { PlanData } from './data';
 import { adoptProgress, beginFlow, readFlow, usePlanFlow, withProgress } from './flowState';
 import { dayDate, firstStretch, oneOffsIn, oneOffWhen, planContext, planGroups, range, stretchCounts, stretchRows, stretchWeek, weekOnPlan, whereNow } from './model';
 import type { PlanGroup, StretchRow, WeekAim, WeekOnPlan } from './model';
+import { KindMark } from '../../components/ds/Parts';
 
 export function Diamond(props: { cls: string; phone: boolean }) {
   return props.phone ? (
@@ -48,7 +49,10 @@ function GroupList(props: { groups: PlanGroup[]; phone: boolean }) {
     <>
       {props.groups.map((g) => (
         <div key={g.key} className="planshow">
-          <h3 className={g.oneOffs ? 'mhead' : undefined}>{g.title}</h3>
+          <h3>
+            {g.oneOffs && <KindMark kind="oneoff" />}
+            {g.title}
+          </h3>
           {g.items.map((it) => (
             <div key={it.key} className="planshowrow small">
               <Diamond cls={g.oneOffs ? 'oo' : diamondClass(it.state)} phone={props.phone} />
@@ -130,31 +134,6 @@ function Axis(props: { st: Stretch; week: LocalDate }) {
     </div>
   );
 }
-
-const Legend = () => (
-  <div className="stlegend small" aria-hidden="true">
-    <span>
-      <MilestoneDiamond state={{ on: true }} />
-      Milestone
-    </span>
-    <span>
-      <MilestoneDiamond state={{ met: true }} />
-      Done
-    </span>
-    <span>
-      <MilestoneDiamond state={{ on: true, late: true }} />
-      Late
-    </span>
-    <span>
-      <MilestoneDiamond state={{ on: true, done: true }} />
-      Project end
-    </span>
-    <span>
-      <i className="sttodaykey" />
-      Today
-    </span>
-  </div>
-);
 
 /** An aim's week on desktop: done solid, planned striped, the aim as a tick. Its words are beside it and in the row's name. */
 function AimBar(props: { aim: WeekAim }) {
@@ -248,7 +227,7 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
           <Icon name="chevron-right" size={16} />
         </button>
       )}
-      {rows.length > 0 && <Legend />}
+      {rows.length > 0 && <TimelineKey marks={['on', 'end', 'done', 'late']} today className="stlegend" />}
     </section>
   );
 }
@@ -295,7 +274,7 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
   const { wk, phone } = props;
   const nav = useNav();
   const meta = `${wk.range} · ${wk.planned ? 'Planned' : 'Not planned'}`;
-  const missed = wk.missed ? plural(wk.missed, 'missed block') : '';
+  const missed = wk.missed ? `${plural(wk.missed, 'block')} to answer` : '';
   const toToday = () => nav.go('today', wk.missed ? { open: 'to-schedule' } : {});
   // Each ends in a space, not drawn at the end of its line, so the row's words read apart (WCAG 2.5.3 Label in Name).
   const due = wk.due ? (
@@ -350,9 +329,9 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
       {missed && (
         <span className="stmissed">
           <Icon name="no-answer" size={16} />
-          <button type="button" className="link" onClick={toToday}>
+          <Button type="button" variant="link" onClick={toToday}>
             {missed}
-          </button>
+          </Button>
         </span>
       )}
     </section>
@@ -439,7 +418,7 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
                 {counts.total > 0 && !(lastWeek && !planned) && counts.late > 0 && (
                   <>
                     {' · '}
-                    <span className="latetext">{`${counts.late} late`}</span>
+                    <span className="latetext">{`${counts.late} overdue`}</span>
                   </>
                 )}
               </p>

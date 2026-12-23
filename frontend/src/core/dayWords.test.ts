@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DayListRow } from './dayList';
-import { dayListTitle, listCount, minutesSaid, rowWords, whenWords } from './dayWords';
+import { dayListTitle, listCount, rowWords, whenWords } from './dayWords';
 import type { Task } from './types';
+import { spokenMinutes } from './dates';
 
 const WED = '2026-12-09';
 const row = (extra: Partial<DayListRow> = {}, task: Partial<Task> = {}): DayListRow => ({
@@ -67,11 +68,11 @@ describe('listCount', () => {
   });
 });
 
-describe('minutesSaid', () => {
+describe('spokenMinutes', () => {
   it('says minutes and hours in words', () => {
-    expect(minutesSaid(1)).toBe('1 minute');
-    expect(minutesSaid(60)).toBe('1 hour');
-    expect(minutesSaid(150)).toBe('2 hours 30 minutes');
+    expect(spokenMinutes(1)).toBe('1 minute');
+    expect(spokenMinutes(60)).toBe('1 hour');
+    expect(spokenMinutes(150)).toBe('2 hours 30 minutes');
   });
 });
 

@@ -8,6 +8,7 @@
 // so one Undo puts the item back as it arrived.
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { keyFace, RETURN } from '../../components/ds/Button';
 import type { FormEvent, ReactNode, RefObject } from 'react';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { nowInstant } from '../../../core/dates';
@@ -110,7 +111,7 @@ export function Item(props: {
   const plainCap = (k: string) =>
     !phone && (
       <kbd className="keycap" aria-hidden="true">
-        {k}
+        {keyFace(k)}
       </kbd>
     );
 
@@ -187,7 +188,7 @@ export function Item(props: {
     const tidied = tidyTitle(task.title, found);
     if (!(await props.save({ link_offers_answered: answered, ...(tidied !== task.title ? { title: tidied } : {}) }))) return;
     toLinks.current = true;
-    toast.show('Link added.', { undo: props.undo, ...(tidied !== task.title ? { spoken: `Name: ${tidied}.` } : {}) });
+    toast.show(`Added a link to ${tidied}.`, { undo: props.undo });
   };
   const dismissLink = async (found: FoundLink) => {
     root.current?.querySelector<HTMLElement>('input[type="range"]')?.focus();
@@ -447,7 +448,7 @@ function TitleForm(props: {
       <div className="row">
         <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="submit">
           Save
-          {props.cap('↩')}
+          {props.cap(RETURN)}
         </Button>
         <Button size="compact" className={phone ? 'grow' : undefined} type="button" onClick={props.onClose}>
           Cancel

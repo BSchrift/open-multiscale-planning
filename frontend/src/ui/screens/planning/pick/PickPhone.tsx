@@ -5,6 +5,7 @@
 // and the strip's.
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { Icon } from '../../../components/ds/Icon';
 import { formatMinutes } from '../../../../core/dates';
 import { Sheet } from '../../../components/Sheet';
 import { useNextName } from '../WeekFit';
@@ -82,7 +83,7 @@ export function PickPhone(props: PickProps) {
             </Button>
           )}
           <button ref={moreRef} className="pkmore" type="button" aria-haspopup="dialog" aria-label="More: change aims, select" onClick={() => setSheet('menu')}>
-            ⋯
+            <Icon name="more" />
           </button>
         </div>
         {props.tags.slot}

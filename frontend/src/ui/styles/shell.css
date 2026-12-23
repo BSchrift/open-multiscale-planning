@@ -75,6 +75,7 @@ p {
   font-family: var(--font);
   color: var(--ink-3);
   text-align: center;
+  flex-direction: column;
 }
 
 [data-layout] {
@@ -187,10 +188,10 @@ p {
   inset: env(safe-area-inset-top) 0 0;
   display: flex;
   flex-direction: column;
-  gap: calc(var(--space-4) + var(--space-1));
+  gap: var(--space-4);
   overflow-y: auto;
   /* Room for the tab bar and a docked tray above it, as when the page stopped at the tab bar. */
-  --pane-start: calc(var(--space-4) + var(--space-1));
+  --pane-start: var(--space-4);
   padding: var(--pane-start) var(--space-4) calc(calc(var(--space-12) + var(--space-3)) + max(var(--space-2), env(safe-area-inset-bottom)) + calc(var(--space-16) + var(--space-6) + var(--space-1)));
   scroll-padding-bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 76px);
 }
@@ -218,6 +219,16 @@ p {
   bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 12px);
 }
 
+/* The + goes while a block being placed is docked at the foot, or a raised block asks how it went: each holds the view's
+   one fill. */
+[data-layout='phone']:has(.pane[aria-hidden='false'] :is(.tray.dragbar, .rcans)) .fab {
+  display: none;
+}
+
+[data-layout='phone'] .tray.dragbar {
+  right: var(--space-4);
+}
+
 /* The docked tray clears the tab bar and the home indicator, centred on the + button beside it. */
 [data-layout='phone'] .tray {
   bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 16px);
@@ -236,15 +247,14 @@ p {
   bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 84px);
 }
 
-/* Over a sheet or Process there's no tab bar, and the bottom is busy, so the toast drops from the top. */
+/* Over a sheet or Process there's no tab bar: the toast sits at the foot of the screen, never over a sheet's head. */
 [data-layout='phone']:has(.sheet, .pxflow) .toast {
-  top: calc(env(safe-area-inset-top) + var(--space-2));
-  bottom: auto;
+  bottom: max(var(--space-2), env(safe-area-inset-bottom));
 }
 
-/* Above a bar docked at the foot, such as Process's buttons or a flow's Continue, by its height as Toast.tsx measures it.
-   Over a sheet it still drops from the top. */
-[data-layout]:not(:has(.sheet)) .toast[data-docked] {
+/* Above a bar docked at the foot, such as Process's buttons, a flow's Continue or an open sheet's pinned footer, by its
+   height as Toast.tsx measures it. */
+[data-layout] .toast[data-docked] {
   top: auto;
   bottom: calc(var(--dock) + var(--space-2));
   /* At the largest text sizes it scrolls rather than run off the top of the screen. */
@@ -260,7 +270,7 @@ p {
 }
 
 /* In an edit sheet, Pause, Finish, Drop or Delete sit apart from Save and Cancel. */
-[data-layout='phone'] .sheet .editor > .row:has(> .btn.pri) ~ *,
+[data-layout='phone'] .sheet .editor > :is(.row, .actionbar):has(> .btn.pri) ~ *,
 [data-layout='phone'] .sheet > form.editor ~ div {
   margin-top: var(--space-2);
   padding-top: var(--space-4);
@@ -292,9 +302,9 @@ p {
   scroll-padding-bottom: calc(max(var(--space-8), env(safe-area-inset-bottom)) + max(var(--tap), calc(var(--lh-label) + 2 * var(--space-2) + 2 * var(--border-hairline))) + var(--space-4));
 }
 
-/* A form's buttons stay at the foot of its sheet, in reach while the form scrolls under them, as Capture's Save does
-   (capture.css): with the keyboard up, a sheet has room for only a few fields. */
-[data-layout='phone'] .sheet form > .row:last-child:has(> .btn.pri) {
+/* A form's or a sheet's own buttons stay at the foot of the sheet, in reach while the rest scrolls under them, as
+   Capture's Save does (capture.css): with the keyboard up, a sheet has room for only a few fields. */
+[data-layout='phone'] :is(.sheet, .sheet form) > :is(.row, .actionbar):last-child:has(> .btn.pri) {
   position: sticky;
   bottom: 0;
   background: var(--raised);
@@ -356,9 +366,14 @@ p {
   background: var(--card);
   box-shadow: var(--shadow-3);
   text-align: center;
-  animation: ck-in var(--dur-slow) var(--ease) both;
   /* Moved so its check lands on the page's, where Toast.tsx found one. */
   translate: var(--land, none);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .clearcard {
+    animation: ck-in var(--dur-slow) var(--ease) both;
+  }
 }
 
 /* The card's DoneCheck: the ring draws, then the tick. */
@@ -370,12 +385,22 @@ p {
   stroke-dasharray: 151;
   transform: rotate(-90deg);
   transform-origin: 50% 50%;
-  animation: ck-ring var(--dur-slow) var(--ease) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .clearcard .doneck circle {
+    animation: ck-ring var(--dur-slow) var(--ease) both;
+  }
 }
 
 .clearcard .doneck path {
   stroke-dasharray: 32;
-  animation: ck-tick var(--dur-slow) var(--dur-slow) var(--ease) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .clearcard .doneck path {
+    animation: ck-tick var(--dur-slow) var(--dur-slow) var(--ease) both;
+  }
 }
 
 .cleartitle {
@@ -459,21 +484,21 @@ p {
   }
 }
 
-/* Toast with an action. The words take at least 12em beside Undo, so at the accessibility text sizes, where that's
-   wider than the screen, Undo wraps under them rather than being pushed off the edge. */
-.toast.withaction {
+/* A toast, on the one reverse surface: its words, its action if it has one, then ×. The words take at least 12em, so at
+   the accessibility text sizes, where that's wider than the screen, the action wraps under them rather than being pushed
+   off the edge. */
+.toast {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0 var(--space-3);
+  gap: 0 var(--space-2);
   padding-right: var(--space-1);
 }
 
-.toast.withaction > span:first-child {
+.toastwords {
   flex: 1 1 12em;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .toastact {
@@ -487,9 +512,16 @@ p {
   font-weight: var(--fw-strong);
 }
 
+[data-layout] .toast .btn.toastclose {
+  color: var(--ink-action);
+}
+
 /* The ring sits on the toast, where the usual blue is too faint. */
 .toastact:focus-visible,
-.pktoast button:focus-visible {
+.toastclose:focus-visible,
+.pktoast button:focus-visible,
+.plundo button:focus-visible,
+.planundo button:focus-visible {
   outline-color: var(--ink-action);
 }
 
@@ -725,6 +757,7 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
@@ -736,4 +769,165 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* A field's placeholder: --ink-3 at full strength, as browsers fade it by default. */
+::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+/* An invalid field: a 2px --danger edge, its error under it with the warning icon, tied by aria-describedby. */
+:is(.field, input, textarea, select)[aria-invalid='true'] {
+  border-color: var(--danger);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--danger);
+}
+
+/* Sheet (Sheet.tsx). Its panel sets the ink and Body size, so no sheet takes the grey or Label size of what it opens
+   from. */
+.sheet {
+  color: var(--ink);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+/* Every layer comes in one of two ways. On phone a sheet rises while its scrim fades in; on desktop a sheet, popover or
+   menu, and a toast on both, fades and lifts 8px. They move by translate, not transform, which stays the layer's own, and
+   end with none, so a sheet opened inside one is never held in its box. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout='phone'] :is(.sheet, .imenu) {
+    animation: layer-rise var(--dur-slow) var(--ease);
+  }
+
+  [data-layout='phone'] :is(.scrim, .menucatch),
+  [data-layout='desktop'] :is(.overlay, .capoverlay) {
+    animation: layer-fade var(--dur-medium) var(--ease);
+  }
+
+  [data-layout='desktop'] :is(.sheet, .popover, .cmenu, .capsheet),
+  .toast {
+    animation: layer-lift var(--dur-medium) var(--ease);
+  }
+}
+
+/* With less motion they only fade. */
+@media (prefers-reduced-motion: reduce) {
+  :is(.sheet, .imenu, .cmenu, .popover, .capsheet, .toast, .scrim, .overlay) {
+    animation: layer-fade var(--dur-medium) var(--ease) !important;
+  }
+}
+
+@keyframes layer-rise {
+  from {
+    translate: 0 calc(100% * var(--motion-distance));
+  }
+}
+
+@keyframes layer-lift {
+  from {
+    opacity: 0;
+    translate: 0 calc(var(--space-2) * var(--motion-distance));
+  }
+}
+
+@keyframes layer-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Its head: the title at Heading in ink at the start, the way out at the end, a hairline only while the body scrolls. */
+.sheet.headed {
+  padding-top: 0;
+}
+
+.sheethead {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-raised);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--space-4));
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  border-bottom: 1px solid transparent;
+  background: var(--raised);
+}
+
+.sheethead[data-scrolled] {
+  border-bottom-color: var(--hairline);
+}
+
+.sheethead > h2 {
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-strong);
+  overflow-wrap: break-word;
+}
+
+/* The sheet head's close is a tap on both layouts. */
+[data-layout] .sheethead > .btn {
+  flex: none;
+  min-width: var(--tap);
+  min-height: var(--tap);
+}
+
+/* On desktop a sheet with a head is never taller than its window less gutters: its body scrolls between head and foot. */
+[data-layout='desktop'] .sheet.headed {
+  max-height: calc(100vh - var(--space-16) - var(--space-16));
+  max-height: calc(100dvh - var(--space-16) - var(--space-16));
+  overflow-y: auto;
+}
+
+/* Its pinned footer, on --raised, marked data-dock. */
+.sheet:has(> .sheetfoot) {
+  padding-bottom: 0;
+}
+
+.sheetfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-raised);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--space-4));
+  padding: var(--space-2) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--hairline);
+  background: var(--raised);
+}
+
+/* The phone's grabber, the strip a finger drags the sheet down by. */
+.sheetgrab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--space-4);
+  margin-top: calc(-1 * var(--space-3));
+  touch-action: none;
+}
+
+.sheet.headed > .sheetgrab {
+  margin-top: 0;
+}
+
+.grabber {
+  width: var(--space-8);
+  height: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--line);
+}
+
+/* Editors open tall; pickers at their content's height, capped at the window less gutters, the body scrolling. */
+[data-layout='phone'] .sheet.tall {
+  height: min(86vh, var(--sheet-room));
+  height: min(86dvh, var(--sheet-room));
+}
+
+[data-layout='desktop'] .sheet.tall {
+  height: min(88vh, 820px);
+  overflow-y: auto;
 }

@@ -38,6 +38,23 @@ describe('the retired verbs', () => {
   });
 });
 
+// One word for each thing done, scoped to where a losing word was used (docs/design.md#words).
+describe('the word table', () => {
+  it.each([
+    'Move…', 'Ignored at last planning', "Erase this device's data", 'Freed 2h.', 'Exit', 'Got it', '3 still in your Inbox', 'New goal', 'New task in Home', 'New milestone', '+ Task', 'Plan your week',
+    'Schedule one at a time', 'Behind pace', '3 projects late', '22m spent', '1h delivered of 3h planned', 'Logged 30m', 'Log 15m', 'Save Partly', 'Show 3 done', 'Hide done', '2 missed blocks', 'Details',
+  ])('retires %s', (text) => expect(retired('ui/screens/a.tsx', text)).toBe(true));
+
+  it.each([
+    'Move to…', 'Not picked at last planning', "Delete this device's data?", 'Save and exit', '3 to sort in Inbox', 'Add goal', 'Add task to Home', 'Goal name', 'Start planning', 'Keep going', 'Schedule…', 'Behind', 'Overdue',
+    '1h worked of 3h planned', 'Answered Piano with Some, 15m worked.', '2 blocks to answer', 'Answer', 'Open', 'Add details',
+  ])('keeps %s', (text) => expect(retired('ui/screens/a.tsx', text)).toBe(false));
+
+  it("keeps Pick's reason for a new milestone, which adds nothing", () => {
+    expect(retired('ui/screens/planning/pick/model.ts', 'New milestone')).toBe(false);
+  });
+});
+
 describe('the source check', () => {
   it('reads labels, names, titles, toasts and the strings the app works out', () => {
     const tsx = `export const A = () => <div title="Move date">
@@ -71,8 +88,6 @@ describe('the source check', () => {
     const tsx = `<>
       <Button aria-label={\`Keep \${t.title} in the plan\`}>Add to this week</Button>
       <Button aria-label={\`Mark project done: \${title}\`}>Mark project done</Button>
-      <Button aria-label={\`Add task to \${goal}\`}>+ Task</Button>
-      <Button aria-label={\`New goal for \${g}\`}>+ New goal</Button>
       <section aria-label="Planning"><h2>This week</h2></section>
       <button aria-label={\`Edit milestone \${m}\`}><span>Milestone: {m}</span><span>{meta}</span></button>
     </>`;
@@ -100,7 +115,7 @@ describe('the app', () => {
 
   it('says each thing in the words of the glossary', () => {
     const found = [
-      ...files('src', /\.tsx?$/, /\.test\.tsx?$|-testing\.ts$|\/verbs\.ts$/).flatMap((f) => sourceOffences(f, readFileSync(join(frontend, f), 'utf8'))),
+      ...files('src', /\.tsx?$/, /\.test\.tsx?$|-testing\.ts$|\/styles\/\w+\.ts$|\/capacitor-checks\.ts$/).flatMap((f) => sourceOffences(f, readFileSync(join(frontend, f), 'utf8'))),
       ...files('electron', /\.ts$/, /\.test\.ts$|\/e2e\//).flatMap((f) => sourceOffences(f, readFileSync(join(frontend, f), 'utf8'))),
       ...files('ios/App', /\.swift$/, /Tests\/|UITests\/|CapApp-SPM/).flatMap((f) => swiftOffences(f, readFileSync(join(frontend, f), 'utf8'))),
     ];

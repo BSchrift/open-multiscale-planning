@@ -11,11 +11,12 @@ import { deleteTasks } from '../../../core/tasks';
 import { useApp, useQuery } from '../../app/store';
 import { useFocusLanding } from '../useFocusLanding';
 import { useUndoable } from '../useUndoable';
+import { Button } from '../ds/Button';
 
 const items = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
 
-export function SelectBar(props: { selected: readonly InboxRow[]; total: number; phone: boolean; onDone(gone: readonly string[]): void }) {
-  const { selected, phone } = props;
+export function SelectBar(props: { selected: readonly InboxRow[]; total: number; onDone(gone: readonly string[]): void }) {
+  const { selected } = props;
   const { clock } = useApp();
   const land = useFocusLanding();
   // Each action comes back with what it wrote, for the undo history.
@@ -28,7 +29,6 @@ export function SelectBar(props: { selected: readonly InboxRow[]; total: number;
 
   const n = selected.length;
   const project = projects.find((p) => p.id === to);
-  const size = phone ? 'btn' : 'btn sm';
 
   const apply = async (fn: (w: Writer, ids: readonly string[]) => Promise<PlanChange>, message: string, name: string) => {
     if (pending || n === 0) return;
@@ -52,12 +52,12 @@ export function SelectBar(props: { selected: readonly InboxRow[]; total: number;
     return (
       <div ref={bar} className="inboxacts" role="alert">
         <span className="strong small">Delete {items(n)}?</span>
-        <button className={`${size} pri`} type="button" disabled={n === 0 || pending} onClick={remove}>
+        <Button variant="destructive" filled size="compact" type="button" disabled={n === 0} pending={pending} onClick={remove}>
           Yes, delete
-        </button>
-        <button className={size} type="button" data-keep onClick={() => ask(false)}>
+        </Button>
+        <Button size="compact" type="button" data-keep onClick={() => ask(false)}>
           Cancel
-        </button>
+        </Button>
       </div>
     );
   }
@@ -73,17 +73,17 @@ export function SelectBar(props: { selected: readonly InboxRow[]; total: number;
               </option>
             ))}
           </select>
-          <button className={size} type="button" disabled={!project || n === 0 || pending} onClick={add}>
+          <Button size="compact" type="button" disabled={!project || n === 0} pending={pending} onClick={add}>
             Add
-          </button>
+          </Button>
         </span>
       )}
-      <button className={size} type="button" disabled={n === 0 || pending} onClick={oneOffs}>
+      <Button size="compact" type="button" disabled={n === 0} pending={pending} onClick={oneOffs}>
         Make one offs
-      </button>
-      <button className={size} type="button" data-delete disabled={n === 0} onClick={() => ask(true)}>
+      </Button>
+      <Button variant="destructive" size="compact" type="button" data-delete disabled={n === 0} onClick={() => ask(true)}>
         Delete…
-      </button>
+      </Button>
     </div>
   );
 }

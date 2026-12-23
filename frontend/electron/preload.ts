@@ -22,6 +22,10 @@ ipcRenderer.on('edit:undo', () => {
   if (!undo?.()) ipcRenderer.send('edit:text-undo');
 });
 
+// Whether an assistive app reads the screen, kept up to date as VoiceOver is turned on and off.
+let screenReader = ipcRenderer.sendSync('screen-reader:get') === true;
+ipcRenderer.on('screen-reader', (_event, on: boolean) => void (screenReader = on));
+
 const bridge: ElectronBridge = {
   signInRedirectUri: ipcRenderer.sendSync('app:signin-uri') as string,
   db: {
@@ -56,6 +60,7 @@ const bridge: ElectronBridge = {
       if (undo === listener) undo = undefined;
     };
   },
+  screenReader: () => screenReader,
   setUndoItem: (item) => ipcRenderer.send('edit:undo-item', item),
   updates: {
     install: (release) => ipcRenderer.invoke('updates:install', release),

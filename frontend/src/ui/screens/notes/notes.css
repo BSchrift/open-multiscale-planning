@@ -125,7 +125,7 @@
 /* A saved link's title has nowhere to break. */
 [data-layout] .ntitle {
   font-weight: var(--fw-strong);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; min-width: 0;
 }
 
 [data-layout] .nbody {

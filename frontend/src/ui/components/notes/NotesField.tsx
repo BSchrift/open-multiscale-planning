@@ -2,6 +2,7 @@
 // the selection, and so do ⌘B and ⌘I (Ctrl on other systems). Once written, it shows formatted until it's tapped. The
 // field stops at the limit, and from 90% of it a count shows.
 
+import { Button } from '../ds/Button';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { MAX_NOTES, toggleList, wrapLink, wrapMark } from '../../../core/notes';
@@ -88,9 +89,9 @@ export function NotesField(props: {
           <span className="notesname" id={ids.label}>
             Description
           </span>
-          <button className="link small notesedit" type="button" aria-label="Edit description" onClick={edit}>
+          <Button variant="link" className="small notesedit" type="button" aria-label="Edit description" onClick={edit}>
             Edit
-          </button>
+          </Button>
         </div>
         {/* A tap anywhere but on a link edits it too; Edit is the way in by keyboard. */}
         <div role="group" aria-labelledby={ids.label} onClick={(event) => !(event.target as Element).closest('a') && edit()}>
@@ -113,7 +114,7 @@ export function NotesField(props: {
               className={`notestool ${tool.className}`}
               type="button"
               aria-label={tool.label}
-              title={tool.label}
+              data-tip={tool.label}
               // Keeps the field's focus and selection, and the phone's keyboard up.
               onPointerDown={(event) => event.preventDefault()}
               onClick={() => use(tool.make)}

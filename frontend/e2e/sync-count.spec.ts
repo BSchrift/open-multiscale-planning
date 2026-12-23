@@ -31,8 +31,9 @@ async function signedInAndStill(page: Page, baseURL: string) {
   await signIn(page);
   await page.reload();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
-  // Today drawn: it saves any planning task due, which goes 2 seconds later. Past that, the clock stops.
-  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  // Today drawn, with the first stretch's planning task it saves once it has: that goes 2 seconds later, and past it the
+  // clock stops. A heading alone isn't enough, as Today can save the task after it, with the clock already still.
+  await expect(page.getByRole('region', { name: 'Plan your first stretch' })).toBeVisible();
   await page.clock.pauseAt(NOW.getTime() + 60_000);
   const syncsAsked = () => requests.filter((request) => request.url().endsWith('/sync')).length;
   const answered = () => expect.poll(() => syncsAsked() > 0 && api.syncs === syncsAsked()).toBe(true);
@@ -64,7 +65,7 @@ async function capture(page: Page, phone: boolean, title: string) {
   else {
     // Desktop's stays open a moment to say so, on the clock that stopped.
     await field.press('Enter');
-    await expect(dialog.getByRole('status')).toContainText('Saved to Inbox');
+    await expect(dialog.getByRole('status')).toContainText(/^\s*Saved .+ to Inbox\./);
     await page.keyboard.press('Escape');
   }
   await expect(dialog).toHaveCount(0);

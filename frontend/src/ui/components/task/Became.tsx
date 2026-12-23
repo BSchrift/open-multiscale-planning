@@ -1,6 +1,7 @@
 // The link from a finished Inbox item to the project, practice or goal Process made of it, wherever the item shows. A
 // project opens its page; a practice or goal opens on the Goals page.
 
+import { Button } from '../ds/Button';
 import { getRecord } from '../../../core/records';
 import type { Task } from '../../../core/types';
 import { useNav } from '../../app/nav';
@@ -20,8 +21,8 @@ export function Became(props: { became: NonNullable<Task['became']>; onGo?(): vo
     nav.go('goals', type === 'project' ? { project: id } : { show: id });
   };
   return (
-    <button className={layout === 'phone' ? 'link' : 'link small'} type="button" onClick={go}>
+    <Button variant="link" className={layout === 'phone' ? undefined : 'small'} type="button" onClick={go}>
       {`Became the ${NAMES[type]} ${record.title}`}
-    </button>
+    </Button>
   );
 }

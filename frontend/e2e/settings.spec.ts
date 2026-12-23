@@ -105,7 +105,7 @@ test('edits settings in place', async ({ page }, info) => {
   await cal.getByRole('combobox', { name: 'Work' }).selectOption('info');
   await expect(hours.getByText('105h a week for projects and 105h for one offs.')).toBeVisible();
   await cal.getByRole('button', { name: 'Refresh' }).click();
-  await expect(page.getByText('Sign in first.')).toBeVisible();
+  await expect(page.getByText("Couldn't reach Google Calendar: you're signed out.")).toBeVisible();
 
   // Away dates.
   const away = p.getByRole('region', { name: 'Away dates' });

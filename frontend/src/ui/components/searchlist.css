@@ -26,7 +26,7 @@
 
 /* The row Enter adds to: the finder's own tint, with names in ink. */
 [data-layout] .pkopt[aria-selected='true'] {
-  background: var(--accent-tint);
+  background: var(--wash);
   box-shadow: inset 4px 0 0 var(--accent);
 }
 
@@ -182,7 +182,7 @@
 }
 
 /* A project's mark: the row's gap spaces it from the name. */
-[data-layout] .pkopt > .projmark {
+[data-layout] .pkopt > .kindmark {
   margin-right: 0;
 }
 
@@ -285,5 +285,5 @@
 
 [data-layout='phone'] .findfield .pktitle {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; min-width: 0;
 }

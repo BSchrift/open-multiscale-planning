@@ -39,7 +39,7 @@ for (const theme of ['light', 'dark'] as const) {
     await popup.getByRole('switch', { name: 'Deadline' }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: shots(`popup-deadline-${info.project.name}-${theme}`) });
     await popup.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Saved Buy stamps.')).toBeVisible();
+    await expect(page.getByText('Changed Buy stamps.')).toBeVisible();
     await expect.poll(async () => (await readRecord(page, 'task', 'stamps'))?.deadline).toBe(true);
   });
 }
@@ -64,7 +64,7 @@ test("an Inbox item takes a day and a time range, and stays in the Inbox", async
     await page.screenshot({ path: shots('popup-between-phone-largest-text-light') });
   }
   await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved Pick up the parcel.')).toBeVisible();
+  await expect(page.getByText('Changed Pick up the parcel.')).toBeVisible();
   await expect(pane(page, 'Inbox').getByRole('button', { name: 'Pick up the parcel', exact: true })).toBeVisible();
   await expect.poll(async () => readRecord(page, 'task', 'parcel')).toMatchObject({ kind: 'inbox', next_due: '2026-11-02', between_from: 900, between_to: 1020 });
 });

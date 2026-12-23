@@ -48,7 +48,7 @@
   color: var(--ink);
   font: inherit;
   text-align: left;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; min-width: 0;
 }
 
 [data-layout] .taskpopname > span:first-child {
@@ -154,7 +154,6 @@
   width: min(480px, calc(100vw - 48px));
   max-width: none;
   max-height: 70vh;
-  animation: taskpop-in var(--dur-medium) var(--ease);
 }
 
 /* On phone, above the keyboard and above any sheet it opened from, such as a block's. */
@@ -163,7 +162,6 @@
   max-height: min(70vh, var(--sheet-room));
   max-height: min(70dvh, var(--sheet-room));
   padding-bottom: 0;
-  animation: taskpop-up var(--dur-slow) var(--ease);
 }
 
 [data-layout='phone'] .scrim:has(+ .sheet.taskpop) {
@@ -172,6 +170,11 @@
 
 [data-layout='phone'] .taskpoptop {
   padding-top: 0;
+}
+
+/* The strip the grabber sits in, across the sheet's top, drags it closed. */
+[data-layout='phone'] .taskpopdrag {
+  touch-action: none;
 }
 
 [data-layout='phone'] .taskpopgrab {
@@ -208,25 +211,6 @@
 [data-layout='phone'] .sheet.taskpop.big .taskpopbody {
   flex: none;
   overflow: visible;
-}
-
-@keyframes taskpop-up {
-  from {
-    transform: translateY(100%);
-  }
-}
-
-@keyframes taskpop-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-layout] .sheet.taskpop {
-    animation: none;
-  }
 }
 
 /* Opened from a block on a calendar: that block's own section, set apart above the task's fields. */

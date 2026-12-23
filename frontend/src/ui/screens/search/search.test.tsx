@@ -35,7 +35,7 @@ describe('Search', () => {
   it('opens on its field with the chips and nothing else, then lists open tasks, notes and done ones, each named with its kind', async () => {
     await open();
     await waitFor(() => expect(field()).toHaveFocus());
-    expect(screen.getByRole('dialog', { name: 'Search' })).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('dialog', { name: 'Search' })).toHaveAttribute('data-layer');
     expect(within(screen.getByRole('toolbar', { name: 'Show only' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Tasks', 'Notes', 'Done']);
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(field()).toHaveAttribute('aria-expanded', 'false');
@@ -52,7 +52,7 @@ describe('Search', () => {
       'Fence repair 3, done task, Done Sep 3, One offs',
       'Fence repair 2, done task, Done Sep 2, One offs',
       'Fence repair 1, done task, Done Sep 1, One offs',
-      'Show all 7 done',
+      'All 7 done',
       'New fence, Goal',
     ]);
     expect(field()).toHaveAttribute('aria-expanded', 'true');
@@ -94,7 +94,7 @@ describe('Search', () => {
     await userEvent.keyboard('{PageUp}');
     expect(lit()).toHaveAccessibleName('Fence paint, Inbox task, tags: errands');
     await userEvent.keyboard('{End}{ArrowUp}');
-    expect(lit()).toHaveAccessibleName('Show all 7 done');
+    expect(lit()).toHaveAccessibleName('All 7 done');
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(groups()).toEqual(['Done']));
     expect(options()).toHaveLength(7);

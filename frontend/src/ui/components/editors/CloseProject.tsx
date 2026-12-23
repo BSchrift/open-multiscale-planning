@@ -7,7 +7,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { backlogTitle } from '../../../core/backlog';
-import { addDays, addMonths, formatDate, formatMinutes, isDay, today } from '../../../core/dates';
+import { addDays, addMonths, formatDate, formatMinutes, isDay, spokenMinutes, today } from '../../../core/dates';
 import { doneDateError, minutesLeft, moveDone } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import { status } from '../../../core/status';
@@ -23,11 +23,11 @@ import { useToast } from '../Toast';
 import { usePlanChange } from './usePlanChange';
 import { PlacePicker } from './PlacePicker';
 import type { PlaceGroup, PlaceOption } from './PlacePicker';
-import { sayMinutes } from './PracticeSchedule';
 import { Button } from '../ds/Button';
 import { useFieldError } from '../ds/Controls';
 import { Icon } from '../ds/Icon';
 import './close.css';
+import { oneSentence } from '../../../core/sentence';
 
 /** A new end date, with 2 weeks, 1 month and 3 months as shortcuts from the end, or from today once it has passed. */
 function ChangeEndDate(props: { plan: ProjectPlan; ctx: PlanContext; onDone?(): void }) {
@@ -187,8 +187,7 @@ function closedSaid(name: string, state: 'finished' | 'dropped', outcomes: reado
     .filter(([count]) => count > 0)
     // Only the first says what was counted.
     .map(([count, say], i) => say(i === 0 ? ` ${count === 1 ? 'task' : 'tasks'}` : ''));
-  const said = parts.join(', ');
-  return `${state === 'finished' ? `Marked ${name} done.` : `Dropped ${name}.`} ${said.charAt(0).toUpperCase()}${said.slice(1)}.`;
+  return oneSentence(state === 'finished' ? `Marked ${name} done.` : `Dropped ${name}.`, ...parts);
 }
 
 /**
@@ -312,7 +311,7 @@ export function CloseDialog(props: {
               {min > 0 && (
                 <span className="clmeta">
                   <span aria-hidden="true">{formatMinutes(min)}</span>
-                  <span className="sr">{sayMinutes(min)}</span>
+                  <span className="sr">{spokenMinutes(min)}</span>
                 </span>
               )}
             </span>
@@ -331,7 +330,7 @@ export function CloseDialog(props: {
           type="button"
           aria-haspopup="dialog"
           aria-expanded={open === t.id}
-          aria-label={[t.title, min > 0 ? sayMinutes(min) : '', shown].filter(Boolean).join(', ')}
+          aria-label={[t.title, min > 0 ? spokenMinutes(min) : '', shown].filter(Boolean).join(', ')}
           onClick={() => setOpen(open === t.id ? null : t.id)}
         >
           <span className="clmain">
@@ -394,7 +393,7 @@ export function CloseDialog(props: {
   const picking = open === ALL ? bulkLabel : tasks.find((t) => t.id === open)?.title;
 
   return (
-    <Sheet label={title} className={`cldlg${big ? ' clbig' : n > 6 ? ' clscroll' : ''}`} onClose={esc}>
+    <Sheet label={title} ownTop className={`cldlg${big ? ' clbig' : n > 6 ? ' clscroll' : ''}`} onClose={esc}>
       <div className="cltop" onPointerDown={phone ? (event) => dragToClose(event, esc) : undefined}>
         {phone && <div className="clgrab" aria-hidden="true" />}
         <h2 ref={heading} tabIndex={-1}>

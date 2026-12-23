@@ -19,7 +19,7 @@ import { instantAt } from './time-testing';
 import type { Settings } from './types';
 import { openTestDb } from '../platform/node-sqlite';
 
-// Quarters, the last one planned: Jan 1 to Mar 31 is next, and its planning opens on Thursday, Dec 24, in Chicago.
+// Quarters, the last one planned: Jan 1 to Mar 31 is next, and its planning opens on Thursday Dec 24, in Chicago.
 const ZONE = 'America/Chicago';
 const at = (date: string, time: string) => instantAt(date, time, ZONE);
 const NEXT = { start: '2027-01-01', end: '2027-03-31' };

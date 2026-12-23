@@ -16,7 +16,7 @@ import { getRecord, listRecords, SETTINGS_ID, transact } from './records';
 import type { Writer } from './records';
 import { openTestDb } from '../platform/node-sqlite';
 
-// Friday, Dec 25 in Chicago: Jan 1 to Mar 31 is due, and the week of Dec 28 is next.
+// Friday Dec 25 in Chicago: Jan 1 to Mar 31 is due, and the week of Dec 28 is next.
 const ZONE = 'America/Chicago';
 const at = (date: string, time: string) => localToInstant(date, Number(time.slice(0, 2)) * 60 + Number(time.slice(3)), ZONE);
 const STRETCH = { stretch: { start: '2027-01-01', end: '2027-03-31' }, first: false };

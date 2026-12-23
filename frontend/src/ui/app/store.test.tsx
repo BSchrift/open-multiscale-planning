@@ -329,7 +329,7 @@ describe('useMutation', () => {
     }
     const platform = await setup(<Bad />);
     await userEvent.click(screen.getByText('go'));
-    await screen.findByText("Couldn't save that. Try again.");
+    await screen.findByText("Couldn't save your change.");
     expect(await platform.db.all('SELECT * FROM records')).toEqual([]);
     spy.mockRestore();
   });

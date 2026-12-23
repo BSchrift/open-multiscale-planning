@@ -48,7 +48,7 @@ test('phone: a toast sits above Process\'s buttons, from the Inbox or from plann
   await card(page).getByRole('button', { name: 'Skip' }).click();
   await expect(toast(page)).toContainText('Skipped Fix the gate.');
   await expectAbove(page, thumb);
-  await card(page).getByRole('button', { name: /^Back to planning|^Exit$/ }).click();
+  await card(page).getByRole('button', { name: /^Back to planning|^Close$/ }).click();
   await expect(card(page)).toHaveCount(0);
 
   // At larger text the bar is taller, and so is the toast.
@@ -59,7 +59,7 @@ test('phone: a toast sits above Process\'s buttons, from the Inbox or from plann
     await expect(toast(page)).toContainText(/^Skipped/);
     await expectAbove(page, thumb);
     await page.screenshot({ path: info.outputPath(`process-toast-${body}.png`) });
-    await card(page).getByRole('button', { name: /^Back to planning|^Exit$/ }).click();
+    await card(page).getByRole('button', { name: /^Back to planning|^Close$/ }).click();
     await expect(card(page)).toHaveCount(0);
   }
 });

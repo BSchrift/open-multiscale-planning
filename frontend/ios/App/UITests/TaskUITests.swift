@@ -10,9 +10,9 @@ final class TaskUITests: ShellTestCase {
         let app = launchApp(seed: "Seed to schedule", toastsStay: true)
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
-        app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webButton("Edit task Mix the dough, 30m"))
+        app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webButton("Mix the dough, 30m"))
         let rename = app.webButton("Rename Mix the dough")
-        app.tapLabeled("Edit task Mix the dough, 30m", until: rename)
+        app.tapLabeled("Mix the dough, 30m", until: rename)
 
         // A list and italic from the bar, typing on between the marks with the keyboard up. The popup opens with the
         // keyboard down, so the field is tapped first.
@@ -30,7 +30,7 @@ final class TaskUITests: ShellTestCase {
         gone(description)
 
         // Saved, the row carries the mark for details, and the description shows formatted, its marks gone.
-        let row = app.labeled("Edit task Mix the dough, 30m, has details")
+        let row = app.labeled("Mix the dough, 30m, has details")
         app.tap(row, until: app.webButton("Edit description"))
         exists(app.webText(styled: "slowly"))
         exists(app.labeled(startingWith: "Weigh the flour"))
@@ -47,7 +47,7 @@ final class TaskUITests: ShellTestCase {
         // Return in the name saves, as Save does.
         app.tapWeb("Rename Mix the dough")
         app.replaceText(in: app.page.textFields["Name"], with: "Mix the rye dough\n")
-        let renamed = app.labeled("Edit task Mix the rye dough, 1h 30m, has details")
+        let renamed = app.labeled("Mix the rye dough, 1h 30m, has details")
         exists(renamed)
         app.tapWeb("Undo", until: row)
         gone(renamed)

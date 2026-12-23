@@ -204,14 +204,14 @@ test('a held block dragged sideways moves, and a hold on empty time drafts there
   await expect(page.locator('.cev.lifted')).toBeVisible();
   for (let i = 1; i <= 6; i++) await send('move', { x: from.x - 30 * i, y: from.y + 20 * i });
   await send('up', null);
-  const moved = page.getByText(/^Paint the fence is now /);
+  const moved = page.getByText(/^Moved Paint the fence to /);
   await expect(moved).toBeVisible();
   await expect(page.getByRole('slider', { name: /^Paint the fence, 4pm to 5pm/ })).toHaveCount(0);
   await still(page);
   await expect(heading(page)).toHaveText('Today');
   // The day drafts nothing while a block it has just dropped waits for its saved time to come back, which the toast can
   // come before. The line saying how long the time until the next block is free reads the saved time.
-  const [, when] = /is now (\S+) to /.exec((await moved.textContent())!)!;
+  const [, when] = /fence to (\S+) to /.exec((await moved.textContent())!)!;
   await expect(page.getByText(`Free until ${when}`)).toBeVisible();
 
   // Held on the free time after it, at 8:30pm, until a draft appears, then dragged sideways: Capture opens on the draft.
@@ -256,7 +256,7 @@ test('a task captured from a hold on another day leaves that day showing, saved 
   await expect(capture.getByText('Thu Nov 5, 7pm to 8pm')).toBeVisible();
   await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Book dentist');
   await capture.getByRole('combobox', { name: 'Capture to Inbox' }).press('Enter');
-  await expect(page.getByText('Saved to Inbox, Thu Nov 5, 7pm to 8pm')).toBeVisible();
+  await expect(page.getByText(/^Saved .+ to Inbox, Thu Nov 5, 7pm to 8pm\.$/)).toBeVisible();
   await expect(capture).toHaveCount(0);
   await expect(page.getByRole('slider', { name: /^Book dentist, Inbox, 7pm to 8pm/ })).toBeVisible();
   await expect(heading(page)).toHaveText('Thursday');

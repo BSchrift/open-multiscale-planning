@@ -14,6 +14,7 @@ import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { useFieldError } from '../../components/ds/Controls';
 import { Sheet } from '../../components/Sheet';
+import { dragToClose } from '../../components/dragToClose';
 
 export function PopupShell(props: {
   /** The dialog's name: the title as saved. */
@@ -55,11 +56,15 @@ export function PopupShell(props: {
 
   const submit = (event: FormEvent) => (props.save ? props.save.submit(event) : event.preventDefault());
   return (
-    <Sheet label={props.label} className={`taskpop${props.className ? ` ${props.className}` : ''}${big ? ' big' : ''}`} onClose={props.onClose ?? props.leave}>
+    <Sheet label={props.label} ownTop className={`taskpop${props.className ? ` ${props.className}` : ''}${big ? ' big' : ''}`} onClose={props.onClose ?? props.leave}>
       {props.before}
       <form className="taskpopform" onSubmit={submit} noValidate hidden={props.hideForm}>
         <div className="taskpoptop">
-          {phone && <div className="taskpopgrab" aria-hidden="true" />}
+          {phone && (
+            <div className="taskpopdrag" onPointerDown={(event) => dragToClose(event, props.onClose ?? props.leave)}>
+              <div className="taskpopgrab" aria-hidden="true" />
+            </div>
+          )}
           <div className="taskpophead">
             {renaming && props.rename ? (
               <input className="field taskpopnamefield" {...tie.field(!props.name.trim())} aria-label="Name" autoFocus maxLength={MAX_TITLE} value={props.name} onChange={(event) => props.rename!(event.target.value)} />
@@ -97,9 +102,9 @@ export function PopupShell(props: {
         </div>
         <div className="taskpopbar">
           {props.remove && (
-            <button className="link taskpopdelete" type="button" onClick={props.remove.run}>
+            <Button variant="link" className="taskpopdelete" type="button" onClick={props.remove.run}>
               {props.remove.label}
-            </button>
+            </Button>
           )}
           {props.save ? (
             <>

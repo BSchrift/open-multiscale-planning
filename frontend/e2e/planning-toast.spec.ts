@@ -29,8 +29,8 @@ test('phone: a press that puts a toast away still presses the button under it', 
   // The toast stays while the pointer rests on it, and keys don't put it away, so it's still there in Schedule.
   const toast = page.locator('.toast');
   await toast.hover();
-  const steps = page.getByRole('navigation', { name: 'Planning steps' });
-  await steps.getByRole('button', { name: 'Schedule' }).focus();
+  const steps = page.getByRole('tablist', { name: 'Planning steps' });
+  await steps.getByRole('tab', { name: 'Schedule' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'All picked tasks, 0 of 1 placed' })).toBeVisible();
   await expect(toast).toBeVisible();

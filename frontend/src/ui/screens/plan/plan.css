@@ -132,14 +132,6 @@
   margin-top: var(--space-2);
 }
 
-[data-layout='phone'] .planflow .plankey i {
-  width: 1px;
-  height: 14px;
-  vertical-align: -2px;
-  border-radius: 0;
-  background: var(--ink-3);
-}
-
 [data-layout='phone'] .planflow .undated {
   min-height: var(--tap);
   align-items: center;
@@ -403,8 +395,10 @@
 }
 
 [data-layout] .planflow .goalpick .pickrow[aria-pressed='true'] {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
   background: var(--accent-tint);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text);
+  font-weight: var(--fw-strong);
 }
 
 [data-layout] .planflow .planadd {
@@ -463,15 +457,15 @@
 }
 
 [data-layout] .planflow .projblock:hover {
-  border-color: var(--project-ink);
+  border-color: var(--ink);
 }
 
 /* A goal's backlog: goal work, so blue, with a thin solid edge where a project has its thick stripe. */
 [data-layout] .planflow .projblock.ev-backlog,
 [data-layout] .planflow .projblock.c-backlog {
-  border: 1px solid var(--project);
-  background: var(--accent-tint);
-  color: var(--project-ink);
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
 }
 
 [data-layout] .planflow .projblock .pillrow {
@@ -497,13 +491,13 @@
 
 /* One offs' Later tasks after the goals: one off work, so in its purple, with the backlog's thin solid edge. */
 [data-layout] .planflow .projblock.ev-later {
-  border: 1px solid var(--oneoff);
-  background: var(--oneoff-tint);
-  color: var(--oneoff-ink);
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
 }
 
 [data-layout] .planflow .projblock.ev-later:hover {
-  border-color: var(--oneoff-ink);
+  border-color: var(--ink);
 }
 
 /* A Later row and the sheet's heading: the name keeps room to read, and once the buttons leave too little, as at the
@@ -641,7 +635,7 @@
 [data-layout] .stline .grow,
 [data-layout] .stnext > :last-child,
 [data-layout] .stitemtext > .grow {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; min-width: 0;
 }
 
 [data-layout] .sttasks {
@@ -695,25 +689,8 @@
 }
 
 [data-layout] .stlegend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
   padding: var(--space-2) 0;
   border-top: var(--border-hairline) solid var(--hairline);
-  color: var(--ink-2);
-}
-
-[data-layout] .stlegend span {
-  display: inline-flex;
-  align-items: center;
-}
-
-[data-layout] .sttodaykey {
-  display: inline-block;
-  width: 2px;
-  height: var(--space-3);
-  margin-right: var(--space-2);
-  background: var(--ink);
 }
 
 [data-layout] .stmore,
@@ -857,7 +834,8 @@
   position: absolute;
   top: -2px;
   bottom: -2px;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: var(--wash);
+  border-inline: var(--border-hairline) solid var(--line);
 }
 
 /* Two caption lines: This week's name over the months. */
@@ -968,7 +946,7 @@
   text-align: right;
 }
 
-@media (max-width: 880px) {
+@media (max-width: 1099px) {
   [data-layout='desktop'] .sttop,
   [data-layout='desktop'] .stpair,
   [data-layout='desktop'] .sthead,

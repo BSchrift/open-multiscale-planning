@@ -2,6 +2,7 @@
 // offer of a day and time: the site, Add this link, and a dismiss button at its end. One address at a time; once it's
 // answered, the next shows. Process's card shows it under the title, and the popup first in its Attachments.
 
+import { Button } from '../ds/Button';
 import { Fragment, useEffect, useState } from 'react';
 import type { MouseEvent, Ref } from 'react';
 import { protocol } from '@multiscale/config';
@@ -61,9 +62,9 @@ export function LinkOffer(props: { found: FoundLink; onTake(): void; onDismiss()
       <Icon name="link" size={16} />
       <span className="linkoffertext">
         <span>{breakable(site)}?</span>{' '}
-        <button ref={props.takeRef} className="link" type="button" aria-label={`Add this link: ${site}`} onClick={props.onTake} {...hold}>
+        <Button ref={props.takeRef} variant="link" type="button" aria-label={`Add this link: ${site}`} onClick={props.onTake} {...hold}>
           Add this link
-        </button>
+        </Button>
       </span>
       <button className="offerx" type="button" aria-label={`Don't offer ${site} again`} onClick={props.onDismiss} {...hold}>
         <Icon name="close" size={16} />

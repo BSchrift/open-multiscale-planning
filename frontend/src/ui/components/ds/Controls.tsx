@@ -1,8 +1,10 @@
-// The design system's smaller controls (docs/design.md): a toggle chip, a switch, a segmented control and a labelled
-// text field. Each keeps the native element and its keyboard behaviour; the look is in ds.css.
+// The design system's smaller controls (docs/design.md): a toggle chip, a switch, a segmented control and a labelled text
+// field. The fields whose value is picked are in Fields.tsx. Each keeps the native element and its keyboard behaviour; the look is in ds.css.
 
 import { useId } from 'react';
-import type { ComponentPropsWithRef, ReactNode } from 'react';
+import { Icon } from './Icon';
+import { useStacked } from './useStacked';
+import type { ComponentPropsWithRef, KeyboardEvent, ReactNode } from 'react';
 
 /** A toggle chip, such as a day or a filter: a button that says whether it's on. */
 export function Chip(props: Omit<ComponentPropsWithRef<'button'>, 'type'> & { pressed: boolean }) {
@@ -38,12 +40,42 @@ export function Switch(props: {
   );
 }
 
-/** Two or three views of one thing, such as Calendar and List: a group of buttons with the chosen one pressed. */
-export function Segmented<T extends string>(props: { label: string; options: readonly (readonly [NoInfer<T>, string])[]; value: T; onChange(value: T): void }) {
+/**
+ * One choice of two or three values, such as Calendar | List, or of options longer than a few words in its stacked form,
+ * one option a line: a radio group with one tab stop, the arrow keys moving the choice. At the large text sizes every
+ * Segmented stacks, as it does wherever its options don't fit on one line, still one radio group.
+ */
+export function Segmented<T extends string>(props: {
+  label: string;
+  options: readonly (readonly [NoInfer<T>, string])[];
+  value: T;
+  onChange(value: T): void;
+  /** One option a line, for options longer than a few words, at every text size. */
+  stacked?: boolean;
+}) {
+  const { options, value, onChange } = props;
+  const [row, tight] = useStacked();
+  const at = options.findIndex(([v]) => v === value);
+  const move = (event: KeyboardEvent<HTMLButtonElement>, from: number) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    const to = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : step === undefined ? -1 : (from + step + options.length) % options.length;
+    if (to < 0) return;
+    event.preventDefault();
+    onChange(options[to]![0]);
+    (event.currentTarget.parentElement?.children[to] as HTMLElement | undefined)?.focus();
+  };
   return (
-    <div className="seg" role="group" aria-label={props.label}>
-      {props.options.map(([value, text]) => (
-        <button key={value} type="button" aria-pressed={props.value === value} onClick={() => props.onChange(value)}>
+    <div ref={row} className={`seg${props.stacked || tight ? ' stacked' : ''}`} role="radiogroup" aria-label={props.label}>
+      {options.map(([v, text], i) => (
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={v === value}
+          tabIndex={i === (at < 0 ? 0 : at) ? 0 : -1}
+          onClick={() => onChange(v)}
+          onKeyDown={(event) => move(event, i)}
+        >
           {text}
         </button>
       ))}
@@ -78,6 +110,7 @@ export function TextField(props: Omit<ComponentPropsWithRef<'input'>, 'onChange'
       )}
       {error && (
         <span id={`${id}-error`} className="fielderr">
+          <Icon name="warning" size="text" />
           {error}
         </span>
       )}

@@ -4,7 +4,7 @@
 // swipe down puts it away and records the newest line as seen. Shell loads it only on the iPhone, so the web app's
 // first load doesn't carry it.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatDate, localDate } from '../../core/dates';
 import { readSeen, unseenEntries, writeSeen } from '../../core/whatsNew';
 import type { WhatsNewEntry } from '../../core/whatsNew';
@@ -61,15 +61,6 @@ function WhatsNewSheet(props: { lines: readonly WhatsNewEntry[]; onClose(): void
   const heading = useRef<HTMLHeadingElement>(null);
   const close = useRef(props.onClose);
   close.current = props.onClose;
-  // What's behind is inert while it's open, as VoiceOver doesn't reliably keep to aria-modal. Before the sheet's own
-  // focus handling gives focus back on close, which it can't to an inert element.
-  useLayoutEffect(() => {
-    const behind = Array.from(document.querySelectorAll<HTMLElement>('[data-layout] > .mainarea, [data-layout] > .tabs, [data-layout] > .fab'));
-    for (const element of behind) element.setAttribute('inert', '');
-    return () => {
-      for (const element of behind) element.removeAttribute('inert');
-    };
-  }, []);
   // Opened at launch, it has nothing to give focus back to, so focus goes to the page it was over.
   useEffect(
     () => () =>
@@ -114,7 +105,7 @@ function WhatsNewSheet(props: { lines: readonly WhatsNewEntry[]; onClose(): void
         ))}
       </ul>
       <Button variant="primary" type="button" onClick={props.onClose}>
-        Got it
+        Close
       </Button>
     </Sheet>
   );

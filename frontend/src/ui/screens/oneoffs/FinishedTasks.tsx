@@ -84,9 +84,9 @@ export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: s
   return (
     <div className="stack8 oofinished">
       <div>
-        <button className={layout === 'phone' ? 'link' : 'link small'} type="button" aria-expanded={open} aria-controls={id} onClick={() => (open ? close() : setOpen(true))}>
+        <Button variant="link" className={layout === 'phone' ? undefined : 'small'} type="button" aria-expanded={open} aria-controls={id} onClick={() => (open ? close() : setOpen(true))}>
           Done tasks
-        </button>
+        </Button>
       </div>
       {open && (
         <section id={id} className="card stack8" aria-label="Done tasks">

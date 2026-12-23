@@ -5,6 +5,7 @@
 // through with its own Undo. A task leaves the group once its missed block is 4 weeks old (core/queue.ts), and is an
 // ordinary task in its project.
 
+import { Button } from '../../../components/ds/Button';
 import { formatMinutes } from '../../../../core/dates';
 import { useOpenTask } from '../../../components/task/TaskName';
 import { CheckCircle } from '../../../components/TaskRow';
@@ -12,6 +13,7 @@ import { WeekPills } from '../../../components/ds/WeekPills';
 import type { WeekChoice } from '../../../components/ds/WeekPills';
 import type { ListProps } from './Cards';
 import type { PickTask } from './model';
+import { KindMark } from '../../../components/ds/Parts';
 
 function NewTimeRow(props: ListProps & { row: PickTask }) {
   const { row: r } = props;
@@ -27,31 +29,31 @@ function NewTimeRow(props: ListProps & { row: PickTask }) {
           className="tt"
           type="button"
           aria-haspopup="dialog"
-          aria-label={`Edit task ${r.title}${done ? ', done' : dropped ? ', dropped' : ''}`}
+          aria-label={`${r.title}${done ? ', done' : dropped ? ', dropped' : ''}`}
           onClick={() => openTask(r.c.task.id, r.note)}
         >
           {r.title}
         </button>
         <span className="tm">
-          {r.where !== 'One offs' && <span className="projmark" aria-hidden="true" />}
+          <KindMark kind={r.where === 'One offs' ? 'oneoff' : 'project'} />
           {r.where} · {r.missed}
         </span>
       </span>
       {dropped ? (
         <span className="ntacts">
           <span>Dropped</span>
-          <button className="link" type="button" aria-label={`Undo drop: ${r.title}`} onClick={() => props.undoDrop(r)}>
+          <Button variant="link" type="button" aria-label={`Undo drop: ${r.title}`} onClick={() => props.undoDrop(r)}>
             Undo
-          </button>
+          </Button>
         </span>
       ) : done ? (
         <span />
       ) : (
         <span className="ntacts">
           <WeekPills names={props.weekNames} value={week} letterKeys onChange={(to) => props.carriedWeek(r, to)} />
-          <button className="link ntdrop" type="button" aria-label={`Drop ${r.title}`} onClick={() => props.dropTask(r)}>
+          <Button variant="link" className="ntdrop" type="button" aria-label={`Drop ${r.title}`} onClick={() => props.dropTask(r)}>
             Drop
-          </button>
+          </Button>
         </span>
       )}
     </li>

@@ -23,6 +23,12 @@
   height: var(--icon-lg);
 }
 
+/* Beside words (buttons, meta lines, back links, chevrons, fold headers): the words' size, never under --icon-sm. */
+.ico.stext {
+  width: max(var(--icon-sm), 1em);
+  height: max(var(--icon-sm), 1em);
+}
+
 .ico .fc {
   fill: currentColor;
   stroke: none;
@@ -65,7 +71,7 @@
   color: var(--card);
 }
 
-/* Quiet: a text button, for the least of the actions in a place. */
+/* Quiet: a text button, for a press that opens something. Strong, so its words read as a button without an outline. */
 .btn.plain {
   border-color: transparent;
   background: transparent;
@@ -91,6 +97,33 @@
   color: var(--ink-2);
 }
 
+/* The icon button: the menu, the week and day arrows, the zoom pair, More and a sheet's close. No outline: the wash on
+   hover and --pressed on press say it's a button, and its tooltip its name. */
+.btn.bare {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-2);
+}
+
+/* At the large text sizes an icon-only button's icon takes the large size, its box at least a tap and growing to fit. */
+:root[data-text='large'] .btn.btn-icon .ico {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+}
+
+/* Increase Contrast and iOS Button Shapes outline the buttons that have no edge of their own. */
+:root[data-button-shapes] .btn:is(.plain, .bare):not(.pills) {
+  border-color: var(--line);
+  padding-inline: var(--space-3);
+}
+
+@media (prefers-contrast: more) {
+  .btn:is(.plain, .bare):not(.pills) {
+    border-color: var(--line);
+    padding-inline: var(--space-3);
+  }
+}
+
 [data-layout='desktop'] .btn.sm {
   min-height: var(--tap-compact);
   padding: var(--space-1) var(--space-3);
@@ -101,24 +134,109 @@
   padding: 0;
 }
 
+/* One height to a bar: beside a primary, every button takes its height, on both layouts. */
+[data-layout] .btnrow:has(> .btn.pri) > .btn.sm {
+  min-height: var(--tap);
+}
+
+[data-layout] .btnrow:has(> .btn.pri) > .btn.sm.btn-icon {
+  min-width: var(--tap);
+}
+
 /* Hover and press lay the ink over whatever the button is, so every kind darkens (or, in dark, lightens) alike. */
-[data-layout='desktop'] .btn:hover:not(:disabled) {
+[data-layout='desktop'] .btn:hover:not(:disabled, [aria-disabled='true']) {
   box-shadow: inset 0 0 0 100px var(--wash);
 }
 
-.btn:active:not(:disabled) {
+.btn:active:not(:disabled, [aria-disabled='true']) {
   box-shadow: inset 0 0 0 100px var(--pressed);
 }
 
-[data-layout='desktop'] .btn.pri:not(.danger):hover:not(:disabled) {
+[data-layout='desktop'] .btn.pri:not(.danger):hover:not(:disabled, [aria-disabled='true']) {
   border-color: var(--accent-hover);
   background: var(--accent-hover);
   box-shadow: none;
 }
 
+/* Disabled (aria-disabled, so it stays in the Tab order): no fill, its words and icon in --disabled-ink, its own shape,
+   and a --disabled-edge hairline only where it draws an edge at rest. Busy keeps its look. */
+.btn[aria-disabled='true']:not([aria-busy='true'], [data-saving]),
 .btn:disabled {
-  opacity: 0.5;
+  border-color: var(--disabled-edge);
+  background: transparent;
+  color: var(--disabled-ink);
   cursor: default;
+}
+
+.btn:is(.plain, .bare)[aria-disabled='true']:not([aria-busy='true'], [data-saving]) {
+  border-color: transparent;
+}
+
+/* A link that can't act yet keeps its underline, in the disabled ink. */
+:where([data-layout]) .link[aria-disabled='true']:not([data-saving]) {
+  color: var(--disabled-ink);
+  cursor: default;
+}
+
+/* Busy: a spinner beside the label, in the button's own ink over a faint track of it, the size of an icon by words. */
+.btn .spinner {
+  width: max(var(--icon-sm), 1em);
+  height: max(var(--icon-sm), 1em);
+  border-color: color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+}
+
+.btn[aria-busy='true'] {
+  cursor: progress;
+}
+
+/* A key inside the end of its button, in the button's own ink (pc-20 A1). Keys are for a keyboard: none on phone. */
+.btn .keycap {
+  margin-left: var(--space-1);
+  border-color: currentColor;
+  color: inherit;
+}
+
+.btn .keycap .ico {
+  vertical-align: -0.125em;
+}
+
+[data-layout='phone'] .btn .keycap {
+  display: none;
+}
+
+/* The one tooltip (Tooltip.tsx): a raised surface with Caption words, over everything. Its edge reaches over the gap to
+   its control, so the pointer crosses to it without it going. */
+.tooltip {
+  position: fixed;
+  z-index: var(--z-toast);
+  width: max-content;
+  max-width: min(320px, calc(100vw - 2 * var(--space-2)));
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+  color: var(--ink);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  font-weight: var(--fw-regular);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: break-word;
+  animation: tooltip-in var(--dur-fast) var(--ease);
+}
+
+.tooltip::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--space-1) - 1px);
+}
+
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* A toggle chip: a day or a filter. On, it takes the accent's tint and a 3:1 boundary. */
@@ -136,7 +254,9 @@
   font-weight: var(--fw-regular);
 }
 
+/* On phone a chip is at least a tap each way, and keeps that as it grows and wraps with the text. */
 [data-layout='phone'] .chip {
+  min-width: var(--tap);
   min-height: var(--tap);
 }
 
@@ -145,17 +265,21 @@
   background: var(--accent-tint);
   color: var(--accent-text);
   font-weight: var(--fw-strong);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text);
 }
 
 /* Off, as a day gone by: sunk into the page, its words muted. */
-.chip:disabled {
+.chip:disabled,
+.chip[aria-disabled='true'] {
   background: var(--wash);
   color: var(--ink-3);
   cursor: default;
 }
 
-/* A switch: the label, then a track whose thumb slides to the end when it's on. */
+/* A switch: the label, then a track whose thumb slides to the end when it's on. The thumb is the words' size, never
+   under 20px, so the switch grows with the text. */
 .switch {
+  --knob: max(var(--icon-md), 1em);
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
@@ -170,8 +294,8 @@
 .switchtrack {
   flex: none;
   position: relative;
-  width: var(--space-12);
-  height: var(--space-6);
+  width: calc(2 * var(--knob) + var(--space-2));
+  height: calc(var(--knob) + var(--space-1));
   margin-left: auto;
   border-radius: var(--radius-pill);
   background: var(--pressed);
@@ -181,14 +305,19 @@
 
 .switchthumb {
   position: absolute;
-  top: var(--space-1);
-  left: var(--space-1);
-  width: var(--space-4);
-  height: var(--space-4);
+  top: calc(var(--space-1) / 2);
+  left: calc(var(--space-1) / 2);
+  width: var(--knob);
+  height: var(--knob);
   border-radius: var(--radius-circle);
   background: var(--card);
   box-shadow: var(--shadow-1);
-  transition: transform var(--dur-fast) var(--ease);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .switchthumb {
+    transition: transform var(--dur-fast) var(--ease);
+  }
 }
 
 .switch[aria-checked='true'] .switchtrack {
@@ -197,7 +326,7 @@
 }
 
 .switch[aria-checked='true'] .switchthumb {
-  transform: translateX(var(--space-6));
+  transform: translateX(calc(var(--knob) + var(--space-1)));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -207,7 +336,8 @@
   }
 }
 
-/* A segmented control: Calendar | List. The chosen view is filled with the accent's tint. */
+/* A segmented control: Calendar | List, on a --wash track. Unchosen segments are transparent, regular, --ink-2, with no
+   edge of their own; the chosen one takes Chip's look. */
 .seg {
   display: inline-flex;
   gap: var(--space-1);
@@ -219,22 +349,54 @@
 .seg > button {
   min-height: var(--tap-compact);
   padding: var(--space-1) var(--space-3);
-  border: 0;
+  border: var(--border-hairline) solid transparent;
   border-radius: var(--radius-block);
   background: transparent;
   color: var(--ink-2);
   font-size: var(--fs-label);
-  font-weight: var(--fw-strong);
+  font-weight: var(--fw-regular);
 }
 
 [data-layout='phone'] .seg > button {
+  min-width: var(--tap);
   min-height: var(--tap);
 }
 
-.seg > button[aria-pressed='true'] {
+.seg > button[aria-checked='true'] {
+  border-color: var(--accent-text);
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-weight: var(--fw-strong);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text);
+}
+
+/* The stacked form, for options longer than a few words and for every Segmented at the large text sizes: no track, each
+   option a full-width chip of at least a tap, unchosen on --card with the 3:1 line, chosen in Chip's look. */
+.seg.stacked,
+:root[data-text='large'] .seg {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding: 0;
+  background: none;
+}
+
+.seg.stacked > button,
+:root[data-text='large'] .seg > button {
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  border-color: var(--line);
   background: var(--card);
   color: var(--ink);
-  box-shadow: inset 0 0 0 var(--border-hairline) var(--line);
+  text-align: left;
+}
+
+.seg.stacked > button[aria-checked='true'],
+:root[data-text='large'] .seg > button[aria-checked='true'] {
+  border-color: var(--accent-text);
+  background: var(--accent-tint);
+  color: var(--accent-text);
 }
 
 /* A text field with its label above. */
@@ -244,14 +406,191 @@
   gap: var(--space-1);
 }
 
-.textfield > label {
+/* Labels above their fields, at Label size, regular, in --ink-2 (tp-03). */
+.textfield > label,
+.fieldlabel {
+  color: var(--ink-2);
   font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-regular);
+}
+
+/* A field button: the whole value in the field's box, its icon at the end: a chevron for a list, the calendar for a day. */
+.fieldbtn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  text-align: left;
+}
+
+[data-layout='desktop'] .fieldbtn {
+  min-height: var(--tap-compact);
+}
+
+.fieldvalue {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.fieldbtn .kindmark {
+  margin-right: 0;
+}
+
+.fieldbtn .ico {
+  color: var(--ink-2);
+}
+
+/* The platform's date picker opens from here, so it hangs from the field; the button over it is what's seen and pressed. */
+.datepick,
+.placefield {
+  position: relative;
+}
+
+.datepicker {
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A choice's list: the menu's look on desktop, a sheet's rows of at least a tap on phone. */
+.choices:focus {
+  outline: none;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap-compact);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-block);
+  cursor: pointer;
+}
+
+[data-layout='phone'] .choice {
+  min-height: var(--tap);
+}
+
+.choice[aria-selected='true'] {
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 var(--border-emphasis) var(--accent-text);
   font-weight: var(--fw-strong);
+}
+
+/* The row the keys or the pointer are on. */
+.choice.lit:not([aria-selected='true']) {
+  background: var(--wash);
+  box-shadow: inset var(--edge) 0 0 var(--accent);
+}
+
+.choice.lit[aria-selected='true'] {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
 }
 
 .fieldhelp {
   color: var(--ink-3);
   font-size: var(--fs-meta);
+}
+
+/* An item's row: the lead, its title and meta, then one action. The title button's press area is stretched over the row, under
+   the controls beside it. */
+.itemrow {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-4);
+}
+
+.itemrow + .itemrow {
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+.itemlead,
+.itemtrail {
+  position: relative;
+  z-index: var(--z-raised);
+  display: inline-flex;
+  align-items: center;
+}
+
+.itemmain {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.itemtitle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  text-align: left;
+}
+
+.itemtitle > span:first-child {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.itemtitle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+[data-layout='desktop'] .itemrow:hover {
+  background: var(--wash);
+}
+
+.itemrow:has(> .itemmain > .itemtitle:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.itemtitle:focus-visible {
+  outline: none;
+}
+
+.itemmeta {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
+.itemrow.isdone .itemtitle > span:first-child {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+/* An empty list's one line. */
+.empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.empty > p {
+  color: var(--ink-3);
+  font-size: var(--fs-body);
 }
 
 /* A list row: title and meta, then one column for trailing icons. */
@@ -286,11 +625,24 @@
   color: var(--ink-3);
 }
 
+/* A card's title and actions, inside it. Its rows run edge to edge, so the head is what's padded, unless the card is. */
 .cardhead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-1);
+}
+
+.cardhead > h2 {
+  min-width: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}
+
+.card:is(.stack, .stack8) > .cardhead {
+  padding: 0;
 }
 
 /* DoneCheck: the clear check, a ring and a tick drawn in --ok, or with the ring quiet. */
@@ -319,4 +671,285 @@
 
 .doneck.quiet circle {
   stroke: var(--ink-3);
+}
+
+/* A state pill's icon, before its word; a reason pill is word-only on the wash. */
+.pill:has(> .ico) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.p-reason {
+  background: var(--wash);
+  color: var(--ink-2);
+  font-weight: var(--fw-regular);
+}
+
+/* A row of buttons: side by side while they fit, wrapping as they grow. The large-text stylesheet stacks them. */
+.btnrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ActionBar stacked, for large text or a container too narrow for its words on one line: a line each, full width. */
+.actionbar {
+  justify-content: flex-end;
+}
+
+.btnrow.stacked {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.btnrow.stacked > * {
+  width: 100%;
+}
+
+/* ConfirmQuestion: the question an ellipsis control asks before it acts, in place. */
+.confirmq {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+}
+
+.confirmqhead {
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-strong);
+  color: var(--ink);
+}
+
+/* Stepper: minus, the value in words between, plus. */
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+
+.stepper .btn-icon {
+  flex: none;
+  min-width: max(var(--tap), 2em);
+  min-height: max(var(--tap), 2em);
+}
+
+/* Its width steadies the buttons as the value changes, and gives way to them at the largest text. */
+.stepval {
+  flex: 0 1 auto;
+  width: max-content;
+  min-width: 0;
+  padding-inline: var(--space-1);
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* FoldHeader: label, count as Meta, then the chevron straight after in --ink-3, with no box. */
+.foldhead {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-strong);
+  text-align: left;
+}
+
+[data-layout='desktop'] .foldhead {
+  min-height: var(--tap-compact);
+}
+
+.foldcount {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-regular);
+}
+
+.foldhead > .ico {
+  color: var(--ink-3);
+}
+
+/* Meter: one --wash track, the kind's fill at full strength, one height, pill ends. A stacked bar's parts keep a 2px gap
+   in the colour of the surface under it (--meter-surface), as kind fills differ from each other too little to tell
+   apart. A bar with no figures beside it outlines its track. */
+.meterwrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.meter {
+  --meter-surface: var(--card);
+  display: flex;
+  flex: 1 1 8em;
+  height: var(--meter-h);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--wash);
+}
+
+.sheet .meter,
+.popover .meter {
+  --meter-surface: var(--raised);
+}
+
+.meter.bare {
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--line);
+}
+
+.meterfill {
+  flex: none;
+  height: 100%;
+}
+
+.meterfill + .meterfill {
+  border-left: var(--border-emphasis) solid var(--meter-surface);
+}
+
+.meterfill.k-project {
+  background: var(--project);
+}
+
+.meterfill.k-practice {
+  background: var(--practice);
+}
+
+.meterfill.k-oneoff {
+  background: var(--oneoff);
+}
+
+/* What a change not yet made would add. */
+.meterfill.extra {
+  background: var(--pressed);
+}
+
+.meterfill.k-accent {
+  background: var(--accent);
+}
+
+/* KindMark: a short bar in the kind's edge pattern, solid project, double practice, dotted one off, dashed Inbox. Sized in
+   em, its fixed size the least. */
+.kindmark {
+  display: inline-block;
+  flex: none;
+  width: 0;
+  height: max(var(--icon-sm), 1em);
+  margin-right: var(--space-2);
+  border-left: var(--edge) solid var(--project);
+  vertical-align: middle;
+}
+
+.kindmark.k-practice {
+  border-left: calc(var(--edge) + var(--border-emphasis)) double var(--practice);
+}
+
+.kindmark.k-oneoff {
+  border-left: var(--edge) dotted var(--oneoff);
+}
+
+.kindmark.k-inbox {
+  border-left: var(--edge) dashed var(--ink-2);
+}
+
+/* CalendarKey: the kinds as 12x16 mini blocks in their tint and edge, then the strip's states. Sized in em, at least
+   12x16. */
+.calkey {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.calkey ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calkey li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.keyblock,
+.keyswatch {
+  flex: none;
+  width: max(12px, 0.75em);
+  height: max(16px, 1em);
+  border-radius: var(--radius-block);
+}
+
+.keyblock {
+  border-left: var(--border-emphasis) solid var(--line);
+}
+
+.keyblock.k-project {
+  border-left-color: var(--project);
+  background: var(--project-tint);
+}
+
+.keyblock.k-practice {
+  border-left: var(--edge) double var(--practice);
+  background: var(--practice-tint);
+}
+
+.keyblock.k-oneoff {
+  border-left: var(--border-emphasis) dotted var(--oneoff);
+  background: var(--oneoff-tint);
+}
+
+.keyblock.k-event {
+  background: repeating-linear-gradient(135deg, var(--wash) 0 3px, var(--pressed) 3px 6px);
+}
+
+.keyblock.k-info {
+  border: var(--border-hairline) dashed var(--line);
+  background: transparent;
+}
+
+.keyswatch {
+  border: var(--border-hairline) solid var(--line);
+}
+
+.keyswatch.s-free {
+  background: var(--card);
+}
+
+.keyswatch.s-planned {
+  background: var(--project-tint);
+}
+
+.keyswatch.s-busy {
+  background: var(--pressed);
+}
+
+.keyswatch.s-unavailable {
+  background: repeating-linear-gradient(135deg, var(--wash) 0 3px, transparent 3px 6px);
+}
+
+.keyswatch.s-this {
+  border: var(--border-emphasis) solid var(--placing);
+  background: var(--placing-tint);
+}
+
+.keyswatch.s-suggested {
+  border: var(--border-emphasis) dashed var(--accent);
+  background: var(--project-tint);
 }

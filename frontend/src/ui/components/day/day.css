@@ -60,7 +60,7 @@
   color: inherit;
   font: inherit;
   text-align: left;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   cursor: pointer;
 }
 
@@ -95,7 +95,12 @@
 /* Ticked, the row keeps Done's look for a moment, then fades and closes up into "N done". */
 .dlrow.leaving {
   overflow: hidden;
-  animation: dlrow-leave var(--dur-slow) var(--ease) var(--dur-slow) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dlrow.leaving {
+    animation: dlrow-leave var(--dur-slow) var(--ease) var(--dur-slow) both;
+  }
 }
 
 @keyframes dlrow-leave {
@@ -113,7 +118,7 @@
 /* With reduced motion it fades where it is, and nothing moves. */
 @media (prefers-reduced-motion: reduce) {
   .dlrow.leaving {
-    animation-name: dlrow-fade;
+    animation: dlrow-fade var(--dur-slow) var(--ease) var(--dur-slow) both;
   }
 
   @keyframes dlrow-fade {

@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { beforeEach } from 'vitest';
+import { beforeEach, expect } from 'vitest';
 
 // Recent versions of Node define a localStorage global that shadows jsdom's and can't store anything.
 const values = new Map<string, string>();
@@ -20,3 +20,17 @@ Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable
 if (!('AnimationEvent' in window)) Object.defineProperty(window, 'AnimationEvent', { value: class AnimationEvent extends Event {}, configurable: true });
 
 beforeEach(() => storage.clear());
+
+// Disabled is aria-disabled in this app, never the attribute, so a control stays in the Tab order (docs/design.md).
+// jest-dom's toBeDisabled reads only the attribute; these read either.
+const disabled = (el: Element) => el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true';
+expect.extend({
+  toBeDisabled(el: Element) {
+    const pass = disabled(el);
+    return { pass, message: () => `expected ${el.outerHTML.slice(0, 120)} ${pass ? 'not ' : ''}to be disabled` };
+  },
+  toBeEnabled(el: Element) {
+    const pass = !disabled(el);
+    return { pass, message: () => `expected ${el.outerHTML.slice(0, 120)} ${pass ? 'not ' : ''}to be enabled` };
+  },
+});

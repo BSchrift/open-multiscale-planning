@@ -36,10 +36,10 @@ function Choices(props: ListProps & { o: Overdue }) {
   const m = o.milestone;
   return (
     <>
-      <button className="link ovname" type="button" aria-expanded={open} aria-label={`Answer: ${m.title}`} onClick={() => setOpen(!open)}>
+      <Button variant="link" className="ovname" type="button" aria-expanded={open} aria-label={`Answer: ${m.title}`} onClick={() => setOpen(!open)}>
         <MilestoneDiamond state={{ late: true }} />
         {m.title}
-      </button>
+      </Button>
       {open && (
         <span className="acts">
           <Button size="compact" type="button" aria-label={`Mark done: ${m.title}`} onClick={() => props.milestoneDone(o.plan, m)}>

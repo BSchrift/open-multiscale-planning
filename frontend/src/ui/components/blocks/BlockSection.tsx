@@ -13,7 +13,7 @@ import { createContext, useContext, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { halfOfPractice, isPaused, nextBlock, partlyLeft, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
-import { dayRange, formatDayLong, formatMinutes, formatTimeOfDay, instantMs, localDate, weekday } from '../../../core/dates';
+import { dayRange, formatWeekdayLong, formatTimeOfDay, instantMs, localDate, spokenMinutes, weekday } from '../../../core/dates';
 import { planningWeekOf } from '../../../core/planning';
 import { blocksInRange } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
@@ -27,7 +27,7 @@ import { Menu } from '../Menu';
 import { useFocusLanding } from '../useFocusLanding';
 import { BlockDetailBody } from './BlockDetail';
 import { dayName, formatRange } from './describe';
-import { CHOICES, Stepper, WORDS } from './MissedSheet';
+import { BlockStepper, CHOICES, WORDS } from './MissedSheet';
 import { useBlockCommands } from './useBlockCommands';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
@@ -38,7 +38,7 @@ import { Icon } from '../ds/Icon';
  */
 function takenOffLine(date: LocalDate, today: boolean, p: Practice | undefined): string {
   const day = weekday(date);
-  const name = formatDayLong(date).split(',')[0]!;
+  const name = formatWeekdayLong(date);
   const when = today ? 'today' : `on ${name}`;
   const time = p && p.per === 'day' && practiceDays(p).includes(day) ? practiceTime(p, day) : null;
   return `Taken off, it waits in To schedule for another time ${when}.${time === null ? '' : ` Next ${name} it's back at ${formatTimeOfDay(time)}.`}`;
@@ -168,7 +168,7 @@ export function BlockSection(props: {
                   key={c}
                   variant={c === 'done' ? loud : 'secondary'} size="compact"
                   type="button"
-                  disabled={actions.pending}
+                  pending={actions.pending}
                   onClick={() => (c === 'partly' ? setLeft(practice ? halfOfPractice(block) : task ? partlyLeft(task, block) : workMinutes(block)) : answer(c))}
                 >
                   <Icon name={c === 'not' ? 'not-done' : c} size={16} />
@@ -178,9 +178,9 @@ export function BlockSection(props: {
             </div>
           ) : (
             <div className="row blocksecacts">
-              <Stepper block={block} value={left} onChange={setLeft} />
-              <Button variant={loud} size="compact" type="button" disabled={actions.pending} onClick={() => answer('partly', left)}>
-                {practice ? `Log ${formatMinutes(left)}` : 'Save Partly'}
+              <BlockStepper block={block} value={left} onChange={setLeft} />
+              <Button variant={loud} size="compact" type="button" pending={actions.pending} aria-label={`Save ${spokenMinutes(left)} ${practice ? 'worked' : 'left'}`} onClick={() => answer('partly', left)}>
+                Save
               </Button>
               <Button size="compact" type="button" onClick={() => setLeft(null)}>
                 Back
@@ -192,30 +192,30 @@ export function BlockSection(props: {
       {(doable || startable || (underWay && block.started_at) || moves.length > 0 || props.onRemove) && (
         <div className="row blocksecacts">
           {planning && (startable || (underWay && block.started_at)) ? (
-            <Button variant={loud} size="compact" type="button" disabled={actions.pending} onClick={() => void openPlanning()}>
+            <Button variant={loud} size="compact" type="button" pending={actions.pending} onClick={() => void openPlanning()}>
               {block.started_at ? 'Keep going' : 'Start planning'}
             </Button>
           ) : (
             startable && (
-              <Button variant={loud} size="compact" type="button" disabled={actions.pending} onClick={start}>
+              <Button variant={loud} size="compact" type="button" pending={actions.pending} onClick={start}>
                 {early ? 'Start now' : 'Start'}
               </Button>
             )
           )}
           {doable && (
-            <Button size="compact" type="button" disabled={actions.pending} onClick={done}>
+            <Button size="compact" type="button" pending={actions.pending} onClick={done}>
               <Icon name="done" size={16} />
               Mark done
             </Button>
           )}
           {underWay && block.started_at && !planning && (
-            <Button size="compact" type="button" disabled={actions.pending} onClick={() => void (paused ? actions.resume(block) : actions.pause(block))}>
+            <Button size="compact" type="button" pending={actions.pending} onClick={() => void (paused ? actions.resume(block) : actions.pause(block))}>
               {paused ? 'Resume' : 'Pause'}
             </Button>
           )}
           {moves.length > 0 && (
-            <Button ref={moveButton} size="compact" type="button" aria-haspopup="menu" aria-expanded={!!moveAt} disabled={actions.pending} onClick={openMoves}>
-              Move…
+            <Button ref={moveButton} size="compact" type="button" aria-haspopup="menu" aria-expanded={!!moveAt} pending={actions.pending} onClick={openMoves}>
+              Move to…
             </Button>
           )}
           {props.onRemove && (

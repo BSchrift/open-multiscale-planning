@@ -104,7 +104,7 @@ test.describe('desktop', () => {
     await grabMouse(page, { x: box.x + 60, y: box.y + 10 });
     await page.mouse.move(thu.x + thu.width / 2, thu.y + 26 * 2 + 1, { steps: 8 });
     await page.mouse.up();
-    await expect(page.getByText(/^Placed Order a present, Thu Dec 10, 8am/)).toBeVisible();
+    await expect(page.getByText(/^Placed Order a present on Thu Dec 10, 8am/)).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Order a present done' })).toHaveCount(0);
   });
 });

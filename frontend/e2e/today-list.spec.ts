@@ -11,7 +11,7 @@ import { phoneView } from './today';
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "Today's phone layout"));
 
-// Monday, Nov 2, 2026 in Chicago, six hours behind UTC.
+// Monday Nov 2, 2026 in Chicago, six hours behind UTC.
 const at = (time: string) => {
   const [h, m] = time.split(':').map(Number);
   return new Date(Date.UTC(2026, 10, 2, h! + 6, m ?? 0)).toISOString().replace('.000Z', 'Z');
@@ -170,7 +170,7 @@ test('at the accessibility text sizes the day is a list by itself, each time abo
     if (!(await passport.getAttribute('aria-label'))?.endsWith('Selected.')) await passport.click();
     await expect(passport).toHaveAccessibleName(/Selected\.$/);
     const card = list(page).locator('.cev.raised');
-    for (const name of ['Move', 'Details']) {
+    for (const name of ['Move', 'Open']) {
       await expectTapTarget(card.getByRole('button', { name }));
       expect(await wordsFit(card.getByRole('button', { name })), `${name} at ${body}pt`).toBe(true);
     }

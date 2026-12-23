@@ -78,13 +78,13 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   const later = timeline.getByRole(phone ? 'slider' : 'button', { name: /^Piano practice, 4pm to 4:30pm/ });
   await openBlock(page, later, phone);
   await expectFrame(popup, 'Time block', phone);
-  await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start now', 'Mark done', 'Move…', 'Remove from calendar', 'Change its set times']);
+  await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start now', 'Mark done', 'Move to…', 'Remove from calendar', 'Change its set times']);
   await expect(popup.getByRole('heading', { name: 'Piano practice' })).toBeFocused();
   await shoot(page, popup, shot('today-calendar'));
   await popup.getByLabel('Goal').selectOption({ label: 'Keep fit' });
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(popup).toHaveCount(0);
-  await expect(page.locator('.toast')).toContainText('Saved Piano practice.');
+  await expect(page.locator('.toast')).toContainText('Changed Piano practice.');
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await openBlock(page, later, phone);
   await expect(popup.getByLabel('Goal')).toHaveValue('g');
@@ -99,17 +99,17 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   await popup.getByRole('button', { name: 'Cancel' }).click();
 
   // The list opens the same popup, not details in place.
-  await (phone ? phoneView(page, 'Show as a list') : timeline.getByRole('button', { name: 'List' }).click());
+  await (phone ? phoneView(page, 'Show as a list') : timeline.getByRole('radio', { name: 'List' }).click());
   await openBlock(page, timeline.getByRole('button', phone ? { name: /^Piano practice, 4pm to 4:30pm, Practice\./ } : { name: /^4pm to 4:30pm\s*Piano practice/ }), phone);
   await expectFrame(popup, 'Time block', phone);
   await shoot(page, popup, shot('today-list'));
   await popup.getByRole('button', { name: 'Cancel' }).click();
-  await (phone ? phoneView(page, 'Show as a calendar') : timeline.getByRole('button', { name: 'Calendar' }).click());
+  await (phone ? phoneView(page, 'Show as a calendar') : timeline.getByRole('radio', { name: 'Calendar' }).click());
 
   // A planning block has the same frame, with its own Start planning and no fields.
   await openBlock(page, timeline.getByRole(phone ? 'slider' : 'button', { name: /^Plan the week of Nov 9, 7pm to 7:30pm/ }), phone);
   const planning = page.getByRole('dialog', { name: 'Plan the week of Nov 9' });
-  await expect(planning.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start planning', 'Move…', 'Remove from calendar']);
+  await expect(planning.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start planning', 'Move to…', 'Remove from calendar']);
   await expect(planning.locator('.taskpopbar').getByRole('button')).toHaveText(['Close']);
   if (phone) await expectTapTarget(planning.locator('.taskpopbar').getByRole('button', { name: 'Close' }));
   await shoot(page, planning, shot('planning'));
@@ -211,7 +211,7 @@ test("the prompt that logs a session, or on phone the session asking on itself, 
   await expect(asks.getByRole('button')).toHaveText(['Did it', 'Some', 'Skipped']);
   await shoot(page, popup, shot('prompt'));
   await asks.getByRole('button', { name: 'Did it' }).click();
-  await expect(page.locator('.toast')).toContainText('Piano practice: did it.');
+  await expect(page.locator('.toast')).toContainText('Answered Piano practice with Did it.');
   await expect(popup.getByRole('group', { name: 'How did it go?' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

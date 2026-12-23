@@ -13,8 +13,8 @@ import type { AddItem } from '../../components/AddMenu';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
-import { FitRing } from '../../components/week/FitRing';
-import { WeekBar, weekSegments } from '../../components/week/TimeUse';
+import { FitBar } from '../../components/week/FitBar';
+import { weekSegments } from '../../components/week/TimeUse';
 import { loadFit, weekFit } from './model';
 
 const DELTA_MS = 3000;
@@ -111,17 +111,17 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
   }, [delta]);
   if (!fit || used === undefined) return null;
 
-  const { open, numbers } = fit;
+  const { numbers } = fit;
   const state = fitState(numbers, true);
   const { preview } = props;
-  // The ring sweeps to each change; a preview shows pale after the fill until it's made.
-  const note = preview?.text ?? (delta ? (delta > 0 ? `+${formatMinutes(delta)}` : `${formatMinutes(-delta)} freed`) : null);
+  // The bar takes each change; a preview shows pale after the fill until it's made.
+  const note = preview?.text ?? (delta ? (delta > 0 ? `+${formatMinutes(delta)}` : `-${formatMinutes(-delta)}`) : null);
   const words = numbersWords(numbers);
   const said = [state === 'nearly' ? 'Nearly full' : '', words.planned, words.rest].filter(Boolean).join(', ');
   const body = (
     <>
       <span className="strong fitname">Does it fit?</span>
-      <FitRing share={numbers.share} state={state} extra={preview ? preview.minutes / (open || 1) : 0} />
+      <FitBar numbers={numbers} state={state} extra={preview?.minutes ?? 0} apart />
       <span>
         {state === 'nearly' && <span className="weeknearly">Nearly full · </span>}
         {words.planned} ·{' '}
@@ -173,7 +173,7 @@ function FitSheet(props: { numbers: WeekNumbers; onClose(): void }) {
       <div>
         <span className="fitbig">{formatMinutes(n.planned.total)}</span> planned
       </div>
-      <WeekBar numbers={n} />
+      <FitBar numbers={n} state={fitState(n, true)} />
       <dl className="fitrows">
         <div>
           <dt>Available</dt>

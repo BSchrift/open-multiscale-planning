@@ -22,17 +22,17 @@ async function planWeek(page: Page, phone: boolean, picks: readonly string[]) {
   await page.getByRole('button', { name: /^Show Finish the first draft, \d+ tasks$/ }).click();
   const project = page.getByRole('region', { name: 'Finish the first draft' });
   for (const t of picks) await project.getByRole('button', { name: new RegExp(`^Add .*to this week: ${t}$`) }).click();
-  const steps = page.getByRole('navigation', { name: 'Planning steps' });
-  await steps.getByRole('button', { name: /Schedule/ }).click();
+  const steps = page.getByRole('tablist', { name: 'Planning steps' });
+  await steps.getByRole('tab', { name: /Schedule/ }).click();
   if (phone) {
     await page.getByRole('button', { name: /^All picked tasks/ }).click();
     await page.getByRole('dialog', { name: 'All picked tasks' }).getByRole('button', { name: 'Place the rest at suggested times' }).click();
   } else {
     await page.getByRole('button', { name: 'Place the rest at suggested times' }).click();
   }
-  await steps.getByRole('button', { name: /Review/ }).click();
+  await steps.getByRole('tab', { name: /Review/ }).click();
   await page.getByRole('button', { name: 'Finish plan' }).click();
-  await expect(page.getByText('Week planned.')).toBeVisible();
+  await expect(page.getByText(/^Planned the week/)).toBeVisible();
 }
 
 /** Answers the block that just ended, which asks on whatever page is showing, or on phone on itself, on Today's day. */
@@ -101,11 +101,11 @@ test('weeks of answered blocks add up in Analytics, and a pattern changes Schedu
   await tab(page, phone, 'Analytics');
   const a = pane(page, 'Analytics');
   await expect(a.getByText('Nov 30 to Dec 6')).toBeVisible();
-  await expect(a.getByText('1h delivered of 2h planned, with the week still in progress.')).toBeVisible();
+  await expect(a.getByText('1h worked of 2h planned, with the week still in progress.')).toBeVisible();
   await expect(a.getByRole('img', { name: 'Project tasks: 1 done, 0 partly, 1 not done' })).toBeVisible();
   await a.getByRole('button', { name: 'Previous week' }).click();
   await expect(a.getByText('Nov 23 to Nov 29')).toBeVisible();
-  await expect(a.getByText('1h delivered of 2h planned.')).toBeVisible();
+  await expect(a.getByText('1h worked of 2h planned.')).toBeVisible();
 
   await a.getByRole('button', { name: 'This stretch' }).click();
   await expect(a.getByText('This stretch, Oct 1 to Dec 31')).toBeVisible();

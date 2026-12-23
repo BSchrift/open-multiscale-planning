@@ -12,7 +12,7 @@ import { waitingSheet } from './today';
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "Today's phone layout"));
 
-// Monday, Nov 2, 2026 in Chicago, six hours behind UTC.
+// Monday Nov 2, 2026 in Chicago, six hours behind UTC.
 const at = (time: string, day = 2) => {
   const [h, m] = time.split(':').map(Number);
   return new Date(Date.UTC(2026, 10, day, h! + 6, m ?? 0)).toISOString().replace('.000Z', 'Z');
@@ -297,9 +297,9 @@ test('a block held and dragged to the bottom of the screen scrolls the day on, a
   // Held there, the day scrolls on by itself, at least an hour.
   await expect.poll(() => pane.evaluate((el) => el.scrollTop)).toBeGreaterThan(top + 72);
   await fire('pointerup', to);
-  const said = page.getByText(/^Fix onboarding bugs is now /);
+  const said = page.getByText(/^Moved Fix onboarding bugs to /);
   await expect(said).toBeVisible();
-  const [, h, m, half] = /is now (\d+):?(\d\d)?(am|pm)/.exec((await said.textContent())!)!;
+  const [, h, m, half] = /bugs to (\d+):?(\d\d)?(am|pm)/.exec((await said.textContent())!)!;
   const start = ((Number(h) % 12) + (half === 'pm' ? 12 : 0)) * 60 + Number(m ?? 0);
   // Later than the finger's drop alone would put it, by the hour and more the day scrolled under it.
   expect(start).toBeGreaterThan(16 * 60 + 30 + (to.y - from.y) / 1.2 + 45);

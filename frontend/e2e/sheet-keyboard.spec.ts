@@ -138,7 +138,7 @@ test("Add task's Add and Cancel stay at the foot of its sheet, where Add adds", 
 
 test("the task popup's Save and Cancel stay above the keyboard, with its name on the screen", async ({ page }, info) => {
   await openProject(page);
-  await page.getByRole('button', { name: 'Edit task Feed the starter, 2h' }).click();
+  await page.getByRole('button', { name: 'Feed the starter, 2h' }).click();
   const popup = page.getByRole('dialog', { name: 'Feed the starter' });
   await popup.getByRole('textbox', { name: 'Description' }).click();
   const top = await keyboardUp(page);
@@ -162,9 +162,9 @@ test("Process's forms for a new practice, goal and project keep their buttons ab
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   // Each is a row at the foot of Where it goes, whose sheet of places opens from the card.
   const forms = [
-    { name: 'New practice', save: 'Make it a practice' },
-    { name: 'New goal', save: 'Add goal' },
-    { name: 'New project', save: 'Add project' },
+    { name: 'Add practice', save: 'Make it a practice' },
+    { name: 'Add goal', save: 'Add goal' },
+    { name: 'Add project', save: 'Add project' },
   ];
   for (const form of forms) {
     await card.getByRole('button', { name: /^Where it goes/ }).click();
@@ -224,7 +224,7 @@ test("Add task's and the task popup's descriptions keep the line being typed abo
   await typeLines(page, add, add.getByRole('button', { name: 'Add' }).locator('..'));
   await add.getByRole('button', { name: 'Cancel' }).click();
 
-  await page.getByRole('button', { name: 'Edit task Feed the starter, 2h' }).click();
+  await page.getByRole('button', { name: 'Feed the starter, 2h' }).click();
   const popup = page.getByRole('dialog', { name: 'Feed the starter' });
   await typeLines(page, popup, popup.getByRole('button', { name: 'Save' }).locator('..'));
 });

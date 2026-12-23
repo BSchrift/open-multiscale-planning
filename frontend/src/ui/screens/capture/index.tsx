@@ -608,8 +608,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   );
   const weekPills = weekable && <WeekPills className="stacked capweek" value={week} onChange={setWeek} />;
   // The search: the new task first, then the tasks you have that match, which details fold away, as they're only for a
-  // new task. From a calendar it's there from the start; on its own, from when what's typed first matches until the
-  // field is cleared. Matches are only found while the list can show.
+  // new task. From a calendar it's there from the start; once something is typed, on both, only while it matches a task.
+  // Matches are only found while the list can show.
   const typed = text.trim();
   const newWords = where ? `New task in ${place}` : 'New Inbox task';
   const pick = async (key: string) => {
@@ -625,7 +625,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     finder,
     typed,
     active: !details && !saved && !sched,
-    show: (total) => !!slot || (!!typed && total > 0),
+    show: (total) => (typed ? total > 0 : !!slot),
     newWords,
     onNew: () => form.current?.requestSubmit(),
     onPick: (key) => void pick(key),
@@ -636,7 +636,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
         .join(' '),
   });
   // On its own the list shows only while what's typed matches a task you have: once only the new task is left, it closes.
-  const listing = !!finder && (!!slot || (!sched && !!typed && search.total > 0));
+  const listing = !!finder && !sched && (typed ? search.total > 0 : !!slot);
   const listShown = search.shown;
   // With a time to follow, the line or the draft takes each step as the thumb moves.
   const slider = <EstimateSlider label="Time estimate" value={est} onChange={setTime} {...(slot || sched ? { onMove: setTime } : {})} />;
@@ -884,8 +884,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       <Sheet label="Capture" onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
         <form ref={form} className={`stack capform${listShown ? ' listing' : ''}`} onSubmit={submit}>
           <PinnedBar edge="top" className="caphead">
-            {/* At the largest text the × keeps the head to one line, so the name and Save both fit above the keyboard. */}
-            <SheetHead title="Capture" onClose={close} close={large ? 'icon' : 'word'} />
+            <SheetHead title="Capture" onClose={close} />
           </PinnedBar>
           <input
             id={ids.field}

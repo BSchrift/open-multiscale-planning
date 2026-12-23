@@ -498,8 +498,9 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   bottom on `--raised` with a hairline above. An editor is `tall`; a picker keeps its content's height. A sheet over a
   sheet dims the one under it. Its opening motion is above, under Motion.
 - **`SheetHead`**: a sheet's head: on phone a grabber, the title centred and the word Close at the trailing edge; on
-  desktop the title at the start and a × named Close at the end. `close="icon"` keeps the × on phone. On phone the whole
-  head drags the sheet down to close it.
+  desktop the title at the start and a × named Close at the end. `close="icon"` keeps the × on phone, and at the largest
+  text every head has it, on one line with the title at the start. On phone the whole head drags the sheet down to close
+  it.
 - **The layer stack** (`useDialogFocus`, `useLayer`): every layer over the page (a sheet, a dialog, a popover, a menu,
   Process, Capture, Search) takes the next `data-layer` in the order it opened, and only the newest answers Esc. While
   it's open, everything beside it up to the layout's root is inert, sparing its scrim and live regions (`data-live`, such

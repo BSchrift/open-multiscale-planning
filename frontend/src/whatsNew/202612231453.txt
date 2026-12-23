@@ -1,0 +1,1 @@
+Search lists each done task once, and opens done tasks and practices without leaving the page.

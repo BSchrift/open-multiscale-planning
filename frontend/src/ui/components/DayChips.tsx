@@ -6,7 +6,7 @@ import type { Ref } from 'react';
 import type { Weekday } from '../../core/types';
 import './daychips.css';
 import { Button } from './ds/Button';
-import { Icon } from './ds/Icon';
+import { FieldError } from './ds/Controls';
 
 const NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const FILLS: readonly [string, Weekday[]][] = [
@@ -42,6 +42,7 @@ export function DayChips(props: { legend: string; days: readonly Weekday[]; onCh
                   type="checkbox"
                   className="chipbox"
                   aria-label={name}
+                  aria-invalid={(d === 0 && !!props.error) || undefined}
                   aria-describedby={d === 0 && props.error ? errorId : undefined}
                   checked={on}
                   onChange={() => toggle(d)}
@@ -52,12 +53,7 @@ export function DayChips(props: { legend: string; days: readonly Weekday[]; onCh
           })}
         </div>
       </div>
-      {props.error && (
-        <div className="fielderr" id={errorId}>
-          <Icon name="warning" size="text" />
-          {props.error}
-        </div>
-      )}
+      {props.error && <FieldError id={errorId}>{props.error}</FieldError>}
     </fieldset>
   );
 }

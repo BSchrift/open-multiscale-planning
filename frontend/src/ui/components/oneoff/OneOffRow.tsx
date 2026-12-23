@@ -1,19 +1,22 @@
-// A one off with its tick, its line and its dates, as on the One offs page. How it repeats is changed in its popup.
+// A one off with its tick and its line, as on the One offs page: the day on the line is the control that changes it, and
+// a past day shows Overdue. How it repeats is changed in its popup.
 
 import { useRef, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
-import { isRepeating, rowLine } from '../../../core/schedule';
+import { oneOffLine } from '../../../core/dayWords';
+import { isRepeating } from '../../../core/schedule';
 import type { OneOffRow as Row } from '../../../core/schedule';
 import { tickOneOff, untickOneOff } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
 import { useShowCompleted } from '../../app/showCompleted';
-import { useApp, useMutation } from '../../app/store';
+import { useApp, useMutation, useToday } from '../../app/store';
+import { Pill } from '../Pill';
 import { useTickAway } from '../ShowCompleted';
 import { useOpenTask } from '../task/TaskName';
-import { TaskRow } from '../TaskRow';
-import { OneOffDates } from './OneOffDates';
+import { Said, TaskRow } from '../TaskRow';
+import { useOneOffDay } from './OneOffDates';
 
 /**
  * Ticking and unticking rows. A tick keeps its exact reverse, so unticking in the same session also gives back the
@@ -69,18 +72,33 @@ export function OneOffRow(props: {
 }) {
   const { row } = props;
   const openTask = useOpenTask();
+  const today = useToday();
+  const words = oneOffLine(row, today);
+  const { control, editor } = useOneOffDay(row.task);
+  const day = !row.checked && control;
+  // A line given in place of the usual, such as Back's, follows the day.
+  const line = day ? (
+    <>
+      {day}
+      {(props.line || words.rest.shown) && <span aria-hidden="true">, </span>}
+      {props.line ?? (words.rest.shown && <Said {...words.rest} />)}
+      {words.overdue && <Pill tone="red">Overdue</Pill>}
+    </>
+  ) : (
+    (props.line ?? <Said shown={words.shown} said={words.said} />)
+  );
   return (
     <TaskRow
       title={row.task.title}
       checked={row.checked}
-      line={props.line ?? rowLine(row)}
+      line={line}
       pills={props.pills}
       details={!!row.task.notes}
       onOpen={() => openTask(row.task.id)}
       onToggle={(_, box) => props.onToggle(row, box)}
       onContextMenu={props.onContextMenu}
     >
-      <OneOffDates task={row.task} />
+      {!row.checked && editor}
       {props.under}
     </TaskRow>
   );

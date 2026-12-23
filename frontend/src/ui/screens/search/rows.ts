@@ -3,7 +3,9 @@
 // it is. And what a screen reader hears for it, its kind in every name, since VoiceOver in Safari often skips groups.
 
 import { backlogGoal, backlogTitle, isBacklog } from '../../../core/backlog';
-import { formatDate, formatMinutes, localDate, spokenMinutes } from '../../../core/dates';
+import { formatMinutes, localDate, spokenMinutes } from '../../../core/dates';
+import { doneWords, taskWhen } from '../../../core/dayWords';
+import { isLater, untilWords } from '../../../core/later';
 import { minutesLeft } from '../../../core/plan';
 import { marks } from '../../../core/search';
 import type { Hit, Query } from '../../../core/search';
@@ -41,9 +43,16 @@ export interface RowRecords {
   names: ReadonlyMap<string, string>;
 }
 
-/** "Jun 14", or "Jun 14, 2025" in another year. */
-export function dayWords(day: LocalDate, today: LocalDate): string {
-  return day.slice(0, 4) === today.slice(0, 4) ? formatDate(day) : `${formatDate(day)}, ${day.slice(0, 4)}`;
+/** When an open task is for, as its row elsewhere says it: Later until a day, its day, or its repeat's next. */
+function whenOf(task: Task, today: LocalDate): { shown: string; said: string } | null {
+  if (isLater(task, today)) {
+    if (!task.later_until) return { shown: 'Later', said: 'Later' };
+    const until = untilWords(task.later_until, today);
+    // untilWords' own words, inside a line.
+    const mid = (s: string) => `Later ${s.replace('Until', 'until')}`;
+    return { shown: mid(until.text), said: mid(until.spoken) };
+  }
+  return taskWhen(task, today);
 }
 
 /** The line a match is on, from its start, or from a few words before the match in a long line. */
@@ -72,7 +81,9 @@ function taskHome(task: Task, names: ReadonlyMap<string, string>): string | null
 
 /** Each hit as its row, those whose record is no longer here left out. */
 export function resultRows(hits: readonly Hit[], records: RowRecords, query: Query, zone: string, today: LocalDate): ResultRow[] {
-  const day = (at: Instant | LocalDate) => dayWords(at.length > 10 ? localDate(Date.parse(at), zone) : at, today);
+  /** 'Done Mon Oct 26', said 'Done Monday, October 26'; the word alone with no day. */
+  const on = (word: string, at: Instant | LocalDate | null | undefined) =>
+    at ? doneWords(at.length > 10 ? localDate(Date.parse(at), zone) : at, today, word) : { shown: word, said: word };
   const shownTags = (tags: unknown) => tagsOf(tags).filter((t) => !query.tags.includes(t));
   return hits.flatMap((hit): ResultRow[] => {
     const key = `${hit.kind}:${hit.id}`;
@@ -87,9 +98,10 @@ export function resultRows(hits: readonly Hit[], records: RowRecords, query: Que
       if (!note) return [];
       const context = (!hit.inTitle && note.body && excerpt(note.body, query)) || firstLine(note.body);
       const home = note.home ? records.names.get(note.home.id) : undefined;
-      const meta = [note.saved_on ? `Saved ${day(note.saved_on)}` : 'Saved', ...(home ? [home] : [])];
+      const saved = on('Saved', note.saved_on);
+      const meta = [saved.shown, ...(home ? [home] : [])];
       const tags = shownTags(note.tags);
-      const said = [note.title, 'note', ...meta, ...(tags.length ? [`tags: ${tags.join(', ')}`] : []), ...(context ? [context] : [])].join(', ');
+      const said = [note.title, 'note', saved.said, ...(home ? [home] : []), ...(tags.length ? [`tags: ${tags.join(', ')}`] : []), ...(context ? [context] : [])].join(', ');
       return [{ key, hit, mark: 'note', title: note.title, meta, tags, context, said }];
     }
     const task = records.tasks.get(hit.of ?? hit.id);
@@ -100,14 +112,15 @@ export function resultRows(hits: readonly Hit[], records: RowRecords, query: Que
     const tagsSaid = tags.length ? [`tags: ${tags.join(', ')}`] : [];
     const contextSaid = context ? [`description: ${context}`] : [];
     if (hit.kind === 'done') {
-      const state = `${hit.state === 'cancelled' ? 'Dropped' : 'Done'} ${hit.day ? day(hit.day) : ''}`.trim();
-      const meta = [state, ...(home ? [home] : [])];
-      const said = [task.title, `${hit.state === 'cancelled' ? 'dropped' : 'done'} task`, ...meta, ...tagsSaid, ...contextSaid].join(', ');
+      const state = on(hit.state === 'cancelled' ? 'Dropped' : 'Done', hit.day);
+      const meta = [state.shown, ...(home ? [home] : [])];
+      const said = [task.title, `${hit.state === 'cancelled' ? 'dropped' : 'done'} task`, state.said, ...(home ? [home] : []), ...tagsSaid, ...contextSaid].join(', ');
       return [{ key, hit, mark: hit.state === 'cancelled' ? 'cancelled' : 'done', title: task.title, meta, tags, context, said }];
     }
     const left = task.estimate_min != null || task.remaining_min != null ? minutesLeft(task) : 0;
-    const meta = [...(home ? [home] : []), ...(left > 0 ? [formatMinutes(left)] : [])];
-    const said = [task.title, task.kind === 'inbox' ? 'Inbox task' : 'task', ...(home && task.kind !== 'inbox' ? [home] : []), ...(left > 0 ? [spokenMinutes(left)] : []), ...tagsSaid, ...contextSaid].join(', ');
+    const when = whenOf(task, today);
+    const meta = [...(home ? [home] : []), ...(when ? [when.shown] : []), ...(left > 0 ? [formatMinutes(left)] : [])];
+    const said = [task.title, task.kind === 'inbox' ? 'Inbox task' : 'task', ...(home && task.kind !== 'inbox' ? [home] : []), ...(when ? [when.said] : []), ...(left > 0 ? [spokenMinutes(left)] : []), ...tagsSaid, ...contextSaid].join(', ');
     return [{ key, hit, mark: task.kind === 'inbox' ? 'inbox' : task.kind === 'one_off' ? 'oneoff' : 'project', title: task.title, meta, tags, context, said }];
   });
 }

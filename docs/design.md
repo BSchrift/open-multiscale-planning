@@ -373,7 +373,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   "More time left: Mix the dough". At an end its button is disabled and keeps focus. The value is said once, in full words, as
   it changes.
 - **`FoldHeader`**: a fold's own button, its label and count, such as Done today 3, with a chevron that turns; named
-  "Done today, 3", or "Done, 2: Make a starter" where a page holds several. The Done fold under a task list is
+  "Done today, 3", or "Done, 2: Make a starter" where a page holds several. An open section between folds, as One offs'
+  Repeating is, takes the same look as a heading, with its count and no chevron. The Done fold under a task list is
   `ShowCompleted`, built on it.
 - **`Meter`**: how much of an aim is planned or done: a `meter` with its value said in full words, over a bar `--meter-h`
   tall on the wash, its parts stacked in kind order (project, practice, one off) with a 2px gap in the surface's colour, or
@@ -397,6 +398,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   beside that button, never inside it, and in full words where it's short for something (`metaSaid`). A check or `KindMark`
   leads; at most one action trails, there at rest. No chevron, and no control inside the button: `expectItemRows()` checks.
   A search field's rows are options instead, each named with everything it shows: `expectOptionsSaid()` checks.
+  A one off's day is a control in its meta line, quiet, beside the title's button and over its press area: "Due Wed", named
+  "Due Wed, update date for Pay the gas bill". A day gone by has the Overdue pill after the line.
 - **`ListRow`**: a row's title and meta line, then its trailing icons in one fixed column. `chevron-right` only where it goes
   to another page or opens a list.
 - **`Loading`**, **`Empty`** and **`Failed`**: a page on its way draws its head at once, a spinner after half a second, and says
@@ -487,7 +490,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Put it somewhere else | **Move to…**, **Move here** | | Moved {name} to {where}. | a block to another time, a task to another milestone |
 | Clear days something has taken, and keep them clear | **Shift days** | Kept free | Moved {n} blocks: {n} to other days, {n} to To schedule. | days of this week |
 | Let a day kept free take work again | **Stop keeping {day} free** | | Stopped keeping {day} free. | a day kept free |
-| Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, project or one off |
+| Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, a project, a one off with a deadline |
+| Give it a day, or change it | **Add day**, **Update day**, **Clear day** | | Moved {name} to {date}. Removed the day from {name}. | a one off, on its row and in its form |
 | Not this time; it carries on | **Skip**, **Skip for now** | Skipped | Skipped {name} on {day}. | a day of a repeating task, a practice or aim this week, a step, a prompt |
 | Yes to Still want this? | **Keep** | | Kept {name}. | work that didn't get done in To schedule or Needs a new time, an untouched task with no project |
 | Put it in this week | **Add to this week** | | Added {name} to this week, {time}. | a task |
@@ -535,7 +539,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 
 - A day is "Sat Nov 7", with the year only when it isn't this one; in a sentence "Wednesday Nov 18"; near ones are Today,
   Tomorrow and Yesterday. With a time, "Tue, 7am". One helper writes them, in `core/dates.ts`.
-- A length is "1h 30m" on screen and "1 hour 30 minutes" in a screen-reader name (`spokenMinutes`). Time left is in words, "26
+- A length is "1h 30m" on screen and "1 hour 30 minutes" in a screen-reader name (`spokenMinutes`), as a day
+  is "Saturday, November 7" (`dayWords`). Time left is in words, "26
   min left".
 - A count with a link counts what the link opens, from the same selector.
 

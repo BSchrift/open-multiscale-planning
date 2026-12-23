@@ -22,6 +22,9 @@ const records: Seed[] = [
   { type: 'task', id: 'stamps', fields: { kind: 'one_off', title: 'Buy stamps', tags: ['errands'] } },
   { type: 'task', id: 'parcel', fields: { kind: 'inbox', title: 'Post the parcel', notes: 'Need stamps and the fence form', tags: ['errands'] } },
   { type: 'task', id: 'passport', fields: { kind: 'one_off', title: 'Renew it', notes: 'The passport photos from the shop by the station', done_at: '2026-04-20T15:00:00Z' } },
+  { type: 'practice', id: 'pr', fields: { title: 'Morning stretches', target_min: 20, per: 'day', state: 'active', objective_id: 'g1' } },
+  { type: 'task', id: 'gutters', fields: { kind: 'one_off', title: 'Clear the gutters', schedule: { type: 'once' }, done_at: '2026-10-26T15:00:00Z' } },
+  { type: 'task_completion', id: 'gutters-done', fields: { task_id: 'gutters', done_at: '2026-10-26T15:00:00Z' } },
   { type: 'memo', id: 'note:gate', fields: { title: 'Gate code', body: 'The allotment gate takes 4471', saved_on: '2026-10-30' } },
 ];
 
@@ -46,7 +49,7 @@ test('⌘K from Today finds a note by a word of its body, and a done task by its
   await field(page).fill('allotment');
   await expect(lit(page)).toHaveAccessibleName(/^Gate code, note/);
   await field(page).fill('passport');
-  await expect(lit(page)).toHaveAccessibleName('Renew it, done task, Done Apr 20, One offs, description: The passport photos from the shop by the station');
+  await expect(lit(page)).toHaveAccessibleName('Renew it, done task, Done Monday, April 20, One offs, description: The passport photos from the shop by the station');
   await expect(dialog(page).getByText('1 done', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -81,6 +84,53 @@ test('↓ ↓ Enter opens the task in its popup; closing it comes back to the sa
   await expect(row).toBeFocused();
 });
 
+test('over a popup it opened, Delete leaves Undo in reach, then the next result lit with the field focused', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press(`${command}+k`);
+  await field(page).fill('fence');
+  const options = page.getByRole('listbox', { name: 'Search results' }).getByRole('option');
+  await expect(options).toHaveText([/Fix the fence/, /Post the parcel/, /New fence/]);
+  // The page behind is out of reach while Search is open, and the toast's region isn't.
+  await expect(dialog(page)).not.toHaveAttribute('aria-modal');
+  await expect(page.locator('.mainarea')).toHaveAttribute('inert', '');
+  await expect(page.locator('[data-live]')).not.toHaveAttribute('inert');
+  await options.first().click();
+  await page.getByRole('dialog', { name: /Fix the fence/ }).getByRole('button', { name: 'Delete task' }).click();
+  const undo = page.locator('.toast').getByRole('button', { name: 'Undo' });
+  await expect(dialog(page)).toBeVisible();
+  await expect(undo).toBeFocused();
+  await expect(options).toHaveText([/Post the parcel/, /New fence/]);
+  // Tab from Search's last control reaches it too.
+  await dialog(page).getByRole('button', { name: 'Open' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(undo).toBeFocused();
+  // Once the toast goes, the field has focus, with the result after the deleted one lit.
+  await page.locator('.toast').getByRole('button', { name: 'Close message' }).click();
+  await expect(page.locator('.toast')).toHaveCount(0);
+  await expect(field(page)).toBeFocused();
+  await expect(lit(page)).toHaveAccessibleName(/^Post the parcel/);
+});
+
+test('a done task opens as done, once, and a practice opens in its popup, with Search under both', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press(`${command}+k`);
+  await field(page).fill('stretches');
+  await expect(lit(page)).toHaveAccessibleName(/^Morning stretches/);
+  await page.keyboard.press('Enter');
+  const practice = page.getByRole('dialog', { name: /Morning stretches/ });
+  await expect(practice).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main', includeHidden: true }).locator('[aria-current="page"]')).toHaveText(/Today/);
+  await page.keyboard.press('Escape');
+  await expect(practice).toHaveCount(0);
+  await expect(field(page)).toBeFocused();
+  await expect(lit(page)).toHaveAccessibleName(/^Morning stretches/);
+  await field(page).fill('gutters');
+  await expect(page.getByRole('listbox', { name: 'Search results' }).getByRole('option')).toHaveText([/Clear the gutters/]);
+  await expect(dialog(page).getByText('1 done', { exact: true })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: /Clear the gutters/ }).getByText('Done Mon Oct 26', { exact: true })).toBeVisible();
+});
+
 test('Esc while an input method is composing leaves the search as it is', async ({ page }) => {
   await open(page);
   await page.keyboard.press(`${command}+k`);
@@ -94,7 +144,7 @@ test('a task made a moment ago is found on the next keystroke, and one a sync br
   await open(page);
   await page.keyboard.press(`${command}+k`);
   await field(page).fill('lat');
-  await expect(dialog(page).getByText('No matches for “lat”')).toBeVisible();
+  await expect(dialog(page).getByText('No matches for “lat”.')).toBeVisible();
   await page.evaluate(() => (window as unknown as { multiscaleSeed(r: unknown[]): Promise<void> }).multiscaleSeed([{ type: 'task', id: 'latch', fields: { kind: 'inbox', title: 'Gate latch' } }]));
   await field(page).pressSequentially('c');
   await expect(lit(page)).toHaveAccessibleName('Gate latch, Inbox task');

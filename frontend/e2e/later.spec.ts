@@ -59,9 +59,8 @@ test('Later until a date from the popup folds a one off away, and on that day it
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
 
-  const fold = pane(page, 'One offs').getByRole('button', { name: 'Later, 3 tasks' });
+  const fold = pane(page, 'One offs').getByRole('button', { name: 'Later, 3' });
   await expect(fold).toHaveAttribute('aria-expanded', 'false');
-  await expect(fold).toContainText('Later 3 tasks, 4h 30m');
   if (phone) await expectTapTarget(fold);
   await expect(boxes(page)).toHaveCount(1);
   // Phone's WebKit keeps the database in IndexedDB a moment after the change, so the reload waits for it (seed.ts).
@@ -71,7 +70,7 @@ test('Later until a date from the popup folds a one off away, and on that day it
   await page.clock.setFixedTime(new Date('2026-11-05T15:00:00Z'));
   await page.reload();
   await goToOneOffs(page, phone);
-  await expect(pane(page, 'One offs').getByRole('button', { name: 'Later, 2 tasks' })).toBeVisible();
+  await expect(pane(page, 'One offs').getByRole('button', { name: 'Later, 2' })).toBeVisible();
   await expect(boxes(page)).toHaveCount(2);
   await expect(pane(page, 'One offs').getByText('Back today', { exact: true })).toBeVisible();
   await expect(boxes(page).nth(0)).toHaveAccessibleName('Pay the gas bill done');
@@ -81,15 +80,15 @@ test('Later until a date from the popup folds a one off away, and on that day it
 test('the Later group by keyboard alone: Space opens it, and focus moves on after Bring back', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'keyboard');
   await openOneOffs(page, false);
-  const fold = pane(page, 'One offs').getByRole('button', { name: 'Later, 2 tasks' });
+  const fold = pane(page, 'One offs').getByRole('button', { name: 'Later, 2' });
   await fold.focus();
   await page.keyboard.press('Space');
   await expect(fold).toHaveAttribute('aria-expanded', 'true');
-  const fence = pane(page, 'One offs').getByRole('button', { name: 'Bring back, Fix the fence' });
+  const fence = pane(page, 'One offs').getByRole('button', { name: 'Bring back: Fix the fence' });
   await fence.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.toast')).toContainText('Brought back Fix the fence.');
-  await expect(pane(page, 'One offs').getByRole('button', { name: 'Bring back, Try the new ramen place' })).toBeFocused();
+  await expect(pane(page, 'One offs').getByRole('button', { name: 'Bring back: Try the new ramen place' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(pane(page, 'One offs').getByRole('region', { name: 'Later' })).toHaveCount(0);
   await expect(pane(page, 'One offs').getByRole('button', { name: 'Try the new ramen place', exact: true })).toBeFocused();

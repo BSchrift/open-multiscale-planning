@@ -50,7 +50,7 @@ async function openFinished(page: Page, phone: boolean) {
   } else {
     await nav.getByRole('button', { name: 'One offs' }).click();
   }
-  const toggle = pane(page, 'One offs').getByRole('button', { name: 'Done tasks' });
+  const toggle = pane(page, 'One offs').getByRole('button', { name: /^Done tasks/ });
   if (phone) await expectTapTarget(toggle);
   await toggle.click();
   return { errors, list: pane(page, 'One offs').getByRole('region', { name: 'Done tasks' }), toggle };
@@ -65,7 +65,7 @@ const titles = (page: Page) =>
 test('lists the newest ten finishes in month groups, more on request, and finds them by search', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const { errors, list } = await openFinished(page, phone);
-  await expect(list.getByRole('status')).toHaveText('13 done');
+  await expect(pane(page, 'One offs').getByRole('button', { name: 'Done tasks, 13' })).toBeVisible();
   await expect(list.getByRole('heading')).toHaveText(['November', 'October', 'September']);
   expect(await titles(page)).toEqual([
     'Return the drill',
@@ -79,9 +79,9 @@ test('lists the newest ten finishes in month groups, more on request, and finds 
     'Renew the passport',
     'Book the dentist',
   ]);
-  await expect(list.getByText('Done Oct 26')).toBeVisible();
+  await expect(list.getByText('Done Mon Oct 26', { exact: true })).toBeVisible();
 
-  const more = list.getByRole('button', { name: 'Show 3 more, 3 older' });
+  const more = list.getByRole('button', { name: 'Show 3 more' });
   if (phone) await expectTapTarget(more);
   await more.click();
   // Last year's month says its year.
@@ -94,8 +94,7 @@ test('lists the newest ten finishes in month groups, more on request, and finds 
   await expect(list.getByRole('status')).toHaveText('2 matching');
   expect(await titles(page)).toEqual(['Feed the fish', 'Feed the fish']);
   await search.fill('piano');
-  await expect(list.getByRole('status')).toHaveText('0 matching');
-  await expect(list.getByText('No done tasks match.')).toBeVisible();
+  await expect(list.getByRole('status')).toHaveText('No matches for “piano”.');
   await page.screenshot({ path: info.outputPath(`finished-search-${info.project.name}.png`) });
   expect(errors).toEqual([]);
 });
@@ -104,31 +103,31 @@ test('unticking a finish reopens a one off, gives a repeating one back its date 
   const phone = info.project.name === 'phone';
   const { errors, list, toggle } = await openFinished(page, phone);
   const fish = oneOffRow(page, 'Feed the fish').first();
-  await expect(fish).toContainText('Weekly, next Mon Nov 2');
+  await expect(fish).toContainText('Weekly, today');
 
   // A one off comes back to the list, and its finish stays here, not done, so a slip can be re-ticked.
   const drill = list.getByRole('checkbox', { name: 'Return the drill done' });
   await drill.click();
   await expect(drill).not.toBeChecked();
-  const entry = list.locator('.maintrow').filter({ has: page.getByRole('checkbox', { name: 'Return the drill done' }) });
+  const entry = list.locator('.itemrow').filter({ has: page.getByRole('checkbox', { name: 'Return the drill done' }) });
   await expect(entry).toContainText('Not done');
   // Its row in the list above, and its finish here.
   const rows = oneOffRow(page, 'Return the drill');
   await expect(rows).toHaveCount(2);
   await drill.click();
   await expect(drill).toBeChecked();
-  await expect(entry).toContainText('Done Nov 1');
+  await expect(entry).toContainText('Done Sun Nov 1');
   await expect(rows).toHaveCount(1);
 
   // The older of the repeating one's finishes goes on its own, the date unchanged.
   await list.getByRole('checkbox', { name: 'Feed the fish done' }).last().click();
   await expect(list.getByRole('checkbox', { name: 'Feed the fish done' }).last()).not.toBeChecked();
-  await expect(fish).toContainText('Weekly, next Mon Nov 2');
+  await expect(fish).toContainText('Weekly, today');
   // The latest gives back the date it moved on from.
   await list.getByRole('checkbox', { name: 'Feed the fish done' }).first().click();
-  await expect(fish).toContainText('Weekly, next Mon Oct 26');
+  await expect(fish).toContainText('Weekly, Mon Oct 26');
   await list.getByRole('checkbox', { name: 'Feed the fish done' }).first().click();
-  await expect(fish).toContainText('Weekly, next Mon Nov 2');
+  await expect(fish).toContainText('Weekly, today');
 
   // Closed, the list keeps only what is finished. Closed only once the untick has saved: the list keeps an untick that
   // lands after it closes, and shows it again on opening.
@@ -136,7 +135,7 @@ test('unticking a finish reopens a one off, gives a repeating one back its date 
   await expect(drill).not.toBeChecked();
   await toggle.click();
   await toggle.click();
-  await expect(list.getByRole('status')).toHaveText('11 done');
+  await expect(toggle).toHaveAccessibleName('Done tasks, 11');
   await expect(list.getByRole('checkbox', { name: 'Return the drill done' })).toHaveCount(0);
   await expect(list.getByRole('checkbox', { name: 'Feed the fish done' })).toHaveCount(1);
   expect(errors).toEqual([]);

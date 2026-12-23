@@ -1,93 +1,54 @@
-/* Each list is a card of rows split by hairlines. */
-[data-layout] .oneoffs .card > .maintrow {
-  padding-inline: var(--space-4);
+/* Each list is a card of rows split by hairlines. The tick's 44pt target already pads the left, as on Today. */
+[data-layout='phone'] .oneoffs .card > .tickrow,
+[data-layout='phone'] .oofinished .tickrow {
+  padding-inline-start: var(--space-2);
 }
 
-[data-layout] .oneoffs .card > .maintrow:first-child {
-  border-top: 0;
-}
-
-/* The tick's 44pt target already pads the left, as on Today. */
-[data-layout='phone'] .oneoffs .card > .maintrow {
-  padding-inline: var(--space-2) var(--space-4);
-}
-
-/* Add date or Change date wraps under the title at its own width; an open date editor takes the full width below it. */
-[data-layout='phone'] .oneoffs .maintrow > .grow {
+/* The page's controls end with Add one off: the title's row on desktop, a row of their own under it on phone. */
+[data-layout='phone'] .oocontrols {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: var(--space-2);
+  gap: var(--space-2);
 }
 
-[data-layout='phone'] .oneoffs .maintrow > .grow > * {
-  flex: 1 1 100%;
-}
-
-[data-layout='phone'] .oneoffs .maintrow > .grow > div:has(> .btn.plain:only-child) {
+[data-layout] .ooadd {
   flex: none;
+  margin-inline-start: auto;
+}
+
+/* The slot measures itself, so it says how wide it is to wrap by: its Tags button, or with tags chosen the whole line. */
+[data-layout='phone'] .oocontrols > .tagslot {
+  flex: 1 1 5em;
+}
+[data-layout='phone'] .oocontrols > .tagslot:has(.tagcount) {
+  flex-basis: 100%;
+}
+:root[data-text='large'] [data-layout='phone'] .ooadd {
+  flex: 1 1 auto;
 }
 
 [data-layout='phone'] .oneoffs > section > .card {
   margin-top: var(--space-1);
 }
 
-[data-layout='desktop'] .oneoffs > section > .oneoffform {
-  border-color: var(--hairline);
-  border-radius: var(--radius-card);
-  background: var(--card);
-  box-shadow: var(--shadow-1);
-}
-
 [data-layout] .oneoffs .oogroup,
 [data-layout] .oneoffs .oofinished {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
   margin-top: var(--space-2);
 }
 
-[data-layout='phone'] .oneoffs .oogroup,
-[data-layout='phone'] .oneoffs .oofinished {
-  gap: var(--space-1);
-  margin-top: var(--space-1);
+/* The search and the months of what's done sit in the card with its rows, which keep their own padding. */
+[data-layout] .oofinished > .card {
+  padding: var(--space-4) 0 var(--space-2);
 }
 
-/* Repeating and Finished tasks: small labels on the ground above their cards. */
-[data-layout] .oogroup > h2,
-[data-layout] .oofinished > div > .link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap);
-  padding: 0 var(--space-1);
-  color: var(--ink-2);
-  font-size: var(--fs-label);
-  font-weight: var(--fw-strong);
-  text-decoration: none;
-}
-
-/* On phone, labels on the ground line up with the 16pt gutter. */
-[data-layout='phone'] .oogroup > h2,
-[data-layout='phone'] .oofinished > div > .link {
-  padding: 0;
-}
-
-[data-layout='desktop'] .oogroup > h2,
-[data-layout='desktop'] .oofinished > div > .link {
-  min-height: 36px;
-  font-size: var(--fs-meta);
-}
-
-/* Finished tasks' caret is drawn, so the button's name stays its text. */
-[data-layout] .oofinished > div > .link::before {
-  content: '';
-  border-left: 4px solid;
-  border-block: 3px solid transparent;
-}
-
-[data-layout] .oofinished > div > .link[aria-expanded='true']::before {
-  transform: rotate(90deg);
+[data-layout] .oofinished > .card > :not(:has(> .tickrow)),
+[data-layout] .oofinished h3 {
+  width: auto;
+  margin-inline: var(--space-4);
 }
 
 [data-layout] .oneoffs .oofinished h3 {

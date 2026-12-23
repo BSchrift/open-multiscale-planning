@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DayListRow } from './dayList';
-import { dayListTitle, listCount, rowWords, whenWords } from './dayWords';
-import type { Task } from './types';
-import { spokenMinutes } from './dates';
+import { dayListTitle, listCount, oneOffLine, rowWords, taskWhen, whenWords } from './dayWords';
+import type { Task, TaskSchedule } from './types';
+import { dayWords, spokenMinutes } from './dates';
 
 const WED = '2026-12-09';
 const row = (extra: Partial<DayListRow> = {}, task: Partial<Task> = {}): DayListRow => ({
@@ -82,8 +82,8 @@ describe('whenWords', () => {
     expect(whenWords(once(WED), WED)).toEqual({ shown: 'Today', said: 'today', clock: false });
     expect(whenWords(once('2026-12-10'), WED)).toEqual({ shown: 'Tomorrow', said: 'tomorrow', clock: false });
     expect(whenWords(once('2026-12-11'), WED)).toEqual({ shown: 'Fri', said: 'Friday', clock: false });
-    expect(whenWords(once('2026-12-18'), WED)).toEqual({ shown: 'Fri Dec 18', said: 'Friday Dec 18', clock: false });
-    expect(whenWords(once('2026-12-07'), WED)).toEqual({ shown: 'Mon Dec 7', said: 'Monday Dec 7', clock: false });
+    expect(whenWords(once('2026-12-18'), WED)).toEqual({ shown: 'Fri Dec 18', said: 'Friday, December 18', clock: false });
+    expect(whenWords(once('2026-12-07'), WED)).toEqual({ shown: 'Mon Dec 7', said: 'Monday, December 7', clock: false });
   });
 
   it('says a run of days, a deadline and a time range', () => {
@@ -97,5 +97,67 @@ describe('whenWords', () => {
   it('says nothing for no day or a repeat', () => {
     expect(whenWords({}, WED)).toBeNull();
     expect(whenWords({ schedule: { type: 'recurring', every: 1, unit: 'week', anchor: WED } }, WED)).toBeNull();
+  });
+});
+
+describe('dayWords', () => {
+  it('says a day as a row does, and in full words aloud', () => {
+    expect(dayWords(WED, WED)).toEqual({ shown: 'Today', said: 'today' });
+    expect(dayWords('2026-12-15', WED)).toEqual({ shown: 'Tue', said: 'Tuesday' });
+    expect(dayWords('2027-03-01', WED)).toEqual({ shown: 'Mon Mar 1, 2027', said: 'Monday, March 1, 2027' });
+  });
+});
+
+describe('oneOffLine', () => {
+  const t = (schedule: TaskSchedule | null, extra: Partial<Task> = {}): Task => ({ id: 't', kind: 'one_off', title: 'Pay the gas bill', schedule, ...extra });
+  const line = (task: Task, checked = false) => oneOffLine({ task, checked }, WED);
+
+  it("says a one-time task's day as the Inbox does, its hours, a deadline and its estimate", () => {
+    expect(line(t({ type: 'once' }))).toMatchObject({ day: null, shown: 'No date', said: 'No date', overdue: false });
+    expect(line(t({ type: 'once', from: '2026-12-11' }, { deadline: true, estimate_min: 10 }))).toMatchObject({
+      day: { shown: 'Due Fri', said: 'due Friday' },
+      rest: { shown: '10m', said: '10 minutes' },
+      shown: 'Due Fri, 10m',
+      said: 'due Friday, 10 minutes',
+    });
+    expect(line(t({ type: 'once', from: '2026-12-11' }, { between_from: 840, between_to: 960 })).shown).toBe('Fri, 2pm to 4pm');
+    expect(line(t({ type: 'once', from: WED }, { time: 900 })).shown).toBe('Today, 3pm');
+    expect(line(t({ type: 'once', from: '2026-12-21', to: '2026-12-23' }, { estimate_min: 90 })).shown).toBe('Mon Dec 21 to Wed Dec 23, 1h 30m');
+  });
+
+  it('marks a past day Overdue', () => {
+    expect(line(t({ type: 'once', from: '2026-12-07' }, { estimate_min: 15 }))).toMatchObject({ shown: 'Mon Dec 7, 15m', overdue: true });
+    expect(line(t({ type: 'once', from: '2026-12-07' }), true).overdue).toBe(false);
+  });
+
+  it("says a repeat's next day, dropping next for today and tomorrow", () => {
+    const daily: TaskSchedule = { type: 'recurring', every: 1, unit: 'day', anchor: '2026-11-01' };
+    const weekly: TaskSchedule = { type: 'recurring', every: 1, unit: 'week', anchor: '2026-11-05' };
+    const monthly: TaskSchedule = { type: 'recurring', every: 1, unit: 'month', anchor: '2026-11-01' };
+    expect(line(t(daily, { next_due: WED })).shown).toBe('Daily, today');
+    expect(line(t(daily, { next_due: '2026-12-10' })).shown).toBe('Daily, tomorrow');
+    expect(line(t(weekly, { next_due: '2026-12-10', estimate_min: 60 })).shown).toBe('Weekly, tomorrow, 1h');
+    expect(line(t(weekly, { next_due: '2026-12-11' })).shown).toBe('Weekly, next Fri');
+    expect(line(t(monthly, { next_due: '2027-01-01' })).shown).toBe('Monthly on the 1st, next Fri Jan 1, 2027');
+    expect(line(t(monthly, { next_due: '2027-01-01' })).said).toBe('Monthly on the 1st, next Friday, January 1, 2027');
+    expect(line(t({ type: 'float', every: 6, unit: 'week' }, { next_due: '2026-12-11' })).shown).toBe('6 weeks after last done, next about Fri');
+    expect(line(t({ type: 'float', every: 6, unit: 'week' })).shown).toBe('6 weeks after last done, next after first done');
+    expect(line(t({ type: 'seasonal', months: [4, 10] }, { next_due: '2027-04-01' })).shown).toBe('In April and October, next in April');
+    expect(line(t(weekly, { next_due: '2026-12-17' }), true).shown).toBe('Done today, next Thu Dec 17');
+    expect(line(t({ type: 'rule', rrule: 'FREQ=MONTHLY;COUNT=1', anchor: '2026-01-01' })).shown).toBe('Every month for 1 time, no more dates');
+  });
+
+  it('says a ticked one-time task is done today', () => {
+    expect(line(t({ type: 'once', from: WED }, { estimate_min: 30 }), true)).toMatchObject({ day: null, shown: 'Done today' });
+  });
+});
+
+describe('taskWhen', () => {
+  it("says a one-time task's day or a repeat's next, and nothing with no day", () => {
+    const t = (extra: Partial<Task>): Task => ({ id: 't', kind: 'one_off', title: 'Paint the fence', ...extra });
+    expect(taskWhen(t({ schedule: { type: 'once', from: '2026-12-09' }, deadline: true }), '2026-12-07')).toEqual({ shown: 'Due Wed', said: 'due Wednesday' });
+    expect(taskWhen(t({ schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-11-05' }, next_due: '2026-12-10' }), '2026-12-07')).toEqual({ shown: 'Weekly, next Thu', said: 'Weekly, next Thursday' });
+    expect(taskWhen(t({ schedule: { type: 'once' } }), '2026-12-07')).toBeNull();
+    expect(taskWhen(t({}), '2026-12-07')).toBeNull();
   });
 });

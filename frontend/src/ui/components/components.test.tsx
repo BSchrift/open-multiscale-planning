@@ -1031,14 +1031,14 @@ describe('TaskRow', () => {
   it('ticks, strikes through and unticks', async () => {
     function Host() {
       const [on, setOn] = useState(false);
-      return <TaskRow title="Paint the fence" checked={on} onToggle={setOn} line="Nov 2" />;
+      return <TaskRow title="Paint the fence" checked={on} onToggle={setOn} onOpen={() => {}} line="Nov 2" />;
     }
     await inApp(<Host />);
     const box = screen.getByRole('checkbox', { name: 'Paint the fence done' });
-    expect(screen.getByText('Paint the fence')).not.toHaveClass('done');
+    expect(screen.getByRole('button', { name: 'Paint the fence' })).toBeInTheDocument();
     await userEvent.click(box);
     expect(box).toBeChecked();
-    expect(screen.getByText('Paint the fence')).toHaveClass('done');
+    expect(screen.getByRole('button', { name: 'Paint the fence, done' })).toBeInTheDocument();
     await userEvent.click(box);
     expect(box).not.toBeChecked();
     expect(screen.getByText('Nov 2')).toBeInTheDocument();

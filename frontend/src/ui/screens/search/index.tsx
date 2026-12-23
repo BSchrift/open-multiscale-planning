@@ -1,14 +1,14 @@
 // Search, from anywhere (the full-text search spec): one field, Tasks, Notes and Done as chips, then what matches in
 // groups, best first (core/search.ts), with the words typed in bold and, where the match isn't in a title, the line
 // it's on. Each group shows its best five and Show all; a chip, or Show all, shows one kind fifty at a time. Choosing a
-// row opens it where it opens elsewhere: a task in its popup and a note in its, both over Search, which comes back with
-// the same row lit when they close; a goal, project or practice on its page. On desktop it's a dialog near the top,
-// built like Capture's.
+// row opens its popup over the current screen: a task's, a done task's or a finish's (with its Done day at the top), a
+// note's and a practice's, and Search comes back with the same row lit when it closes. Goals and projects have no popup,
+// so they open on Goals. On desktop it's a dialog near the top, built like Capture's.
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { backlogGoal, isBacklog } from '../../../core/backlog';
-import { today } from '../../../core/dates';
+import { localDate, today } from '../../../core/dates';
 import { tagList } from '../../../core/queries';
 import { getRecords, getSettings } from '../../../core/records';
 import { readQuery, searchList } from '../../../core/search';
@@ -58,7 +58,7 @@ interface Shown {
   rows: ResultRow[];
 }
 
-type Opened = { task: string } | { note: string } | null;
+type Opened = { task: string; done?: string } | { note: string } | { practice: string } | null;
 
 export default function SearchScreen(props: ScreenProps) {
   const { db, clock } = useApp();
@@ -134,9 +134,35 @@ export default function SearchScreen(props: ScreenProps) {
     return () => clearTimeout(timer);
   }, [status, empty]);
 
-  // Back from a task's or a note's popup, the field has focus again, with the same row lit.
+  // Back from a task's or a note's popup, the field has focus again, with the same row lit; if that row has gone, as
+  // after Delete task, the lit place now holds the result after it (or before it, when it was last). A toast's Undo,
+  // given focus by the change, keeps it: the field takes focus back once the toast goes, or lets it go to nothing.
   useEffect(() => {
-    if (!opened) input.current?.focus();
+    if (opened) return;
+    const live = document.querySelector('[data-live]');
+    const inToast = (el: Element | null) => (el && live?.contains(el) ? el : null);
+    let held = inToast(document.activeElement);
+    if (!held) input.current?.focus();
+    const regain = () => {
+      const from = held;
+      // After the toast's own turn, which would put focus on the control Tab came from.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const at = document.activeElement;
+          if (!at || at === document.body || (from && !from.isConnected && !inToast(at))) input.current?.focus();
+        }),
+      );
+    };
+    const moved = (event: FocusEvent) => void (held = inToast(event.target as Element));
+    const changes = typeof MutationObserver === 'undefined' ? null : new MutationObserver(regain);
+    if (live) changes?.observe(live, { childList: true, subtree: true });
+    document.addEventListener('focusin', moved);
+    document.addEventListener('focusout', regain);
+    return () => {
+      changes?.disconnect();
+      document.removeEventListener('focusin', moved);
+      document.removeEventListener('focusout', regain);
+    };
   }, [opened]);
 
   // Esc clears what's typed, then closes; never while an input method is composing.
@@ -172,9 +198,14 @@ export default function SearchScreen(props: ScreenProps) {
     }
     const row = data?.groups.flatMap((g) => g.rows).find((r) => r.key === choice.key);
     if (!row) return;
+    // A row chosen by a click becomes the lit one, so Search comes back to it.
+    setAt(choices.indexOf(choice));
     const hit: Hit = row.hit;
     if (hit.kind === 'note') return setOpened({ note: hit.id });
+    // A finish of a repeat opens the live task, saying which finish was chosen.
+    if (hit.kind === 'done' && hit.of && hit.day) return setOpened({ task: hit.of, done: localDate(Date.parse(hit.day), clock.zone()) });
     if (hit.kind !== 'place') return setOpened({ task: hit.of ?? hit.id });
+    if (row.mark === 'practice') return setOpened({ practice: hit.id });
     props.close();
     if (row.mark === 'project') nav.go('goals', isBacklog({ id: hit.id }) ? { backlog: backlogGoal({ id: hit.id }) } : { project: hit.id });
     else nav.go('goals', { show: hit.id });
@@ -228,7 +259,9 @@ export default function SearchScreen(props: ScreenProps) {
   const close = props.close;
   const popup =
     opened && 'task' in opened ? (
-      <AreaScreen area="task" params={{ task: opened.task }} presentation="overlay" close={() => setOpened(null)} />
+      <AreaScreen area="task" params={{ task: opened.task, ...(opened.done ? { done: opened.done } : {}) }} presentation="overlay" close={() => setOpened(null)} />
+    ) : opened && 'practice' in opened ? (
+      <AreaScreen area="practice" params={{ practice: opened.practice }} presentation="overlay" close={() => setOpened(null)} />
     ) : opened && 'note' in opened ? (
       <NotePopup
         id={opened.note}
@@ -256,7 +289,7 @@ export default function SearchScreen(props: ScreenProps) {
           {!empty && (
             <div className="srresults">
               {choices.length > 0 && <SearchList id={listId} label="Search results" groups={groups} lit={lit} onChoose={choose} />}
-              {none && <p className="srnone">{`No matches for “${typed.trim()}”`}</p>}
+              {none && <p className="srnone">{`No matches for “${typed.trim()}”.`}</p>}
             </div>
           )}
           <div className="capfoot">

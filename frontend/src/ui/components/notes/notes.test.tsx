@@ -10,7 +10,7 @@ import { fixedClock } from '../../../core/clock';
 import { createTestPlatform } from '../../../platform/testing';
 import type { Layout } from '../../app/registry';
 import { AppProvider } from '../../app/store';
-import { renderScreen } from '../../app/testing';
+import { chooseOption, renderScreen } from '../../app/testing';
 import { Notes } from './Notes';
 import { NotesField } from './NotesField';
 
@@ -209,11 +209,11 @@ describe('descriptions in the editors', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Tidy the shed/ }));
     const form = await screen.findByRole('dialog', { name: 'Tidy the shed' });
     expect(within(form).getByText('tools').tagName).toBe('STRONG');
-    await userEvent.selectOptions(within(form).getByLabelText('Repeats'), 'In certain months');
+    await chooseOption('Repeats', 'Some months', form);
     await userEvent.click(within(form).getByRole('button', { name: 'March' }));
     await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.schedule?.type).toBe('seasonal'));
-    expect(screen.getByRole('img', { name: 'Has details' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tidy the shed, has details' })).toBeInTheDocument();
     expect((await getRecord(t.db, 'task', 't1'))?.notes).toBe('Start with the **tools**');
   });
 });

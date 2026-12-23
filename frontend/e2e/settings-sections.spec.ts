@@ -45,10 +45,10 @@ async function reload(page: Page, phone: boolean) {
   await goSettings(page, phone);
 }
 
-test('Settings has its groups in order, each title in its card, Keyboard and Tags on desktop alone, and a link to the source code', async ({ page }, info) => {
+test('Settings has its groups in order, each title in its card, Keyboard on desktop alone, and a link to the source code', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
-  const groups = ['Account', 'Planning', 'Google Calendar', 'Reminders', 'Appearance', ...(phone ? [] : ['Keyboard', 'Tags']), 'About'];
+  const groups = ['Account', 'Planning', 'Google Calendar', 'Reminders', 'Appearance', ...(phone ? [] : ['Keyboard']), 'Tags', 'About'];
   await expect(settings(page).getByRole('heading', { level: 2 })).toHaveText(groups);
   await expect(settings(page).locator('.card h2')).toHaveCount(groups.length);
   // The Mac app's capture shortcut is Keyboard's first row.

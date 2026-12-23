@@ -157,9 +157,9 @@ test('Cancel brings Plan today back with nothing placed', async ({ page }, info)
 /** Each row's buttons in Plan today's lists, as boxes, and whether any button's words wrap past one line. */
 const rowButtons = (plan: Locator) =>
   plan.evaluate((el) =>
-    [...el.querySelectorAll('.ptlist')].map((list) =>
+    [...el.querySelectorAll('.tslist')].map((list) =>
       [...list.querySelectorAll(':scope > li')].map((li) =>
-        [...li.querySelectorAll('button:not(.rowname)')].map((b) => {
+        [...li.querySelectorAll('button:not(.lrowtitle)')].map((b) => {
           const r = b.getBoundingClientRect();
           // The lines its words take, its icon aside.
           const texts = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);

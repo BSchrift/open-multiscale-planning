@@ -1,6 +1,7 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectOnTop, expectTapTarget, grabMouse, openSeeded, pressOn, release, startPlanningThenUndo } from './seed';
+import { rowOf } from './today';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -429,7 +430,7 @@ test('phone: a task moved by hand stays where it was put when it is tapped, and 
   // In All tasks, its row opens its popup, and it stays where it was put.
   await page.getByRole('button', { name: /^All picked tasks, / }).click();
   const row = page.getByRole('dialog', { name: 'All picked tasks' }).getByRole('button', { name: /^Collect the sources/ });
-  await expectTapTarget(row);
+  await expectTapTarget(rowOf(row));
   await row.click();
   const popup = page.getByRole('dialog', { name: 'Collect the sources' });
   await expect(popup.getByRole('button', { name: 'Mark done' })).toBeVisible();

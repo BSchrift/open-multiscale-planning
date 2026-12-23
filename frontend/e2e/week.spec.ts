@@ -202,6 +202,8 @@ test('phone: at the largest text, a grip grows with its title and leaves room fo
   const later: Seed = { type: 'time_block', id: 'b3', fields: { task_id: 't2', start: at(2, '17:00'), end: at(2, '18:00'), tz: 'America/Chicago' } };
   const errors = await openWeek(page, [...records, later]);
   await textSize(page, 53);
+  // Today answers the size a moment later by drawing the day as a list, whose rows open another way.
+  await expect(page.locator('.tdlist.big')).toBeVisible();
   /** How the block's grip and the first word of its title sit: the word uncut, and the grip a line of the title tall. */
   const measure = (block: Locator) =>
     block.evaluate((el) => {

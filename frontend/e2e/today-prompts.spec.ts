@@ -304,7 +304,7 @@ test('a finished block put off with Answer later waits under Answer, and Not don
     await card.getByRole('button', { name: 'Not done', exact: true }).click();
     await expect(page.getByText('Answered Write the report with Not done and moved it to To schedule.')).toBeVisible();
     await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Not done, Write the report, 12pm to 1pm, Project\./ })).toBeVisible();
-    await expect((await waitingSheet(page)).getByText('Not done today')).toBeVisible();
+    await expect((await waitingSheet(page)).getByText('1h · Not done today')).toBeVisible();
     expect(errors).toEqual([]);
     return;
   }

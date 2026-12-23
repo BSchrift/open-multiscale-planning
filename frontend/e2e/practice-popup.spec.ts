@@ -208,7 +208,7 @@ test("the prompt that logs a session, or on phone the session asking on itself, 
   await expect(asks.getByRole('button')).toHaveText(['Did it', 'Some', 'Skipped']);
   await shoot(page, popup, shot('prompt'));
   await asks.getByRole('button', { name: 'Did it' }).click();
-  await expect(page.locator('.toast')).toContainText('Piano practice: did it.');
+  await expect(page.locator('.toast')).toContainText('Answered Piano practice with Did it.');
   await expect(popup.getByRole('group', { name: 'How did it go?' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

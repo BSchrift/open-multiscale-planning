@@ -190,7 +190,7 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   // A swipe down from its top puts it away, and Answer, in Plan today from the footer, brings it back.
   const two = sheet(page, 2);
   const top = await box(two);
-  await touchDrag(page, two.locator('.sheetgrab'), { x: top.x + top.width / 2, y: top.y + 200 }, 0);
+  await touchDrag(page, two.locator('.grabber'), { x: top.x + top.width / 2, y: top.y + 200 }, 0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: /2 to answer/ }).click();
   await page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: /^Answer/ }).click();

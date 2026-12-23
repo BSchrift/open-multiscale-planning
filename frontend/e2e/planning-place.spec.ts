@@ -124,7 +124,7 @@ test('Choose a time: the block waits on the calendar to drag beside what is busy
   // On phone, Today shows Saturday, where the block went, and its row saying when is today's. Today is pressed from
   // the keyboard, since a press with the pointer puts the toast and its Undo away.
   if (phone) await page.locator('.tdhead').getByRole('button', { name: 'Today' }).press('Enter');
-  await expect(page.getByRole('region', { name: `Planning is set for ${said(when)}.` })).toBeVisible();
+  await expect(page.getByRole('region', { name: `Planning is set for ${said(when).replace(' ', ', ')}.` })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   // The card asks again.
   await expect(week(page, phone).getByRole('region', { name: 'Plan Nov 9 to 15' })).toBeVisible();

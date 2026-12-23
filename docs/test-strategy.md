@@ -206,7 +206,7 @@ the wait for a runner, from `gh run list --workflow ci.yml --status success` and
 | backend | yes | `make test-backend`: Go tests in `config` and `backend` | 1.0 min | 1.1 min |
 | infrastructure | yes | `make test-infra`: infrastructure tests and `cdk synth` | 3.3 min | 4.4 min |
 | local-suite | yes | `make test-integration`: the Go integration suite on Docker stand-ins | 11.0 min | 12.5 min |
-| e2e-browser | yes | `scripts/e2e.sh browser`: screens and journeys, desktop Chromium and phone WebKit | 32.2 min | 41.0 min |
+| e2e-browser | yes | `scripts/e2e.sh browser`: the motion spec on a production build in phone WebKit, then screens and journeys, desktop Chromium and phone WebKit | 32.2 min | 41.0 min |
 | e2e-stack | yes | `scripts/e2e.sh stack`: two signed-in browsers, and the five-year journey | 7.8 min | 8.7 min |
 | e2e-compat | yes | `scripts/e2e.sh compat`: the last release's web bundle beside this one | 4.0 min | 4.3 min |
 | e2e-staging-retention | yes | `RETENTION=staging scripts/e2e.sh stack compat`: both with staging's retention of minutes | 10.5 min | 11.8 min |

@@ -91,6 +91,60 @@ test('an Inbox item with a block shows its time on its row and its card, and fil
   expect(errors).toEqual([]);
 });
 
+test('quick clicks on Mark done never close Process, though the next card is shorter and the backdrop is under the pointer; a click there afterwards does', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'Process fills a phone: there is no backdrop.');
+  await page.clock.install({ time: NOW });
+  // The first card is taller than the next by its tags and its description.
+  await openSeeded(page, [
+    { type: 'task', id: 'a1', fields: { kind: 'inbox', title: 'Call the bank', tags: ['calls'], notes: 'Ask about the card fee.' } },
+    { type: 'task', id: 'a2', fields: { kind: 'inbox', title: 'Fix the gate' } },
+    { type: 'task', id: 'a3', fields: { kind: 'inbox', title: 'Buy stamps' } },
+  ]);
+  await nav(page).getByRole('button', { name: 'Inbox' }).click();
+  await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
+  await expect(card(page).getByRole('combobox', { name: 'Tags' })).toBeVisible();
+  const b = (await card(page).getByRole('button', { name: 'Mark done', exact: true }).boundingBox())!;
+  const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  // Holds a card where it is on its way off, for a press while it still is, until let go.
+  await page.evaluate(() => {
+    const w = window as unknown as { letGo?: boolean };
+    const hold = () => {
+      const going = document.getAnimations().filter((a) => ((a.effect as KeyframeEffect).target as Element | null)?.classList.contains('pxghost'));
+      for (const a of going) if (w.letGo) a.finish(); else a.pause();
+      requestAnimationFrame(hold);
+    };
+    hold();
+  });
+
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(title(page, 'Fix the gate')).toBeVisible();
+  const under = () => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.className, at);
+  expect(await under(), 'the backdrop is where Mark done was').toBe('pxwrap');
+  // The next clicks of the run, counted as the system counts a double click, whatever speed it's set to.
+  for (const clickCount of [2, 3]) {
+    await page.mouse.down({ clickCount });
+    await page.mouse.up({ clickCount });
+    await expect(title(page, 'Fix the gate')).toBeVisible();
+  }
+  // One a hand or a trackpad nudged first, so the system counts it on its own, with the last card still on its way off.
+  await expect(page.locator('.pxghost')).toHaveCount(1);
+  await page.mouse.move(at.x + 6, at.y + 3);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(title(page, 'Fix the gate')).toBeVisible();
+  await page.evaluate(() => void ((window as unknown as { letGo?: boolean }).letGo = true));
+  await expect(page.locator('.pxghost')).toHaveCount(0);
+  await expect(card(page)).toBeVisible();
+
+  // Once the card has gone, a click on the backdrop in the same place closes Process, as Exit does.
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(card(page)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(2);
+});
+
 test("Skip keeps an item for later, Delete's Cancel keeps it too, and leaving part way, Process starts again on what's left", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
@@ -581,7 +635,7 @@ test('Time under the name and Add details send a task with its time straight to 
   const capture = await openCapture(page, phone);
   await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Return the books');
   // Time shows before Add details, one Tab from the name on desktop.
-  const slider = capture.getByRole('slider', { name: 'Estimate' });
+  const slider = capture.getByRole('slider', { name: 'Time estimate' });
   await expect(slider).toHaveAttribute('aria-valuetext', 'No estimate');
   if (phone) await slider.focus();
   else await page.keyboard.press('Tab');
@@ -594,7 +648,7 @@ test('Time under the name and Add details send a task with its time straight to 
   await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', '1h');
   await capture.getByRole('button', { name: 'Add details' }).click();
-  await expect(capture.getByRole('slider', { name: 'Estimate' })).toHaveCount(1);
+  await expect(capture.getByRole('slider', { name: 'Time estimate' })).toHaveCount(1);
   await capture.getByLabel('Send to').selectOption({ label: 'One offs' });
   const field = capture.getByRole('combobox', { name: 'Capture to One offs' });
   await expect(field).toHaveValue('Return the books');

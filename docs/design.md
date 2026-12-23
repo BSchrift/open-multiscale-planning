@@ -123,7 +123,8 @@ controls' names says its words in full.
 - **Motion:** `--dur-fast` (120ms: hover and press), `--dur-medium` (200ms: things that appear), `--dur-slow` (250ms:
   sheets and pages), on one curve, `--ease`, a fast start that settles. Every slide's distance is multiplied by
   `--motion-distance`, 1, and 0 with `prefers-reduced-motion`. With `prefers-reduced-motion`, layers fade only, and
-  sections and screens change at once (below). The exceptions follow a finger:
+  sections and screens change at once (below). Code that needs a duration takes it from `ms()` in `app/motion.ts`,
+  which reads the unit with the number: a build writes `200ms` as `.2s`. The exceptions follow a finger:
   swiping from day to day settles by a spring from the finger's speed, with the values in `swipePhysics.ts`, and with
   `prefers-reduced-motion` the day changes as the finger lifts. A swipe that carries the day into the week beside slides
   the phone's week strip there in `--dur-slow` as the day passes halfway; with `prefers-reduced-motion` it switches. A
@@ -218,9 +219,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   `more`) and `live`.
   Hidden from screen readers; the control around it carries the name.
 - **`Button`**: `<Button variant="primary">Save</Button>`. Variants: `primary` (the one filled button in a view),
-  `secondary` (the default, outlined at 3:1), `quiet` (text), `destructive` (outlined, or `filled` when it's the
-  confirming choice), `icon` (only an icon, named in full by `label`) and `link` (an underlined action inside a line
-  of text). `size="compact"` is 36px on desktop and changes nothing on phone, where every button is 44pt. `icon` and
+  `secondary` (the default, outlined at 3:1), `quiet` (text, flush with the text above it at every size), `destructive`
+  (outlined, or `filled` when it's the confirming choice), `icon` (only an icon, named in full by `label`) and `link` (an
+  underlined action inside a line of text). `size="compact"` is 36px on desktop and changes nothing on phone, where every
+  button is 44pt. `icon` and
   `iconEnd` put an icon before or after the label. Without a `type` it behaves as a plain `<button>`, so one in a form
   submits it. `pills` is a quiet button that holds pills, outlined at 3:1 to show they're chosen, as the tag filter's
   is when on: the look only, so it says nothing to a screen reader. A list row's equal choices on phone, as on Pick and
@@ -249,11 +251,27 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   in a form whose labels sit above their fields, `className="stacked"` puts "Add to" above the pills in the label style.
   It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
   toggle the pills while one has focus.
-- **`Segmented`**: two or three views of one thing, such as Calendar and List.
+- **`Segmented`**: two or three views of one thing, such as Calendar and List. `wide` makes it as wide as the fields
+  around it, its choices sharing the width.
+- **A task's day and time** (`TimeFields`, with `.whenfield`, `.whenline` and `.whenadd` in `shell.css`): one section in
+  Capture, the task popup and One offs' add form. Day, then Add time or Time, then Deadline. Each label sits above its
+  fields, or in desktop's Capture in the column Time estimate's label is in, every control starting at one edge. A field
+  and its Clear button share a line and a height, the button at the line's end, so Clear day sits over Clear time; at
+  the larger text sizes each field takes the whole width and the Clear button a line of its own at the end, Day's and
+  Time's together. Add day, Add end date, Add time and Add end time are quiet buttons under what they add to. Time is
+  "Time", and a `wide` `Segmented` chooses Time range or Set time. A set time is one time, Starts at, labelled over it,
+  until Add end time (once there's a start) shows Ends at beside it, also labelled; a range is two times either side of
+  "to". Ends at is never kept: it's the start and the Time estimate together, and typing an end sets the estimate. Its
+  label says the length too, "Ends at · 1h", since the estimate's slider may be off screen; an Ends at emptied goes back
+  to Add end time, the estimate as it was. Add tag lines up with them, its plus as big and growing with the text alike.
+  Capture shows no Deadline with a time, since its start places a block; the popup and the form keep it with a set
+  time, which places itself only when that time is free. Capture's Add day stays a link in its foot, beside Add details.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
-- **Sliders**: `EstimateSlider` sets a time estimate or an aim. Every `<input type="range">` takes one look from
-  `shell.css`: a 6px `--line` track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under
-  3:1. The hour slider in Settings draws its own two handles.
+- **Sliders**: `EstimateSlider` sets a time estimate or an aim. Its value keeps the width of its none label, such as
+  No estimate, whatever it reads, so the track keeps its length and place; on phone the label takes its words' room
+  first, on one line at the usual sizes. Every `<input type="range">` takes one look from `shell.css`: a 6px `--line`
+  track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under 3:1. The hour slider in
+  Settings draws its own two handles.
 - **`Card`**: a section card named by its heading, with the section's actions beside it.
 - **`ListRow`**: a row's title and meta line, then its trailing icons in one fixed column, so a pencil and a chevron
   line up from row to row.
@@ -401,7 +419,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   layers and three durations), and that nothing uses a custom property tokens.css doesn't define.
 - `styles/designRules.test.ts`: no raw colour, size, spacing, radius, shadow, layer or duration outside `tokens.css`;
   no tag colour read outside `components/ds/tags.css`;
-  no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`. A failure names
+  no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`; no `--dur-*`
+  token read in code outside `app/motion.ts`. A failure names
   the file, the line and the declaration. What it allows, and why:
   - a 1px nudge in spacing, which overlaps a neighbour's border rather than spacing anything;
   - a step within a layer, `calc(var(--z-raised) + 1)`, to lift one thing over its neighbour;

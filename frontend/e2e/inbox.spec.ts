@@ -826,7 +826,7 @@ function fingerOnGrabber(page: Page, moves: number[], o: { down?: boolean; up?: 
 test('phone: the Capture sheet drags down from its top to close as a tap outside does, and springs back from a short drag', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'A phone sheet');
   await open(page, true);
-  await page.getByRole('button', { name: 'Capture a task' }).click();
+  await inboxPane(page).getByRole('button', { name: 'Capture a task' }).click();
   const sheet = page.getByRole('dialog', { name: 'Capture' });
   const field = sheet.getByRole('combobox', { name: 'Capture to Inbox' });
   await field.fill('Return the books');
@@ -859,9 +859,9 @@ test('phone: the Capture sheet drags down from its top to close as a tap outside
   // back to the button that opened it, and Capture opens empty again.
   expect(await fingerOnGrabber(page, [100, 240], { down: true, up: true })).toBe(1);
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Capture a task' })).toBeFocused();
+  await expect(inboxPane(page).getByRole('button', { name: 'Capture a task' })).toBeFocused();
   await expect(nav(page).getByRole('button', { name: 'Inbox, 3 to sort' })).toBeVisible();
-  await page.getByRole('button', { name: 'Capture a task' }).click();
+  await inboxPane(page).getByRole('button', { name: 'Capture a task' }).click();
   await expect(field).toHaveValue('');
 });
 
@@ -877,7 +877,7 @@ test.describe('at phone size, with a real finger', () => {
     // Over the Inbox, where nothing redraws on a timer as Today's hours do.
     await openSeeded(page, records);
     await nav(page).getByRole('button', { name: 'Inbox, 3 to sort' }).click();
-    await page.getByRole('button', { name: 'Capture a task' }).click();
+    await inboxPane(page).getByRole('button', { name: 'Capture a task' }).click();
     const sheet = page.getByRole('dialog', { name: 'Capture' });
     const field = sheet.getByRole('combobox', { name: 'Capture to Inbox' });
     await field.fill('Return the books');
@@ -939,6 +939,6 @@ test.describe('at phone size, with a real finger', () => {
     // Sent at once, as fast as a finger flicks.
     await Promise.all([...[8, 16, 24].map((dy) => touch('touchMove', gx, gy + dy)), touch('touchEnd')]);
     await expect(sheet).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Capture a task' })).toBeFocused();
+    await expect(inboxPane(page).getByRole('button', { name: 'Capture a task' })).toBeFocused();
   });
 });

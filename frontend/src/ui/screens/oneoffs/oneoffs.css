@@ -1,6 +1,6 @@
 /* Each list is a card of rows split by hairlines. The tick's 44pt target already pads the left, as on Today. */
-[data-layout='phone'] .oneoffs .card > .taskrow,
-[data-layout='phone'] .oofinished .taskrow {
+[data-layout='phone'] .oneoffs .card > .tickrow,
+[data-layout='phone'] .oofinished .tickrow {
   padding-inline-start: var(--space-2);
 }
 
@@ -15,6 +15,17 @@
 [data-layout] .ooadd {
   flex: none;
   margin-inline-start: auto;
+}
+
+/* The slot measures itself, so it says how wide it is to wrap by: its Tags button, or with tags chosen the whole line. */
+[data-layout='phone'] .oocontrols > .tagslot {
+  flex: 1 1 5em;
+}
+[data-layout='phone'] .oocontrols > .tagslot:has(.tagcount) {
+  flex-basis: 100%;
+}
+:root[data-text='large'] [data-layout='phone'] .ooadd {
+  flex: 1 1 auto;
 }
 
 [data-layout='phone'] .oneoffs > section > .card {
@@ -34,8 +45,9 @@
   padding: var(--space-4) 0 var(--space-2);
 }
 
-[data-layout] .oofinished > .card > :not(:has(> .taskrow)),
+[data-layout] .oofinished > .card > :not(:has(> .tickrow)),
 [data-layout] .oofinished h3 {
+  width: auto;
   margin-inline: var(--space-4);
 }
 

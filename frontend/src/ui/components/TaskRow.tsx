@@ -53,7 +53,7 @@ export function TaskRow(props: {
 }) {
   return (
     <ItemRow
-      className={`taskrow${props.quietTick ? ' past' : ''}`}
+      className={`tickrow${props.quietTick ? ' past' : ''}`}
       title={props.title}
       states={[props.details && 'has details', props.checked && 'done']}
       marks={props.details && <NoteMark />}

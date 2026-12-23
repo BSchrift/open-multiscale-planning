@@ -124,7 +124,7 @@ export function OneOffDateForm(props: {
           {ed.error}
         </div>
       )}
-      <div className="row">
+      <div className="row btnrow">
         <Button ref={saveRef} variant="primary" size="compact" className={phone ? 'grow' : undefined} type="submit">
           {verb}
         </Button>

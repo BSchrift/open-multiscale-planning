@@ -34,18 +34,23 @@
 }
 
 /* A task's row with its tick (TaskRow, an ItemRow): the tick stays by the title however much opens under it. */
-[data-layout] .taskrow > .itemlead {
+[data-layout] .tickrow > .itemlead {
   align-self: start;
 }
 
-[data-layout] .taskrow > .itemmain {
+[data-layout] .tickrow > .itemmain {
   justify-content: center;
   align-items: stretch;
   min-height: var(--tap);
 }
 
+/* Its tags end the meta line. */
+[data-layout] .tickrow .itemmeta > .tagpills {
+  margin-inline-start: var(--space-2);
+}
+
 /* In a list of only what's done, the tick is as quiet as an answer's badge. */
-[data-layout] .taskrow.past .checkcircle:checked {
+[data-layout] .tickrow.past .checkcircle:checked {
   border-color: var(--ink-3);
   background-color: var(--ink-3);
 }

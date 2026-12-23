@@ -430,7 +430,7 @@
 }
 
 [data-layout] .fitpop .fitring circle {
-  stroke-width: 4.5;
+  stroke-width: 4;
   /* Once it has appeared, so the sweep is seen. */
   transition-delay: var(--dur-fast);
 }
@@ -441,7 +441,7 @@
 
 [data-layout] .fitpop .fitring .fadd {
   stroke: var(--accent);
-  stroke-width: 6;
+  stroke-width: 5.25;
   transition: stroke-dasharray var(--dur-slow) var(--ease), stroke-dashoffset var(--dur-slow) var(--ease), stroke var(--dur-slow);
   transition-delay: var(--dur-fast);
 }
@@ -460,7 +460,7 @@
 
 [data-layout] .fitpop .fitring.over .fadd {
   stroke: var(--card);
-  stroke-width: 2.25;
+  stroke-width: 2;
 }
 
 /* In the drawing, so it grows with the ring and always fits in it. */

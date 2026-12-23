@@ -52,7 +52,7 @@
 }
 
 /* On phone the slot's controls stand clear of Capture. */
-[data-layout='phone'] .inboxpage > .pagehead {
+[data-layout='phone'] .inboxpage .pagehead {
   gap: var(--space-2);
 }
 

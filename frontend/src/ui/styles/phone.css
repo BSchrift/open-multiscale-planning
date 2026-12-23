@@ -168,7 +168,7 @@
 @media (prefers-reduced-motion:reduce){
   :where([data-layout='phone']) .trow{transition:none}
 }
-:where([data-layout='phone']) .wday.sched{height:132px}
+:where([data-layout='phone']) .wday.sched{height:auto;min-height:150px}
 :where([data-layout='phone']) .wday.sched .wfree{font-size:var(--fs-caption)}
 :where([data-layout='phone']) .wsug{min-height:var(--lh-caption);font-size:var(--fs-caption);line-height:var(--lh-caption);font-weight:var(--fw-strong);color:var(--accent-text);white-space:nowrap}
 :where([data-layout='phone']) .wday.nofit .wsug{color:var(--ink-3);font-weight:var(--fw-regular)}

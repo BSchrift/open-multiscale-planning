@@ -353,6 +353,11 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the chosen look. Where its words don't fit on a line, and in the large-text layout, the options stack. On phone each option
   is at least 44pt across. More than four choices are a `ChoiceField`.
 - **`StepTabs`**: a planning flow's steps, a `tablist` whose current tab takes the current place's look.
+- **`PlanFrame`** and **`FrameSteps`** (`components/planning/PlanFrame.tsx`): the one frame both planning flows draw in.
+  `PlanFrame` is the top row, Save and exit, the title with its dates and Add as an outlined icon, and stays mounted while
+  what's under it is drawn again. `FrameSteps`, inside it, is the step tabs with what waits on each in words, Does it fit
+  as one line (`FitLine`), the step, and its buttons: on desktop at the end of the pinned tab row, on phone in a bar at the
+  foot, after Back. Its primary steps down to secondary while the step holds a filled button of its own.
 - **`TextField`**: a field with its label above in Label at the regular weight in `--ink-2`, and help and error text tied
   to it. The error leads with the warning icon. Every field's label sits above it, on both layouts; a slider's value ends its
   label's line.

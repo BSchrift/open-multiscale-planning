@@ -47,7 +47,7 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
 
   // 9. New since the stretch was planned: shown whole, tagged.
   const garden = project(page, 'Plan the garden');
-  await expect(garden.getByRole('heading', { level: 3 })).toContainText(phone ? 'New' : 'New since you planned this stretch');
+  await expect(garden.getByRole('heading', { level: 3 })).toContainText('New');
   await expect(row(page, 'Choose the beds')).toBeVisible();
 
   // 10. No estimate says so on the row.
@@ -96,7 +96,7 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   // 11. One offs always show, and what's still in the Inbox is counted, with a way back.
   const oneOffs = project(page, 'One offs');
   await expect(oneOffs.getByRole('heading', { level: 4 })).toHaveText(['This week', 'Not picked']);
-  await expect(oneOffs).toContainText('2 to sort in Inbox.');
+  await expect(oneOffs).toContainText('2 to sort in Inbox');
 
   // 12. One number before Continue, and Show lists them by reason.
   // An overdue milestone counts once: its tasks aren't counted again as overdue.

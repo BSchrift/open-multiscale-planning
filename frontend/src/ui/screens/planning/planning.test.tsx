@@ -87,6 +87,19 @@ describe('the planning frame', () => {
     expect(within(bar).queryByRole('button', { name: 'Back' })).toBeNull();
   });
 
+  it('on the Inbox, never puts Continue where Process then lands, so a press on it stays on it', async () => {
+    const drawn = new Set<string>();
+    const watch = new MutationObserver(() => {
+      const main = document.querySelector<HTMLElement>('.frameacts .btn.pri');
+      if (main && main.style.visibility !== 'hidden') drawn.add(main.textContent!);
+    });
+    watch.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+    await openPlanning({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1') });
+    await screen.findByRole('button', { name: 'Process 1 item' });
+    watch.disconnect();
+    expect([...drawn]).toEqual(['Process 1 item']);
+  });
+
   it('on the Inbox, Process is the primary while it has items, with Continue beside it', async () => {
     const t = await openPlanning({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1') });
     await screen.findByRole('tablist', { name: 'Planning steps' });

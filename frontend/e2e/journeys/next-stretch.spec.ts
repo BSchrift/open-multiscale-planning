@@ -88,30 +88,35 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(page.getByRole('button', { name: 'Undo: Added goal Keep fit.' })).toBeVisible();
   await next('Goals look right');
 
-  // Practices: each a summary, whose Edit opens its fields in place until Save or Cancel. Read in the flow: the Plan
+  // Practices: each a row that opens the practice's popup, whose Save writes it. Read in the flow: the Plan
   // page stays in the page, hidden under it, and its practice row reads the same until its week's time has loaded,
   // which the flow opening can cut off.
   const flow = page.locator('.flowpane');
   await expect(page.getByRole('heading', { name: 'Step 2 of 5, Practices. Your practices' })).toBeFocused();
   await expect(steps.getByRole('tab', { name: /Goals, done$/ })).toBeVisible();
   await expect(flow.getByText('15m every day, around 7:30am', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Edit Read about baking' }).click();
-  const editor = page.getByRole('group', { name: /^Edit Read about/ });
+  await flow.getByRole('button', { name: /^Read about baking,/ }).click();
+  const editor = page.getByRole('dialog', { name: /^Read about/ });
   await editor.getByLabel('Name', { exact: true }).fill('Read about bread');
   const target = editor.getByRole('slider', { name: 'Each session' });
   await target.fill('20');
   await expect(target).toHaveAttribute('aria-valuetext', '20 minutes');
   await editor.getByRole('button', { name: 'Save' }).click();
   await expect(flow.getByText('20m every day, around 7:30am', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Edit Read about bread' })).toBeFocused();
+  await expect(flow.getByRole('button', { name: /^Read about bread,/ })).toBeFocused();
   await next('Practices look right');
 
   // Projects: the timeline, with one milestone added by name and one dated by typing, each with Undo.
   await expect(page.getByRole('heading', { name: 'Step 3 of 5, Projects. What will you reach by Mar 31?' })).toBeFocused();
   await expect(page.getByRole('button', { name: 'Remove milestone First good loaf from this plan' })).toHaveAttribute('aria-pressed', 'true');
-  // On the timeline, a date inside the stretch is already in the plan and a later one is not.
-  await expect(page.getByRole('button', { name: /^Milestone: First good loaf, Feb 12, in this plan\./ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Milestone: Share a loaf, May 1, not in this plan\./ })).toBeVisible();
+  // On the timeline, a date inside the stretch is already in the plan and a later one is not. On phone the track is a
+  // picture that says so, and the rows under it are the controls.
+  const track = page.getByRole('img', { name: /^Bake a sourdough loaf, / });
+  if (phone) await expect(track).toHaveAccessibleName(/In this plan: First good loaf\. Not in this plan: Share a loaf/);
+  else {
+    await expect(page.getByRole('button', { name: /^Milestone: First good loaf, Feb 12, in this plan\./ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Milestone: Share a loaf, May 1, not in this plan\./ })).toBeVisible();
+  }
   // The toggle acts on what the screen shows, so each change shows before the next: until the add is read back, the
   // screen still says it's out, and a click then would take it out again.
   const share = page.getByRole('button', { name: 'Add milestone Share a loaf to this plan' });
@@ -122,7 +127,8 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(share).toHaveAttribute('aria-pressed', 'false');
   await share.click();
   await expect(shared).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: /^Milestone: Share a loaf, by Mar 31, in this plan\./ })).toBeVisible();
+  if (phone) await expect(track).toHaveAccessibleName(/In this plan: First good loaf, Share a loaf/);
+  else await expect(page.getByRole('button', { name: /^Milestone: Share a loaf, by Mar 31, in this plan\./ })).toBeVisible();
   await page.getByRole('button', { name: 'Feb 12, update date for First good loaf' }).click();
   const date = page.getByRole('form', { name: 'Date for First good loaf' });
   await date.getByLabel('Date for First good loaf').fill('2027-02-19');
@@ -151,7 +157,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Buy a banneton');
   await capture.getByRole('combobox', { name: 'Capture to Inbox' }).press('Enter');
   await expect(capture).toHaveCount(0);
-  await expect(steps.getByRole('tab', { name: /Inbox, 1 item$/ })).toBeVisible();
+  await expect(steps.getByRole('tab', { name: /Inbox, 1 to sort$/ })).toBeVisible();
   // Bake rye's Done is in the plan too, at the stretch's end.
   await next('Continue with 3 milestones');
 

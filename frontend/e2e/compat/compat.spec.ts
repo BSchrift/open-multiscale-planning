@@ -948,7 +948,7 @@ test.describe('one device', () => {
     // A bundle before that already shows Later folds them away: on CI, origin/main once Later is on there, as it is now.
     // Staging's cross-version suite still runs this against prod's.
     const ramen = pane(page, 'One offs').getByRole('button', { name: 'Try the ramen place', exact: true });
-    const fold = pane(page, 'One offs').getByRole('button', { name: 'Later, 2 tasks' });
+    const fold = pane(page, 'One offs').getByRole('button', { name: 'Later, 2' });
     await expect(ramen.or(fold)).toBeVisible();
     test.skip(await fold.isVisible(), 'The bundle before already shows Later, so there is no older one to run against.');
     await ramen.click();
@@ -967,7 +967,7 @@ test.describe('one device', () => {
     expect(await readRecord(page, 'task', 'ramen')).toMatchObject({ title: 'Try the new ramen place', ...mark });
     expect(await readRecord(page, 'task', 'gym')).toMatchObject({ next_due: '2026-11-20', ...mark });
     await go(page, 'One offs');
-    await expect(pane(page, 'One offs').getByRole('button', { name: 'Later, 1 task' })).toBeVisible();
+    await expect(pane(page, 'One offs').getByRole('button', { name: 'Later, 1' })).toBeVisible();
     await expect(oneOffRow(page, 'Try the climbing gym').getByText(/^Nov 20/)).toBeVisible();
     expect(errors).toEqual([]);
   });

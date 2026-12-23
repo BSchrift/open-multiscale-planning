@@ -305,7 +305,8 @@ describe('Goals', () => {
       expect(within(dialog).getByRole('alert')).toHaveTextContent('Project end stays last. Pick Dec 10 or later.');
       expect((await record(t, 'project', 'p1'))?.title).toBe('Bake a sourdough loaf');
 
-      await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Goal' }), 'Run a 10k');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Goal, Learn to bake bread' }));
+      await userEvent.click(within(screen.getByRole('listbox', { name: 'Goal' })).getByRole('option', { name: 'Run a 10k' }));
       fireEvent.change(within(dialog).getByLabelText('Starts'), { target: { value: '2026-10-05' } });
       fireEvent.change(within(dialog).getByLabelText('Ends'), { target: { value: '2027-01-15' } });
       fireEvent.change(within(dialog).getByRole('slider', { name: 'Weekly aim' }), { target: { value: String(EST_STEPS.indexOf(120)) } });

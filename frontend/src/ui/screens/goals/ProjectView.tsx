@@ -29,7 +29,7 @@ import { recorded } from '../../../core/undo';
 import type { Milestone, Objective, Settings, Task } from '../../../core/types';
 import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation } from '../../app/store';
-import { CloseProject, diamondFor, doneDiamond, GoalSelect, MilestoneEditor, OverdueFix, TaskEditor, useCloseProject, useLeave, usePlanChange } from '../../components/editors';
+import { CloseProject, diamondFor, doneDiamond, GoalField, MilestoneEditor, OverdueFix, TaskEditor, useCloseProject, useLeave, usePlanChange } from '../../components/editors';
 import { EstimateSlider } from '../../components/EstimateSlider';
 import { LateWarning, lateText } from '../../components/LateWarning';
 import { MilestoneDiamond } from '../../components/MilestoneDiamond';
@@ -587,7 +587,7 @@ function ProjectSettings(props: {
             Name
             <input maxLength={MAX_TITLE} className="field" {...tie.field(!form.title.trim())} value={form.title} onChange={(event) => edit({ title: event.target.value })} />
           </label>
-          <GoalSelect goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
+          <GoalField goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
           <div className="row nowrap datepair">
             <label className="popfield grow">
               Starts

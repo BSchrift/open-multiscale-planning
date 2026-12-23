@@ -42,12 +42,12 @@ test('answers the overdue question and adds and edits tasks on a project', async
   await expect(page.getByRole('button', { name: /^Run a 10k/ })).not.toContainText('Still a goal');
   await openProject(page, phone);
 
-  const fix = page.getByRole('group', { name: 'Make a starter was due Oct 25' });
+  const fix = page.getByRole('group', { name: 'Milestone: Make a starter, Overdue, Due Sun Oct 25' });
   // The page starts with its tasks, under milestone headings; the timeline and the question follow them.
-  await expect(page.getByRole('heading', { level: 2, name: 'Milestone: Make a starter, 1 of 2 done, due Oct 25' })).toBeInViewport();
+  await expect(page.getByRole('heading', { level: 2, name: 'Milestone: Make a starter, Overdue, 1 of 2 done, due Sun Oct 25' })).toBeInViewport();
   const top = async (name: string | RegExp, role: 'group' | 'img' = 'group') => (await page.getByRole(role, { name }).boundingBox())!.y;
-  expect(await top('Project end, due Dec 15')).toBeLessThan(await top(/Project end, due Dec 15/, 'img'));
-  expect(await top('Project end, due Dec 15')).toBeLessThan(await top('Make a starter was due Oct 25'));
+  expect(await top('Project end, due Tue Dec 15')).toBeLessThan(await top(/Project end, due Dec 15/, 'img'));
+  expect(await top('Project end, due Tue Dec 15')).toBeLessThan(await top('Milestone: Make a starter, Overdue, Due Sun Oct 25'));
   await expect(fix).toContainText('1 of 2 tasks done, 2h left.');
   await fix.getByRole('button', { name: 'Update date' }).click();
   await expect(fix).toContainText('Project goes from Overdue to Behind.');
@@ -60,7 +60,7 @@ test('answers the overdue question and adds and edits tasks on a project', async
   // The next open milestone starts open; the rest are folded with their progress on the row.
   await expect(page.getByRole('button', { name: 'Make a starter tasks' })).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('button', { name: 'First loaf tasks' })).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByRole('group', { name: 'Milestone: First loaf' })).toContainText('0 of 1 done, due Nov 20');
+  await expect(page.getByRole('group', { name: 'Milestone: First loaf' })).toContainText('0 of 1 done, due Fri Nov 20');
 
   // Ticking the milestone's last open task answers the question, and the task goes behind Show done with Undo,
   // focus landing there; shown again, unticking brings the question back.
@@ -111,7 +111,7 @@ test('answers the overdue question and adds and edits tasks on a project', async
 test('adds a goal and a project, finishes it after asking, and restores it from Archived', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openGoals(page);
-  if (phone) await page.getByRole('button', { name: 'Add goal', exact: true }).click();
+  await page.getByRole('button', { name: 'Add goal', exact: true }).click();
   await page.getByRole('textbox', { name: 'Goal name' }).fill('Write a book');
   await page.getByRole('textbox', { name: 'Goal name' }).press('Enter');
   await page.getByRole('button', { name: /^Write a book/ }).click();
@@ -127,13 +127,13 @@ test('adds a goal and a project, finishes it after asking, and restores it from 
 
   await page.getByRole('button', { name: /^Draft chapters/ }).click();
   await page.getByRole('button', { name: 'Project settings' }).click();
-  await page.getByRole('button', { name: 'Mark done' }).click();
+  await page.getByRole('button', { name: 'Mark done…' }).click();
   await expect(page.getByText('Mark Draft chapters done?')).toBeVisible();
   await page.getByRole('button', { name: 'Yes, mark done' }).click();
   await expect(page.getByText('Marked Draft chapters done.')).toBeVisible();
   if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Archived (1)' }).click();
+  await page.getByRole('button', { name: 'Archived, 1' }).click();
   await page.getByRole('button', { name: 'Restore Draft chapters' }).click();
   await expect(page.getByRole('button', { name: /^Draft chapters/ })).toBeVisible();
   await page.screenshot({ path: info.outputPath('goals.png'), fullPage: true });
@@ -147,9 +147,9 @@ test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, S
   await settings.click();
   const dialog = page.getByRole('dialog', { name: 'Project settings' });
   await expect(dialog.getByRole('button', { name: 'Update end date' })).toHaveCount(0);
-  const drop = dialog.getByRole('button', { name: 'Drop', exact: true });
+  const drop = dialog.getByRole('button', { name: 'Drop…' });
   await expect(drop).toHaveCSS('color', 'rgb(179, 38, 30)');
-  await expect(dialog.getByRole('button', { name: 'Mark done', exact: true })).not.toHaveCSS('color', 'rgb(179, 38, 30)');
+  await expect(dialog.getByRole('button', { name: 'Mark done…' })).not.toHaveCSS('color', 'rgb(179, 38, 30)');
   await drop.click();
   // Its open tasks need a place, so Drop asks in a dialog that takes the settings' place.
   const ask = page.getByRole('dialog', { name: 'Drop Bake a sourdough loaf?' });
@@ -204,7 +204,7 @@ test('renames a goal from the pen in its title, and deletes it after a warning, 
   await expect(page.getByRole('button', { name: /^Bake good bread/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Rename Bake good bread' }).click();
-  const deleteGoal = page.getByRole('button', { name: 'Delete goal' });
+  const deleteGoal = page.getByRole('button', { name: 'Delete goal…' });
   await deleteGoal.click();
   const ask = page.getByRole('dialog', { name: 'Delete Bake good bread?' });
   // Phone WebKit doesn't focus a tapped button, so this checks focus comes back to it anyway.
@@ -224,11 +224,12 @@ test('renames a goal from the pen in its title, and deletes it after a warning, 
 test('edits a practice with no goal and links it to one', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openGoals(page);
-  await page.getByRole('button', { name: phone ? 'Practices with no goal' : 'Practices with no goal 1 practice', exact: true }).click();
+  await page.getByRole('button', { name: 'Practices with no goal, 1', exact: true }).click();
   await page.getByRole('button', { name: /^Stretch/ }).click();
   const scope = page.getByRole('dialog', { name: 'Stretch' });
   await expect(scope.getByRole('slider', { name: 'Each session' })).toBeVisible();
-  await scope.getByLabel('Goal', { exact: true }).selectOption('Run a 10k');
+  await scope.getByRole('button', { name: 'Goal, No goal' }).click();
+  await page.getByRole('listbox', { name: 'Goal' }).getByRole('option', { name: 'Run a 10k' }).click();
   // Nothing changes until Save.
   await expect(page.getByRole('button', { name: /^Run a 10k/ })).toContainText('Nothing active.');
   if (phone) {
@@ -292,7 +293,7 @@ test('builds Mon, Tue and Fri with Friday at 9:30, which reopens as kept, with c
   await expect(rows.getByLabel('Friday', { exact: true })).toBeFocused();
   await rows.getByLabel('Friday', { exact: true }).fill('09:30');
   await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText(/^Changed Stretch to 15m on Mon and Tue around 7am, Fri around 9:30am, /)).toBeVisible();
+  await expect(page.getByText(/^Changed Stretch to 15m on Mon and Tue at 7am, Fri around 9:30am, /)).toBeVisible();
 
   // Reopened, it reads as it was saved.
   await page.getByRole('button', { name: /^Stretch/ }).click();

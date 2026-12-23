@@ -18,7 +18,7 @@ export { HomeForm } from './HomeForm';
 export type { HomeKind } from './HomeForm';
 export { diamondFor, doneDiamond, MilestoneEditor } from './MilestoneEditor';
 export { OverdueFix, OverdueQuestion } from './OverdueFix';
-export { addPractice, GoalSelect, PracticeAdd, practiceRule } from './PracticeEditor';
+export { addPractice, GoalField, PracticeAdd, practiceRule } from './PracticeEditor';
 export type { SaidChange } from './PracticeEditor';
 export { ProjectAdd } from './ProjectAdd';
 export { TaskEditor } from './TaskEditor';

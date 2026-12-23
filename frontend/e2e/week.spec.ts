@@ -757,7 +757,7 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   await page.screenshot({ path: info.outputPath(`week-practice-${info.project.name}.png`), fullPage: !phone });
   await lane.getByRole('button', { name: friday }).click();
   const panel = phone ? page.getByRole('dialog', { name: 'Morning run' }) : page.getByRole('group', { name: 'Morning run' });
-  await expect(panel.getByText('Practice, 30m on Friday, usually 9:30am')).toBeVisible();
+  await expect(panel.getByText('Practice, 30m on Friday, at 9:30am')).toBeVisible();
   await panel.getByRole('button', { name: 'Fri, 9:30am to 10am' }).click();
   await expect(page.getByText('Placed Morning run on Fri Nov 6, 9:30am.')).toBeVisible();
   await expect(lane.getByRole('button', { name: friday })).toHaveCount(0);

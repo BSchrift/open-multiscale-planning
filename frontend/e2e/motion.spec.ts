@@ -466,6 +466,7 @@ test("Pick's sections ease: a milestone's Hide and Show, what the toggle hides a
 test('done tasks Show done brings fade in, in that list only, and Hide done takes them away at once', async ({ page }, info) => {
   await openGoals(page);
   await pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ }).click();
+  await expect(pane(page, 'Goals').locator('.foldbox[data-moving]')).toHaveCount(0);
   await pane(page, 'Goals').getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
   if (info.project.name === 'phone') await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
   expect(await stillRunning(page)).toBe(0);
@@ -601,6 +602,7 @@ test('into a page the new one pushes in from the right over the page left, which
   const before = (await screens()).length;
   if (phone) {
     await pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ }).click();
+    await expect(pane(page, 'Goals').locator('.foldbox[data-moving]')).toHaveCount(0);
     await pane(page, 'Goals').getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
   } else {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Search/ }).click();
@@ -657,6 +659,7 @@ test('nothing scrolls sideways while pages slide, at the largest text too', asyn
   await nav.getByRole('button', { name: 'Goals' }).click();
   await expect(pane(page, 'Goals')).toBeVisible();
   await pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ }).click();
+  await expect(pane(page, 'Goals').locator('.foldbox[data-moving]')).toHaveCount(0);
   await pane(page, 'Goals').getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
   await page.getByRole('button', { name: 'Back to Goals' }).click();
   await expect(pane(page, 'Goals').getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();

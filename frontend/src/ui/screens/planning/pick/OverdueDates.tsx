@@ -11,6 +11,7 @@ import type { LocalDate, Milestone } from '../../../../core/types';
 import { MilestoneDiamond } from '../../../components/MilestoneDiamond';
 import { Sheet } from '../../../components/Sheet';
 import { Button } from '../../../components/ds/Button';
+import { Fold } from '../../../components/ds/Fold';
 import { Chip } from '../../../components/ds/Controls';
 import { Icon } from '../../../components/ds/Icon';
 import type { ListProps } from './Cards';
@@ -40,22 +41,26 @@ function Choices(props: ListProps & { o: Overdue }) {
         <MilestoneDiamond state={{ late: true }} />
         {m.title}
       </button>
-      {open && (
-        <span className="acts">
-          <Button size="compact" type="button" aria-label={`Mark done: ${m.title}`} onClick={() => props.milestoneDone(o.plan, m)}>
-            Mark done
-          </Button>
-          <Button size="compact" type="button" aria-label={`Update date: ${m.title}`} aria-expanded={keeping} onClick={() => setKeeping(!keeping)}>
-            Update date
-          </Button>
-          <Button size="compact" type="button" aria-label={`Drop ${m.title}`} onClick={() => props.dropMilestone(o.plan, m)}>
-            Drop
-          </Button>
-        </span>
-      )}
-      {open && keeping && (
-        <UpdateDate {...props} plan={o.plan} milestone={m} adding={[]} outside={props.view.projects.some((p) => p.plan === o.plan && !p.inStretch)} onClose={() => setKeeping(false)} />
-      )}
+      <Fold open={open} className="acts">
+        <Button size="compact" type="button" aria-label={`Mark done: ${m.title}`} onClick={() => props.milestoneDone(o.plan, m)}>
+          Mark done
+        </Button>
+        <Button size="compact" type="button" aria-label={`Update date: ${m.title}`} aria-expanded={keeping} onClick={() => setKeeping(!keeping)}>
+          Update date
+        </Button>
+        <Button size="compact" type="button" aria-label={`Drop ${m.title}`} onClick={() => props.dropMilestone(o.plan, m)}>
+          Drop
+        </Button>
+      </Fold>
+      <UpdateDate
+        {...props}
+        open={open && keeping}
+        plan={o.plan}
+        milestone={m}
+        adding={[]}
+        outside={props.view.projects.some((p) => p.plan === o.plan && !p.inStretch)}
+        onClose={() => setKeeping(false)}
+      />
     </>
   );
 }

@@ -8,7 +8,8 @@
 // runs at all. No fixed waits: each waits on the motion's own end, or holds it where the test looks.
 import { actMidSlide, chooseFromMenu, expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openSeeded, pane, textSize } from './seed';
+import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
+import { openSeeded, pane, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -373,6 +374,56 @@ test('a fold taller than the window opens and shuts at once', async ({ page }) =
   await expect(pane(page, 'Goals').getByRole('button', { name: /^Room 30/ })).toBeVisible();
   expect(await movingAfterTap('Fix up the house')).toBe(false);
   expect(await stillRunning(page)).toBe(0);
+});
+
+test("Pick's sections ease: a milestone's Hide and Show, what the toggle hides and shows, and an overdue milestone's answers", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await watchMotion(page);
+  await page.clock.install({ time: PICK_NOW });
+  // Without the albums one milestone is overdue, so it asks on its own line; and with no Inbox, planning opens on Pick.
+  await openSeeded(page, SAMPLE.filter((r) => r.id !== 'photo' && r.fields.project_id !== 'photo' && r.fields.kind !== 'inbox'));
+  await startPlanningOnToday(page);
+  await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();
+  /** What a press eases: how many sections started to move, once all of them have stopped. */
+  const eased = async (press: () => Promise<void>) => {
+    expect(await stillRunning(page)).toBe(0);
+    const was = await page.evaluate(() => window.motion.folds);
+    await press();
+    await expect.poll(() => page.evaluate(() => window.motion.folds)).toBeGreaterThan(was);
+    expect(await stillRunning(page)).toBe(0);
+    return (await page.evaluate(() => window.motion.folds)) - was;
+  };
+  const task = (title: string) => page.getByRole('button', { name: `Edit task ${title}`, exact: true });
+
+  const kitchen = page.getByRole('region', { name: 'Kitchen renovation', exact: true });
+  expect(await eased(() => kitchen.getByRole('button', { name: /^Hide 1 task/ }).click())).toBe(1);
+  await expect(task('Ask neighbours for fitter recommendations')).toHaveCount(0);
+  expect(await eased(() => kitchen.getByRole('button', { name: /^Show 1 task/ }).click())).toBe(1);
+  await expect(task('Ask neighbours for fitter recommendations')).toBeVisible();
+
+  // The toggle: the kitchen's, the guitar's and the shed's milestones, the cookbook whole, and the paused project's line.
+  const lede = page.locator('.plede').getByRole('button');
+  expect(await eased(() => lede.click())).toBe(5);
+  await expect(task('List the recipes')).toHaveCount(0);
+  expect(await eased(() => lede.click())).toBe(5);
+  await expect(task('List the recipes')).toBeVisible();
+
+  // The answers open under the milestone's line on phone. Its date editor is in place on desktop, and a sheet on phone.
+  const ask = page.getByRole('group', { name: /^Milestone: Gather notes/ });
+  const drop = ask.getByRole('button', { name: 'Drop Gather notes' });
+  if (phone) {
+    const answer = ask.getByRole('button', { name: /^Answer: Gather notes/ });
+    expect(await eased(() => answer.click())).toBe(1);
+    await expect(drop).toBeVisible();
+    expect(await eased(() => answer.click())).toBe(1);
+    await expect(drop).toHaveCount(0);
+  } else {
+    const update = ask.getByRole('button', { name: 'Update date: Gather notes' });
+    expect(await eased(() => update.click())).toBe(1);
+    await expect(ask.getByRole('textbox', { name: 'Date for Gather notes' })).toBeFocused();
+    expect(await eased(() => ask.getByRole('button', { name: 'Cancel' }).click())).toBe(1);
+    await expect(update).toBeFocused();
+  }
 });
 
 test('done tasks Show done brings fade in, in that list only, and Hide done takes them away at once', async ({ page }, info) => {

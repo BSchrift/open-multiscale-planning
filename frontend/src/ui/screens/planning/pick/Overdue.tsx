@@ -1,9 +1,9 @@
 // An overdue milestone, asked about where it is, as the stretch flow's Overdue rows ask: Mark done, Update date, or
 // Drop. It asks on its own line; on phone it's one line with Answer, which opens the three in place. Update date opens
-// the milestone's date editor, the one stretch planning uses, for any day from today; a new date keeps it in the plan,
-// and adding its open tasks to this week is a separate tick, on to start with, since choosing the week's work is this
-// step's job. Each answer is one change with a toast and Undo. With two or more overdue, the line over the list asks
-// about them all (OverdueDates.tsx), and each stays on its line here as red text.
+// the milestone's date editor, the one stretch planning uses, under it or on phone in a sheet, for any day from today;
+// a new date keeps it in the plan, and adding its open tasks to this week is a separate tick, on to start with, since
+// choosing the week's work is this step's job. Each answer is one change with a toast and Undo. With two or more
+// overdue, the line over the list asks about them all (OverdueDates.tsx), and each stays on its line here as red text.
 
 import { useId, useRef, useState } from 'react';
 import { addDays, formatDate, formatMinutes, isDay, today } from '../../../../core/dates';
@@ -17,6 +17,7 @@ import { useFit } from '../WeekFit';
 import type { ListProps } from './Cards';
 import type { PickGroup, PickTask } from './model';
 import { Button } from '../../../components/ds/Button';
+import { Fold } from '../../../components/ds/Fold';
 
 /** 'A (2h)', 'A (2h) and B (1h)', 'A (2h), B (1h) and C (30m)'. */
 const listed = (rows: readonly PickTask[]) => {
@@ -24,8 +25,26 @@ const listed = (rows: readonly PickTask[]) => {
   return items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 };
 
-/** Update date: the milestone's date editor, as in stretch planning, with a tick to add its open tasks to this week. */
-export function UpdateDate(props: ListProps & { plan: ProjectPlan; milestone: Milestone; adding: PickTask[]; outside: boolean; onClose(): void }) {
+interface UpdateDateProps extends ListProps {
+  plan: ProjectPlan;
+  milestone: Milestone;
+  adding: PickTask[];
+  outside: boolean;
+  onClose(): void;
+}
+
+/** Update date's editor while it's open: in place on desktop, easing open and shut, and in its own sheet on phone. */
+export function UpdateDate(props: UpdateDateProps & { open: boolean }) {
+  if (props.phone) return props.open && <DateEditor {...props} />;
+  return (
+    <Fold open={props.open}>
+      <DateEditor {...props} />
+    </Fold>
+  );
+}
+
+/** The milestone's date editor, as in stretch planning, with a tick to add its open tasks to this week. */
+function DateEditor(props: UpdateDateProps) {
   const { milestone: m, adding: add } = props;
   const on = today(props.model.ctx.clock);
   // The end of the week being planned, or today for a week already gone; any later day will do.
@@ -111,23 +130,22 @@ export function MilestoneLine(props: ListProps & { plan: ProjectPlan; milestone:
         {!phone && <span className="small msub">{sub}</span>}
       </div>
       {phone ? <Answer name={`${m.title}, overdue since ${due}`} open={open} onToggle={() => setOpen(!open)} /> : choices}
-      {phone && open && (
-        <>
+      {phone && (
+        <Fold open={open}>
           <span className="small msub">{sub}</span>
           {choices}
-        </>
+        </Fold>
       )}
-      {keeping && (!phone || open) && (
-        <UpdateDate
-          {...props}
-          adding={allIn ? [] : add}
-          onClose={() => {
-            setKeeping(false);
-            // The sheet gives focus back itself on phone.
-            if (!phone) keepRef.current?.focus();
-          }}
-        />
-      )}
+      <UpdateDate
+        {...props}
+        open={keeping && (!phone || open)}
+        adding={allIn ? [] : add}
+        onClose={() => {
+          setKeeping(false);
+          // The sheet gives focus back itself on phone.
+          if (!phone) keepRef.current?.focus();
+        }}
+      />
     </div>
   );
 }

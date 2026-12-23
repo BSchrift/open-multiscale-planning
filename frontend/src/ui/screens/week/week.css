@@ -1,5 +1,4 @@
 /* Week, on top of the shared week classes. */
-[data-layout] .wkhead { gap: var(--space-3); }
 [data-layout] .wkpanel { margin-bottom: var(--space-4); }
 /* Each section is a card on the ground. Panels are grey boxes elsewhere, so here they take the card's look. */
 [data-layout] .week .panel { border-color: var(--hairline); background: var(--card); box-shadow: var(--shadow-1); }
@@ -134,9 +133,6 @@
 [data-layout] .shiftticks label { min-height: var(--tap-compact); }
 [data-layout='phone'] .shiftticks label { min-height: var(--tap); }
 [data-layout='desktop'] .shiftfoot { justify-content: flex-end; padding-top: var(--space-3); border-top: var(--border-hairline) solid var(--hairline); }
-/* On phone the button stays at the sheet's foot while the lists scroll under it, covering the sheet's bottom padding
-   (shell.css) so nothing shows below it. */
-[data-layout='phone'] .shiftfoot { --shiftfoot-pad: max(var(--space-8), env(safe-area-inset-bottom)); position: sticky; bottom: calc(-1 * var(--shiftfoot-pad)); display: flex; margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--shiftfoot-pad)); padding: var(--space-3) var(--space-4) var(--shiftfoot-pad); border-top: var(--border-hairline) solid var(--hairline); background: var(--raised); }
 /* A row's name keeps its line's height on phone; its tap target reaches 44pt around it, as on Done. */
 [data-layout='phone'] .shiftrow .taskname.rowname { position: relative; min-height: 0; }
 [data-layout='phone'] .shiftrow .taskname.rowname::before { content: ''; position: absolute; left: 0; right: 0; top: min(0px, calc((100% - var(--tap)) / 2)); bottom: min(0px, calc((100% - var(--tap)) / 2)); }
@@ -148,18 +144,19 @@
 [data-layout] .keptline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
 [data-layout] .day.kept::before { content: ''; position: absolute; inset: 0; background: var(--wash); pointer-events: none; }
 
-/* UX audit P03 (week-01 A): the title row holds the arrows, the title, the summary's words and the actions. */
-[data-layout='desktop'] .week .wkhead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
-[data-layout='desktop'] .wktitle { min-width: 0; }
-[data-layout='desktop'] .wksum { display: inline-flex; align-items: center; gap: var(--space-1); margin: 0; color: var(--ink-2); }
-[data-layout='desktop'] .wkacts { margin-left: auto; }
-[data-layout] .btnmeta { margin-left: var(--space-2); color: var(--ink-3); font-weight: var(--fw-regular); }
+/* The head: the week's name and figures with the page's actions at the row's end, then the arrows round the range. The
+   actions wrap whole to their own line, end-aligned, and never run on straight after the figures. */
+[data-layout='desktop'] .wkhead { display: grid; gap: var(--space-1); }
+[data-layout='desktop'] .wktitlerow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); }
+[data-layout='desktop'] .wkname { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); min-width: 0; }
+[data-layout='desktop'] .wkname .weeksum { color: var(--ink-3); font-size: var(--fs-meta); line-height: var(--lh-meta); }
+[data-layout='desktop'] .wkacts { flex: none; max-width: 100%; margin-left: auto; }
+[data-layout='desktop'] .wkmeta { color: var(--ink-3); font-size: var(--fs-meta); line-height: var(--lh-meta); }
+/* Wide enough for a range across months, so the next arrow stays under the pointer from week to week. */
+[data-layout='desktop'] .wkwhen { min-width: 8em; text-align: center; font-variant-numeric: tabular-nums; }
 [data-layout='desktop'] .wkalert { padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); }
-/* The kind bar, the zoom and Key at its end. */
-[data-layout='desktop'] .wkbar { display: flex; align-items: center; gap: var(--space-4); }
-[data-layout] .wkkinds { display: flex; flex: 1 1 auto; align-items: center; gap: var(--space-2) var(--space-4); flex-wrap: wrap; min-width: 0; }
-[data-layout] .wkkinds .meterwrap { flex: 1 1 200px; min-width: 120px; }
-[data-layout] .wkkindwords { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0; padding: 0; list-style: none; color: var(--ink-2); font-size: var(--fs-meta); }
+[data-layout='desktop'] .wkbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+[data-layout] .wkkindwords { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); min-width: 0; margin: 0; padding: 0; list-style: none; color: var(--ink-2); font-size: var(--fs-meta); }
 [data-layout] .wkkindwords li { display: inline-flex; align-items: center; gap: var(--space-1); }
 [data-layout] .kinddot { display: inline-block; width: 8px; height: 8px; border-radius: var(--radius-pill); }
 [data-layout] .kinddot.k-project { background: var(--project); }
@@ -175,11 +172,10 @@
 [data-layout='desktop'] .pane:has(.wkplacebar) { scroll-padding-top: calc(var(--placebar-h, 0px) + var(--space-2)); }
 /* The corner card or its pill takes its height off the foot of the scroll, so a focused block never sits under it. */
 [data-layout='desktop'] .pane:has(.week) { scroll-padding-bottom: calc(var(--prompt, 0px) + var(--space-6)); }
-/* To schedule takes one row: what changed since planning, its count, its cards scrolling sideways, then Schedule. */
+/* To schedule takes one row: what changed since planning, its count, then its cards scrolling sideways. */
 [data-layout='desktop'] .wkband { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-3); }
 [data-layout='desktop'] .wkband .lanerow { flex: 1 1 auto; flex-wrap: nowrap; min-width: 0; overflow-x: auto; }
 [data-layout='desktop'] .wkbandhead { flex: none; }
-[data-layout='desktop'] .wkband > .btn { flex: none; }
 [data-layout] .sinceline { flex: none; gap: var(--space-2); }
 [data-layout] .sincecount { gap: var(--space-1); }
 [data-layout] .wkhidden { display: none; }
@@ -187,9 +183,6 @@
 /* week-02 A on phone: the placing tray takes the floating recipe and the screen's width, and the + steps aside. */
 [data-layout='phone'] .tray.dragbar { right: 16px; border: 1px solid var(--line); background: var(--raised); color: var(--ink); box-shadow: var(--shadow-2); border-radius: var(--radius-card); }
 [data-layout='phone']:has(.tray.dragbar) .fab { display: none; }
-
-/* week-11 A: at the accessibility text sizes Shift days takes the screen's height, its days wrapping a row at a time. */
-:root[data-text='large'] [data-layout='phone'] .sheet.shiftdays { height: var(--sheet-room); max-height: none; }
-:root[data-text='large'] [data-layout='phone'] .shiftchips .chip { flex: 1 1 auto; justify-content: center; }
-/* A day gone by is unavailable and unfilled, never drawn chosen. */
-[data-layout] .shiftchips .chip.gone { background: transparent; color: var(--ink-3); border-style: dashed; }
+/* Shift days at the largest text on phone: the strip's seven columns, letter over date. */
+[data-layout='phone'] .shiftchips.fixedcols { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); }
+[data-layout='phone'] .shiftchips.fixedcols .chip { flex-direction: column; gap: var(--space-1); min-width: 0; min-height: calc(var(--tap) + var(--space-4)); padding: var(--space-1) 0; font-size: var(--fs-caption); line-height: var(--lh-caption); }

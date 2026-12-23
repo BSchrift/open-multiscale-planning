@@ -1,43 +1,30 @@
-// Week's parts above its grid on desktop: the kind bar of how the week's time splits, the Key that opens the calendar's
-// key, and the placing bar that holds one thing being placed or moved. The summary's words sit in the title row.
+// Week's parts above its grid on desktop: how the week's time splits by kind, the Key that opens the calendar's key, and
+// the placing bar that holds one thing being placed or moved. The week's figures sit in the title row.
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { formatMinutes } from '../../../core/dates';
-import { KIND_LABELS, plannedFree } from '../../../core/weekNumbers';
+import { KIND_LABELS } from '../../../core/weekNumbers';
 import type { WeekNumbers } from '../../../core/weekNumbers';
 import { Button } from '../../components/ds/Button';
-import { CalendarKey, Meter } from '../../components/ds/Parts';
+import { CalendarKey } from '../../components/ds/Parts';
 import { Popover } from '../../components/Popover';
 
-const METER_KIND = { project: 'project', practice: 'practice', one_off: 'oneoff' } as const;
+const KIND_DOT = { project: 'project', practice: 'practice', one_off: 'oneoff' } as const;
 
-/**
- * How the week's time is used: the kinds stacked on the --wash track, its whole the week's open time less events, so the
- * bar is how full the week is. Past full, the fill is the whole. Each kind's dot sits directly beside its word.
- */
-export function KindBar(props: { numbers: WeekNumbers }) {
+/** Each kind's planned time and the events' in words, each kind's dot directly beside its word; the fit bar draws them. */
+export function KindWords(props: { numbers: WeekNumbers }) {
   const n = props.numbers;
-  const open = Math.max(1, n.available - n.events);
   return (
-    <div className="wkkinds">
-      <Meter
-        label="Planned of the week's free time"
-        now={n.planned.total}
-        max={n.free < 0 ? n.planned.total : open}
-        parts={{ project: n.planned.project, practice: n.planned.practice, oneoff: n.planned.one_off }}
-        said={plannedFree(n).replace(' · ', ', ')}
-      />
-      <ul className="wkkindwords">
-        {KIND_LABELS.map(({ kind, label }) => (
-          <li key={kind}>
-            <i className={`kinddot k-${METER_KIND[kind]}`} aria-hidden="true" />
-            {label} {formatMinutes(n.planned[kind])}
-          </li>
-        ))}
-        {n.events > 0 && <li>Events {formatMinutes(n.events)}</li>}
-      </ul>
-    </div>
+    <ul className="wkkindwords">
+      {KIND_LABELS.map(({ kind, label }) => (
+        <li key={kind}>
+          <i className={`kinddot k-${KIND_DOT[kind]}`} aria-hidden="true" />
+          {label} {formatMinutes(n.planned[kind])}
+        </li>
+      ))}
+      {n.events > 0 && <li>Events {formatMinutes(n.events)}</li>}
+    </ul>
   );
 }
 

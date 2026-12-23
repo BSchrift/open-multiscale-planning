@@ -345,20 +345,43 @@
   line-height: var(--lh-meta);
 }
 
-/* The week's figures, after the fit bar. */
-[data-layout='phone'] .sfsum .fitmeter {
-  margin-right: var(--space-2);
-  vertical-align: middle;
+[data-layout='phone'] .sffootrow:empty {
+  display: none;
 }
 
+/* What waits, as a row that opens its sheet: its words from the start, its chevron in a fixed column at the end. */
 [data-layout='phone'] .sfwait {
-  display: inline-flex;
+  flex: 1 1 100%;
+  display: flex;
   align-items: center;
-  gap: var(--space-1);
+  justify-content: space-between;
+  gap: var(--space-2);
   min-height: var(--tap);
-  color: var(--accent);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
   font-weight: var(--fw-strong);
-  text-decoration: none;
+  text-align: start;
+  text-wrap: balance;
+}
+
+[data-layout='phone'] .sfwait .ico {
+  flex: none;
+  width: max(var(--icon-sm), 1em);
+  height: max(var(--icon-sm), 1em);
+  color: var(--ink-2);
+}
+
+/* At the accessibility sizes the strip's head and foot take its days' capped Caption, so the strip stays one bar. */
+:root[data-text='large'] [data-layout='phone'] :is(.sfweek, .sffoot) {
+  --fs-meta: var(--fs-caption);
+  --lh-meta: var(--lh-caption);
+  --fs-label: var(--fs-caption);
+  --lh-label: var(--lh-caption);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -384,4 +407,29 @@
 [data-layout] .weeknearly {
   color: var(--warn);
   font-weight: var(--fw-strong);
+}
+
+/* The week's figures with their fit bar on one line (WeekSum.tsx). */
+[data-layout] .weeksum {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-layout] .weeksum .fitmeter {
+  flex: none;
+  display: inline-flex;
+  width: 5em;
+}
+
+[data-layout] .weeksum .meterwrap {
+  flex: 1;
+}
+
+/* On the page's own ground, in desktop's title row, the track's --wash hardly shows, so it takes a line. */
+[data-layout='desktop'] .wkname .meter {
+  --meter-surface: var(--ground);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--line);
 }

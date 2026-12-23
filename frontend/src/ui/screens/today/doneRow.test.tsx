@@ -34,7 +34,7 @@ describe("a day gone by on the phone's Today", () => {
       now: localToInstant(WED, 14 * 60, ZONE),
       seed: (w) => w.create('week_plan', { week_start: '2026-11-02', finished_at: localToInstant('2026-11-02', 8 * 60, ZONE) }, weekPlanId('2026-11-02')),
     });
-    await userEvent.click(within(await screen.findByRole('group', { name: 'Choose a day' }, { timeout: 5000 })).getByRole('button', { name: /^Mon Nov 2/ }));
+    await userEvent.click(within(await screen.findByRole('group', { name: 'Choose a day' }, { timeout: 5000 })).getByRole('button', { name: /^Monday Nov 2/ }));
     await screen.findByRole('heading', { level: 1, name: 'Monday' });
     // Before the count: the row's place, the same row, kept from screen readers and taps.
     const held = document.querySelector('.tdpaged > .tdrow');

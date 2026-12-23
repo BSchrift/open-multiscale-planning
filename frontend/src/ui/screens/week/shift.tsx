@@ -4,12 +4,13 @@
 // week, each with a Kept free chip that releases it.
 
 import { useEffect, useMemo, useState } from 'react';
-import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, localDate, localMinutes, weekStart } from '../../../core/dates';
+import { addDays, formatDate, formatDayLong, formatMinutes, formatTimeOfDay, formatWeekday, localDate, localMinutes, weekStart } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { shiftPreview } from '../../../core/shiftDays';
 import type { ShiftPreview, StuckChoice } from '../../../core/shiftDays';
 import type { LocalDate } from '../../../core/types';
 import { plural } from '../../../core/words';
+import { useLargeText } from '../../app/largeText';
 import { useApp, useQuery } from '../../app/store';
 import { dayName } from '../../components/blocks/describe';
 import { Button } from '../../components/ds/Button';
@@ -49,6 +50,8 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
   const { clock, layout } = useApp();
   const act = useWeekActions();
   const phone = layout === 'phone';
+  // At the largest text the days are the strip's seven columns, their words capped, so what a shift would do stays in view.
+  const columns = useLargeText() && phone;
   const zone = clock.zone();
   const startOf = (s: { start: string }) => ({ date: localDate(s.start, zone), start: localMinutes(s.start, zone) });
   const week = data.week;
@@ -84,26 +87,30 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
 
   const body = (
     <>
-      <div className="between">
-        <h2>Shift days</h2>
-        <Button variant="icon" icon="close" label="Close" type="button" onClick={onClose} />
-      </div>
-      <div className="shiftchips" role="group" aria-label="Days to shift">
+      <div className={columns ? 'shiftchips fixedcols' : 'shiftchips'} role="group" aria-label="Days to shift">
         {[0, 1, 2, 3, 4, 5, 6].map((i) => {
           const date = addDays(week, i);
-          const words = date === today ? 'Today' : formatWeekday(date);
-          // A day gone by is unavailable and drawn unchosen, never filled.
+          const isToday = date === today;
           const gone = date < today;
           return (
             <Chip
               key={date}
-              className={gone ? 'gone' : undefined}
               pressed={!gone && days.includes(date)}
               aria-disabled={gone || undefined}
-              aria-label={`${words}, ${dayName(date)}`}
+              aria-current={isToday ? 'date' : undefined}
+              aria-label={`${isToday ? 'Today, ' : ''}${formatDayLong(date)}`}
               onClick={() => !gone && toggle(date)}
             >
-              {words}
+              {columns ? (
+                <>
+                  <span>{formatWeekday(date)[0]}</span>
+                  <span className={isToday ? 'todayfig' : undefined}>{Number(date.slice(8))}</span>
+                </>
+              ) : isToday ? (
+                'Today'
+              ) : (
+                formatWeekday(date)
+              )}
             </Chip>
           );
         })}
@@ -190,20 +197,25 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
           )}
         </section>
       )}
-      <div className={phone ? 'shiftfoot' : 'shiftfoot row'}>
-        <Button variant="primary" className={phone ? 'grow' : undefined} type="button" disabled={!days.length} pending={saving} onClick={() => void apply()}>
-          {label}
-        </Button>
-      </div>
     </>
   );
+  const go = (
+    <Button variant="primary" type="button" disabled={!days.length} pending={saving} onClick={() => void apply()}>
+      {label}
+    </Button>
+  );
   return phone ? (
-    <Sheet label="Shift days" onClose={onClose} className="shiftdays">
+    <Sheet title="Shift days" onClose={onClose} className="shiftdays" footer={go}>
       {body}
     </Sheet>
   ) : (
     <section className="panel stack shiftdays" role="region" aria-label="Shift days">
+      <div className="between">
+        <h2>Shift days</h2>
+        <Button variant="icon" icon="close" label="Close" type="button" onClick={onClose} />
+      </div>
       {body}
+      <div className="shiftfoot row">{go}</div>
     </section>
   );
 }

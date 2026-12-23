@@ -426,16 +426,11 @@ describe('the week grid', () => {
       expect(first).toHaveAccessibleName(/Practice\.$/);
     });
 
-    it("shows a block's full name in a tooltip on hover and keyboard focus, never in a title attribute", async () => {
+    it("gives a block its full name as the app's tooltip, which shows while the name is cut, never a title attribute", () => {
       draw();
       const piano = screen.getByRole('button', { name: /^Piano practice/ });
       expect(piano).not.toHaveAttribute('title');
-      // jsdom draws nothing: the name is made to run past its box.
-      Object.defineProperty(piano.querySelector('.blktitle')!, 'scrollWidth', { value: 200 });
-      await userEvent.hover(piano);
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Piano practice');
-      await userEvent.keyboard('{Escape}');
-      expect(screen.queryByRole('tooltip')).toBeNull();
+      expect(piano).toHaveAttribute('data-tip', 'Piano practice');
     });
 
     it('scrolls sideways inside a named region that takes focus, keeping the hour gutter in view', () => {

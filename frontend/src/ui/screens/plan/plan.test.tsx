@@ -306,21 +306,30 @@ describe('Plan page', () => {
       expect(within(card).getByRole('button', { name: 'Plan your first stretch' })).toBeVisible();
     });
 
-    it('with the next stretch planned, says so on the stretch card, lists it under the top row and has nothing to plan', async () => {
+    it('with the next stretch planned, draws it as a second band on the projects timeline and has nothing to plan', async () => {
       await page(layout, { seed: async (w) => (await seed(w), updateSettings(w, { plan_stretch: { last_planned: '2027-01-01' } })) });
-      const next = await screen.findByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' });
-      expect(within(next).getByText('First loaf')).toBeVisible();
-      expect(within(next).getByText('Wed Jan 20')).toBeVisible();
-      expect(stretchCard()).toHaveTextContent('Next stretch planned: Jan 1 to Mar 31');
-      // Under the top row, before the projects' timeline.
-      const projects = screen.getByRole('region', { name: 'Projects in this stretch' });
-      expect(next.compareDocumentPosition(projects) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      // One subhead style, each led by its KindMark, and no stripe.
-      expect(next.querySelectorAll('h3 .kindmark').length).toBe(next.querySelectorAll('h3').length);
-      expect(next.querySelector('.mhead')).toBeNull();
+      const projects = await screen.findByRole('region', { name: 'Projects in this stretch' });
+      // No list of its own: the axis runs on to Mar 31, the next stretch a band named on it.
+      expect(screen.queryByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' })).toBeNull();
+      expect(projects.querySelector('.staxis')).toHaveTextContent('Next stretch');
+      expect(projects.querySelector('.staxis')).toHaveTextContent('Mar');
+      expect(projects.querySelectorAll('.sttrack .stnextband').length).toBeGreaterThan(0);
+      // The row's name says what the band draws.
+      expect(within(projects).getByRole('button', { name: /^Bake a sourdough loaf, .* Next stretch: First loaf$/ })).toBeVisible();
       expect(within(stretchCard()).queryByRole('button')).toBeNull();
       await userEvent.click(more());
       expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Change planning cadence']);
+    });
+
+    it('with no stretch now and the next one planned, its projects take the timeline on their own', async () => {
+      await page(layout, {
+        seed: async (w) => (await seed(w), updateSettings(w, { plan_cadence: null, plan_stretch: { last_planned: '2027-01-01', one_offs: [{ start: '2027-01-01', end: '2027-03-31' }] } })),
+      });
+      const projects = await screen.findByRole('region', { name: 'Projects in the next stretch' });
+      expect(within(projects).getByRole('button', { name: /^Bake a sourdough loaf, / })).toBeVisible();
+      expect(projects.querySelectorAll('.sttrack .gdia').length).toBeGreaterThan(0);
+      expect(projects.querySelector('.staxis')).toHaveTextContent('Jan');
+      expect(projects.querySelectorAll('.stnextband')).toHaveLength(0);
     });
 
     it('with no set cadence, a stretch set by hand ends on its date, and its last week offers the next', async () => {

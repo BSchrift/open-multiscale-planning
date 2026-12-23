@@ -133,9 +133,10 @@ final class PlanningUITests: ShellTestCase {
         // The toast goes on with the time planning's block freed.
         let next = "\(md(days(on, 5))) to \(md(days(on, 46)))"
         finish(app, until: app.labeled(startingWith: "Planned \(next)"))
-        exists(app.labeled("Next stretch, \(next)"))
-        // Only the next plan holds Share a loaf: this stretch's has no milestones.
-        exists(app.labeled("Share a loaf"))
+        // The next stretch is a second band on the projects timeline, its milestones in the row's name. Only the next plan
+        // holds Share a loaf: this stretch's has no milestones.
+        exists(app.labeled(containing: "Next stretch: "))
+        exists(app.labeled(containing: "Share a loaf"))
 
         // The cadence changes in a sheet, from Plan's menu, from the end of this stretch.
         app.tapLabeled("More for Plan", until: app.labeled("Change planning cadence"))

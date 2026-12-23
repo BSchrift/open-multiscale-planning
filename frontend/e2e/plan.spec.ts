@@ -147,9 +147,10 @@ test('plans the next stretch: a milestone in by name and by dragging, then Finis
   await expect(page.getByRole('region', { name: 'What changed' })).toContainText('Added Share a loaf to this plan');
   await finish(page, phone).click();
   await expect(page.getByText('Planned Jan 1 to Mar 31.')).toBeVisible();
-  const nextPlan = page.getByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' });
-  await expect(nextPlan).toContainText('Share a loaf');
-  await expect(nextPlan).toContainText('First loaf');
+  // The next stretch is a second band on the projects timeline, each row's name saying what it draws.
+  const nextPlan = page.getByRole('region', { name: 'Projects in this stretch' });
+  await expect(nextPlan.getByRole('button', { name: /Next stretch: [^.]*Share a loaf/ })).toBeVisible();
+  await expect(nextPlan.getByRole('button', { name: /Next stretch: [^.]*First loaf/ })).toBeVisible();
   await page.screenshot({ path: info.outputPath('plan.png') });
   expect(errors).toEqual([]);
 });

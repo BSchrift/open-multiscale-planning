@@ -986,3 +986,13 @@
   flex-direction: column;
   align-items: flex-start;
 }
+
+/* A planned next stretch: a second band on the projects timeline, from its first day to the axis's end. The stretch's band
+   as on planning's timelines, --card on the track between 1px --line edges, so this week's column stays the other look. */
+[data-layout] .sttrack .stnextband {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  border-inline: var(--border-hairline) solid var(--line);
+  background: var(--card);
+}

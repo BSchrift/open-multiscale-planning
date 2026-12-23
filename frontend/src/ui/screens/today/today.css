@@ -339,7 +339,7 @@
 }
 
 /* Desktop: the day's list, or Plan today, is the page's aside (ds PageLayout): beside the Now card and the timeline on a
-   wide window, held in view as the page scrolls, and under them below about 1100 CSS px (DayListColumn.tsx). */
+   wide window, held in view as the page scrolls, and between the two below about 1100 CSS px (DayListColumn.tsx). */
 [data-layout='desktop'] .wrap.today:has(> .todaypage > .pageaside) {
   max-width: none;
 }

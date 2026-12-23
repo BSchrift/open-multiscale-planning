@@ -155,7 +155,7 @@ test('plans the next stretch: a milestone in by name and by dragging, then Finis
   await page.mouse.down();
   await page.mouse.move(x, from.y + from.height / 2, { steps: 8 });
   await page.mouse.up();
-  await expect(page.getByRole('button', { name: /^Undo: Added Share a loaf to this plan, Feb 1\d\.$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Undo: Added Share a loaf to this plan, [A-Z][a-z]{2} Feb 1\d\.$/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove milestone Share a loaf from this plan' })).toHaveAttribute('aria-pressed', 'true');
   await expect(phone ? page.locator('.flowbot').getByRole('button', { name: 'Continue with 2 milestones' }) : page.getByRole('button', { name: 'Continue with 2 milestones' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('projects.png') });
@@ -231,7 +231,7 @@ test('types a date for a milestone, changes cadence in place, and resumes planni
   await form.getByLabel('Date for First loaf').fill('2027-02-01');
   await form.getByRole('button', { name: 'Set date' }).click();
   await expect(form).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Undo: First loaf, Feb 1.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo: First loaf, Mon Feb 1.' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Save and exit' }).click();
   await expect(page.getByRole('button', { name: 'Keep planning the stretch' })).toBeVisible();
@@ -245,7 +245,7 @@ test('types a date for a milestone, changes cadence in place, and resumes planni
   await expect(steps.getByRole('tab', { name: /Goals, done$/ })).toBeVisible();
   await steps.getByRole('tab', { name: /Finish/ }).click();
   const changed = page.getByRole('region', { name: 'What changed' });
-  await changed.getByRole('button', { name: 'Undo: First loaf, Feb 1.' }).click();
+  await changed.getByRole('button', { name: 'Undo: First loaf, Mon Feb 1.' }).click();
   await expect(changed).toContainText('You kept everything as it was.');
   await steps.getByRole('tab', { name: /Projects/ }).click();
   await expect(page.getByRole('button', { name: 'Update date: First loaf, Wed Jan 20' })).toBeVisible();

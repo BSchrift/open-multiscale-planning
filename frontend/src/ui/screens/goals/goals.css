@@ -102,17 +102,21 @@
 
 /* A timeline label's first line is level with its status, pill and all; wrapped, it stays beside its diamond, its status
    right-aligned. */
-[data-layout='phone'] .glabel {
-  align-items: baseline;
+[data-layout='phone'] .gline {
   line-height: var(--lh-caption);
 }
 
-[data-layout='phone'] .glabel > :first-child > span {
+[data-layout='phone'] .glabel {
+  align-items: baseline;
+}
+
+[data-layout='phone'] .glabel > :first-child > :not(.msdia) {
   align-self: baseline;
 }
 
 [data-layout='phone'] .gstate .pill {
   align-items: baseline;
+  margin-inline-end: var(--space-1);
 }
 
 [data-layout='phone'] .gstate .pill > .ico {
@@ -127,7 +131,7 @@
 
 [data-layout='phone'] .glabel > :first-child > .msdia {
   flex: none;
-  margin-top: var(--space-1);
+  margin-top: calc((1lh - var(--space-2)) / 2);
 }
 
 [data-layout='phone'] .glabel .gstate {
@@ -140,6 +144,9 @@
 }
 
 :root[data-text='large'] [data-layout='phone'] .glabel .gstate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   text-align: start;
 }
 

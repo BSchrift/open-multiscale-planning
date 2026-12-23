@@ -85,7 +85,7 @@ export default function Screen(props: ScreenProps) {
 
   if (phone) {
     // While Process's bar shows, the + steps aside for it, so the row under the title ends with Capture.
-    const capture = n > 0 && <Button icon="plus" label="Capture" type="button" onClick={() => nav.openOverlay('capture')} />;
+    const capture = n > 0 && <Button icon="plus" label="Capture a task" type="button" onClick={() => nav.openOverlay('capture')} />;
     return (
       <div className="stack inboxdocked" style={tray ? ({ '--tray': `${tray}px` } as CSSProperties) : undefined}>
         {title}

@@ -111,7 +111,7 @@ describe('Inbox on phone', () => {
     await screen.findByText('Call the bank');
     const bar = screen.getByRole('button', { name: 'Select' }).closest('.inboxbar')!;
     expect(bar.contains(screen.getByRole('heading', { name: 'Inbox', level: 1 }))).toBe(false);
-    const capture = within(bar as HTMLElement).getByRole('button', { name: 'Capture' });
+    const capture = within(bar as HTMLElement).getByRole('button', { name: 'Capture a task' });
     // Outlined, as an icon button that adds is.
     expect(capture).toHaveClass('btn-icon');
     expect(capture).not.toHaveClass('chrome');

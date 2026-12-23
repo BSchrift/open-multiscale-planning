@@ -251,7 +251,7 @@ test('an empty Inbox shows its quiet check and Inbox clear, centred in what is v
   await expect(clear.locator('.doneck path')).toHaveCSS('stroke', await role('--ok'));
   // Between what's above it, the title, and the foot of what's visible: on phone the top of the Capture button, on
   // desktop the window's foot. In the page column on desktop.
-  const words = (await clear.locator('p').boundingBox())!;
+  const words = (await clear.locator('h2').boundingBox())!;
   const above = (await inboxPane(page).locator('h1').boundingBox())!;
   const foot = phone ? (await page.getByRole('button', { name: 'Capture a task' }).boundingBox())!.y : page.viewportSize()!.height;
   expect(Math.abs((mark.y + words.y + words.height) / 2 - (above.y + above.height + foot) / 2)).toBeLessThanOrEqual(12);
@@ -476,7 +476,7 @@ test('an Inbox row opens its popup from anywhere on it, ends clean, and a hold o
     await row.click({ button: 'right' });
   }
   const menu = page.getByRole('menu', { name: 'Fix the gate' });
-  await expect(menu.getByRole('menuitem')).toHaveText(['Process', 'Open', 'Delete']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['Process', 'Open', 'Delete…']);
   await expect(popup).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('inbox-row-menu.png') });
   await menu.getByRole('menuitem', { name: 'Process' }).click();
@@ -533,9 +533,9 @@ test('select mode adds to a project or One offs, and deletes, many items at once
   await expect(pane.getByRole('status')).toHaveText('2 selected');
   await pane.getByRole('button', { name: 'Add to…' }).click();
   const places = page.getByRole('dialog', { name: 'Add to' });
-  await expect(places.getByRole('button').first()).toHaveAccessibleName('One offs');
+  await expect(places.getByRole('option').first()).toHaveAccessibleName('One offs');
   await page.screenshot({ path: info.outputPath('inbox-add-to.png') });
-  await places.getByRole('button', { name: /^Paint the fence/ }).click();
+  await places.getByRole('option', { name: /^Paint the fence/ }).click();
   await expect(page.getByText('Added 2 items to Paint the fence.')).toBeVisible();
   await expect(rows).toHaveCount(1);
   await expect(pane.getByRole('button', { name: 'Fix the gate', exact: true })).toBeFocused();
@@ -566,7 +566,7 @@ test('select mode adds to a project or One offs, and deletes, many items at once
   await expect(pane.getByRole('status')).toHaveText('0 selected');
   await pane.getByRole('checkbox', { name: 'Fix the gate' }).check();
   await pane.getByRole('button', { name: 'Add to…' }).click();
-  await page.getByRole('dialog', { name: 'Add to' }).getByRole('button', { name: 'One offs' }).click();
+  await page.getByRole('dialog', { name: 'Add to' }).getByRole('option', { name: 'One offs' }).click();
   await expect(page.getByText('Added 1 item to One offs.')).toBeVisible();
   await expect(rows).toHaveCount(2);
   await expect(pane.getByRole('button', { name: 'Buy stamps', exact: true })).toBeFocused();

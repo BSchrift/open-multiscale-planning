@@ -554,7 +554,7 @@ function TodayFoot(props: {
               aria-label={waiting ? [label, ...parts].join(', ') : undefined}
               onClick={() => props.onWaiting(!!(waiting || answer))}
             >
-              {label}
+              {label}{' '}
               {waiting > 0 && (
               <span className="sfcounts">
                 {parts.map((part, i) => (

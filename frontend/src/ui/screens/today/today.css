@@ -411,9 +411,9 @@
 [data-layout] .ptacts > .btn[aria-pressed='true'] { border-color: var(--chosen-edge); background: var(--chosen-fill); color: var(--chosen-ink); box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text); }
 [data-layout='desktop'] .ptacts > .btn[aria-pressed='true']:hover { box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text), inset 0 0 0 100px var(--wash); }
 [data-layout] .ptacts > .btn[aria-pressed='true']:active { box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text), inset 0 0 0 100px var(--pressed); }
-/* Three need 17.7em of a phone row's text and 21em of a desktop row's, so on a 375pt phone they stack at every text
-   size. A column, the grid's places don't apply. */
-@container (max-width: 18.5em) {
+/* Three need 17.7em of a phone row's text and 21em of a desktop row's, inside the row's own 12px each side, so they fit a
+   375pt phone at the usual text size and stack past it. A column, the grid's places don't apply. */
+@container (max-width: 19.2em) {
   [data-layout='phone'] .ptacts { display: flex; flex-direction: column; }
 }
 @container (max-width: 21.5em) {

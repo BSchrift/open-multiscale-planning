@@ -175,12 +175,12 @@ const rowButtons = (plan: Locator) =>
     ),
   );
 
-// Three to a line where they fit; on a 375pt phone, and at the larger text sizes, one under another.
+// Three to a line where they fit, a 375pt phone too; at the larger text sizes, one under another.
 const SIZES = [
   { said: '', stacked: false },
   { said: ', one under another at the largest text', size: 53, stacked: true },
   { said: ', one under another at 23pt text', size: 23, stacked: true },
-  { said: ', one under another on a 375pt phone', width: 375, stacked: true },
+  { said: ', on a 375pt phone', width: 375, stacked: false },
 ];
 for (const { said, size, width, stacked } of SIZES) {
   test(`a row's choices are one size, in columns with one right edge across the rows${said}`, async ({ page }, info) => {

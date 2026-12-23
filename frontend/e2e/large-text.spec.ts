@@ -719,7 +719,7 @@ test('at the largest text, a block placed by hand waits in view between the day 
   const bar = page.locator('.tray.dragbar');
   await expect
     .poll(async () => {
-      const [b, over, under] = [(await draft.boundingBox())!, (await page.locator('.sffold').boundingBox())!, (await bar.boundingBox())!];
+      const [b, over, under] = [(await draft.boundingBox())!, (await page.locator(".pane[aria-hidden='false'] .sfbg").last().boundingBox())!, (await bar.boundingBox())!];
       return b.y >= over.y + over.height - 1 && b.y + b.height <= under.y + 1;
     })
     .toBe(true);

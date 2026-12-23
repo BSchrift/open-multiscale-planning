@@ -19,6 +19,7 @@ import { TagPill } from '../../components/ds/TagPill';
 import { useTagFilter } from '../../components/ds/TagFilter';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
+import { PageRow } from './Rows';
 
 interface Counted {
   tag: string;
@@ -49,16 +50,14 @@ export function TagsSection() {
   );
 }
 
-/** Phone: the row in Settings that opens Settings › Tags. */
+/** Phone: the Tags section, how many there are, opening Settings › Tags. */
 export function TagsRow() {
   const nav = useNav();
+  const { data: tags } = useQuery(async (sql) => (await tagCounts(sql)).length, []);
   return (
-    <div className="card morelist tagsrow">
-      <button className="projbtn morerow" type="button" onClick={() => nav.go('settings', { page: 'tags' })}>
-        <span>Tags</span>
-        <Icon name="chevron-right" className="chev" />
-      </button>
-    </div>
+    <Card title="Tags" className="settinggroup">
+      {tags !== undefined && <PageRow name={tags ? plural(tags, 'tag') : 'No tags'} onOpen={() => nav.go('settings', { page: 'tags' })} />}
+    </Card>
   );
 }
 

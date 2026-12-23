@@ -16,10 +16,20 @@
 [data-layout] .settings > .card > .cardhead {
   padding: 0 0 var(--space-1);
 }
-/* A part of a group, such as Planning's Away dates: its rows are its own, set as the group's are. */
+/* A part of a group, such as Planning's Away dates: its rows are its own, set as the group's are, so the part adds no
+   room between them. Its title, and a line or a form of its own, keep theirs. */
+[data-layout] .settingpart {
+  gap: 0;
+}
 [data-layout] .settingpart > h3 {
   color: var(--ink);
   font-size: var(--fs-body);
+}
+.settingpart > :is(h3, p, form):not(:last-child) {
+  margin-bottom: var(--space-2);
+}
+.settingpart > .setting + p {
+  margin-top: var(--space-2);
 }
 
 /* A settings row: its words, then its control in one column at the card's end, under them where both don't fit. Marks,
@@ -83,10 +93,13 @@
 .setting.links {
   flex-flow: row wrap;
 }
+/* A switch is pressed over its row's whole height, and takes only its words' room in it, so its meta line sits as close
+   as any row's. */
 .setting > .switch {
   width: 100%;
+  margin-block: calc(-1 * var(--space-3));
+  padding-block: var(--space-3);
 }
-/* A switch is a whole tap tall, so its meta line sits up under its words. */
 .setting > .switch + .settingmeta {
   margin-top: calc(-1 * var(--space-1));
 }
@@ -112,15 +125,27 @@
   flex: none;
   color: var(--ink-3);
 }
-/* The aim's slider takes the rest of its row on desktop. */
+/* The aim's slider takes the rest of its row on desktop, its name set as the other rows' are and its value ending where
+   their controls do. */
 [data-layout='desktop'] .setting > .estslider {
   flex: none;
   max-width: none;
 }
-/* Three choices of two words fit a phone's row with narrower sides. */
+[data-layout] .setting > .estslider > label {
+  font-size: inherit;
+}
+[data-layout='desktop'] .setting > .estslider .estbtn {
+  padding-right: 0;
+}
+/* A choice's words stay on one line, so one that doesn't fit its row stacks. On phone they're at Meta with the least
+   sides, so a calendar's three choices fit. */
+.settingtrail > .seg:not(.stacked) > button {
+  white-space: nowrap;
+}
 [data-layout='phone'] .settingtrail > .seg:not(.stacked) > button {
   flex: 1 1 auto;
-  padding-inline: var(--space-2);
+  padding-inline: var(--space-1);
+  font-size: var(--fs-meta);
 }
 /* A choice that stacks takes the row's width under its name. */
 .settingtrail:has(> .seg.stacked),
@@ -242,6 +267,14 @@
   transform: translateX(-50%);
   white-space: nowrap;
 }
+/* At the large text sizes there's room for two: midnight, from the track's own start, and noon. */
+:root[data-text='large'] .hourticks span:nth-child(even) {
+  display: none;
+}
+:root[data-text='large'] .hourticks span:first-child {
+  margin-left: calc(var(--thumb) / -2);
+  transform: none;
+}
 [data-layout='phone'] .settings .delay input[type='range'] {
   display: block;
   width: 100%;
@@ -282,10 +315,25 @@
 [data-layout] .closedto legend {
   padding: 0;
 }
+/* A checkbox takes no text size of its own accord, so an em is its words' here. */
 [data-layout] .closedto input[type='checkbox'] {
+  flex: none;
   width: max(20px, 1em);
   height: max(20px, 1em);
+  margin: 0;
+  font-size: inherit;
   accent-color: var(--accent);
+}
+/* Each tick is nearer its own word than the other's. */
+[data-layout] .closedto > .row {
+  gap: 0 var(--space-6);
+}
+[data-layout] .closedto .taskrow {
+  gap: var(--space-2);
+}
+/* On desktop a compact button has sides: the first's words still start where the days under it do. */
+[data-layout='desktop'] .unavrow .daychipfill {
+  margin-left: calc(-1 * (var(--space-3) + var(--border-hairline)));
 }
 /* A Mac app update downloading: a plain bar, which doesn't animate. */
 .settings .updbar {
@@ -466,8 +514,4 @@
 }
 [data-layout='phone'] .tagcolour .tagtick {
   margin-left: auto;
-}
-/* Settings' cards are padded; this one is a single full-width row. */
-[data-layout] .settings .card.tagsrow {
-  padding: 0;
 }

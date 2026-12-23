@@ -581,7 +581,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
             {selDay < day0 &&
               (props.finishedRead ? (
                 props.finished[selDay] !== undefined && (
-                  <button className="attn tdrow" type="button" aria-label={`Done on ${dayTitle}: ${finishedCount(props.finished[selDay]).toLowerCase()}`} onClick={() => props.openDone(selDay)}>
+                  <button className="attn tdrow" type="button" aria-label={`Done on ${longDay(selDay)}, ${finishedCount(props.finished[selDay]).toLowerCase()}, ${formatDate(selDay)}`} onClick={() => props.openDone(selDay)}>
                     <span>
                       <span className="strong">Done on {longDay(selDay)}</span> <span className="quiet">{finishedCount(props.finished[selDay])}</span>
                     </span>

@@ -43,7 +43,9 @@ describe("a day gone by on the phone's Today", () => {
     expect(held!.nextElementSibling).toHaveClass('tdpager');
     release();
     // The count in, the row takes the same place.
-    const row = await screen.findByRole('button', { name: 'Done on Mon Nov 2: nothing done' });
+    // Its name starts with the words shown, so they can be said to it, then has the date.
+    const row = await screen.findByRole('button', { name: 'Done on Monday, nothing done, Nov 2' });
+    expect(row).toHaveTextContent('Done on Monday Nothing done');
     expect(row).toHaveClass('tdrow');
     expect(row.nextElementSibling).toHaveClass('tdpager');
     await waitFor(() => expect(document.querySelectorAll('.tdpaged > .tdrow')).toHaveLength(1));

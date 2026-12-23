@@ -1,0 +1,1 @@
+The week strip on Today shows each day's free time and counts what waits today and this week.

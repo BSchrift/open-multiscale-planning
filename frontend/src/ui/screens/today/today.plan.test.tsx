@@ -489,8 +489,8 @@ describe('To schedule on Today', () => {
     const run = (w: Writer) => w.create('practice', { title: 'Morning run', target_min: 30, per: 'day', days: [1, 4], preferred_times: [7 * 60 + 30], state: 'active' }, 'run');
     // Tuesday at 6am, before its 7:30 run.
     const t = await open(run, { layout, now: '2026-11-03T12:00:00Z' });
-    // On phone, To schedule is in the sheet behind the strip footer's count, the week's: Tuesday's run and Friday's.
-    if (layout === 'phone') await weekSheet('This week: 2 to schedule');
+    // On phone, To schedule is in the sheet behind the strip footer's counts: Tuesday's run today, and Friday's this week.
+    if (layout === 'phone') await weekSheet('1 today, 2 this week');
     await userEvent.click(await screen.findByRole('button', { name: 'Morning run, 30m, usually 7:30am, Practice on Tuesday, to schedule' }));
     const panel = layout === 'phone' ? await dialog('Morning run') : screen.getByRole('group', { name: 'Morning run' });
     const times = within(within(panel).getByRole('group', { name: 'Suggested times for Morning run' })).getAllByRole('button');

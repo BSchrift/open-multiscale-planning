@@ -1,0 +1,1 @@
+A block on Week now opens Today's quick menu on a right-click or Shift-F10.

@@ -258,6 +258,23 @@ describe('block prompts', () => {
     expect(prompt.contains(document.activeElement)).toBe(false);
   });
 
+  it("on desktop, is a one-line pill while Week's Shift days is open, which opens the question when pressed", async () => {
+    const t = await renderApp({ layout: 'desktop', seed: running });
+    await screen.findByRole('region', { name: 'Current block' });
+    await userEvent.click(tab('Week'));
+    await showsPane('Week');
+    await userEvent.click(await screen.findByRole('button', { name: 'Shift days' }));
+    await blockEnds(t);
+    // Said once, politely; focus stays in Shift days.
+    const pill = await screen.findByRole('button', { name: 'Write the report ended · Answer' });
+    expect(pill).toHaveAttribute('data-dock');
+    expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
+    expect(await screen.findByText('Block ended: Write the report', { selector: '[role=status]' })).toBeInTheDocument();
+    await userEvent.click(pill);
+    const prompt = await screen.findByRole('dialog', { name: 'Block ended' });
+    await waitFor(() => expect(prompt.contains(document.activeElement)).toBe(true));
+  });
+
   it('leaves focus where it is when another device answers an open prompt', async () => {
     const t = await renderApp({ seed: running });
     await screen.findByRole('region', { name: 'Current block' });

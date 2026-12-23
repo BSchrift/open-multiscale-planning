@@ -4,12 +4,13 @@
 // week, each with a Kept free chip that releases it.
 
 import { useEffect, useMemo, useState } from 'react';
-import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, localDate, localMinutes, weekStart } from '../../../core/dates';
+import { addDays, formatDate, formatDayLong, formatMinutes, formatTimeOfDay, formatWeekday, localDate, localMinutes, weekStart } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { shiftPreview } from '../../../core/shiftDays';
 import type { ShiftPreview, StuckChoice } from '../../../core/shiftDays';
 import type { LocalDate } from '../../../core/types';
 import { plural } from '../../../core/words';
+import { useLargeText } from '../../app/largeText';
 import { useApp, useQuery } from '../../app/store';
 import { dayName } from '../../components/blocks/describe';
 import { Button } from '../../components/ds/Button';
@@ -37,10 +38,10 @@ function stuckLine(minutes: number, due: LocalDate | null, week: LocalDate): str
   return `${formatMinutes(minutes)} · due ${weekStart(due) === week ? formatWeekday(due) : formatDate(due)}`;
 }
 
-/** A row's name: a task's opens the task popup. */
+/** A row's name, by its title: a task's opens the task popup. What follows it is read at its own stop. */
 function RowName(props: { block: BlockRow }) {
   const title = props.block.title ?? 'Time block';
-  return props.block.task_id ? <TaskName className="rowname" id={props.block.task_id} title={title} label={`${title}`} /> : <div>{title}</div>;
+  return props.block.task_id ? <TaskName className="rowname" id={props.block.task_id} title={title} label={title} /> : <div>{title}</div>;
 }
 
 /** onDone closes it once the shift is saved, when focus goes to the toast's Undo rather than back where it opened. */
@@ -49,6 +50,8 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
   const { clock, layout } = useApp();
   const act = useWeekActions();
   const phone = layout === 'phone';
+  // At the largest text the days are the strip's seven columns, their words capped, so what a shift would do stays in view.
+  const columns = useLargeText() && phone;
   const zone = clock.zone();
   const startOf = (s: { start: string }) => ({ date: localDate(s.start, zone), start: localMinutes(s.start, zone) });
   const week = data.week;
@@ -66,7 +69,8 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
   const choiceOf = (id: string): StuckChoice => (id in stuck ? stuck[id]! : 'this');
   const moved = preview.moves.length;
   const skipped = preview.sessions.filter((s) => !keep.includes(s.id));
-  const label = moved ? `Move ${plural(moved, 'block')}` : `Keep ${plural(days.length, 'day')} free`;
+  // Says what it will do once a day is chosen; until then, what it is.
+  const label = !days.length ? 'Shift days' : moved ? `Move ${plural(moved, 'block')}` : `Keep ${plural(days.length, 'day')} free`;
   const minutes = (xs: readonly { from: { start: number; end: number } }[]) => xs.reduce((sum, x) => sum + x.from.end - x.from.start, 0);
   const said = days.length
     ? [plural(moved, 'block') + ' to move', preview.stuck.length ? `${preview.stuck.length} that doesn't fit` : '', skipped.length ? plural(skipped.length, 'practice session') + ' skipped' : '']
@@ -83,17 +87,30 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
 
   const body = (
     <>
-      <div className="between">
-        <h2>Shift days</h2>
-        <Button variant="icon" icon="close" label="Close" type="button" onClick={onClose} />
-      </div>
-      <div className="shiftchips" role="group" aria-label="Days to shift">
+      <div className={columns ? 'shiftchips fixedcols' : 'shiftchips'} role="group" aria-label="Days to shift">
         {[0, 1, 2, 3, 4, 5, 6].map((i) => {
           const date = addDays(week, i);
-          const words = date === today ? 'Today' : formatWeekday(date);
+          const isToday = date === today;
+          const gone = date < today;
           return (
-            <Chip key={date} pressed={days.includes(date)} disabled={date < today} aria-label={`${words}, ${dayName(date)}`} onClick={() => toggle(date)}>
-              {words}
+            <Chip
+              key={date}
+              pressed={!gone && days.includes(date)}
+              aria-disabled={gone || undefined}
+              aria-current={isToday ? 'date' : undefined}
+              aria-label={`${isToday ? 'Today, ' : ''}${formatDayLong(date)}`}
+              onClick={() => !gone && toggle(date)}
+            >
+              {columns ? (
+                <>
+                  <span>{formatWeekday(date)[0]}</span>
+                  <span className={isToday ? 'todayfig' : undefined}>{Number(date.slice(8))}</span>
+                </>
+              ) : isToday ? (
+                'Today'
+              ) : (
+                formatWeekday(date)
+              )}
             </Chip>
           );
         })}
@@ -180,20 +197,25 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
           )}
         </section>
       )}
-      <div className={phone ? 'shiftfoot' : 'shiftfoot row'}>
-        <Button variant="primary" className={phone ? 'grow' : undefined} type="button" disabled={!days.length} pending={saving} onClick={() => void apply()}>
-          {label}
-        </Button>
-      </div>
     </>
   );
+  const go = (
+    <Button variant="primary" type="button" disabled={!days.length} pending={saving} onClick={() => void apply()}>
+      {label}
+    </Button>
+  );
   return phone ? (
-    <Sheet label="Shift days" onClose={onClose} className="shiftdays">
+    <Sheet title="Shift days" onClose={onClose} className="shiftdays" footer={go}>
       {body}
     </Sheet>
   ) : (
     <section className="panel stack shiftdays" role="region" aria-label="Shift days">
+      <div className="between">
+        <h2>Shift days</h2>
+        <Button variant="icon" icon="close" label="Close" type="button" onClick={onClose} />
+      </div>
       {body}
+      <div className="shiftfoot row">{go}</div>
     </section>
   );
 }

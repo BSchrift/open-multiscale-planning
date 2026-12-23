@@ -5,7 +5,7 @@
 // time, which the arrows can carry to any week from this one to the last day it can go on.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { addDays, diffDays, formatDate, formatTime, instantMs, localDate, weekStart } from '../../../core/dates';
+import { addDays, diffDays, formatTime, formatWeekRange, instantMs, localDate, weekStart } from '../../../core/dates';
 import type { Slot } from '../../../core/slots';
 import { dayName } from '../../components/weekgrid';
 import type { KeptTime } from '../../components/week/DayPager';
@@ -15,7 +15,7 @@ import type { LocalDate } from '../../../core/types';
 import { useDrawn, useDrawnMark } from '../../app/drawn';
 import { useNav } from '../../app/nav';
 import type { ScreenProps } from '../../app/registry';
-import { useApp, useQuery, useToday } from '../../app/store';
+import { useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { blockAhead, bothPlanningTitle, cardWeek, isWeek, stretchPlanningTitle, weekGate, weekPlanningTitle } from '../../../core/planning';
 import { loadDoneWeek } from '../done/data';
 import { loadWeek, weekModel } from './data';
@@ -83,13 +83,15 @@ export interface PlacingPlanning extends PlanningPlace {
 export function weekTitle(offset: number) {
   if (offset === 0) return 'This week';
   if (offset === 1) return 'Next week';
-  return offset > 1 ? 'Future week' : 'Past week';
+  if (offset === -1) return 'Last week';
+  return offset > 1 ? `In ${offset} weeks` : `${-offset} weeks ago`;
 }
 
 export default function WeekScreen(props: ScreenProps) {
   const shared = useWeekScreen(props, 'week');
-  // The desktop grid's zoom, here rather than in the grid, so it carries from week to week. Phone pinches its day instead.
-  const [zoom, setZoom] = useState(ZOOM[0]!);
+  // The desktop grid's zoom, here rather than in the grid, so it carries from week to week, and kept on this device so it
+  // lasts across restarts. Phone pinches its day instead.
+  const [zoom, setZoom] = useStickyState<number>('week.zoom', ZOOM[0]!);
   if (!shared) return null;
   // Keyed by week, so what's open on one week doesn't carry to the next. On phone, Week is Today's (areaOn), so this is
   // never reached there.
@@ -158,7 +160,7 @@ export function useWeekScreen(props: ScreenProps, tab: 'week' | 'today', start?:
     model,
     offset,
     title: weekTitle(offset),
-    label: `${formatDate(data.week)} to ${formatDate(addDays(data.week, 6))}`,
+    label: formatWeekRange(data.week),
     // From Friday the card to plan is next week's, and this week no longer asks.
     gated: asks && weekGate(data.planning, clock) === 'gate' && cardWeek(clock) === data.week,
     planningAt,

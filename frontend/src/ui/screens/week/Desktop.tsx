@@ -1,10 +1,10 @@
-// Week on desktop: the header with week arrows, how the week's time is used, and the grid with To schedule above
-// it. Its cards drag onto a day, or open with suggested times. A block opens its popup, its task's, practice's or
+// Week on desktop: the title row with the week's summary and its actions, the week arrows under it, each kind's time and
+// Key, and the grid with To schedule above it. Its cards drag onto a day, or open with suggested times. A block opens its popup, its task's, practice's or
 // planning's, with the block's section at its top. A planned week's plan changes in planning, opened on Schedule. One
 // thing at a time waits on the grid to drag, resize or move with the keys, with Place here or Move here above it: a
 // task from Find a time, a card's Choose a time, a block's Move… Choose a time, or planning from Choose another time,
-// which the week arrows carry to another week. Zoom out and Zoom in above the grid step its hours as Today's calendar
-// does.
+// which the week arrows carry to another week. Zoom out and Zoom in, in the corner over the grid's hours, step them
+// as Today's calendar does.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
@@ -15,6 +15,7 @@ import type { Slot, Work } from '../../../core/slots';
 import { onceWhen } from '../../../core/schedule';
 import type { Minutes } from '../../../core/types';
 import { useNav } from '../../app/nav';
+import { useQuietCorner } from '../../app/cornerQuiet';
 import { useApp, useQuery } from '../../app/store';
 import { opensPopup, popFor } from '../../components/blocks/BlockName';
 import type { PopFor } from '../../components/blocks/BlockName';
@@ -23,9 +24,8 @@ import { PlanCard } from '../../components/planning/PlanCard';
 import { PlanningTimes } from '../../components/planning/PlanningTimes';
 import { cardWeek, planCard, planningWeekOf } from '../../../core/planning';
 import { isTaskBlock, KIND_WORD } from '../../components/blocks/describe';
+import type { BlockKind } from '../../components/blocks/describe';
 import { usePlanningActions } from '../../components/planning/usePlanning';
-import { TimeUse } from '../../components/week/TimeUse';
-import { loadPlanCard } from '../today/data';
 import { SinceLine } from '../../components/planning/SincePlanned';
 import { MissedSheet } from '../../components/blocks/MissedSheet';
 import { missedBlocks } from '../../../core/reminders';
@@ -33,6 +33,7 @@ import { sincePlanned } from '../../../core/queue';
 import { dayName, dragCard, slotRange } from '../../components/weekgrid';
 import { HoldWeekGrid } from '../../components/weekgrid/HoldWeekGrid';
 import type { GridBlock, GridGhost } from '../../components/weekgrid';
+import { loadPlanCard } from '../today/data';
 import { landOn, rowItem } from './data';
 import type { LaneItem, Placeable } from './data';
 import { LaneActions, LaneCard, laneCount, laneWords } from './lane';
@@ -43,7 +44,11 @@ import { PracticeAsk } from './parts';
 import { ResetWeek, resetShown } from './reset';
 import { KeptFree, ShiftDays } from './shift';
 import type { ShiftShown } from './shift';
-import { Menu } from '../../components/Menu';
+import { Menu, nativeMenu } from '../../components/Menu';
+import { useBlockMenu } from '../today/blockMenu';
+import type { MenuEntry } from '../../components/Menu';
+import { WeekSum } from '../../components/week/WeekSum';
+import { KindWords, PlaceBar, WeekKey } from './head';
 import { useLanding } from './landing';
 import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
 import type { Shortened } from '../../components/editors/SplitAsk';
@@ -59,6 +64,7 @@ import type { DayListRow } from '../../../core/dayList';
 import { RangeRail } from '../../components/day/RangeRail';
 import { rowWords } from '../../../core/dayWords';
 import type { LocalDate } from '../../../core/types';
+import type { SlotContext } from '../../../core/slots';
 
 /** The grid's ids for the planning block being placed and a block being moved. */
 const PLANNING = 'planning';
@@ -166,6 +172,12 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     else setDraft(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drafted?.id]);
+  // The block being placed goes where it can be seen and moved by keys at once, clear of the placing bar above it.
+  const draftShown = !!draft;
+  useEffect(() => {
+    if (draftShown) land(() => right.current?.querySelector<HTMLElement>('[data-id="draft"]') ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftShown]);
 
   const choose = (id: string | null) => {
     setOpenItem(null);
@@ -204,23 +216,76 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     setSplit(shortened(b, slot, { task: isTaskBlock(b.kind), underWay: !!b.now, week: data.week, title: b.title, open: split }));
     return saved;
   };
+  // Move here stays on the calendar, focus on the block where it went.
   const moveHere = async () => {
     if (!moving || !movingBlock || !(await saveMove(movingBlock, moving.at))) return;
+    const id = movingBlock.id;
     setMoving(null);
+    setMovedFrom(null);
     props.donePlacing();
+    land(() => right.current?.querySelector<HTMLElement>(`[data-id="${id}"]`) ?? null);
   };
-  const startMoving = (b: (typeof model.blocks)[number]) => {
+  /** The block popup a move was started from, which Cancel opens again. */
+  const [movedFrom, setMovedFrom] = useState<PopFor | null>(null);
+  const startMoving = (b: (typeof model.blocks)[number], from?: PopFor) => {
     choose(null);
     focusMove.current = true;
+    setMovedFrom(from ?? null);
     setMoving({ id: b.id, at: { date: b.date, start: b.start, end: b.end } });
   };
+  // Cancel or Esc goes back to where placing started (foundation 11): another page, from Today's Choose a time, or the
+  // block's popup here, open again with focus on its Move to….
+  const cancelMoving = () => {
+    setMoving(null);
+    if (props.move) {
+      props.donePlacing();
+      props.close();
+    } else if (movedFrom) {
+      setPop(movedFrom);
+      setMovedFrom(null);
+      onMoveTo();
+    }
+  };
+  // The popup loads, then puts focus on its title, maybe more than once as it fills; each time, focus goes on to its
+  // Move to…, until a press or key of the person's own, or focus leaves the popup.
+  const onMoveTo = () => {
+    const stop = () => {
+      document.removeEventListener('focusin', arrive);
+      document.removeEventListener('pointerdown', stop, true);
+      document.removeEventListener('keydown', stop, true);
+    };
+    const arrive = (e: FocusEvent) => {
+      const dialog = e.target instanceof Element ? e.target.closest('[role="dialog"]') : null;
+      if (!dialog) return stop();
+      const moveTo = [...dialog.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent?.startsWith('Move to'));
+      if (moveTo && e.target !== moveTo) moveTo.focus();
+    };
+    document.addEventListener('focusin', arrive);
+    document.addEventListener('pointerdown', stop, true);
+    document.addEventListener('keydown', stop, true);
+  };
+  /** What a card's Choose a time was pressed on, which Cancel gives focus back to. */
+  const chosenFrom = useRef<HTMLElement | null>(null);
+  const cancelPlacing = () => {
+    choose(null);
+    if (props.place) {
+      props.donePlacing();
+      props.close();
+      return;
+    }
+    const back = chosenFrom.current;
+    land(() => (back?.isConnected ? back : null));
+  };
+  // Place here stays on the calendar, focus on the placed block.
   const place = async (what: Placeable, slot: Slot) => {
     const { go, off } = await landing(what.title, slot);
-    if (go && (await act.place(what, slot))) {
-      takeOff(off);
-      choose(null);
-      props.donePlacing();
-    }
+    const done = go ? await act.place(what, slot) : undefined;
+    if (!done) return;
+    takeOff(off);
+    choose(null);
+    props.donePlacing();
+    const id = done.writes.find((w) => w.type === 'time_block')?.id;
+    if (id) land(() => right.current?.querySelector<HTMLElement>(`[data-id="${id}"]`) ?? null);
   };
   const placeItem = async (item: LaneItem, slot: Slot) => {
     setOpenItem(null);
@@ -231,6 +296,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     // Planning opens its times, as it does on Today.
     if (planningWeekOf(id)) return setPlanningFor(planningWeekOf(id));
     choose(null);
+    // The card pressed, which Cancel gives focus back to once its Choose a time is placing.
+    if (document.activeElement instanceof HTMLElement) chosenFrom.current = document.activeElement;
     setOpenItem(openItem === id ? null : id);
   };
   // A chip dragged onto a day's hours is placed there as To schedule's cards are; onto another day's band, it's given that day.
@@ -249,8 +316,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   // One thing is placed or moved at a time, and the rest of the week holds still meanwhile.
   const placing = !!plan || !!drafted || !!movingBlock;
   const shiftOpen = shifting && isThis && !placing && !props.planning;
-  // The card to plan, over this week or the week it plans.
-  const card = cardInput && !placing && !props.planning && (offset === 0 || data.week === cardWeek(clock)) ? planCard(cardInput, clock) : null;
+  // The corner card shrinks to its pill meanwhile, so it never covers the grid.
+  useQuietCorner(placing || shiftOpen);
   // While Shift days is open, what it would move is drawn dashed where it would go, and what leaves its days isn't drawn.
   const preview = shiftOpen ? shown?.preview : undefined;
   const leaving = new Set(preview ? [...preview.moves, ...preview.stuck].map((x) => x.block.id).concat(preview.sessions.map((s) => s.id)) : []);
@@ -285,6 +352,35 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     }));
   }
 
+  // A block's quick menu, Today's own (week-31): a right-click, Shift-F10 or the menu key.
+  const [menuAt, setMenuAt] = useState<{ id: string; at: { x: number; y: number }; from: HTMLElement } | null>(null);
+  const blockMenu = useBlockMenu({
+    blocks: data.blocks,
+    ctx: model.ctx,
+    open: (b) => setPop(popFor(b)),
+    chooseOnWeek: (b) => {
+      const placed = model.blocks.find((x) => x.id === b.id);
+      if (placed) startMoving(placed);
+    },
+    taskTitle: (id) => data.records.tasks.find((t) => t.id === id)?.title,
+  });
+  const entriesOf = (id: string) => {
+    const row = data.blocks.find((b) => b.id === id);
+    return row ? { row, entries: blockMenu.entriesOf(row, model.blocks.find((x) => x.id === id)?.kind) } : null;
+  };
+  const openMenu = (id: string, at: { x: number; y: number }, from: HTMLElement) => {
+    const found = entriesOf(id);
+    if (!found?.entries) return false;
+    if (platform.showMenu) void platform.showMenu(nativeMenu(found.entries)).then((choice) => choice && blockMenu.act(found.row, choice));
+    else setMenuAt({ id, at, from });
+    return true;
+  };
+  const menuFor = menuAt && entriesOf(menuAt.id);
+  const closeMenu = () => {
+    menuAt?.from.focus({ preventScroll: true });
+    setMenuAt(null);
+  };
+
   const popRow = pop && data.blocks.find((b) => b.id === pop.block);
   const popPlaced = pop && model.blocks.find((b) => b.id === pop.block);
   // As on phone: from now on, this week or later, it can come off; this week, it moves, and Choose a time moves it by
@@ -298,8 +394,9 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                 move: {
                   ctx: model.ctx,
                   choose: () => {
+                    const from = pop;
                     setPop(null);
-                    startMoving(popPlaced);
+                    startMoving(popPlaced, from ?? undefined);
                   },
                 },
               }
@@ -318,13 +415,13 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     land(() => (title ? right.current?.querySelector<HTMLElement>(`[data-band-date="${date}"] input[aria-label="${CSS.escape(title)}"]`) : right.current?.querySelector<HTMLElement>('.collane .dlchip input')));
     void ticks.tick(row);
   };
-  // Each day's time ranges, as rails across their hours; a row whose first half hour a block shares keeps to the rail's
-  // side.
+  // Each day's time ranges, as rails across their hours; a row whose first half hour a block or an event shares keeps to
+  // the rail's side, so the event's name stays readable.
   const ranges = [0, 1, 2, 3, 4, 5, 6].flatMap((n) => {
     const date = addDays(data.week, n);
     return rangesOn(data.records.tasks, date, clock).map((r) => {
       const [start, end] = [r.between.from ?? DRAWN_DAY.from, r.between.to ?? DRAWN_DAY.to];
-      const beside = model.blocks.some((b) => b.date === date && b.start < start + 30 && start < b.end);
+      const beside = [...model.blocks, ...model.ctx.busy].some((b) => b.date === date && b.start < start + 30 && start < b.end);
       return {
         key: r.task.id,
         date,
@@ -342,141 +439,173 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     .flat()
     .filter((r) => !seen.has(r.task.id) && !!seen.add(r.task.id));
 
+  // The card to plan, over this week or the week it plans.
+  const card = cardInput && !placing && !props.planning && (isThis || data.week === cardWeek(clock)) ? planCard(cardInput, clock) : null;
+  // The page's own way into planning: once planned, Change. Until then the card's Start planning or Keep going stands in,
+  // but for while its planning is set for later or there's no card, so one screen never shows two.
+  const weekPlan = data.weekPlans.find((p) => p.week_start === data.week);
+  const begun = !!weekPlan?.planning_started_at && !weekPlan.finished_at;
+  const name = isThis ? 'this week' : 'next week';
+  const slot =
+    (offset === 0 || offset === 1) && !placing
+      ? weekPlan?.finished_at
+        ? { label: `Change ${name}'s plan`, run: () => nav.openFlow('planning', { week: data.week, step: 'schedule' }) }
+        : cardInput && (!card || card.state === 'set')
+          ? { label: begun ? 'Keep going' : 'Start planning', run: () => void planning.start(data.week) }
+          : null
+      : null;
+  // ⋯, in this order and in ink: analytics, Plan next week, then Reset… after a separator.
+  const moreEntries: MenuEntry[] = placing
+    ? []
+    : [
+        ...(offset <= 0 ? [{ id: 'analytics', label: isThis ? "See this week's analytics" : "See that week's analytics" }] : []),
+        ...(isThis && !data.nextPlanning.plan?.finished_at ? [{ id: 'next', label: 'Plan next week' }] : []),
+        ...(resetShown(data, offset, clock.now()) ? ['separator' as const, { id: 'reset', label: `Reset ${name}'s plan…` }] : []),
+      ];
+  if (moreEntries[0] === 'separator') moreEntries.shift();
+  const runMore = (id: string) => {
+    if (id === 'analytics') nav.go('analytics', { week: data.week });
+    else if (id === 'next') void planning.start(addWeeks(model.current, 1));
+    else if (id === 'reset') setResetAsking(true);
+  };
+  // A menu that would hold one item is that item's button instead.
+  const lone = moreEntries.length === 1 && moreEntries[0] !== 'separator' ? moreEntries[0] : null;
+  // Neither changes until Shift days is applied, so the week's figures and what waits step aside while it's open.
+  const summary = !placing && !shiftOpen && offset >= 0;
+  const n = model.numbers;
+  // Its project, or One off, as the placing bar's Meta.
+  const placeOf = (taskId: string | null | undefined, kind: BlockKind) => {
+    if (kind !== 'project') return KIND_WORD[kind];
+    const projectId = data.records.tasks.find((t) => t.id === taskId)?.project_id;
+    return data.records.projects.find((p) => p.id === projectId)?.title ?? KIND_WORD.project;
+  };
+  const when = (at: Slot) => `${dayName(at.date)}, ${slotRange(at)} (${formatMinutes(at.end - at.start)})`;
+  // While moving, the block's own time is free, so the bar never says it overlaps itself.
+  const movingCtx: SlotContext | null = movingBlock ? { ...model.ctx, placed: model.ctx.placed.filter((x) => x.id !== movingBlock.id) } : null;
+
   return (
     <div className="wide stack24 week">
-      <div className="between">
-        <div className="row wkhead">
-          {/* Planning being placed goes to another week keeping its day and time, from this week to the week of its last day. */}
+      <header className="wkhead">
+        <div className="wktitlerow">
+          <div className="wkname">
+            <h1>{props.title}</h1>
+            {summary && <WeekSum numbers={n} />}
+          </div>
+          <div className="row wkacts">
+            {isThis && !props.gated && !placing && (
+              <Button ref={shiftBtn} type="button" aria-expanded={shiftOpen} onClick={() => (shiftOpen ? closeShift() : setShifting(true))}>
+                Shift days
+              </Button>
+            )}
+            {slot && (
+              <Button type="button" onClick={slot.run}>
+                {slot.label}
+              </Button>
+            )}
+            {lone && (
+              <Button ref={moreBtn} type="button" onClick={() => runMore(lone.id)}>
+                {lone.label}
+              </Button>
+            )}
+            {moreEntries.length > 1 && (
+              <Button
+                ref={moreBtn}
+                variant="icon"
+                icon="more"
+                label="More"
+                aria-haspopup="menu"
+                aria-expanded={!!moreAt}
+                type="button"
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setMoreAt({ x: r.right - 240, y: r.bottom + 8 });
+                }}
+              />
+            )}
+            {moreAt && (
+              <Menu
+                label="More"
+                at={moreAt}
+                entries={moreEntries}
+                onChoose={(id) => {
+                  // The confirm gives focus back to ⋯, as the item that opened it goes with the menu.
+                  moreBtn.current?.focus();
+                  setMoreAt(null);
+                  runMore(id);
+                }}
+                onClose={() => {
+                  setMoreAt(null);
+                  moreBtn.current?.focus();
+                }}
+              />
+            )}
+          </div>
+        </div>
+        {/* Planning being placed goes to another week keeping its day and time, from this week to the week of its last day. */}
+        <div className="wkmeta">
           <WeekArrows
             week={props.week}
             current={model.current}
+            label={<span className="wkwhen">{props.label}</span>}
+            after={props.planningAt && <span>{props.planningAt}</span>}
             {...(plan ? { first: model.current, last: weekStart(plan.last) } : {})}
             onWeek={(to) => props.goWeek(to, plan && planAt ? { ...planAt, date: addDays(planAt.date, diffDays(props.week, to)) } : undefined)}
           />
-          <div>
-            <div className="date">{props.label}</div>
-            {props.planningAt && <div className="small quiet">{props.planningAt}</div>}
-            <h1>{props.title}</h1>
-          </div>
         </div>
-        <div className="row">
-          {offset <= 0 && !placing && (
-            <Button variant="link" type="button" onClick={() => nav.go('analytics', { week: data.week })}>
-              See this week's analytics
-            </Button>
-          )}
-          {/* A planned week changes in planning, on Schedule, which places nothing for planning itself. */}
-          {isThis && model.thisPlanned && !placing && (
-            <Button type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
-              Change this week's plan
-            </Button>
-          )}
-          {isThis && !props.gated && !placing && (
-            <Button ref={shiftBtn} type="button" aria-expanded={shiftOpen} onClick={() => (shiftOpen ? closeShift() : setShifting(true))}>
-              Shift days
-            </Button>
-          )}
-          {/* On next week it plans next week, even with this week's plan left part-way, which waits as it was. */}
-          {/* The card's Start planning stands in for it, except while its planning is set for later. */}
-          {(offset === 0 || offset === 1) && (!card || card.state === 'set') && !placing && (
-            <Button type="button" onClick={() => void planning.start(isThis && !model.thisPlanned ? model.current : addWeeks(model.current, 1))}>
-              {model.thisPlanned ? 'Plan next week' : 'Start planning'}
-            </Button>
-          )}
-          {/* Last, in ⋯: Reset takes the plan out, after asking. */}
-          {!placing && resetShown(data, offset, clock.now()) && (
-            <Button
-              ref={moreBtn}
-              variant="icon"
-              icon="more"
-              label="More"
-              aria-haspopup="menu"
-              aria-expanded={!!moreAt}
-              type="button"
-              onClick={(e) => {
-                const r = e.currentTarget.getBoundingClientRect();
-                setMoreAt({ x: r.right - 240, y: r.bottom + 8 });
-              }}
-            />
-          )}
-          {moreAt && (
-            <Menu
-              label="More"
-              at={moreAt}
-              entries={[{ id: 'reset', label: `Reset ${offset === 0 ? 'this' : 'next'} week's plan`, icon: 'undo', tone: 'danger' }]}
-              onChoose={() => {
-                // The confirm gives focus back to ⋯, as the item that opened it goes with the menu.
-                moreBtn.current?.focus();
-                setMoreAt(null);
-                setResetAsking(true);
-              }}
-              onClose={() => {
-                setMoreAt(null);
-                moreBtn.current?.focus();
-              }}
-            />
-          )}
-          {!placing && <ResetWeek data={data} offset={offset} asking={{ open: resetAsking, set: setResetAsking }} menu={moreBtn} />}
-        </div>
-      </div>
+      </header>
+      {!placing && <ResetWeek data={data} offset={offset} asking={{ open: resetAsking, set: setResetAsking }} menu={moreBtn} />}
       {card && <PlanCard card={card} />}
+      {summary &&
+        model.alerts.map((a) => (
+          <div key={a.title} className="warn wkalert" role="status">
+            <span className="strong">{a.title}</span> {a.text}
+          </div>
+        ))}
       {planningFor && <PlanningTimes for={planningFor} name={planningFor === model.current ? 'this week' : 'next week'} onClose={() => setPlanningFor(null)} />}
-      {offset < 0 && <p className="small quiet">Past weeks can be viewed but not changed.</p>}
-
-      {/* A week gone by has no time ahead to count: its analytics say what happened. */}
-      {!placing && offset >= 0 && <TimeUse numbers={model.numbers} alerts={model.alerts} foot={since && <SinceLine since={since} onCheckIn={() => setChecking(true)} />} />}
       {checking && missed.length > 0 && <MissedSheet blocks={missed} onClose={() => setChecking(false)} />}
+
+      {/* Each kind's time in words, with Key at its end, directly above the grid. */}
+      <div className="wkbar">
+        {summary && <KindWords numbers={n} />}
+        <WeekKey placing={placing} />
+      </div>
+
+      {plan && planAt && (
+        <PlaceBar
+          title={plan.title}
+          meta={`${KIND_WORD.planning} · ${when(planAt)}`}
+          notes={late ? [`Plan it by ${dayName(plan.last)}.`] : slotNotes({ ...planAt, id: 'draft' }, { kind: 'project' }, model.ctx)}
+          verb="Place here"
+          blocked={late}
+          onPlace={() => void placePlanning()}
+          onCancel={cancelPlanning}
+        />
+      )}
+      {drafted && draft && (
+        <PlaceBar
+          title={drafted.title}
+          meta={`${cur ? cur.context : placeOf(drafted.task?.id, drafted.kind)} · ${when(draft)}`}
+          notes={slotNotes({ ...draft, id: 'draft' }, drafted.work, model.ctx)}
+          verb="Place here"
+          onPlace={() => void place(drafted, draft)}
+          onCancel={cancelPlacing}
+        >
+          {cur && draft.end - draft.start < cur.left && <div className="small">{formatMinutes(cur.left - (draft.end - draft.start))} more of this task stays to place</div>}
+        </PlaceBar>
+      )}
+      {movingBlock && moving && movingCtx && (
+        <PlaceBar
+          title={movingBlock.title}
+          meta={`${placeOf(movingBlock.task_id, movingBlock.kind)} · ${when(moving.at)}`}
+          notes={slotNotes({ ...moving.at, id: movingBlock.id }, { kind: movingBlock.kind === 'one_off' ? 'one_off' : 'project' }, movingCtx)}
+          verb="Move here"
+          onPlace={() => void moveHere()}
+          onCancel={cancelMoving}
+        />
+      )}
 
       <div className="planlay">
         <div className="planright" ref={right}>
-          {plan && planAt && (
-            <div className="panel wkpanel" role="group" aria-label={`Placing ${plan.title}`}>
-              <Placing
-                context={plan.title}
-                draft={planAt}
-                work={{ kind: 'project' }}
-                model={model}
-                problem={late ? `Plan it by ${dayName(plan.last)}.` : undefined}
-                hint="Hold the block, then drag it anywhere, or use the arrow keys and Enter. The week arrows take it to another week. Hold its bottom edge and drag to change its length."
-                onPlace={() => void placePlanning()}
-                onCancel={cancelPlanning}
-              />
-            </div>
-          )}
-          {drafted && draft && (
-            <div className="panel wkpanel" role="group" aria-label={`Placing ${drafted.title}`}>
-              <Placing
-                context={cur ? cur.context : drafted.title}
-                draft={draft}
-                work={drafted.work}
-                model={model}
-                {...(cur ? { left: cur.left } : {})}
-                hint="Hold the block, then drag it anywhere, or click a suggested time. Hold its bottom edge and drag to change the time."
-                onPlace={() => void place(drafted, draft)}
-                onCancel={() => {
-                  choose(null);
-                  props.donePlacing();
-                }}
-              />
-            </div>
-          )}
-          {movingBlock && moving && (
-            <div className="panel wkpanel" role="group" aria-label={`Placing ${movingBlock.title}`}>
-              <Placing
-                context={movingBlock.title}
-                draft={moving.at}
-                work={{ kind: movingBlock.kind === 'one_off' ? 'one_off' : 'project' }}
-                model={model}
-                verb="Move here"
-                hint="Hold the block, then drag it anywhere, or use the arrow keys and Enter. Hold its bottom edge and drag to change its length."
-                onPlace={() => void moveHere()}
-                onCancel={() => {
-                  setMoving(null);
-                  props.donePlacing();
-                }}
-              />
-            </div>
-          )}
           {ask && <PracticeAsk ask={ask} model={model} onDone={() => setAsk(null)} />}
           {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
           {item && (
@@ -508,19 +637,13 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
             </div>
           )}
           <div className="card wkgrid">
+            {/* One row: what changed since planning, then To schedule's count and its cards. Hidden while Shift days is
+                open, which leaves the grid room. */}
             {offset >= 0 && !plan && (
-              <section className="tosched stack8" aria-label="To schedule" data-unscheduled>
-                <div className="between">
-                  <div className="small">
-                    <span className="strong">To schedule</span>{' '}
-                    <span className="quiet">{model.cards.length ? laneCount(model.cards) : 'Everything this week is on the calendar.'}</span>
-                  </div>
-                  {/* Schedule places the week's picks and practices, not work that didn't get done. */}
-                  {model.cards.some((x) => !x.carried) && (
-                    <Button size="compact" type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
-                      Schedule…
-                    </Button>
-                  )}
+              <section className={`tosched wkband${shiftOpen ? ' wkhidden' : ''}`} aria-label="To schedule" data-unscheduled hidden={shiftOpen}>
+                {since && <SinceLine since={since} onCheckIn={() => setChecking(true)} />}
+                <div className="small wkbandhead">
+                  <span className="strong">To schedule</span> <span className="quiet">{model.cards.length ? laneCount(model.cards) : 'Everything this week is on the calendar.'}</span>
                 </div>
                 {anyDay.length > 0 && (
                   <div className="lanerow">
@@ -539,20 +662,12 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                     ))}
                   </div>
                 )}
-                {isThis && (
-                  <p className="small quiet">
-                    Drag to schedule
-                  </p>
-                )}
               </section>
             )}
-            {/* Above the grid's right corner, as Today's are above its calendar, so they never cover a block. */}
-            <div className="wkzoom">
-              <ZoomButtons zoom={props.zoom} onZoom={props.onZoom} />
-            </div>
             <HoldWeekGrid
               ctx={model.ctx}
               zoom={props.zoom}
+              corner={<ZoomButtons zoom={props.zoom} onZoom={props.onZoom} />}
               blocks={gridBlocks}
               info={model.info}
               done={{ finished: props.finished, open: props.openDone }}
@@ -617,6 +732,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                 const b = model.blocks.find((x) => x.id === id);
                 if (b) void act.remove(id, b.title);
               }}
+              {...(placing ? {} : { onMenu: openMenu })}
               onOpen={(id) => {
                 const row = data.blocks.find((x) => x.id === id);
                 if (id === 'draft' && drafted && draft) void place(drafted, draft);
@@ -628,42 +744,19 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
             {asking}
             {moreDay && <DaySheet day={moreDay} rows={model.days[moreDay] ?? []} today={on} onClose={() => setMoreDay(null)} />}
             {pop && <BlockPopup pop={pop} close={() => setPop(null)} section={popRow && <BlockSection block={popRow} {...popActions} />} />}
-            {!placing && (
-              <div className="legend wklegend">
-                <span>
-                  <i className="blk k-project" />
-                  Project
-                </span>
-                <span>
-                  <i className="blk k-practice" />
-                  Practice
-                </span>
-                <span>
-                  <i className="blk k-oneoff" />
-                  One offs
-                </span>
-                <span>
-                  <i className="blk k-event" />
-                  Calendar event
-                </span>
-                <span>
-                  <i className="keyinfo" />
-                  Information only
-                </span>
-                <span>
-                  <i className="keyclosed" />
-                  Unavailable
-                </span>
-                <span>
-                  <i className="blk k-inbox" />
-                  Inbox
-                </span>
-                <span>
-                  <i className="keyrange" />
-                  Time range
-                </span>
-              </div>
+            {menuAt && menuFor?.entries && (
+              <Menu
+                label={menuFor.row.title ?? 'Time block'}
+                entries={menuFor.entries}
+                at={menuAt.at}
+                onClose={closeMenu}
+                onChoose={(id) => {
+                  closeMenu();
+                  blockMenu.act(menuFor.row, id);
+                }}
+              />
             )}
+            {blockMenu.shown}
           </div>
         </div>
         {shiftOpen && (

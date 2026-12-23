@@ -134,7 +134,7 @@ test("the strip's helper waits for the strip to be drawn, so a spec can open it 
 test('a day tapped on the strip shows under its name, a swipe goes on to the next, and Today comes back', async ({ page }) => {
   await open(page);
   await expect(heading(page)).toHaveText('Today');
-  await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  await (await openStrip(page)).getByRole('button', { name: /^Tuesday Nov 3/ }).tap();
   await expect(heading(page)).toHaveText('Tomorrow');
   await expect(page.getByRole('slider', { name: /^Draft the summary, 6pm to 7pm/ })).toBeVisible();
 
@@ -144,13 +144,13 @@ test('a day tapped on the strip shows under its name, a swipe goes on to the nex
   await swipe(page, { x: box.x + box.width * 0.85, y: Math.max(box.y + 120, 240) }, -box.width * 0.6);
   await expect(heading(page)).toHaveText('Wednesday');
   // Read straight from the strip, which the day kept at its time of day may have folded away.
-  await expect(page.locator('.sfdays [aria-pressed="true"]')).toHaveAttribute('aria-label', /^Wed Nov 4/);
+  await expect(page.locator('.sfdays [aria-pressed="true"]')).toHaveAttribute('aria-label', /^Wednesday Nov 4/);
 
   // Next week's arrow, and the Today button back.
   await page.getByRole('button', { name: 'Next week' }).tap();
   await expect(heading(page)).toHaveText('Monday');
   await expect(page.getByRole('slider', { name: /^Sand the deck, 10am to 11am/ })).toBeVisible();
-  await expect(page.locator('.sfdays [aria-pressed="true"]')).toHaveAttribute('aria-label', /^Mon Nov 9/);
+  await expect(page.locator('.sfdays [aria-pressed="true"]')).toHaveAttribute('aria-label', /^Monday Nov 9/);
   await page.locator('.tdhead').getByRole('button', { name: 'Today' }).tap();
   await expect(heading(page)).toHaveText('Today');
   await expect(page.getByRole('slider', { name: /^Paint the fence, 4pm to 5pm/ })).toBeVisible();
@@ -183,7 +183,7 @@ test('the strip folds into the slim bar over 72pt of scroll, settles to the near
   // bar itself, as a finger lands, since Playwright's own tap first scrolls it clear of the page's padding.
   const bar = (await slim(page).boundingBox())!;
   await page.touchscreen.tap(bar.x + bar.width / 2, bar.y + bar.height / 2);
-  await expect(strip(page).getByRole('button', { name: /^Mon Nov 2/ })).toBeFocused();
+  await expect(strip(page).getByRole('button', { name: /^Monday Nov 2/ })).toBeFocused();
   expect(await scrollTop(page)).toBeCloseTo(d + 72, 0);
   await expect.poll(() => band(page)).toBeCloseTo(100, 0);
   // Scrolled on, it folds again.
@@ -241,14 +241,14 @@ test('Today opens scrolled to an hour before now, under the folded strip, and a 
   await expect.poll(() => scrolledTo(page, opened)).toBe(true);
 
   // From another day the strip shows, Today tapped again comes back to today, where it opened.
-  await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  await (await openStrip(page)).getByRole('button', { name: /^Tuesday Nov 3/ }).tap();
   await expect(heading(page)).toHaveText('Tomorrow');
   await todayTab(page).click();
   await expect(heading(page)).toHaveText('Today');
   await expect.poll(() => scrolledTo(page, opened)).toBe(true);
 
   // So does the title's Today button, with focus on the day, as the button goes.
-  await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  await (await openStrip(page)).getByRole('button', { name: /^Tuesday Nov 3/ }).tap();
   await expect(heading(page)).toHaveText('Tomorrow');
   await scrollTo(page, 0);
   await page.locator('.tdhead').getByRole('button', { name: 'Today' }).tap();

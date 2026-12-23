@@ -6,7 +6,11 @@
 [data-layout] .colbody > .nowline { left: 0; }
 /* The block being dragged rides over the current time's line, raised so a hold shows it has lifted. */
 [data-layout] .ev.lifted { z-index: calc(var(--z-raised) + 2); box-shadow: var(--shadow-2); }
-[data-layout] .ev.short { padding-top: 0; padding-bottom: 0; line-height: 0.9; white-space: nowrap; text-overflow: ellipsis; }
+/* One line, in the middle of the least a block is drawn, 24px. */
+[data-layout] .ev.short { padding-top: 0; padding-bottom: 0; line-height: 1.83; white-space: nowrap; text-overflow: ellipsis; }
+/* A name longer than its block ends on a whole line, never through the middle of one: --lines fit (WeekGrid.tsx). */
+[data-layout] .evname { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); overflow: hidden; overflow-wrap: break-word; line-height: 1.25; }
+[data-layout] .ev.short > .evname { display: block; line-height: inherit; text-overflow: ellipsis; }
 /* A day gone by, or today: its heading says what was finished and opens Done on that day. */
 [data-layout] .colhead.dnhead { display: block; width: 100%; border: 0; border-radius: var(--radius-block); background: transparent; color: inherit; font: inherit; font-size: var(--fs-meta); text-align: left; cursor: pointer; }
 [data-layout] .colhead.dnhead:hover { background: var(--wash); }
@@ -18,3 +22,16 @@
    width. */
 [data-layout] .evgrip { float: left; display: flex; margin-left: calc(-1 * var(--space-1)); margin-bottom: -1px; }
 [data-layout] .evbar { position: absolute; right: var(--space-1); bottom: 1px; width: 16px; height: 3px; border-radius: var(--radius-pill); background: currentColor; pointer-events: none; }
+
+/* The tooltip for a cut name, fixed over the page above its box, since a day column clips what's inside it. */
+.tooltip.gridtip { position: fixed; bottom: auto; transform: translate(-50%, calc(-100% - var(--space-1))); pointer-events: auto; }
+
+/* Seven days that don't fit scroll sideways under a sticky hour gutter; the scroll stops clear of it. */
+[data-layout='desktop'] .gridbox { scroll-padding-inline-start: 48px; }
+[data-layout='desktop'] .gridbox:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[data-layout='desktop'] .gridgutter { position: sticky; left: 0; z-index: calc(var(--z-raised) + 1); background: var(--card); }
+/* The zoom sits over the hours, beside the days' headings, which are as tall. */
+[data-layout='desktop'] .gridcorner { display: flex; align-items: center; height: var(--space-12); }
+[data-layout='desktop'] .gridcorner .zoomgroup { gap: 0; padding: 0; border: 0; background: none; }
+[data-layout='desktop'] .grid.cornered { grid-template-columns: 72px repeat(7, minmax(88px, 1fr)); min-width: 716px; }
+[data-layout='desktop'] .gridbox:has(> .cornered) { scroll-padding-inline-start: 76px; }

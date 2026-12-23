@@ -66,10 +66,20 @@ test('week arrows reach any week and This week comes back', async ({ page }, inf
   await expect(weekTitled(page, phone, 'This week')).toBeVisible();
   const previous = page.getByRole('button', { name: 'Previous week' });
   if (phone) await expectTapTarget(previous);
+  // On desktop the next arrow stays under the pointer, whatever the range's length or the page's actions that week.
+  const next = page.getByRole('button', { name: 'Next week', exact: true });
+  const at = phone ? null : await next.boundingBox();
+  for (let i = 0; at && i < 6; i++) {
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await expect(weekTitled(page, phone, i ? `In ${i + 1} weeks` : 'Next week')).toBeVisible();
+    expect(await next.boundingBox()).toEqual(at);
+  }
+  if (at) await page.getByRole('button', { name: 'This week', exact: true }).click();
   for (let i = 0; i < 3; i++) await previous.click();
-  await expect(weekTitled(page, phone, 'Past week')).toBeVisible();
-  await expect(page.getByText('Oct 12 to Oct 18')).toBeVisible();
-  await expect(page.getByText('Past weeks can be viewed but not changed.')).toBeVisible();
+  // Titled by how long ago, with no line to explain it.
+  await expect(weekTitled(page, phone, '3 weeks ago')).toBeVisible();
+  await expect(page.getByText('Oct 12 to 18')).toBeVisible();
+  await expect(page.getByText('Past weeks can be viewed but not changed.')).toHaveCount(0);
   // On phone, the Today button beside the day's title.
   await (phone ? page.locator('.tdhead').getByRole('button', { name: 'Today' }) : page.getByRole('button', { name: 'This week', exact: true })).click();
   await expect(weekTitled(page, phone, 'This week')).toBeVisible();
@@ -160,6 +170,27 @@ test("desktop: Move…'s Choose a time drags a block to another day and time and
   await expect(page.getByRole('button', { name: /^Draft the summary, Wed Nov 4, 7pm to 8:30pm, Project\./ })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('button', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('desktop: a block moved up by keys under the placing bar stays in sight below it', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', "The placing bar sits at the top of Week's pane on desktop");
+  // A short window, so the week scrolls under the bar.
+  await page.setViewportSize({ width: 1360, height: 640 });
+  const errors = await openWeek(page);
+  await moveByHand(page, page.getByRole('button', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm/ }), 'Draft the summary');
+  const bar = page.getByRole('group', { name: 'Moving Draft the summary' });
+  const block = page.locator('[data-id="move"]');
+  // Scrolled so the bar sits over the pane's top, then up by keys a quarter hour at a time, past what was in sight.
+  await page.locator('.pane', { has: bar }).evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(bar).toHaveClass(/\bstuck\b/);
+  await block.focus();
+  for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowUp');
+  await expect(page.getByRole('group', { name: /^Draft the summary, Tue Nov 3, 8am to 9am/ })).toHaveCount(1);
+  const [b, top] = [(await block.boundingBox())!, (await bar.boundingBox())!];
+  expect(b.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
+  await expect(block).toBeInViewport();
+  await expect(block).toBeFocused();
   expect(errors).toEqual([]);
 });
 
@@ -255,14 +286,14 @@ test("desktop: zoom draws the week's hours taller and back, as Today's does, blo
   const summary = page.getByRole('button', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm/ });
   await expect(summary).toBeVisible();
   await expect(zoomOut).toBeDisabled();
-  expect(await drawn(summary)).toEqual({ top: 12 * 26, height: 26 });
-  // 1.6, 2.4 and 3.2 times the usual hour, as Today's 30, 48, 72 and 96px.
-  for (const hr of [42, 62, 83]) {
+  expect(await drawn(summary)).toEqual({ top: 12 * 32, height: 32 });
+  // 1.6, 2.4 and 3.2 times the usual 32px hour.
+  for (const hr of [51, 77, 102]) {
     await zoomIn.click();
     await expect.poll(() => drawn(summary)).toEqual({ top: 12 * hr, height: hr });
   }
   await expect(zoomIn).toBeDisabled();
-  for (const hr of [62, 42, 26]) {
+  for (const hr of [77, 51, 32]) {
     await zoomOut.click();
     await expect.poll(() => drawn(summary)).toEqual({ top: 12 * hr, height: hr });
   }
@@ -291,7 +322,7 @@ test("desktop: zoom draws the week's hours taller and back, as Today's does, blo
 test("a task's block opens the task's popup, with the block's own section at its top, and Remove from calendar offers Undo", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await openWeek(page);
-  if (phone) await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  if (phone) await (await openStrip(page)).getByRole('button', { name: /^Tuesday Nov 3/ }).tap();
   // On phone a block still to come is a slider. A tap selects it, raised as a card whose Details opens it, and which
   // focus goes back to.
   const block = page.getByRole(phone ? 'slider' : 'button', { name: /^Draft the summary, (Tue Nov 3, )?6pm to 7pm/ });
@@ -434,7 +465,7 @@ test("phone: each day in Today's strip draws its free, planned and busy time, ea
   ];
   const errors = await openWeek(page, week, new Date('2026-11-24T19:00:00Z'));
   const days = await openStrip(page);
-  const wed = days.getByRole('button', { name: 'Wed Nov 25, W 25, 13h free' });
+  const wed = days.getByRole('button', { name: 'Wednesday Nov 25, 13 hours free' });
   await expect(wed).toBeVisible();
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
@@ -497,7 +528,7 @@ test('phone: a day with no slot stays readable', async ({ page }, info) => {
   const block = page.getByRole('slider', { name: /^Draft the summary, 6pm to 7pm/ });
   await block.tap();
   await expect(block).toHaveAccessibleName(/Selected\.$/);
-  await nowCard(page, true).getByRole('button', { name: 'Move' }).tap();
+  await nowCard(page, true).getByRole('button', { name: 'Move to…' }).tap();
   await page.getByRole('menuitem', { name: 'Choose a time…' }).click();
   await expect(page.getByText('Moving Draft the summary, 1h, from Tue, 6pm')).toBeVisible();
   const thursday = (await openStrip(page)).getByRole('button', { name: /^Thu.*no slot for this task/ });
@@ -646,11 +677,11 @@ test('to schedule: picked work waits above the week, a suggestion places it, Und
   await expect(card).toBeVisible();
 
   if (!phone) {
-    // Dragged by the mouse onto Thursday, 26px an hour from 6am: 8am.
+    // Dragged by the mouse onto Thursday, 32px an hour from 6am: 8am.
     const thu = (await page.locator('[data-drop-date="2026-11-05"]').boundingBox())!;
     const from = (await card.boundingBox())!;
     await grabMouse(page, { x: from.x + 20, y: from.y + 10 });
-    await page.mouse.move(thu.x + thu.width / 2, thu.y + 26 * 2 + 1, { steps: 8 });
+    await page.mouse.move(thu.x + thu.width / 2, thu.y + 32 * 2 + 1, { steps: 8 });
     await page.mouse.up();
     await expect(page.getByRole('button', { name: /^Draft the summary, Thu Nov 5, 8am to 10am, Project\./ })).toBeVisible();
     await expect(card).toHaveCount(0);
@@ -751,7 +782,7 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   // A card in the sheet on phone; on desktop, a chip on Friday above the calendar.
   const friday = phone ? 'Morning run, 30m, usually 9:30am, Practice on Friday, to schedule' : 'Morning run, Practice, 30 minutes on Friday around 9:30 AM, to schedule';
   // On phone, Friday on the strip, whose sheet of what's waiting holds Friday's session.
-  if (phone) await (await openStrip(page)).getByRole('button', { name: /^Fri Nov 6/ }).tap();
+  if (phone) await (await openStrip(page)).getByRole('button', { name: /^Friday Nov 6/ }).tap();
   const lane = phone ? await waitingSheet(page) : page;
   await expect(lane.getByRole('button', { name: friday })).toBeVisible();
   await page.screenshot({ path: info.outputPath(`week-practice-${info.project.name}.png`), fullPage: !phone });

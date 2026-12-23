@@ -507,8 +507,8 @@ describe('the timeline', () => {
     // Any later block offers Move, its popup's own choices.
     const later = await raisedCard();
     expect(later).toHaveTextContent('6pm to 6:30pm, Practice');
-    expect(within(later).getByRole('button', { name: 'Move' })).toHaveAttribute('aria-haspopup', 'menu');
-    await userEvent.click(within(later).getByRole('button', { name: 'Move' }));
+    expect(within(later).getByRole('button', { name: 'Move to…' })).toHaveAttribute('aria-haspopup', 'menu');
+    await userEvent.click(within(later).getByRole('button', { name: 'Move to…' }));
     expect(await screen.findByRole('menu', { name: 'Move Piano practice' })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await userEvent.click(document.querySelector<HTMLElement>('.day')!);

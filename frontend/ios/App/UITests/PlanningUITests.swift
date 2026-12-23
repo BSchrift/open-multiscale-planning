@@ -53,10 +53,11 @@ final class PlanningUITests: ShellTestCase {
         app.tapWeb("Cancel")
         let mixAt = app.page.staticTexts.matching(NSPredicate(format: "label ENDSWITH '(2h)'")).firstMatch
         exists(mixAt)
-        let day = dayName(days(nextMonday(), mixAt.label.hasPrefix("Sat") ? 6 : 5))
-        // Compare days' days are each named for their day, then how free it is and its suggested time: "Sat Nov 28, 15h
+        let other = days(nextMonday(), mixAt.label.hasPrefix("Sat") ? 6 : 5)
+        let day = dayName(other)
+        // Compare days' days are each named for their day, then how free it is and its suggested time: "Saturday Nov 28, 15 hours
         // free, suggested 9am". The time being placed starts the same way, as text.
-        app.tap(compareDay(day, in: app), until: app.labeled("Move to \(day)"))
+        app.tap(compareDay(other, in: app), until: app.labeled("Move to \(day)"))
         app.tapLabeled("Move to \(day)", until: app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH '(2h)'", "\(day), ")).firstMatch)
         app.tapLabeled("Place here", until: summary(2))
     }
@@ -76,7 +77,7 @@ final class PlanningUITests: ShellTestCase {
         // is being placed, between the sticky week and the dock, so the block is chosen once the picks are placed and the
         // step's word on them, over the day until a tap, has gone: the tap on Monday puts it away.
         let monday = dayName(nextMonday())
-        app.tap(compareDay(monday, in: app), until: app.labeled(monday))
+        app.tap(compareDay(nextMonday(), in: app), until: app.labeled(monday))
         gone(app.labeled("Placed 2 blocks."))
         let session = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Morning stretch.'")).firstMatch
         scrollIntoTheDay(session, above: placed, in: app)
@@ -84,7 +85,7 @@ final class PlanningUITests: ShellTestCase {
         // Chosen, the dock covers the day, so the session is moved by Compare days, to Tuesday at the same time, for this
         // week only.
         let tuesday = dayName(days(nextMonday(), 1))
-        app.tap(compareDay(tuesday, in: app), until: app.labeled("Move to \(tuesday)"))
+        app.tap(compareDay(days(nextMonday(), 1), in: app), until: app.labeled("Move to \(tuesday)"))
         app.tapLabeled("Move to \(tuesday)", until: app.labeled("Moved Monday's Morning stretch to Tue, 7am, this week only."))
         exists(app.labeled("\(tuesday), 7am to 7:30am (30m)"))
 
@@ -241,9 +242,9 @@ private extension PlanningUITests {
      * A day of the Schedule step's Compare days, named for its day, then how free it is and its suggested time, as "Sat
      * Nov 28, 15h free, suggested 9am". It's pressed or not, which iOS can give as a switch or a toggle.
      */
-    func compareDay(_ day: String, in app: XCUIApplication) -> XCUIElement {
+    func compareDay(_ day: Date, in app: XCUIApplication) -> XCUIElement {
         let pressable = [XCUIElement.ElementType.switch, .toggle, .button].map(\.rawValue)
-        return app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND elementType IN %@", "\(day), ", pressable)).firstMatch
+        return app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND elementType IN %@", formatted(day, "EEEE MMM d") + ", ", pressable)).firstMatch
     }
 
     /**

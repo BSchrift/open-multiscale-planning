@@ -30,24 +30,20 @@
   font-weight: var(--fw-strong);
 }
 
-/* A day with work waiting for it in To schedule, such as a set day's practice session. */
-[data-layout] .wday {
-  position: relative;
-}
-
-[data-layout] .wwait {
-  position: absolute;
-  top: 2px;
-  right: 2px;
+/* Under a day's date: how many tasks are on its list, and a clock while work waits for it in To schedule. */
+[data-layout] .wmarks {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   color: var(--ink-2);
 }
 
-/* How many tasks are on a day's list with no time, under its date. */
+/* How many tasks are on a day's list with no time, under its date. The icon's own margin keeps its figure closer to it
+   than to a clock beside them. */
 [data-layout] .wtasks {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
   color: var(--ink-2);
   font-size: var(--fs-caption);
   line-height: var(--lh-caption);
@@ -104,7 +100,7 @@
   top: 0;
   z-index: var(--z-sticky);
   flex: none;
-  height: 100px;
+  height: var(--strip-row);
   margin-inline: calc(-1 * var(--space-4));
   pointer-events: none;
 }
@@ -135,7 +131,7 @@
 [data-layout='phone'] .sfbg {
   left: 0;
   right: 0;
-  height: 100px;
+  height: var(--strip-row);
   background: var(--ground);
   will-change: transform;
 }
@@ -143,7 +139,7 @@
 [data-layout='phone'] .sfcard {
   left: var(--space-4);
   right: var(--space-4);
-  height: 100px;
+  height: var(--strip-row);
   border-left: 1px solid var(--hairline);
   border-right: 1px solid var(--hairline);
   background: var(--card);
@@ -209,23 +205,33 @@
   }
 }
 
-/* Shorter than Week's days, so the day row fits its 100pt: each day's shape takes what's left of its button. */
+/* Shorter than Week's days, so the day row fits: each day's shape takes what's left of its button. */
 [data-layout='phone'] .sfdays .wday {
-  height: 96px;
+  height: calc(var(--strip-row) - var(--space-1));
   line-height: var(--lh-caption);
 }
 
 /* Today's disc is no wider than fits beside the day's letter on a 375pt phone, where a wider one wrapped under it. */
-[data-layout='phone'] .sfdays .todayfig {
+[data-layout='phone'] .wstrip .todayfig {
   min-width: 1.5em;
   height: 1.5em;
   margin-block: -0.08em;
 }
 
 /* At the larger text sizes a day's hours and its minutes take a line each, rather than run into the next day's. */
-[data-layout='phone'] .sfdays .wfree {
+[data-layout='phone'] .wstrip :is(.wfree, .wsug) {
   white-space: normal;
   text-align: center;
+}
+
+[data-layout='phone'] .wday.sched {
+  height: auto;
+  min-height: 132px;
+}
+
+/* The gaps give way to the day's shape. */
+:root[data-text='large'] [data-layout='phone'] .sfdays .wday {
+  gap: 0;
 }
 
 [data-layout='phone'] .sfdays .wshape {
@@ -345,20 +351,43 @@
   line-height: var(--lh-meta);
 }
 
-/* The week's figures, after the fit bar. */
-[data-layout='phone'] .sfsum .fitmeter {
-  margin-right: var(--space-2);
-  vertical-align: middle;
+[data-layout='phone'] .sffootrow:empty {
+  display: none;
 }
 
+/* What waits, as a row that opens its sheet: its words from the start, its chevron in a fixed column at the end. */
 [data-layout='phone'] .sfwait {
-  display: inline-flex;
+  flex: 1 1 100%;
+  display: flex;
   align-items: center;
-  gap: var(--space-1);
+  justify-content: space-between;
+  gap: var(--space-2);
   min-height: var(--tap);
-  color: var(--accent);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
   font-weight: var(--fw-strong);
-  text-decoration: none;
+  text-align: start;
+  text-wrap: balance;
+}
+
+[data-layout='phone'] .sfwait .ico {
+  flex: none;
+  width: max(var(--icon-sm), 1em);
+  height: max(var(--icon-sm), 1em);
+  color: var(--ink-2);
+}
+
+/* At the accessibility sizes the strip's head and foot take its days' capped Caption, so the strip stays one bar. */
+:root[data-text='large'] [data-layout='phone'] :is(.sfweek, .sffoot) {
+  --fs-meta: var(--fs-caption);
+  --lh-meta: var(--lh-caption);
+  --fs-label: var(--fs-caption);
+  --lh-label: var(--lh-caption);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -384,4 +413,29 @@
 [data-layout] .weeknearly {
   color: var(--warn);
   font-weight: var(--fw-strong);
+}
+
+/* The week's figures with their fit bar on one line (WeekSum.tsx). */
+[data-layout] .weeksum {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-layout] .weeksum .fitmeter {
+  flex: none;
+  display: inline-flex;
+  width: 5em;
+}
+
+[data-layout] .weeksum .meterwrap {
+  flex: 1;
+}
+
+/* On the page's own ground, in desktop's title row, the track's --wash hardly shows, so it takes a line. */
+[data-layout='desktop'] .wkname .meter {
+  --meter-surface: var(--ground);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--line);
 }

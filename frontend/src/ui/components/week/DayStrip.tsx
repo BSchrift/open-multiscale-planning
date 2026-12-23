@@ -2,10 +2,11 @@
 // and a warning when the day looked at is packed. Week and planning's Schedule step use it. Free time counts from
 // now on, so a day gone by shows what happened and never free time.
 
-import { addDays, formatMinutes, formatTimeOfDay } from '../../../core/dates';
+import { addDays, formatDayLong, formatMinutes, formatTimeOfDay, spokenMinutes } from '../../../core/dates';
 import { dayBaseAhead, dayFree, DRAWN_DAY, isOpen, isPast, TIGHT_SHARE } from '../../../core/slots';
 import type { Slot, SlotContext, Span } from '../../../core/slots';
 import type { LocalDate } from '../../../core/types';
+import { plural } from '../../../core/words';
 import { dayName } from '../weekgrid';
 import { Icon } from '../ds/Icon';
 import './week.css';
@@ -69,9 +70,6 @@ export function DayStrip(props: {
   hint?(date: LocalDate): DayHint;
   /** Names each day's suggested time on a line of its own, as Schedule does. */
   suggestions?: boolean;
-  /** What each day says under its shape, in place of its free time: the phone's Today says the hours planned. Its say
-   *  starts with its text: '2h planned' for '2h'. */
-  under?(date: LocalDate): { text: string; say: string };
   /** How many tasks are on each day's list with no time, shown under its date. */
   tasks?(date: LocalDate): number;
   onPick(date: LocalDate): void;
@@ -87,24 +85,16 @@ export function DayStrip(props: {
         const freeText = date < today ? '' : formatMinutes(free(date, ctx));
         const { suggested, noFit, waiting } = props.hint?.(date) ?? {};
         const time = suggested && formatTimeOfDay(suggested.start);
-        const under = props.under?.(date);
         const tasks = props.tasks?.(date) ?? 0;
-        // The figures it shows under its date, in order, each with the words for what it counts.
-        const freeFig = freeText ? { text: freeText, say: `${freeText} free` } : null;
-        const noSlot = noFit ? { text: 'No slot', say: 'no slot for this task' } : null;
-        const shown = props.suggestions ? [freeFig, time ? { text: time, say: `${time} suggested` } : noSlot] : [noSlot ?? under ?? freeFig];
-        const figures = [tasks ? { text: String(tasks), say: `${tasks} task${tasks === 1 ? '' : 's'}` } : null, ...shown].filter((f): f is { text: string; say: string } => !!f?.text);
-        const last = figures.at(-1);
-        // The day in full, then what it shows, in the order shown (WCAG 2.5.3 Label in Name), so a figure before the last
-        // is said bare there and in words after: 'Tue Nov 3, T 3, 1h 30m planned, 6h free'.
+        // What it shows, spelled out in the order shown: 'Tuesday Nov 3, 2 tasks, 14 hours 30 minutes free, 1 to schedule'.
+        const noSlot = noFit && !time ? ['no slot for this task'] : [];
         const said = [
-          dayName(date),
-          `${LETTERS[i]} ${Number(date.slice(8))}`,
-          ...figures.slice(0, -1).map((f) => f.text),
-          ...(last ? [last.say] : []),
-          ...figures.slice(0, -1).map((f) => f.say),
-          ...(freeFig && !figures.includes(freeFig) ? [freeFig.say] : []),
+          formatDayLong(date),
+          ...(tasks ? [plural(tasks, 'task')] : []),
+          ...(props.suggestions ? [] : noSlot),
+          ...(freeText ? [`${spokenMinutes(free(date, ctx))} free`] : []),
           ...(tight ? ['packed'] : []),
+          ...(props.suggestions ? (time ? [`${time} suggested`] : noSlot) : []),
           ...(waiting ? [`${waiting} to schedule`] : []),
         ].join(', ');
         return (
@@ -123,22 +113,37 @@ export function DayStrip(props: {
               <span>{LETTERS[i]} </span>
               <span className={date === today ? 'todayfig' : undefined}>{Number(date.slice(8))}</span>
             </span>{' '}
-            {tasks > 0 && (
-              <span className="wtasks" aria-hidden="true">
-                <Icon name="list" size={16} />
-                {tasks}
+            {(tasks > 0 || !!waiting) && (
+              <span className="wmarks" aria-hidden="true">
+                {tasks > 0 && (
+                  <span className="wtasks">
+                    <Icon name="list" size={16} />
+                    {tasks}
+                  </span>
+                )}
+                {!!waiting && <Icon name="clock" size={16} />}
               </span>
             )}{' '}
-            {!!waiting && <Icon name="clock" size="text" className="wwait" />}
             {/* A suggestion at the block's own time is the block. */}
             <DayShape ctx={ctx} placed={props.placed} date={date} draft={draft} suggested={suggested && !(draft?.date === date && draft.start === suggested.start) ? suggested : null} />{' '}
             {props.suggestions ? (
               <>
                 <span className="wfree">{freeText}</span>{' '}
-                <span className="wsug">{time || (noFit ? 'No slot' : '')}</span>
+                <span className="wsug">
+                  {time ? (
+                    // At the largest text a time breaks before am or pm, rather than run into the next day's.
+                    <>
+                      {time.slice(0, -2)}
+                      <wbr />
+                      {time.slice(-2)}
+                    </>
+                  ) : (
+                    noFit && 'No slot'
+                  )}
+                </span>
               </>
             ) : (
-              <span className="wfree">{noFit ? 'No slot' : under ? under.text : freeText}</span>
+              <span className="wfree">{noFit ? 'No slot' : freeText}</span>
             )}
           </button>
         );

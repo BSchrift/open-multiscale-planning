@@ -109,6 +109,8 @@ export function StripFold(props: {
     };
     const tick = (now: number) => {
       frame = 0;
+      // Behind another tab the page has no scroll to read, so the strip stays as it was until the page shows again.
+      if (pane.style.display === 'none') return;
       // A scroll from anything else, such as a drag or the keyboard, stops the settle rather than fighting it.
       if (settle && Math.abs(pane.scrollTop - settle.last) > 1) settle = null;
       if (settle) {
@@ -194,7 +196,15 @@ export function StripFold(props: {
     // text size: Today's pill for blocks to answer, and where focus brings something into view.
     const band = () => pane.style.setProperty('--fold-band', `${foldedBand(pane)}px`);
     band();
-    const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(band);
+    // The bar gets its size again as the page shows, scrolled back to where it was with no scroll heard, so the strip is
+    // painted for that before the page is.
+    const sizes =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            band();
+            tick(performance.now());
+          });
     sizes?.observe(slim);
     const first = progress();
     paint(first);

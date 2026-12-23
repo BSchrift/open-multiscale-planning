@@ -5,6 +5,7 @@ import { expect, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
+import { question } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 test.skip(onMac, 'Notifications from a browser tab: the Mac app notifies from its main process, which electron/e2e/desktop.spec.ts checks.');
@@ -113,5 +114,5 @@ test('the start and check-in come from the tab too, and clicking the check-in op
   await expect.poll(async () => (await shown(page)).at(-1)).toEqual({ title: 'Have you started?', body: 'Write chapter one', tag: 'reminder:b1:check_in' });
 
   await page.evaluate(() => (window as unknown as { shown: Notification[] }).shown.at(-1)!.onclick?.(new Event('click')));
-  await expect(page.getByRole('dialog', { name: 'Have you started?' })).toBeVisible();
+  await expect(question(page, 'Have you started?')).toBeVisible();
 });

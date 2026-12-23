@@ -9,17 +9,25 @@ import './parts.css';
 
 /**
  * One main column and an aside, shared by Today, Week's side panels and Plan, so the aside stacks under the main
- * column at one width everywhere: two columns from about 1100 CSS px, one below.
+ * column at one width everywhere: two columns from about 1100 CSS px, one below. `lead` is what the main column starts
+ * with that comes before the aside when they stack, as Today's Now card does; the aside follows it in the page's order at
+ * every width.
  */
-export function PageLayout(props: { aside?: ReactNode; asideLabel?: string; children: ReactNode; className?: string }) {
+export function PageLayout(props: { lead?: ReactNode; aside?: ReactNode; asideLabel?: string; children: ReactNode; className?: string }) {
+  const aside = props.aside && (
+    <aside key="aside" className="pageaside" aria-label={props.asideLabel}>
+      {props.aside}
+    </aside>
+  );
+  const main = (
+    <div key="main" className="pagemain">
+      {props.children}
+    </div>
+  );
   return (
     <div className={`pagelayout${props.className ? ` ${props.className}` : ''}`}>
-      <div className="pagemain">{props.children}</div>
-      {props.aside && (
-        <aside className="pageaside" aria-label={props.asideLabel}>
-          {props.aside}
-        </aside>
-      )}
+      {props.lead && <div className="pagelead">{props.lead}</div>}
+      {props.lead ? [aside, main] : [main, aside]}
     </div>
   );
 }

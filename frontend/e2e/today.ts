@@ -21,6 +21,14 @@ export async function todayRead(page: Page, phone?: boolean): Promise<void> {
   else await expect(page.getByRole('region', { name: 'To schedule' }).getByText(/^(Everything this week is on the calendar\.|Nothing waiting for today\.|\d+ · )/)).toBeVisible();
 }
 
+/** Sets a question's amount with its minus or plus, a press at a time, each value checked before the next. */
+export async function stepTo(asking: Locator, way: 'less' | 'more', values: readonly string[]): Promise<void> {
+  for (const value of values) {
+    await asking.getByRole('button', { name: `5 minutes ${way}` }).click();
+    await expect(asking.getByText(value, { exact: true })).toBeVisible();
+  }
+}
+
 /** The block under way, or the next: desktop's Now card, or on phone the block raised on the day. */
 export function nowCard(page: Page, phone: boolean): Locator {
   return phone ? page.locator('.cev.raised:not(.settling)') : page.getByRole('region', { name: 'Current block' });
@@ -50,7 +58,7 @@ export async function openBlock(page: Page, block: Locator, phone: boolean): Pro
   if (await block.evaluate((el) => !!el.closest('.tdlist'))) {
     if (!(await block.getAttribute('aria-label'))?.endsWith('Selected.')) await block.tap();
     await expect(block).toHaveAccessibleName(/Selected\.$/);
-    return block.tap();
+    return block.tap({ position: { x: 12, y: 12 } }); // Its top left, clear of the card's buttons.
   }
   if (!(await block.getAttribute('aria-label'))?.endsWith('Selected.')) {
     // Selected by Today rather than a tap, it's drawn in its lane over its block, so the tap that grows it lands there.
@@ -170,5 +178,10 @@ export async function askOnBlock(page: Page, name: RegExp): Promise<Locator> {
 export async function answerLater(page: Page): Promise<void> {
   await expect(page.locator('[data-layout]')).toHaveCount(1);
   if ((await page.locator('[data-layout="phone"]').count()) > 0) return todayRead(page, true);
-  await page.getByRole('dialog', { name: 'Block ended' }).getByRole('button', { name: 'Answer later' }).click();
+  await question(page, 'Block ended').getByRole('button', { name: 'Answer later' }).click();
+}
+
+/** A block's question: a dialog, or on desktop's Today a row of the answer strip at its top, a group of that name. */
+export function question(page: Page, name: string): Locator {
+  return page.getByRole('dialog', { name }).or(page.getByRole('group', { name }));
 }

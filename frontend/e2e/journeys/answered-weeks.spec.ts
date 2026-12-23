@@ -1,7 +1,7 @@
 import { expect, test } from '../platform';
 import type { Page } from '@playwright/test';
 import { startPlanningThenUndo } from '../seed';
-import { askOnBlock, openStrip } from '../today';
+import { askOnBlock, openStrip, question } from '../today';
 import { addProject, chicago, firstRun, jumpTo, pane, slide, start, tab, TZ } from './journey';
 
 // Five weeks of planning and answering blocks, where Monday evenings never hold and Tuesday evenings always do.
@@ -43,9 +43,9 @@ async function answer(page: Page, phone: boolean, title: string, result: 'Done' 
     await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: new RegExp(result === 'Done' ? `^${title}, .*Done\\.` : `^Not done, ${title}, `) })).toBeVisible();
     return;
   }
-  const prompt = page.getByRole('dialog', { name: 'Block ended' });
+  const prompt = question(page, 'Block ended');
   await expect(prompt.getByText(title)).toBeVisible();
-  await prompt.getByRole('button', { name: result, exact: true }).click();
+  await prompt.getByRole('button', { name: `${result}: ${title}`, exact: true }).click();
   await expect(prompt).toHaveCount(0);
 }
 

@@ -1,7 +1,7 @@
 import { expect, test } from '../platform';
 import { planCard, startPlanningOnToday } from '../seed';
-import { askOnBlock, showNow, waitingSheet } from '../today';
-import { addMilestones, addProject, addTasks, chicago, firstRun, jumpTo, openProject, pane, processTo, slide, start, tab, TZ } from './journey';
+import { askOnBlock, question, showNow, waitingSheet, stepTo } from '../today';
+import { addMilestones, addProject, addTasks, chicago, firstRun, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
 
 // From an empty first run to a planned week, then the day itself: check-in, end-of-block answers, and rescheduling.
 
@@ -109,11 +109,11 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   const counting = async () =>
     phone ? expect((await showNow(page, phone)).getByRole('button', { name: 'Mark done now' })).toBeVisible() : expect(now.getByText('In progress, time left')).toBeVisible();
   /** A block that ended asks how it went: in its prompt, and on phone on the block itself, once a tap selects it. */
-  const endOf = async (title: string) => (phone ? askOnBlock(page, new RegExp(`^${title}, `)) : page.getByRole('dialog', { name: 'Block ended' }));
+  const endOf = async (title: string) => (phone ? askOnBlock(page, new RegExp(`^${title}, `)) : question(page, 'Block ended'));
 
   // A few minutes in, the start check-in asks; Yes starts the countdown.
   await jumpTo(page, chicago('2026-11-02', '17:06'));
-  const check = page.getByRole('dialog', { name: 'Have you started?' });
+  const check = question(page, 'Have you started?');
   await expect(check.getByText('Have you started Sketch the chapter list?')).toBeVisible();
   await check.getByRole('button', { name: 'Yes, started' }).click();
   await expect(check).toHaveCount(0);
@@ -124,8 +124,8 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   await jumpTo(page, chicago('2026-11-02', '18:01'));
   let ended = await endOf('Sketch the chapter list');
   await expect(ended.getByText('Sketch the chapter list')).toBeVisible();
-  await ended.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Block ended' })).toHaveCount(0);
+  await ended.getByRole('button', { name: phone ? 'Done' : 'Done: Sketch the chapter list', exact: true }).click();
+  await expect(question(page, 'Block ended')).toHaveCount(0);
   // The next block's check-in can wait ten minutes, and then asks again.
   await jumpTo(page, chicago('2026-11-02', '18:06'));
   await expect(check.getByText('Have you started Write the opening scene?')).toBeVisible();
@@ -144,10 +144,10 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   ended = await endOf('Write the opening scene');
   await expect(ended.getByText('Write the opening scene')).toBeVisible();
   await ended.getByRole('button', { name: 'Partly' }).click();
-  const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' });
-  await slide(left, 9, '45m');
-  await page.getByRole('dialog', { name: 'How much is left?' }).getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Added to To schedule.')).toBeVisible();
+  const asking = question(page, 'How much is left?');
+  await stepTo(asking, 'less', ['1h 25m left', '1h 20m left', '1h 15m left', '1h 10m left', '1h 5m left', '1h left', '55m left', '50m left', '45m left']);
+  await asking.getByRole('button', { name: /^Save / }).click();
+  await expect(page.getByText('Answered Write the opening scene with Partly, 45m left.')).toBeVisible();
 
   // It waits in To schedule: give it a new time. On phone, behind Today's row of what's waiting for a time.
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });

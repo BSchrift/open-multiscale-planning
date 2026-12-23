@@ -1,12 +1,4 @@
-// The line across a calendar's day at the current time, on today only. It moves with the screen's own clock tick, and
-// drops and drags pass through it to what's below. VoiceOver reads the time it marks.
+// The line across a calendar's day at the current time is the design system's NowMarker (components/ds/Calendar.tsx),
+// which owns its free or busy words and where they sit. This name stays for the calendars that draw it.
 
-import { formatTimeOfDay } from '../../core/dates';
-
-export function NowLine(props: { top: number | string; minutes: number }) {
-  return (
-    <div className="nowline" style={{ top: props.top }} role="img" aria-label={`Now, ${formatTimeOfDay(props.minutes)}`}>
-      <i />
-    </div>
-  );
-}
+export { NowMarker as NowLine } from './ds/Calendar';

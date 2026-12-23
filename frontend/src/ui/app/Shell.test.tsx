@@ -194,7 +194,7 @@ describe('block prompts', () => {
     await userEvent.click(tab('Week'));
     await showsPane('Week');
     await blockEnds(t);
-    expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
+    expect(await screen.findByRole('group', { name: 'Block ended' })).toBeVisible();
   });
 
   // Screens out of sight don't read changes, but Today's prompts show on every tab, so what they ask from is read.
@@ -205,7 +205,7 @@ describe('block prompts', () => {
     await showsPane('Week');
     await act(() => t.write(running));
     await blockEnds(t);
-    expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
+    expect(await screen.findByRole('group', { name: 'Block ended' })).toBeVisible();
   });
 
   it("on phone, a block that ends asks on itself on Today's day, with no sheet over another tab", async () => {
@@ -233,15 +233,61 @@ describe('block prompts', () => {
     await userEvent.keyboard(' and eggs');
     expect(field).toHaveFocus();
     expect(field).toHaveValue('Buy milk and eggs');
-    expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Block ended' })).toBeNull();
     await userEvent.keyboard('{Enter}');
     // Desktop shows what it saved for a moment before closing.
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull(), { timeout: 3000 });
     expect((await listRecords(t.db, 'task')).map((r) => r.title)).toContain('Buy milk and eggs');
-    // Then it shows, announced rather than taking focus, as it isn't modal.
-    const prompt = await screen.findByRole('dialog', { name: 'Block ended' });
+    // Then it shows in Today's answer strip, announced rather than taking focus.
+    const prompt = await screen.findByRole('group', { name: 'Block ended' });
     expect(await screen.findByText('Block ended: Write the report', { selector: '[role=status]' })).toBeInTheDocument();
     expect(prompt.contains(document.activeElement)).toBe(false);
+  });
+
+  it("on desktop, the Needs you strip holds it on Today, Week and Done, said once between them, and no other page shows it", async () => {
+    const t = await renderApp({ layout: 'desktop', seed: running });
+    await screen.findByRole('region', { name: 'Current block' });
+    await blockEnds(t);
+    const strip = () => screen.findByRole('region', { name: 'Needs you 1' });
+    expect(within(await strip()).getByRole('group', { name: 'Block ended' })).toBeVisible();
+    expect(await screen.findByText('Block ended: Write the report', { selector: '[role=status]' })).toBeInTheDocument();
+    for (const page of ['Week', 'Done']) {
+      await userEvent.click(tab(page));
+      await showsPane(page);
+      expect(within(await strip()).getByRole('group', { name: 'Block ended' })).toBeVisible();
+      expect(screen.queryByText('Block ended: Write the report', { selector: '[role=status]' })).toBeNull();
+    }
+    await userEvent.click(tab('Goals'));
+    await showsPane('Goals');
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Block ended' })).toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.click(tab('Week'));
+    await showsPane('Week');
+    await userEvent.click(within(await strip()).getByRole('button', { name: 'Done: Write the report' }));
+    expect(await screen.findByText('Answered Write the report with Done.')).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole('region', { name: /^Needs you/ })).toBeNull());
+  });
+
+  it("asks once with Today open twice, as Plan's way to To schedule opens it over its own page", async () => {
+    const t = await renderApp({
+      layout: 'desktop',
+      seed: async (w) => {
+        await w.create('week_plan', { week_start: '2026-11-02', finished_at: '2026-11-02T14:00:00Z' }, weekPlanId('2026-11-02'));
+        await w.create('task', { kind: 'one_off', title: 'Write the report' }, 't1');
+        await w.create('time_block', { task_id: 't1', start: '2026-11-02T18:00:00Z', end: '2026-11-02T18:30:00Z', tz: 'America/Chicago' }, 'b0');
+        await w.create('time_block', { task_id: 't1', start: '2026-11-02T20:00:00Z', end: '2026-11-02T21:00:00Z', tz: 'America/Chicago' }, 'b2');
+      },
+    });
+    await screen.findByRole('group', { name: 'Block ended' });
+    await userEvent.click(tab('Plan'));
+    await showsPane('Plan');
+    await userEvent.click(await screen.findByRole('button', { name: '1 missed block' }));
+    await screen.findByRole('region', { name: 'To schedule' });
+    t.clock.set('2026-11-02T20:10:00Z');
+    await act(() => t.write((w) => w.create('task', { kind: 'inbox', title: 'Rake the leaves' })));
+    expect(await screen.findByRole('group', { name: 'Have you started?' })).toBeVisible();
+    expect(screen.queryAllByRole('group', { name: /^(Have you started\?|Block ended)$/ })).toHaveLength(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('leaves focus where it is when another device answers an open prompt', async () => {
@@ -250,7 +296,7 @@ describe('block prompts', () => {
     await userEvent.click(tab('Week'));
     await showsPane('Week');
     await blockEnds(t);
-    expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
+    expect(await screen.findByRole('group', { name: 'Block ended' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: /^Capture/ }));
     const field = await screen.findByRole('combobox', { name: /^Capture to/ });
     await userEvent.type(field, 'Buy milk');

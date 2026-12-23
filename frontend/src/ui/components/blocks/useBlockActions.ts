@@ -13,8 +13,7 @@ import {
   startTaskNow,
   swapBlocks,
   timeSpentMs,
-  unscheduleBlock,
-} from '../../../core/blocks';
+  unscheduleBlock, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer, BlockAnswerFor } from '../../../core/blocks';
 import { formatMinutes, formatTime, formatWeekday, instantMs, localDate, weekStart } from '../../../core/dates';
 import { applyPlanChange } from '../../../core/plan';
@@ -81,19 +80,14 @@ export function useBlockActions(say?: Say) {
   return {
     pending,
     /**
-     * The end-of-block answer, with Undo. Done on work says so, as the day's Done does; Partly or Not done says where it
-     * went; a practice says what was logged.
+     * The end-of-block answer, with Undo, said in the one form every surface says an answer in (core/answered.ts).
      */
     answer: async (block: BlockRow, answer: BlockAnswer) => {
       const done = await run((w) => answerBlock(w, block.id, answer, clock));
       if (!done) return;
-      const message = block.practice_id
-        ? answer.result === 'done'
-          ? `Logged ${formatMinutes(answer.logged_min ?? 0)}`
-          : "Skipped. It doesn't need a new time."
-        : answer.result === 'done'
-          ? saidOf(block, 'done', 0, 0)
-          : QUEUED;
+      const logged = answer.result === 'done' && block.practice_id ? (answer.logged_min ?? workMinutes(block)) : null;
+      const choice = logged !== null && logged < workMinutes(block) ? 'partly' : answer.result;
+      const message = saidOf(block, choice, logged ?? (answer.result === 'partly' ? (answer.remaining_min ?? 0) : 0), 0);
       toast.show(message, { step: { name: 'Answer', subject: of(block), ...done } });
     },
     /**

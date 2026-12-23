@@ -41,25 +41,28 @@ describe('a block action pressed twice runs once', () => {
       await w.create('time_block', { task_id: 't1', start: at(13, 50), end: at(15), tz: ZONE }, 'b1');
       await block(w, 'b2', 't2', 16, 17);
     });
-    const prompt = await screen.findByRole('dialog', { name: 'Have you started?' });
+    // On desktop's Today, a row of the answer strip.
+    const prompt = await screen.findByRole('group', { name: 'Have you started?' });
     doubleClick(within(prompt).getByRole('button', { name: 'Do next block instead' }));
     for (const name of ['Yes, started', 'Do next block instead', 'Skip, choose a new time later']) {
       expect(within(prompt).getByRole('button', { name })).toBeDisabled();
     }
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('group', { name: prompt.getAttribute('aria-label')! })).toBeNull());
     expect((await getRecord(t.db, 'time_block', 'b1'))?.task_id).toBe('t2');
   });
 
   it("in the end-of-block prompt's Still going", async () => {
     const t = await open((w) => block(w, 'b1', 't1', 12, 13));
-    const prompt = await screen.findByRole('dialog', { name: 'Block ended' });
+    const prompt = await screen.findByRole('group', { name: 'Block ended' });
     doubleClick(within(prompt).getByRole('button', { name: 'Still going, add 30m' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('group', { name: prompt.getAttribute('aria-label')! })).toBeNull());
     expect((await getRecord(t.db, 'time_block', 'b1'))?.end).toBe(at(13, 30));
   });
 
   it('on the Now card', async () => {
     const t = await open(async (w) => {
+      // With no check-in, which would ask about the block in place of the card's buttons.
+      await w.create('settings', { reminders: { block_start: true, check_in: false, check_in_delay_min: 5, block_end: true } }, 'settings');
       await block(w, 'b1', 't1', 13, 15);
       await block(w, 'b2', 't2', 16, 17);
     });

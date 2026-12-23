@@ -85,12 +85,12 @@ describe('which reminders a block gets', () => {
   it('a started block says its time spent and pauses, and a pause running to the end offers Resume in place of Still going', () => {
     const started = { started_at: day('10:00') };
     const end = (over: Partial<BlockRow>) => remindersToSchedule([block('a', day('10:00'), day('11:00'), over)], settings, [], clock).at(-1)!;
-    expect(end(started).body).toBe('1h spent. Is Paint the fence done?');
+    expect(end(started).body).toBe('1h worked. Is Paint the fence done?');
     const resumed = end({ ...started, end: day('11:09'), paused_min: 9 });
-    expect(resumed).toMatchObject({ at: day('11:09'), body: '1h spent, 9 min paused. Is Paint the fence done?' });
+    expect(resumed).toMatchObject({ at: day('11:09'), body: '1h worked, 9 min paused. Is Paint the fence done?' });
     expect(titles(resumed)).toEqual(['Still going', 'Mark done', 'Partly', 'Not done']);
     const paused = end({ ...started, paused_at: day('10:22') });
-    expect(paused).toMatchObject({ at: day('11:00'), body: '22m spent. Paused at 10:22am. Is Paint the fence done?' });
+    expect(paused).toMatchObject({ at: day('11:00'), body: '22m worked. Paused at 10:22am. Is Paint the fence done?' });
     expect(titles(paused)).toEqual(['Resume, 38m left', 'Mark done', 'Partly', 'Not done']);
     expect(paused.actions[0]!.id).toBe(REMINDER_ACTION.resume);
   });

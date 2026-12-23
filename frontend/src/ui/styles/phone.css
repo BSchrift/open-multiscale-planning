@@ -129,7 +129,7 @@
 :where([data-layout='phone']) .cev.dragblock.draft{background:var(--placing);color:var(--on-kind);border:2px solid var(--placing);box-shadow:inset 0 0 0 1px var(--card),var(--shadow-2)}
 :where([data-layout='phone']) .cev.dragblock.beside{left:50%}
 /* Held, a block lifts before it drags; until then a swipe across it scrolls the day. */
-:where([data-layout='phone']) .cev.dragblock.lifted{box-shadow:var(--shadow-3)}
+:where([data-layout='phone']) .cev.dragblock.lifted{box-shadow:var(--shadow-2)}
 :where([data-layout='phone']) .rz{position:absolute;right:0;bottom:-22px;z-index:var(--z-raised);display:flex;align-items:center;justify-content:center;width:44px;height:44px;touch-action:pan-y;cursor:ns-resize}
 :where([data-layout='phone']) .rz i{display:block;width:24px;height:6px;border-radius:var(--radius-block);background:currentColor;border:1px solid var(--card)}
 :where([data-layout='phone']) .tlbtn{width:100%;border:0;border-top:1px solid var(--hairline);background:transparent;text-align:left}

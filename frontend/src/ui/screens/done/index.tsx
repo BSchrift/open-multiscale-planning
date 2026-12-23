@@ -18,6 +18,7 @@ import { useDrawn, useDrawnMark } from '../../app/drawn';
 import { useNav } from '../../app/nav';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useQuery, useToday } from '../../app/store';
+import { StripSlot } from '../../app/stripSlot';
 import { formatRange, KIND_WORD } from '../../components/blocks/describe';
 import { BlockName } from '../../components/blocks/BlockName';
 import { MissedSheet } from '../../components/blocks/MissedSheet';
@@ -250,6 +251,7 @@ export default function DoneScreen(props: ScreenProps) {
   return (
     <div ref={root} className={className}>
       {head}
+      {!phone && <StripSlot />}
       {phone && slot}
       {done.total.finished > 0 ? (
         <Totals done={done} />

@@ -866,14 +866,14 @@ describe('pausing work on a block', () => {
   it('the end question says the time spent and the pauses', async () => {
     const t = await setup(started);
     t.clock.set(at('19:05'));
-    expect(spentLine(await row(t), 'UTC', t.clock.now())).toBe('1h spent.');
+    expect(spentLine(await row(t), 'UTC', t.clock.now())).toBe('1h worked.');
     t.clock.set(at('18:30'));
     await t.run((w) => pauseBlock(w, 'now', t.clock));
     t.clock.set(at('18:39'));
-    expect(spentLine(await row(t), 'UTC', t.clock.now())).toBe('30m spent. Paused at 6:30pm.');
+    expect(spentLine(await row(t), 'UTC', t.clock.now())).toBe('30m worked. Paused at 6:30pm.');
     await t.run((w) => resumeBlock(w, 'now', t.clock));
     t.clock.set(at('19:10'));
-    expect(spentLine(await row(t), 'UTC', t.clock.now())).toBe('1h spent, 9 min paused.');
+    expect(spentLine(await row(t), 'UTC', t.clock.now())).toBe('1h worked, 9 min paused.');
     expect(spentLine((await t.rows()).find((b) => b.id === 'next')!, 'UTC', t.clock.now())).toBeNull();
   });
 

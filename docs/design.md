@@ -195,7 +195,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Partly | Half filled with the kind's tint, showing how much got done, a half-circle badge and the word Partly. |
 | Not done | The card with a hairline, a cross-in-a-ring badge and the words Not done. Never struck, never amber. |
 | Gone by, no answer yet | A dashed outline and a dashed-ring badge. |
-| Being placed | The placing tint with a 2px placing frame, lifted with `--shadow-2`. |
+| Being placed | The placing tint with a 2px placing frame, lifted. |
 | Can change, in planning's Schedule step or moved by hand | Its state's look, with the `drag` grip before its title and a bar in its bottom right corner, in the block's ink, shown rather than explained. On phone the bar is the 44pt handle in that corner. On desktop × sits in the top corner and takes a press 24px across; with a pointer that hovers, × and the bar show while it's on the block, and the grip always. Under two lines tall, or too narrow for the grip and a word of its title, it drops the grip, and on desktop the bar. A press darkens it with `--pressed` over the 400ms hold, then it lifts. Once the first of them is in full view as editing starts, it lifts and settles once: the first three times on a device, and never after a block has been held. With reduced motion nothing moves and "Hold and drag" is said instead. A block gone by shows none of this. |
 | Drop target | A 2px dashed ink outline over the accent's tint. |
 | Suggested | No fill, a dashed outline in the kind's colour. |
@@ -207,7 +207,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Information only | No fill, a dashed line-coloured outline. |
 | Free time, in the phone's list | Information only's dashed outline, with a plus at the end: a tap adds a task in that time. |
 | Now, in the phone's list, with nothing under way | The current-time line, with its dot, along the top of its row and the word Now in bold ink; free time from now in free time's look, which adds a task from the next quarter hour. During an event, no outline, and the words Busy until. |
-| Selected, on the phone's Today | Its state's look, raised out of its lane as a card: over both lane edges and its own hour labels, a little taller each way, on the card's radius with `--shadow-3`, and what it can do now on it. It grows from the lane in `--dur-medium` on `--ease`, at once with reduced motion. |
+| Lifted: selected on the phone's Today, dragged, or being placed | The block itself, lifted: its own radius and kind edge, with `--shadow-2`. Selected on the phone's Today, it's raised out of its lane over both lane edges and its own hour labels, a little taller each way, with what it can do now on it. It grows from the lane in `--dur-medium` on `--ease`, at once with reduced motion. |
 
 Only Done is ever struck through. The current-time line passes behind blocks, with only its dot in front.
 
@@ -390,7 +390,8 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   week arrows. `first` and `last` bound it; an arrow at a bound is aria-disabled. At large text the dates wrap between
   the arrows, and This week or Today goes under them.
 - **`PageLayout`**: one main column and an aside, for Today, Week's side panels and Plan: two columns from about 1100
-  CSS px, the aside under the main column below that, everywhere.
+  CSS px, the aside under the main column below that, everywhere. Its `lead`, as Today's Now card is, starts the main
+  column and stays over the aside when they stack.
 - **`FoldHeader`**: a fold's head: label, the count as Meta, then the chevron straight after, down while shut and up
   while open, in `--ink-3`, with no box. A button with aria-expanded, named by label and count, and by its list where a
   page has several: "Done, 3: Kitchen renovation".
@@ -435,9 +436,14 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   `toast.show({ answered: 'partly', name, minutes: 30 })`, "Answered Write the report with Partly, 30m left."
 - **`Stepper`**: minus and plus named in full ("5 minutes less", with the row's name after a colon in a list of several),
   at least the tap size and growing with the text, aria-disabled at the ends; between them a polite status always holds
-  the current value in full words ("45 minutes left"), its change said, and the short value shown is hidden.
+  the current value in full words ("45 minutes left"), its change said, and the short value shown is hidden. On phone at
+  an accessibility text size the value has a line of its own over the two buttons.
 - **`AnswerStrip`**: on desktop, the one place on Today, Week and Done for block questions and blocks to answer, titled
-  Needs you. Phone keeps the corner card's place.
+  Needs you. Each is a row: its KindMark, its name and time, then its answers at the end. The first three blocks to answer
+  have a row each, a line says how many more there are, and Answer all opens the sheet with every one. A page gives it its
+  place with `StripSlot`, and Today, always mounted, draws the questions into the page that shows. No other page shows them.
+  The top row's expected answer is the one filled button while it's open, the page's own primary is outlined, and the Now
+  card's buttons give way while it asks about that block. On phone a question is a sheet, or on the block itself.
 - **The toast** (`useToast`): one sentence, built by `toastLine` (core/toastWords.ts) from what happened: `{ did: 'Moved',
   name, rest: 'to Wed 10am' }`, `{ couldnt: 'save your change' }`, or an answer. A screen reader gets its minutes in full.
   One that says Couldn't stays until the next action. An `action` other than Undo needs `stay`, and a lasting way to the
@@ -465,8 +471,8 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   placing bar is pinned to the bottom of every calendar on both layouts in the floating look (`--raised`, a 1px `--line`
   edge, `--shadow-2`, `--radius-card`), opaque, carrying `data-dock`, so the toast docks above it: the task's name, its
   place and time as Meta, the time line as a polite status, Cancel (or Skip for now) and the one filled Place here or
-  Move here, aria-disabled with the line saying why when the time can't be used. The corner card and its pill sit above
-  it, and the toast above both. At large text on phone its buttons take its width, one under the other. NowMarker
+  Move here, aria-disabled with the line saying why when the time can't be used. The toast sits
+  above it. At large text on phone its buttons take its width, one under the other. NowMarker
   draws the current time's line and dot with Now, or Busy until.
 - **`Sheet`**: `<Sheet label="Move to" title="Move to" onClose={close} foot={<ActionBar … />}>`. Given a `title` it draws
   its SheetHead, pinned, with a hairline under it only once the content has scrolled; given a `foot`, it pins that at the

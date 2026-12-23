@@ -82,12 +82,12 @@ export function ringFill(b: Timed, now: number): number {
 export const pauseWords = (minutes: Minutes) => (minutes < 60 ? `${minutes} min` : formatMinutes(minutes));
 
 /**
- * The end question's line on a started block: '1h spent, 9 min paused.', or for a pause still under way
- * '22m spent. Paused at 10:22am.' Null for a block never started, whose time spent nobody recorded.
+ * The end question's line on a started block: '1h worked, 9 min paused.', or for a pause still under way
+ * '22m worked. Paused at 10:22am.' Null for a block never started, whose time spent nobody recorded.
  */
 export function spentLine(b: Timed & { result?: BlockResult | null }, zone: string, now: number): string | null {
   if (!b.started_at) return null;
-  const spent = `${formatMinutes(Math.round(timeSpentMs(b, now) / MINUTE_MS))} spent`;
+  const spent = `${formatMinutes(Math.round(timeSpentMs(b, now) / MINUTE_MS))} worked`;
   if (isPaused(b)) return `${spent}. Paused at ${formatTime(b.paused_at!, zone)}.`;
   return b.paused_min ? `${spent}, ${pauseWords(b.paused_min)} paused.` : `${spent}.`;
 }

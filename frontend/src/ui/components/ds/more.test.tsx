@@ -24,13 +24,13 @@ describe('Chip', () => {
 describe('Card', () => {
   it('is a section named by its heading, with its actions beside it', () => {
     render(
-      <Card title="To schedule" actions={<button type="button">Schedule one at a time</button>}>
+      <Card title="To schedule" actions={<button type="button">Schedule…</button>}>
         <p>Nothing waiting.</p>
       </Card>,
     );
     const card = screen.getByRole('region', { name: 'To schedule' });
     expect(card).toHaveClass('card');
-    expect(card.querySelector('.cardhead button')).toHaveTextContent('Schedule one at a time');
+    expect(card.querySelector('.cardhead button')).toHaveTextContent('Schedule…');
   });
 });
 

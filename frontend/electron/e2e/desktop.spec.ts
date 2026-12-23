@@ -367,7 +367,7 @@ test("a block's end reminder keeps Mark done off the button beside Close, and an
           block_id: 'b1',
           at: reminderAt,
           title: 'Block ended',
-          body: '1h spent. Is Paint the fence done?',
+          body: '1h worked. Is Paint the fence done?',
           actions: [
             { id: 'still_going', title: 'Still going' },
             { id: 'task_finished', title: 'Mark done' },

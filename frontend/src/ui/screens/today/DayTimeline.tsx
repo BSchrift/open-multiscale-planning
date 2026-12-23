@@ -39,6 +39,7 @@ import { Menu, nativeMenu } from '../../components/Menu';
 import type { MenuChoice, MenuEntry } from '../../components/Menu';
 import { useToast } from '../../components/Toast';
 import { NowLine } from '../../components/NowLine';
+import { freeOrBusy } from '../../../core/dayWords';
 import { columnStyle, holdToDrag, MORE_INSET, MORE_PX, overlapGroups, overlapNote, overlapsText, shownColumns, useWidth } from '../../components/weekgrid';
 import { edgeScroll, swallowClick } from '../../components/weekgrid/drop';
 import { MoreButton } from '../../components/weekgrid/MoreButton';
@@ -51,6 +52,7 @@ import type { Offered } from './PlanToday';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { ZoomButtons } from '../../components/CalendarZoom';
+import { CalendarPage } from '../../components/ds/Calendar';
 import { rangesOn } from '../../../core/dayList';
 import { RangeRail } from '../../components/day/RangeRail';
 import { useDayTick } from '../../components/day/useDayTick';
@@ -574,6 +576,14 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     wasInLane.current = raisedInLane;
   }, [shownRaised, raisedInLane]);
 
+  // What the time from now holds, which the now marker says with nothing under way: busy until an event on now ends,
+  // else free until the next block or event. On phone its words sit under the line where nothing is drawn there, else
+  // in the slot at its end, and not at all where the free stretch drawn at now says it; desktop's Now card shows them,
+  // so there only the marker's name says them.
+  const nowSaid = isToday && !cur && (nextUp || events.length) ? freeOrBusy(events, nextUp && localDate(nextUp.start, zone) === data.date ? nextUp.start : null, clock.now(), zone) : null;
+  const nowWords = nowSaid && (nowSaid.busy || nowSaid.until !== null) ? nowSaid.shown : undefined;
+  const covered = items.some((i) => i.from <= nowMin + 30 && i.to > nowMin);
+  const nowPlace = !nowWords || !pd || gaps.some((g) => g.now) ? undefined : covered ? ('slot' as const) : ('below' as const);
   const calendar = (
     <div
       className="daywrap"
@@ -614,12 +624,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         ))}
         {/* Before the blocks, so it passes behind them and never strikes through the one under way. Only its dot is
             drawn in front. */}
-        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} minutes={nowMin} />}
-        {nextTagged && nextUp && nowMin >= from && nowMin <= to && (
-          <span className="nowfree" style={{ top: y(nowMin) }}>
-            {`Free until ${formatTime(nextUp.start, zone)}`}
-          </span>
-        )}
+        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} minutes={nowMin} words={nowWords} place={nowPlace} />}
         {gaps.map((g) =>
           g.now ? (
             <div key={g.start} className="tdgap now blk k-info" style={{ top: y(g.start), height: y(g.end) - y(g.start) - 1 }}>
@@ -1012,19 +1017,19 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     );
   })();
 
-  return (
-    <div className={pd ? 'tdday' : phone ? 'card' : 'tl card'} role="region" aria-label="Today's timeline">
-      {/* On phone the view and zoom are in Today's header menu. */}
-      {!pd && (
-        <div className="between tlhead">
-          <h3>Timeline</h3>
-          <div className="row">
-            {/* Beside Calendar and List, out of the calendar, so they never cover a block. */}
-            {view === 'calendar' && <ZoomButtons zoom={ph / HOUR_PX} onZoom={(z) => setPh(hourHeight(HOUR_PX, z))} />}
-            <Segmented label="Timeline view" options={[['calendar', 'Calendar'], ['list', 'List']]} value={view} onChange={setView} />
-          </div>
-        </div>
-      )}
+  // On phone the view and zoom are in Today's header menu.
+  const head = !pd && (
+    <div className="between tlhead">
+      <h3>Timeline</h3>
+      <div className="row">
+        {/* Beside Calendar and List, out of the calendar, so they never cover a block. */}
+        {view === 'calendar' && <ZoomButtons zoom={ph / HOUR_PX} onZoom={(z) => setPh(hourHeight(HOUR_PX, z))} />}
+        <Segmented label="Timeline view" options={[['calendar', 'Calendar'], ['list', 'List']]} value={view} onChange={setView} />
+      </div>
+    </div>
+  );
+  const body = (
+    <>
       {opensAt !== null && <EarlierToAnswer ids={answering} select={pd!.select} />}
       {data.kept && (
         <div className="keptline">
@@ -1084,6 +1089,23 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         />
       )}
       {deleting && <DeleteTask task={deleting} onClose={() => setDeleting(null)} />}
+    </>
+  );
+  // On desktop, the calendar page Week and the Schedule step share: its head sticks as the day scrolls. The timeline
+  // keeps its name for the whole card, head and day.
+  if (!pd && !phone) {
+    return (
+      <div className="tl card" role="region" aria-label="Today's timeline">
+        <CalendarPage head={head} label="Today's day">
+          {body}
+        </CalendarPage>
+      </div>
+    );
+  }
+  return (
+    <div className={pd ? 'tdday' : 'card'} role="region" aria-label="Today's timeline">
+      {head}
+      {body}
     </div>
   );
 }

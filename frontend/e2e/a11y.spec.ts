@@ -71,9 +71,8 @@ async function dialog(page: Page, name: string, open: () => Promise<unknown>, sc
 
 const visiblePane = (page: Page): Locator => page.locator('.pane:visible');
 
-/** Opens the seeded week in the scheme given and waits until Today is up. Yesterday's missed blocks open their sheet by
- *  themselves on desktop: `keepMissed` leaves it up, otherwise it's put away so the screen under it is what's checked. */
-async function start(page: Page, scheme: 'light' | 'dark', phone: boolean, keepMissed = false) {
+/** Opens the seeded week in the scheme given and waits until Today is up. */
+async function start(page: Page, scheme: 'light' | 'dark', phone: boolean) {
   await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -83,11 +82,8 @@ async function start(page: Page, scheme: 'light' | 'dark', phone: boolean, keepM
   await settled(page);
   const nav = page.getByRole('navigation', { name: 'Main' });
   await expect(nav.getByRole('button', { name: 'Today', exact: true })).toHaveAttribute('aria-current', 'page');
-  if (!phone && !keepMissed) {
-    await expect(page.getByRole('dialog', { name: '2 missed blocks' })).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-  }
+  // On desktop, yesterday's missed blocks wait in Today's answer strip, their sheet never opening by itself.
+  if (!phone) await expect(page.getByRole('region', { name: /^Needs you/ }).getByRole('button', { name: 'Answer all' })).toBeVisible();
   return { nav, errors };
 }
 
@@ -96,9 +92,9 @@ async function start(page: Page, scheme: 'light' | 'dark', phone: boolean, keepM
 for (const scheme of ['light', 'dark'] as const) {
   test(`Today and yesterday's missed blocks pass axe's WCAG A and AA rules, ${scheme}`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';
-    const { errors } = await start(page, scheme, phone, true);
-    // Yesterday's two missed blocks: the sheet opens by itself on desktop; on phone they wait behind Today's row of
-    // what's waiting.
+    const { errors } = await start(page, scheme, phone);
+    // Yesterday's two missed blocks: on desktop the answer strip's Answer all opens them; on phone behind Today's row
+    // of what's waiting.
     if (phone) {
       // On today the row opens Plan today, which starts with them.
       await dialog(page, 'Plan today', () => page.getByRole('button', { name: '2 missed blocks to check in on' }).click());
@@ -107,7 +103,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
     } else {
-      await dialog(page, '2 missed blocks', () => Promise.resolve());
+      await dialog(page, '2 missed blocks', () => page.getByRole('region', { name: /^Needs you/ }).getByRole('button', { name: 'Answer all' }).click());
     }
     await check(page, 'Today');
     expect(errors).toEqual([]);

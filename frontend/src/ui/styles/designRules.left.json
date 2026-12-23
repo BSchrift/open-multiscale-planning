@@ -1,7 +1,7 @@
 {
   "busy": {
     "app/SwitchAccount.tsx": 2,
-    "components/blocks/BlockPrompts.tsx": 12,
+    "components/blocks/BlockPrompts.tsx": 7,
     "components/blocks/BlockSection.tsx": 7,
     "components/blocks/MissedSheet.tsx": 3,
     "components/inbox/SelectBar.tsx": 3,
@@ -25,7 +25,6 @@
     "app/SwitchAccount.tsx": 1,
     "components/HowToUpdate.tsx": 1,
     "components/attachments/Attachments.tsx": 1,
-    "components/blocks/BlockPrompts.tsx": 2,
     "components/blocks/BlockSection.tsx": 1,
     "components/blocks/BothAsk.tsx": 1,
     "components/editors/CloseProject.tsx": 2,
@@ -118,7 +117,6 @@
     "components/EstimateSlider.tsx": 1,
     "components/SearchSelect.tsx": 2,
     "components/attachments/Attachments.tsx": 2,
-    "components/blocks/BlockPrompts.tsx": 1,
     "components/editors/CloseProject.tsx": 1,
     "components/editors/HomeForm.tsx": 2,
     "components/editors/MilestoneEditor.tsx": 2,

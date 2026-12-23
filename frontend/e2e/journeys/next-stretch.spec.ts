@@ -1,6 +1,6 @@
 import { expect, test } from '../platform';
 import { startPlanningThenUndo } from '../seed';
-import { askOnBlock } from '../today';
+import { askOnBlock, question } from '../today';
 import { addMilestones, addProject, addTasks, chicago, firstRun, goals, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
 
 // A first stretch planned from the first day, with some work done, then planning the next one in late December: Goals
@@ -60,9 +60,9 @@ test('plans the next stretch from what the last one held', async ({ page }, info
     : expect(page.getByRole('region', { name: 'Current block' }).getByRole('heading', { name: 'Mix the starter' })).toBeVisible());
   await jumpTo(page, chicago('2026-12-07', '10:31'));
   // It asks how it went: in its prompt, and on phone on the block itself.
-  const asked = phone ? await askOnBlock(page, /^Mix the starter, /) : page.getByRole('dialog', { name: 'Block ended' });
-  await asked.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Block ended' })).toHaveCount(0);
+  const asked = phone ? await askOnBlock(page, /^Mix the starter, /) : question(page, 'Block ended');
+  await asked.getByRole('button', { name: phone ? 'Done' : 'Done: Mix the starter', exact: true }).click();
+  await expect(question(page, 'Block ended')).toHaveCount(0);
 
   // The Saturday after Christmas: the stretch ends Dec 31, so it's time to plan Jan 1 to Mar 31.
   await jumpTo(page, chicago('2026-12-26', '10:00'));

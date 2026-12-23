@@ -25,6 +25,7 @@
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { addWeeks, formatDate, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
 import { backlogTitle, fileToBacklog } from '../../../core/backlog';
 import { setLater } from '../../../core/later';
@@ -70,10 +71,10 @@ import { AllKeys, capText, keyshortcuts, Legend } from './Keys';
 import type { Editing } from './Item';
 import type { Destination, ProcessData } from './data';
 import { LaterChooser, LaterSheet } from './Later';
-import { leave, LeaveMark } from './Leave';
-import type { Leaving, Look } from './Leave';
 import { homeName, ONE_OFFS, Picker, placeKey, placeName } from './Picker';
 import type { Place } from './Picker';
+import { clearStill, land, swipeBack, swipeOff } from './swipe';
+import type { Went } from './Went';
 import './process.css';
 import { Button } from '../../components/ds/Button';
 import { WeekPills } from '../../components/ds/WeekPills';
@@ -261,6 +262,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const changes = log;
     return () => {
       live.current = false;
+      land();
+      clearStill();
       pushed.current = changes.current.map((l) => l.change);
       changes.current = [];
       for (const change of pushed.current) shared.push(change);
@@ -321,9 +324,15 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [naming, setNaming] = useState(false);
   // The milestone list, from Change or Option U.
   const [listing, setListing] = useState(false);
-  // How the last choice left the card: its chip, or the Done badge, over where the item was.
-  const [leaving, setLeaving] = useState<Leaving | null>(null);
-  const leaves = useRef(0);
+  // Where the item has just gone, on its card as that swipes off (swipe.ts).
+  const [went, setWent] = useState<Went | null>(null);
+  // Starts the card Undo brings back moving, once it's drawn with its record.
+  const comeBack = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    if (item && task?.id !== item.id) return;
+    comeBack.current?.();
+    comeBack.current = null;
+  });
 
   const closeForm = () => {
     refocus.current = form?.opener ?? null;
@@ -441,6 +450,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     busy.current = false;
     if (kept === undefined) return;
     log.current = log.current.filter((l) => !back.changes.includes(l.change));
+    if (back.step.idx !== s.idx) comeBack.current = swipeBack(ref.current);
     setHistory((h) => h.slice(0, -1));
     setS(back.step);
     setDelAsk(false);
@@ -470,13 +480,14 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
    * Runs one choice as one transaction, then shows the next card, unless next() keeps this one, and says what happened
    * in a toast whose Undo steps back over it. merge folds it into the step before, as an item added to the project just
    * made from it is one step with making it, though each stays a change of its own for the undo history, named by change
-   * and said by the toast, or by words, its first sentence, when the toast says more. True once done.
+   * and said by the toast, or by words, its first sentence, when the toast says more. went is what the card says as it
+   * swipes off to the next. True once done.
    */
   const commit = async (
     run: ((w: Writer) => Promise<PlanChange>) | null,
     next: () => Partial<Step>,
     says: () => string,
-    options: { change?: Change; home?: () => HomeUndo; merge?: boolean; look?: () => { look: Look; text?: string; kind?: Leaving['kind'] } } = {},
+    options: { change?: Change; home?: () => HomeUndo; merge?: boolean; went?: Went } = {},
   ) => {
     if (busy.current) return false;
     busy.current = true;
@@ -494,17 +505,17 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     // Focus moved on the card while it saved, as by Esc, stays where it was put.
     const moved = document.activeElement !== from && !!ref.current?.contains(document.activeElement);
     const step: Step = { ...s, idx: s.idx + 1, est: null, week: null, made: null, ...next() };
-    // The picture of where it went, drawn before the next item replaces it.
-    const pic = options.look?.();
-    if (pic && (step.idx !== s.idx || pic.look === 'kept')) {
-      const at = leave(ref.current, pic.look, pic.kind);
-      if (at && pic.look !== 'skip' && pic.look !== 'delete') setLeaving({ n: ++leaves.current, look: pic.look, text: pic.text ?? '', kind: pic.kind, at });
-    }
     if (step.idx !== s.idx) {
+      // Where the item went is drawn on its card and the card sent off, then the next card replaces it, all in one frame.
       // The next card opens with nothing being edited.
-      setEditing(null);
-      setNaming(false);
-      setListing(false);
+      flushSync(() => {
+        setWent(options.went ?? null);
+        setEditing(null);
+        setNaming(false);
+        setListing(false);
+      });
+      swipeOff(ref.current);
+      setWent(null);
     }
     const prev = history[history.length - 1];
     const merged = options.merge && prev?.home;
@@ -649,7 +660,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       return `${added()}${repeatGoes}${stays}`;
     };
     const change = { name: 'Add', words: added };
-    return commit(run, () => ({ sorted: s.sorted + 1, last: placeKey(dest) }), says, { change, merge: !!made, look: () => ({ look: dest ? 'project' : 'one_off', text: placeName(dest) }) }).then((done) => {
+    return commit(run, () => ({ sorted: s.sorted + 1, last: placeKey(dest) }), says, { change, merge: !!made, went: { look: dest ? 'project' : 'one_off', text: placeName(dest) } }).then((done) => {
       if (!done) return done;
       setLastKey(placeKey(dest));
       if (dest) setLastMs((all) => ({ ...all, [dest.plan.project.id]: madeMs ?? (ms && 'id' in ms ? ms.id : null) }));
@@ -698,7 +709,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           subject: () => ({ type: made!.type, id: made!.id }),
         },
         home: () => ({ made: made!, itemId: item.id, item: name, title: home.title, goal: made!.goal ? goal : null, left: !home.keep }),
-        look: () => (filing ? { look: 'backlog', text: backlogTitle(home.title) } : { look: home.keep ? 'kept' : 'home', text: home.title, kind: home.kind }),
+        went: filing ? { look: 'backlog', text: backlogTitle(home.title) } : { look: home.kind, text: `${home.kind[0]!.toUpperCase()}${home.kind.slice(1)}` },
       },
     );
     if (!done || !made) return false;
@@ -724,7 +735,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const says = () => `${added()}${once ? ' Tasks with no project have no date, so its date was cleared.' : ''}${stays}`;
     setChoosing(false);
     const change = { name: 'Add', words: added };
-    return commit(run, () => ({ sorted: s.sorted + 1 }), says, { change, look: () => ({ look: 'backlog', text: backlogTitle(goal.title) }) }).then((done) => {
+    return commit(run, () => ({ sorted: s.sorted + 1 }), says, { change, went: { look: 'backlog', text: backlogTitle(goal.title) } }).then((done) => {
       if (done) setLastBacklog(goalId);
       return done;
     });
@@ -748,7 +759,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     // Like a goal's backlog, it leaves the place carried to the next card as it was.
     void commit(run, () => ({ sorted: s.sorted + 1 }), () => `${added()}${cameOff()}`, {
       change: { name: 'Later', words: added },
-      look: () => ({ look: 'one_off', text: 'Later, in One offs' }),
+      went: { look: 'one_off', text: 'Later, in One offs' },
     });
   };
   const closeLater = () => {
@@ -763,7 +774,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     openForm(kind, made.name, made.keep);
   };
 
-  const skip = () => item && void commit(null, () => ({}), () => `Skipped ${name}. It stays in your Inbox.`, { look: () => ({ look: 'skip' }) });
+  const skip = () => item && void commit(null, () => ({}), () => `Skipped ${name}. It stays in your Inbox.`, { went: { look: 'skip', text: 'Skipped' } });
   // Done finishes the item as any task finishes, so Done lists it; Delete asks first and leaves no trace there.
   // shortcut: an item that repeats, which only a field-by-field merge from another device can make, fails to finish as
   // done and says so; give Done a repeat's own finish if that ever turns up.
@@ -771,7 +782,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     item &&
     void commit(closing((w) => closeTask(w, item.id, 'done', clock)), () => ({ closed: s.closed + 1 }), () => `Marked ${name} done.${cameOff()}`, {
       change: { name: 'Mark done', words: () => `Marked ${name} done.` },
-      look: () => ({ look: 'done' }),
+      went: { look: 'done', text: 'Done' },
     });
   const remove = () =>
     item &&
@@ -779,7 +790,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       closing((w) => closeTask(w, item.id, 'deleted', clock)),
       () => ({ closed: s.closed + 1 }),
       () => (freed ? `Deleted ${name} and its block${blockAt}.` : `Deleted ${name}.`),
-      { change: { name: 'Delete' }, look: () => ({ look: 'delete' }) },
+      { change: { name: 'Delete' }, went: { look: 'delete', text: 'Deleted' } },
     );
   // The item becomes a note, with what was written and attached, on the home chosen or on its own. Never on the week.
   const saveNote = (option: HomeOption) => {
@@ -791,7 +802,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       closing((w) => saveAsNote(w, item.id, clock, home)),
       () => ({ sorted: s.sorted + 1 }),
       () => `${saved()}${s.week ? " Notes aren't added to the week." : ''}${cameOff()}`,
-      { change: { name: 'Save as a note', words: saved }, look: () => ({ look: 'note', text: home ? option.label : 'In Notes' }) },
+      { change: { name: 'Save as a note', words: saved }, went: { look: 'note', text: home ? option.label : 'In Notes' } },
     );
   };
   const closeNoting = () => {
@@ -1077,6 +1088,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         undo={() => void undoRef.current()}
         shortcut={(k) => keyshortcuts(k, keysOn)}
         slider={slider}
+        went={went}
         when={onCalendar}
         known={tags?.tags ?? []}
         colourOf={tagColour}
@@ -1164,7 +1176,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     ) : null;
   const weekKeys: [string, string][] = stretch ? [] : [['W', weekNames?.[0] ?? 'This week'], ['N', weekNames?.[1] ?? 'Next week']];
   const allKeysSheet = allKeys && <AllKeys cap={cap} week={weekKeys} later={laterOn} onClose={() => setAllKeys(false)} />;
-  const leaveMark = leaving && <LeaveMark key={leaving.n} leaving={leaving} onDone={() => setLeaving((l) => (l?.n === leaving.n ? null : l))} />;
 
   if (phone) {
     // The place, its line and the week: pinned above the filled button when they fit, else after the card.
@@ -1237,7 +1248,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         ) : (
           ended
         )}
-        {leaveMark}
       </div>
     );
   }
@@ -1320,7 +1330,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           />
         )}
         {allKeysSheet}
-        {leaveMark}
       </div>
     </div>
   );

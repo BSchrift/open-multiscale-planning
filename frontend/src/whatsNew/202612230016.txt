@@ -1,0 +1,1 @@
+In Process, each card now swipes off to the right as you handle it, and Undo swipes it back.

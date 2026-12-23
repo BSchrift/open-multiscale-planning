@@ -161,6 +161,20 @@ controls' names says its words in full.
       gone back to turns around, and a page still leaving keeps leaving with the next change.
   - With `prefers-reduced-motion` a section opens and closes at once, rows show at once, and the screen changes at
     once.
+- **Process's cards:** one swipe from item to item, whatever was chosen, in `styles/motion.css` (`process/swipe.ts`).
+  - The card swipes off to the right, whole, until all of it is out of the window: the whole dialog on desktop, and on
+    phone the item's card, with the progress above it and the bar below it staying put. The next card is already in its
+    place under it, as in a deck, and takes input from the first frame, so quick choices never wait. Undo brings the
+    card back the way it went, over the card that was showing.
+  - It takes `--dur-medium` and twice `--dur-fast`, 440ms. Coming back it settles on `--ease`. Going off it keeps one
+    speed: `--ease` covers four fifths of the way in the first quarter of the time, which is right for what comes to
+    rest in sight, but a card that leaves would be gone before anyone saw it go. It's the only thing that does.
+  - Under its title the card says where its item went: the place's name in its kind's look (a project's solid edge, One
+    offs' dotted one, a backlog with the goal icon, a note with the note icon), the kind it became, or its state:
+    Skipped, with the Inbox's dashed edge and icon, Deleted, or Done, with the badge and the title struck through.
+  - A card whose item stays on it, as when a goal is made and the item kept to file next, doesn't move.
+  - With `prefers-reduced-motion` nothing travels: the item stays put for as long, with where it went on it, the rest of
+    the card already the next one's, then goes at once. Undo changes the card at once.
 
 ## Focus
 
@@ -407,10 +421,10 @@ and screen-reader names. A state word is what a thing is called once the verb ha
     token colour;
   - a looping animation, such as the spinner, which has a period rather than a duration;
   - a size between two text styles that follows the window, such as the clock's `clamp()`.
-  It also keeps motion to one way: a section's height opening (`grid-template-rows`), rows arriving in a list and the
-  pages sliding in and out are set only in `styles/motion.css`, where a slide's distance multiplies by `--motion-distance`
-  and each thing that moves is named again in the `prefers-reduced-motion` block, so nothing there moves with reduced
-  motion.
+  It also keeps motion to one way: a section's height opening (`grid-template-rows`), rows arriving in a list, the
+  pages sliding in and out and Process's cards are set only in `styles/motion.css`, where a slide's distance multiplies
+  by `--motion-distance` and each thing that moves is named again in the `prefers-reduced-motion` block, so nothing
+  there moves with reduced motion.
 - `styles/verbs.test.ts`: the words above. No retired verb (such as Finish outside planning, Completed, Met,
   Cancelled, Discontinue, Archive, Take off or Move date) in any text, label, screen-reader name, title or toast in
   the web app, the Mac app's menus or the iPhone's widgets, and every control's screen-reader name starts with the words

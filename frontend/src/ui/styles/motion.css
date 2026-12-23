@@ -1,5 +1,5 @@
 /* The app's own motion between two states it draws: a section folding open and shut in place, rows fading in as a list
-   shows more of them, and the screen changing. One way for each, here and nowhere else (designRules.test.ts checks),
+   shows more of them, the screen changing, and Process's cards. One way for each, here and nowhere else (designRules.test.ts checks),
    from the motion tokens. Sheets, popovers, menus and toasts move in their own stylesheets. docs/design.md (Motion)
    says how each moves. */
 
@@ -136,6 +136,33 @@
   translate: 0 var(--scrolled);
 }
 
+/* Process's cards (screens/process/swipe.ts): the one just handled swipes off to the right, whole, until all of it is out
+   of the window, and the next one is there under it. Undo brings it back the way it went. Coming back it settles on
+   --ease as everything does. Going off it keeps one speed: --ease covers four fifths of the way in the first quarter of
+   the time, so a card that never comes to rest in sight would be gone before it was seen to go. A hairline and a shadow
+   lift it off the card under it, which is the same colour. */
+.pxghost[data-leave] {
+  --to: calc(100vw - var(--at) + var(--space-12));
+  box-shadow: 0 0 0 1px var(--hairline), var(--shadow-3);
+  animation: screen-out calc(var(--dur-medium) + 2 * var(--dur-fast)) linear both;
+}
+
+.pxghost[data-enter] {
+  --from: calc(100vw - var(--at) + var(--space-12));
+  box-shadow: 0 0 0 1px var(--hairline), var(--shadow-3);
+  animation: screen-in calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) both;
+}
+
+/* A copy starts as the card stood: what fades in as it's drawn, such as the filled button's words, doesn't again. */
+.pxghost * {
+  animation: none !important;
+}
+
+/* The live card, in its place and taking input, unseen until its copy has come back over the card that was showing. */
+[data-under] {
+  opacity: 0;
+}
+
 @keyframes screen-in {
   from {
     transform: translateX(calc(var(--from) * var(--motion-distance)));
@@ -169,6 +196,13 @@
   }
 }
 
+/* Stays as it is for as long as the animation runs. */
+@keyframes stay {
+  to {
+    transform: none;
+  }
+}
+
 /* With reduced motion a fold opens and shuts at once, rows show at once, and the screen changes at once, the page left
    going as the new one shows (app/motion.ts doesn't ask for any of it either, and --motion-distance is 0). */
 @media (prefers-reduced-motion: reduce) {
@@ -183,5 +217,16 @@
   .pane[data-leave='back'] {
     transition: none;
     animation: none;
+  }
+  /* Undo's card is just there, and one handled stays put, with where the item went on it, for as long as it would have
+     taken to go, then is gone at once. shell.css cuts every animation short, so its length is set over that. */
+  .pxghost[data-enter] {
+    animation: none;
+  }
+
+  .pxghost[data-leave] {
+    overflow: clip;
+    box-shadow: none;
+    animation: stay calc(var(--dur-medium) + 2 * var(--dur-fast)) linear both !important;
   }
 }

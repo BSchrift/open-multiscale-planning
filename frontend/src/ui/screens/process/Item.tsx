@@ -36,6 +36,8 @@ import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 import { TagField } from '../../components/ds/TagField';
 import { useFieldError } from '../../components/ds/Controls';
+import { WentLabel } from './Went';
+import type { Went } from './Went';
 
 /** What on the card is open to change: the Tags field opened from Add details or its key shows until the card moves on. */
 export type Editing = 'title' | 'date' | 'notes' | 'tags' | null;
@@ -73,6 +75,8 @@ export function Item(props: {
   shortcut(key: string): string;
   /** Time's slider, shown under the title. */
   slider: ReactNode;
+  /** Where the item has just gone, drawn on the card as it swipes off. */
+  went: Went | null;
   /** When its block is on the calendar, as hold to create leaves one, and that filing keeps it. */
   when?: string | null;
   /** Every tag on this device, with how many items have it, for the Tags field. */
@@ -303,12 +307,13 @@ export function Item(props: {
           aria-keyshortcuts={phone ? undefined : props.shortcut('E')}
           onClick={() => setEditing('title')}
         >
-          <span>{task.title}</span>
+          <span className={props.went?.look === 'done' ? 'done' : undefined}>{task.title}</span>
           <span className="pen" aria-hidden="true">
             <Icon name="pen" />
           </span>
         </button>
       </h1>
+      {props.went && <WentLabel went={props.went} />}
       <span id={ids.hint} hidden>
         Edit title
       </span>

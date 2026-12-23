@@ -958,117 +958,59 @@
   display: none;
 }
 
-/* How a choice leaves the card (Leave.tsx). A copy of the item shrinks in place toward its top left. */
-[data-layout] .pxghost {
-  transform-origin: left top;
-  border-radius: var(--radius-card);
-  background: var(--card);
+/* Where the item went (Went.tsx), on its card as that swipes off: under the title, on Time's row, so nothing on the card
+   shifts, and at its left, the last of it to go out of sight. Its kind's look, or the look of the state it's in now. */
+[data-layout] .pxhead {
+  position: relative;
 }
 
-/* Made into a home: the new kind's edge and tint, before it shrinks. */
-[data-layout] .pxghost-home {
-  border-left: 3px solid var(--project);
-  background: var(--project-tint);
-}
-
-[data-layout] .pxghost-home.pxghost-practice {
-  border-left-color: var(--practice);
-  background: var(--practice-tint);
-}
-
-[data-layout] .pxghost-home.pxghost-goal {
-  border-left-color: var(--ink-2);
-  background: var(--wash);
-}
-
-/* Skipped: in the dialog's own layer, under the next item (Leave.tsx). */
-[data-layout] .pxghost-skip {
-  z-index: 0;
-}
-
-/* The chip that says where it went, in its kind's look: it grows in with the item's change, holds, then fades. */
-[data-layout] .pxleave {
-  position: fixed;
-  z-index: calc(var(--z-toast) + 1);
+[data-layout] .pxwent {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  max-width: 100%;
   padding: var(--space-2) var(--space-3);
   border-left: 3px solid var(--line);
   border-radius: var(--radius-control);
   background: var(--wash);
   color: var(--ink);
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
   font-weight: var(--fw-strong);
-  white-space: nowrap;
-  pointer-events: none;
-  transform-origin: left center;
-  animation: pxleave calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) forwards;
 }
 
-[data-layout] .pxleave-project {
+[data-layout] .pxitem:has(.pxwent) > .estslider {
+  visibility: hidden;
+}
+
+[data-layout] .pxwent-project {
   border-left-color: var(--project);
   background: var(--project-tint);
   color: var(--project-ink);
 }
 
-[data-layout] .pxleave-one_off {
+[data-layout] .pxwent-one_off {
   border-left: 3px dotted var(--oneoff);
   background: var(--oneoff-tint);
   color: var(--oneoff-ink);
 }
 
-[data-layout] .pxleave-practice {
-  border-left-color: var(--practice);
+[data-layout] .pxwent-practice {
+  border-left: 3px double var(--practice);
   background: var(--practice-tint);
+  color: var(--practice-ink);
 }
 
-[data-layout] .pxleave-goal {
+[data-layout] .pxwent-goal {
   border-left-color: var(--ink-2);
 }
 
-[data-layout] .pxleave-done {
-  padding: 0;
-  border: 0;
-  background: none;
-}
-
-@keyframes pxleave {
-  0% {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-  45% {
-    opacity: 1;
-    transform: none;
-  }
-  73% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes pxleavefade {
-  0% {
-    opacity: 0;
-  }
-  45%,
-  73% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-/* Less motion: fades only. The fade keeps its length: shell.css cuts every animation short for less motion, which took
-   the chip away before it ever showed. */
-@media (prefers-reduced-motion: reduce) {
-  [data-layout] .pxleave {
-    animation-name: pxleavefade;
-    animation-duration: calc(var(--dur-medium) + 2 * var(--dur-fast)) !important;
-  }
+/* Still in the Inbox, in the Inbox's look. */
+[data-layout] .pxwent-skip {
+  border-left: 3px dashed var(--ink-3);
 }
 
 /* The tag filter's slot in the top bar, where the count is: at rest only its quiet Tags button. It takes the room its

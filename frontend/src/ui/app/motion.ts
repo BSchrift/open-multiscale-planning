@@ -30,7 +30,8 @@ let moving: ScreenMove | null = null;
 /** Which change is bringing a page in, as a later one takes over. */
 const entering = new WeakMap<HTMLElement, ScreenMove>();
 
-const ms = (token: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(token)) || 0;
+/** A duration token, in milliseconds. */
+export const ms = (token: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(token)) || 0;
 
 /** How far a page is from where it rests, as a share of its width, as a change takes it over part way. */
 function offset(page: HTMLElement): string {

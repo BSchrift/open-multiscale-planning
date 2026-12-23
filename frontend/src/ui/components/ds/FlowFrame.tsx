@@ -40,7 +40,10 @@ export function FlowFrame(props: {
   const id = useId();
   // Where the steps don't all fit, as at the largest text, the current one is brought into view.
   const tabs = useRef<HTMLDivElement>(null);
-  useEffect(() => tabs.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }), [props.step]);
+  useEffect(() => {
+    // In braces: a browser can answer with a promise, which an effect may not return.
+    tabs.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [props.step]);
   // One tab stop: the arrows, Home and End go to a step and open it.
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
     const at = props.steps.findIndex((s) => s.id === props.step);

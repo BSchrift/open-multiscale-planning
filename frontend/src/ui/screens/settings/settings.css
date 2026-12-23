@@ -47,11 +47,14 @@
 .settinggroup .actionbar > .actionmsg:empty {
   display: none;
 }
+.settinggroup > .tagset {
+  padding-inline: var(--space-4);
+}
 /* A switch is pressed anywhere on its row. */
-.switchrow {
+.settingswitch {
   position: relative;
 }
-.switchrow .switch::after {
+.settingswitch .switch::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -194,8 +197,9 @@
   flex-wrap: wrap;
 }
 [data-layout='desktop'] .settings .delay {
-  flex-direction: row;
+  display: flex;
   align-items: center;
+  gap: var(--space-3);
 }
 [data-layout='desktop'] .settings .delay .between {
   flex-wrap: nowrap;

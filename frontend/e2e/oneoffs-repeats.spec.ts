@@ -189,6 +189,7 @@ for (const px of [17, 53]) {
     await form.getByRole('button', { name: 'Add one off' }).click();
     await expect(on.getByRole('checkbox', { name: 'Monday' })).toBeFocused();
     await expect(on.getByText('Choose at least one day.')).toBeInViewport({ ratio: 1 });
+    await expect(on.locator('.daychip').first()).toBeInViewport({ ratio: 1 });
     // The tab bar doesn't cover it.
     const [error, tabs] = await Promise.all([on.getByText('Choose at least one day.').boundingBox(), page.getByRole('navigation', { name: 'Main' }).boundingBox()]);
     expect(error!.y + error!.height).toBeLessThanOrEqual(tabs!.y);

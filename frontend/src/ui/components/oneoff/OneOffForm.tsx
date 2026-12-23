@@ -361,9 +361,10 @@ export function OneOffForm(props: {
   useEffect(() => {
     if (!problem) return;
     const field = form.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]');
-    field?.focus();
-    // The error under it comes into view too, with the field as long as both fit.
-    form.current?.querySelector('.fielderr')?.scrollIntoView?.({ block: 'nearest' });
+    field?.focus({ preventScroll: true });
+    // Its label and its error come into view with it while they fit; the field does whatever fits. Focus alone doesn't
+    // scroll to a field that already had it, as after a press on a button in Safari.
+    for (const el of [field?.closest('fieldset, .stack8, .textfield, .formrow'), form.current?.querySelector('.fielderr'), field]) el?.scrollIntoView?.({ block: 'nearest' });
   }, [problem]);
   const put = (patch: Partial<OneOffDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));

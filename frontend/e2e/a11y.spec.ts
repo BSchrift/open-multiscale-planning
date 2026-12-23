@@ -14,8 +14,18 @@ test.use({ timezoneId: 'America/Chicago' });
 
 /** Fails on every WCAG 2.2 A and AA violation axe finds on the page as it is, naming the screen, the rule and where. */
 async function check(page: Page, screen: string) {
-  // Once nothing is moving, so a sheet half faded in isn't judged on its way.
-  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
+  // Once nothing is moving, so a sheet half faded in isn't judged on its way. Asked again two frames on, since one just
+  // drawn may not have begun its fade the first time, and its words then read as faint as the fade is far along.
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const moving = () => document.getAnimations().filter((a) => a.playState === 'running').length;
+        const now = moving();
+        await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+        return now + moving();
+      }),
+    )
+    .toBe(0);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     // axe finishes its run in a page of its own, which the Mac app can't open, so there it finishes in this one. The app

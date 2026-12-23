@@ -128,9 +128,9 @@ describe('the larger ring as you add to the week', () => {
     await fits('2h 10m over');
     expect(pop()!.querySelector('svg')).toHaveClass('over');
     expect(arc('ffill').len).toBeCloseTo(1, 3);
-    // 2h 10m over, on the line inside, all of it just added.
+    // 2h 10m over, on the line inside, all of it just added, and drawn just long enough to be a line.
     expect(arc('flap').len).toBeCloseTo(130 / (98 * 60), 3);
-    expect(arc('fadd')).toEqual({ len: expect.closeTo(130 / (98 * 60), 3), end: expect.closeTo(130 / (98 * 60), 3) });
+    expect(arc('fadd')).toEqual({ len: expect.closeTo(0.025, 3), end: expect.closeTo(0.025, 3) });
   });
 
   it('plays for a time chosen in the popover, made longer only', async () => {

@@ -30,7 +30,7 @@ export interface FitAdd {
 /** The shortest the added part is drawn, as a share of the circle, reaching back over what was there before. */
 const SEEN = 0.05;
 /** The least it ends at, with next to nothing in the week or just past full. */
-const LEAST = 0.015;
+const LEAST = 0.025;
 /** What's left between it and what was there before, so they're told apart by more than their tone. */
 const SPLIT = 0.012;
 /** How far the ring keeps from the window's edges and what it keeps off, in pixels. */
@@ -65,8 +65,10 @@ export function FitPop(props: { add: FitAdd; ring(): Element | null; off(): Elem
     // Below the status bar, where the flow starts at the accessibility text sizes, with the small ring scrolled away.
     const top = props.ring()!.closest('.flowpane')?.getBoundingClientRect().top ?? 0;
     const [ringX, ringY] = [small.left + small.width / 2, small.top + small.height / 2];
-    const x = Math.max(half, Math.min(innerWidth - half, ringX));
-    let y = Math.max(top + half, Math.min(innerHeight - half, ringY));
+    // Where it first showed, for as long as it shows, though the small ring moves along as the words beside it change.
+    const last = was.current;
+    const x = last?.x ?? Math.max(half, Math.min(innerWidth - half, ringX));
+    let y = last?.y ?? Math.max(top + half, Math.min(innerHeight - half, ringY));
     const off = props.off()?.getBoundingClientRect();
     if (off && off.left < x + half && off.right > x - half && off.top < y + half && off.bottom > y - half) {
       y = off.bottom + half;
@@ -82,11 +84,10 @@ export function FitPop(props: { add: FitAdd; ring(): Element | null; off(): Elem
     // Out of the small ring and back into it while that's in sight, and in its own place while it isn't.
     const seen = document.elementFromPoint?.(ringX, ringY)?.closest('.fitbar, .fitline');
     const away = { opacity: 0, transform: `translate(${seen ? ringX - x : 0}px, ${seen ? ringY - y : 0}px) scale(${small.width / box.offsetWidth})` };
-    const last = was.current;
-    const start = last ? { opacity: last.opacity, transform: `translate(${last.x - x}px, ${last.y - y}px) ${last.transform.replace('none', '')}` } : away;
+    const start = last ? { opacity: last.opacity, transform: `translateY(${last.y - y}px) ${last.transform.replace('none', '')}` } : away;
     const whole = { opacity: 1, transform: 'none' };
-    // It fades late as it shrinks, so it covers the small ring until it's near its size.
-    const going = { opacity: 0.8, offset: 1 - fades / 2 / duration };
+    // It fades in the second half of its shrink, so it covers the small ring until it's near its size.
+    const going = { opacity: 1, offset: 1 - fades / 2 / duration };
     const run = box.animate([{ ...start, easing }, { ...whole, offset: appears / duration }, { ...whole, offset: 1 - fades / duration }, going, away], duration);
     run.finished.then(props.onGone, () => undefined);
     return () => {

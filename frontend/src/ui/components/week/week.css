@@ -458,12 +458,14 @@
 }
 
 [data-layout] .fitpop .fitring .flap {
-  stroke-width: 0.75;
+  stroke-width: 0.6;
 }
 
 [data-layout] .fitpop .fitring.over .fadd {
   stroke: var(--card);
-  stroke-width: 1.5;
+  stroke-width: 1.1;
+  /* Drawn new as a second add takes the week past full, before the ring has closed. */
+  animation: fade-in var(--dur-slow) var(--ease);
 }
 
 /* In the drawing, so it grows with the ring and always fits in it. */

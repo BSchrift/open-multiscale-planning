@@ -70,6 +70,7 @@ export function TaskEditor(props: {
   const [added, setAdded] = useState(0);
   const [error, setError] = useState('');
   const tie = useFieldError(error !== NOT_ADDED && error);
+  // The last one added and where it went, since the next one starts afresh.
   const [last, setLast] = useState('');
   const titleRef = useRef<HTMLInputElement | null>(null);
   const options = plan && ctx ? sortedMilestones(plan, ctx).filter((m) => !m.dropped_at) : [];
@@ -108,7 +109,7 @@ export function TaskEditor(props: {
     setNotes('');
     setMilestone(props.milestoneId ?? null);
     setAdded((n) => n + 1);
-    setLast(name);
+    setLast(`${name} to ${options.find((m) => m.id === milestone)?.title ?? 'Project end'}`);
     // Ready for the next one, however this one was added.
     titleRef.current?.focus();
   };

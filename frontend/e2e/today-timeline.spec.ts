@@ -2,7 +2,7 @@
 // a block's length, both one still to come and the one under way.
 
 import { expect, test } from './platform';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, settled as screensLoaded, touchDrag, withClockStill } from './seed';
 import { openBlock, phoneView, showNow, todayRead } from './today';
 import type { Seed } from './seed';
@@ -628,6 +628,29 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   await expect(placed).toHaveCount(0);
   await waiting();
   expect(errors).toEqual([]);
+});
+
+test("desktop: Capture beside a draft is narrow, so Send to and Milestone take a line each, Milestone's × beside its choice", async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'On phone every field takes its own line');
+  await open(page, [planned, project, { type: 'milestone', id: 'm', fields: { project_id: 'p', title: 'First draft', due: '2026-11-20' } }]);
+  await settled(page);
+  const at = await pressOnDay(page, '17:50', false);
+  await expect(page.locator('.cev.holddraft')).toHaveAttribute('title', '5:45pm to 6:45pm');
+  await letGo(page, at, false);
+  const capture = page.getByRole('dialog', { name: 'Capture' });
+  await capture.getByRole('button', { name: 'Add details' }).click();
+  await capture.getByRole('combobox', { name: 'Send to' }).selectOption('Annual report');
+  await capture.getByRole('button', { name: 'Add to milestone' }).click();
+  await capture.getByRole('combobox', { name: 'Milestone' }).selectOption('First draft');
+  await settled(page);
+  await page.screenshot({ path: info.outputPath('capture-draft-milestone.png') });
+  const box = async (l: Locator) => (await l.boundingBox())!;
+  const to = await box(capture.getByRole('combobox', { name: 'Send to' }));
+  const choice = await box(capture.getByRole('combobox', { name: 'Milestone' }));
+  const off = await box(capture.getByRole('button', { name: 'Remove from milestone' }));
+  expect(choice.y).toBeGreaterThan(to.y + to.height);
+  expect(off.y).toBe(choice.y);
+  expect(off.x).toBeGreaterThan(choice.x + choice.width);
 });
 
 test('a press held on time gone by drafts nothing, and a toast says why; a quick press drafts nothing either', async ({ page }, info) => {

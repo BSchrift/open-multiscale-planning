@@ -133,7 +133,7 @@ test("Add task's Add and Cancel stay at the foot of its sheet, where Add adds", 
   await inReach(sheet, top, [sheet.getByLabel('Title'), sheet.getByRole('button', { name: 'Add' }), sheet.getByRole('button', { name: 'Cancel' })]);
   await sheet.getByLabel('Title').fill('Proof the dough');
   await sheet.getByRole('button', { name: 'Add' }).click();
-  await expect(sheet.getByText('Added Proof the dough.')).toBeVisible();
+  await expect(sheet.getByText('Added Proof the dough to Make a starter.')).toBeVisible();
 });
 
 test("the task popup's Save and Cancel stay above the keyboard, with its name on the screen", async ({ page }, info) => {

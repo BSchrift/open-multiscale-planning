@@ -135,7 +135,7 @@ final class TaskPopupUITests: ShellTestCase {
         let add = app.webButton("Add")
         app.clearOfTheKeyboard([title, add])
         add.tap()
-        exists(app.webText("Added Proof the dough."))
+        exists(app.webText("Added Proof the dough to A starter that rises."))
     }
 
     func testATimeEstimatesValueOpensTheSystemsWheelInAPopoverThatSetsTheTimeAsItTurns() {

@@ -89,7 +89,7 @@ test('answers the overdue question and adds and edits tasks on a project', async
   if (phone) await expectTapTarget(editor.getByRole('combobox', { name: 'Milestone' }));
   await editor.getByLabel('Title').fill('Proof the dough');
   await editor.getByRole('button', { name: 'Add' }).click();
-  await expect(editor.getByText('Added Proof the dough.')).toBeVisible();
+  await expect(editor.getByText('Added Proof the dough to Make a starter.')).toBeVisible();
   if (phone) await expectTapTarget(editor.getByRole('button', { name: 'Close' }));
   await editor.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -126,6 +126,14 @@ test('a project\'s Add task goes to Project end, unless Add to milestone puts th
   if (phone) await to.click();
   else await to.press('Enter');
   await expect(choice).toBeFocused();
+  // Enter again, before one is chosen, doesn't add the task.
+  if (!phone) {
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(choice).toBeFocused();
+    await expect(title).toHaveValue('Buy flour');
+  }
   if (phone) {
     await expectTapTarget(choice);
     await expectTapTarget(off);
@@ -140,14 +148,14 @@ test('a project\'s Add task goes to Project end, unless Add to milestone puts th
   await expect(to).toBeFocused();
   await expect(choice).toHaveCount(0);
   await title.press('Enter');
-  await expect(editor.getByText('Added Buy flour.')).toBeVisible();
+  await expect(editor.getByText('Added Buy flour to Project end.')).toBeVisible();
 
   // Under a milestone, and the next one starts at Project end again.
   await title.fill('Buy a banneton');
   await to.click();
   await choice.selectOption('First loaf');
   await title.press('Enter');
-  await expect(editor.getByText('Added Buy a banneton.')).toBeVisible();
+  await expect(editor.getByText('Added Buy a banneton to First loaf.')).toBeVisible();
   await expect(to).toBeVisible();
   await to.click();
   await expect(choice).toHaveValue('');

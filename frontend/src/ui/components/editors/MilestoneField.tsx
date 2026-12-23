@@ -44,7 +44,15 @@ export function MilestoneField(props: {
         Milestone
       </label>
       <div className="whenline">
-        <select ref={land} id={id} className="field" value={value} onChange={(event) => onChange(event.target.value)}>
+        <select
+          ref={land}
+          id={id}
+          className="field"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          // On a Mac, Enter on a closed select sends its form, so one meant to open a choice just shown would add the task.
+          onKeyDown={(event) => event.key === 'Enter' && !value && event.preventDefault()}
+        >
           <option value="">Choose a milestone</option>
           {props.milestones.map((m) => (
             <option key={m.id} value={m.id}>

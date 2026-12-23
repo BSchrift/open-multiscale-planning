@@ -459,7 +459,7 @@ test('adds a goal, a project and a task offline, and finishes a task', async ({ 
   const editor = page.getByRole('dialog', { name: 'Add task' });
   await editor.getByLabel('Title').fill('Proof the dough');
   await editor.getByRole('button', { name: 'Add' }).click();
-  await expect(editor.getByText('Added Proof the dough.')).toBeVisible();
+  await expect(editor.getByText('Added Proof the dough to Make a starter.')).toBeVisible();
   await editor.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('button', { name: 'Edit task Proof the dough, 1h' })).toBeVisible();
   await page.getByRole('checkbox', { name: 'Feed the starter done' }).click();

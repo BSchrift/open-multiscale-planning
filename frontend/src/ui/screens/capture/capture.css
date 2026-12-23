@@ -296,6 +296,11 @@
   width: min(420px, calc(100vw - var(--space-4)));
 }
 
+/* Too narrow for Send to and Milestone, with its ×, side by side. */
+[data-layout='desktop'] .capoverlay.beside .capplace {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-layout='desktop'] .capsheet {
     transition: none;

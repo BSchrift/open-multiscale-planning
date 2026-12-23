@@ -16,6 +16,7 @@ import { memoAttachments, taskAttachments } from '../../../core/queries';
 import { isSignedIn, syncStatus } from '../../../core/sync';
 import type { Attachment } from '../../../core/types';
 import { recorded } from '../../../core/undo';
+import { useDrawn } from '../../app/drawn';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { Sheet } from '../Sheet';
 import { useToast } from '../Toast';
@@ -174,7 +175,10 @@ export function Attachments(props: {
   const { taskId, memoId, onWrite, offer } = props;
   const { platform, clock } = useApp();
   const toast = useToast();
-  const rows = useQuery((sql) => (memoId ? memoAttachments(sql, memoId) : taskAttachments(sql, taskId ?? '')), [taskId, memoId]).data ?? [];
+  const read = useQuery((sql) => (memoId ? memoAttachments(sql, memoId) : taskAttachments(sql, taskId ?? '')), [taskId, memoId]).data;
+  const rows = read ?? [];
+  // The last of a task's popup to be read, so opening one ends here.
+  useDrawn('popup.open', !!read);
   const label = useId();
   const create = useMutation((w, fields: Omit<Attachment, 'id' | 'task_id' | 'memo_id'>) =>
     w.create('attachment', memoId ? { memo_id: memoId, ...fields } : { task_id: taskId ?? null, ...fields }),

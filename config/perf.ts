@@ -33,7 +33,7 @@ export interface Kpi {
   floorMs?: number;
   /** Kept for trends and never compared or gated: sync.push, whose wait of 2 to 10 seconds hides a slower push. */
   trendOnly?: true;
-  /** Measured nowhere yet, so a run that leaves it out is expected. */
+  /** Measured nowhere, so a run that leaves it out is expected. */
   notYetMarked?: true;
   targets: readonly Target[];
 }
@@ -86,9 +86,11 @@ export const KPIS: readonly Kpi[] = [
     targets: [t(['mac'], 13, 21, 22, 'empty'), t(['mac'], 11, 20, 22), t(['mac'], 13, 21, 22, 'five-year')],
   },
   {
-    name: 'capture.control', label: 'Capture from Control Center', section: 'capture', unit: 'ms', kind: 'launch', floorMs: 100, notYetMarked: true,
+    name: 'capture.control', label: 'Capture from Control Center', section: 'capture', unit: 'ms', kind: 'launch', floorMs: 100,
     targets: [t(['iphone'], 400, 700, 1000, 'background'), t(['iphone'], 1200, 2000, 2500, 'not-running')],
   },
+  // iOS starts the share extension and gives it no word of the tap, and the app isn't running to time it, so nothing in
+  // CI can: only a real phone's screen recording shows it (docs/performance.md, "What isn't marked").
   { name: 'capture.share', label: 'Share to the Inbox', section: 'capture', unit: 'ms', kind: 'launch', floorMs: 5, notYetMarked: true, targets: [t(['iphone'], 150, 300, 500)] },
   {
     name: 'capture.key', label: 'Type in capture', section: 'capture', unit: 'ms', kind: 'repeatable', floorMs: 2,
@@ -179,17 +181,18 @@ export const KPIS: readonly Kpi[] = [
       t(['iphone'], 400, 600, 900, 'five-year'),
     ],
   },
-  // Task popup and Process
-  quick('popup.open', 'Open a task', 'popup', ACTION, { notYetMarked: true }),
-  quick('popup.save', 'Save a task', 'popup', ACTION, { notYetMarked: true }),
-  quick('process.step', 'A Process step', 'popup', ACTION, { notYetMarked: true }),
+  // Task popup and Process. These and the drag and planning ones below are measured since 23 December 2026, so their
+  // targets are still the starting points.
+  quick('popup.open', 'Open a task', 'popup', ACTION),
+  quick('popup.save', 'Save a task', 'popup', ACTION),
+  quick('process.step', 'A Process step', 'popup', ACTION),
   // Calendar drag and drop, and Plan the week
   {
-    name: 'drag.frame', label: 'Drag frame', section: 'drag', unit: 'ms', kind: 'repeatable', floorMs: 2, notYetMarked: true,
+    name: 'drag.frame', label: 'Drag frame', section: 'drag', unit: 'ms', kind: 'repeatable', floorMs: 2,
     targets: [t(DESKTOP, 16, 33, 50), t(['web-phone'], 16, 33, 66), t(['iphone'], 16, 33, 50)],
   },
-  quick('drag.drop', 'Drop to saved', 'drag', ACTION, { notYetMarked: true }),
-  quick('plan.step', 'A Plan the week step', 'drag', [[80, 150, 250], [150, 300, 450], [120, 200, 350]], { notYetMarked: true }),
+  quick('drag.drop', 'Drop to saved', 'drag', ACTION),
+  quick('plan.step', 'A Plan the week step', 'drag', [[80, 150, 250], [150, 300, 450], [120, 200, 350]]),
   // Sync, by network
   {
     name: 'sync.send', label: 'Push to the server', section: 'sync', unit: 'ms', kind: 'repeatable', floorMs: 25,
@@ -219,7 +222,7 @@ export const KPIS: readonly Kpi[] = [
   },
   // Notifications, memory, web bytes
   {
-    name: 'notify.action', label: 'Notification action to recorded', section: 'other', unit: 'ms', kind: 'launch', floorMs: 25, notYetMarked: true,
+    name: 'notify.action', label: 'Notification action to recorded', section: 'other', unit: 'ms', kind: 'launch', floorMs: 25,
     targets: [t(['iphone'], 300, 600, 1000, 'background'), t(['iphone'], 1500, 2500, 3500, 'not-running'), t(['mac'], 100, 200, 300)],
   },
   {

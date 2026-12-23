@@ -1,9 +1,11 @@
 import XCTest
 
+private let measured = "io.github.bschrift.multiscale.measured."
+
 /**
  * The iPhone's performance KPIs (docs/performance.md), for scripts/test-perf-ios.sh only: a year of history loaded as a
- * sync would and as the app's first launch leaves it, then launches, capture, the screens and coming back to the app,
- * timed by the app's own marks, which it keeps for the test page to hand back as one line, PERF iphone {…}. Each
+ * sync would and as the app's first launch leaves it, then launches, capture, the screens, a task opened and saved,
+ * Process, coming back to the app, and Capture from the Control Center button's intent, timed by the app's own marks, which it keeps for the test page to hand back as one line, PERF iphone {…}. Each
  * launch's start is the app's too: from its web view's navigation to Today interactive. And battery's busy minute and
  * idle soak, as PERF battery {…}. Nothing here is checked against a target.
  */
@@ -51,6 +53,24 @@ final class PerfUITests: XCTestCase {
             }
             app.tapWeb("Today")
         }
+        // What it captured above, each opened, renamed and saved, then processed: a third as often, since each is slower.
+        let inbox = app.webButton(startingWith: "Inbox, ")
+        for _ in 0..<(rounds / 3) {
+            let row = app.webButton("Buy")
+            onTab("Inbox", label: inbox.label, row, in: app)
+            timed("popup.open") { row.tap() }
+            let name = app.page.textFields["Name"]
+            app.tapWeb("Rename Buy", until: name)
+            app.type(" stamps", into: name)
+            timed("popup.save") { app.tapWeb("Save") }
+        }
+        let process = app.page.buttons.matching(NSPredicate(format: "label MATCHES 'Process [0-9]+ items?'")).firstMatch
+        exists(process)
+        process.tap()
+        for _ in 0..<(rounds / 3) {
+            timed("process.step") { app.tapWeb("Mark done") }
+        }
+        app.tapWeb("Exit")
         for _ in 0..<5 {
             XCUIDevice.shared.press(.home)
             app.activate()
@@ -58,14 +78,54 @@ final class PerfUITests: XCTestCase {
         }
         app.terminate()
 
+        var numbers = try measures(from: checks)
+        checks.tapWeb("Keep measures", until: checks.webText("keeping"))
+        checks.terminate()
+
+        // The Control Center button's intent: as it launches the app, then with the app in the background.
+        let control = XCUIApplication()
+        control.launchEnvironment["MULTISCALE_CONTROL"] = "YES"
+        for _ in 0..<launches {
+            control.launchLoaded()
+            exists(control.captureField, timeout: launchPatience)
+            control.tapWeb("Cancel")
+            control.terminate()
+        }
+        control.launchLoaded()
+        exists(control.captureField, timeout: launchPatience)
+        for _ in 0..<(rounds / 3) {
+            control.tapWeb("Cancel")
+            XCTAssertTrue(control.captureField.waitForNonExistence(timeout: patience), "Capture is still open")
+            XCUIDevice.shared.press(.home)
+            timed("capture.control") { control.activate() }
+            exists(control.captureField)
+        }
+        control.terminate()
+
+        // Apart from the session's, whose starts and memory those launches would change.
+        let pressed = try measures(from: checks)["measures"] as? [String: Any] ?? [:]
+        var all = numbers["measures"] as? [String: Any] ?? [:]
+        for (name, values) in pressed where name.hasPrefix("capture.control") { all[name] = values }
+        numbers["measures"] = all
+        let json = try JSONSerialization.data(withJSONObject: numbers, options: [.sortedKeys])
+        print("PERF iphone \(String(decoding: json, as: UTF8.self))")
+    }
+
+    /// Does `action`, then waits for the measure it ends in, by the app's word alone (BridgeViewController.swift).
+    private func timed(_ kpi: String, file: StaticString = #filePath, line: UInt = #line, by action: () -> Void) {
+        let measure = XCTDarwinNotificationExpectation(notificationName: measured + kpi)
+        action()
+        XCTAssertEqual(XCTWaiter.wait(for: [measure], timeout: patience), .completed, "\(kpi) was never measured", file: file, line: line)
+    }
+
+    /// Launches the test page, which hands back what the app has kept since it was last told to keep measures.
+    private func measures(from checks: XCUIApplication) throws -> [String: Any] {
         checks.launchLoaded()
         exists(checks.webText("ready"), timeout: launchPatience)
         checks.tapWeb("Measures")
         let line = checks.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'measures:'")).firstMatch
         exists(line, timeout: 120)
-        let numbers = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line.label.dropFirst("measures:".count).utf8)) as? [String: Any])
-        let json = try JSONSerialization.data(withJSONObject: numbers, options: [.sortedKeys])
-        print("PERF iphone \(String(decoding: json, as: UTF8.self))")
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line.label.dropFirst("measures:".count).utf8)) as? [String: Any])
     }
 
     /**

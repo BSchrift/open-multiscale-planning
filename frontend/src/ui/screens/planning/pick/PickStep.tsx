@@ -12,6 +12,7 @@ import { removeBlock } from '../../../../core/blocks';
 import { betweenOf, dayFields } from '../../../../core/dayList';
 import { hours } from '../../../../core/dayWords';
 import { numbersWords } from '../../../../core/weekNumbers';
+import { inputNow, perf } from '../../../../core/perf';
 import { applyPlanChange, dropMilestone, markMilestoneDone, minutesLeft, moveMilestone } from '../../../../core/plan';
 import type { PlanChange, ProjectPlan, RecordWrite } from '../../../../core/plan';
 import { getRecord, newId, setWeekPick, weekPickId, weekPlanId } from '../../../../core/records';
@@ -34,6 +35,7 @@ import { placeBlock } from '../../../../core/blocks';
 import { slotInstants } from '../../../../core/slots';
 import type { Slot } from '../../../../core/slots';
 import type { Layout } from '../../../app/registry';
+import { useDrawn } from '../../../app/drawn';
 import { useApp, useMutation } from '../../../app/store';
 import { useToast } from '../../../components/Toast';
 import type { ToastStep } from '../../../components/Toast';
@@ -195,6 +197,8 @@ export function PickStep(
       Object.values(droppedHere).map((x) => x.row),
     );
   }, [data, model, clock, filter, later, droppedHere]);
+  // plan.step's end: a pick, an estimate or the step just opened, drawn.
+  useDrawn('plan.step', !!view, view);
   if (!data || !model || !view) return null;
   const { open, use, weekPlan, numbers } = model;
 
@@ -282,6 +286,8 @@ export function PickStep(
     const ids = new Set(rows.map((r) => r.c.task.id));
     const ahead = data.blocks.filter((b) => b.task_id && ids.has(b.task_id) && instantMs(b.start) > clock.now());
     const what = rows.length === 1 ? rows[0]!.title : tasks(rows.length);
+    // One that asks isn't timed, since the answer is a person's time.
+    if (!ahead.length) perf.start('plan.step', inputNow());
     const answer = ahead.length ? await unpickAsk.ask(what, ahead.length, rows.length > 1) : 'keep';
     if (answer === 'cancel') return;
     const off = answer === 'take' ? ahead : [];
@@ -311,6 +317,7 @@ export function PickStep(
       aimSetting(ONE_OFFS_BUCKET, 'One offs', data.settings.one_offs_weekly_aim),
     ],
     add: async (row) => {
+      perf.start('plan.step', inputNow());
       if (!(later && row.c.task.later_on)) {
         changeBy(row.title, row.adds, 'added');
         void pickWrite.run(row.c.task.id, row.adds);
@@ -466,6 +473,7 @@ export function PickStep(
       return create('task', fields, choice ? minutes : null, `Added ${fields.title} to One offs${inWeekWords(minutes, choice)}.`, false, choice === 'next' ? after : week);
     },
     saveTime: async (row, minutes, estimate, when) => {
+      perf.start('plan.step', inputNow());
       const t = row.c.task;
       const left = t.remaining_min != null;
       const estChanged = estimate !== minutesLeft(t);

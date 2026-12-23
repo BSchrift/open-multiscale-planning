@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { perf } from '../core/perf';
 import type { Reminder } from '../core/types';
 
 // Stands in for the native side. Each test acts as iOS through `fire`.
@@ -480,6 +481,21 @@ describe('sign-in and deep links', () => {
     platform.hotkey!.onCapture(() => captures++);
     expect(captures).toBe(1);
     expect(links).toEqual([]);
+  });
+
+  it("times Capture from the Control Center button's press, and only one just made", async () => {
+    const platform = await createCapacitorPlatform();
+    let captures = 0;
+    platform.hotkey!.onCapture(() => captures++);
+    const now = Math.round(performance.timeOrigin + performance.now());
+    for (const at of ['', `?at=${now - 3_600_000}`, `?at=${now + 3_600_000}`]) {
+      native.fire('appUrlOpen', { url: `multiscale://capture${at}` });
+      expect(perf.pending('capture.control')).toBeUndefined();
+    }
+    native.fire('appUrlOpen', { url: `multiscale://capture?at=${now - 900}` });
+    expect(perf.pending('capture.control')).toBeCloseTo(now - 900 - performance.timeOrigin, 0);
+    expect(captures).toBe(4);
+    perf.reset();
   });
 });
 

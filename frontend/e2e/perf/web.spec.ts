@@ -1,5 +1,5 @@
 // The browser's performance KPIs (docs/performance.md), on the runner's build of each target: capture, the screens, the
-// heap after them, and cold and warm starts with the bytes a first load fetches. Run by scripts/test-perf.sh. A scenario
+// heap after them, a task's popup, Process, a drag on Today, Plan the week, and cold and warm starts with the bytes a first load fetches. Run by scripts/test-perf.sh. A scenario
 // is its data, and the nightly's conditions after a +: one-year+offline with the browser offline once loaded, and
 // one-year+cpu6x with the phone's CPU 6 times slower, for low-end phones. The scenario busy is battery's busy minute
 // (battery.ts).
@@ -12,8 +12,8 @@ import type { Browser, Page } from '@playwright/test';
 import type { Platform } from '../../../config/perf';
 import { inTurn } from '../../scripts/perf-stats';
 import { signIn } from '../api';
-import { BATTERY_ZONE, batteryData, busyMinute, DATA_SCENARIOS, kb, launchSynced, standInApi } from './battery';
-import { capture, CPU, heapMb, interleave, LAUNCHES, openLaunched, purgeFileCache, Results, scenarioData, SCENARIOS, screens, settled, slowCpu, targets } from './harness';
+import { busyMinute, DATA_SCENARIOS, kb, launchSynced, standInApi } from './battery';
+import { capture, CPU, drag, heapMb, interleave, interleaveLater, LAUNCHES, NOON_ZONE, openLaunched, plan, popup, processStep, purgeFileCache, Results, scenarioData, SCENARIOS, screens, settled, slowCpu, targets } from './harness';
 
 test.describe.configure({ timeout: 3_600_000 });
 
@@ -21,7 +21,7 @@ test.describe.configure({ timeout: 3_600_000 });
 const SLOW_4G = { offline: false, latency: 150, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 };
 
 for (const scenario of DATA_SCENARIOS) {
-  test(`${scenario}: capture, screens, heap and starts`, async ({ browser, playwright }, info) => {
+  test(`${scenario}: capture, screens, heap, popup, Process, drag, planning and starts`, async ({ browser, playwright }, info) => {
     const platform = info.project.name as Platform;
     const phone = platform === 'web-phone';
     const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, launchOptions } = info.project.use;
@@ -31,7 +31,7 @@ for (const scenario of DATA_SCENARIOS) {
     const cpu = condition === 'cpu6x' ? 6 : CPU;
     const builds = await Promise.all(
       targets().map(async (target) => {
-        const context = await browser.newContext({ ...device, baseURL: target.url });
+        const context = await browser.newContext({ ...device, baseURL: target.url, timezoneId: NOON_ZONE });
         const page = await context.newPage();
         await openLaunched(page, data);
         // Slowed only now: the seed and its first launch are setup, not timed.
@@ -45,10 +45,13 @@ for (const scenario of DATA_SCENARIOS) {
 
     await interleave(builds, capture, phone);
     await interleave(builds, screens, phone);
-    for (const { page, results } of builds) {
-      results.add('mem.heap', [await heapMb(page)]);
-      await page.context().close();
-    }
+    for (const { page, results } of builds) results.add('mem.heap', [await heapMb(page)]);
+    await interleaveLater(builds, popup, phone);
+    await interleaveLater(builds, processStep, phone);
+    await interleaveLater(builds, drag, phone);
+    // Its way in is Week's, which the phone has no tab for.
+    if (!phone) await interleaveLater(builds, plan, phone);
+    for (const { page } of builds) await page.context().close();
 
     // Starts: a profile per build that holds the data as its first launch left it, copied without its HTTP cache for
     // each cold launch, then reloaded warm. Launches take turns between the builds, as the actions do.
@@ -105,10 +108,10 @@ if (SCENARIOS.includes('busy')) {
     const phone = platform === 'web-phone';
     const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = info.project.use;
     const target = targets().find((t) => t.name === 'this') ?? targets()[0]!;
-    const context = await browser.newContext({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL: target.url, timezoneId: BATTERY_ZONE });
+    const context = await browser.newContext({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL: target.url, timezoneId: NOON_ZONE });
     const api = await standInApi(context, target.url);
     const page = await context.newPage();
-    await openLaunched(page, batteryData());
+    await openLaunched(page, scenarioData('one-year'));
     await signIn(page);
     await page.reload();
     await settled(page);

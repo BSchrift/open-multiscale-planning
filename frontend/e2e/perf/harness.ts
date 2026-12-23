@@ -18,10 +18,12 @@ import type { Locator, Page } from '@playwright/test';
 import { parse } from 'yaml';
 import type { Platform } from '../../../config/perf';
 import { loadRetention } from '../../../config/retention';
+import { formatClock } from '../../src/core/clock';
+import { toInstant } from '../../src/core/dates';
 import { emptyAccount, historyChanges, keptHistory } from '../../src/core/history-testing';
 import type { RecordChange } from '../../src/core/types';
 import { inTurn, untilDone } from '../../scripts/perf-stats';
-import { openWithHistory, readRecord } from '../seed';
+import { grabMouse, openWithHistory, pane, readRecord } from '../seed';
 
 const num = (name: string, fallback: number) => (process.env[name] ? Number(process.env[name]) : fallback);
 export const SAMPLES = num('PERF_SAMPLES', 100);
@@ -43,13 +45,46 @@ export const targets = (): Target[] =>
     return { name: name!, url: url! };
   });
 
-/** The scenario's account, ending now, as history-testing.ts makes them. */
+/** The scenario's account, ending now, as history-testing.ts makes them, with the work the actions below need. */
 export function scenarioData(scenario: string): RecordChange[] {
   const now = Date.now();
-  if (scenario === 'empty') return emptyAccount(now);
-  if (scenario === 'one-year') return historyChanges({ weeks: 52, now });
-  if (scenario === 'five-year') return historyChanges({ weeks: 260, now });
+  if (scenario === 'empty') return [...emptyAccount(now), ...work(now)];
+  if (scenario === 'one-year') return [...historyChanges({ weeks: 52, now }), ...work(now)];
+  if (scenario === 'five-year') return [...historyChanges({ weeks: 260, now }), ...work(now)];
   throw new Error(`No data for the scenario ${scenario}: use empty, one-year or five-year.`);
+}
+
+/**
+ * The time zone the runs put the app in: one where it's about noon, so the block two hours on stays on today and no new
+ * day starts during a run, whatever hour it starts. GitHub can start a scheduled run many hours late, and in UTC a run
+ * after 10 pm put the block on tomorrow, where battery's busy minute waited for midnight with the 5-minute timer
+ * syncing. Etc/GMT's signs are the reverse of the offsets'.
+ */
+const ahead = 12 - new Date().getUTCHours();
+export const NOON_ZONE = ahead === 0 ? 'Etc/UTC' : `Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`;
+
+/** The one off whose block, two hours from now, is dragged, and the one that planning picks and takes out. */
+export const BLOCK_TASK = 'Return the books';
+const PICK_TASK = 'Paint the fence';
+/** A block tomorrow, which the Mac's notification answers make longer, out of sight of what's timed. */
+export const ANSWER_BLOCK = 'perf-answer';
+
+function work(now: number): RecordChange[] {
+  const quarter = 15 * 60_000;
+  const start = Math.ceil((now + 2 * 3_600_000) / quarter) * quarter;
+  const c = formatClock({ wall: now, counter: 0, device: 'perf' });
+  const fields = (f: Record<string, unknown>) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, { v, c }]));
+  const block = (id: string, from: number): RecordChange => ({
+    type: 'time_block',
+    id,
+    fields: fields({ task_id: 'perf-block-task', start: toInstant(from), end: toInstant(from + 3_600_000), tz: NOON_ZONE }),
+  });
+  return [
+    { type: 'task', id: 'perf-block-task', fields: fields({ kind: 'one_off', title: BLOCK_TASK, estimate_min: 60 }) },
+    { type: 'task', id: 'perf-pick-task', fields: fields({ kind: 'one_off', title: PICK_TASK, estimate_min: 30 }) },
+    block('perf-block', start),
+    block(ANSWER_BLOCK, start + 86_400_000),
+  ];
 }
 
 /**
@@ -181,6 +216,84 @@ export const screens: Action = async (page, phone) => {
   }
 };
 
+const tab = (page: Page, name: string): Locator => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: new RegExp(`^${name}`) });
+
+/** Opens an item capture made, changes its time and saves it: popup.open and popup.save. */
+export const popup: Action = async (page) => {
+  await tab(page, 'Inbox').click();
+  await pane(page, 'Inbox').getByRole('button', { name: 'Buy', exact: true }).first().click();
+  await waitForMeasure(page, 'popup.open');
+  const dialog = page.getByRole('dialog', { name: 'Buy', exact: true });
+  const time = dialog.getByRole('slider', { name: 'Time estimate' });
+  await time.press(Number(await time.inputValue()) > 0 ? 'ArrowLeft' : 'ArrowRight');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await waitForMeasure(page, 'popup.save');
+  await expect(dialog).toHaveCount(0);
+  await keep(page);
+};
+
+/** Marks one of the items capture made done in Process, which brings the next: process.step. */
+export const processStep: Action = async (page) => {
+  await tab(page, 'Inbox').click();
+  await pane(page, 'Inbox').getByRole('button', { name: /^Process \d+ items$/ }).click();
+  const card = page.getByRole('dialog', { name: 'Process Inbox' });
+  await card.getByRole('button', { name: 'Mark done', exact: true }).click();
+  await waitForMeasure(page, 'process.step');
+  await card.getByRole('button', { name: 'Exit' }).click();
+  await expect(card).toHaveCount(0);
+  await keep(page);
+};
+
+/** Drags the block on Today's timeline an hour later, and back the next time: drag.frame for each move drawn, and drag.drop. */
+export const drag: Action = async (page, phone) => {
+  await tab(page, 'Today').click();
+  const block = pane(page, 'Today').getByRole(phone ? 'slider' : 'button', { name: new RegExp(`^${BLOCK_TASK}, `) });
+  await block.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const box = (await block.boundingBox())!;
+  const from = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
+  const later = !moved.get(page);
+  await grabMouse(page, from);
+  // An hour is the block's own height. In steps, each a move of its own once the page has drawn the last.
+  for (let step = 1; step <= DRAG_STEPS; step++) {
+    await page.mouse.move(from.x, from.y + ((later ? 1 : -1) * box.height * step) / DRAG_STEPS);
+    await waitForMeasure(page, 'drag.frame', step);
+  }
+  await page.mouse.up();
+  await waitForMeasure(page, 'drag.drop');
+  moved.set(page, later);
+  await keep(page);
+};
+const DRAG_STEPS = 6;
+const moved = new WeakMap<Page, boolean>();
+
+/** Picks a one off for the week and takes it out, then goes on to Schedule and back, in Plan the week: plan.step, four times. */
+export const plan: Action = async (page) => {
+  const steps = page.getByRole('navigation', { name: 'Planning steps' });
+  if (!(await steps.isVisible())) {
+    await tab(page, 'Week').click();
+    await pane(page, 'Week').getByRole('button', { name: /^(Start planning|Plan next week)$/ }).click();
+    const pick = steps.getByRole('button', { name: /Pick/ });
+    if ((await pick.getAttribute('aria-current')) !== 'step') {
+      await pick.click();
+      await waitForMeasure(page, 'plan.step');
+    }
+  }
+  const time = page.locator('li[data-task="perf-pick-task"] .tp');
+  for (const act of [
+    () => time.click(),
+    async () => {
+      await time.click();
+      await page.getByRole('dialog', { name: PICK_TASK }).getByRole('button', { pressed: true }).click();
+    },
+    () => steps.getByRole('button', { name: /Schedule/ }).click(),
+    () => steps.getByRole('button', { name: /Pick/ }).click(),
+  ]) {
+    await takeMeasures(page);
+    await act();
+    await waitForMeasure(page, 'plan.step');
+    await keep(page);
+  }
+};
 // Each action ends by moving its measures out of the page into here, where the round collects them, so the page's list
 // stays short and the next wait counts only new ones.
 const pending = new WeakMap<Page, Record<string, number[]>>();
@@ -219,14 +332,14 @@ async function attempt(action: Action, page: Page, phone: boolean) {
  * Warms each build up, then takes SAMPLES rounds' worth from them in turn, ROUND actions at a time, each round starting
  * with the next (AB BA, or ABC BCA CAB), so none always goes first.
  */
-export async function interleave(builds: { page: Page; results: Results }[], action: Action, phone: boolean) {
+export async function interleave(builds: { page: Page; results: Results }[], action: Action, phone: boolean, samples = SAMPLES, warmup = WARMUP) {
   const began = Date.now();
-  const rounds = Math.ceil(SAMPLES / ROUND);
+  const rounds = Math.ceil(samples / ROUND);
   for (const { page } of builds) {
-    for (let i = 0; i < WARMUP; i++) await attempt(action, page, phone);
+    for (let i = 0; i < warmup; i++) await attempt(action, page, phone);
     collect(page);
   }
-  for (let round = 0; round * ROUND < SAMPLES; round++) {
+  for (let round = 0; round * ROUND < samples; round++) {
     for (const { page, results } of inTurn(builds, round)) {
       for (let i = 0; i < ROUND; i++) await attempt(action, page, phone);
       for (const [name, values] of Object.entries(collect(page))) results.add(name, values);
@@ -234,4 +347,27 @@ export async function interleave(builds: { page: Page; results: Results }[], act
     // The pace, so a run that's slow or stuck shows where.
     if ((round + 1) % 5 === 0 || round + 1 === rounds) console.log(`${action.name}: round ${round + 1} of ${rounds} after ${Math.round((Date.now() - began) / 1000)} s`);
   }
+}
+
+/**
+ * The actions whose marks came on 23 December 2026, each for a third of the samples, since each takes several times as
+ * long as a capture. A base from before then has no marks for them, so it's left out, and this checkout's numbers come
+ * with nothing to compare.
+ */
+export async function interleaveLater(builds: { page: Page; results: Results }[], action: Action, phone: boolean) {
+  const marked = [];
+  for (const build of builds) {
+    if (build.results.target === 'this' || (await marks(build.page, action, phone))) marked.push(build);
+    else console.log(`${action.name}: ${build.results.target} is from before its marks`);
+  }
+  await interleave(marked, action, phone, Math.ceil(SAMPLES / 3), Math.ceil(WARMUP / 4));
+}
+
+/** Whether a build makes the action's measures. */
+async function marks(page: Page, action: Action, phone: boolean): Promise<boolean> {
+  const made = await action(page, phone).then(() => true, () => false);
+  for (let i = 0; !made && i < 3; i++) await page.keyboard.press('Escape');
+  await takeMeasures(page);
+  collect(page);
+  return made;
 }

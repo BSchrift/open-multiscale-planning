@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { addWeeks, formatMinutes, formatTime, formatWeekRange, formatWeekday, localDate, weekStart } from '../../../core/dates';
+import { inputNow, perf } from '../../../core/perf';
 import { autoPickedOneOffs, minutesLeft } from '../../../core/plan';
 import { addPlanningMinutes, finishWeek, schedulePlanning, stopPlanning, weekPlanningId } from '../../../core/planning';
 import { inboxCount } from '../../../core/queries';
@@ -174,7 +175,10 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
 
   const go = (n: number) => {
     if (n !== 2) setScheduleDay(undefined);
-    setStep(Math.max(0, Math.min(STEPS.length - 1, n)));
+    const to = Math.max(0, Math.min(STEPS.length - 1, n));
+    // plan.step ends where the step it opens is drawn with its data, in the step itself.
+    if (to !== step) perf.start('plan.step', inputNow());
+    setStep(to);
   };
   const pickNext = toSchedule ? NEXT[1] : 'Continue to review';
   const next = (n: number) => (n === 1 ? pickNext : NEXT[n]);

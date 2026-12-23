@@ -116,15 +116,39 @@ event's own timestamp, a pointer's click from its pointerdown, so time the page 
 | `sync.send` | A push's request sent | Its reply | `core/sync.ts` |
 | `sync.push` | The first change a push carries, committed | That push's reply, after a failed try too | `core/syncRunner.ts`, `core/sync.ts` |
 | `sync.pull` | A sync starting | A screen drawn with what it brought; dropped when it brought nothing | `core/syncRunner.ts`, `ui/app/store.tsx` |
+| `popup.open` | The press that opens a task, from a row or a calendar's block | Its popup drawn, attachments and all | `ui/components/task/TaskName.tsx`, `ui/screens/today/DayTimeline.tsx`, `ui/screens/week/Desktop.tsx`, `ui/components/attachments` |
+| `popup.save` | Save's pointerdown | The change committed, the popup closed and the toast drawn | `ui/screens/task` |
+| `process.step` | The press or key that makes a choice | The choice committed and the next card drawn | `ui/screens/process` |
+| `drag.frame` | A pointermove while a block or card is dragged on Today or Week | The next frame after it's handled | `ui/components/weekgrid/drop.ts` |
+| `drag.drop` | The pointerup that drops a block somewhere new | The change committed and the toast drawn | `ui/components/weekgrid/drop.ts` |
+| `plan.step` | In Plan the week, another step opened, or on Pick tasks a task picked, taken out or its time saved | The step drawn with it | `ui/screens/planning` |
+| `capture.control` | The Control Center button's intent starting | The capture field focused, drawn | `ios/App/Shared/OpenCapture.swift`, `platform/capacitor.ts`, `ui/screens/capture` |
 | `notify.action` | A notification's answer reaching the app | The answer committed | `ui/app/reminders.ts` |
 
 The start KPIs, `start.cold` and `start.warm`, run from the launch to `today:interactive`: navigation start on the web
 and of the iPhone app's web view, and the launch time the test records for the Mac app. `sync.first` stays the history-scale test's first sync.
 
-Still to mark: `popup.open` and `popup.save` in the task popup, `process.step` in Process, `drag.frame` and `drag.drop`
-on Today's timeline and Week, and `plan.step` in Plan the week, whose screens were being changed when the marks went
-in; `capture.control` and `capture.share`, which start in the iPhone's extensions. `e2e/perf-marks.spec.ts` and
-`electron/e2e/perf-marks.spec.ts` check that each action makes exactly one measure.
+The task popup's, Process's, the drags', planning's and Control Center's came on 23 December 2026. What needs an answer
+first isn't timed, since the wait is a person's: a drop that lands on another block, or a task taken out of the week
+with blocks still to come. Nor is a press that changes nothing, a refused drop, or the last card in Process, which
+brings no next one. `e2e/perf-marks.spec.ts` and `electron/e2e/perf-marks.spec.ts` check that each action makes exactly
+one measure.
+
+`capture.control` leaves out iOS's own part, from the tap to the intent starting, which includes launching the app when
+it isn't running: iOS tells the app nothing about the tap. The intent runs in the app's process and puts its time in the
+link it opens Capture with. When it launched the app, its time is from before the page's own, which the timeline can't
+hold, so it's no User Timing measure and is only kept for the iPhone's runner, as `capture.control:launch`.
+
+#### What isn't marked
+
+- **`capture.share`.** What a person waits for is iOS starting the share extension, a process of its own that has no
+  word of when Multiscale was tapped, while the app isn't running to time anything. What the extension does after that,
+  writing one small file, is a small part of it. A Simulator starts extensions unreliably
+  ([docs/testing/iphone-native.md](testing/iphone-native.md)), and the runner's build leaves them out. A screen
+  recording of a real phone shows it.
+- **`notify.action` on the iPhone.** The mark starts when the page hears the answer, once iOS has woken or launched the
+  app and its web view, which is most of what its targets are about, and iOS gives no time for the tap. So the runner
+  reports the Mac app's alone, whose main process hears the answer at once.
 
 ### The KPIs' data
 
@@ -164,7 +188,8 @@ read too. It's report-only: it fails when a spec can't run, never on a timing.
   serves them; the Mac app's is the build it ships, with its data folder filled before it starts. `BASE=<commit>`
   builds that commit too, takes samples from the two in turns of 10, alternating which goes first, and compares them.
 - **Samples:** `PERF_SAMPLES` per KPI per build (100), after `PERF_WARMUP` actions thrown away (20), and
-  `PERF_LAUNCHES` cold and warm starts (5). A cold web start is a copy of a profile that holds the data, without its
+  `PERF_LAUNCHES` cold and warm starts (5). A third of that for the task popup, Process, the drag, planning and the
+  notification's answer, each of which takes several times as long as a capture. A cold web start is a copy of a profile that holds the data, without its
   HTTP cache; a cold Mac start is the first launch of a pair.
 - **Results:** the raw samples, a summary per build and, with a base, the comparison as the PR comment shows it, in
   `frontend/test-results/perf`.
@@ -206,7 +231,7 @@ from 12 December to the morning of 13 December were left out too: Done on the ph
 from #503 until #573 fixed it.
 
 Left as they were: the iPhone's cold and warm starts, whose runs timed the test's launches rather than the app's until
-#578, so they wait for two weeks of its runs; what nothing measures yet, such as the iPhone with five years, Week on a
+#578, so they wait for two weeks of its runs; what nothing measured then, such as the iPhone with five years, Week on a
 phone, the task popup, Process, drag and drop, Plan the week and notifications; `sync.first`, which stays the
 history-scale budget; `web.initial`'s 200 KB, which blocks; the battery budgets, set on 12 December; and the server's
 per-route targets, which come from staging's logs.
@@ -289,7 +314,10 @@ changed since the last run, and on a PR when someone adds the `perf-ios` label, 
 loads a year of history from the test page as a sync would and as the first launch leaves it, expiries filled in and
 what has expired removed, as the browser runner does, launches the app 5 times (the first after install cold, the rest
 warm, each from its web view's navigation to Today interactive, as on the web), then captures and goes through the
-screens 30 times each and comes back to the app 5 times. The app keeps its measures where the test page reads them
+screens 30 times each, opens, renames and saves 10 tasks, processes 10, and comes back to the app 5 times. After that,
+the Control Center button's intent runs as the app launches, 5 times, and as it comes back, 10 times, reported as the
+scenarios `not-running` and `background`; the debug build runs it, since CI's Simulator can't be relied on to press the
+button. The app keeps its measures where the test page reads them
 back, since XCUITest can't read the app's page: a debug switch the test page sets, which nothing else does. The app's
 peak memory and memory warnings come from the diagnostics plugin's report of that session, and the web view's peak from
 the Mac's side, where the Simulator's processes run (its resident size, near enough its footprint). Then the same on
@@ -489,8 +517,8 @@ carry both ways. Their numbers go to `perf-data` and the performance dashboard's
   next, as when someone pauses between them. It counts the CPU time (the browser's page and GPU processes, or all the
   Mac app's), the sync bytes and the syncs: six.
 
-Both runs put the app in a time zone where it's about noon (`BATTERY_ZONE`), so the busy minute's block, two hours on,
-stays on today, and no new day starts during a run, whatever hour the nightly starts: GitHub can start a scheduled run
+Both runs put the app in a time zone where it's about noon (`NOON_ZONE`), as the runner's others do, so the block the
+busy minute moves, two hours on, stays on today, and no new day starts during a run, whatever hour the nightly starts: GitHub can start a scheduled run
 hours late, and a run after 10 pm UTC once waited for midnight to find the block, syncing every 5 minutes meanwhile.
 
 A history from before retention fills in every record's expiry at its first launch and pushes them a few hundred

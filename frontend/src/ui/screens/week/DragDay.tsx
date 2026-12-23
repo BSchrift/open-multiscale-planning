@@ -11,7 +11,7 @@ import { NowLine } from '../../components/NowLine';
 import { OutcomeTag } from '../../components/blocks/Outcome';
 import { blockClass, BlockMarks, blockState, LOOK } from '../../components/ds/Block';
 import { Icon } from '../../components/ds/Icon';
-import { clearLane, columnStyle, dayName, holdToDrag, MORE_INSET, MORE_PX, overLane, overlapGroups, overlapNote, shownColumns, slotRange, useWidth } from '../../components/weekgrid';
+import { clearLane, columnStyle, dayName, holdToDrag, MORE_INSET, MORE_PX, overLane, overlapGroups, overlapNote, shownColumns, slotRange, timeDrop, useWidth } from '../../components/weekgrid';
 import type { GridGhost, PlacedBlock } from '../../components/weekgrid';
 import { MoreButton } from '../../components/weekgrid/MoreButton';
 import { DraftBlock, HoldRing, overlapWords, useHoldToCreate } from '../../components/weekgrid/holdCreate';
@@ -114,7 +114,7 @@ export function DragDay(props: {
   /** What the draft would share its time with: blocks and calendar events on the day. */
   const sharing = held ? [...props.blocks, ...ctx.busy].filter((o) => o.date === date && o.start < held.end && held.start < o.end) : [];
   // Measured from the drawn track each move, so zoom and scrolling during the drag can't shift the block.
-  const track = (key: string, event: ReactPointerEvent, apply: (minutes: number) => void, done?: () => void, tap?: () => void, off?: () => void) => {
+  const track = (key: string, event: ReactPointerEvent, apply: (minutes: number) => void, done?: (e: PointerEvent) => void, tap?: () => void, off?: () => void) => {
     event.preventDefault();
     event.stopPropagation();
     const day = (event.currentTarget as HTMLElement).closest('.day');
@@ -132,7 +132,7 @@ export function DragDay(props: {
         if (out) {
           setPreview(null);
           off?.();
-        } else done?.();
+        } else done?.(e);
       },
       ...(tap ? { tap } : {}),
       cancel: () => {
@@ -179,9 +179,9 @@ export function DragDay(props: {
           if (on.commit) setPreview({ id: key, slot: latest });
           else on.change(latest);
         },
-        () => {
+        (dropped) => {
           if (!on.commit || (latest.start === slot.start && latest.end === slot.end)) return setPreview(null);
-          const saved = on.change(latest);
+          const saved = timeDrop(dropped, () => on.change(latest));
           if (saved instanceof Promise) void saved.then((ok) => ok === undefined && setPreview(null));
         },
         mode === 'move' ? on.open : undefined,

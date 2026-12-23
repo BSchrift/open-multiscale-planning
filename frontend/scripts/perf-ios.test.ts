@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { batteryRaws, iphoneRaw } from './perf-ios';
+import { batteryRaws, iphoneRaws } from './perf-ios';
 
 describe("the iPhone run's numbers", () => {
   it('turns the PERF line into samples: the measures, each launch to Today interactive, and memory', () => {
@@ -8,7 +8,8 @@ describe("the iPhone run's numbers", () => {
       peakMb: 180,
       warnings: 0,
     })}\nmore noise`;
-    const raw = iphoneRaw(line, 'one-year', 410);
+    const [raw, ...more] = iphoneRaws(line, 'one-year', 410);
+    expect(more).toEqual([]);
     expect(raw).toEqual({
       target: 'this',
       platform: 'iphone',
@@ -17,8 +18,19 @@ describe("the iPhone run's numbers", () => {
     });
   });
 
+  it('puts Capture from Control Center with the app in the background and not running in scenarios of their own', () => {
+    const line = `PERF iphone ${JSON.stringify({ measures: { 'capture.save': [60], 'capture.control': [300, 320], 'capture.control:launch': [1400] }, peakMb: null, warnings: null })}`;
+    const raws = (scenario: string) => iphoneRaws(line, scenario).map((r) => [r.scenario, r.samples]);
+    expect(raws('one-year')).toEqual([
+      ['one-year', { 'capture.save': [60] }],
+      ['background', { 'capture.control': [300, 320] }],
+      ['not-running', { 'capture.control': [1400] }],
+    ]);
+    expect(raws('one-year+older').map(([scenario]) => scenario)).toEqual(['one-year+older', 'background+older', 'not-running+older']);
+  });
+
   it('says so when the test printed no numbers', () => {
-    expect(() => iphoneRaw('nothing here', 'one-year')).toThrow(/no PERF iphone line/);
+    expect(() => iphoneRaws('nothing here', 'one-year')).toThrow(/no PERF iphone line/);
   });
 });
 

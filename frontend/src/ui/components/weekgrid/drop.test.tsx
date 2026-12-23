@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { holdDown } from '../../app/testing';
-import { GRAB_PX, HOLD_MS, holdToDrag } from './drop';
+import { perf } from '../../../core/perf';
+import { GRAB_PX, HOLD_MS, holdToDrag, timeDrop } from './drop';
 
 /** A block with holdToDrag on its press and a click of its own, noting what each part of a press calls. */
 function block(pointerType = 'mouse') {
@@ -163,5 +164,48 @@ describe('a press on a block that moves', () => {
     still.move(100, 102);
     fireEvent.pointerCancel(window, { pointerId: 1, pointerType: 'touch' });
     expect(still.calls).toEqual(['haptic', 'lift', 'cancel']);
+  });
+});
+
+describe("the drag's KPIs", () => {
+  const measured = (name: string) => performance.getEntriesByName(name, 'measure').length;
+  const painted = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 20)));
+  const letGo = { timeStamp: 5 } as PointerEvent;
+  // The drags above are measured too, once their frames are drawn.
+  beforeEach(async () => {
+    await painted();
+    performance.clearMeasures();
+  });
+
+  it('measures each move that drags, and none before it lifts', async () => {
+    const b = block();
+    b.down();
+    b.move(101, 100);
+    await painted();
+    expect(measured('drag.frame')).toBe(0);
+    b.move(100 + GRAB_PX, 100);
+    b.move(100 + GRAB_PX, 120);
+    b.up(100 + GRAB_PX, 120);
+    await painted();
+    expect(b.calls.filter((c) => c.startsWith('drag'))).toHaveLength(2);
+    expect(measured('drag.frame')).toBe(2);
+  });
+
+  it("measures a drop once it's saved, and hands back the save", async () => {
+    expect(await timeDrop(letGo, async () => 'moved')).toBe('moved');
+    await painted();
+    expect(measured('drag.drop')).toBe(1);
+  });
+
+  it('measures no drop that was refused, nor one that stopped to ask', async () => {
+    await timeDrop(letGo, async () => undefined);
+    timeDrop(letGo, () => undefined);
+    // As the question about two blocks at the same time does (BothAsk.tsx).
+    await timeDrop(letGo, async () => {
+      perf.cancel('drag.drop');
+      return 'moved';
+    });
+    await painted();
+    expect(measured('drag.drop')).toBe(0);
   });
 });

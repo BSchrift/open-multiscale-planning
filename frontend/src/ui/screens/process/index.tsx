@@ -30,6 +30,7 @@ import { backlogTitle, fileToBacklog } from '../../../core/backlog';
 import { setLater } from '../../../core/later';
 import { applyPlanChange, dueAfter, effectiveDue, msReached, sortedMilestones } from '../../../core/plan';
 import type { PlanChange, RecordWrite, Stretch } from '../../../core/plan';
+import { inputNow, perf } from '../../../core/perf';
 import type { InboxRow } from '../../../core/queries';
 import { getRecord, setWeekPick, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
@@ -480,12 +481,16 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   ) => {
     if (busy.current) return false;
     busy.current = true;
+    perf.start('process.step', inputNow());
     const from = document.activeElement;
     // Anything typed on the card and not yet saved is saved to this item first.
     const kept = !pending.current || (await pending.current());
     const done = !kept ? undefined : run ? await write.run(run) : null;
     busy.current = false;
-    if (done === undefined) return false;
+    if (done === undefined) {
+      perf.cancel('process.step');
+      return false;
+    }
     const reverse = done?.reverse ?? null;
     const { change } = options;
     const changes: UndoStep[] =
@@ -530,6 +535,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       refocusFor.current = queue[step.idx]?.id;
     }
     toast.show(says(), { undo: () => undoFromToast(entry) });
+    // It ends with the next card drawn, so a choice that keeps this one, or the last, isn't a step.
+    if (step.idx !== s.idx && queue[step.idx]) perf.stopAfterPaint('process.step');
+    else perf.cancel('process.step');
     if (!queue[step.idx]) finish(step);
     return true;
   };

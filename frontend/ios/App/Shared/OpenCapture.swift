@@ -11,10 +11,12 @@ struct OpenCapture: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        // With when it began, so the page can time it to Capture drawn (capture.control in docs/performance.md).
+        let began = Int(Date().timeIntervalSince1970 * 1000)
         // Capacitor's Notification.Name.capacitorOpenURL, spelled out because the widget doesn't link Capacitor.
         NotificationCenter.default.post(
             name: Notification.Name("CapacitorOpenURLNotification"),
-            object: ["url": URL(string: "multiscale://capture")!, "options": [:] as [String: Any]]
+            object: ["url": URL(string: "multiscale://capture?at=\(began)")!, "options": [:] as [String: Any]]
         )
         return .result()
     }

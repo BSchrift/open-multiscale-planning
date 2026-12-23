@@ -88,6 +88,14 @@ class BridgeViewController: CAPBridgeViewController {
             content?.addUserScript(WKUserScript(source: BatteryMarks.counting, injectionTime: .atDocumentStart, forMainFrameOnly: true))
             battery = BatteryMarks(webView)
         }
+        // PerfUITests times Capture from the Control Center button's intent on, since CI's Simulator can't be relied on to
+        // press the button (NativeUITests.swift). iOS runs it in the app once that's in front, and so does this.
+        if ProcessInfo.processInfo.environment["MULTISCALE_CONTROL"] != nil {
+            NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+                guard #available(iOS 18.0, *) else { return }
+                Task { @MainActor in _ = try? await OpenCapture().perform() }
+            }
+        }
         if ProcessInfo.processInfo.environment["MULTISCALE_TOASTS_STAY"] != nil {
             content?.addUserScript(WKUserScript(source: "window.multiscaleToastsStay = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }

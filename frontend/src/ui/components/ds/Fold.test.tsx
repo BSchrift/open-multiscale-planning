@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Fold } from './Fold';
 
@@ -86,6 +86,23 @@ describe('Fold', () => {
     expect(toggle()).toHaveFocus();
     await land();
     expect(screen.getByRole('link', { name: 'Buy milk' })).toBeInTheDocument();
+  });
+
+  // jsdom gives focus to what's hidden, which a browser doesn't, so this reads whether it was (e2e/motion.spec.ts has the
+  // focus itself).
+  it('is out of hiding and in reach as its content is drawn, so a field in it can take focus then', async () => {
+    const drawnIn: string[] = [];
+    function Field() {
+      useLayoutEffect(() => void drawnIn.push(`hidden ${fold().hidden}, inert ${fold().hasAttribute('inert')}`), []);
+      return <input aria-label="Date" autoFocus />;
+    }
+    const { rerender } = render(<Fold id="done-list" open={false}><Field /></Fold>);
+    moving = true;
+    rerender(<Fold id="done-list" open><Field /></Fold>);
+    expect(drawnIn).toEqual(['hidden false, inert false']);
+    expect(screen.getByRole('textbox', { name: 'Date' })).toHaveFocus();
+    await land();
+    expect(screen.getByRole('textbox', { name: 'Date' })).toHaveFocus();
   });
 
   it('opens again on a second tap while it closes, and stays open when the first motion ends', async () => {
@@ -189,20 +206,19 @@ describe('Fold', () => {
     tall.mockRestore();
   });
 
-  it('takes back the gap beside it before it first shows, so nothing below jumps by the gap as it starts to open', async () => {
+  it('takes back the gap beside it before it starts to ease open, so nothing below jumps by the gap', async () => {
     render(<Toggle start={false} />);
     moving = true;
     const changes: string[] = [];
     const log = (records: MutationRecord[]) => {
-      for (const r of records) changes.push(r.attributeName === 'hidden' ? (r.oldValue === null ? 'hidden' : 'shown') : r.attributeName!);
+      for (const r of records) changes.push(r.attributeName!);
     };
     const watch = new MutationObserver(log);
-    watch.observe(fold(), { attributes: true, attributeOldValue: true, attributeFilter: ['style', 'hidden'] });
+    watch.observe(fold(), { attributes: true, attributeFilter: ['style', 'data-shut'] });
     await act(async () => toggle().click());
     log(watch.takeRecords());
     watch.disconnect();
-    expect(changes.indexOf('style')).toBeGreaterThan(-1);
-    expect(changes.indexOf('style')).toBeLessThan(changes.indexOf('shown'));
+    expect(changes).toEqual(['style', 'data-shut']);
   });
 
   it('closes at once with reduced motion', async () => {

@@ -82,7 +82,7 @@ describe.each(['desktop', 'phone'] as const)('tags on Today, on %s', (layout) =>
     expect(pills(cleaning)).toEqual(['#errands']);
     expect(await blockNamed(/^Send the forecast, 7pm to 8pm, One off\./)).toHaveClass('veiled');
     // The block under way is never veiled, and doesn't match.
-    const now = await blockNamed(/^Draft chapter five, 1:30pm to 3pm, Project, tags: writing\./);
+    const now = await blockNamed(/^Now, Draft chapter five, 1:30pm to 3pm, Project, tags: writing\./);
     expect(now).not.toHaveClass('veiled');
     if (layout === 'desktop') expect(screen.getByText('Quiz night').closest('.cev')).toHaveClass('veiled');
     // One of the day's four blocks and its event has the tag; the status the title points at says so.
@@ -114,18 +114,24 @@ describe.each(['desktop', 'phone'] as const)('tags on Today, on %s', (layout) =>
   });
 });
 
-describe('tags on desktop Today’s lists', () => {
-  it('For today and Next up keep only the items with the chosen tag, with their other tags', async () => {
+describe.each(['desktop', 'phone'] as const)('tags on Today’s list of the day, on %s', (layout) => {
+  it("For today keeps only the items with the chosen tag, what's left from before this week too, with their other tags", async () => {
     filtered({ tags: ['home'], match: 'any' });
     await open(
       async (w) => {
         await w.create('task', { kind: 'one_off', title: 'Mend the gate', schedule: { type: 'once', from: DAY }, next_due: DAY, tags: ['home', 'weekend'] }, 'o1');
         await w.create('task', { kind: 'one_off', title: 'Return the drill', schedule: { type: 'once', from: DAY }, next_due: DAY, tags: ['errands'] }, 'o2');
+        // Left from before this week, one with the tag and one without.
+        await w.create('task', { kind: 'one_off', title: 'Oil the hinges', schedule: { type: 'once', from: '2026-10-30' }, next_due: '2026-10-30', tags: ['home'] }, 'o3');
+        await w.create('task', { kind: 'one_off', title: 'Post the parcel', schedule: { type: 'once', from: '2026-10-30' }, next_due: '2026-10-30', tags: ['errands'] }, 'o4');
       },
+      { layout },
     );
     const list = await screen.findByRole('region', { name: 'For today' });
     expect(within(list).getByText('Mend the gate')).toBeInTheDocument();
     expect(within(list).queryByText('Return the drill')).toBeNull();
+    // Its count is what the filter shows: Mend the gate, and one of the two left over.
+    expect(list.querySelector('.dlcount')).toHaveTextContent(/^2$/);
     expect([...list.querySelectorAll('.tagpill')].map((p) => p.textContent)).toEqual(['#weekend']);
   });
 });

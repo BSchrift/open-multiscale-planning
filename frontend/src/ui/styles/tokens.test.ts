@@ -152,7 +152,7 @@ const OVER: [string, string, string, number][] = [
 
 describe('the colour tokens', () => {
   it('are the 27 roles, the 16 tag colours, the colours derived from the roles and the shadows, in dark under the same names', () => {
-    const colours = [...light.keys()].filter((name) => !/^--(font|fw-|fs-|lh-|space-|radius-|border-|edge|tap|icon-|mark|z-|dur-|ease|pt)/.test(name));
+    const colours = [...light.keys()].filter((name) => !/^--(font|fw-|fs-|lh-|space-|radius-|border-|edge|tap|icon-|mark|z-|dur-|ease|motion-|pt)/.test(name));
     expect(colours.sort()).toEqual([...colourNames].sort());
     expect([...themes.dark.keys()].sort()).toEqual(colours.sort());
     expect(themes.chosenDark).toEqual(themes.dark);

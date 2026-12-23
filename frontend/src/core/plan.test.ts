@@ -238,10 +238,18 @@ describe('changing cadence', () => {
     expect(effectiveDue(reportPlan({ end: '2027-03-31' }), loaf, ctx)).toBe(on);
   });
 
-  it('turning it off clears the one-off dates', () => {
+  it('turning it off keeps this stretch to its end date and clears the one-off dates after it', () => {
     const next = changeCadence({ ...was, plan_stretch: { one_offs: [{ start: '2026-11-01', end: '2026-12-01' }] } }, null, 'end', '2026-10-30');
     expect(next.plan_cadence).toBeNull();
+    expect(next.plan_stretch.one_offs).toEqual([{ start: '2026-08-01', end: '2026-10-31' }]);
+    expect(currentStretch(next, '2026-10-30')).toEqual({ start: '2026-08-01', end: '2026-10-31' });
+    expect(currentStretch(next, '2026-11-01')).toBeNull();
+  });
+
+  it('turning it off between stretches leaves no stretch', () => {
+    const next = changeCadence(cadence({ every: 1, unit: 'quarters', anchor: '2026-11-15' }), null, 'end', '2026-11-01');
     expect(next.plan_stretch.one_offs).toEqual([]);
+    expect(currentStretch(next, '2026-11-01')).toBeNull();
   });
 
   it('with no current stretch, the first stretch starts on the chosen date', () => {
@@ -493,6 +501,18 @@ describe('the candidates for a week', () => {
       { ...once('used-up', '2026-11-06'), remaining_min: 0 },
     ];
     expect(autoPickedOneOffs(list, '2026-11-02').map((t) => t.id)).toEqual(['in', 'spans', 'no-time']);
+  });
+
+  it('starts a project task or an Inbox item given a day in the week as picked too', () => {
+    const on = (from: string) => ({ schedule: { type: 'once' as const, from, to: null } });
+    const list = [
+      task('proj', null, 1, on('2026-11-04')),
+      task('inbox', null, 1, { kind: 'inbox', project_id: null, ...on('2026-11-05') }),
+      task('proj-later', null, 1, on('2026-11-12')),
+      task('proj-undated', null, 1),
+      task('planning', null, 1, { kind: 'planning', ...on('2026-11-04') }),
+    ];
+    expect(autoPickedOneOffs(list, '2026-11-02').map((t) => t.id)).toEqual(['proj', 'inbox']);
   });
 
   it('adds a suggestion where a milestone is overdue or due soon, in full', () => {

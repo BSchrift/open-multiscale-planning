@@ -124,6 +124,13 @@ const actionTypeId = (actions: readonly ReminderAction[]) => `reminder-${nativeI
 /** iOS keeps only the soonest 64 pending notifications per app. */
 const PENDING_LIMIT = 64;
 
+/** The soonest that iOS keeps, a list soonest first. Past the limit the latest heads-ups go first, as missing one costs least. */
+function withinLimit(reminders: readonly Reminder[]): Reminder[] {
+  const over = reminders.length - PENDING_LIMIT;
+  const dropped = new Set(over > 0 ? reminders.filter((r) => r.until).slice(-over) : []);
+  return reminders.filter((r) => !dropped.has(r)).slice(0, PENDING_LIMIT);
+}
+
 function capacitorNotifications(): Notifications {
   const responses = channel<ReminderResponse>();
   void LocalNotifications.addListener('localNotificationActionPerformed', ({ actionId, notification }: ActionPerformed) => {
@@ -138,7 +145,7 @@ function capacitorNotifications(): Notifications {
       // Scheduling asks for permission by itself when undecided, and the first run decides when that happens.
       if ((await LocalNotifications.checkPermissions()).display !== 'granted') return;
       // One past date makes iOS reject the whole batch, and time passes between planning and getting here.
-      const due = reminders.filter((r) => Date.parse(r.at) > Date.now()).slice(0, PENDING_LIMIT);
+      const due = withinLimit(reminders.filter((r) => Date.parse(r.at) > Date.now()));
       const wanted = new Set(due.map((r) => nativeId(r.id)));
       // Only what the new list drops is cancelled. The rest stay pending until scheduling the same id replaces them in
       // place, so a reminder still wanted is never missing, even if the app is suspended or a call fails part way.
@@ -173,6 +180,11 @@ function capacitorNotifications(): Notifications {
       const native = ids.map(nativeId);
       await LocalNotifications.cancel({ notifications: native.map((id) => ({ id })) });
       await LocalNotifications.removeDeliveredNotificationsById({ ids: native });
+    },
+    async clear() {
+      const { notifications: pending } = await LocalNotifications.getPending();
+      if (pending.length > 0) await LocalNotifications.cancel({ notifications: pending.map(({ id }) => ({ id })) });
+      await LocalNotifications.removeAllDeliveredNotifications();
     },
     scheduled: async () => (await LocalNotifications.getPending()).notifications.flatMap((n) => (n.extra as { reminder?: Reminder } | null)?.reminder ?? []),
     onResponse: responses.on,

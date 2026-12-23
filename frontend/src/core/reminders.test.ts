@@ -243,6 +243,78 @@ describe('time passing and what cancels what', () => {
   });
 });
 
+describe('a heads-up before a block starts or ends', () => {
+  const off = { ...settings, block_start: false, check_in: false, block_end: false };
+  const headsUps = (blocks: BlockRow[], lead = 5, at = clock) => remindersToSchedule(blocks, off, [], at, {}, 0, lead);
+  const running = (over: Partial<BlockRow> = {}) => block('a', day('10:00'), day('11:00'), { started_at: day('10:00'), ...over });
+  const at1030 = fixedClock(day('10:30'));
+
+  it('comes the lead time before the start, naming the block and the time, with no buttons', () => {
+    expect(headsUps([a])).toEqual([
+      { id: 'reminder:a:before_start', kind: 'before_start', block_id: 'a', at: day('09:55'), until: day('10:00'), title: 'Paint the fence', body: 'Starts at 10am', actions: [] },
+    ]);
+    expect(headsUps([a], 15)[0]).toMatchObject({ at: day('09:45'), body: 'Starts at 10am' });
+  });
+
+  it('is off unless given a lead time, and leaves the other reminders as they are', () => {
+    expect(remindersToSchedule([a], off, [], clock)).toEqual([]);
+    const both = remindersToSchedule([a], settings, [], clock, {}, 0, 5).map((r) => r.kind);
+    expect(both).toEqual(['before_start', 'block_start', 'check_in', 'block_end']);
+  });
+
+  it('says the time in the clock’s zone, as the app does', () => {
+    const chicago = fixedClock('2026-11-02T09:00:00Z', 'America/Chicago');
+    expect(headsUps([block('c', day('14:30'), day('15:30'))], 5, chicago)[0]!.body).toBe('Starts at 8:30am');
+  });
+
+  it('before the start, skips a block started early, answered, on away dates or whose time has passed', () => {
+    expect(headsUps([{ ...a, started_at: day('09:30') }]).map((r) => r.kind)).toEqual(['before_end']);
+    expect(headsUps([{ ...a, result: 'done' }])).toEqual([]);
+    expect(remindersToSchedule([a], off, [{ id: 'a1', start: '2026-11-02', end: '2026-11-02' }], clock, {}, 0, 5)).toEqual([]);
+    expect(headsUps([a], 5, fixedClock(day('09:55')))).toEqual([]);
+  });
+
+  it('before the end, comes only for a block under way: started and not paused', () => {
+    expect(headsUps([running()], 5, at1030)).toEqual([
+      { id: 'reminder:a:before_end', kind: 'before_end', block_id: 'a', at: day('10:55'), until: day('11:00'), title: 'Paint the fence', body: 'Ends at 11am', actions: [] },
+    ]);
+    expect(headsUps([a], 5, at1030)).toEqual([]);
+    expect(headsUps([running({ paused_at: day('10:20') })], 5, at1030)).toEqual([]);
+  });
+
+  it('before the end, skips a block no longer than twice the lead time, and a planning block', () => {
+    const short = (end: string) => headsUps([block('s', day('10:00'), end, { started_at: day('10:00') })], 10, fixedClock(day('10:01')));
+    expect(short(day('10:20'))).toEqual([]);
+    expect(short(day('10:25')).map((r) => [r.kind, r.at])).toEqual([['before_end', day('10:15')]]);
+    expect(headsUps([running({ task_kind: 'planning' })], 5, at1030)).toEqual([]);
+  });
+
+  it('a planning block still gets one before it starts', () => {
+    expect(headsUps([{ ...a, task_kind: 'planning' }]).map((r) => r.kind)).toEqual(['before_start']);
+  });
+
+  it('back to back, one heads-up names both, and the next block gets none of its own', () => {
+    const next = block('b', day('11:00'), day('12:00'), { title: 'Get three quotes' });
+    expect(headsUps([running(), next], 5, at1030).map((r) => [r.kind, r.block_id, r.at, r.body])).toEqual([
+      ['before_end', 'a', day('10:55'), 'Ends at 11am. Next: Get three quotes'],
+    ]);
+  });
+
+  it('back to back with no heads-up before the end, the next block still gets its own', () => {
+    const next = block('b', day('11:00'), day('12:00'), { title: 'Get three quotes' });
+    expect(headsUps([a, next], 5, at1030).map((r) => [r.kind, r.block_id, r.body])).toEqual([['before_start', 'b', 'Starts at 11am']]);
+    expect(headsUps([running({ paused_at: day('10:20') }), next], 5, at1030).map((r) => r.block_id)).toEqual(['b']);
+  });
+
+  it('a next block that starts later than that minute keeps its own heads-up', () => {
+    const later = block('b', day('11:01'), day('12:00'), { title: 'Get three quotes' });
+    expect(headsUps([running(), later], 5, at1030).map((r) => [r.kind, r.body])).toEqual([
+      ['before_end', 'Ends at 11am'],
+      ['before_start', 'Starts at 11:01am'],
+    ]);
+  });
+});
+
 describe('Ask again in 10 minutes', () => {
   it('moves the check-in, and survives a reschedule after the first one fired', () => {
     const at = fixedClock(day('10:05'));

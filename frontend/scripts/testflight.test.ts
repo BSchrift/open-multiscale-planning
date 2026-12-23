@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { shellHashes } from './shell-hash';
 import {
-  ageWarning, ascDelete, ascGet, ascKey, ascSend, ascToken, availableBuilds, builtFrom, bundleIdFrom, commitsBuiltAs, identityHashes, iosShellAt, newestRecord, publishToTesters,
+  ascDelete, ascGet, ascKey, ascSend, ascToken, availableBuilds, builtFrom, bundleIdFrom, commitsBuiltAs, identityHashes, iosShellAt, newestRecord, publishToTesters,
   revokeCertificates, testflightState, uploadDecision, uploadRefusal, xcodeRefusal,
 } from './testflight';
 
@@ -150,34 +150,15 @@ describe('uploadRefusal', () => {
   });
 });
 
-describe('ageWarning', () => {
-  const now = new Date('2026-11-09T12:00:00Z');
-  const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
-
-  it('stays quiet up to 60 days', () => {
-    expect(ageWarning({ app: true, last: { build: 1, uploaded: daysAgo(1) } }, now)).toBeNull();
-    expect(ageWarning({ app: true, last: { build: 1, uploaded: daysAgo(60) } }, now)).toBeNull();
-  });
-
-  it('warns past 60 days, since TestFlight builds expire after 90', () => {
-    expect(ageWarning({ app: true, last: { build: 1, uploaded: daysAgo(61) } }, now)).toMatch(/61 days ago.*expire.*90 days/);
-    expect(ageWarning({ app: true, last: { build: 1, uploaded: daysAgo(95) } }, now)).toMatch(/95 days ago/);
-  });
-
-  it('warns when testers have no build at all', () => {
-    expect(ageWarning({ app: true }, now)).toMatch(/TestFlight has no build/);
-    expect(ageWarning({ app: false }, now)).toMatch(/no app/);
-  });
-});
-
 describe('xcodeRefusal', () => {
-  it('takes Xcode 26 and later, which build with the SDK App Store Connect requires', () => {
-    expect(xcodeRefusal('Xcode 26.6\nBuild version 17F113\n')).toBeNull();
-    expect(xcodeRefusal('Xcode 27.0\nBuild version 18A1\n')).toBeNull();
+  it('takes Xcode 27 and later, which build with the SDK App Store Connect requires', () => {
+    expect(xcodeRefusal('Xcode 27.2\nBuild version 27B52\n')).toBeNull();
+    expect(xcodeRefusal('Xcode 28.0\nBuild version 28A1\n')).toBeNull();
   });
 
   it('refuses an older one before the slow part, and says where else to upload from', () => {
-    expect(xcodeRefusal('Xcode 16.4\nBuild version 16F6\n')).toMatch(/Xcode 26 or later, and this Mac has Xcode 16\.4\..*GitHub Actions/);
+    expect(xcodeRefusal('Xcode 26.6\nBuild version 17F113\n')).toMatch(/Xcode 27 or later, and this Mac has Xcode 26\.6\..*GitHub Actions/);
+    expect(xcodeRefusal('Xcode 16.4\nBuild version 16F6\n')).toMatch(/Xcode 27 or later, and this Mac has Xcode 16\.4\..*GitHub Actions/);
     expect(xcodeRefusal('')).toMatch(/no Xcode it could find/);
   });
 });

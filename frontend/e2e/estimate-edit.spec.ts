@@ -1,7 +1,7 @@
 // Typing an exact time into a time slider, from its value: in the task popup, saved with Save, and as a weekly aim in
 // Pick, where a number on its own is hours. At desktop and phone size; the iPhone app opens its own wheel instead.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
 import { expectTapTarget, go, openSeeded, startPlanningOnToday } from './seed';

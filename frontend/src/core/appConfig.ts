@@ -37,6 +37,8 @@ export interface AppConfig {
   settings?: EnvConfig;
   /** This environment's block of config/retention.yaml, which the build adds. */
   retention?: Retention;
+  /** The public site's privacy policy, which Settings links to. Only a deployment with a domain has the site. */
+  privacyUrl?: string;
 }
 
 /** Reads a file by its full path, or gives null when there is none. */
@@ -132,4 +134,18 @@ export function loadBundleId(envName: string | undefined, readFile: ReadFile, co
     throw new Error(`${configDir}/${env}.yaml: app.bundleId must be a reverse-DNS id such as com.example.multiscale`);
   }
   return bundleId;
+}
+
+/**
+ * The privacy policy on the public site, which infrastructure/lib/site-stack.ts serves on www. of control.yaml's
+ * domain, or undefined with no domain, and so no site. Every environment's build links to the same page.
+ */
+export function loadPrivacyUrl(readFile: ReadFile, configDir: string): string | undefined {
+  const file = `${configDir}/control.yaml`;
+  const text = readFile(file);
+  if (text === null) return undefined;
+  const dns = (parse(text) as { dns?: { domain?: unknown } } | null)?.dns;
+  if (dns?.domain === undefined) return undefined;
+  if (typeof dns.domain !== 'string' || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(dns.domain)) throw new Error(`${file}: dns.domain must be a domain such as example.com`);
+  return `https://www.${dns.domain}/privacy.html`;
 }

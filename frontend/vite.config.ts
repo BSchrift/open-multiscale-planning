@@ -7,7 +7,8 @@ import { defineConfig } from 'vite';
 import { parse } from 'yaml';
 import { loadRetention } from '../config/retention';
 import { appIdentity } from './electron/identity';
-import { loadAppConfig } from './src/core/appConfig';
+import { contentSecurityPolicy } from './electron/security';
+import { loadAppConfig, loadPrivacyUrl } from './src/core/appConfig';
 import type { Retention } from './src/core/retention';
 import { macBuild, shellHashes } from './scripts/shell-hash';
 import { releaseKeyIn } from './scripts/sign-release.mjs';
@@ -33,13 +34,16 @@ const release = git('rev-parse --is-shallow-repository', 'true') === 'false' ? N
 const appConfig = loadAppConfig(process.env.ENV, readConfigFile, configDir, process.env.LOCAL_API_URL);
 // The Mac app built for this environment and backend, as electron-compile.mjs builds it. Its name and scheme don't
 // depend on the bundle id, which only the Mac build reads.
-const shell = shellHashes(import.meta.dirname, macBuild(appConfig, appIdentity(appConfig.env)));
+const mac = macBuild(appConfig, appIdentity(appConfig.env));
+const shell = shellHashes(import.meta.dirname, mac);
 // The repo's own retention policy, not the config folder's: it's the same for everyone who builds this code. RETENTION
 // takes another environment's block for a build that talks to this one's backend, so CI can run the suites staging
 // runs with staging's minutes rather than local's years.
 const retention: Retention = loadRetention(process.env.RETENTION || appConfig.env, { read: (path) => readFileSync(path, 'utf8'), parse });
-const config = { ...appConfig, version, build, release, shell, settings: forEnv(appConfig.env), retention };
-// The public half of the key releases are signed with, made by scripts/release.sh. Without it the apps take no updates.
+const privacyUrl = loadPrivacyUrl(readConfigFile, configDir);
+const config = { ...appConfig, version, build, release, shell, settings: forEnv(appConfig.env), retention, ...(privacyUrl ? { privacyUrl } : {}) };
+// The public half of the key releases are signed with (docs/releasing.md, The release keys). Without it the apps take no
+// updates.
 const releaseKey = releaseKeyIn(configDir, config.env);
 
 export default defineConfig({
@@ -50,6 +54,20 @@ export default defineConfig({
       name: 'version-json',
       generateBundle() {
         this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version, build, shell, ...(releaseKey ? { releaseKey } : {}) }) });
+      },
+    },
+    {
+      // The page the iPhone app loads (PageRouter in BridgeViewController.swift): this one, with the Mac app's content
+      // security policy for this build's backend as a meta tag, since nothing on the phone sends it as a header. The web
+      // app's host and the Mac app send theirs as headers, so their page stays as it is. After Vite writes index.html.
+      name: 'ios-page',
+      enforce: 'post',
+      generateBundle(_, bundle) {
+        const page = bundle['index.html'];
+        const html = page?.type === 'asset' && typeof page.source === 'string' ? page.source : '';
+        if (!html.includes('<head>')) throw new Error('The build has no index.html with a <head> for the iPhone page');
+        const meta = `<meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy(mac.backendOrigins)}" />`;
+        this.emitFile({ type: 'asset', fileName: 'ios.html', source: html.replace('<head>', `<head>\n    ${meta}`) });
       },
     },
   ],

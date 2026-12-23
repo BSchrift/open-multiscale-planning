@@ -3,6 +3,33 @@
   background: var(--wash);
 }
 
+/* Events in a week's bar: the hatch the calendar draws them with. */
+[data-layout] .seg-events {
+  background: repeating-linear-gradient(135deg, var(--wash) 0 6px, var(--pressed) 6px 12px);
+}
+
+[data-layout] .timeuse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+[data-layout] .timeuse .tufree {
+  color: var(--ink-2);
+}
+
+[data-layout] .fwarn {
+  margin-right: var(--space-1);
+  vertical-align: text-bottom;
+}
+
+/* Past full, everywhere the week's time shows. */
+[data-layout] .weekover {
+  color: var(--danger);
+  font-weight: var(--fw-strong);
+}
+
 /* A day with work waiting for it in To schedule, such as a set day's practice session. */
 [data-layout] .wday {
   position: relative;
@@ -306,6 +333,12 @@
   line-height: var(--lh-meta);
 }
 
+/* The week's figures, after the week-fit ring. */
+[data-layout='phone'] .sfsum .fitring {
+  margin-right: var(--space-2);
+  vertical-align: text-bottom;
+}
+
 [data-layout='phone'] .sfwait {
   display: inline-flex;
   align-items: center;
@@ -322,4 +355,63 @@
   [data-layout='phone'] .sfdays {
     will-change: auto;
   }
+}
+
+/* The week-fit meter (FitRing.tsx): an arc on a track, from 12 o'clock, at the size of an icon beside its words. */
+[data-layout] .fitring {
+  flex: none;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  transform: rotate(-90deg);
+}
+
+[data-layout] .fitring.large {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+}
+
+[data-layout] .fitring circle {
+  fill: none;
+  stroke-width: 6;
+}
+
+[data-layout] .fitring .ftrack {
+  stroke: var(--wash);
+}
+
+[data-layout] .fitring .ffill {
+  stroke: var(--accent);
+  transition: stroke-dasharray var(--dur-slow) var(--ease), stroke var(--dur-slow);
+}
+
+[data-layout] .fitring .fnew {
+  stroke: var(--accent);
+  opacity: 0.45;
+}
+
+[data-layout] .fitring.nearly .ffill {
+  stroke: var(--warn);
+}
+
+[data-layout] .fitring.over .ffill {
+  stroke: var(--danger);
+}
+
+/* How far over, as a thin line inside the red ring. */
+[data-layout] .fitring .flap {
+  stroke: var(--card);
+  stroke-width: 1.5;
+  transition: stroke-dasharray var(--dur-slow) var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-layout] .fitring circle {
+    transition: none;
+  }
+}
+
+/* Nearly full's words, only in planning. */
+[data-layout] .weeknearly {
+  color: var(--warn);
+  font-weight: var(--fw-strong);
 }

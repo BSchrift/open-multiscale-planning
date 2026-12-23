@@ -41,7 +41,7 @@ backends.
 ```mermaid
 flowchart TB
   L6["<b>Against a deployment</b><br/>staging and prod, from the release pipeline<br/>deployed web app suite: 14 tests in 2 specs, at desktop and phone<br/>plus the integration, smoke, feed, sync, cross-version, retention and history suites"]
-  L5["<b>Native apps</b><br/>iPhone XCUITest: 66 tests in 11 classes, two builds<br/>Mac app on Electron: 30 tests in 4 specs, plus the 6 journeys<br/>widgets: 84 Swift tests and 12 renders at every text size"]
+  L5["<b>Native apps</b><br/>iPhone XCUITest: 66 tests in 11 classes, two builds<br/>Mac app on Electron: 41 tests in 4 specs of its own,<br/>the 539 desktop screen tests, and the 6 journeys<br/>widgets: 84 Swift tests and 12 renders at every text size"]
   L4["<b>Browser end to end</b><br/>screens and journeys: 464 tests in 90 specs, each in desktop Chromium and phone WebKit<br/>two devices on the local stack: 30 tests in 8 specs, and the five-year journey<br/>the last release beside this one: 29 tests"]
   L3["<b>Integration</b><br/>Go black-box suite: 101 tests against Docker stand-ins<br/>for DynamoDB, SSM, sign-in and Google"]
   L2["<b>Component</b><br/>Vitest in jsdom: 2,468 tests in 110 files under src/ui"]
@@ -61,7 +61,7 @@ flowchart TB
 | Browser screens and journeys | 464 tests in 90 specs, listed once for desktop and once for phone | `npx playwright test --list --reporter=json` in `frontend`, per project |
 | Two devices on the local stack | 30 tests in 8 specs, and the five-year journey | `npx playwright test -c e2e/stack/playwright.config.ts --list`, with `LOCAL_API_URL` set |
 | The last release beside this one | 29 tests in 1 spec | `npx playwright test -c e2e/compat/playwright.config.ts --list` |
-| Mac app | 30 tests in 4 specs, and the 6 journeys again | `npx playwright test -c electron/playwright.config.ts --list` |
+| Mac app | 41 tests in 4 specs of its own, the browser's 539 desktop screen tests in 95 specs, and the 6 journeys again | `npx playwright test -c electron/playwright.config.ts --list`, per project |
 | Against a deployment | 14 web app tests in 2 specs, at desktop and phone, and on staging the history project | `npx playwright test -c e2e/deployed/playwright.config.ts --list`, with a placeholder target |
 | iPhone | 66 XCUITest methods in 11 classes, beside a shared base class | `git grep -hP '^\s*func test\w*\(' -- frontend/ios/App/UITests` |
 | iPhone widgets | 96 tests: 84 in `WidgetCoreTests`, 12 renders in `WidgetUITests` | `git grep -cP '^\s*(@Test\|func test\w*\()' -- frontend/ios/App/MultiscaleWidgets` |
@@ -105,7 +105,7 @@ flowchart LR
   subgraph NIGHT["Nightly and weekly"]
     direction TB
     n1["fuzz-nightly: each Go target 1 min,<br/>each property 50 times over, new seed"]
-    n2["perf-nightly: every scenario with A/A runs,<br/>sync through Toxiproxy, battery"]
+    n2["perf-nightly: every scenario beside the last night's<br/>commit, with A/A runs, sync through Toxiproxy, battery"]
     n3["perf-ios, ios-staging: the iPhone"]
     n4["staging: full deployed suite,<br/>history-scale, retention"]
     n5["perf-mac: the Mac app on macOS, weekly"]
@@ -122,7 +122,7 @@ flowchart LR
 | Release pipeline, staging | Before publishing, this commit's web app suite against the web app staging still serves. Then the web app, feeds, sync, cross-version, integration and smoke suites, and the web app suite as the five-year history user, which stops a release when it fails | `scripts/pipeline.sh release-staging` |
 | Release pipeline, prod | After the canary, the web app, integration and smoke suites against the release before, then publishing, then the suites again against the new release | `scripts/pipeline.sh test-prod`, `release-prod` |
 | 03:00 UTC (7 pm Pacific) | Every Go fuzz target for a minute, and every TypeScript property 50 times over from a new seed; report-only | `fuzz-nightly.yml` |
-| 04:30 UTC (8:30 pm Pacific), when main moved | Every KPI scenario beside the same commit built again (A/A), sync through Toxiproxy on good, slow and flaky networks, battery's busy minute, and the Mac app's idle soak on a macOS runner | `perf-nightly.yml` |
+| 04:30 UTC (8:30 pm Pacific), when main moved | Every KPI scenario beside the last night's commit and beside itself (A/A), sync through Toxiproxy on good, slow and flaky networks, battery's busy minute, and the Mac app's idle soak on a macOS runner | `perf-nightly.yml` |
 | 05:00 UTC (9 pm Pacific), when `frontend/` changed | The iPhone's KPIs on the Simulator, and on a PR labelled `perf-ios` | `perf-ios.yml` |
 | 06:41 UTC (10:41 pm Pacific) | The iPhone's signed-in tests against staging | `ios-staging.yml` |
 | Nightly on staging, when main moved | CI's KPIs published to the dashboard, the API's request mix, sync timed against staging, each surface switched back and forward, then every deployed suite but the iPhone's with the history-scale test reporting; an hour later, the 35-minute retention suite | `scripts/pipeline.sh nightly`, `nightly-retention` |
@@ -137,7 +137,7 @@ release pipeline, **nightly** a nightly run. A dash means the layer doesn't appl
 | Layer | Web desktop | Web phone | Mac app | iPhone | Widgets | Backend |
 | --- | --- | --- | --- | --- | --- | --- |
 | Unit and property | Vitest, core and UI: PR | the same code: PR | Vitest on `electron/`, and the core database tests under Electron's runtime: PR | shared core: PR | Swift package tests: PR when the widgets change, main | Go tests and fuzz seeds: PR; fuzzing: nightly |
-| Screens, end to end | Chromium at 1360 by 1000: PR | WebKit at iPhone 13 size: PR | Electron's own specs and the journeys: PR | XCUITest, extensions off and on: PR when the change reaches the iPhone, main | renders at every text size: PR when the widgets change, main | — |
+| Screens, end to end | Chromium at 1360 by 1000: PR | WebKit at iPhone 13 size: PR | Electron's own specs, every desktop screen spec and the journeys: PR | XCUITest, extensions off and on: PR when the change reaches the iPhone, main | renders at every text size: PR when the widgets change, main | — |
 | Two devices syncing | local stack: PR | — | two Mac apps on the local stack: PR | — | — | Go integration on Docker stand-ins: PR |
 | The last release beside this one | local stack: PR; staging: pipeline | — | — | — | — | — |
 | Staging's short retention | local stack: PR; staging: nightly | — | — | — | — | retention suite: nightly |
@@ -147,19 +147,20 @@ release pipeline, **nightly** a nightly run. A dash means the layer doesn't appl
 | Battery | busy minute: nightly | busy minute: nightly | busy minute and idle soak: nightly | — | — | — |
 
 The feature pages under [testing/](testing/) record, for each feature, whether end-to-end tests cover it on each
-platform. Counting their cells on 13 December 2026, leaving out cells marked n/a or covered by unit tests alone (the
+platform. Counting their cells on 21 December 2026, leaving out cells marked n/a or covered by unit tests alone (the
 widgets' page lists its 20 features by layer instead, and the Mac app's own page adds its features to the Mac column):
 
 | Platform | Covered | Partly | Missing |
 | --- | --- | --- | --- |
-| Web desktop | 238 | 6 | 3 |
-| Web phone | 238 | 10 | 13 |
-| Mac app | 76 | 20 | 164 |
-| iPhone | 55 | 16 | 206 |
+| Web desktop | 253 | 9 | 3 |
+| Web phone | 268 | 13 | 14 |
+| Mac app | 245 | 13 | 46 |
+| iPhone | 57 | 26 | 233 |
 
-The Mac app runs the journeys, not the seeded screen specs, since its production bundle has no seed hook, and the
-iPhone has one XCUITest class per main path rather than one test per feature. [testing.md](testing.md#not-covered-yet-and-why)
-lists the gaps and why.
+The Mac app runs the browser's desktop screen specs on a test build of its own bundle, so its column follows web
+desktop's, but for what it skips ([Screens in the Mac app](testing.md#screens-in-the-mac-app)) and what only the stack
+or the last release's bundle covers. The iPhone has one XCUITest class per main path rather than one test per feature.
+[testing.md](testing.md#not-covered-yet-and-why) lists the gaps and why.
 
 ## From push to prod
 
@@ -205,11 +206,12 @@ the wait for a runner, from `gh run list --workflow ci.yml --status success` and
 | backend | yes | `make test-backend`: Go tests in `config` and `backend` | 1.0 min | 1.1 min |
 | infrastructure | yes | `make test-infra`: infrastructure tests and `cdk synth` | 3.3 min | 4.4 min |
 | local-suite | yes | `make test-integration`: the Go integration suite on Docker stand-ins | 11.0 min | 12.5 min |
-| e2e-browser | yes | `scripts/e2e.sh browser`: screens and journeys, desktop Chromium and phone WebKit | 32.2 min | 41.0 min |
+| e2e-browser | yes | `scripts/e2e.sh browser`: the motion spec on a production build in phone WebKit, then screens and journeys, desktop Chromium and phone WebKit | 32.2 min | 41.0 min |
 | e2e-stack | yes | `scripts/e2e.sh stack`: two signed-in browsers, and the five-year journey | 7.8 min | 8.7 min |
 | e2e-compat | yes | `scripts/e2e.sh compat`: the last release's web bundle beside this one | 4.0 min | 4.3 min |
 | e2e-staging-retention | yes | `RETENTION=staging scripts/e2e.sh stack compat`: both with staging's retention of minutes | 10.5 min | 11.8 min |
 | e2e-electron | yes | `scripts/e2e.sh electron`: the Mac app's own specs and the journeys, under xvfb | 4.3 min | 4.5 min |
+| e2e-electron-screens | no | `scripts/e2e.sh electron-screens`: the desktop screen specs in the Mac app, under xvfb, in four shards of one app at a time | 4.7 min, its longest shard on 21 December | — |
 | ios-simulator (NO) | no | `make test-ios` with the extensions off, on macOS | 30.4 min | 33.5 min |
 | ios-simulator (YES) | no | `make test-ios` with the extensions on, on macOS | 34.5 min | 39.5 min |
 | ios | no | one result for both builds | seconds | seconds |
@@ -237,6 +239,8 @@ gantt
   e2e-stack             :after f, 8m
   e2e-electron          :after f, 4m
   e2e-compat            :after f, 4m
+  section Not required, Linux
+  e2e-electron-screens  :after f, 5m
   section Not required, macOS
   ios-simulator YES     :after f, 35m
   ios-simulator NO      :after f, 30m
@@ -250,28 +254,23 @@ hour each, and the widgets job holds one for about seven minutes. So `scripts/ci
 decides whether a PR runs them, and the run's summary says why. Every push to main, every scheduled run and every run
 started by hand runs both.
 
-Today a PR runs the iPhone jobs when a changed path is something the iPhone app is built from or runs: any file under
-`frontend/` except the Mac app, the browser tests, unit tests and scripts the iPhone build doesn't run; the files in
-`config/` the build reads; `make test-ios`'s scripts and the Makefile; and `ci.yml`. The widgets job runs for the
-widgets' Swift package, the widget and share extensions and what they share with the app.
-
-A narrower rule is coming in its own PR: a change under `frontend/src` will run the iPhone jobs only when it reaches the
-iPhone's native code. The native boundary, `frontend/scripts/native-boundary.txt`, lists the files that talk to native
-code (Capacitor's adapter, the native checks, reminders, the widgets' snapshot, the share queue, app links and the like),
-and `frontend/scripts/native-reach.mjs` walks esbuild's import graph from them to see whether a changed file feeds one.
-Everything else in the web app runs in the iPhone's WebKit as it does in the browser suite's phone project, which every
-PR runs. A PR that changes a flow an iPhone test walks can ask for the jobs with the `ios` label.
+A PR runs the iPhone jobs when it has the `ios` label, or when a changed path is the iPhone's native code
+(`frontend/ios/`), its app shell (what the iPhone's shell hash is made of: `frontend/ios/`, `capacitor.config.json` and
+the packages; and Capacitor's adapter and the native checks, which only the iPhone runs), or what builds the app and runs
+its tests (`cap sync`'s and `make test-ios`'s scripts, the Makefile and `ci.yml`). The rest of the web app, its build
+and its config run in the iPhone's WebKit as they do in the browser suite's phone project, which every PR runs, so they
+skip the iPhone jobs, and main runs them after the merge. [testing.md](testing.md#when-the-iphone-tests-run) says which
+changes should carry the label. The widgets job runs for the widgets' Swift package, the widget and share extensions and
+what they share with the app.
 
 ```mermaid
 flowchart TB
   ev{"Which event?"} -->|"push to main, schedule,<br/>run by hand"| run["Run ios-simulator NO and YES"]
-  ev -->|"pull request"| label{"Has the ios label?<br/>(coming)"}
+  ev -->|"pull request"| label{"Has the ios label?"}
   label -->|"yes"| run
-  label -->|"no"| build{"Changes the native project,<br/>the packages, the build's config,<br/>make test-ios or ci.yml?"}
+  label -->|"no"| build{"Changes the native project,<br/>the app shell (capacitor.config.json,<br/>the packages, Capacitor's adapter),<br/>make test-ios or ci.yml?"}
   build -->|"yes"| run
-  build -->|"no"| src{"Today: any file the iPhone build bundles.<br/>Coming: a file in the native boundary,<br/>or one a boundary file imports"}
-  src -->|"yes"| run
-  src -->|"no"| skip["Skip; the summary says why.<br/>Main runs them after the merge"]
+  build -->|"no"| skip["Skip; the summary says why.<br/>Main runs them after the merge"]
 ```
 
 ## Property tests and fuzzing
@@ -316,7 +315,7 @@ flowchart LR
   marks["36 KPIs, config/perf.ts<br/>marks in src/core/perf.ts"] --> runner["The performance runner,<br/>frontend/e2e/perf"]
   runner --> prc["Each PR: the merge beside its base,<br/>desktop and the 4x slower phone,<br/>100 samples, one comment"]
   runner --> mainc["Each push to main: nine jobs,<br/>beside the previous main commit,<br/>with the Mac app under xvfb"]
-  runner --> nightc["Each night main moved: A/A runs,<br/>sync through Toxiproxy, offline,<br/>6x slower CPU, battery"]
+  runner --> nightc["Each night main moved: beside the last night's<br/>commit, A/A runs, sync through Toxiproxy, offline,<br/>6x slower CPU, battery"]
   ios["PerfUITests on the<br/>iPhone Simulator, nightly"] --> data
   mac["The Mac app on macOS,<br/>weekly"] --> data
   mainc --> data["perf-data branch:<br/>runs and baseline.json"]
@@ -336,7 +335,8 @@ flowchart LR
 | Today, Week and Done drawn, p95 on a year of data | Web desktop and Mac, web phone, iPhone | 120 ms, 250 ms, 200 ms | KPI, report-only |
 | Open capture, p95 | Web desktop and Mac, web phone, iPhone | 33 ms, 66 ms, 100 ms | KPI, report-only |
 
-A KPI that runs more than 10% and its floor slower than main's baseline fails the nightly run, which GitHub emails. The
+A KPI that runs more than 10% and its floor slower than the last night's commit on the same machine fails the nightly
+run, which GitHub emails. The
 targets were set as starting points on 14 November 2026; letting the reliable ones block a merge waits on two weeks of
 nightly A/A data and the owner's go-ahead for each.
 
@@ -424,5 +424,3 @@ Open PRs on 13 December 2026 that change how testing works, not merged yet:
 | #555 | Pipeline runs take turns with staging's shared test users |
 | #652 | The five-year journey runs late on Sunday, where the week still has room |
 | #433 | CI's browser tests run in Playwright's pinned image |
-
-The native-reach rule for the iPhone jobs, described above, is being built and will have its own PR.

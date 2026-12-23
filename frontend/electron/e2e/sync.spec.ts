@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron as electron, expect, test } from '@playwright/test';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
+import { captureLoaded } from '../../e2e/platform';
 import { account, go, grabMouse, oneOffRow, pane, setDate, syncNow } from '../../e2e/seed';
 import { addDays, formatDate, formatTimeOfDay, formatWeekday, localDate, localToInstant, localToMs, toInstant, weekStart } from '../../src/core/dates';
 import { outcomeId, weekPlanId } from '../../src/core/records';
@@ -61,6 +62,7 @@ async function launch(dir = mkdtempSync(join(tmpdir(), 'multiscale-sync-'))): Pr
     globalThis.browserUrls = [];
     shell.openExternal = async (url: string) => void globalThis.browserUrls.push(url);
   });
+  await captureLoaded(app);
   const device = { app, page, dir, errors };
   running.push(device);
   return device;
@@ -250,7 +252,7 @@ test('what one device enters reaches the other, offline edits converge, and a re
   expect(again.errors).toEqual([]);
 });
 
-test('dragging and resizing a block on the Week grid moves it on the other device, on the 15-minute grid', async () => {
+test('dragging and resizing a block moved by hand on the Week grid moves it on the other device, on the 15-minute grid', async () => {
   const run = randomUUID().slice(0, 8);
   const user = `e2e-${run}`;
   const title = `Paint the fence ${run}`;
@@ -265,7 +267,7 @@ test('dragging and resizing a block on the Week grid moves it on the other devic
   const [wednesday, thursday] = [addDays(monday, 2), addDays(monday, 3)];
   const [taskId, blockId] = [`e2e-${run}-task`, `e2e-${run}-block`];
   await push(a, [
-    // Planned, so Week offers Edit rather than asking to plan.
+    // Planned, so Week doesn't ask to plan.
     { type: 'week_plan', id: `week:${monday}`, fields: { week_start: monday, finished_at: localToInstant(monday, 60, zone) } },
     { type: 'task', id: taskId, fields: { kind: 'one_off', title, schedule: { type: 'once' }, estimate_min: 60 } },
     { type: 'time_block', id: blockId, fields: { task_id: taskId, start: localToInstant(wednesday, 10 * 60, zone), end: localToInstant(wednesday, 11 * 60, zone), tz: zone } },
@@ -276,7 +278,10 @@ test('dragging and resizing a block on the Week grid moves it on the other devic
   await expectSynced(a.page);
 
   await go(a.page, 'Week', 'This week');
-  await a.page.getByRole('button', { name: "Edit this week's plan" }).click();
+  // Move…'s Choose a time in its popup: it waits on the grid, on its own, until Move here.
+  await a.page.getByRole('button', { name: new RegExp(`^${title}, `) }).click();
+  await a.page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await a.page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   const block = a.page.getByRole('group', { name: new RegExp(`^${title}, `) });
   await block.scrollIntoViewIfNeeded();
   const box = (await block.boundingBox())!;
@@ -296,6 +301,8 @@ test('dragging and resizing a block on the Week grid moves it on the other devic
   await a.page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2 + 22, { steps: 4 });
   await a.page.mouse.up();
   await expect(a.page.getByRole('group', { name: said(thursday, 11 * 60 + 15, 12 * 60 + 45), exact: false })).toBeVisible();
+  await a.page.getByRole('button', { name: 'Move here' }).click();
+  await expect(a.page.getByRole('button', { name: said(thursday, 11 * 60 + 15, 12 * 60 + 45), exact: false })).toBeVisible();
 
   await expectSynced(a.page);
   await expectSynced(b.page);

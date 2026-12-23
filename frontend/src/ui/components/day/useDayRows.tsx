@@ -2,10 +2,13 @@
 // its place in Done's look until it has faded, then the ticked rows. Each row ticks with Undo, and focus goes on to the
 // next row's circle, or the one before, or the list's heading, once the ticked row has gone.
 
-import { useState } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import type { DayListRow } from '../../../core/dayList';
+import { tagsOf, tagsShown } from '../../../core/tags';
 import type { LocalDate } from '../../../core/types';
+import type { CalendarTags } from '../blocks/BlockTags';
+import { TagPills } from '../ds/TagPill';
 import { useFocusLanding } from '../useFocusLanding';
 import { DayRow } from './DayRow';
 import type { RowActions } from './DayRow';
@@ -14,19 +17,25 @@ import { useDayTick } from './useDayTick';
 /** Past a ticked row's fade, two of --dur-slow, for when its animation never ends, as when the list folds meanwhile. */
 const LEAVE_MS = 1000;
 
-/** pills: a row's tags as pills, where the list shows them. */
+/** tags: the tag filter, where the list shows each row's tags as pills, less the ones it chose. */
 export function useDayRows(
   rows: readonly DayListRow[],
   today: LocalDate,
   list: RefObject<HTMLElement | null>,
   head: RefObject<HTMLElement | null>,
   actions?: RowActions,
-  pills?: (row: DayListRow) => ReactNode,
+  tags?: CalendarTags,
 ) {
   const ticks = useDayTick();
   const land = useFocusLanding();
   // Rows just ticked, by where they were.
   const [leaving, setLeaving] = useState<ReadonlyMap<string, number>>(new Map());
+  // Each fade's timer, cleared when the list goes, so none sets state after.
+  const timers = useRef(new Set<number>());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach((id) => window.clearTimeout(id));
+  }, []);
 
   const open = rows.filter((r) => !r.done);
   const listed = [...open];
@@ -48,13 +57,21 @@ export function useDayRows(
     const after = open[open.indexOf(row) + 1] ?? open[open.indexOf(row) - 1];
     land(() => (after ? circle(after.task.title) : head.current));
     setLeaving((m) => new Map(m).set(row.task.id, at));
-    window.setTimeout(() => left(row.task.id), LEAVE_MS);
+    const timer = window.setTimeout(() => {
+      timers.current.delete(timer);
+      left(row.task.id);
+    }, LEAVE_MS);
+    timers.current.add(timer);
     void ticks
       .tick(row, () => {
         left(row.task.id);
         land(() => circle(row.task.title));
       })
       .then((ok) => ok || left(row.task.id));
+  };
+  const pills = (row: DayListRow) => {
+    const shown = tags ? tagsShown(tagsOf(row.task.tags), tags.filter) : [];
+    return shown.length > 0 && <TagPills tags={shown} colourOf={tags!.colourOf} size="meta" />;
   };
   return {
     /** The open rows, with any just ticked still in place. */
@@ -71,7 +88,7 @@ export function useDayRows(
         row={row}
         today={today}
         leaving={leaving.has(row.task.id)}
-        pills={pills?.(row)}
+        pills={pills(row)}
         onToggle={toggle}
         onLeft={() => left(row.task.id)}
         actions={row.done ? undefined : actions}

@@ -1,11 +1,12 @@
-// Every finish of a one off, newest first in months, ten at a time with more on request, and searchable so a very
-// long history stays usable. Unticking a row keeps it here until the list closes, so a slip can be re-ticked. With tags
+// Every finish of a one off, newest first in months, ten at a time with more on request, and searchable by each word's
+// start in its title, description or tags (core/search.ts), so a very long history stays usable. Unticking a row keeps it here until the list closes, so a slip can be re-ticked. With tags
 // chosen in the tag filter, only the finishes of tasks with them, each row showing its other tags.
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { formatDate, localDate, today } from '../../../core/dates';
 import { finishedCount, finishedTasks } from '../../../core/queries';
 import type { FinishedRow } from '../../../core/queries';
+import { matcher } from '../../../core/search';
 import { matchesFilter, tagsShown } from '../../../core/tags';
 import type { TagColour, TagFilter } from '../../../core/tags';
 import { retickOneOff, untickOneOff } from '../../../core/tasks';
@@ -14,6 +15,7 @@ import { Became } from '../../components/task/Became';
 import { useOpenTask } from '../../components/task/TaskName';
 import { TaskRow } from '../../components/TaskRow';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { TagPills } from '../../components/ds/TagPill';
 
 const PAGE = 10;
@@ -34,16 +36,26 @@ export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: s
   const [shown, setShown] = useState(PAGE);
   const [undone, setUndone] = useState<ReadonlyMap<string, FinishedRow>>(new Map());
   const any = useQuery((sql) => finishedCount(sql), []).data ?? 0;
-  const { data } = useQuery(
+  const m = matcher(search);
+  const finds = (row: FinishedRow) => m.test([row.title, row.notes], row.tags);
+  const { data: read } = useQuery(
     async (sql) => {
       if (!open) return { rows: [], count: 0 };
-      const q = search.trim();
+      // Searched, every finish is read and matched here, then shown as many at a time as without.
+      if (!m.empty) {
+        const found = (await finishedTasks(sql, { limit: -1, tags: filter })).filter(finds);
+        return { rows: found.slice(0, shown), count: found.length };
+      }
       const rows: FinishedRow[] = [];
-      for (let offset = 0; offset < shown; offset += PAGE) rows.push(...(await finishedTasks(sql, { search: q, offset, tags: filter })));
-      return { rows, count: await finishedCount(sql, { search: q, tags: filter }) };
+      for (let offset = 0; offset < shown; offset += PAGE) rows.push(...(await finishedTasks(sql, { offset, tags: filter })));
+      return { rows, count: await finishedCount(sql, { tags: filter }) };
     },
     [open, search, shown, filter],
   );
+  // While it shuts, what it last showed stays, rather than the nothing read for it closed.
+  const last = useRef(read);
+  if (open) last.current = read;
+  const data = last.current;
   const toggle = useMutation(async (w, row: FinishedRow, reopen: boolean) => {
     await (reopen ? untickOneOff : retickOneOff)(w, row.id, clock);
     return true;
@@ -51,8 +63,8 @@ export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: s
 
   if (!any && !open) return null;
   const zone = clock.zone();
-  const q = search.trim().toLowerCase();
-  const kept = [...undone.values()].filter((r) => r.title.toLowerCase().includes(q) && matchesFilter(r.tags, filter) && !data?.rows.some((x) => x.id === r.id));
+  const q = search.trim();
+  const kept = [...undone.values()].filter((r) => finds(r) && matchesFilter(r.tags, filter) && !data?.rows.some((x) => x.id === r.id));
   const rows = [...(data?.rows ?? []), ...kept].sort((a, b) => b.done_at.localeCompare(a.done_at));
   const count = (data?.count ?? 0) + kept.length;
   const more = (data?.count ?? 0) - (data?.rows.length ?? 0);
@@ -81,8 +93,8 @@ export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: s
           Done tasks
         </button>
       </div>
-      {open && (
-        <section id={id} className="card stack8" aria-label="Done tasks">
+      <Fold open={open} id={id}>
+        <section className="card stack8" aria-label="Done tasks">
           <input
             className="field"
             type="search"
@@ -129,7 +141,7 @@ export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: s
             </div>
           )}
         </section>
-      )}
+      </Fold>
     </div>
   );
 }

@@ -11,12 +11,13 @@ import { getSettings, listRecords, SETTINGS_ID, updateSettings } from '../../../
 import type { AvoidedSlot, LocalDate } from '../../../core/types';
 import { ONE_OFFS_BUCKET } from '../../../core/types';
 import { recorded } from '../../../core/undo';
-import { useDrawn } from '../../app/drawn';
+import { useDrawn, useDrawnMark } from '../../app/drawn';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { useToast } from '../../components/Toast';
 import './analytics.css';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 import type { IconName } from '../../components/ds/Icon';
 
@@ -69,6 +70,7 @@ export default function Screen({ params, layout }: ScreenProps) {
 
   // Same root and header while loading, so focus and the heading survive the first read.
   useDrawn('nav.analytics', !!data);
+  useDrawnMark('analytics', !!data);
   if (!data) return <div className={wrapClass}>{header}</div>;
   // While a new view loads, data still holds the last one, so draw what it holds.
   const { figures, stretch, week, now } = data;
@@ -397,13 +399,13 @@ function Trend(props: { layout: Layout; figures: WeekAnalytics; now: LocalDate; 
                 </span>
               ))}
             </div>
-            {nums && (
+            <Fold open={nums}>
               <div className="taxis tnums" aria-hidden="true">
                 {r.bars.map((b) => (
                   <span key={b.week}>{hm(b.min)}</span>
                 ))}
               </div>
-            )}
+            </Fold>
           </div>
         );
       })}

@@ -4,10 +4,13 @@
 
 import { protocol } from '@multiscale/config';
 import { formatClock } from './clock';
+import type { Clock } from './clock';
 import { addDays, localDate, localToMs, toInstant, weekStart } from './dates';
-import { noteId, occurrenceId, outcomeId, practiceSessionId, SETTINGS_ID, weekPickId, weekPlanId } from './records';
-import { addPeriod } from './retention';
-import type { Period } from './retention';
+import type { Db } from './db';
+import { backfillExpiry, expireLocal } from './expiry';
+import { applyRemote, noteId, occurrenceId, outcomeId, practiceSessionId, SETTINGS_ID, weekPickId, weekPlanId } from './records';
+import { activeRetention, addPeriod, configureRetention } from './retention';
+import type { Period, Retention } from './retention';
 import type { BlockResult, LocalDate, Practice, RecordChange, RecordMap, RecordType, TaskSchedule, Weekday } from './types';
 
 export const HISTORY = {
@@ -19,7 +22,7 @@ export const HISTORY = {
    * Every clock's counter. Raise it when the records change, so a reseed's clocks beat those already on a server.
    * Records a new version no longer makes stay there.
    */
-  version: 3,
+  version: 4,
 } as const;
 
 const DAY_MS = 86_400_000;
@@ -231,7 +234,13 @@ function build(weeks: number, nowMs: number): Draft[] {
       // Sorted since: into a one off or a project, or let go.
       const fate = r.next();
       if (fate < 0.25) task(made, { kind: 'inbox', title: title() }, true);
-      else if (fate < 0.75) task(made, { kind: 'one_off', title: title(), estimate_min: estimate(), schedule: { type: 'once', from: null, to: null } });
+      else if (fate < 0.75) {
+        // One in four set to Later as it was sorted, half of those to come back in three months, chosen without another
+        // random draw, so the rest of the history stays as it was.
+        const parked = (w * 10 + i) % 4 === 1;
+        const later = parked ? { later_on: localDate(made, zone), later_until: (w + i) % 2 ? addDays(localDate(made, zone), 91) : null } : {};
+        task(made, { kind: 'one_off', title: title(), estimate_min: estimate(), schedule: { type: 'once', from: null, to: null }, ...later });
+      }
       else task(made, { kind: 'project', project_id: (live.length ? r.pick(live) : project).id, title: title(), estimate_min: estimate() });
     }
 
@@ -387,6 +396,24 @@ export function keptHistory(deleted: Period, at: number, changes = historyChange
     const when = c.fields.deleted_at?.v;
     return typeof when !== 'string' || addPeriod(Date.parse(when), deleted) > at;
   });
+}
+
+/**
+ * The history on a device as its first launch leaves it: applied as a sync would, then given the expiries its records
+ * lack and rid of what has expired, which a launch does before its first sync (syncRunner.ts) and which takes the
+ * first launch on a long history minutes. A device does that once, so a launch timed from here leaves it out, as the
+ * browser runner's openLaunched does (e2e/perf/harness.ts). The retention is the build's, which the caller passes.
+ */
+export async function applyAsLaunched(db: Db, changes: readonly RecordChange[], clock: Clock, retention: Retention): Promise<void> {
+  const before = activeRetention();
+  configureRetention(retention);
+  try {
+    await applyRemote(db, changes);
+    await backfillExpiry(db, clock);
+    await expireLocal(db, clock);
+  } finally {
+    configureRetention(before);
+  }
 }
 
 /** What the tests check the apps against. */

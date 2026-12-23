@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { inboxTasks } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { filtered, pills, slotButton } from '../tags-testing';
+import { filtered, findSlotButton, pills, slotButton } from '../tags-testing';
 import { renderScreen } from '../../app/testing';
 
 afterEach(() => {
@@ -49,7 +49,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Notes, on %s', (layout) =>
     await renderScreen('notes', { seed, layout });
     await screen.findByText('Gift ideas for Mum');
     // After the title on its line on desktop, on its own row under it on phone.
-    const slot = slotButton().closest('.tagslot')!;
+    const slot = (await findSlotButton()).closest('.tagslot')!;
     if (layout === 'desktop') expect(heading().parentElement!.contains(slot)).toBe(true);
     else expect(heading().nextElementSibling).toBe(slot);
 
@@ -89,6 +89,8 @@ describe.each(['desktop', 'phone'] as const)('tags in Notes, on %s', (layout) =>
     await renderScreen('notes', { seed, layout });
     await screen.findByText('Gift ideas for Mum');
     expect(screen.getByText('Finds words and #tags in titles, descriptions and tags, ignoring case and accents.')).toBeInTheDocument();
+    // A typed #word is a tag only once the screen has read its tags.
+    await findSlotButton();
     await userEvent.type(search(), '#gifts');
     expect(titles()).toEqual(['Wine for the party', 'Gift ideas for Mum']);
     // The typed tag is why they're listed, so the rows leave it out, and nothing in a title is underlined for it.

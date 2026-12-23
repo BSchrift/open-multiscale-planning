@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
@@ -195,6 +195,8 @@ test('Add something you did writes a finished one off to the day shown, with the
 
   // Today: Esc puts the line away with nothing added, and Enter adds it now, last in the list.
   await done(page).getByRole('button', { name: 'Today', exact: true }).click();
+  // The day's line is drawn afresh once today's list has loaded, so Add waits for today's heading.
+  await expect(done(page).getByRole('heading', { name: 'Thursday, Nov 12' })).toBeVisible();
   await add.click();
   await field.fill('Booked the dentist');
   await field.press('Escape');

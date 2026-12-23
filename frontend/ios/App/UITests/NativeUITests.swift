@@ -20,17 +20,9 @@ final class NativeUITests: XCTestCase {
     private func count(_ text: String) -> Int { app.webText(text).exists ? app.page.staticTexts.matching(identifier: text).count : 0 }
     private func logged(_ text: String, after count: Int) -> XCUIElement { app.page.staticTexts.matching(identifier: text).element(boundBy: count) }
 
-    /// The page notes each tap it hears. CI's iOS 26 Simulator now and then loses a tap, most often the first after a
-    /// launch, so one the page didn't hear is tapped again, while one it did is never repeated.
-    private func tap(_ button: String) {
-        let heard = count("tapped:\(button)")
-        app.webButton(button).tap()
-        if !logged("tapped:\(button)", after: heard).waitForExistence(timeout: 5) { app.webButton(button).tap() }
-    }
-
     private func run(_ button: String, expect result: String, timeout: TimeInterval = patience, file: StaticString = #filePath, line: UInt = #line) {
         let before = count(result)
-        tap(button)
+        app.webButton(button).tap()
         if logged(result, after: before).waitForExistence(timeout: timeout) { return }
         let page = app.page.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: "\n")
         XCTFail("\(result) did not appear. The page says:\n\(page)", file: file, line: line)
@@ -94,7 +86,7 @@ final class NativeUITests: XCTestCase {
     /// Search's list and an FTS5 index timed on the five-year history (the full-text search spec's budgets: ready within
     /// 100 ms, a keystroke within 16 ms). Report only: the numbers go out on one line starting SEARCH iphone.
     func testSearchTimingsOnTheFiveYearHistory() throws {
-        tap("Search")
+        app.webButton("Search").tap()
         let line = app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'search:' OR label BEGINSWITH 'Search failed'")).firstMatch
         exists(line, timeout: 600)
         XCTAssertTrue(line.label.hasPrefix("search:"), line.label)
@@ -113,7 +105,6 @@ final class NativeUITests: XCTestCase {
 
     func testSignInLinkReturnsThroughTheURLSchemeAndClosesTheBrowser() {
         let browser = app.webButton("Browser")
-        // Tapped once only: the sheet hides the page from the tree, so tap(_:) couldn't see that it heard.
         browser.tap()
         // Told by our own page being covered and uncovered, since the sheet's buttons are named differently across
         // iOS versions (Done, then Close).
@@ -126,14 +117,22 @@ final class NativeUITests: XCTestCase {
 
     /// Settings > Export diagnostic log offers the file in the share sheet, since the web view can't download one.
     func testAFileToSaveGoesToTheShareSheetByItsName() {
-        // Tapped once only: the sheet hides the page from the tree, so tap(_:) couldn't see that it heard.
         app.webButton("Share file").tap()
         let sheet = app.otherElements["ActivityListView"]
         exists(sheet)
         // By the name the app gave it, and with Save to Files, which is where a person keeps it to send on.
         exists(sheet.descendants(matching: .any)["multiscale-diagnostics-check"].firstMatch)
         exists(sheet.descendants(matching: .any)["Save to Files"].firstMatch)
-        sheet.buttons["Close"].tap()
+        // An app built with an SDK before iOS 26's gets a share sheet with a Close button. From iOS 26's SDK it's a card
+        // with none, closed by pulling it down by its header. The header is drawn by another process, whose frames the
+        // tree doesn't place on screen, so the pull is by the sheet's own frame.
+        let close = sheet.buttons["Close"]
+        if close.exists {
+            close.tap()
+        } else {
+            let header = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+            header.press(forDuration: 0.05, thenDragTo: header.withOffset(CGVector(dx: 0, dy: 300)), withVelocity: .fast, thenHoldForDuration: 0)
+        }
         XCTAssertTrue(sheet.waitForNonExistence(timeout: patience), "the share sheet didn't close. On screen:\n\(app.debugDescription)")
         exists(app.webText("sharefile:shown"))
     }
@@ -141,6 +140,25 @@ final class NativeUITests: XCTestCase {
     private func wait(for element: XCUIElement, hittable: Bool) -> Bool {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == %@", NSNumber(value: hittable)), object: element)
         return XCTWaiter.wait(for: [expectation], timeout: patience) == .completed
+    }
+
+    /// Nothing on the phone sends the page a header, so the page the app loads carries its content security policy itself.
+    func testTheAppsPageCarriesItsContentSecurityPolicy() {
+        run("Page policy", expect: "policy:ok")
+    }
+
+    /// Only web and mail links leave the app: a maps: link and a maps: window open nothing, and the web link the page sends
+    /// after them still reaches Safari, by which time iOS has had all three.
+    func testOnlyWebAndMailLinksLeaveTheApp() {
+        let maps = XCUIApplication(bundleIdentifier: "com.apple.Maps")
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        // The maps: ones go first, on a tap of their own, which leaves the page in front to say it sent them.
+        run("Links", expect: "links:sent")
+        // Safari then covers the page, so if it never comes, what the debug build saw of the tap says how far it got.
+        let witness = TapWitness()
+        app.webButton("Web link").tap()
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: patience), "the web link never reached Safari: \(witness)")
+        XCTAssertEqual(maps.state, .notRunning, "a maps: link opened Maps")
     }
 
     func testCaptureLinkIsNotTreatedAsSignIn() {

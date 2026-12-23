@@ -494,11 +494,11 @@
 
 /* On phone the Tags field's sheet sits above the popup it opened from, as a note's or a task's. */
 [data-layout='phone'] .sheet.tagsheet {
-  z-index: calc(var(--z-sticky) + 4);
+  z-index: calc(var(--z-overlay) + 5);
 }
 
 [data-layout='phone'] .scrim:has(+ .sheet.tagsheet) {
-  z-index: calc(var(--z-sticky) + 3);
+  z-index: calc(var(--z-overlay) + 4);
 }
 
 .tagsheethead {

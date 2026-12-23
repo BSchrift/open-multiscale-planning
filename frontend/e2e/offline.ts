@@ -5,9 +5,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import type { BrowserContext, Page, Request } from '@playwright/test';
-import initSqlJs from 'sql.js';
-import { settled } from './seed';
-import type { SqlJsStatic } from 'sql.js';
+import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
+import { home, onMac } from './platform';
+import { savedFile, settled } from './seed';
 import { SAVED_TIMEOUT_MS } from './seed';
 
 /** Every screen registry.tsx loads on first use, by the URL the dev server rewrites its import to. */
@@ -26,7 +26,8 @@ export function everyScreenLoaded(page: Page): () => Promise<void> {
   const requested = new Set<string>();
   page.on('request', (request) => requested.add(new URL(request.url()).pathname));
   return async () => {
-    await expect.poll(() => SCREEN_URLS.filter((url) => !requested.has(url)), { timeout: 15_000 }).toEqual([]);
+    // The Mac app carries every screen's code, and loads each from it as it opens.
+    if (!onMac) await expect.poll(() => SCREEN_URLS.filter((url) => !requested.has(url)), { timeout: 15_000 }).toEqual([]);
     // Then until each screen's loading, the app's own, has finished with all it imports. The network going quiet can't
     // say that: once a page has been quiet, waiting for quiet returns at once, however much is still loading.
     await settled(page);
@@ -45,7 +46,8 @@ export interface Offline {
 export async function goOffline(page: Page, context: BrowserContext): Promise<Offline> {
   const requests: string[] = [];
   const errors: string[] = [];
-  const onRequest = (request: Request) => requests.push(`${request.method()} ${request.url()}`);
+  // The Mac app's own files come from inside it, not the network.
+  const onRequest = (request: Request) => void (request.url().startsWith(home) || requests.push(`${request.method()} ${request.url()}`));
   page.on('request', onRequest);
   page.on('pageerror', (error) => errors.push(error.message));
   await context.setOffline(true);
@@ -59,28 +61,21 @@ export async function goOffline(page: Page, context: BrowserContext): Promise<Of
   };
 }
 
-let sqlJs: Promise<SqlJsStatic> | undefined;
+let sqlite3: ReturnType<typeof sqlite3InitModule> | undefined;
 
 type Fields = Record<string, unknown>;
 
-/**
- * Records of a type as the database file the browser keeps in IndexedDB has them, which is what a reload reads on phone.
- * Phone WebKit keeps the database in memory and saves it there whole 200ms after a change, so a reload any sooner loses
- * the change; desktop Chromium's OPFS file is on disk as each change commits, and copied there 2 seconds after the last.
- */
+/** Records of a type as the database file the browser keeps has them, which is what a reload reads. */
 async function savedRecords(page: Page, type: string): Promise<Fields[]> {
-  const base64 = await page.evaluate(async (url) => {
-    const { get, FILE } = (await import(url)) as { get(key: string): Promise<Uint8Array | undefined>; FILE: string };
-    const bytes = await get(FILE);
-    if (!bytes) return null;
-    let text = '';
-    for (const byte of bytes) text += String.fromCharCode(byte);
-    return btoa(text);
-  }, '/src/platform/web-file.ts');
-  if (!base64) return [];
-  const db = new (await (sqlJs ??= initSqlJs())).Database(Buffer.from(base64, 'base64'));
+  const bytes = await savedFile(page);
+  if (!bytes) return [];
+  const { oo1, capi, wasm } = await (sqlite3 ??= sqlite3InitModule());
+  const db = new oo1.DB(':memory:');
   try {
-    const rows = db.exec('SELECT id, data FROM records WHERE type = ?', [type])[0]?.values ?? [];
+    // As a plain Uint8Array: SQLite Wasm doesn't take a Buffer.
+    const file = new Uint8Array(bytes);
+    db.checkRc(capi.sqlite3_deserialize(db, 'main', wasm.allocFromTypedArray(file), file.byteLength, file.byteLength, capi.SQLITE_DESERIALIZE_FREEONCLOSE));
+    const rows = db.selectArrays('SELECT id, data FROM records WHERE type = ?', [type]);
     return rows.map(([id, data]) => ({ ...(JSON.parse(String(data)) as Fields), id }));
   } finally {
     db.close();

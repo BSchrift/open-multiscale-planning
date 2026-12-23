@@ -56,6 +56,18 @@ describe.each(['desktop', 'phone'] as const)("a project's Add task on %s", (layo
     expect(await screen.findByText('5 matches')).toBeInTheDocument();
   });
 
+  it('marks the form and its sheet while the list shows, for the phone to put it in place of the fields', async () => {
+    const { editor, title } = await open();
+    const marked = () => [...document.querySelectorAll('[data-finding]')];
+    expect(marked()).toEqual([]);
+    await userEvent.type(title, 'shape');
+    await waitFor(() => expect(list()).toBeInTheDocument());
+    expect(marked()).toEqual([...(editor.matches('.sheet') ? [editor] : []), title.closest('form')]);
+    await userEvent.type(title, 'less');
+    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'A new task or one you have' })).toBeNull());
+    expect(marked()).toEqual([]);
+  });
+
   it('opens a task you pick in its popup over the form, its place first in Belongs to, and closing it comes back to Title', async () => {
     const { t, editor, title } = await open();
     await userEvent.type(title, 'notes');

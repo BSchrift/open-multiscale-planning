@@ -56,10 +56,10 @@ export async function watchSwipes(page: Page): Promise<void> {
       });
       motion.currentTime = ms / 2;
       const title = card.querySelector('.pxedit > span');
+      const live = document.querySelector<HTMLElement>(card.matches('.pxcard') ? '.pxcard:not(.pxghost)' : '.pxitem:not(.pxghost)');
       const drawn = () => {
         const box = card.getBoundingClientRect();
         const [top = 0, , bottom = 0] = getComputedStyle(card).clipPath.match(/-?[\d.]+px/g)?.map(parseFloat) ?? [];
-        const live = document.querySelector<HTMLElement>(card.matches('.pxcard') ? '.pxcard:not(.pxghost)' : '.pxitem:not(.pxghost)');
         const layout = document.querySelector('[data-layout]')!;
         window.swipes.push({
           way: 'leave' in card.dataset ? 'off' : 'back',
@@ -83,7 +83,13 @@ export async function watchSwipes(page: Page): Promise<void> {
         motion.currentTime = was;
         motion.play();
       };
-      requestAnimationFrame(() => requestAnimationFrame(drawn));
+      // Seen as the browser is about to paint it: after the card has taken the height of the one under it, which can grow
+      // at any time as its details load. An observer made later hears of a change after the card's own.
+      const paints = new ResizeObserver(() => {
+        paints.disconnect();
+        drawn();
+      });
+      requestAnimationFrame(() => requestAnimationFrame(() => paints.observe(live?.isConnected ? live : card)));
     });
   });
 }

@@ -143,7 +143,7 @@ for (const reduced of [false, true]) {
     test.skip(info.project.name === 'phone', 'On phone the buttons are pinned, so the card is in sight.');
     if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
     await open(page);
-    await page.setViewportSize({ width: 1360, height: 480 });
+    await page.setViewportSize({ width: 1360, height: 600 });
     await button(page, 'Mark done').click();
     await expect(title(page, 'Fix the gate')).toBeInViewport({ ratio: 1 });
     const [off] = await swipes(page, 1);

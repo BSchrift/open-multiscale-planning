@@ -111,9 +111,11 @@ export default function SearchScreen(props: ScreenProps) {
   );
   const data = found.data;
 
+  // Over a planning flow a project or a goal can't be gone to, as its Save and exit is the way out; the rest open over it.
+  const held = !!nav.flow;
   // The rows, then each group's Show all, or Show 50 more for one kind, as options the arrows reach.
   const groups: ChoiceGroup[] = (data?.groups ?? []).map((g) => {
-    const choices: Choice[] = g.rows.map((r) => ({ key: r.key, said: r.said, body: <RowBody row={r} typed={typed} colourOf={(t) => colourOf(t, settings ?? {})} /> }));
+    const choices: Choice[] = g.rows.map((r) => ({ key: r.key, said: r.said, off: held && r.hit.kind === 'place' ? 'Not while planning' : undefined, body: <RowBody row={r} typed={typed} colourOf={(t) => colourOf(t, settings ?? {})} /> }));
     const more = kind ? g.total - g.rows.length : g.total > g.rows.length ? g.total : 0;
     if (more > 0) {
       const words = kind ? `Show ${Math.min(PAGE, more)} more` : ALL_WORDS[g.kind](g.total);
@@ -160,7 +162,7 @@ export default function SearchScreen(props: ScreenProps) {
   }, []);
 
   const choose = (choice: Choice | undefined) => {
-    if (!choice) return;
+    if (!choice || choice.off) return;
     if (choice.key.startsWith('all:')) {
       if (kind) setPages(pages + 1);
       else {

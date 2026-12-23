@@ -116,6 +116,8 @@ describe('shell on desktop', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Start planning' }));
     await waitFor(() => expect(tab('Week')).toHaveAttribute('aria-current', 'page'));
     expect(tab('Today')).not.toHaveAttribute('aria-current');
+    await userEvent.click(await screen.findByRole('button', { name: 'Save and exit' }));
+    await waitFor(() => expect(tab('Plan')).not.toHaveAttribute('aria-disabled'));
     await userEvent.click(tab('Plan'));
     await userEvent.click(await screen.findByRole('button', { name: /^Plan now|^Plan (the next|your first) stretch/ }));
     await waitFor(() => expect(tab('Plan')).toHaveAttribute('aria-current', 'page'));

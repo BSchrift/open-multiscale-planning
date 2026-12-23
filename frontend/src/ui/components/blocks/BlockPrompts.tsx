@@ -289,13 +289,13 @@ export function EndPrompt(props: { block: BlockRow; onClose(): void; partly?: bo
 }
 
 /** "Have you started?", a few minutes into a block that hasn't been started. */
-export function StartCheck(props: { block: BlockRow; next: BlockRow | undefined; onClose(): void }) {
+export function StartCheck(props: { block: BlockRow; next: BlockRow | undefined; asked?: boolean; onClose(): void }) {
   const { block, next } = props;
   const { clock } = useApp();
   const actions = useBlockActions();
   const ago = Math.max(1, Math.round((clock.now() - instantMs(block.start)) / 60_000));
   return (
-    <PromptFrame label="Have you started?" said={block.title ? `Have you started ${block.title}?` : undefined} onClose={props.onClose}>
+    <PromptFrame label="Have you started?" said={block.title ? `Have you started ${block.title}?` : undefined} asked={props.asked} onClose={props.onClose}>
       <Heading over={`Started ${ago} ${ago === 1 ? 'minute' : 'minutes'} ago`} title={block.title ? <>Have you started <BlockName block={block} />?</> : 'Have you started this block?'} />
       <div className="stack8">
         <div className="row">

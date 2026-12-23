@@ -16,6 +16,7 @@ import { processEnergy } from './energy';
 import { captureHotkey } from './hotkey';
 import { pageCalls } from './pageCalls';
 import { quitAfterSave } from './quitAfterSave';
+import { NOTIFICATION_SETTINGS, notificationAccess } from './notification-access';
 import { createReminderTimers } from './reminder-timers';
 import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl, menuItems, undoItem } from './security';
 import { betterSqliteDriver } from './sqlite-driver';
@@ -455,6 +456,8 @@ async function offerMove(): Promise<boolean> {
   return response === 0 && (await moveToApplications());
 }
 
+let notifyAccess: ReturnType<typeof notificationAccess> | undefined;
+
 function showReminder(reminder: Reminder) {
   const notification = new Notification({
     title: reminder.title,
@@ -469,6 +472,7 @@ function showReminder(reminder: Reminder) {
     const action = reminder.actions.find((a) => a.id === action_id);
     if (!action_id || action?.opens_app) showMain();
   };
+  notifyAccess?.watch(notification);
   notification.on('click', () => respond(null));
   notification.on('action', (_event, index) => respond(reminder.actions[index]?.id ?? null));
   notification.show();
@@ -476,7 +480,14 @@ function showReminder(reminder: Reminder) {
 }
 
 function start() {
-  const sqlite = new Database(join(app.getPath('userData'), 'multiscale.sqlite'));
+  const database = join(app.getPath('userData'), 'multiscale.sqlite');
+  notifyAccess = notificationAccess({
+    file: join(app.getPath('userData'), 'notifications.json'),
+    // Its database is there from the first run on.
+    ranBefore: existsSync(database),
+    changed: (state) => mainWindow.webContents.send('notifications:state', state),
+  });
+  const sqlite = new Database(database);
   const driver = betterSqliteDriver(sqlite);
   const main = () => mainWindow;
   const capture = () => captureWindow;
@@ -531,6 +542,13 @@ function start() {
     windowVisible: mainWindow.isVisible(),
   }));
   handleFrom(main, 'notifications:permission', () => Notification.isSupported());
+  // macOS asks the person as the app's first notification shows, so Turn on shows one.
+  handleFrom(main, 'notifications:ask', () => {
+    const notification = new Notification({ title: __BUILD__.name, body: 'Reminders show here.' });
+    notifyAccess?.watch(notification);
+    notification.show();
+  });
+  handleFrom(main, 'notifications:settings', () => shell.openExternal(NOTIFICATION_SETTINGS));
   handleFrom(main, 'notifications:replace', (reminders: Reminder[]) => timers.replaceAll(reminders));
   handleFrom(main, 'notifications:cancel', (ids: string[]) => timers.cancel(ids));
   handleFrom(main, 'notifications:clear', () => timers.removeAll());
@@ -634,6 +652,9 @@ function start() {
     if (bundles && web.root !== WEB_ROOT) bundles.confirm(web.build);
   });
 
+  ipcMain.on('notifications:state:get', (event) => {
+    event.returnValue = notifyAccess?.state() ?? 'granted';
+  });
   ipcMain.on('app:signin-uri', (event) => {
     event.returnValue = `${__BUILD__.scheme}://auth/callback`;
   });

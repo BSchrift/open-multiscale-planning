@@ -1,10 +1,11 @@
 // Settings > Data retention: what's kept and for how long, in words, from the build's block of config/retention.yaml.
 // It only informs; nothing here changes anything.
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { activeRetention } from '../../../core/retention';
 import type { Period } from '../../../core/retention';
 import type { Layout } from '../../app/registry';
+import { Card, ListRow } from '../../components/ds/Layout';
 
 const UNITS = [
   ['years', 'year'],
@@ -23,7 +24,6 @@ export function describePeriod(p: Period): string {
 
 export function RetentionPage(props: { layout: Layout }) {
   const policy = activeRetention();
-  const id = useId();
   // Opened from a button on the page underneath, which is hidden now, so focus starts at this page's heading.
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
@@ -50,31 +50,20 @@ export function RetentionPage(props: { layout: Layout }) {
         Your history is kept for a set time, then removed from your devices and from the server. Items are removed within a few days of each
         period ending.
       </p>
-      <section className="stack8" aria-labelledby={`${id}kept`}>
-        <h2 id={`${id}kept`}>How long it's kept</h2>
-        <div className="card stack8">
-          {rows.map((row) => (
-            <div key={row.title} className={props.layout === 'phone' ? 'rowline' : 'setrow'}>
-              <div className="stack8">
-                <span className="strong">{row.title}</span>
-                <span className={text}>{row.body}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-      <section className="stack8" aria-labelledby={`${id}always`}>
-        <h2 id={`${id}always`}>Kept until you delete it</h2>
-        <div className="card stack8">
-          <p className={text}>
-            Open tasks and Inbox items, active and paused projects and their milestones, goals you haven't dropped, practices and your
-            settings.
-          </p>
-          <p className={text}>Google Calendar: the calendars and events copied from it, until you disconnect or remove access in Google.</p>
-          <p className={text}>Notes: kept until you delete them, even once what they belong to is done or gone.</p>
-          <p className={text}>Photos and files on notes: kept with the note, and counted in your storage while kept.</p>
-        </div>
-      </section>
+      <Card title="How long it's kept" className="settinggroup">
+        {rows.map((row) => (
+          <ListRow key={row.title} title={<span className="strong">{row.title}</span>} meta={row.body} />
+        ))}
+      </Card>
+      <Card title="Kept until you delete it" className="stack8">
+        <p className={text}>
+          Open tasks and Inbox items, active and paused projects and their milestones, goals you haven't dropped, practices and your
+          settings.
+        </p>
+        <p className={text}>Google Calendar: the calendars and events copied from it, until you disconnect or remove access in Google.</p>
+        <p className={text}>Notes: kept until you delete them, even once what they belong to is done or gone.</p>
+        <p className={text}>Photos and files on notes: kept with the note, and counted in your storage while kept.</p>
+      </Card>
     </div>
   );
 }

@@ -1,25 +1,41 @@
 // Signing in as another account than the one this device's data belongs to. Sync refuses that sign-in until the
 // person chooses here: erase this device's data and sign in, or cancel, which signs that account out again.
 
-import { useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { syncStatus, unsyncedChanges } from '../../core/sync';
 import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 import { forgetScreenState } from './screenState';
 import { useApp, useQuery } from './store';
-import { Button } from '../components/ds/Button';
+import { ConfirmQuestion } from '../components/ds/Questions';
+
+let asked = false;
+/**
+ * Once the question has gone, focus goes to the page's Sign in, which Cancel brings back. Called as the question goes and
+ * as Sign in comes, whichever is second; anything the person focused meanwhile keeps focus.
+ */
+export function focusSignIn(): void {
+  const button = document.querySelector<HTMLElement>('.pane:not([aria-hidden="true"]) [data-sign-in]');
+  if (!asked || !button || button.closest('[inert]')) return;
+  asked = false;
+  button.focus();
+}
 
 export function SwitchAccount() {
-  const { sync, layout, history } = useApp();
+  const { sync, history } = useApp();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const id = useId();
   const { data } = useQuery(
     async (sql) =>
       sync && (await syncStatus(sql)).lastError === 'other_account' ? { email: await sync.email(), unsynced: await unsyncedChanges(sql) } : null,
     [sync],
     { status: true },
   );
+  const asking = !!data;
+  useEffect(() => {
+    if (asking) asked = true;
+    else focusSignIn();
+  }, [asking]);
   if (!sync || !data) return null;
   const run = async (action: () => Promise<void>) => {
     if (busy) return;
@@ -44,23 +60,18 @@ export function SwitchAccount() {
       await sync.signOut();
     });
   const { email, unsynced } = data;
-  const btn = { className: layout === 'phone' ? 'grow' : undefined };
+  // One line of what goes: whose data it is, and what hasn't reached its account.
+  const lost = unsynced > 0 ? ` ${unsynced === 1 ? "1 change hasn't" : `${unsynced} changes haven't`} synced and will be lost.` : '';
   return (
-    // The dialog itself takes focus, so the warning is its description, read out with its name.
-    <Sheet label="Switch accounts" describedBy={unsynced > 0 ? `${id}q ${id}n` : `${id}q`} onClose={cancel}>
-      <p id={`${id}q`}>
-        This device has data from another account. {email ? `Signing in as ${email}` : 'Signing in'} erases it from this device; it stays in the
-        other account.
-      </p>
-      {unsynced > 0 && <p id={`${id}n`}>{unsynced === 1 ? "1 change hasn't" : `${unsynced} changes haven't`} synced and will be lost.</p>}
-      <div className="row">
-        <Button {...btn} variant="primary" type="button" disabled={busy} onClick={() => void run(erase)}>
-          Erase and sign in
-        </Button>
-        <Button {...btn} type="button" disabled={busy} onClick={cancel}>
-          Cancel
-        </Button>
-      </div>
+    <Sheet label="Switch accounts" onClose={cancel}>
+      <ConfirmQuestion
+        question="Delete this device's data?"
+        line={`It's from another account${email ? `, and you're signing in as ${email}` : ''}.${lost}`}
+        yes="Yes, delete and sign in"
+        busy={busy}
+        onYes={() => void run(erase)}
+        onCancel={cancel}
+      />
     </Sheet>
   );
 }

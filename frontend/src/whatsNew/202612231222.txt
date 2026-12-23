@@ -1,0 +1,1 @@
+First run shows its steps, and keeps its buttons in one place.

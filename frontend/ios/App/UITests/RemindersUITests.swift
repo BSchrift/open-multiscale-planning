@@ -38,6 +38,7 @@ final class RemindersUITests: ShellTestCase {
         // Start reminders off, so Bake the loaf's check-in will come rather than its start. The visit to Settings is also
         // the time the app takes to hear the answer as it comes back to the front, and to set its reminders again.
         app.open("Settings")
+        app.openGroup("Reminders")
         toggle("Notify at block start", in: app)
         onTab("Today", app.labeled(startingWith: "Shape the dough, 10:50am to 11:20am, Project."), in: app)
 
@@ -73,6 +74,7 @@ final class RemindersUITests: ShellTestCase {
         // After 15 minutes instead, its check-in is at 10:09, still to come. XCUITest can't set a web slider's value, so
         // the thumb is dragged from the shortest end to the longest.
         app.open("Settings")
+        app.openGroup("Reminders")
         let delay = app.page.sliders["After"]
         scrollTo(delay, in: app)
         // From points on the screen rather than on the slider: dragged by its own coordinates, XCUITest looked the slider up
@@ -119,6 +121,7 @@ final class RemindersUITests: ShellTestCase {
 
         // Starts and check-ins off, so the practices' ends come next, and a pause gets no reminder of its own.
         app.open("Settings")
+        app.openGroup("Reminders")
         toggle("Notify at block start", in: app)
         toggle("Ask if I've started, unless I already tapped Start", in: app)
         onTab("Today", app.labeled(startingWith: "Stretch, 10:30am to 10:45am, Practice."), in: app)

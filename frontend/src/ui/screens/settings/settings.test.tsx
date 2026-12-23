@@ -7,6 +7,7 @@ import type { Writer } from '../../../core/records';
 import type { AppSync } from '../../../core/syncRunner';
 import { configureRetention } from '../../../core/retention';
 import { fakeUpdater, renderApp, renderScreen, typeTime } from '../../app/testing';
+import { tookRestart } from '../../app/updatesRow';
 import type { UpdateStatus } from '../../../core/updates';
 import type { Harness } from '../../app/testing';
 import { moreLine } from './moreLine';
@@ -61,38 +62,78 @@ async function syncState(t: Harness, at: string | null, error: string | null) {
 }
 
 const section = (name: string) => screen.getByRole('region', { name });
+/** Settings with a group in view: on desktop's one page, or on phone the group's own. */
+const inGroup = (layout: 'desktop' | 'phone', page: string) => ({ layout, ...(layout === 'phone' ? { params: { page } } : {}) });
+/** Part of a group, such as Planning's Away dates. */
+const part = (name: string) => screen.findByRole('group', { name });
 const stored = (t: Harness) => getSettings(t.db);
 
 describe('Settings', () => {
-  describe.each(['desktop', 'phone'] as const)('on %s', (layout) => {
-    it('shows each section', async () => {
-      await renderScreen('settings', { layout });
-      expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-      for (const name of ['Account', 'Unavailable hours', 'Planning cadence', 'Google Calendar', 'Away dates', 'Reminders', 'Appearance', 'Data retention', 'Diagnostics']) {
-        expect(screen.getByRole('heading', { level: 2, name })).toBeVisible();
-      }
+  it('on desktop is one page of groups, each title inside its card, with what ends the account last', async () => {
+    await renderScreen('settings', { layout: 'desktop' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await part('Unavailable hours');
+    const heads = screen.getAllByRole('heading', { level: 2 });
+    expect(heads.map((h) => h.textContent)).toEqual(['Account', 'Planning', 'Google Calendar', 'Reminders', 'Appearance', 'Keyboard', 'Tags', 'About']);
+    for (const h of heads) expect(h.closest('.card')).not.toBeNull();
+    expect(within(section('Planning')).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Unavailable hours', 'Away dates']);
+  });
+
+  it("on phone lists the groups, each with how it's set now, and each opens its own page", async () => {
+    const t = await renderApp({
+      layout: 'phone',
+      initial: { area: 'settings', params: {} },
+      sync: fakeSync(),
+      build: Date.UTC(2026, 11, 15) / 1000,
+      seed: async (w) => {
+        await w.create('calendar', { connected: true }, CALENDAR_ID);
+        await w.create('task', { kind: 'inbox', title: 'Book the car service', tags: ['errands'] });
+        await updateSettings(w, { reminders: { block_start: true, check_in: false, check_in_delay_min: 5, block_end: false } });
+      },
     });
+    await syncState(t, '2026-11-02T19:30:00Z', null);
+    const rows = () => [...document.querySelectorAll('.pane:not([aria-hidden="true"]) .lrow')].map((r) => [r.querySelector('.lrowtitle')!.textContent, r.querySelector('.lrowmeta')?.textContent]);
+    await waitFor(() =>
+      expect(rows()).toEqual([
+        ['Account', 'Synced 1:30pm'],
+        ['Planning', '105h a week for projects'],
+        ['Google Calendar', 'Connected'],
+        ['Reminders', '2 on'],
+        ['Appearance', 'System'],
+        ['Tags', '1 tag'],
+        ['About', '2026.12.15'],
+      ]),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Reminders' }));
+    // Its page is titled with the group's name, where focus lands, and back goes to the list.
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Reminders' })).toHaveFocus());
+    expect(screen.getByRole('switch', { name: 'Notify at block start' })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Settings' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  });
+
+  describe.each(['desktop', 'phone'] as const)('on %s', (layout) => {
 
     it('sets the appearance for this device: System until Light or Dark is chosen', async () => {
-      await renderScreen('settings', { layout });
-      const group = within(await screen.findByRole('region', { name: 'Appearance' })).getByRole('group', { name: 'Appearance' });
-      const option = (name: string) => within(group).getByRole('button', { name });
-      expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['System', 'Light', 'Dark']);
-      expect(option('System')).toHaveAttribute('aria-pressed', 'true');
-      expect(screen.getByText(/kept on this device only/i)).toBeVisible();
+      await renderScreen('settings', inGroup(layout, 'appearance'));
+      const group = await screen.findByRole('radiogroup', { name: 'Appearance' });
+      const option = (name: string) => within(group).getByRole('radio', { name });
+      expect(within(group).getAllByRole('radio').map((b) => b.textContent)).toEqual(['System', 'Light', 'Dark']);
+      expect(option('System')).toBeChecked();
+      expect(screen.getByText('System follows this device.')).toBeVisible();
 
       await userEvent.click(option('Dark'));
-      expect(option('Dark')).toHaveAttribute('aria-pressed', 'true');
-      expect(option('System')).toHaveAttribute('aria-pressed', 'false');
+      expect(option('Dark')).toBeChecked();
+      expect(option('System')).not.toBeChecked();
       expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
 
       await userEvent.click(option('System'));
-      expect(option('System')).toHaveAttribute('aria-pressed', 'true');
+      expect(option('System')).toBeChecked();
       expect(document.documentElement).not.toHaveAttribute('data-theme');
     });
 
     it('links to the source code, opening outside the app', async () => {
-      await renderScreen('settings', { layout });
+      await renderScreen('settings', inGroup(layout, 'about'));
       const link = await screen.findByRole('link', { name: 'Source code' });
       expect(link).toHaveAttribute('href', 'https://github.com/BSchrift/open-multiscale-planning');
       expect(link).toHaveAttribute('target', '_blank');
@@ -100,7 +141,7 @@ describe('Settings', () => {
 
     // App Review asks for the policy inside the app as well as on the store listing (guideline 5.1.1(i)).
     it('links to the privacy policy, opening outside the app, when the build has the site', async () => {
-      await renderScreen('settings', { layout, privacyUrl: 'https://www.example.com/privacy.html' });
+      await renderScreen('settings', { ...inGroup(layout, 'about'), privacyUrl: 'https://www.example.com/privacy.html' });
       const link = await screen.findByRole('link', { name: 'Privacy policy' });
       expect(link).toHaveAttribute('href', 'https://www.example.com/privacy.html');
       expect(link).toHaveAttribute('target', '_blank');
@@ -108,7 +149,7 @@ describe('Settings', () => {
     });
 
     it('has no privacy policy link in a build with no site to link to', async () => {
-      await renderScreen('settings', { layout });
+      await renderScreen('settings', inGroup(layout, 'about'));
       await screen.findByRole('link', { name: 'Source code' });
       expect(screen.queryByRole('link', { name: 'Privacy policy' })).toBeNull();
     });
@@ -116,10 +157,9 @@ describe('Settings', () => {
 
   it("offers single-key shortcuts in Process on desktop, off until switched on, and keeps the choice on this device's storage", async () => {
     await renderScreen('settings');
-    const keys = await screen.findByRole('checkbox', { name: 'Single-key shortcuts' });
+    const keys = await screen.findByRole('switch', { name: 'Single-key shortcuts' });
     expect(keys).not.toBeChecked();
-    // Process has no number keys now: letters typed in its Add to field search.
-    expect(screen.getByText(/^Keys such as S to skip in Process and P to pause on Today work on their own, away from a field\./)).toBeInTheDocument();
+    expect(keys).toHaveAccessibleDescription('S skips in Process, P pauses on Today. Off: hold Option or Alt with the key.');
     await userEvent.click(keys);
     expect(keys).toBeChecked();
     expect(localStorage.getItem('multiscale.processKeys')).toBe('true');
@@ -130,7 +170,7 @@ describe('Settings', () => {
   it("has no keyboard setting on phone, which has no keyboard", async () => {
     await renderScreen('settings', { layout: 'phone' });
     await screen.findByRole('heading', { level: 1, name: 'Settings' });
-    expect(screen.queryByRole('checkbox', { name: 'Single-key shortcuts' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Single-key shortcuts' })).toBeNull();
   });
 
   describe('your data and your account', () => {
@@ -139,16 +179,19 @@ describe('Settings', () => {
     it('signed in, offers Export my data and Delete my account and data; signed out, neither', async () => {
       const t = await renderScreen('settings', { sync: fakeSync() });
       await syncState(t, '2026-11-02T19:30:00Z', null);
-      const account = section('Account');
-      expect(await within(account).findByRole('button', { name: 'Export my data' })).toBeVisible();
-      await userEvent.click(within(account).getByRole('button', { name: 'Delete my account and data' }));
+      const about = section('About');
+      expect(await within(about).findByRole('button', { name: 'Export my data' })).toBeVisible();
+      // The last thing on the page.
+      const remove = within(about).getByRole('button', { name: 'Delete my account and data' });
+      expect(within(about).getAllByRole('button').at(-1)).toBe(remove);
+      await userEvent.click(remove);
       await waitFor(() => expect(t.nav().route).toMatchObject({ area: 'settings', params: { page: 'delete-account' } }));
       cleanup();
       const u = await renderScreen('settings', { sync: fakeSync() });
       await syncState(u, null, 'sign_in_expired');
-      await within(section('Account')).findByText('Signed out');
-      expect(within(section('Account')).queryByRole('button', { name: 'Export my data' })).toBeNull();
-      expect(within(section('Account')).queryByRole('button', { name: 'Delete my account and data' })).toBeNull();
+      await within(section('Account')).findByText('Not signed in');
+      expect(within(section('About')).queryByRole('button', { name: 'Export my data' })).toBeNull();
+      expect(within(section('About')).queryByRole('button', { name: 'Delete my account and data' })).toBeNull();
     });
 
     it("downloads the export the server built, the device's own way", async () => {
@@ -157,10 +200,10 @@ describe('Settings', () => {
       const openDownload = vi.fn(async () => undefined);
       Object.assign(t.platform, { openDownload });
       await syncState(t, '2026-11-02T19:30:00Z', null);
-      await userEvent.click(await within(section('Account')).findByRole('button', { name: 'Export my data' }));
+      await userEvent.click(await within(section('About')).findByRole('button', { name: 'Export my data' }));
       expect(sync.exportData).toHaveBeenCalledOnce();
       await waitFor(() => expect(openDownload).toHaveBeenCalledWith('https://files.example.test/export.zip'));
-      expect(await screen.findByText('Your export is ready and downloading.')).toBeVisible();
+      expect(await screen.findByText('Started downloading your export.')).toBeVisible();
     });
 
     it('says why an export failed', async () => {
@@ -169,8 +212,8 @@ describe('Settings', () => {
       sync.exportData.mockRejectedValueOnce(new ExportError('unavailable'));
       const t = await renderScreen('settings', { sync });
       await syncState(t, '2026-11-02T19:30:00Z', null);
-      await userEvent.click(await within(section('Account')).findByRole('button', { name: 'Export my data' }));
-      expect(await screen.findByText("Export isn't available on this server.")).toBeVisible();
+      await userEvent.click(await within(section('About')).findByRole('button', { name: 'Export my data' }));
+      expect(await screen.findByText("Couldn't export your data: this server doesn't offer it.")).toBeVisible();
     });
 
     it('a deleted account says so, and offers Sign in', async () => {
@@ -178,7 +221,7 @@ describe('Settings', () => {
       await syncState(t, null, 'account_deleted');
       const account = section('Account');
       expect(await within(account).findByText('Account deleted')).toBeVisible();
-      expect(within(account).getByText('Your account and its data were deleted, and erased from this device.')).toBeVisible();
+      expect(within(account).getByText('Your account and its data were deleted, here too.')).toBeVisible();
       expect(within(account).getByRole('button', { name: 'Sign in' })).toBeVisible();
     });
 
@@ -247,9 +290,9 @@ describe('Settings', () => {
         sync.deleteAccount.mockResolvedValueOnce('sign_in_again').mockRejectedValueOnce(new SyncError('offline'));
         await userEvent.type(screen.getByRole('textbox', { name: 'Type DELETE to confirm' }), 'DELETE');
         await userEvent.click(remove());
-        expect(await screen.findByText('Sign in again first: your last sign-in was too long ago.')).toBeVisible();
+        expect(await screen.findByText("Couldn't delete your account: your last sign-in was too long ago.")).toBeVisible();
         await userEvent.click(remove());
-        expect(await screen.findByText("You're offline. Connect to delete your account.")).toBeVisible();
+        expect(await screen.findByText("Couldn't delete your account: you're offline.")).toBeVisible();
       });
 
       it('says when the account is one the server keeps, deleting nothing', async () => {
@@ -257,21 +300,43 @@ describe('Settings', () => {
         sync.deleteAccount.mockResolvedValueOnce('protected');
         await userEvent.type(screen.getByRole('textbox', { name: 'Type DELETE to confirm' }), 'DELETE');
         await userEvent.click(remove());
-        expect(await screen.findByText("Couldn't delete this account.")).toBeVisible();
+        expect(await screen.findByText("Couldn't delete this account: it's protected.")).toBeVisible();
       });
     });
   });
 
   describe('account and sync', () => {
-    it('signed out, offers Sign in', async () => {
+    it('never signed in, says so plainly and offers Sign in', async () => {
       const sync = fakeSync();
       const t = await renderScreen('settings', { sync });
       await syncState(t, null, 'sign_in_expired');
       const account = section('Account');
-      expect(await within(account).findByText('Signed out')).toBeVisible();
+      const pill = await within(account).findByText('Not signed in');
+      expect(pill).toHaveClass('p-n');
+      expect(within(account).getByText('Sign in to sync your devices.')).toBeVisible();
       expect(within(account).queryByRole('button', { name: 'Sync now' })).toBeNull();
+      expect(within(account).queryByRole('button', { name: 'Switch accounts…' })).toBeNull();
       await userEvent.click(within(account).getByRole('button', { name: 'Sign in' }));
       expect(sync.signIn).toHaveBeenCalledOnce();
+    });
+
+    it('a sign-in that lapsed says Signed out, as a warning', async () => {
+      const t = await renderScreen('settings', { sync: fakeSync() });
+      await act(() => setMeta(t.db, META.account, 'a1'));
+      await syncState(t, null, 'sign_in_expired');
+      const account = section('Account');
+      expect(await within(account).findByText('Signed out')).toHaveClass('p-a');
+      expect(within(account).getByText('Sign in to sync your devices. Your work here is kept.')).toBeVisible();
+    });
+
+    it('Switch accounts… is secondary and signs in afresh, so another account can be picked', async () => {
+      const sync = fakeSync();
+      const t = await renderScreen('settings', { sync });
+      await syncState(t, '2026-11-02T19:30:00Z', null);
+      const swap = await within(section('Account')).findByRole('button', { name: 'Switch accounts…' });
+      expect(swap).not.toHaveClass('pri');
+      await userEvent.click(swap);
+      expect(sync.signIn).toHaveBeenCalledWith({ again: true });
     });
 
     it('signed in, shows the last sync, Sync now and Sign out', async () => {
@@ -290,19 +355,21 @@ describe('Settings', () => {
       expect(t.history.next().undo).toBeNull();
     });
 
-    it('while a sync is under way, says so in place of Sync now, so pressing it starts no second one', async () => {
+    it('while a sync is under way, Sync now keeps its name and is busy, a status says so, and pressing it starts no second one', async () => {
       const sync = fakeSync();
       const t = await renderScreen('settings', { sync });
       await syncState(t, '2026-11-02T19:30:00Z', null);
       const account = section('Account');
       await within(account).findByText('Synced');
       act(() => sync.setSyncing(true));
-      const running = within(account).getByRole('button', { name: 'Syncing…' });
-      expect(running).toBeDisabled();
+      const running = within(account).getByRole('button', { name: 'Sync now' });
+      expect(running).toHaveAttribute('aria-busy', 'true');
+      expect(within(account).getByText('Syncing.')).toBeInTheDocument();
       await userEvent.click(running);
       expect(sync.syncNow).not.toHaveBeenCalled();
       act(() => sync.setSyncing(false));
-      expect(within(account).getByRole('button', { name: 'Sync now' })).toBeEnabled();
+      expect(running).not.toHaveAttribute('aria-busy');
+      expect(within(account).queryByText('Syncing.')).toBeNull();
     });
 
     it('a sync on another day shows its date', async () => {
@@ -314,7 +381,7 @@ describe('Settings', () => {
     it.each([
       ['offline', 'Offline', /kept/],
       ['clock_ahead', 'Not synced', /clock is ahead/],
-      ['other_account', 'Not synced', /another account\. Erase it to sign in, or sign out to keep it\./],
+      ['other_account', 'Not synced', /data from another account\./],
       ['too_large', 'Partly synced', /too long to sync/],
       ['error', 'Not synced', /try again/i],
       ['sign_in_failed', 'Signed out', /didn't finish/],
@@ -338,7 +405,7 @@ describe('Settings', () => {
       await renderScreen('settings');
       await waitFor(() => expect(rows()).toHaveLength(1));
       expect(rows()[0]).toHaveAccessibleName('Unavailable, 10pm to 7am');
-      expect(within(rows()[0]!).getByRole('combobox', { name: 'Days' })).toHaveValue('all');
+      expect(within(within(rows()[0]!).getByRole('group', { name: 'Days' })).getAllByRole('checkbox', { checked: true })).toHaveLength(7);
       expect(screen.getByText('105h a week for projects and 105h for one offs.')).toBeVisible();
     });
 
@@ -395,7 +462,7 @@ describe('Settings', () => {
     });
 
     it.each(['desktop', 'phone'] as const)('on %s, the ticks sit under Closed to, since a tick closes that time to its kind', async (layout) => {
-      const t = await renderScreen('settings', { layout });
+      const t = await renderScreen('settings', inGroup(layout, 'planning'));
       await waitFor(() => expect(rows()).toHaveLength(1));
       const closed = within(rows()[0]!).getByRole('group', { name: 'Closed to' });
       const boxes = within(closed).getAllByRole('checkbox') as HTMLInputElement[];
@@ -415,8 +482,15 @@ describe('Settings', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Add unavailable time' }));
       await waitFor(() => expect(rows()).toHaveLength(2));
       expect(rows()[1]).toHaveAccessibleName('Unavailable, 12pm to 1pm');
-      await userEvent.selectOptions(within(rows()[1]!).getByRole('combobox', { name: 'Days' }), 'weekends');
-      await waitFor(async () => expect((await stored(t)).availability[1]).toMatchObject({ days: 'weekends', from: 720, to: 780 }));
+      const days = within(rows()[1]!).getByRole('group', { name: 'Days' });
+      expect(within(days).getAllByRole('checkbox', { checked: true })).toHaveLength(7);
+      await userEvent.click(within(days).getByRole('button', { name: 'Weekends' }));
+      await waitFor(async () => expect((await stored(t)).availability[1]).toEqual({ days: 'weekends', from: 720, to: 780, projects: true, one_offs: true }));
+      // Any other days are kept as they're picked, and one of the three sets again as that set.
+      await userEvent.click(within(days).getByRole('checkbox', { name: 'Sunday' }));
+      await waitFor(async () => expect((await stored(t)).availability[1]).toMatchObject({ days: 'all', on: [5] }));
+      await userEvent.click(within(days).getByRole('button', { name: 'Weekdays' }));
+      await waitFor(async () => expect((await stored(t)).availability[1]).toEqual({ days: 'weekdays', from: 720, to: 780, projects: true, one_offs: true }));
       await userEvent.click(within(rows()[1]!).getByRole('button', { name: 'Remove 12pm to 1pm' }));
       await waitFor(() => expect(rows()).toHaveLength(1));
       expect((await stored(t)).availability).toHaveLength(1);
@@ -488,9 +562,9 @@ describe('Settings', () => {
 
   describe('planning cadence', () => {
     it('shows the cadence and opens the Plan page to change it', async () => {
-      const t = await renderScreen('settings', { layout: 'phone' });
+      const t = await renderScreen('settings', inGroup('phone', 'planning'));
       act(() => t.nav().go('settings'));
-      expect(within(await screen.findByRole('region', { name: 'Planning cadence' })).getByText('Calendar quarters')).toBeVisible();
+      expect(await screen.findByText('Calendar quarters')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Change planning cadence' }));
       await waitFor(() => expect(t.nav().route).toMatchObject({ area: 'plan', params: { cadence: 'edit' } }));
       // Plan is a tab of its own on phone, so back goes to More's tab, where Settings was left.
@@ -499,13 +573,13 @@ describe('Settings', () => {
 
     it('with none, says so', async () => {
       await renderScreen('settings', { seed: (w) => updateSettings(w, { plan_cadence: null }) });
-      expect(within(await screen.findByRole('region', { name: 'Planning cadence' })).getByText('Not set')).toBeVisible();
+      expect(within(await screen.findByRole('region', { name: 'Planning' })).getByText('Not set')).toBeVisible();
       expect(screen.getByRole('button', { name: 'Set your planning cadence' })).toBeVisible();
     });
 
     it('has no cadence controls of its own', async () => {
       await renderScreen('settings');
-      const cadence = await screen.findByRole('region', { name: 'Planning cadence' });
+      const cadence = await screen.findByRole('region', { name: 'Planning' });
       expect(within(cadence).queryByRole('combobox')).toBeNull();
       expect(within(cadence).queryByRole('spinbutton')).toBeNull();
     });
@@ -533,10 +607,11 @@ describe('Settings', () => {
       const cal = await screen.findByRole('region', { name: 'Google Calendar' });
       expect(await within(cal).findByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible();
       expect(within(cal).getByText('Last pushed 1:58pm')).toBeVisible();
-      const selects = within(cal).getAllByRole('combobox');
-      expect(selects.map((s) => (s as HTMLSelectElement).labels[0]?.textContent)).toEqual(['Family', 'Work']);
-      expect(within(cal).getByRole('combobox', { name: 'Work' })).toHaveValue('block');
-      await userEvent.selectOptions(within(cal).getByRole('combobox', { name: 'Work' }), 'ignore');
+      const modes = within(cal).getAllByRole('radiogroup');
+      expect(modes.map((m) => m.getAttribute('aria-label'))).toEqual(['Family', 'Work']);
+      const work = within(cal).getByRole('radiogroup', { name: 'Work' });
+      expect(within(work).getByRole('radio', { name: 'Blocks my time' })).toBeChecked();
+      await userEvent.click(within(work).getByRole('radio', { name: 'Hidden' }));
       await waitFor(async () => expect((await listRecords(t.db, 'calendar_source')).find((s) => s.name === 'Work')?.mode).toBe('ignore'));
       await userEvent.click(within(cal).getByRole('button', { name: 'Refresh' }));
       expect(sync.refreshCalendar).toHaveBeenCalledOnce();
@@ -548,7 +623,7 @@ describe('Settings', () => {
       const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       await renderScreen('settings', { sync, seed: connected });
       await userEvent.click(await screen.findByRole('button', { name: 'Refresh' }));
-      expect(await screen.findByText(/Couldn't reach the server/)).toBeVisible();
+      expect(await screen.findByText("Couldn't reach the server. Try again when you're online.")).toBeVisible();
       log.mockRestore();
     });
 
@@ -556,12 +631,15 @@ describe('Settings', () => {
       const sync = fakeSync();
       await renderScreen('settings', { sync, seed: connected });
       const cal = await screen.findByRole('region', { name: 'Google Calendar' });
-      await userEvent.click(await within(cal).findByRole('button', { name: 'Disconnect' }));
-      expect(within(cal).getByText(/Time blocks calendar is removed from Google/)).toBeVisible();
-      await userEvent.click(within(cal).getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(await within(cal).findByRole('button', { name: 'Disconnect…' }));
+      const question = within(cal).getByRole('alertdialog', { name: 'Disconnect Google Calendar?' });
+      expect(question).toHaveAccessibleDescription(/Time blocks calendar is removed from Google/);
+      await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
       expect(sync.disconnectCalendar).not.toHaveBeenCalled();
-      await userEvent.click(within(cal).getByRole('button', { name: 'Disconnect' }));
-      await userEvent.click(within(cal).getByRole('button', { name: 'Disconnect Google Calendar' }));
+      // Focus goes back to what asked.
+      expect(within(cal).getByRole('button', { name: 'Disconnect…' })).toHaveFocus();
+      await userEvent.click(within(cal).getByRole('button', { name: 'Disconnect…' }));
+      await userEvent.click(within(cal).getByRole('button', { name: 'Yes, disconnect' }));
       expect(sync.disconnectCalendar).toHaveBeenCalledOnce();
     });
 
@@ -574,16 +652,28 @@ describe('Settings', () => {
         },
       });
       expect(await screen.findByText('Not connected.')).toBeVisible();
-      expect(screen.queryByRole('combobox', { name: 'Work' })).toBeNull();
+      expect(screen.queryByRole('radiogroup', { name: 'Work' })).toBeNull();
     });
 
-    it('shows the calendar’s own error', async () => {
-      await renderScreen('settings', {
-        sync: fakeSync(),
-        seed: (w) => w.create('calendar', { connected: false, last_error: 'calendar_revoked' }, CALENDAR_ID),
+    it('once Google access was removed, reads Not synced, with Connect the one action and first', async () => {
+      const sync = fakeSync();
+      const t = await renderScreen('settings', {
+        sync,
+        seed: async (w) => {
+          await connected(w);
+          await w.set('calendar', CALENDAR_ID, { last_error: 'calendar_revoked' });
+        },
       });
-      expect(await screen.findByText('Google access was removed. Connect again.')).toBeVisible();
-      expect(screen.getByRole('button', { name: 'Connect' })).toBeVisible();
+      await syncState(t, '2026-11-02T19:30:00Z', null);
+      const cal = await screen.findByRole('region', { name: 'Google Calendar' });
+      expect(await within(cal).findByText('Not synced')).toHaveClass('p-r');
+      expect(within(cal).getByText('Google access was removed.')).toBeVisible();
+      expect(within(cal).queryByText(/^Connected\./)).toBeNull();
+      const connect = within(cal).getByRole('button', { name: 'Connect' });
+      expect(within(cal).getAllByRole('button')).toEqual([connect]);
+      expect(connect).toHaveClass('pri');
+      await userEvent.click(connect);
+      expect(sync.connectCalendar).toHaveBeenCalledOnce();
     });
 
     for (const [error, line] of [
@@ -608,7 +698,7 @@ describe('Settings', () => {
   describe('away dates', () => {
     it('needs both dates, in order; adds, clears and removes', async () => {
       const t = await renderScreen('settings');
-      const away = await screen.findByRole('region', { name: 'Away dates' });
+      const away = await part('Away dates');
       const from = within(away).getByLabelText('From');
       const to = within(away).getByLabelText(/^to$/i);
       await userEvent.click(within(away).getByRole('button', { name: 'Add' }));
@@ -641,7 +731,7 @@ describe('Settings', () => {
           for (const d of ['04', '05', '06']) await w.create('time_block', { practice_id: 'run', start: `2026-11-${d}T13:00:00Z`, end: `2026-11-${d}T13:30:00Z`, tz: 'America/Chicago' }, `session:run:2026-11-${d}`);
         },
       });
-      const away = await screen.findByRole('region', { name: 'Away dates' });
+      const away = await part('Away dates');
       fireEvent.change(within(away).getByLabelText('From'), { target: { value: '2026-11-04' } });
       fireEvent.change(within(away).getByLabelText(/^to$/i), { target: { value: '2026-11-05' } });
       await userEvent.click(within(away).getByRole('button', { name: 'Add' }));
@@ -661,7 +751,7 @@ describe('Settings', () => {
           await w.create('away_period', { start: '2026-12-20', end: '2026-12-28' }, 'xmas');
         },
       });
-      const away = await screen.findByRole('region', { name: 'Away dates' });
+      const away = await part('Away dates');
       await userEvent.click(await within(away).findByRole('button', { name: 'Remove Dec 20 to Dec 28' }));
       await waitFor(async () => expect(await listRecords(t.db, 'away_period')).toHaveLength(0));
       expect(t.history.next().undo).toBe('Remove');
@@ -684,7 +774,7 @@ describe('Settings', () => {
           await w.create('away_period', { start: '2026-11-01', end: '2026-11-03' });
         },
       });
-      const away = await screen.findByRole('region', { name: 'Away dates' });
+      const away = await part('Away dates');
       expect(await within(away).findByText('Nov 1 to Nov 3')).toBeVisible();
       expect(within(away).queryByText('Oct 1 to Oct 5')).toBeNull();
     });
@@ -694,14 +784,14 @@ describe('Settings', () => {
     it('switch off, and the check-in delay is a slider', async () => {
       const t = await renderScreen('settings');
       const rem = await screen.findByRole('region', { name: 'Reminders' });
-      await userEvent.click(within(rem).getByRole('checkbox', { name: 'Notify at block start' }));
-      await userEvent.click(within(rem).getByRole('checkbox', { name: 'Ask at block end' }));
+      await userEvent.click(within(rem).getByRole('switch', { name: 'Notify at block start' }));
+      await userEvent.click(within(rem).getByRole('switch', { name: 'Ask at block end' }));
       const delay = within(rem).getByRole('slider', { name: 'After' });
       expect(delay).toHaveAttribute('aria-valuetext', '5 minutes');
       expect(within(rem).getByText('A paused block also gets one reminder after 30 minutes.')).toBeVisible();
       fireEvent.change(delay, { target: { value: '15' } });
       await waitFor(() => expect(within(rem).getByRole('slider', { name: 'After' })).toHaveAttribute('aria-valuetext', '15 minutes'));
-      await userEvent.click(within(rem).getByRole('checkbox', { name: "Ask if I've started, unless I already tapped Start" }));
+      await userEvent.click(within(rem).getByRole('switch', { name: "Ask if I've started, unless I already tapped Start" }));
       await waitFor(() => expect(within(rem).queryByRole('slider', { name: 'After' })).toBeNull());
       expect((await stored(t)).reminders).toEqual({ block_start: false, check_in: false, check_in_delay_min: 15, block_end: false });
     });
@@ -709,8 +799,8 @@ describe('Settings', () => {
     it('has a heads-up switch first, off to begin with and kept on this device, with a lead time of 5, 10 or 15 minutes', async () => {
       const t = await renderScreen('settings');
       const rem = await screen.findByRole('region', { name: 'Reminders' });
-      const headsUp = within(rem).getByRole('checkbox', { name: 'Notify before block start and end' });
-      expect(within(rem).getAllByRole('checkbox')[0]).toBe(headsUp);
+      const headsUp = within(rem).getByRole('switch', { name: 'Notify before block start and end' });
+      expect(within(rem).getAllByRole('switch')[0]).toBe(headsUp);
       expect(headsUp).not.toBeChecked();
       expect(within(rem).getByText('For this device only.')).toBeVisible();
       expect(within(rem).queryByRole('slider', { name: 'Before block start and end' })).toBeNull();
@@ -753,12 +843,12 @@ describe('Settings', () => {
         await renderScreen('settings', { kind: 'web', notificationPermission: permission });
         const rem = await screen.findByRole('region', { name: 'Reminders' });
         expect(within(rem).getByText('Notifications are off in this browser')).toBeVisible();
-        expect(within(rem).getByRole('checkbox', { name: 'Notify before block start and end' })).toBeVisible();
+        expect(within(rem).getByRole('switch', { name: 'Notify before block start and end' })).toBeVisible();
         expect(permission.ask).not.toHaveBeenCalled();
         await userEvent.click(within(rem).getByRole('button', { name: 'Turn on notifications' }));
         expect(permission.ask).toHaveBeenCalledTimes(1);
         await waitFor(() => expect(within(rem).queryByText('Notifications are off in this browser')).toBeNull());
-        expect(within(rem).getByRole('checkbox', { name: 'Notify before block start and end' })).toHaveFocus();
+        expect(within(rem).getByRole('switch', { name: 'Notify before block start and end' })).toHaveFocus();
       });
 
       it("says when they're blocked, with no button, and follows the browser's own settings", async () => {
@@ -776,28 +866,55 @@ describe('Settings', () => {
       it('shows no row once allowed', async () => {
         await renderScreen('settings', { kind: 'web', notificationPermission: browser('granted') });
         const rem = await screen.findByRole('region', { name: 'Reminders' });
-        expect(within(rem).getAllByRole('checkbox')[0]).toHaveAccessibleName('Notify before block start and end');
+        expect(within(rem).getAllByRole('switch')[0]).toHaveAccessibleName('Notify before block start and end');
         expect(within(rem).queryByText(/Notifications are/)).toBeNull();
+      });
+    });
+
+    describe.each([
+      ['ios', 'Open iPhone Settings'],
+      ['electron', 'Open System Settings'],
+    ] as const)('in the %s app', (kind, open) => {
+      const access = (state: NotificationPermission) => ({ state: () => state, ask: vi.fn(async () => undefined), openSettings: vi.fn(async () => undefined), onChange: () => () => {} });
+
+      it("says first that notifications are off, with Turn on while the system hasn't asked", async () => {
+        const permission = access('default');
+        await renderScreen('settings', { kind, notificationPermission: permission });
+        const rem = await screen.findByRole('region', { name: 'Reminders' });
+        expect(within(rem).getByText('Notifications are off for Multiscale')).toBeVisible();
+        const [first] = within(rem).getAllByRole('button');
+        expect(first).toHaveAccessibleName('Turn on notifications');
+        await userEvent.click(first!);
+        expect(permission.ask).toHaveBeenCalledOnce();
+      });
+
+      it("once refused, opens the system's own settings, the only way back", async () => {
+        const permission = access('denied');
+        await renderScreen('settings', { kind, notificationPermission: permission });
+        const rem = await screen.findByRole('region', { name: 'Reminders' });
+        expect(within(rem).queryByRole('button', { name: 'Turn on notifications' })).toBeNull();
+        await userEvent.click(within(rem).getByRole('button', { name: open }));
+        expect(permission.openSettings).toHaveBeenCalledOnce();
       });
     });
 
     it("has no heads-up switch in a browser that can't show notifications", async () => {
       await renderScreen('settings', { kind: 'web' });
       const rem = await screen.findByRole('region', { name: 'Reminders' });
-      expect(within(rem).queryByRole('checkbox', { name: 'Notify before block start and end' })).toBeNull();
-      expect(within(rem).getByRole('checkbox', { name: 'Notify at block start' })).toBeVisible();
+      expect(within(rem).queryByRole('switch', { name: 'Notify before block start and end' })).toBeNull();
+      expect(within(rem).getByRole('switch', { name: 'Notify at block start' })).toBeVisible();
     });
 
     it("has a switch for the weekly reminder about next week's planning, on until switched off, kept when another changes", async () => {
       const t = await renderScreen('settings');
       const rem = await screen.findByRole('region', { name: 'Reminders' });
-      const weekly = within(rem).getByRole('checkbox', { name: "Remind me when next week's planning has no time" });
+      const weekly = within(rem).getByRole('switch', { name: "Remind me when next week's planning has no time" });
       expect(weekly).toBeChecked();
       await userEvent.click(weekly);
       await waitFor(async () => expect((await stored(t)).reminders?.planning).toBe(false));
-      await userEvent.click(within(rem).getByRole('checkbox', { name: 'Ask at block end' }));
+      await userEvent.click(within(rem).getByRole('switch', { name: 'Ask at block end' }));
       await waitFor(async () => expect((await stored(t)).reminders).toMatchObject({ block_end: false, planning: false }));
-      expect(within(rem).getByRole('checkbox', { name: "Remind me when next week's planning has no time" })).not.toBeChecked();
+      expect(within(rem).getByRole('switch', { name: "Remind me when next week's planning has no time" })).not.toBeChecked();
     });
   });
 
@@ -811,41 +928,60 @@ describe('Settings', () => {
   });
 });
 
+const versionRow = () => screen.getByRole('group', { name: 'Version and updates' });
+
 describe('Settings updates', () => {
   const DMG = 'https://downloads.example.test/Multiscale.dmg';
 
   it("isn't there where nothing publishes updates", async () => {
     await renderScreen('settings');
     await screen.findByRole('heading', { level: 1, name: 'Settings' });
-    expect(screen.queryByRole('region', { name: 'Updates' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Version and updates' })).toBeNull();
   });
 
   it('shows the version, and checks on request', async () => {
     const updates = fakeUpdater({ state: 'idle' });
-    await renderScreen('settings', { updates });
-    expect(await within(section('Updates')).findByText('Version 0.1.0-aaaaaaa')).toBeVisible();
-    await userEvent.click(within(section('Updates')).getByRole('button', { name: 'Check for updates' }));
+    // The version is the day the running bundle was built, as Multiscale's About panel gives it.
+    await renderScreen('settings', { updates, build: Date.UTC(2026, 11, 15, 3) / 1000 });
+    await screen.findByRole('region', { name: 'About' });
+    expect(within(versionRow()).getByText('2026.12.15')).toBeVisible();
+    await userEvent.click(within(section('About')).getByRole('button', { name: 'Check for updates' }));
     expect(updates.check).toHaveBeenCalled();
-    expect(await within(section('Updates')).findByText('Up to date.')).toBeVisible();
+    await waitFor(() => expect(within(versionRow()).getByText('2026.12.15. Up to date.')).toBeVisible());
   });
 
   // One gesture, one name: Restart to update, as a Mac app update will say too.
   it('offers to restart into a downloaded update', async () => {
     const updates = fakeUpdater({ state: 'ready', version: '0.2.0-bbbbbbb', build: 200 });
     await renderScreen('settings', { updates });
-    expect(await within(section('Updates')).findByText('An update is ready. It starts the next time Multiscale opens.')).toBeVisible();
-    await userEvent.click(within(section('Updates')).getByRole('button', { name: 'Restart to update' }));
+    expect(await within(section('About')).findByText('An update is ready. It starts the next time Multiscale opens.', { exact: false })).toBeVisible();
+    await userEvent.click(within(section('About')).getByRole('button', { name: 'Restart to update' }));
     expect(updates.apply).toHaveBeenCalled();
+    // The reload that follows forgets where the app was, so a note says to come back to this row.
+    expect(tookRestart()).toBe(true);
+    expect(tookRestart()).toBe(false);
+  });
+
+  it("fills Restart to update only while it's the first thing Settings needs, after Sign in and Connect", async () => {
+    const updates = fakeUpdater({ state: 'ready', version: '0.2.0-bbbbbbb', build: 200 });
+    const t = await renderScreen('settings', { updates, sync: fakeSync() });
+    const filled = () => screen.getAllByRole('button').filter((b) => b.classList.contains('pri')).map((b) => b.textContent);
+    await syncState(t, null, 'sign_in_expired');
+    await waitFor(() => expect(filled()).toEqual(['Sign in']));
+    await syncState(t, '2026-11-02T19:30:00Z', null);
+    await waitFor(() => expect(filled()).toEqual(['Connect']));
+    await act(() => t.write((w) => w.create('calendar', { connected: true }, CALENDAR_ID)));
+    await waitFor(() => expect(filled()).toEqual(['Restart to update']));
   });
 
   it('on the Mac, says an update needs the new Mac app, and How to update gives the steps and the download', async () => {
     const updates = fakeUpdater({ state: 'needs-app', version: '0.2.0-bbbbbbb', build: 200 }, { download: DMG });
     const t = await renderScreen('settings', { updates });
-    expect(await within(section('Updates')).findByText("This update needs the new Mac app. It's the last one you install by hand.")).toBeVisible();
+    expect(await within(section('About')).findByText("This update needs the new Mac app. It's the last one you install by hand.", { exact: false })).toBeVisible();
     // No version outside the Version row, and the download is in the steps.
-    expect(within(section('Updates')).queryByText(/0\.2\.0-bbbbbbb/)).toBeNull();
-    expect(within(section('Updates')).queryByRole('button', { name: 'Download the app' })).toBeNull();
-    const how = within(section('Updates')).getByRole('button', { name: 'How to update' });
+    expect(within(section('About')).queryByText(/0\.2\.0-bbbbbbb/)).toBeNull();
+    expect(within(section('About')).queryByRole('button', { name: 'Download the app' })).toBeNull();
+    const how = within(section('About')).getByRole('button', { name: 'How to update' });
     await userEvent.click(how);
     const dialog = screen.getByRole('dialog', { name: 'Install the new Mac app' });
     expect(within(dialog).getByText("This is the last time you install Multiscale by hand. Your plans stay as they are: they're saved on this Mac and synced.")).toBeVisible();
@@ -864,12 +1000,12 @@ describe('Settings updates', () => {
 
   it('says when checking failed, with no download offered on iPhone', async () => {
     await renderScreen('settings', { updates: fakeUpdater({ state: 'failed', failure: 'fetch' }) });
-    expect(await within(section('Updates')).findByText("Couldn't check for updates. It tries again later.")).toBeVisible();
+    expect(await within(section('About')).findByText("Couldn't check for updates. It tries again later.", { exact: false })).toBeVisible();
     cleanup();
     await renderScreen('settings', { updates: fakeUpdater({ state: 'needs-app', version: '0.2.0-bbbbbbb', build: 200 }) });
-    await within(section('Updates')).findByText('Version 0.2.0-bbbbbbb needs a new version of the app.');
-    expect(within(section('Updates')).queryByRole('button', { name: 'Download the app' })).toBeNull();
-    expect(within(section('Updates')).queryByRole('button', { name: 'How to update' })).toBeNull();
+    await within(section('About')).findByText('Version 1970.01.01 needs a new version of the app.', { exact: false });
+    expect(within(section('About')).queryByRole('button', { name: 'Download the app' })).toBeNull();
+    expect(within(section('About')).queryByRole('button', { name: 'How to update' })).toBeNull();
   });
 });
 
@@ -878,34 +1014,34 @@ describe('Settings updates on a Mac app that updates itself', () => {
   const DMG = 'https://downloads.example.test/Multiscale.dmg';
   const VERSIONED = 'https://downloads.example.test/mac/0.1.200/Multiscale.dmg';
   const named = { version: '0.2.0-bbbbbbb', build: 200, dmg: VERSIONED };
-  const HOW = 'App built Nov 3, 2025. Updates download by themselves and install when Multiscale quits or your Mac restarts.';
   const render = (status: UpdateStatus, app: NonNullable<Parameters<typeof fakeUpdater>[1]>['app'] = {}) => {
     const updates = fakeUpdater(status, { download: DMG, app: { built: 1762160000, ...app } });
     return { updates, t: renderScreen('settings', { updates }) };
   };
-  const card = () => section('Updates');
-  const buttons = () => within(card()).queryAllByRole('button').map((b) => b.textContent);
+  const card = () => section('About');
+  /** The row's buttons, at its end. */
+  const buttons = () => [...within(card()).getByRole('group', { name: 'Version and updates' }).querySelectorAll('.lrowtrail button')].map((b) => b.textContent);
 
   it.each([
-    ['up to date', { state: 'current' }, {}, ['Up to date.', HOW], ['Check for updates']],
-    ['downloading', { state: 'app-downloading', ...named, percent: 42 }, {}, ['Downloading an update… 42%', HOW], []],
-    ['ready', { state: 'app-ready', ...named }, {}, ['An update is ready. It installs the next time Multiscale quits or your Mac restarts.', 'Multiscale closes and opens again in a few seconds.'], ['Restart to update']],
-    ['from the disk image', { state: 'current' }, { place: { kind: 'disk-image' } }, ["Multiscale is running from the disk image, so it can't update itself or open when you log in."], ['Move to Applications', 'Check for updates']],
-    ['from the disk image, with an update waiting', { state: 'failed', failure: 'read-only', place: 'disk-image', ...named }, { place: { kind: 'disk-image' } }, ["Multiscale can't update itself while it runs from the disk image."], ['Move to Applications', 'Check for updates']],
-    ['from a temporary copy', { state: 'failed', failure: 'read-only', place: 'translocated', ...named }, { place: { kind: 'translocated' } }, ["Multiscale can't update itself from where it's running."], ['Move to Applications', 'Check for updates']],
-    ['with an administrator', { state: 'failed', failure: 'needs-admin', ...named }, { place: { kind: 'needs-admin' } }, ["Updating Multiscale needs an administrator's password. Update the app asks macOS for it, then restarts Multiscale."], ['Update the app', 'Download the app']],
-    ['after a failed download', { state: 'failed', failure: 'app-download', failures: 1, ...named }, {}, ["Couldn't download the update. It tries again later.", HOW], ['Check for updates']],
-    ['after three failed downloads', { state: 'failed', failure: 'app-download', failures: 3, ...named }, {}, ["Couldn't download the update. It tries again later.", HOW], ['Download the app', 'Check for updates']],
-    ['out of space', { state: 'failed', failure: 'app-space', ...named }, {}, ["Couldn't download the update: this Mac is out of space. It tries again later.", HOW], ['Check for updates']],
-    ["when it didn't check out", { state: 'failed', failure: 'app-signature', ...named }, {}, ["The update didn't pass its safety check, so it wasn't installed. It tries again with the next update.", HOW], ['Download the app', 'Check for updates']],
-    ["when it didn't install", { state: 'failed', failure: 'app-install', ...named }, {}, ["The update didn't install. It tries again the next time Multiscale quits.", HOW], ['Restart to update', 'Download the app']],
-    ['on an older app', { state: 'failed', failure: 'older-app', ...named }, { place: { kind: 'older' } }, ["You're using an older version of the app. It stays on this version until you choose Update the app."], ['Update the app', 'Check for updates']],
+    ['up to date', { state: 'current' }, {}, ['Up to date.'], ['Check for updates']],
+    ['downloading', { state: 'app-downloading', ...named, percent: 42 }, {}, ['Downloading an update… 42%'], []],
+    ['ready', { state: 'app-ready', ...named }, {}, ['An update is ready. It installs the next time Multiscale quits or your Mac restarts.'], ['Restart to update']],
+    ['from the disk image', { state: 'current' }, { place: { kind: 'disk-image' } }, ["Multiscale is running from the disk image, so it can't update itself or open when you log in."], ['Check for updates', 'Move to Applications']],
+    ['from the disk image, with an update waiting', { state: 'failed', failure: 'read-only', place: 'disk-image', ...named }, { place: { kind: 'disk-image' } }, ["Multiscale can't update itself while it runs from the disk image."], ['Check for updates', 'Move to Applications']],
+    ['from a temporary copy', { state: 'failed', failure: 'read-only', place: 'translocated', ...named }, { place: { kind: 'translocated' } }, ["Multiscale can't update itself from where it's running."], ['Check for updates', 'Move to Applications']],
+    ['with an administrator', { state: 'failed', failure: 'needs-admin', ...named }, { place: { kind: 'needs-admin' } }, ["Updating Multiscale needs an administrator's password. Update the app asks macOS for it, then restarts Multiscale."], ['Download the app', 'Update the app']],
+    ['after a failed download', { state: 'failed', failure: 'app-download', failures: 1, ...named }, {}, ["Couldn't download the update. It tries again later."], ['Check for updates']],
+    ['after three failed downloads', { state: 'failed', failure: 'app-download', failures: 3, ...named }, {}, ["Couldn't download the update. It tries again later."], ['Check for updates', 'Download the app']],
+    ['out of space', { state: 'failed', failure: 'app-space', ...named }, {}, ["Couldn't download the update: this Mac is out of space. It tries again later."], ['Check for updates']],
+    ["when it didn't check out", { state: 'failed', failure: 'app-signature', ...named }, {}, ["The update didn't pass its safety check, so it wasn't installed. It tries again with the next update."], ['Check for updates', 'Download the app']],
+    ["when it didn't install", { state: 'failed', failure: 'app-install', ...named }, {}, ["The update didn't install. It tries again the next time Multiscale quits."], ['Download the app', 'Restart to update']],
+    ['on an older app', { state: 'failed', failure: 'older-app', ...named }, { place: { kind: 'older' } }, ["You're using an older version of the app. It stays on this version until you choose Update the app."], ['Check for updates', 'Update the app']],
   ] as [string, UpdateStatus, object, string[], string[]][])('says what is happening %s, with only the buttons that can do something', async (_, status, app, lines, expected) => {
     await render(status, app).t;
     // The first is the line shown; a failure or a ready update is also said once in the status region.
-    for (const line of lines) expect((await within(card()).findAllByText(line))[0]).toBeVisible();
-    if (!lines.includes(HOW)) expect(within(card()).queryByText(HOW)).toBeNull();
-    // No version but in the Version row.
+    await screen.findByRole('region', { name: 'About' });
+    for (const line of lines) expect((await within(card()).findAllByText(line, { exact: false }))[0]).toBeVisible();
+    // No version but the one running.
     expect(within(card()).queryByText(/0\.2\.0-bbbbbbb|0\.1\.200/)).toBeNull();
     expect(buttons()).toEqual(expected);
   });
@@ -914,15 +1050,16 @@ describe('Settings updates on a Mac app that updates itself', () => {
     await render({ state: 'app-downloading', ...named, percent: 42 }).t;
     const bar = within(card()).getByRole('progressbar', { name: 'Downloading an update' });
     expect(bar).toHaveAttribute('aria-valuenow', '42');
-    expect(within(card()).getByText('Downloading an update… 42%').closest('[aria-live],[role=status]')).toBeNull();
+    expect(within(card()).getByText(/Downloading an update… 42%/).closest('[aria-live],[role=status]')).toBeNull();
   });
 
-  it('restarts to update, saying so on the button, and offers the versioned disk image', async () => {
+  it('restarts to update, the button busy and a status saying so, and offers the versioned disk image', async () => {
     const { updates, t } = render({ state: 'app-ready', ...named });
     await t;
     await userEvent.click(within(card()).getByRole('button', { name: 'Restart to update' }));
     expect(updates.app!.restart).toHaveBeenCalled();
-    expect(within(card()).getByRole('button', { name: 'Restarting…' })).toBeDisabled();
+    expect(within(card()).getByRole('button', { name: 'Restart to update' })).toHaveAttribute('aria-busy', 'true');
+    expect(within(card()).getByText('Restarting to update.')).toBeInTheDocument();
     cleanup();
     const failed = render({ state: 'failed', failure: 'app-mismatch', ...named });
     const harness = await failed.t;
@@ -945,7 +1082,7 @@ describe('Settings updates on a Mac app that updates itself', () => {
   it('says once when an update is ready or fails, in a region that stays', async () => {
     const { updates, t } = render({ state: 'app-downloading', ...named, percent: 10 });
     await t;
-    const region = within(card()).getByRole('status');
+    const region = within(versionRow()).getByRole('status');
     expect(region).toHaveTextContent('');
     act(() => void updates.set({ state: 'app-ready', ...named }));
     expect(region).toHaveTextContent('An update is ready. It installs the next time Multiscale quits or your Mac restarts.');
@@ -964,15 +1101,15 @@ describe('Capture shortcut', () => {
   it("isn't there without a global shortcut, as in a browser", async () => {
     await renderScreen('settings');
     await screen.findByRole('heading', { level: 1, name: 'Settings' });
-    expect(screen.queryByRole('region', { name: 'Capture shortcut' })).toBeNull();
+    expect(screen.queryByText('Capture shortcut')).toBeNull();
   });
 
   it('Change listens for new keys, saves them, and the Capture button shows them', async () => {
     const shortcut = native();
     await renderScreen('settings', { captureShortcut: shortcut });
-    const keys = await screen.findByRole('region', { name: 'Capture shortcut' });
-    expect(within(keys).getByText('⇧⌘Space')).toBeVisible();
-    await userEvent.click(within(keys).getByRole('button', { name: 'Change' }));
+    const keys = await screen.findByRole('region', { name: 'Keyboard' });
+    expect(keys.querySelector('.keycap')).toHaveTextContent('⇧⌘Space');
+    await userEvent.click(within(keys).getByRole('button', { name: 'Change capture shortcut' }));
     const listening = within(keys).getByRole('button', { name: 'Press the new keys, or Escape' });
     expect(listening).toHaveFocus();
     // Modifiers alone are still being held.
@@ -980,11 +1117,11 @@ describe('Capture shortcut', () => {
     expect(shortcut.set).not.toHaveBeenCalled();
     fireEvent.keyDown(listening, { key: 'k', code: 'KeyK', ctrlKey: true, altKey: true });
     expect(shortcut.set).toHaveBeenCalledWith('Control+Alt+K');
-    expect(await within(keys).findByText('Capture opens with ⌃⌥K now.')).toBeVisible();
+    await waitFor(() => expect(within(keys).getByRole('status')).toHaveTextContent('Capture opens with ⌃⌥KControl Option K now.'));
 
-    await userEvent.click(within(keys).getByRole('button', { name: 'Use ⇧⌘Space' }));
-    expect(await within(keys).findByText('Capture opens with ⇧⌘Space now.')).toBeVisible();
-    expect(within(keys).queryByRole('button', { name: 'Use ⇧⌘Space' })).toBeNull();
+    await userEvent.click(within(keys).getByRole('button', { name: 'Use Shift Command Space' }));
+    await waitFor(() => expect(within(keys).getByRole('status')).toHaveTextContent('Capture opens with ⇧⌘SpaceShift Command Space now.'));
+    expect(within(keys).queryByRole('button', { name: 'Use Shift Command Space' })).toBeNull();
   });
 
   it('the Capture button shows the shortcut saved', async () => {
@@ -997,14 +1134,14 @@ describe('Capture shortcut', () => {
   it('keys another app holds are refused and the old ones stay; Escape stops listening', async () => {
     const shortcut = native(['Shift+Command+Return']);
     await renderScreen('settings', { captureShortcut: shortcut });
-    const keys = await screen.findByRole('region', { name: 'Capture shortcut' });
-    await userEvent.click(within(keys).getByRole('button', { name: 'Change' }));
+    const keys = await screen.findByRole('region', { name: 'Keyboard' });
+    await userEvent.click(within(keys).getByRole('button', { name: 'Change capture shortcut' }));
     fireEvent.keyDown(within(keys).getByRole('button', { name: 'Press the new keys, or Escape' }), { key: 'Enter', code: 'Enter', shiftKey: true, metaKey: true });
-    expect(await within(keys).findByText('⇧⌘Return is taken by another app. Try other keys.')).toBeVisible();
-    expect(within(keys).getByText('⇧⌘Space')).toBeVisible();
-    await userEvent.click(within(keys).getByRole('button', { name: 'Change' }));
+    await waitFor(() => expect(within(keys).getByRole('status')).toHaveTextContent('Another app uses ⇧⌘Shift Command Return.'));
+    expect(within(keys).getByText('Shift Command Space')).toBeInTheDocument();
+    await userEvent.click(within(keys).getByRole('button', { name: 'Change capture shortcut' }));
     await userEvent.keyboard('{Escape}');
-    expect(within(keys).getByRole('button', { name: 'Change' })).toBeVisible();
+    expect(within(keys).getByRole('button', { name: 'Change capture shortcut' })).toBeVisible();
   });
 });
 
@@ -1014,9 +1151,8 @@ describe('Data retention', () => {
   it.each(['desktop', 'phone'] as const)("opens from its row on %s and says what's kept and for how long, with no controls", async (layout) => {
     configureRetention({ scheduling: parsePeriod('P2Y'), closed: parsePeriod('P5Y'), deleted: parsePeriod('P30D') });
     await renderApp({ layout, initial: { area: 'settings', params: {} } });
-    const row = within(await screen.findByRole('region', { name: 'Data retention' }));
-    expect(row.getByText("How long your history is kept before it's removed.")).toBeVisible();
-    await userEvent.click(row.getByRole('button', { name: 'Data retention' }));
+    if (layout === 'phone') await userEvent.click(await screen.findByRole('button', { name: 'About' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Data retention' }));
 
     const page = within(await screen.findByRole('region', { name: 'Settings', hidden: false }));
     expect(await page.findByRole('heading', { level: 1, name: 'Data retention' })).toBeVisible();
@@ -1054,13 +1190,14 @@ describe('Data retention', () => {
 describe('Diagnostics', () => {
   it.each(['desktop', 'phone'] as const)('exports the diagnostic log on %s as a file named for today, holding what the log kept and nothing anyone wrote', async (layout) => {
     const t = await renderScreen('settings', {
-      layout,
+      ...inGroup(layout, 'about'),
       seed: async (w) => {
         await w.create('task', { kind: 'inbox', title: 'Buy milk' });
       },
     });
     diagnosticLog.add('warn', 'sync', 'Sync failed: offline');
-    const row = within(await screen.findByRole('region', { name: 'Diagnostics' }));
+    await screen.findByRole('button', { name: 'Export diagnostic log' });
+    const row = within(document.body);
     expect(row.getByText("This device's errors and syncs from the last 7 days.")).toBeVisible();
     // One line and the button: nothing that explains or reassures (docs/design.md, Words).
     expect(row.queryByText(/leaves out|looking into/)).toBeNull();
@@ -1085,7 +1222,7 @@ describe('Diagnostics', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       clicked.push(this);
     });
-    await userEvent.click(within(await screen.findByRole('region', { name: 'Diagnostics' })).getByRole('button', { name: 'Export diagnostic log' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: 'About' })).getByRole('button', { name: 'Export diagnostic log' }));
     await waitFor(() => expect(clicked).toHaveLength(1));
     click.mockRestore();
     expect(clicked[0]).toMatchObject({ href: 'blob:diagnostics', download: 'multiscale-diagnostics-2026-11-02.json' });
@@ -1100,8 +1237,8 @@ describe('Diagnostics', () => {
       },
     });
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await userEvent.click(within(await screen.findByRole('region', { name: 'Diagnostics' })).getByRole('button', { name: 'Export diagnostic log' }));
-    expect(await screen.findByText("Couldn't export the diagnostic log. Try again.")).toBeVisible();
+    await userEvent.click(within(await screen.findByRole('region', { name: 'About' })).getByRole('button', { name: 'Export diagnostic log' }));
+    expect(await screen.findByText("Couldn't export the diagnostic log.")).toBeVisible();
     quiet.mockRestore();
   });
 });

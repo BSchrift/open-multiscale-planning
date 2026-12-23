@@ -3,7 +3,7 @@
 // current one strong over a 2px rule, the pinned fit line, and the buttons: an ActionBar pinned at the bottom on phone,
 // and on desktop the primary at the end of the pinned tab row.
 
-import { useId } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useApp } from '../../app/store';
 import { ActionBar, PinnedBar } from './Bars';
@@ -38,6 +38,25 @@ export function FlowFrame(props: {
   const { layout } = useApp();
   const phone = layout === 'phone';
   const id = useId();
+  // Where the steps don't all fit, as at the largest text, the current one is brought into view: as the step changes, and
+  // as the steps or the room for them change size, with the text. Only the steps scroll, never the page.
+  const tabs = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = tabs.current;
+    const current = row?.querySelector('[aria-selected="true"]');
+    if (!row || !current) return;
+    const show = () => {
+      const [room, tab] = [row.getBoundingClientRect(), current.getBoundingClientRect()];
+      if (tab.left < room.left) row.scrollLeft -= room.left - tab.left;
+      else if (tab.right > room.right) row.scrollLeft += Math.min(tab.right - room.right, tab.left - room.left);
+    };
+    show();
+    if (typeof ResizeObserver === 'undefined') return;
+    const sized = new ResizeObserver(show);
+    sized.observe(row);
+    sized.observe(current);
+    return () => sized.disconnect();
+  }, [props.step]);
   // One tab stop: the arrows, Home and End go to a step and open it.
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
     const at = props.steps.findIndex((s) => s.id === props.step);
@@ -60,7 +79,7 @@ export function FlowFrame(props: {
           {props.add && <Button icon="plus" label={props.add.label} variant="icon" outlined type="button" onClick={props.add.run} />}
         </div>
         <div className="flowtabrow">
-          <div className="flowtabs" role="tablist" aria-label="Steps" onKeyDown={onKey}>
+          <div ref={tabs} className="flowtabs" role="tablist" aria-label="Steps" onKeyDown={onKey}>
             {props.steps.map((s) => (
               <button
                 key={s.id}

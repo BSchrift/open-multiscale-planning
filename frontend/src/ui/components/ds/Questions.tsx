@@ -12,6 +12,9 @@ import './parts.css';
 /** Whether a Yes drops or deletes, from its own verb: 'Yes, drop', 'Drop milestone', 'Yes, delete and sign in'. */
 export const dropsOrDeletes = (yes: string) => /^(?:yes, )?(?:drop|delete)\b/i.test(yes);
 
+/** Focus on Cancel as it's drawn, with a sheet left at its top: at the largest text the question is taller than one. */
+const focusCancel = (el: HTMLButtonElement | null) => el?.focus({ preventScroll: !!el.closest('.sheet') });
+
 /**
  * The question as heading, one line of what goes, a secondary Cancel and Yes, in an ActionBar. Yes takes its look from
  * its verb: destructive and filled to drop or delete, which Switch accounts' 'Yes, delete and sign in' does too, and
@@ -25,6 +28,8 @@ export function ConfirmQuestion<T extends string>(props: {
   yes: string;
   onYes(): void;
   onCancel(): void;
+  /** Yes is under way: it keeps its look with a spinner, and neither button takes a press. */
+  busy?: boolean;
   choice?: { label: string; options: readonly (readonly [T, string])[]; value: T; onChange(value: T): void };
 }) {
   const id = useId();
@@ -38,7 +43,7 @@ export function ConfirmQuestion<T extends string>(props: {
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         event.stopPropagation();
-        props.onCancel();
+        if (!props.busy) props.onCancel();
       }}
     >
       <h2 id={`${id}-q`}>{props.question}</h2>
@@ -47,12 +52,12 @@ export function ConfirmQuestion<T extends string>(props: {
       <ActionBar
         // The safe answer takes focus, so Enter cancels.
         secondary={
-          <Button type="button" autoFocus keys="Escape" onClick={props.onCancel}>
+          <Button type="button" ref={focusCancel} keys="Escape" aria-disabled={props.busy || undefined} onClick={() => !props.busy && props.onCancel()}>
             Cancel
           </Button>
         }
         primary={
-          <Button type="button" variant={drops ? 'destructive' : 'primary'} filled={drops} onClick={props.onYes}>
+          <Button type="button" variant={drops ? 'destructive' : 'primary'} filled={drops} busy={props.busy} onClick={props.onYes}>
             {props.yes}
           </Button>
         }

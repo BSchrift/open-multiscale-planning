@@ -115,17 +115,25 @@ p {
   font-size: var(--fs-label);
 }
 
-[data-layout='desktop'] .updnote .row {
-  margin-top: var(--space-2);
-  flex-wrap: wrap;
+/* Its title, with × at the end of the line, so the action has a line to itself. */
+[data-layout='desktop'] .updhead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: var(--space-1);
 }
 
-/* How to update and Later fit on one line in the sidebar's width; Restart to update and Later wrap. */
-[data-layout='desktop'] .updnote .btn.sm {
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--fs-meta);
-  white-space: nowrap;
+[data-layout='desktop'] .updhead > .strong {
+  padding-top: var(--space-2);
+}
+
+[data-layout='desktop'] .updhead > .btn {
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) 0 0;
+}
+
+[data-layout='desktop'] .updnote > .btn {
+  align-self: flex-start;
+  margin-top: var(--space-2);
 }
 
 .sheet ol.howto,
@@ -283,6 +291,8 @@ p {
   max-height: min(86vh, var(--sheet-room));
   max-height: min(86dvh, var(--sheet-room));
   overflow-y: auto;
+  /* A long word, such as an email address at the largest text, goes on to a second line. */
+  overflow-wrap: break-word;
   padding-bottom: max(var(--space-8), env(safe-area-inset-bottom));
 }
 

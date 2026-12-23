@@ -189,6 +189,17 @@ export async function expectBelongs(popup: Locator, place: string, phone: boolea
 }
 
 export const pane = (page: Page, label: string) => page.locator(`.pane[aria-label='${label}']:visible`);
+/** One of Settings' on-off rows, in this build or the last release, which drew it as a checkbox. */
+export const settingSwitch = (page: Page, name: string) => pane(page, 'Settings').getByRole('switch', { name }).or(pane(page, 'Settings').getByRole('checkbox', { name }));
+/** Phone: Settings lists its groups, each opening a page of its own, such as Reminders. On desktop they're all on one page. */
+export async function openGroup(page: Page, phone: boolean, name: string): Promise<void> {
+  if (!phone) return;
+  const settings = pane(page, 'Settings');
+  const back = page.getByRole('button', { name: 'Back to Settings' });
+  if (await back.isVisible()) await back.click();
+  await settings.getByRole('button', { name, exact: true }).click();
+  await expect(settings.getByRole('heading', { name, level: 1 })).toBeVisible();
+}
 export const account = (page: Page) => pane(page, 'Settings').getByRole('region', { name: 'Account' });
 
 /** Opens a desktop tab and waits for its heading. */

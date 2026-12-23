@@ -9,6 +9,7 @@ final class SettingsUITests: ShellTestCase {
         app.open("More")
         exists(app.labeled(containing: "105h a week for projects, no One offs aim"))
         app.tapWeb(startingWith: "Settings")
+        app.openGroup("Planning")
 
         // Available hours: unavailable time added, then made weekdays only and open to one offs, each summed at once. Add
         // is tapped once, with no retry, since a second tap for a row that came slowly would add another.
@@ -23,7 +24,7 @@ final class SettingsUITests: ShellTestCase {
         exists(lunch)
         exists(app.labeled("98h a week for projects and 98h for one offs."))
         // Each unavailable row has its own Days and One offs, so these are the new row's.
-        select("Weekdays", in: app.labeled("Days", in: lunch), of: app)
+        app.tap(app.labeled("Weekdays", in: lunch))
         exists(app.labeled("100h a week for projects and 100h for one offs."))
         app.tap(app.labeled("One offs", in: lunch))
         exists(app.labeled("100h a week for projects and 105h for one offs."))
@@ -40,9 +41,11 @@ final class SettingsUITests: ShellTestCase {
         exists(app.labeled("Calendar quarters"))
 
         // Connecting Google Calendar needs Google, so only that it isn't connected.
+        app.openGroup("Google Calendar")
         exists(app.labeled("Not connected."))
 
         // Reminders: without the check-in, its delay and the note about pauses go with it.
+        app.openGroup("Reminders")
         let delay = app.page.sliders["After"]
         // WebKit splits the note around its number, so it's matched by its start.
         let pauses = app.labeled(startingWith: "A paused block also gets one reminder after")
@@ -59,6 +62,7 @@ final class SettingsUITests: ShellTestCase {
         // Simulator itself to dark, through XCUIDevice, never reached the web view on CI's iOS 26.2 Simulator: the page
         // stayed light for a minute. So following the system live is left to the browser tests.
         looks(dark: false)
+        app.openGroup("Appearance")
         app.tapLabeled("Dark")
         looks(dark: true)
         let dark = XCTAttachment(screenshot: app.screenshot())
@@ -67,9 +71,10 @@ final class SettingsUITests: ShellTestCase {
         add(dark)
 
         // Data retention only informs, in this build's periods, which a local build takes from prod.
+        app.openGroup("About")
         app.tapWeb("Data retention", until: app.labeled("2 years after they end"))
         for line in ["5 years after they're closed", "30 days after you delete them", "Kept until you delete it"] { exists(app.labeled(line)) }
-        app.tapWeb("Back to Settings", until: app.labeled("Calendar quarters"))
+        app.tapWeb("Back to Settings", until: app.labeled("Diagnostic log"))
 
         // All of it is kept: a new process reads it back, and is dark from the start though the Simulator is light.
         app.terminate()
@@ -79,18 +84,21 @@ final class SettingsUITests: ShellTestCase {
         app.open("More")
         exists(app.labeled(containing: "100h a week for projects, \(aimed) One offs aim"))
         app.tapWeb(startingWith: "Settings")
+        app.openGroup("Planning")
         exists(app.labeled("100h a week for projects and 105h for one offs."))
-        reads(app.labeled("Days", in: lunch), "Weekdays")
         reads(aim, aimed)
+        app.openGroup("Reminders")
         // Once Reminders has drawn, the delay is still gone.
         exists(app.labeled("Notify at block start"))
         XCTAssertFalse(delay.exists, "the check-in's delay is back")
 
         // System again leaves it to the Simulator, which is light.
+        app.openGroup("Appearance")
         app.tapLabeled("System")
         looks(dark: false)
 
         // The unavailable time removed, and put back by its toast's Undo.
+        app.openGroup("Planning")
         app.tapLabeled("Remove 12pm to 1pm")
         exists(app.labeled("Removed unavailable time 12pm to 1pm."))
         app.tapLabeled("Undo")
@@ -109,6 +117,7 @@ final class SettingsUITests: ShellTestCase {
 
         // Nothing is added without both dates.
         app.open("Settings")
+        app.openGroup("Planning")
         app.tapLabeled("Add")
         exists(app.labeled("Choose a start and an end date"))
         // Today alone: from today to today.
@@ -162,20 +171,8 @@ final class SettingsUITests: ShellTestCase {
         return CGFloat(sum) / CGFloat(side * side * 3 * 255)
     }
 
-    /// As XCUIApplication.choose, for a select found in a scope, such as one row's of several with the same label.
-    private func select(_ option: String, in select: XCUIElement, of app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        exists(select, file: file, line: line)
-        select.tap()
-        let types = [XCUIElement.ElementType.button, .menuItem, .cell].map(\.rawValue)
-        let item = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", option, types)).firstMatch
-        exists(item, file: file, line: line)
-        item.tap()
-        // The select shows what's saved, so it reads the old value until the save lands.
-        reads(select, option, file: file, line: line)
-    }
-
     /**
-     * Ticks or unticks a checkbox and waits for it to read the other way, as WebKit gives it 1 or 0 once the save lands.
+     * Turns a switch on or off and waits for it to read the other way, as WebKit gives it 1 or 0 once the save lands.
      * The control, not the text beside it, though a tap on either would do. Tapped once only: a second, for a save that
      * came slowly, would put it back.
      */

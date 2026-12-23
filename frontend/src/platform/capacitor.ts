@@ -131,13 +131,31 @@ function withinLimit(reminders: readonly Reminder[]): Reminder[] {
   return reminders.filter((r) => !dropped.has(r)).slice(0, PENDING_LIMIT);
 }
 
-function capacitorNotifications(): Notifications {
+/** onForeground: the person may be back from the iPhone's settings. */
+async function capacitorNotifications(onForeground: (listener: () => void) => () => void): Promise<Notifications> {
+  // Before anything waits, so a tap on a notification that launched the app isn't missed.
   const responses = channel<ReminderResponse>();
   void LocalNotifications.addListener('localNotificationActionPerformed', ({ actionId, notification }: ActionPerformed) => {
     const reminder = (notification.extra as { reminder?: Reminder } | null)?.reminder;
     if (!reminder || actionId === 'dismiss') return;
     responses.emit({ reminder_id: reminder.id, block_id: reminder.block_id, action_id: actionId === 'tap' ? null : actionId });
   });
+
+  const listeners = new Set<() => void>();
+  let state: NotificationPermission = 'default';
+  const read = async () => {
+    try {
+      const { display } = await LocalNotifications.checkPermissions();
+      const next = display === 'granted' || display === 'denied' ? display : 'default';
+      if (next === state) return;
+      state = next;
+      listeners.forEach((listener) => listener());
+    } catch (error) {
+      console.error('Reading the notification permission failed', error);
+    }
+  };
+  await read();
+  onForeground(() => void read());
 
   return {
     requestPermission: async () => (await LocalNotifications.requestPermissions()).display === 'granted',
@@ -188,6 +206,18 @@ function capacitorNotifications(): Notifications {
     },
     scheduled: async () => (await LocalNotifications.getPending()).notifications.flatMap((n) => (n.extra as { reminder?: Reminder } | null)?.reminder ?? []),
     onResponse: responses.on,
+    permission: {
+      state: () => state,
+      ask: async () => {
+        await LocalNotifications.requestPermissions();
+        await read();
+      },
+      onChange(listener) {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      },
+      openSettings: () => openInSystemBrowser(IPHONE_SETTINGS),
+    },
   };
 }
 
@@ -236,6 +266,9 @@ async function keychainTokens(): Promise<SecureTokens> {
   };
 }
 
+/** The app's own page in the iPhone's settings (UIApplication.openSettingsURLString). */
+const IPHONE_SETTINGS = 'app-settings:';
+
 /** Opens a link in the system browser: in the iPhone app's web view, a new window's link goes to Safari. */
 async function openInSystemBrowser(url: string): Promise<void> {
   Object.assign(document.createElement('a'), { href: url, target: '_blank', rel: 'noopener' }).click();
@@ -272,7 +305,7 @@ export async function createCapacitorPlatform(env: AppEnv = 'prod'): Promise<Pla
     database: '@capacitor-community/sqlite',
     // A web view can't download a file, so it goes to the share sheet.
     saveFile: (name, text) => NativeDiagnostics.shareFile({ name, text }),
-    notifications: capacitorNotifications(),
+    notifications: await capacitorNotifications(foreground.on),
     tokens: await keychainTokens(),
     lifecycle: { onForeground: foreground.on, onBackground: background.on },
     files: indexedDbFiles,

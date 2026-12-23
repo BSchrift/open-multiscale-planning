@@ -259,6 +259,11 @@ export interface AwayPeriod extends BaseRecord {
 /** A stretch of the week closed to work. A block with to < from runs past midnight, and one with to === from closes nothing. */
 export interface AvailabilityBlock {
   days: 'all' | 'weekdays' | 'weekends';
+  /**
+   * Only these days, beside days 'all', where they're none of its three sets. An app from before it closes every day,
+   * which keeps the time free there; its own pick of Weekdays or Weekends wins. Read it with closedDays.
+   */
+  on?: Weekday[];
   from: TimeOfDay;
   to: TimeOfDay;
   /** Whether this time is closed for projects. */

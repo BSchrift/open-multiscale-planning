@@ -1,6 +1,5 @@
 {
   "busy": {
-    "app/SwitchAccount.tsx": 2,
     "components/blocks/BlockPrompts.tsx": 12,
     "components/blocks/BlockSection.tsx": 7,
     "components/blocks/MissedSheet.tsx": 3,
@@ -9,9 +8,6 @@
     "components/planning/StretchRow.tsx": 2,
     "screens/goals/BacklogView.tsx": 2,
     "screens/goals/GoalsPage.tsx": 1,
-    "screens/settings/AccountData.tsx": 2,
-    "screens/settings/index.tsx": 6,
-    "screens/setup/index.tsx": 1,
     "screens/task/TaskActions.tsx": 1,
     "screens/task/index.tsx": 1,
     "screens/today/NowCard.tsx": 5,
@@ -22,7 +18,6 @@
     "screens/week/shift.tsx": 1
   },
   "buttonrow": {
-    "app/SwitchAccount.tsx": 1,
     "components/HowToUpdate.tsx": 1,
     "components/attachments/Attachments.tsx": 1,
     "components/blocks/BlockPrompts.tsx": 2,
@@ -57,8 +52,6 @@
     "screens/process/Item.tsx": 2,
     "screens/process/index.tsx": 1,
     "screens/settings/Tags.tsx": 1,
-    "screens/settings/index.tsx": 1,
-    "screens/setup/index.tsx": 1,
     "screens/task/index.tsx": 1,
     "screens/today/ShiftPanel.tsx": 1,
     "screens/week/Desktop.tsx": 1,
@@ -92,8 +85,6 @@
     "screens/settings/AccountData.tsx": 1,
     "screens/settings/Retention.tsx": 1,
     "screens/settings/Tags.tsx": 1,
-    "screens/settings/index.tsx": 1,
-    "screens/setup/index.tsx": 4,
     "screens/today/Phone.tsx": 1,
     "screens/today/index.tsx": 1,
     "screens/week/Desktop.tsx": 1
@@ -136,7 +127,7 @@
     "screens/planning/pick/TimePopover.tsx": 3,
     "screens/planning/schedule/index.tsx": 1,
     "screens/process/Later.tsx": 1,
-    "screens/settings/index.tsx": 5,
+    "screens/settings/index.tsx": 3,
     "screens/week/Phone.tsx": 2
   },
   "row": {
@@ -155,9 +146,7 @@
     "screens/plan/Cadence.tsx": 3,
     "screens/plan/Flow.tsx": 1,
     "screens/planning/schedule/index.tsx": 2,
-    "screens/settings/Availability.tsx": 4,
-    "screens/settings/Retention.tsx": 1,
-    "screens/settings/index.tsx": 15
+    "screens/settings/Availability.tsx": 1
   },
   "select": {
     "components/editors/HomeForm.tsx": 1,
@@ -168,9 +157,7 @@
     "components/oneoff/OneOffForm.tsx": 2,
     "screens/capture/index.tsx": 3,
     "screens/plan/Cadence.tsx": 2,
-    "screens/plan/GoalPicker.tsx": 1,
-    "screens/settings/Availability.tsx": 1,
-    "screens/settings/index.tsx": 1
+    "screens/plan/GoalPicker.tsx": 1
   },
   "sheethead": {
     "app/SwitchAccount.tsx": 1,

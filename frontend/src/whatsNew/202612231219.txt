@@ -1,0 +1,1 @@
+An unavailable time can be on any days of the week.

@@ -1,14 +1,17 @@
 // The unavailable list: times closed to projects, one offs or both. Settings and first-run setup both edit it here.
 
+import { closedDays, closedOn } from '../../../core/closedDays';
 import { formatTimeOfDay } from '../../../core/dates';
 import { getSettings, SETTINGS_ID, updateSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { AvailabilityBlock, TimeOfDay } from '../../../core/types';
-import type { Layout } from '../../app/registry';
 import { useMutation, useQuery } from '../../app/store';
 import { useToast } from '../../components/Toast';
 import './settings.css';
+import { DayChips } from '../../components/DayChips';
 import { Button } from '../../components/ds/Button';
+import { ListRow } from '../../components/ds/Layout';
+import { RowButton } from './trailing';
 
 const NEW_BLOCK: AvailabilityBlock = { days: 'all', from: 12 * 60, to: 13 * 60, projects: true, one_offs: true };
 
@@ -63,65 +66,34 @@ function HoursSlider(props: { block: AvailabilityBlock; onChange(patch: Partial<
   );
 }
 
-function BlockRow(props: { block: AvailabilityBlock; layout: Layout; onChange(patch: Partial<AvailabilityBlock>): void; onRemove(): void }) {
-  const { block: b, layout, onChange } = props;
+/** One time closed, in lines: when with Remove at its end, the days, the hours, then the work it's closed to. */
+function BlockRow(props: { block: AvailabilityBlock; onChange(patch: (b: AvailabilityBlock) => AvailabilityBlock): void; onRemove(): void }) {
+  const { block: b, onChange } = props;
   const name = blockName(b);
-  const days = (
-    <select className="field" aria-label="Days" value={b.days} onChange={(event) => onChange({ days: event.target.value as AvailabilityBlock['days'] })}>
-      <option value="all">Every day</option>
-      <option value="weekdays">Weekdays</option>
-      <option value="weekends">Weekends</option>
-    </select>
-  );
-  const remove = (
-    <Button size="compact" type="button" aria-label={`Remove ${name}`} onClick={props.onRemove}>
-      Remove
-    </Button>
-  );
   // A tick closes this time to that kind of work, so the ticks sit under what they mean.
-  const kinds = (
-    <fieldset className={`closedto ${layout === 'phone' ? 'stack8' : 'row'}`}>
-      <legend>Closed to</legend>
-      <label className="taskrow">
-        <input type="checkbox" checked={b.projects} onChange={() => onChange({ projects: !b.projects })} />
-        <span>Projects</span>
-      </label>
-      <label className="taskrow mhead">
-        <input type="checkbox" checked={b.one_offs} onChange={() => onChange({ one_offs: !b.one_offs })} />
-        <span>One offs</span>
-      </label>
-    </fieldset>
+  const kind = (key: 'projects' | 'one_offs', label: string) => (
+    <label className="taskrow">
+      <input type="checkbox" checked={b[key]} onChange={() => onChange((x) => ({ ...x, [key]: !b[key] }))} />
+      <span>{label}</span>
+    </label>
   );
-  const sliders = <HoursSlider block={b} onChange={onChange} />;
-  if (layout === 'phone') {
-    return (
-      <div className="rowline stack8 unavrow" role="group" aria-label={`Unavailable, ${name}`}>
-        <div className="between">
-          <span className="strong">{name}</span>
-          {remove}
-        </div>
-        {days}
-        {sliders}
-        {kinds}
-      </div>
-    );
-  }
   return (
-    <div className="setrow unavrow" role="group" aria-label={`Unavailable, ${name}`}>
-      <div className="row small">
-        <span className="strong">{name}</span>
-        {days}
-      </div>
-      {sliders}
-      <div className="row">
-        {kinds}
-        {remove}
-      </div>
+    <div className="unavrow" role="group" aria-label={`Unavailable, ${name}`}>
+      <ListRow title={<span className="strong">{name}</span>} trailing={<RowButton word="Remove" name={`Remove ${name}`} onClick={props.onRemove} />} />
+      <DayChips legend="Days" days={closedDays(b)} onChange={(days) => onChange(({ days: _set, on: _days, ...x }) => ({ ...x, ...closedOn(days) }))} />
+      <HoursSlider block={b} onChange={(patch) => onChange((x) => ({ ...x, ...patch }))} />
+      <fieldset className="closedto">
+        <legend className="small quiet">Closed to</legend>
+        <div className="row">
+          {kind('projects', 'Projects')}
+          {kind('one_offs', 'One offs')}
+        </div>
+      </fieldset>
     </div>
   );
 }
 
-export function UnavailableList(props: { layout: Layout }) {
+export function UnavailableList() {
   const { data: settings } = useQuery((sql) => getSettings(sql), []);
   const edit = useMutation((w, change: (list: AvailabilityBlock[]) => AvailabilityBlock[]) => editList(w, change));
   const toast = useToast();
@@ -143,12 +115,11 @@ export function UnavailableList(props: { layout: Layout }) {
           // Blocks have no ids; a row's place in the list is what identifies it.
           key={i}
           block={block}
-          layout={props.layout}
-          onChange={(patch) => void edit.run((list) => list.map((x, j) => (j === i ? { ...x, ...patch } : x)))}
+          onChange={(change) => void edit.run((list) => list.map((x, j) => (j === i ? change(x) : x)))}
           onRemove={() => void remove(i)}
         />
       ))}
-      <div className={props.layout === 'phone' ? undefined : 'setrow'}>
+      <div className="settingwide">
         <Button size="compact" type="button" onClick={() => void edit.run((list) => [...list, NEW_BLOCK])}>
           Add unavailable time
         </Button>

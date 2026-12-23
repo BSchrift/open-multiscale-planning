@@ -99,6 +99,7 @@ final class PerfUITests: XCTestCase {
         // end twice: the second sends whatever the first one's pass left to recheck.
         app.tapWeb("More")
         app.tapWeb(startingWith: "Settings")
+        app.openGroup("Account")
         for _ in 0..<2 {
             exists(app.webButton("Sync now"), timeout: 600)
             app.tapWeb("Sync now")
@@ -141,6 +142,7 @@ final class PerfUITests: XCTestCase {
         app.tapWeb("Cancel")
         app.tapWeb("More")
         app.tapWeb(startingWith: "Settings")
+        app.openGroup("Account")
         app.tapWeb("Sync now")
         // It says Syncing… until the sync is answered.
         exists(app.webButton("Sync now"))

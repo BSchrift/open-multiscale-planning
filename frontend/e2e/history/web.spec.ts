@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { historyFacts } from '../../src/core/history-testing';
-import { account, go, pane } from '../seed';
+import { account, go, settingSwitch } from '../seed';
 import { historyTarget, keptChanges, NETWORK, record, timeEstimateDrag, timeQueries, usableAt, watchSync } from './history';
 
 const t = historyTarget();
@@ -117,7 +117,7 @@ test('a new browser of the five-year account: first sync, Today and Week, and sa
   expect(queries.records).toBeGreaterThanOrEqual(historyFacts(keptChanges()).live);
 
   // A setting turned off and on twice, so the account ends as it began.
-  const toggle = pane(page, 'Settings').getByRole('checkbox', { name: 'Notify at block start' });
+  const toggle = settingSwitch(page, 'Notify at block start');
   const edits: number[] = [];
   for (let i = 0; i < 4; i++) {
     edits.push(await timeEdit(page, () => toggle.click()));

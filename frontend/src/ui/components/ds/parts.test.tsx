@@ -826,6 +826,42 @@ describe('FlowFrame', () => {
     await userEvent.keyboard('{End}');
     expect(screen.getByRole('tabpanel', { name: 'Schedule, 4 to place' })).toHaveTextContent('schedule');
   });
+
+  it('brings the current step into view, and again when the text grows with the step open', () => {
+    // jsdom lays nothing out: the steps' room is 300 wide, and the last of the two is past its end once the text grows.
+    let grown = false;
+    const resized = new Set<() => void>();
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private run: () => void) {
+        resized.add(run);
+      }
+      observe() {}
+      disconnect() {
+        resized.delete(this.run);
+      }
+    });
+    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const row = this.getAttribute('role') === 'tablist';
+      return { left: row || !grown ? 0 : 250, right: row ? 300 : grown ? 480 : 90 } as DOMRect;
+    });
+    try {
+      render(
+        <On layout="phone">
+          <FlowFrame exit={null} title="Set up Multiscale" steps={[{ id: 'welcome', label: 'Welcome' }, { id: 'calendar', label: 'Calendar' }]} step="calendar" onStep={() => {}}>
+            <p>Connect it</p>
+          </FlowFrame>
+        </On>,
+      );
+      const steps = screen.getByRole('tablist', { name: 'Steps' });
+      expect(steps.scrollLeft).toBe(0);
+      grown = true;
+      resized.forEach((run) => run());
+      expect(steps.scrollLeft).toBe(180);
+    } finally {
+      rects.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('Timeline', () => {

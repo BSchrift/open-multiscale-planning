@@ -268,6 +268,19 @@ button.lrowtitle:focus-visible::after {
   justify-self: start;
 }
 
+/* A chevron takes no line of its own: it stays at the row's end, beside the words. */
+:root[data-text='large'] [data-layout='phone'] .lrow.goes:not(:has(> .lrowlead)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root[data-text='large'] [data-layout='phone'] .lrow.goes:has(> .lrowlead) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+:root[data-text='large'] [data-layout='phone'] .lrow.goes > .lrowtrail {
+  justify-self: end;
+}
+
 :root[data-text='large'] .cardhead {
   flex-wrap: wrap;
 }

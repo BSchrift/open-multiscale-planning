@@ -10,10 +10,10 @@ import type { Writer } from '../../../core/records';
 import { colourOf, normalTag, pickTagColour, retag, TAG_COLOURS, undoRetag } from '../../../core/tags';
 import type { TagColour, TagFilter } from '../../../core/tags';
 import type { Layout } from '../../app/registry';
-import { useNav } from '../../app/nav';
 import { useMutation, useQuery } from '../../app/store';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { Card } from '../../components/ds/Layout';
 import { TagPill } from '../../components/ds/TagPill';
 import { useTagFilter } from '../../components/ds/TagFilter';
 import { Sheet } from '../../components/Sheet';
@@ -41,25 +41,10 @@ function carried(filter: TagFilter | null, from: string, to: string): TagFilter 
 
 /** Desktop: the Tags section, after Keyboard. */
 export function TagsSection() {
-  const id = useId();
   return (
-    <section className="stack8" aria-labelledby={id}>
-      <h2 id={id}>Tags</h2>
-      <TagList phone={false} />
-    </section>
-  );
-}
-
-/** Phone: the row in Settings that opens Settings › Tags. */
-export function TagsRow() {
-  const nav = useNav();
-  return (
-    <div className="card morelist tagsrow">
-      <button className="projbtn morerow" type="button" onClick={() => nav.go('settings', { page: 'tags' })}>
-        <span>Tags</span>
-        <Icon name="chevron-right" className="chev" />
-      </button>
-    </div>
+    <Card title="Tags" className="settinggroup">
+      <TagList phone={false} inCard />
+    </Card>
   );
 }
 
@@ -86,7 +71,7 @@ interface Editing {
   merge?: Counted;
 }
 
-function TagList(props: { phone: boolean }) {
+function TagList(props: { phone: boolean; inCard?: boolean }) {
   const { phone } = props;
   const toast = useToast();
   const { data } = useQuery(async (sql) => {
@@ -160,7 +145,7 @@ function TagList(props: { phone: boolean }) {
   };
 
   return (
-    <div ref={list} className="card tagset">
+    <div ref={list} className={props.inCard ? 'tagset' : 'card tagset'}>
       {tags.map((t) => (
         <TagRow
           key={t.tag}

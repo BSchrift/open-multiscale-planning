@@ -22,6 +22,10 @@ ipcRenderer.on('edit:undo', () => {
   if (!undo?.()) ipcRenderer.send('edit:text-undo');
 });
 
+// Whether macOS lets the app notify, kept up to date as a notification shows or is refused.
+let mayNotify = ipcRenderer.sendSync('notifications:state:get') as NotificationPermission;
+ipcRenderer.on('notifications:state', (_event, state: NotificationPermission) => void (mayNotify = state));
+
 const bridge: ElectronBridge = {
   signInRedirectUri: ipcRenderer.sendSync('app:signin-uri') as string,
   db: {
@@ -36,6 +40,12 @@ const bridge: ElectronBridge = {
     clear: () => ipcRenderer.invoke('notifications:clear'),
     scheduled: () => ipcRenderer.invoke('notifications:scheduled'),
     onResponse: (listener) => subscribe('notification:response', listener),
+    permission: {
+      state: () => mayNotify,
+      ask: () => ipcRenderer.invoke('notifications:ask'),
+      onChange: (listener) => subscribe('notifications:state', () => listener()),
+      openSettings: () => ipcRenderer.invoke('notifications:settings'),
+    },
   },
   tokens: {
     get: (key) => ipcRenderer.invoke('tokens:get', key),

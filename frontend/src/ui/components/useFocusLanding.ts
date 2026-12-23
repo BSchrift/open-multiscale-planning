@@ -36,3 +36,12 @@ export function useFocusLanding() {
     target.current = find;
   };
 }
+
+/** The first control at or after an element, for focus once the control that was before it has gone. */
+export function firstControl(from: Element | null): HTMLElement | null {
+  for (let el = from; el; el = el.nextElementSibling) {
+    const found = el.matches('button,a[href]') ? el : el.querySelector('button:not([disabled]),a[href]');
+    if (found) return found as HTMLElement;
+  }
+  return null;
+}

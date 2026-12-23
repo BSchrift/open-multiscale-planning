@@ -455,3 +455,6 @@
 [data-layout='desktop'] .ptday .dragblock:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 [data-layout='desktop'] .ptday .rz { position: absolute; right: 0; bottom: -6px; display: flex; align-items: center; justify-content: center; width: 32px; height: 12px; cursor: ns-resize; }
 [data-layout='desktop'] .ptday .rz i { display: block; width: 24px; height: 6px; border-radius: var(--radius-block); background: currentColor; border: 1px solid var(--card); }
+
+/* The ask before the system's own, on phone in the card to plan's shape: the question, then its two answers. */
+[data-layout='phone'] .remindask { flex-direction: column; align-items: flex-start; padding: var(--space-4); border-radius: var(--radius-card); font-size: var(--fs-body); }

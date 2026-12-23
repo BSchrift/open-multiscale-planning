@@ -1060,6 +1060,24 @@ describe('Process on desktop', () => {
     expect(btn('Skip')).toHaveAttribute('aria-keyshortcuts', 'S Alt+S');
   });
 
+  it("closes on a press on the backdrop, but not on one aimed at the card that was there: a later click of a run, or one while that card is still going", async () => {
+    const close = vi.fn();
+    await open({ close });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    const backdrop = card().parentElement!;
+    // On the card itself, never.
+    fireEvent.mouseDown(card(), { detail: 1 });
+    for (const detail of [2, 3]) fireEvent.mouseDown(backdrop, { detail });
+    const going = document.createElement('div');
+    going.className = 'pxghost';
+    document.body.append(going);
+    fireEvent.mouseDown(backdrop, { detail: 1 });
+    expect(close).not.toHaveBeenCalled();
+    going.remove();
+    fireEvent.mouseDown(backdrop, { detail: 1 });
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   it('labels the held key Alt away from a Mac', async () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
     await open();

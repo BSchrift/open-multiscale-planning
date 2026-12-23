@@ -9,6 +9,7 @@ import type { Clock } from './clock';
 import { formatMinutes, weekDates } from './dates';
 import { bandRows } from './dayList';
 import type { DayBlock } from './dayList';
+import { minutesSaid } from './dayWords';
 import { minutesLeft } from './plan';
 import { dayAvail, dayBaseAhead, practicesLeft, spansAhead } from './slots';
 import type { SlotContext, Span } from './slots';
@@ -161,9 +162,10 @@ export function numbersWords(n: { planned: { total: Minutes }; free: Minutes; av
   };
 }
 
-/** Week's summary: '{planned} planned · {free} free', or '{planned} planned · {t} over' past full. */
-export function plannedFree(n: { planned: { total: Minutes }; free: Minutes }): string {
-  return `${formatMinutes(n.planned.total)} planned · ${n.free < 0 ? `${formatMinutes(-n.free)} over` : `${formatMinutes(n.free)} free`}`;
+/** What's left of the week's time, after its meter's words, short and in full: '42h 30m free' or '2h over'. */
+export function freeNote(n: { free: Minutes }): { shown: string; said: string } {
+  const word = n.free < 0 ? 'over' : 'free';
+  return { shown: `${formatMinutes(Math.abs(n.free))} ${word}`, said: `${minutesSaid(Math.abs(n.free))} ${word}` };
 }
 
 /** From this share of the week's open time used, planning's meter reads Nearly full. */

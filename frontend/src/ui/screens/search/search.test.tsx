@@ -35,7 +35,7 @@ describe('Search', () => {
   it('opens on its field with the chips and nothing else, then lists open tasks, notes and done ones, each named with its kind', async () => {
     await open();
     await waitFor(() => expect(field()).toHaveFocus());
-    expect(screen.getByRole('dialog', { name: 'Search' })).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('dialog', { name: 'Search' })).toHaveAttribute('data-layer');
     expect(within(screen.getByRole('toolbar', { name: 'Show only' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Tasks', 'Notes', 'Done']);
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(field()).toHaveAttribute('aria-expanded', 'false');

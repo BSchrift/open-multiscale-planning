@@ -2,7 +2,7 @@
 // + One off, a project's Add task and a goal backlog's. Picking one opens its popup over the form, and closing that
 // comes back to Title, the text kept. In Pick a match that can go in the week has Pick's week chip. Desktop and phone.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openProject } from './journeys/journey';
 import { expectTapTarget, openSeeded, startPlanningOnToday, textSize } from './seed';

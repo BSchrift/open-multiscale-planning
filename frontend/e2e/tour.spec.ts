@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page, TestInfo } from '@playwright/test';
 import { openSeeded, pane, planStretch } from './seed';
 import type { Seed } from './seed';

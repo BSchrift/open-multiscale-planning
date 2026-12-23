@@ -46,8 +46,7 @@ import { BarColumns, Meter } from '../../components/ds/Meter';
 import { CalendarPage, PlacingBar } from '../../components/ds/Calendar';
 import { PageHead } from '../../components/ds/PageHead';
 import { weekPageActions } from './pageActions';
-import { Icon } from '../../components/ds/Icon';
-import { plannedFree } from '../../../core/weekNumbers';
+import { freeNote } from '../../../core/weekNumbers';
 import { AnswerSlot } from '../../components/blocks/BlockPrompts';
 import { useLanding } from './landing';
 import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
@@ -371,13 +370,14 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     <div className="stack8">
       <PageHead
         title={props.title}
-        meta={props.planningAt ? `${props.label} · ${props.planningAt}` : props.label}
-        date={
+        {...(props.planningAt ? { summary: props.planningAt } : {})}
+        meta={
           // Planning being placed goes to another week keeping its day and time, from this week to the week of its last day.
           <TimeNav
             unit="week"
             at={props.week}
             current={model.current}
+            label={props.label}
             {...(plan ? { first: model.current, last: weekStart(plan.last) } : {})}
             onGo={(to) => props.goWeek(to, plan && planAt ? { ...planAt, date: addDays(planAt.date, diffDays(props.week, to)) } : undefined)}
           />
@@ -391,19 +391,14 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
             className="wkmeter"
             label="Planned of the week's free time"
             value={n.planned.total}
-            max={n.planned.total + Math.max(0, n.free)}
-            valueText={plannedFree(n).replace(' · ', ', ')}
+            total={n.planned.total + n.free}
+            valueWord="planned"
+            note={freeNote(n)}
             parts={[
               { kind: 'project', value: n.planned.project },
               { kind: 'practice', value: n.planned.practice },
               { kind: 'oneoff', value: n.planned.one_off },
             ]}
-            line={
-              <span className={n.free < 0 ? 'weekover' : undefined}>
-                {n.free < 0 && <Icon name="warning" size={16} className="fwarn" />}
-                {plannedFree(n)}
-              </span>
-            }
           />
           <BarColumns
             label="Planned each day"

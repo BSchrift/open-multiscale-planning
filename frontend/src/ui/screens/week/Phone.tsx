@@ -13,7 +13,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import type { ReactNode } from 'react';
 import { addDays, diffDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, localMinutes, today, weekday, weekStart } from '../../../core/dates';
 import { Meter } from '../../components/ds/Meter';
-import { plannedFree } from '../../../core/weekNumbers';
+import { freeNote } from '../../../core/weekNumbers';
 import { FIRST_BLOCK_MIN } from '../../../core/plan';
 import { closestFit, defaultSlot, DRAWN_DAY, GRID, offers, slotNotes } from '../../../core/slots';
 import { SLIDER_STEP } from '../../components/EstimateSlider';
@@ -533,19 +533,14 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
                     <Meter
                       label="Planned of the week's free time"
                       value={stripModel.numbers.planned.total}
-                      max={stripModel.numbers.planned.total + Math.max(0, stripModel.numbers.free)}
-                      valueText={plannedFree(stripModel.numbers).replace(' · ', ', ')}
+                      total={stripModel.numbers.planned.total + stripModel.numbers.free}
+                      valueWord="planned"
+                      note={freeNote(stripModel.numbers)}
                       parts={[
                         { kind: 'project', value: stripModel.numbers.planned.project },
                         { kind: 'practice', value: stripModel.numbers.planned.practice },
                         { kind: 'oneoff', value: stripModel.numbers.planned.one_off },
                       ]}
-                      line={
-                        <span className={stripModel.numbers.free < 0 ? 'weekover' : undefined}>
-                          {stripModel.numbers.free < 0 && <Icon name="warning" size={16} className="fwarn" />}
-                          {plannedFree(stripModel.numbers)}
-                        </span>
-                      }
                     />
                   )}
                 </span>

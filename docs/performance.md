@@ -82,7 +82,11 @@ What the runs showed beside the numbers:
   (`useQuery` in `frontend/src/ui/app/store.tsx`), where before each one drew its screen again, which on a long history
   took a slowed-down browser seconds for one change. Since 15 December 2026 a screen behind another tab reads a change
   only once it shows again, except Today's own read, which its prompts on every tab need. Before, every screen still
-  mounted read every change, which on the five-year account doubled the statements each change waited behind.
+  mounted read every change, which on the five-year account doubled the statements each change waited behind. Since
+  21 December 2026 a sync's status, such as when it last synced, is read again only by the queries that show it, and a
+  read a change lands in stops, sending none of its statements still waiting. Before, every query read again after each
+  sync, and a read made stale still ran to its end, so an Undo made just after a sync and a move on desktop Week waited
+  behind two rounds of every screen's reads: 15 seconds on CI's slowed browser, the deployed journey's whole limit.
 
 The baseline run took 5 minutes 11 seconds: about a minute to start the stack and build the app, a minute and a half
 to seed the account (35 s) and time the browser and the Mac app, and under three for the iPhone, two of them its first

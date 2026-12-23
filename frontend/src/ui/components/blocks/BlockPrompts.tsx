@@ -65,7 +65,7 @@ function DesktopPrompt(props: { label: string; said?: string; asked?: boolean; i
 
 /** Someone typing, or working in another dialog, whose keys a prompt opening on its own, or Today's P, would take. */
 export const busy = () =>
-  !!document.querySelector('[aria-modal="true"]') ||
+  !!document.querySelector('[data-layer]') ||
   !!document.activeElement?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"]');
 
 /** How often a prompt waiting while you're busy looks again. */

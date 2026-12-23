@@ -16,10 +16,10 @@
 [data-layout] .missed .missstep { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-1); }
 
 [data-layout='desktop'] .overlay:has(> .sheet.missed) { align-items: center; padding: var(--space-6); }
-[data-layout='desktop'] .sheet.missed { width: min(440px, calc(100vw - 48px)); max-width: none; max-height: 70vh; }
+[data-layout='desktop'] .sheet.framed.missed { width: min(440px, calc(100vw - 48px)); max-width: none; max-height: 70vh; }
 
 /* On phone, as tall as its rows up to about 60% of the screen, above the keyboard. */
-[data-layout='phone'] .sheet.missed {
+[data-layout='phone'] .sheet.framed.missed {
   max-height: min(60vh, var(--sheet-room));
   max-height: min(60dvh, var(--sheet-room));
 }
@@ -29,7 +29,7 @@
 [data-layout='phone'] .missed .answerbtns .btn { flex: 1 1 auto; padding-inline: var(--space-2); }
 
 /* At the largest text: full height, and answers one to a line; the bars unpin themselves. */
-:root[data-text='large'] [data-layout='phone'] .sheet.missed { max-height: var(--sheet-room); }
+:root[data-text='large'] [data-layout='phone'] .sheet.framed.missed { max-height: var(--sheet-room); }
 :root[data-text='large'] [data-layout] .missed .answerbtns { flex-direction: column; align-items: stretch; }
 :root[data-text='large'] [data-layout] .missed .missrow:has(.misstick) { flex-direction: column; align-items: stretch; }
 :root[data-text='large'] [data-layout] .missed .misstick { flex-wrap: wrap; }

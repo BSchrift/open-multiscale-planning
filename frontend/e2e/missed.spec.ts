@@ -108,10 +108,11 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   // 2 asks how much is left inside the dialog; Back changes nothing.
   await dialog.getByRole('group').first().focus();
   await page.keyboard.press('2');
-  await expect(dialog.getByRole('heading', { name: 'How much is left?' })).toBeVisible();
-  await expect(dialog.getByText('2h left')).toBeVisible();
-  await dialog.getByRole('button', { name: '30 minutes more' }).click();
-  await dialog.getByRole('button', { name: 'Save' }).click();
+  const step = page.getByRole('dialog', { name: 'How much is left?' });
+  await expect(step).toBeVisible();
+  await expect(step.getByText('2h left')).toBeVisible();
+  await step.getByRole('button', { name: 'More time left: Draft chapter five' }).click();
+  await step.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Answered Draft chapter five with Partly, 2h 30m left.')).toBeVisible();
   await expect(sheet(page, 5)).toBeVisible();
 
@@ -169,16 +170,18 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   await four.getByRole('checkbox', { name: 'Book the dentist' }).check();
   await expect(four.getByRole('status')).toHaveText('2 selected');
   await four.getByRole('button', { name: 'Partly', exact: true }).click();
-  await expectTapTarget(four.getByRole('button', { name: 'More time left: Book the dentist' }));
+  // The step names the sheet by its question.
+  const step = page.getByRole('dialog', { name: 'How much is left?' });
+  await expectTapTarget(step.getByRole('button', { name: 'More time left: Book the dentist' }));
   // Each row's name opens its task's popup, and closed, the sheet is still asking, with nothing answered.
-  const name = four.getByRole('button', { name: 'Book the dentist', exact: true });
+  const name = step.getByRole('button', { name: 'Book the dentist', exact: true });
   await expectTapTarget(name);
   await name.click();
   const popup = page.getByRole('dialog', { name: 'Book the dentist' });
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toBeHidden();
-  await expect(four.getByRole('heading', { name: 'How much is left?' })).toBeVisible();
-  await four.getByRole('button', { name: 'Save 2 answers' }).click();
+  await expect(step).toBeVisible();
+  await step.getByRole('button', { name: 'Save 2 answers' }).click();
   await expect(page.getByText('Answered 2 blocks.')).toBeVisible();
   await expect(sheet(page, 2)).toBeVisible();
 
@@ -232,6 +235,6 @@ test('screenshots of each state, for comparing with the design', async ({ page }
   if (onMac) return;
   await page.setViewportSize({ width: 700, height: 800 });
   await dialog.getByRole('button', { name: 'Partly', exact: true }).click();
-  await expect(Math.round((await box(dialog)).width)).toBe(440);
+  await expect(Math.round((await box(page.getByRole('dialog', { name: 'How much is left?' }))).width)).toBe(440);
   await shot('desktop-700x800-partly');
 });

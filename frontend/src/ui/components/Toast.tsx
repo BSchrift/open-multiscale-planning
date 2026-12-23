@@ -365,12 +365,13 @@ export function ToastProvider(props: { children: ReactNode }) {
 
   // Above a bar docked at the foot of the screen, marked data-dock, such as Process's buttons or a flow's Continue, never
   // over it, whatever its height at the text size in use. Only a bar in view counts: not one under a flow opened over it.
+  // Bars come and go while it shows, as from one step of a flow to the next, so they're looked for as the page changes.
   useLayoutEffect(() => {
     const el = toastEl.current;
     if (!showing || !el) return;
-    const docks = [...document.querySelectorAll<HTMLElement>('[data-dock]')];
+    let docks: HTMLElement[] | null = null;
     const place = () => {
-      const tops = docks.flatMap((dock) => {
+      const tops = (docks ?? []).flatMap((dock) => {
         const r = dock.getBoundingClientRect();
         const hit = r.height ? document.elementFromPoint?.(r.left + r.width / 2, r.top + r.height / 2) : null;
         return hit && (dock.contains(hit) || el.contains(hit)) ? [r.top] : [];
@@ -378,11 +379,21 @@ export function ToastProvider(props: { children: ReactNode }) {
       if (tops.length) el.style.setProperty('--dock', `${window.innerHeight - Math.min(...tops)}px`);
       el.toggleAttribute('data-docked', tops.length > 0);
     };
-    place();
     const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
-    docks.forEach((dock) => watch?.observe(dock));
+    const find = () => {
+      const now = [...document.querySelectorAll<HTMLElement>('[data-dock]')];
+      if (docks?.length === now.length && docks.every((dock, i) => dock === now[i])) return;
+      docks = now;
+      watch?.disconnect();
+      now.forEach((dock) => watch?.observe(dock));
+      place();
+    };
+    find();
+    const changes = new MutationObserver(find);
+    changes.observe(document.body, { childList: true, subtree: true });
     window.addEventListener('resize', place);
     return () => {
+      changes.disconnect();
       watch?.disconnect();
       window.removeEventListener('resize', place);
     };

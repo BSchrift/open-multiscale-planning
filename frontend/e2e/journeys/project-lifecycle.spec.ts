@@ -100,8 +100,7 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await tab(page, phone, 'Today');
   // Nothing in the Inbox, so planning opens on Pick tasks.
   await startPlanningOnToday(page);
-  await page.getByRole('button', { name: 'Show Paint the garden fence, 1 task', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Paint the garden fence' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Paint the garden fence' }).getByRole('button', { name: 'Edit task Buy the paint' })).toBeVisible();
   await expect(page.getByText('Clear out the shed').filter({ visible: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

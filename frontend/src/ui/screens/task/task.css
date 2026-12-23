@@ -316,3 +316,12 @@
   align-self: center;
   color: var(--ink-3);
 }
+
+/* At large text what it is goes above its value, so the value's words stay whole. */
+:root[data-text='large'] .sumrow {
+  flex-wrap: wrap;
+}
+
+:root[data-text='large'] .sumlabel {
+  flex: 1 0 100%;
+}

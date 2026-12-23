@@ -145,6 +145,7 @@
 /* FoldHeader: label, count as Meta, then the chevron straight after, with no box. */
 .foldhead {
   display: inline-flex;
+  text-align: start;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--tap);
@@ -684,6 +685,7 @@ button.lrowtitle:focus-visible::after {
 
 .promptanswers,
 .answerbtns,
+.btnrow,
 .timeoffers {
   display: flex;
   flex-wrap: wrap;

@@ -27,8 +27,32 @@
   max-width: 100%;
 }
 
-[data-layout] .editacts > .switch {
+[data-layout] .editacts > :is(.switch, .confirmq) {
   align-self: stretch;
+}
+
+/* A field's label where its control isn't one FormRow ties it to, such as the day chips. */
+[data-layout] .fieldlabel {
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+}
+
+/* A length's slider, with its value at the end. */
+[data-layout] .lengthrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+[data-layout] .lengthrow > input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+[data-layout] .lengthrow > .strong {
+  min-width: 3.5em;
+  text-align: end;
 }
 
 /* A date in a status line or a milestone's meta stays whole. */
@@ -227,8 +251,9 @@
   margin: 0;
   padding: var(--space-3) var(--space-3);
   border-radius: var(--radius-control);
-  background: var(--practice-tint);
-  color: var(--practice-ink);
+  border: 1px solid var(--hairline);
+  background: var(--card);
+  color: var(--ink-2);
 }
 
 [data-layout] .rulelabel {

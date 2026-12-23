@@ -119,7 +119,7 @@
   padding-inline-start: 0;
 }
 
-[data-layout='desktop'] .taskfoot > * {
+[data-layout] .taskfoot > * {
   margin-block: var(--space-2);
 }
 

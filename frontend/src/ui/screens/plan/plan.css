@@ -985,3 +985,8 @@
     display: none;
   }
 }
+
+/* Planning's practices: rows on one card, a hairline between them. */
+[data-layout] .pracrows > div + div {
+  border-top: 1px solid var(--hairline);
+}

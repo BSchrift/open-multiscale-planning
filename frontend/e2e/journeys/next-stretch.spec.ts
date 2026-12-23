@@ -42,7 +42,8 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await add.getByLabel('Name').fill('Read about baking');
   await add.getByRole('slider', { name: 'Each session' }).fill('15');
   await add.getByLabel('Starts at').fill('07:30');
-  await add.getByRole('button', { name: 'Add practice' }).click();
+  // On phone its buttons are the sheet's foot.
+  await (phone ? page.getByRole('dialog', { name: 'Add practice' }) : add).getByRole('button', { name: 'Add practice' }).click();
   // Set to 7:30am every day, it lands at that time from tomorrow, today's having passed.
   await expect(page.getByText('Added Read about baking. Placed 6 sessions at their set times.')).toBeVisible();
 

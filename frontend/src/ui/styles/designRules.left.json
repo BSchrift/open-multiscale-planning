@@ -93,7 +93,6 @@
     "screens/week/Desktop.tsx": 1
   },
   "kind": {
-    "components/editors/editors.css": 2,
     "components/week/week.css": 1,
     "screens/analytics/analytics.css": 7,
     "screens/plan/plan.css": 15,

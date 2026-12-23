@@ -217,6 +217,10 @@
   gap: 0;
 }
 
+[data-layout='desktop'] .inproject .groups > .addrow {
+  margin-block: var(--space-2);
+}
+
 [data-layout='desktop'] .inproject .msgroup {
   border: 0;
   border-top: 1px solid var(--hairline);
@@ -260,11 +264,6 @@
 [data-layout] .statusline > .btn {
   flex: none;
   white-space: nowrap;
-}
-
-/* A quiet button's words start where the text over them does. */
-[data-layout='desktop'] .projectbody :is(.statusline > .btn:first-child, .settingsbtn) {
-  margin-inline-start: calc(-1 * var(--space-2));
 }
 
 /* At the largest text an adder's words wrap beside its plus. */
@@ -362,13 +361,30 @@
   padding-inline: var(--space-4);
 }
 
+/* Its hover runs a little past its words and marks on each side. */
+[data-layout='desktop'] .goalspage .goalrow {
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+}
+
 /* A goal's own tasks carry no mark, so their words still start in the titles' column. */
 .nomark {
+  display: inline-block;
   width: var(--edge);
 }
 
+/* At large text the mark stays by the name's first line, and a state's words go under its pill. */
+:root[data-text='large'] .goalspage .goalrow > .lrowlead {
+  align-self: start;
+  padding-top: calc((var(--lh-body) - 1em) / 2);
+}
+
+:root[data-text='large'] .goalspage .pillrow {
+  flex-wrap: wrap;
+}
+
 [data-layout='phone'] .goalspage .nested > .row {
-  padding: 0 var(--space-4) var(--space-1);
+  padding: var(--space-2) var(--space-4);
   border-top: 1px solid var(--hairline);
 }
 
@@ -388,8 +404,14 @@
 
 [data-layout] .goalheadtext .foldhead {
   max-width: 100%;
+  color: var(--ink);
   font-size: var(--fs-heading);
   line-height: var(--lh-heading);
+}
+
+/* The line belongs to the name over it, whose target is taller than its words. */
+[data-layout] .goalheadtext > .foldheading + div {
+  margin-top: calc(-1 * var(--space-2));
 }
 
 /* Still a goal?: the goal's first row, at Body in ink, its answers beside it. */
@@ -475,10 +497,6 @@
 /* The head's line, as tall as a row; on desktop its words start and end where the rows do. */
 [data-layout] .backlogbar {
   min-height: var(--tap);
-}
-
-[data-layout] .backlogbar > .btn {
-  padding-inline: 0;
 }
 
 /* Select's bar wraps at large text sizes rather than pushing Cancel off the screen, each control kept on one line. */

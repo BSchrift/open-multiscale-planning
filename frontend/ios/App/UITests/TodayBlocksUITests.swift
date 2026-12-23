@@ -14,8 +14,8 @@ final class TodayBlocksUITests: ShellTestCase {
         app.tapWeb("Start", until: started)
         // The block began a minute before the seed and runs an hour, so under an hour is left.
         XCTAssertNotNil(started.label.range(of: ", 5[0-9] minutes left$", options: .regularExpression), "the block says \(started.label)")
-        // Its card has Pause as a button beside Mark done now.
-        exists(app.labeled("Pause"))
+        // Its card has the ring, which is Pause.
+        exists(app.labeled(startingWith: "Pause, "))
 
         // Mark done now frees the time until the next block, which the toast and the day's now line name alike.
         let marked = app.labeled(startingWith: "Marked done")
@@ -95,10 +95,10 @@ final class TodayBlocksUITests: ShellTestCase {
         let app = launchApp(seed: "Seed soon", toastsStay: true)
 
         // The block under way keeps to its own times, its ring small and silent, until a tap grows it into its card,
-        // which has Pause or Resume as a button.
+        // where the ring is Pause or Resume.
         exists(app.startedNow("Proof the loaf"))
-        let pause = app.labeled("Pause")
-        let resume = app.labeled("Resume")
+        let pause = app.labeled(startingWith: "Pause, ")
+        let resume = app.labeled(startingWith: "Resume, ")
         // Its name starts with the Now it shows.
         app.tapWeb(anyStartingWith: "Now, Proof the loaf, ", until: pause)
 
@@ -137,7 +137,7 @@ final class TodayBlocksUITests: ShellTestCase {
         // Under way again, it's back within its own times, with the 28 minutes it had left, give or take one: Resume counts
         // the pause in whole minutes, to the nearest. Tapped, its card has Pause again.
         XCTAssertNotNil(proof.label.range(of: ", 2[789] minutes left", options: .regularExpression), "the block says \(proof.label)")
-        app.tap(proof, until: app.labeled("Pause"))
+        app.tap(proof, until: app.labeled(startingWith: "Pause, "))
 
         // That runs into the next block, which the row over the day says, and the shift moves that block to start where
         // the resumed one now ends. The row is above the day, at the top of the page.

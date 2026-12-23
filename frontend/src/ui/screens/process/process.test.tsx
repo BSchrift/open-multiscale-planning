@@ -1067,6 +1067,24 @@ describe('Process on desktop', () => {
     for (const k of card().querySelectorAll('.pxlegend .keycap')) expect(k.textContent).toMatch(/^(↩|Alt\+.)$/);
   });
 
+  it("closes on a press on the backdrop, but not on one aimed at the card that was there: a later click of a run, or one while that card is still going", async () => {
+    const close = vi.fn();
+    await open({ close });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    const backdrop = card().parentElement!;
+    // On the card itself, never.
+    fireEvent.mouseDown(card(), { detail: 1 });
+    for (const detail of [2, 3]) fireEvent.mouseDown(backdrop, { detail });
+    const going = document.createElement('div');
+    going.className = 'pxghost';
+    document.body.append(going);
+    fireEvent.mouseDown(backdrop, { detail: 1 });
+    expect(close).not.toHaveBeenCalled();
+    going.remove();
+    fireEvent.mouseDown(backdrop, { detail: 1 });
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   /** Records each animation, as a browser would run it, with its end held until land(). */
   const motion = () => {
     const animated: { el: Element; keyframes: Keyframe[]; options: KeyframeAnimationOptions }[] = [];

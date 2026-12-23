@@ -97,6 +97,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(flow.getByText('15m every day, around 7:30am', { exact: true })).toBeVisible();
   await flow.getByRole('button', { name: /^Read about baking,/ }).click();
   const editor = page.getByRole('dialog', { name: /^Read about/ });
+  await editor.getByRole('button', { name: 'Rename Read about baking' }).click();
   await editor.getByLabel('Name', { exact: true }).fill('Read about bread');
   const target = editor.getByRole('slider', { name: 'Each session' });
   await target.fill('20');

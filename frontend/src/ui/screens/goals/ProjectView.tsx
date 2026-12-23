@@ -510,6 +510,7 @@ function ProjectSettings(props: {
   onClosed?(): void;
   onMoved?(goal: string | null): void;
 }) {
+  const { layout } = useApp();
   const { plan, ctx } = props;
   const { project } = plan;
   const apply = usePlanChange();
@@ -563,7 +564,7 @@ function ProjectSettings(props: {
     <>
       <Sheet
         title="Project settings"
-        tall
+        tall={layout === 'phone'}
         dirty={changed}
         hidden={!!closing.dialog}
         onClose={props.onClose}

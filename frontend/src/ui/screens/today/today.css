@@ -465,7 +465,10 @@
 /* The raised card at the large text sizes: its line of times wraps rather than cut one, the name takes two lines before it
    cuts, its buttons stack full width in their order, and the ring grows with its figure. */
 :root[data-text='large'] [data-layout='phone'] .rcmeta { display: block; white-space: normal; }
-:root[data-text='large'] [data-layout='phone'] .rcmeta > :is(svg, .ansbadge, .blknow) { display: inline-flex; margin-inline-end: var(--space-1); vertical-align: middle; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta > :is(svg, .ansbadge) { display: inline-flex; margin-inline-end: 0.2em; vertical-align: -0.15em; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta > .blknow { display: inline; margin-inline-end: 0.25em; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta > span:not(:last-child, .ansbadge) { margin-inline-end: 0.25em; }
+:root[data-text='large'] [data-layout='phone'] .rcmeta .live { width: 0.3em; height: 0.3em; margin-inline-end: 0.2em; vertical-align: 0.2em; }
 :root[data-text='large'] [data-layout='phone'] .rctitle { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 :root[data-text='large'] [data-layout='phone'] .rcnow { flex-wrap: wrap; }
 :root[data-text='large'] [data-layout='phone'] :is(.rcacts, .rcans) { display: flex; flex-direction: column; align-items: stretch; }

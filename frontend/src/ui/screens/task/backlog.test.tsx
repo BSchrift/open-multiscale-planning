@@ -78,9 +78,9 @@ describe('Belongs to, with goal backlogs', () => {
     expect(await getRecord(t.db, 'task', 'o1')).toMatchObject({ kind: 'project', project_id: 'backlog:g1', schedule: null, next_due: null });
   });
 
-  it('keeps a repeating one off out of backlogs, saying why from the start', async () => {
+  it('keeps a repeating one off out of backlogs, saying why on each', async () => {
     const { popup: p } = await popup('o2');
-    expect(within(p).getByRole('status')).toHaveTextContent('A repeating task stays in One offs. For regular time toward a goal, add a practice.');
+    expect(within(p).queryByText(/stays in One offs/)).toBeNull();
     await userEvent.click(belongs(p));
     const option = within(p).getByRole('option', { name: 'Learn to bake bread, No project, Not for a repeating task' });
     expect(option).toHaveAttribute('aria-disabled', 'true');

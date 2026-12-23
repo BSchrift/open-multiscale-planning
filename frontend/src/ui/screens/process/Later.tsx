@@ -5,8 +5,8 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { addDays } from '../../../core/dates';
-import { laterChoices, untilWords } from '../../../core/later';
+import { addDays, formatDate } from '../../../core/dates';
+import { laterChoices } from '../../../core/later';
 import type { CadenceSettings } from '../../../core/plan';
 import type { LocalDate } from '../../../core/types';
 import { Sheet } from '../../components/Sheet';
@@ -25,11 +25,11 @@ function choicesOf(settings: CadenceSettings, today: LocalDate): Choice[] {
   return [
     { until: null, title: none!.label },
     { until: week!.until, title: week!.label, sub: 'Next week' },
-    ...(stretch
+    ...(stretch?.until
       ? [
           {
             until: stretch.until,
-            title: untilWords(stretch.until),
+            title: `Until ${formatDate(stretch.until)}`,
             sub: 'Next stretch',
           },
         ]

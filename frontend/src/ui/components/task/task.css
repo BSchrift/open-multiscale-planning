@@ -32,3 +32,20 @@
 [data-layout='phone'] .taskname.rowname {
   min-height: var(--tap);
 }
+
+/* A task's row with its tick (TaskRow, an ItemRow): the tick stays by the title however much opens under it. */
+[data-layout] .taskrow > .itemlead {
+  align-self: start;
+}
+
+[data-layout] .taskrow > .itemmain {
+  justify-content: center;
+  align-items: stretch;
+  min-height: var(--tap);
+}
+
+/* In a list of only what's done, the tick is as quiet as an answer's badge. */
+[data-layout] .taskrow.past .checkcircle:checked {
+  border-color: var(--ink-3);
+  background-color: var(--ink-3);
+}

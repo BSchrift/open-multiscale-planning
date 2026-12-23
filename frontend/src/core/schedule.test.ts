@@ -13,7 +13,6 @@ import {
   oneOffRows,
   onceOverlaps,
   retick,
-  rowLine,
   scheduleLabel,
   projectDates,
   sameSchedule,
@@ -83,7 +82,7 @@ describe('once', () => {
 
   it('refuses an end before the start, and an end with no start', () => {
     expect(validateSchedule({ type: 'once', from: '2026-11-20', to: '2026-11-10' })).toBe(
-      'The end date is before the start date.',
+      'The end is before the start.',
     );
     expect(validateSchedule({ type: 'once', to: '2026-11-10' })).toBe('Pick a date.');
     expect(validateSchedule({ type: 'once', from: '2026-11-20', to: '2026-11-25' })).toBeNull();
@@ -646,40 +645,5 @@ describe('wording', () => {
     ['Every month on the last day', { type: 'rule', rrule: 'FREQ=MONTHLY;BYMONTHDAY=-1', anchor: '2026-01-01' }],
   ])('%s', (label, schedule) => {
     expect(scheduleLabel(schedule)).toBe(label);
-  });
-
-  const line = (t: Task, completions: TaskCompletion[] = []) => rowLine(oneOffRows([t], completions, clockAt())[0]!);
-
-  it('reads a one-time task with no date, a day or a range', () => {
-    expect(line(task({ type: 'once' }))).toBe('No date');
-    expect(line(task({ type: 'once', from: '2026-12-01' }, '2026-12-01'))).toBe('Dec 1');
-    expect(line(task({ type: 'once', from: '2026-11-03', to: '2026-11-06' }, '2026-11-03', { estimate_min: 90 }))).toBe('Nov 3 to Nov 6, 1h 30m');
-  });
-
-  it('reads each repeating type with its next date', () => {
-    expect(line(task(weekly, '2026-11-07', { estimate_min: 60 }))).toBe('Weekly, next Sat Nov 7, 1h');
-    expect(line(task(monthly28, '2026-11-28', { estimate_min: 30 }))).toBe('Monthly on the 28th, next Nov 28, 30m');
-    expect(line(task(float6, '2026-11-14'))).toBe('6 weeks after last done, next about Nov 14');
-    expect(line(task(float6))).toBe('6 weeks after last done, next after first done');
-    expect(line(task(window23, '2026-11-05'))).toBe('Every 2 to 3 months, next between Nov 5 and Dec 5');
-    expect(line(task(season, '2027-04-01'))).toBe('In April and October, next in April');
-    expect(line(task(secondTuesday, '2026-11-10'))).toBe('Every month on the 2nd Tuesday, next Nov 10');
-  });
-
-  it('says when a schedule has no more dates', () => {
-    expect(line(task({ type: 'rule', rrule: 'FREQ=MONTHLY;COUNT=1', anchor: '2026-01-01' }))).toBe('Every month for 1 time, no more dates');
-  });
-
-  it('reads a ticked row', () => {
-    const once = applied(task({ type: 'once' }, null, { estimate_min: 30 }));
-    expect(line(once.task, [once.completion])).toBe('Done today');
-    const weeklyDone = applied(task(weekly, '2026-11-07', { estimate_min: 60 }));
-    expect(line(weeklyDone.task, [weeklyDone.completion])).toBe('Done today, next Sat Nov 14');
-    const floatDone = applied(task(float6, '2026-11-14'));
-    expect(line(floatDone.task, [floatDone.completion])).toBe('Done today, next about Dec 11');
-    const windowDone = applied(task(window23, '2026-11-05'));
-    expect(line(windowDone.task, [windowDone.completion])).toBe('Done today, next between Dec 30 and Jan 30');
-    const seasonDone = applied(task({ type: 'seasonal', months: [4, 11] }, '2026-11-01'));
-    expect(line(seasonDone.task, [seasonDone.completion])).toBe('Done today, next in April');
   });
 });

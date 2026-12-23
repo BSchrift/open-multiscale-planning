@@ -35,7 +35,7 @@ export function useTickAway(): TickAway {
   const toast = useToast();
   const land = useFocusLanding();
   return async (box, title, tick) => {
-    const list = box.closest('.taskline, .maintrow')?.parentElement;
+    const list = box.closest('.taskline, .maintrow, .itemrow')?.parentElement;
     const boxes = () => [...(list?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [])];
     const all = boxes();
     // Past any that can't be ticked, such as cancelled ones.

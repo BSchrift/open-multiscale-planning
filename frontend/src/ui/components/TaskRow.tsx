@@ -1,6 +1,7 @@
-// A task with its check circle. Ticking fills the circle and strikes through the title, and the title opens the task.
+// A task with its check circle. Ticking fills the circle and strikes through the title, and the rest of the row opens the task (ItemRow).
 
 import type { MouseEvent, ReactNode } from 'react';
+import { ItemRow } from './ds/Layout';
 import { NoteMark } from './notes/NoteMark';
 import './task/task.css';
 
@@ -19,50 +20,58 @@ export function CheckCircle(props: { checked: boolean; label: string; onChange(c
   );
 }
 
+/** Words shown, and said in full where they're short for something, such as '10m' said '10 minutes'. */
+export function Said(props: { shown: ReactNode; said: string }) {
+  return (
+    <>
+      <span aria-hidden="true">{props.shown}</span>
+      <span className="sr">{props.said}</span>
+    </>
+  );
+}
+
 export function TaskRow(props: {
   title: string;
   checked: boolean;
   onToggle(checked: boolean, box: HTMLInputElement): void;
-  /** A quiet line under the title, such as its next date. */
+  /** The meta line under the title, such as its next date. A control in it, such as its day, is beside the title's button. */
   line?: ReactNode;
   /** Its tags as pills, at the end of that line. */
   pills?: ReactNode;
   /** Whether it has details, such as a description, which a mark beside the title shows. */
   details?: boolean;
-  /** Opens the task, from its title. */
-  onOpen?(): void;
+  /** Opens the task, from anywhere on the row but its controls. */
+  onOpen(): void;
   /** Actions or details under the title. */
   children?: ReactNode;
   /** A right-click's menu, on desktop. */
-  onContextMenu?(event: MouseEvent<HTMLElement>): void;
+  onContextMenu?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
+  /** One action at the row's end, such as Bring back; under the words in the large-text layout. */
+  trailing?: ReactNode;
+  /** Its tick at rest: quieter in a list of what's done. */
+  quietTick?: boolean;
 }) {
   return (
-    <div className="maintrow" onContextMenu={props.onContextMenu}>
-      <CheckCircle checked={props.checked} label={`${props.title} done`} onChange={props.onToggle} />
-      <div className="grow">
-        <div className={props.checked ? 'done' : undefined}>
-          {props.onOpen ? (
-            <button className="taskname rowname" type="button" aria-haspopup="dialog" aria-label={[props.title, props.details && 'has details', props.checked && 'done'].filter(Boolean).join(', ')} onClick={props.onOpen}>
-              {props.title}
-              {props.details && <NoteMark />}
-            </button>
-          ) : (
-            <>
-              {props.title}
-              {props.details && <NoteMark />}
-            </>
-          )}
-        </div>
-        {props.pills ? (
-          <div className="small quiet rowmeta">
-            {props.line && <span>{props.line}</span>}
+    <ItemRow
+      className={`taskrow${props.quietTick ? ' past' : ''}`}
+      title={props.title}
+      states={[props.details && 'has details', props.checked && 'done']}
+      marks={props.details && <NoteMark />}
+      done={props.checked}
+      onOpen={props.onOpen}
+      onContextMenu={props.onContextMenu}
+      lead={<CheckCircle checked={props.checked} label={`${props.title} done`} onChange={props.onToggle} />}
+      meta={
+        (props.line || props.pills) && (
+          <>
+            {props.line}
             {props.pills}
-          </div>
-        ) : (
-          props.line && <div className="small quiet">{props.line}</div>
-        )}
-        {props.children}
-      </div>
-    </div>
+          </>
+        )
+      }
+      trailing={props.trailing}
+    >
+      {props.children}
+    </ItemRow>
   );
 }

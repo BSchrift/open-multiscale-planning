@@ -30,8 +30,8 @@ async function seed(w: Writer) {
   await w.create('task', { kind: 'inbox', title: 'Call the plumber', tags: ['calls'] }, 'i1');
 }
 
-const rowOf = (title: string) => screen.getByRole('checkbox', { name: `${title} done` }).closest<HTMLElement>('.maintrow')!;
-const titles = (el: Element = document.querySelector('.oneoffs')!) => [...el.querySelectorAll('.maintrow .rowname')].map((n) => n.textContent);
+const rowOf = (title: string) => screen.getByRole('checkbox', { name: `${title} done` }).closest<HTMLElement>('.itemrow')!;
+const titles = (el: Element = document.querySelector('.oneoffs')!) => [...el.querySelectorAll('.itemrow .itemtitle')].map((n) => n.textContent);
 
 describe.each(['desktop', 'phone'] as const)('tags in One offs, on %s', (layout) => {
   it("shows each one off's tags at the end of its line, and the slot after the title", async () => {
@@ -40,10 +40,10 @@ describe.each(['desktop', 'phone'] as const)('tags in One offs, on %s', (layout)
     await screen.findByText('Mend the gate');
     expect(pills(rowOf('Mend the gate'))).toEqual(['#home', '#weekend']);
     expect(within(rowOf('Mend the gate')).getByText('tags: home, weekend')).toHaveClass('sr');
-    expect(rowOf('Mend the gate')).toHaveTextContent(/Nov 3, 1h/);
+    expect(rowOf('Mend the gate')).toHaveTextContent(/Tomorrow, 1h/);
     expect(pills(rowOf('Sharpen the knives'))).toEqual([]);
     const slot = (await findSlotButton()).closest('.tagslot')!;
-    expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : heading.nextElementSibling === slot).toBe(true);
+    expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : heading.nextElementSibling!.contains(slot)).toBe(true);
   });
 
   it('with a tag chosen shows only its one offs, counted, without that tag on them', async () => {
@@ -63,9 +63,8 @@ describe.each(['desktop', 'phone'] as const)('tags in One offs, on %s', (layout)
   it('finds only the finished tasks with the chosen tag, with their other tags on them', async () => {
     filtered({ tags: ['errands'], match: 'any' });
     await renderScreen('oneoffs', { seed, layout });
-    await userEvent.click(await screen.findByRole('button', { name: 'Done tasks' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Done tasks, 2' }));
     const finished = screen.getByRole('region', { name: 'Done tasks' });
-    expect(await within(finished).findByText('2 done')).toBeVisible();
     await waitFor(() => expect(titles(finished)).toEqual(['Pick up the dry cleaning', 'Return the library books']));
     expect(pills(rowOf('Return the library books'))).toEqual(['#town']);
   });

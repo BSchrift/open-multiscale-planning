@@ -15,6 +15,7 @@ import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { backlogGoal, backlogTitle, fileToBacklog, isBacklog } from '../../../core/backlog';
 import { formatDay, localDate } from '../../../core/dates';
+import { doneWords } from '../../../core/dayWords';
 import type { Sql } from '../../../core/db';
 import { applyPlanChange } from '../../../core/plan';
 import { tidyTitle } from '../../../core/linkOffers';
@@ -38,6 +39,8 @@ import type { OneOffDraft } from '../../components/oneoff/draft';
 import { SearchSelect } from '../../components/SearchSelect';
 import { Sheet } from '../../components/Sheet';
 import { Became } from '../../components/task/Became';
+import { Pill } from '../../components/Pill';
+import { Said } from '../../components/TaskRow';
 import { useToast } from '../../components/Toast';
 import { datesError, datesFields, TaskDates } from './TaskDates';
 import type { DatesFor } from './TaskDates';
@@ -117,14 +120,14 @@ function moveFields(place: Place): Fields<'task'> {
 const datesFor = (place: string): DatesFor => (place === INBOX ? 'inbox' : place === ONE_OFFS ? 'one_off' : place.startsWith('b:') ? 'backlog' : 'project');
 
 export default function Screen(props: ScreenProps) {
-  return <TaskPopupFor id={props.params.task ?? ''} note={props.params.note} here={props.params.here} close={props.close} />;
+  return <TaskPopupFor id={props.params.task ?? ''} note={props.params.note} here={props.params.here} done={props.params.done} close={props.close} />;
 }
 
 /**
  * The popup, for a calendar that draws it itself, opened from one of its blocks: block is that block's section, whose
  * actions can reach back into the calendar, such as Move.
  */
-export function TaskPopupFor(props: { id: string; note?: string | undefined; here?: string | undefined; close(): void; block?: ReactNode }) {
+export function TaskPopupFor(props: { id: string; note?: string | undefined; here?: string | undefined; done?: string | undefined; close(): void; block?: ReactNode }) {
   const { id, close } = props;
   const data = useQuery((sql, clock) => loadTask(sql, id, clock.zone()), [id]).data;
   // Deleted, here or on another device, it has nothing left to show.
@@ -143,6 +146,7 @@ export function TaskPopupFor(props: { id: string; note?: string | undefined; her
       settings={data.settings}
       note={props.note}
       here={props.here}
+      done={props.done}
       close={close}
       block={props.block}
     />
@@ -203,6 +207,8 @@ function TaskPopup(props: {
   note?: string | undefined;
   /** The place of the add form it was opened from, which Belongs to lists first. */
   here?: string | undefined;
+  /** The day of the finish it was opened from, for a repeat's finish in Search. */
+  done?: string | undefined;
   close(): void;
   block?: ReactNode;
 }) {
@@ -278,7 +284,7 @@ function TaskPopup(props: {
   const added = tags.filter((tag) => !openedTags.includes(tag));
   const removed = openedTags.filter((tag) => !tags.includes(tag));
   const tagChange: TagChange | null = added.length || removed.length ? { add: added, remove: removed } : null;
-  const note = repeats ? 'A repeating task stays in One offs. For regular time toward a goal, add a practice.' : dated ? `Tasks with no project have no date, so ${dated} will be cleared.` : '';
+  const note = dated ? `Tasks with no project have no date, so ${dated} will be cleared.` : '';
   const { saveRef, leave } = useLeave(Object.keys(fields).length > 0 || !!tagChange, close, setError);
 
   const save = async (event: FormEvent) => {
@@ -305,6 +311,13 @@ function TaskPopup(props: {
   };
 
   const deleteTask = () => void remove.run(task, close);
+  // A done or dropped task says so at the top, as Done tasks words it; a repeat's finish says which finish was chosen.
+  const finishedAt = task.done_at ?? task.cancelled_at;
+  const finished = props.done
+    ? { word: 'Done', day: props.done }
+    : finishedAt
+      ? { word: task.done_at ? 'Done' : 'Dropped', day: localDate(finishedAt, clock.zone()) }
+      : null;
 
   const listed = places.some((p) => p.value === place) ? places : [{ value: place, label: 'Where it is now' }, ...places];
   // Found from a form that adds to one place, it may well belong there, so that place comes first, set apart.
@@ -330,6 +343,13 @@ function TaskPopup(props: {
       top={
         <>
           {props.note && <p className="small quiet">{props.note}</p>}
+          {finished && (
+            <div>
+              <Pill state={finished.word}>
+                <Said {...doneWords(finished.day, today, finished.word)} />
+              </Pill>
+            </div>
+          )}
           {task.done_at && task.became && <Became became={task.became} onGo={close} />}
         </>
       }

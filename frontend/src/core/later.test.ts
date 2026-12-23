@@ -376,8 +376,10 @@ describe('for now wins', () => {
 
 describe('words', () => {
   it('says when a Later task comes back, and Back with the weekday it came back on', () => {
-    expect(untilWords('2027-03-01')).toBe('Until Mar 1');
-    expect(untilWords(null)).toBe('No date');
+    expect(untilWords('2027-03-01', TODAY)).toEqual({ text: 'Until Mon Mar 1, 2027', spoken: 'Until Monday, March 1, 2027' });
+    expect(untilWords('2026-12-11', TODAY)).toEqual({ text: 'Until Fri', spoken: 'Until Friday' });
+    expect(untilWords('2026-12-10', TODAY)).toEqual({ text: 'Until tomorrow', spoken: 'Until tomorrow' });
+    expect(untilWords(null, TODAY)).toEqual({ text: 'No date', spoken: 'No date' });
     expect(backWords(TODAY, TODAY)).toEqual({
       text: 'Back today',
       spoken: 'Back today',

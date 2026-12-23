@@ -1,5 +1,6 @@
 import { expect, test } from '../platform';
 import type { Page } from '@playwright/test';
+import { addOneOff, choose } from '../seed';
 import { addDetail, addMilestones, addProject, chicago, deleteFromProcess, firstRun, fromPlaceList, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
 
 // Capture from anywhere, sort the Inbox to a project with a date, a dated one off, an undated one off, a practice made
@@ -107,10 +108,9 @@ test('capture, process each item to its place, then one offs across the week', a
   expect(await names()).toEqual(['Return the library books done', 'Pay the water bill done']);
 
   // A repeating one off, added on its page, sits in its own group below.
-  const form = phone ? page.getByRole('dialog', { name: 'Add a one off' }) : oneOffs.getByRole('form', { name: 'Add a one off' });
-  if (phone) await oneOffs.getByRole('button', { name: 'Add one off' }).click();
+  const form = await addOneOff(page);
   await form.getByLabel('Title').fill('Oil the bike chain');
-  await form.getByLabel('Repeats').selectOption('recurring');
+  await choose(form, 'Repeats', 'Weekly');
   await form.getByLabel('Starts').fill('2026-11-04');
   await form.getByRole('button', { name: 'Add one off' }).click();
   const repeating = oneOffs.getByRole('region', { name: 'Repeating' });
@@ -141,9 +141,8 @@ test('capture, process each item to its place, then one offs across the week', a
   await expect(oneOffs.getByRole('checkbox', { name: 'Pay the water bill done' })).toHaveCount(0);
   await expect(oneOffs.getByRole('checkbox', { name: 'Return the library books done' })).toBeChecked();
   await expect(repeating).toContainText('Weekly, next Wed Nov 11');
-  await oneOffs.getByRole('button', { name: 'Done tasks' }).click();
+  await oneOffs.getByRole('button', { name: 'Done tasks, 4' }).click();
   const finished = oneOffs.getByRole('region', { name: 'Done tasks' });
-  await expect(finished.getByText('4 done')).toBeVisible();
   await expect(finished.getByRole('checkbox', { name: 'Pay the water bill done' })).toBeChecked();
   // The item that became a practice is finished too, and links to it, open on the Goals page.
   await finished.getByRole('button', { name: 'Became the practice Stretch every morning' }).click();

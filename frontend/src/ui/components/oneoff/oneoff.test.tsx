@@ -10,10 +10,11 @@ import type { Task } from '../../../core/types';
 import { createTestPlatform } from '../../../platform/testing';
 import type { Layout } from '../../app/registry';
 import { AppProvider } from '../../app/store';
-import { typeTime } from '../../app/testing';
+import { chooseOption, typeTime } from '../../app/testing';
 import { EST_STEPS } from '../EstimateSlider';
 import { ToastProvider } from '../Toast';
-import { draftSchedule, emptyDraft, oneOffFields, OneOffDateForm, OneOffDates, OneOffForm } from '.';
+import { draftSchedule, emptyDraft, oneOffFields, OneOffDateForm, OneOffForm } from '.';
+import { useOneOffDay } from './OneOffDates';
 
 afterEach(cleanup);
 
@@ -85,20 +86,26 @@ describe('a draft becomes a schedule', () => {
 describe('OneOffForm', () => {
   const field = (name: string) => screen.getByLabelText(name);
 
-  it('offers six ways to repeat, one-off first, and needs a title', async () => {
+  it("offers every way to repeat in the rows' words, and says it needs a title under the field, focus going there", async () => {
     const onSave = vi.fn();
     await inApp(<OneOffForm onSave={onSave} />);
-    const repeats = field('Repeats') as HTMLSelectElement;
-    expect([...repeats.options].map((o) => o.text)).toEqual([
-      'Does not repeat',
-      'On a regular schedule',
-      'A set time after I last did it',
-      'Within a flexible window',
-      'In certain months',
-      'By a calendar rule',
+    await userEvent.click(screen.getByRole('button', { name: "Repeats, Doesn't repeat" }));
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      "Doesn't repeat",
+      'Daily',
+      'Weekly',
+      'Monthly',
+      'Yearly',
+      'After last done',
+      'Within a window',
+      'Some months',
+      'Calendar rule',
     ]);
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Give it a title.');
+    expect(field('Title')).toHaveAccessibleDescription('Give it a title.');
+    expect(field('Title')).toBeInvalid();
+    expect(field('Title')).toHaveFocus();
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -108,13 +115,14 @@ describe('OneOffForm', () => {
     await userEvent.type(field('Title'), 'Collect the parcel');
     await userEvent.click(screen.getByRole('button', { name: 'Add day' }));
     fireEvent.change(field('Day'), { target: { value: '2026-11-04' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Add end date' }));
-    fireEvent.change(field('End date'), { target: { value: '2026-11-01' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Add end day' }));
+    fireEvent.change(field('End day'), { target: { value: '2026-11-01' } });
     await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('The end date is before the start date.');
+    expect(field('End day')).toHaveAccessibleDescription('The end is before the start.');
+    expect(field('End day')).toHaveFocus();
     expect(onSave).not.toHaveBeenCalled();
 
-    fireEvent.change(field('End date'), { target: { value: '2026-11-05' } });
+    fireEvent.change(field('End day'), { target: { value: '2026-11-05' } });
     fireEvent.change(field('Time'), { target: { value: String(EST_STEPS.indexOf(45)) } });
     await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
     expect(onSave).toHaveBeenCalledWith({
@@ -132,16 +140,16 @@ describe('OneOffForm', () => {
       between_to: null,
     });
     expect(field('Title')).toHaveValue('');
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(field('Title')).toBeValid();
   });
 
   it('uses sliders for spans of time, and a window cannot run backwards', async () => {
     await inApp(<OneOffForm onSave={() => undefined} />);
-    await userEvent.selectOptions(field('Repeats'), 'float');
+    await chooseOption('Repeats', 'After last done');
     expect(field('After you last did it')).toHaveAttribute('type', 'range');
     expect(field('After you last did it')).toHaveAttribute('aria-valuetext', '6 weeks');
 
-    await userEvent.selectOptions(field('Repeats'), 'window');
+    await chooseOption('Repeats', 'Within a window');
     fireEvent.change(field('Every, at least'), { target: { value: '4' } });
     expect(field('At most')).toHaveAttribute('aria-valuetext', '4 months');
     fireEvent.change(field('At most'), { target: { value: '1' } });
@@ -152,10 +160,11 @@ describe('OneOffForm', () => {
     const onSave = vi.fn();
     await inApp(<OneOffForm onSave={onSave} />);
     await userEvent.type(field('Title'), 'Oil the hinges');
-    await userEvent.selectOptions(field('Repeats'), 'seasonal');
+    await chooseOption('Repeats', 'Some months');
     await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Pick a month.');
     const months = screen.getByRole('group', { name: 'Months' });
+    expect(months).toHaveAccessibleDescription('Pick a month.');
+    expect(within(months).getByRole('button', { name: 'January' })).toHaveFocus();
     await userEvent.click(within(months).getByRole('button', { name: 'April' }));
     await userEvent.click(within(months).getByRole('button', { name: 'October' }));
     expect(within(months).getByRole('button', { name: 'April' })).toHaveAttribute('aria-pressed', 'true');
@@ -167,10 +176,10 @@ describe('OneOffForm', () => {
     const onSave = vi.fn();
     await inApp(<OneOffForm onSave={onSave} />);
     await userEvent.type(field('Title'), 'Test the doorbell');
-    await userEvent.selectOptions(field('Repeats'), 'rule');
-    await userEvent.selectOptions(field('Which'), 'Last');
-    await userEvent.selectOptions(field('Day'), 'Weekday');
-    await userEvent.selectOptions(field('Of each'), 'Quarter');
+    await chooseOption('Repeats', 'Calendar rule');
+    await chooseOption('Which', 'Last');
+    await chooseOption('Day', 'Weekday');
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Of each' })).getByRole('radio', { name: 'Quarter' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
     expect(onSave.mock.calls[0]![0]).toMatchObject({ schedule: { type: 'rule' }, next_due: '2026-12-31' });
   });
@@ -179,7 +188,7 @@ describe('OneOffForm', () => {
     const onSave = vi.fn();
     await inApp(<OneOffForm onSave={onSave} />);
     await userEvent.type(field('Title'), 'Put the bins out');
-    await userEvent.selectOptions(field('Repeats'), 'recurring');
+    await chooseOption('Repeats', 'Weekly');
     const on = screen.getByRole('group', { name: 'On' });
     const day = (name: string) => within(on).getByRole('checkbox', { name });
     // Weekly starts on the day it starts, today, a Monday.
@@ -196,7 +205,8 @@ describe('OneOffForm', () => {
     await userEvent.type(field('Title'), 'Water the plants');
     for (const name of ['Monday', 'Tuesday', 'Thursday']) await userEvent.click(day(name));
     await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Choose at least one day.');
+    expect(day('Monday')).toHaveAccessibleDescription('Choose at least one day.');
+    expect(day('Monday')).toHaveFocus();
     await userEvent.click(within(on).getByRole('button', { name: 'Every day' }));
     await userEvent.click(within(on).getByRole('button', { name: 'Weekends' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
@@ -207,13 +217,13 @@ describe('OneOffForm', () => {
     const onSave = vi.fn();
     await inApp(<OneOffForm onSave={onSave} />);
     await userEvent.type(field('Title'), 'Feed the fish');
-    await userEvent.selectOptions(field('Repeats'), 'recurring');
+    await chooseOption('Repeats', 'Weekly');
     await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
     expect(onSave.mock.calls[0]![0].schedule).toEqual({ type: 'recurring', every: 1, unit: 'week', anchor: TODAY });
 
     await userEvent.type(field('Title'), 'Pay rent');
     await userEvent.click(within(screen.getByRole('group', { name: 'On' })).getByRole('button', { name: 'Weekdays' }));
-    await userEvent.selectOptions(field('How often'), 'Monthly');
+    await chooseOption('Repeats', 'Monthly');
     expect(screen.queryByRole('group', { name: 'On' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
     expect(onSave.mock.calls[1]![0].schedule).toEqual({ type: 'recurring', every: 1, unit: 'month', anchor: TODAY });
@@ -232,44 +242,74 @@ describe('OneOffForm', () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ title: 'Collect the parcel', estimate_min: 45 }));
   });
 
-  it('can be cancelled when it sits in a sheet', async () => {
+  it('in its sheet, Cancel closes it, and Close with a title typed keeps it open and says so', async () => {
     const onCancel = vi.fn();
-    await inApp(<OneOffForm onSave={() => undefined} onCancel={onCancel} />, 'phone');
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(onCancel).toHaveBeenCalled();
+    await inApp(<OneOffForm sheet onSave={() => undefined} onCancel={onCancel} />, 'phone');
+    const sheet = screen.getByRole('dialog', { name: 'Add a one off' });
+    expect(field('Title')).toHaveFocus();
+    await userEvent.type(field('Title'), 'Collect the parcel');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
+    expect(screen.getByRole('button', { name: 'Add one off' })).toHaveFocus();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it("starts with the tag filter's tags, and saves the tags it has", async () => {
+    const onSave = vi.fn();
+    await inApp(<OneOffForm onSave={onSave} tags={['errands']} />);
+    await userEvent.type(field('Title'), 'Collect the parcel');
+    await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
+    expect(onSave.mock.calls[0]![0]).toMatchObject({ title: 'Collect the parcel', tags: ['errands'] });
+    await userEvent.type(field('Title'), 'Tidy the shed');
+    await userEvent.click(screen.getByRole('button', { name: /errands/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
+    expect(onSave.mock.calls[1]![0]).not.toHaveProperty('tags');
   });
 });
 
-describe('OneOffDates', () => {
+/** The day's control with its editor under it, as a row lays them out. */
+function DayOf(props: { task: Task }) {
+  const { control, editor } = useOneOffDay(props.task);
+  return (
+    <>
+      {control}
+      {editor}
+    </>
+  );
+}
+
+describe('useOneOffDay', () => {
   const task = (schedule: Task['schedule'], extra: Partial<Task> = {}): Task => ({ id: 't', kind: 'one_off', title: 'Tidy the shed', schedule, ...extra });
   const saved = (t: Task) => (w: Writer) => w.create('task', { kind: t.kind, title: t.title, schedule: t.schedule }, t.id);
 
   it('is offered only on one off tasks that do not repeat and are still to do', async () => {
-    await inApp(<OneOffDates task={task({ type: 'recurring', every: 1, unit: 'week', anchor: TODAY })} />);
+    await inApp(<DayOf task={task({ type: 'recurring', every: 1, unit: 'week', anchor: TODAY })} />);
     expect(screen.queryByRole('button')).toBeNull();
     cleanup();
-    await inApp(<OneOffDates task={task({ type: 'once' }, { done_at: '2026-11-02T10:00:00Z' })} />);
+    await inApp(<DayOf task={task({ type: 'once' }, { done_at: '2026-11-02T10:00:00Z' })} />);
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('adds a date in place, refuses a missing or backwards one, and returns focus on close', async () => {
+  it('adds a day in place from Add day on the meta line, refuses a missing or backwards one, and returns focus on close', async () => {
     const t = task({ type: 'once' });
-    const { db } = await inApp(<OneOffDates task={t} />, 'desktop', saved(t));
-    const toggle = screen.getByRole('button', { name: 'Add date for Tidy the shed' });
+    const { db } = await inApp(<DayOf task={t} />, 'desktop', saved(t));
+    const toggle = screen.getByRole('button', { name: 'Add day for Tidy the shed' });
     await userEvent.click(toggle);
-    expect(screen.getByLabelText('Date')).toHaveFocus();
-    await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Pick a date.');
+    expect(screen.getByLabelText('Day')).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Add day' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Pick a day.');
 
-    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-20' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Add end date' }));
-    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-11-10' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('The end date is before the start date.');
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-11-20' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Add end day' }));
+    fireEvent.change(screen.getByLabelText('End day'), { target: { value: '2026-11-10' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Add day' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('The end is before the start.');
 
-    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-11-25' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
-    await waitFor(() => expect(screen.queryByLabelText('Date')).toBeNull());
+    fireEvent.change(screen.getByLabelText('End day'), { target: { value: '2026-11-25' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Add day' }));
+    await waitFor(() => expect(screen.queryByLabelText('Day')).toBeNull());
     expect((await getRecord(db, 'task', 't'))?.schedule).toEqual({ type: 'once', from: '2026-11-20', to: '2026-11-25' });
     expect(toggle).toHaveFocus();
     expect(screen.getByText('Moved Tidy the shed to Nov 20 to Nov 25.')).toBeVisible();
@@ -277,20 +317,30 @@ describe('OneOffDates', () => {
     await waitFor(async () => expect((await getRecord(db, 'task', 't'))?.schedule).toEqual({ type: 'once' }));
   });
 
-  it('changes or clears a date, and Escape closes it', async () => {
+  it('changes or clears a day from the day on the meta line, and Escape closes it', async () => {
     const t = task({ type: 'once', from: '2026-11-03', to: '2026-11-06' });
-    const { db } = await inApp(<OneOffDates task={t} />, 'desktop', saved(t));
-    await userEvent.click(screen.getByRole('button', { name: 'Update date for Tidy the shed' }));
-    expect(screen.getByLabelText('Date')).toHaveValue('2026-11-03');
-    expect(screen.getByLabelText('End date')).toHaveValue('2026-11-06');
+    const { db } = await inApp(<DayOf task={t} />, 'desktop', saved(t));
+    await userEvent.click(screen.getByRole('button', { name: 'Tomorrow to Fri, update day for Tidy the shed' }));
+    expect(screen.getByLabelText('Day')).toHaveValue('2026-11-03');
+    expect(screen.getByLabelText('End day')).toHaveValue('2026-11-06');
     await userEvent.keyboard('{Escape}');
-    expect(screen.queryByLabelText('Date')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Update date for Tidy the shed' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Clear date' }));
+    expect(screen.queryByLabelText('Day')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Tomorrow to Fri, update day for Tidy the shed' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear day' }));
     await waitFor(async () => expect((await getRecord(db, 'task', 't'))?.schedule).toEqual({ type: 'once', from: null, to: null }));
     expect(screen.getByText('Removed the day from Tidy the shed.')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(db, 'task', 't'))?.schedule).toEqual({ type: 'once', from: '2026-11-03', to: '2026-11-06' }));
+  });
+
+  it("calls a deadline's day a date: Due Wed, Update date", async () => {
+    const t = task({ type: 'once', from: '2026-11-04' }, { deadline: true });
+    await inApp(<DayOf task={t} />, 'desktop', saved(t));
+    const toggle = screen.getByRole('button', { name: 'Due Wed, update date for Tidy the shed' });
+    expect(toggle).toHaveTextContent('Due Wed');
+    await userEvent.click(toggle);
+    expect(screen.getByLabelText('Date')).toHaveValue('2026-11-04');
+    expect(screen.getByRole('button', { name: 'Update date' })).toBeInTheDocument();
   });
 });
 
@@ -301,10 +351,10 @@ describe('OneOffDateForm', () => {
     const commit = vi.fn();
     const onClose = vi.fn();
     await inApp(<OneOffDateForm task={t} commit={commit} onClose={onClose} />);
-    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-09' } });
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-11-09' } });
     await userEvent.keyboard('{Escape}');
-    expect(screen.getByRole('alert')).toHaveTextContent("This date isn't set yet.");
-    expect(screen.getByRole('button', { name: 'Set date' })).toHaveFocus();
+    expect(screen.getByRole('alert')).toHaveTextContent("This day isn't set yet.");
+    expect(screen.getByRole('button', { name: 'Update day' })).toHaveFocus();
     expect(onClose).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalledOnce();
@@ -316,22 +366,22 @@ describe('OneOffDateForm', () => {
     const onClose = vi.fn();
     await inApp(<OneOffDateForm task={t} commit={commit} onClose={onClose} />);
     expect(screen.getByRole('form', { name: 'Dates for Tidy the shed' })).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Update day' }));
     expect(commit).toHaveBeenLastCalledWith('2026-11-03', null);
     expect(onClose).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Update day' }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('stays open with the date typed when the save fails', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { platform } = await inApp(<OneOffDates task={{ ...t, schedule: { type: 'once' } }} />);
+    const { platform } = await inApp(<DayOf task={{ ...t, schedule: { type: 'once' } }} />);
     vi.spyOn(platform.db, 'transaction').mockRejectedValueOnce(new Error('disk full'));
-    await userEvent.click(screen.getByRole('button', { name: 'Add date for Tidy the shed' }));
-    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-20' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add day for Tidy the shed' }));
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-11-20' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Add day' }));
     expect(await screen.findByText("Couldn't save your change.")).toBeVisible();
-    expect(screen.getByLabelText('Date')).toHaveValue('2026-11-20');
+    expect(screen.getByLabelText('Day')).toHaveValue('2026-11-20');
     error.mockRestore();
   });
 

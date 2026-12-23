@@ -575,6 +575,14 @@
   line-height: var(--lh-meta);
 }
 
+/* Whatever a row holds beside its title's button, such as a control in its meta line or a form opened under it, sits over
+   the button's stretched press area. */
+.itemmeta :is(a, button),
+.itemmain > :not(.itemtitle, .itemmeta) {
+  position: relative;
+  z-index: var(--z-raised);
+}
+
 .itemrow.isdone .itemtitle > span:first-child {
   color: var(--ink-3);
   text-decoration: line-through;
@@ -750,6 +758,11 @@
   font-weight: var(--fw-strong);
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+
+/* A fold's header, or an open section's in the same look, as the section's heading. */
+.foldheading {
+  margin: 0;
 }
 
 /* FoldHeader: label, count as Meta, then the chevron straight after in --ink-3, with no box. */

@@ -797,6 +797,7 @@ function OneOffDateEditor(props: { task: Task; phone: boolean; act: Act; opener:
   };
   const form = (
     <OneOffDateForm
+      asDate
       task={task}
       commit={(from, to) => setDates(props.act, task, setOnceDates(from, to))}
       {...(props.onSave ? { onSave: props.onSave } : {})}

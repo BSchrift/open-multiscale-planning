@@ -1007,7 +1007,7 @@ describe('Planning ahead', () => {
       await userEvent.click(within(form).getByRole('button', { name: 'Add end date' }));
       fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '2027-01-11' } });
       await userEvent.click(within(form).getByRole('button', { name: 'Set date' }));
-      expect(within(form).getByRole('alert')).toHaveTextContent('The end date is before the start date.');
+      expect(within(form).getByRole('alert')).toHaveTextContent('The end is before the start.');
       fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '2027-01-14' } });
       await userEvent.click(within(form).getByRole('button', { name: 'Set date' }));
       expect(await screen.findByText('Moved Clean the windows to Jan 12 to Jan 14.', { selector: ':not(.sr)' })).toBeVisible();

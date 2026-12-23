@@ -275,7 +275,8 @@ export class SearchList {
     const groups = new Map<Group['kind'], Hit[]>(GROUPS.map((kind) => [kind, []]));
     for (const e of this.entries.values()) {
       const source = e.of ? this.entries.get(e.of) : e;
-      if (!source) continue;
+      // A one-time task's tick writes done_at and a completion: the task's own row is its one finish.
+      if (!source || (e.of && source.state === 'done')) continue;
       const s = score(source, source.tags);
       if (s) groups.get(e.kind)!.push({ id: e.id, kind: e.kind, state: e.state, day: e.day, home: source.home, of: e.of, ...s });
     }

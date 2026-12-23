@@ -40,20 +40,19 @@ describe("Later in a goal's backlog", () => {
     await open();
     expect(live().getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Ask Sam for his focaccia recipe done', 'Watch a shaping video done']);
     expect(live().getByRole('button', { name: 'Watch a shaping video, Back today, 1 hour' })).toHaveTextContent('Back today, 1h');
-    expect(fold()).toHaveAccessibleName('Later, 2 tasks');
-    expect(fold()).toHaveTextContent('Later 2 tasks, 2h 30m');
+    expect(fold()).toHaveAccessibleName('Later, 2');
     await userEvent.click(fold());
     const group = within(screen.getByRole('group', { name: 'Later in Learn to bake bread, No project' }));
     expect(group.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Try a sourdough class done', 'Look at bread ovens done']);
-    expect(group.getByRole('button', { name: 'Try a sourdough class, Until Jan 4, 2 hours' })).toHaveTextContent('Until Jan 4, 2h');
+    expect(group.getByRole('button', { name: 'Try a sourdough class, Until Monday, January 4, 2027, 2 hours' })).toHaveTextContent('Until Mon Jan 4, 2027, 2h');
   });
 
   it('Bring back puts a task back among the rest, focus on the next Bring back', async () => {
     const t = await open();
     await userEvent.click(fold());
-    await userEvent.click(screen.getByRole('button', { name: 'Bring back, Try a sourdough class' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Bring back: Try a sourdough class' }));
     expect(await screen.findByText('Brought back Try a sourdough class.')).toBeVisible();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Bring back, Look at bread ovens' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Bring back: Look at bread ovens' })).toHaveFocus());
     expect(await getRecord(t.db, 'task', 'class')).toMatchObject({ later_on: null, later_until: null });
     expect(live().getByRole('checkbox', { name: 'Try a sourdough class done' })).toBeInTheDocument();
   });
@@ -65,7 +64,7 @@ describe("Later in a goal's backlog", () => {
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Ask Sam for his focaccia recipe' })).getByRole('menuitem', { name: 'Later' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Later' })).getByRole('menuitem', { name: 'No date' }));
     expect(await screen.findByText('Moved Ask Sam for his focaccia recipe to Later.')).toBeVisible();
-    await waitFor(() => expect(fold()).toHaveAccessibleName('Later, 3 tasks'));
+    await waitFor(() => expect(fold()).toHaveAccessibleName('Later, 3'));
     expect(await getRecord(t.db, 'task', 'focaccia')).toMatchObject({ later_on: '2026-11-02', later_until: null, project_id: 'backlog:g1' });
 
     await userEvent.click(live().getByRole('button', { name: /^Watch a shaping video/ }));

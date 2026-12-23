@@ -6,7 +6,7 @@
 // screenshots. The iPhone's own versions of these, with the real keyboard, are in TaskPopupUITests and CaptureUITests.
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openSeeded } from './seed';
+import { choose, openSeeded } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -184,7 +184,7 @@ test('a tall Add a one off keeps Add above the keyboard', async ({ page }, info)
   await page.locator(".pane[aria-label='One offs']:visible").getByRole('button', { name: 'Add one off' }).click();
   const sheet = page.getByRole('dialog', { name: 'Add a one off' });
   // The twelve months make it taller than the room the keyboard leaves.
-  await sheet.getByLabel('Repeats').selectOption('seasonal');
+  await choose(sheet, 'Repeats', 'Some months');
   const top = await keyboardUp(page);
   await page.screenshot({ path: info.outputPath('add-one-off.png') });
   await inReach(sheet, top, [sheet.getByRole('button', { name: 'Add one off' }), sheet.getByRole('button', { name: 'Cancel' })]);

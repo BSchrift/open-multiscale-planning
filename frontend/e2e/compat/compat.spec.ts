@@ -3,10 +3,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
-import { addDays, formatDate, weekStart } from '../../src/core/dates';
+import { addDays, weekStart } from '../../src/core/dates';
 import { clearLeftChecks, putPromptsAway, timezoneWithRoom, workJourney } from '../deployed/journey';
 import { goals, openProject, processTo } from '../journeys/journey';
-import { account, go, oneOffRow, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow, wayIntoPlanning } from '../seed';
+import { account, go, oneOffDay, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow, wayIntoPlanning } from '../seed';
 import type { Seed } from '../seed';
 import { capture, closeDevices, daysAhead, DELETED, deleteAccount, deleteFromInbox, device, oneOff, signIn } from '../stack/devices';
 import { target } from '../stack/target';
@@ -99,8 +99,6 @@ async function expectTicked(page: Page, title: string) {
 
 /** A planning step: a button in the old bundle's nav, a tab in the new one's tablist. */
 const step = (page: Page, name: RegExp) => page.locator('[aria-label="Planning steps"] > button').filter({ hasText: name });
-
-const dated = (page: Page, title: string, date: string) => oneOffRow(page, title).getByText(new RegExp(`^${formatDate(date)}(,|$)`));
 
 /** A goal with a project to finish, which has an open task, and one to pause. */
 function house(run: string, dates: { start: string; end: string; due: string }) {
@@ -300,7 +298,7 @@ test.describe('one device', () => {
     for (const title of ['Ask about the gutter', 'Call the plumber']) await expect(pane(page, 'Inbox').getByText(title)).toBeVisible();
     await expect(pane(page, 'Inbox').getByText('Look up a bike repair shop')).toHaveCount(0);
     await go(page, 'One offs');
-    await expect(dated(page, 'Sort old photos', '2026-11-20')).toBeVisible();
+    await expect(oneOffDay(page, 'Sort old photos', '2026-11-20')).toBeVisible();
     await expectTicked(page, 'Renew the library card');
     await tick(page, 'Sort old photos', errors);
     await everyScreen(page);
@@ -629,9 +627,9 @@ test.describe('one device', () => {
     // The bundle before moves it to Friday with its own date control, which writes only the dates.
     page = await relaunch(page, 'old', errors);
     await go(page, 'One offs');
-    await pane(page, 'One offs').getByRole('button', { name: /^(Change|Update) date for Renew passport$/ }).click();
-    await pane(page, 'One offs').getByLabel('Date', { exact: true }).fill('2026-11-06');
-    await pane(page, 'One offs').getByRole('button', { name: 'Set date' }).click();
+    await pane(page, 'One offs').getByRole('button', { name: /^((Change|Update) date|.+, update (day|date)) for Renew passport$/ }).click();
+    await pane(page, 'One offs').getByLabel(/^(Date|Day)$/).fill('2026-11-06');
+    await pane(page, 'One offs').getByRole('button', { name: /^(Set date|Update (day|date))$/ }).click();
     await expect.poll(async () => ((await readRecord(page, 'task', 'pass'))?.schedule as { from?: string })?.from).toBe('2026-11-06');
     expect((await readRecord(page, 'task', 'pass'))?.time).toBe(540);
     await everyScreen(page);
@@ -906,9 +904,9 @@ test.describe('one device', () => {
     page = await relaunch(page, 'old', errors);
     await everyScreen(page);
     await go(page, 'One offs');
-    await pane(page, 'One offs').getByRole('button', { name: /^(Change|Update) date for Pay the gas bill$/ }).click();
-    await pane(page, 'One offs').getByLabel('Date', { exact: true }).fill('2026-11-13');
-    await pane(page, 'One offs').getByRole('button', { name: 'Set date' }).click();
+    await pane(page, 'One offs').getByRole('button', { name: /^((Change|Update) date|.+, update (day|date)) for Pay the gas bill$/ }).click();
+    await pane(page, 'One offs').getByLabel(/^(Date|Day)$/).fill('2026-11-13');
+    await pane(page, 'One offs').getByRole('button', { name: /^(Set date|Update (day|date))$/ }).click();
     await expect.poll(async () => ((await readRecord(page, 'task', 'gas'))?.schedule as { from?: string })?.from).toBe('2026-11-13');
     await go(page, 'Inbox');
     await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Pick up the parcel$/ }).click();
@@ -964,8 +962,8 @@ test.describe('one device', () => {
     expect(await readRecord(page, 'task', 'ramen')).toMatchObject({ title: 'Try the new ramen place', ...mark });
     expect(await readRecord(page, 'task', 'gym')).toMatchObject({ next_due: '2026-11-20', ...mark });
     await go(page, 'One offs');
-    await expect(pane(page, 'One offs').getByRole('button', { name: 'Later, 1 task' })).toBeVisible();
-    await expect(oneOffRow(page, 'Try the climbing gym').getByText(/^Nov 20/)).toBeVisible();
+    await expect(pane(page, 'One offs').getByRole('button', { name: /^Later, 1( task)?$/ })).toBeVisible();
+    await expect(oneOffDay(page, 'Try the climbing gym', '2026-11-20')).toBeVisible();
     expect(errors).toEqual([]);
   });
 });
@@ -999,7 +997,7 @@ test('an old and a new device of one user sync captures, dates, ticks and delete
   for (const d of [oldDevice, newDevice, oldDevice]) await syncNow(d.page);
   for (const d of [oldDevice, newDevice]) {
     await go(d.page, 'One offs');
-    for (const title of [fence, gutter]) await expect(dated(d.page, title, date)).toBeVisible();
+    for (const title of [fence, gutter]) await expect(oneOffDay(d.page, title, date)).toBeVisible();
     for (const title of [hinges, shed]) await expectTicked(d.page, title);
     await go(d.page, 'Inbox');
     for (const title of [plumber, brushes]) await expect(pane(d.page, 'Inbox').getByText(title)).toBeVisible();
@@ -1179,7 +1177,7 @@ test('an old device changing a task keeps the description a new device wrote', a
   await syncNow(oldDevice.page);
   await syncNow(newDevice.page);
   await go(newDevice.page, 'One offs');
-  await expect(dated(newDevice.page, title, date)).toBeVisible();
+  await expect(oneOffDay(newDevice.page, title, date)).toBeVisible();
   await describeTask('tools');
 
   // A deployment's test user keeps nothing live.
@@ -1218,7 +1216,7 @@ test('an old device changing a task keeps the tags and picked tag colours a new 
   await syncNow(oldDevice.page);
   await syncNow(newDevice.page);
   await go(newDevice.page, 'One offs');
-  await expect(dated(newDevice.page, title, date)).toBeVisible();
+  await expect(oneOffDay(newDevice.page, title, date)).toBeVisible();
   expect((await readRecord(newDevice.page, 'task', id))?.tags).toEqual(tags);
   expect((await readRecord(newDevice.page, 'settings', 'settings'))?.tag_colours).toEqual(tagColours);
 
@@ -1260,7 +1258,7 @@ test('an old device changing a task keeps the link offers a new device answered'
   await syncNow(oldDevice.page);
   await syncNow(newDevice.page);
   await go(newDevice.page, 'One offs');
-  await expect(dated(newDevice.page, title, date)).toBeVisible();
+  await expect(oneOffDay(newDevice.page, title, date)).toBeVisible();
   expect((await readRecord(newDevice.page, 'task', id))?.link_offers_answered).toEqual(answered);
 
   // A deployment's test user keeps nothing live.
@@ -1297,14 +1295,14 @@ test('an old device changing a task keeps the deadline and time range a new devi
 
   const later = daysAhead(10);
   await go(oldDevice.page, 'One offs');
-  await pane(oldDevice.page, 'One offs').getByRole('button', { name: new RegExp(`^(Change|Update) date for ${title}$`) }).click();
-  await pane(oldDevice.page, 'One offs').getByLabel('Date', { exact: true }).fill(later);
-  await pane(oldDevice.page, 'One offs').getByRole('button', { name: 'Set date' }).click();
-  await expect(dated(oldDevice.page, title, later)).toBeVisible();
+  await pane(oldDevice.page, 'One offs').getByRole('button', { name: new RegExp(`^((Change|Update) date|.+, update (day|date)) for ${title}$`) }).click();
+  await pane(oldDevice.page, 'One offs').getByLabel(/^(Date|Day)$/).fill(later);
+  await pane(oldDevice.page, 'One offs').getByRole('button', { name: /^(Set date|Update (day|date))$/ }).click();
+  await expect(oneOffDay(oldDevice.page, title, later)).toBeVisible();
   await syncNow(oldDevice.page);
   await syncNow(newDevice.page);
   await go(newDevice.page, 'One offs');
-  await expect(dated(newDevice.page, title, later)).toBeVisible();
+  await expect(oneOffDay(newDevice.page, title, later)).toBeVisible();
   expect(await readRecord(newDevice.page, 'task', id)).toMatchObject(when);
 
   // A deployment's test user keeps nothing live.
@@ -1389,7 +1387,7 @@ test('an old device changing a task keeps the attachments a new device added', a
   await syncNow(oldDevice.page);
   await syncNow(newDevice.page);
   await go(newDevice.page, 'One offs');
-  await expect(dated(newDevice.page, title, date)).toBeVisible();
+  await expect(oneOffDay(newDevice.page, title, date)).toBeVisible();
   popup = await openPopup();
   await expect(popup.getByRole('link', { name: 'example.com' })).toHaveAttribute('href', 'https://example.com/skip-hire');
   await newDevice.page.keyboard.press('Escape');

@@ -1,4 +1,4 @@
-declare const multiscaleCapture: { save(text: string): Promise<string>; dismiss(): Promise<void>; onOpen(listener: (kept: string) => void): void; keep(name: string): void };
+declare const multiscaleCapture: { save(text: string): Promise<string>; dismiss(): Promise<void>; onOpen(listener: () => void): void };
 
 interface Document {
   /** Chromium's, which macOS hears as an announcement of the app's. */
@@ -20,11 +20,10 @@ async function save() {
   saving = true;
   problem.hidden = true;
   try {
-    const title = await multiscaleCapture.save(field.value);
+    await multiscaleCapture.save(field.value);
     field.value = '';
-    multiscaleCapture.keep('');
     // The same words as the app's toast, then the panel goes.
-    const words = `Saved ${title} to Inbox.`;
+    const words = 'Saved to Inbox.';
     saved.textContent = words;
     document.body.classList.add('saved');
     // Said by the system, so VoiceOver goes on reading it once the panel has gone.
@@ -38,19 +37,18 @@ async function save() {
   }
 }
 
-field.addEventListener('input', () => multiscaleCapture.keep(field.value));
 field.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') void save();
-  // Esc puts the panel away and keeps what was typed for the next time it opens, as a click elsewhere does.
+  // Esc puts the panel away and drops what was typed; a click elsewhere keeps it for the next time it opens.
   if (event.key === 'Escape') {
+    field.value = '';
     problem.hidden = true;
     void multiscaleCapture.dismiss();
   }
 });
 
-// Each opening starts at the field, with what the last Capture left unsaved, the last save's words gone.
-multiscaleCapture.onOpen((kept) => {
-  if (!saving) field.value = kept;
+// Each opening starts at the field, the last save's words gone.
+multiscaleCapture.onOpen(() => {
   window.clearTimeout(going);
   document.body.classList.remove('saved');
   saved.textContent = '';

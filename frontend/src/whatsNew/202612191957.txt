@@ -1,1 +1,1 @@
-Capture keeps what you typed when you close it, and brings it back next time.
+On iPhone, a tap outside Capture no longer closes it once you've typed something.

@@ -50,7 +50,7 @@ export function useShareImport(): void {
       });
       const [first] = added;
       if (first) {
-        const message = added.length === 1 ? `Saved ${first.title} to Inbox.` : `Saved ${added.length} shared items to Inbox.`;
+        const message = added.length === 1 ? 'Saved to Inbox.' : `Saved ${added.length} shared items to Inbox.`;
         say.current(message, { step: { name: 'Share', subject: { type: 'task', id: first.id }, ...undo } });
       }
       // The latest 50 at most: each matters only until its item is processed. Kept here too, for a run before the next render.

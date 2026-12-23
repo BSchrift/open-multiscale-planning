@@ -64,8 +64,6 @@ export interface HarnessOptions {
   onUndo?: Platform['onUndo'];
   /** As in the Mac app, whose Edit › Undo names what it would undo. */
   setUndoItem?: Platform['setUndoItem'];
-  /** As in the Mac app, whose capture panel keeps a name typed and not saved. */
-  capturePanel?: Platform['capturePanel'];
   /** As on an iPhone with the App Group the widgets read: usually memoryWidgets(). */
   widgets?: Widgets;
   /** As in a browser that can show a page's notifications. */
@@ -101,7 +99,6 @@ async function prepare(options: HarnessOptions) {
     options.showMenu ? { showMenu: options.showMenu } : {},
     options.onUndo ? { onUndo: options.onUndo } : {},
     options.setUndoItem ? { setUndoItem: options.setUndoItem } : {},
-    options.capturePanel ? { capturePanel: options.capturePanel } : {},
     options.widgets ? { widgets: options.widgets } : {},
   );
   if (options.notificationPermission) Object.assign(platform.notifications, { permission: options.notificationPermission });

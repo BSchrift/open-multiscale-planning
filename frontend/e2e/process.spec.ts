@@ -1,5 +1,5 @@
 import { chooseFromMenu, expect, menuShown, onMac, test } from './platform';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { deleteFromProcess, fromPlaceList, processTo } from './journeys/journey';
 import { expectTapTarget, oneOffRow, openSeeded, pane, sendTo, textSize } from './seed';
 import type { Seed } from './seed';
@@ -602,7 +602,7 @@ test('Time under the name and Add details send a task with its time straight to 
   await expect(capture.getByRole('button', { name: 'Send to One offs' })).toBeVisible();
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
   else await field.press('Enter');
-  await expect(toast(page)).toContainText('Saved Return the books to One offs.');
+  await expect(toast(page)).toContainText('Saved to One offs.');
   await expect(capture).toHaveCount(0);
 
   await expect(rows(page)).toHaveCount(3);
@@ -611,30 +611,26 @@ test('Time under the name and Add details send a task with its time straight to 
   expect(errors).toEqual([]);
 });
 
-test('Esc and Cancel drop what was typed, and on desktop a click outside keeps it until the field is empty', async ({ page }, info) => {
+test('a press outside Capture does nothing once something is typed, and Esc and Cancel close it and let it go', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
+  const typed = (capture: Locator) => capture.getByRole('combobox', { name: 'Capture to Inbox' });
+  /** A press outside it: the scrim over the phone's sheet, the page around desktop's palette. */
+  const outside = () => (phone ? page.mouse.click(195, 60) : page.mouse.click(20, 980));
   let capture = await openCapture(page, phone);
-  await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Half a thought');
-  await page.keyboard.press('Escape');
+  for (const leave of [() => page.keyboard.press('Escape'), () => capture.getByRole('button', { name: 'Cancel' }).click()]) {
+    await expect(typed(capture)).toHaveValue('');
+    await typed(capture).fill('Half a thought');
+    await outside();
+    await expect(typed(capture)).toHaveValue('Half a thought');
+    await leave();
+    await expect(capture).toHaveCount(0);
+    capture = await openCapture(page, phone);
+  }
+  // Empty, a press outside closes it.
+  await outside();
   await expect(capture).toHaveCount(0);
   await expect(rows(page)).toHaveCount(3);
-
-  if (!phone) {
-    // A click outside would lose what's typed, so it's kept; with the field empty, the click closes it.
-    capture = await openCapture(page, phone);
-    const field = capture.getByRole('combobox', { name: 'Capture to Inbox' });
-    await expect(field).toHaveValue('');
-    await field.fill('Half a thought');
-    await page.mouse.click(20, 980);
-    await expect(field).toHaveValue('Half a thought');
-    await capture.getByRole('button', { name: 'Cancel' }).click();
-    await expect(capture).toHaveCount(0);
-    await expect(rows(page)).toHaveCount(3);
-    capture = await openCapture(page, phone);
-    await page.mouse.click(20, 980);
-    await expect(capture).toHaveCount(0);
-  }
   expect(errors).toEqual([]);
 });
 

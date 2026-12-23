@@ -319,7 +319,7 @@ test("Capture shows Time under the name, and Add details opens under it with Sen
   await page.screenshot({ path: info.outputPath(`capture-${info.project.name}.png`) });
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
   else await description.press('ControlOrMeta+Enter');
-  await expect(page.getByText(/^Saved .+ to Report, Drafts\.$/)).toBeVisible();
+  await expect(page.getByText(/^Saved to Report, Drafts\.$/)).toBeVisible();
   await openProject(page, phone);
   await page.getByRole('button', { name: /^Draft the appendix, No estimate, has details/ }).click();
   await expect(popupOf(page, 'Draft the appendix').locator('.notes strong')).toHaveText('Q3 numbers');

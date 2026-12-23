@@ -163,7 +163,7 @@ final class CaptureUITests: ShellTestCase {
         add(shot)
         save.tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
-        exists(app.webElement(startingWith: "Saved Call the bank to Inbox for tomorrow, 4pm"))
+        exists(app.webElement(startingWith: "Saved to Inbox for tomorrow, 4pm"))
         exists(app.webButton("Undo"))
     }
 
@@ -189,7 +189,7 @@ final class CaptureUITests: ShellTestCase {
         add(shot)
         app.webButton("Save").tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
-        exists(app.webElement(startingWith: "Saved Buy a birthday card to Inbox for tomorrow, between 4pm and "))
+        exists(app.webElement(startingWith: "Saved to Inbox for tomorrow, between 4pm and "))
         exists(app.webButton("Undo"))
     }
 
@@ -217,7 +217,7 @@ final class CaptureUITests: ShellTestCase {
         add(shot)
         app.webButton("Save").tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
-        exists(app.webElement(startingWith: "Saved Renew the car insurance to Inbox, due "))
+        exists(app.webElement(startingWith: "Saved to Inbox, due "))
         exists(app.webButton("Undo"))
     }
 

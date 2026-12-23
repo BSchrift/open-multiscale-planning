@@ -364,13 +364,14 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   and typing an end sets the estimate. Its label says the length too, "Ends at · 1h", since the estimate's slider may be off
   screen; an Ends at emptied goes back to Add end time, the estimate as it was. Capture shows no Deadline with a time, since
   its start places a block; the popup and the form keep it with a set time, which places itself only when that time is free.
-  Capture's Day is a `DateField`: the day in words (Today, Tomorrow, Thu Dec 17), opening the platform's date picker.
+  Capture's Day is the platform's date field, with a day on its own said in words (Today, Tomorrow, Thu Dec 17) on the line
+  under it.
 - **Capture** (`screens/capture`): one filled button, Save, last in the foot, which keeps its disabled look until there's
   a name. Its field says "Type a thought" and is named "Capture to {place}"; "Saves to {place}" shows once, in Meta
   `--ink-3` above the buttons, until Add details shows Send to. Send to is a `PlaceField`: Inbox and One offs, then each goal
-  over its projects, their open milestones and its own tasks. A tap outside, a drag down, the × and Esc close Capture and keep
-  what was typed on the device for the next Capture, the Mac panel's included; Cancel clears it. Saving closes it at once, and
-  the toast says "Saved {name} to {place}.", with "for Wed Dec 2, 9am" once a day is set, and Undo. The Mac panel and the
+  over its projects, their open milestones and its own tasks. Once something is typed a tap outside does nothing;
+  Cancel, a drag down, the × and Esc close Capture and let it go. Saving closes it at once, and
+  the toast says "Saved to {place}.", with "for Wed Dec 2, 9am" once a day is set, and Undo. The Mac panel and the
   iPhone share sheet say the same words beside a tick, and post them to VoiceOver, before they go. The panel draws with copies
   of the tokens that `tokens.test.ts` keeps the same.
 - **`TextField`**: a field with its label above in Label at the regular weight in `--ink-2`, and help and error text tied

@@ -14,8 +14,8 @@ export interface ToastOffence {
 const VERBS =
   /^(Added|Answered|Brought back|Changed|Connected|Deleted|Dismissed|Dropped|Extended|Freed|Installed|Kept|Left|Made|Marked|Merged|Moved|Paused|Placed|Planned|Put|Raised|Removed|Renamed|Reset|Restored|Resumed|Scheduled|Shifted|Skipped|Snoozed|Split|Started|Stopped|Swapped|Turned (on|off)|Updated)\b/;
 const STEP = /^(Undid|Redid): /;
-/** Saved only with where: Saved {name} to {place}., and planning's own, which keeps Save and exit's verb. */
-const SAVED = /^Saved (your planning|.+ to .+)\.$/;
+/** Saved only with where: Saved to {place}., with the name on Notes and shares, and planning's own, which keeps Save and exit's verb. */
+const SAVED = /^Saved (your planning|(.+ )?to .+)\.$/;
 
 /** What's wrong with a toast's words, or null. … stands for anything worked out as it runs. */
 export function toastFault(text: string): string | null {

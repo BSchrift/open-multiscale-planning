@@ -32,6 +32,8 @@ export function Sheet(props: {
   footer?: ReactNode;
   /** Closing would lose unsaved changes: the ways out leave it open and say so. */
   dirty?: boolean;
+  /** False while a tap on the scrim does nothing, such as Capture's once something is typed. */
+  scrimCloses?: boolean;
   /** On phone it draws its own top, grabber and all, that drags it closed, such as Capture's with its field's label. */
   ownTop?: boolean;
   /** Out of the way while something held in it is dragged onto the page behind, which is live meanwhile to be let go on. */
@@ -133,7 +135,7 @@ export function Sheet(props: {
         onPointerDown={() => (pressed.current = true)}
         // Only a press that began on it: one that opened the sheet as the finger lifted, as a hold on the day does, is
         // followed by a click where the finger was, over the scrim while the sheet is still on its way up.
-        onClick={() => pressed.current && leave()}
+        onClick={() => pressed.current && props.scrimCloses !== false && leave()}
       />
       {sheet}
     </>

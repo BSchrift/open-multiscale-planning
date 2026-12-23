@@ -60,7 +60,7 @@ describe('share import', () => {
   it('says what it added to the Inbox, with Undo, which takes the shared items and their links away again', async () => {
     const url = 'https://example.com/recipes/lentil-soup';
     const t = await mount([['Paint the fence'], ['Lentil soup', url]]);
-    expect(await screen.findByText('Saved Paint the fence to Inbox.')).toBeVisible();
+    expect(await screen.findByText('Saved to Inbox.')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await t.titles()).toEqual([]));
 

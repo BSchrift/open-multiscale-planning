@@ -59,7 +59,6 @@ export async function createElectronPlatform(): Promise<Platform> {
     onWake: bridge.onWake,
     // The capture shortcut with the app's window in front opens its own Capture, the one with the details.
     ...(bridge.onOpenCapture ? { hotkey: { onCapture: bridge.onOpenCapture } } : {}),
-    ...(bridge.keepCapture && bridge.onKeptCapture ? { capturePanel: { keep: bridge.keepCapture, onKept: bridge.onKeptCapture } } : {}),
     ...(bridge.screenReader ? { screenReader: bridge.screenReader } : {}),
     ...(bridge.energy ? { energy: bridge.energy } : {}),
     onDeepLink: (listener) => {

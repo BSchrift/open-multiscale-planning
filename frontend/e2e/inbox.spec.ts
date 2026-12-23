@@ -38,7 +38,7 @@ test('captures to the Inbox from the button and the keyboard', async ({ page }, 
   await field.fill('Return the books');
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
   else await field.press('Enter');
-  await expect(page.locator('.toast')).toContainText('Saved Return the books to Inbox.');
+  await expect(page.locator('.toast')).toContainText('Saved to Inbox.');
   await expect(capture).toHaveCount(0);
   await expect(inboxPane(page).locator('.inboxrow, .morerow').last()).toContainText('Return the books');
 
@@ -813,7 +813,7 @@ function fingerOnGrabber(page: Page, moves: number[], o: { down?: boolean; up?: 
     );
 }
 
-test('phone: the Capture sheet drags down from its top to close as a tap outside does, and springs back from a short drag', async ({ page }, info) => {
+test('phone: the Capture sheet drags down from its top to close, and springs back from a short drag', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'A phone sheet');
   await open(page, true);
   await page.getByRole('button', { name: 'Capture a task' }).click();
@@ -845,15 +845,12 @@ test('phone: the Capture sheet drags down from its top to close as a tap outside
   expect(Math.round((await sheet.boundingBox())!.y)).toBe(Math.round(rest));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-  // Far enough down, it slides the rest of the way out and closes as a tap outside does: nothing is saved, focus goes
-  // back to the button that opened it, and the next Capture opens with what was typed, which Cancel then clears.
+  // Far enough down, it slides the rest of the way out and closes: nothing is saved, focus goes back to the button that
+  // opened it, and what was typed is gone.
   expect(await fingerOnGrabber(page, [100, 240], { down: true, up: true })).toBe(1);
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Capture a task' })).toBeFocused();
   await expect(nav(page).getByRole('button', { name: 'Inbox, 3 to sort' })).toBeVisible();
-  await page.getByRole('button', { name: 'Capture a task' }).click();
-  await expect(field).toHaveValue('Return the books');
-  await sheet.getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Capture a task' }).click();
   await expect(field).toHaveValue('');
 });

@@ -4,7 +4,6 @@
 
 import { useId } from 'react';
 import type { ComponentPropsWithRef, ReactNode } from 'react';
-import { FieldError } from './Form';
 import { Icon } from './Icon';
 
 /** A toggle chip, such as a filter: a button that says whether it's on, and shows it in the chosen look. */
@@ -85,7 +84,11 @@ export function TextField(props: Omit<ComponentPropsWithRef<'input'>, 'onChange'
           {help}
         </span>
       )}
-      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
+      {error && (
+        <span id={`${id}-error`} className="fielderr">
+          {error}
+        </span>
+      )}
     </div>
   );
 }

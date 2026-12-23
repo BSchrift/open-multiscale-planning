@@ -15,6 +15,7 @@ import { betweenOf, dayFields, dayList } from '../../../core/dayList';
 import { applyPlanChange, FIRST_BLOCK_MIN, minutesLeft, NO_ESTIMATE_MIN } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import type { Writer } from '../../../core/records';
+import { isRepeating } from '../../../core/schedule';
 import { dayAvail, dayOffer, DRAWN_DAY, fits, GRID, isOpen, slotInstants } from '../../../core/slots';
 import type { Slot, SlotContext, Span } from '../../../core/slots';
 import type { LocalDate, Task } from '../../../core/types';
@@ -225,8 +226,9 @@ function PlanRow(props: { plan: PlanTodayModel; row: Row; onChoose(row: Row): vo
   const slot = plan.times.get(row.key);
   const asking = !!x.carried?.stale && !done.placed;
   const task = x.task;
-  // Only what's waiting can be given today with no time: the day's tasks already have it.
-  const offersAny = row.list === 'schedule' && !!task;
+  // Only what's waiting can be given today with no time: the day's tasks already have it, and a repeat's days are its
+  // schedule's, so a day would replace the repeat.
+  const offersAny = row.list === 'schedule' && !!task && !isRepeating(task);
   // Placed by hand on another day, from the strip on phone, it says which.
   const away = done.placed && done.placed.slot.date !== plan.day ? dayName(done.placed.slot.date) : null;
   // Its state in words, as well as lit: placed, it says when; given today, it says so; with no time open, that.

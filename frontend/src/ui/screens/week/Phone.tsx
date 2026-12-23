@@ -42,6 +42,7 @@ import { useLanding } from './landing';
 import { DragDay } from './DragDay';
 import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
 import type { Shortened } from '../../components/editors/SplitAsk';
+import { WeeksRead } from './useWeek';
 import { useWeekActions } from './useWeekActions';
 import { BlockPopup } from '../practice';
 import { Button } from '../../components/ds/Button';
@@ -313,6 +314,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
   const besideWeek = showDrag ? null : weekStart(selDay) !== data.week ? weekStart(selDay) : dayIndex === 0 ? addDays(data.week, -7) : dayIndex === 6 ? addDays(data.week, 7) : null;
   const besideData = useQuery((sql, c) => (besideWeek ? loadWeek(sql, c, besideWeek) : Promise.resolve(null)), [besideWeek]).data;
   const besideModel = useMemo(() => (besideData && besideData.week === besideWeek ? weekModel(besideData, clock) : null), [besideData, besideWeek, clock]);
+  const read = useMemo(() => [{ data, model }, ...(besideData && besideModel ? [{ data: besideData, model: besideModel }] : [])], [data, model, besideData, besideModel]);
   // The strip shows the week of the day nearest the middle, so a swipe past the week's end carries it on into the week
   // beside as the day passes halfway, sliding in from the side the day comes from; with reduced motion it switches.
   const stripModel = besideModel && weekStart(near ?? selDay) === besideWeek ? besideModel : model;
@@ -492,6 +494,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       return date === (near ?? selDay) ? 'on' : date < day0 ? 'past' : '';
     });
     return (
+      <WeeksRead.Provider value={read}>
       <div ref={root} className={`${host.className} week tdweek`} aria-busy={host.busy}>
         {host.head(w)}
         {isThis && host.above}
@@ -593,6 +596,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
         <ResetWeek data={data} offset={offset} asking={{ open: resetAsking, set: setResetAsking }} />
         {host.extra}
       </div>
+      </WeeksRead.Provider>
     );
   }
 }

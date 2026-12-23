@@ -5,6 +5,30 @@ import { openFindable, search } from './existing';
 const task = (id: string, title: string, fields: Partial<Task>): Task => ({ id, title, ...fields }) as Task;
 const project = (id: string, title: string): Project => ({ id, title, state: 'active' }) as Project;
 
+describe('search as you type', () => {
+  // On five years of data, folding every open task's words again at each key was nearly all a search took, and the key
+  // waited for it.
+  it("folds each task's words once, however many keys are typed", () => {
+    let read = 0;
+    const task = {
+      key: 't1',
+      get title() {
+        read++;
+        return 'Buy paint';
+      },
+      kind: 'inbox' as const,
+      meta: '',
+      group: 'Inbox',
+    };
+    const found = { free: 0, todo: [], other: [task] };
+    const matches = (typed: string) => search(found, typed).flatMap((g) => g.tasks).length;
+    expect(matches('b')).toBe(1);
+    const once = read;
+    expect(['bu', 'buy', 'buy p', 'buy x'].map(matches)).toEqual([1, 1, 1, 0]);
+    expect(read).toBe(once);
+  });
+});
+
 describe('search', () => {
   const found = openFindable(
     [

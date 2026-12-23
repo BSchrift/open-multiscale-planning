@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getRecord, listRecords, outcomeId, setWeekPick, weekPickId, weekPlanId } from '../../../core/records';
+import { getRecord, listRecords, outcomeId, setWeekPick, transact, weekPickId, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { holdDown, holdTimers, pass, renderScreen } from '../../app/testing';
+import { holdDown, holdTimers, pass, renderApp, renderScreen } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
 import { placePlanningParams } from '../../components/planning/usePlanning';
 import type { PlanningPlace } from '../../components/planning/usePlanning';
@@ -25,6 +25,16 @@ vi.mock('../../components/planning/usePlanning', async (actual) => {
   return { ...real, usePlanningTimes: (...args: Parameters<typeof real.usePlanningTimes>) => (estimate.read ? real.usePlanningTimes(...args) : null) };
 });
 afterEach(() => void (estimate.read = true));
+// The weeks read, and the weeks worked out from what was read, in order.
+const weeks = vi.hoisted(() => ({ read: [] as string[], modelled: [] as string[] }));
+vi.mock('../week/data', async (actual) => {
+  const real = await actual<typeof import('../week/data')>();
+  return {
+    ...real,
+    loadWeek: (...args: Parameters<typeof real.loadWeek>) => (weeks.read.push(args[2]), real.loadWeek(...args)),
+    weekModel: (...args: Parameters<typeof real.weekModel>) => (weeks.modelled.push(args[0].week), real.weekModel(...args)),
+  };
+});
 
 const open = (options: HarnessOptions & { params?: Record<string, string>; close?(): void } = {}) =>
   renderScreen('today', { zone: ZONE, layout: 'phone', ...options, seed: async (w) => { await week(w); await options.seed?.(w); } });
@@ -60,6 +70,41 @@ const moveByHand = async (block: RegExp, title: string) => {
   expect(await screen.findByText(new RegExp(`^Moving ${title}`))).toBeVisible();
   return screen.getByRole('slider', { name: new RegExp(`^Time for ${title}`) });
 };
+
+describe('the week under Today', () => {
+  // The strip, its footer and the day's list each read the same week and worked it out again. On five years of data each
+  // took the slowed-down page about 200 ms, three times over after every capture, and the next one typed or saved in the
+  // meantime waited for them (capture.save in e2e/perf/web.spec.ts).
+  it('is read once for a change, and worked out once, for everything that shows it', async () => {
+    const t = await open({ seed: planned });
+    await screen.findByRole('button', { name: /^This week: \d+ to schedule/ }, FIRST);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    weeks.read = [];
+    weeks.modelled = [];
+    await act(() => transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Buy milk' })));
+    await waitFor(() => expect(weeks.modelled).toContain(MON));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(weeks.read.filter((week) => week === MON)).toEqual([MON]);
+    expect(weeks.modelled.filter((week) => week === MON)).toEqual([MON]);
+  });
+
+  // Capturing one task after another, the week was read and drawn again for the last one while the next was typed and
+  // saved, which waited for it.
+  it('waits while Capture is open over it, and is worked out once Capture closes', async () => {
+    const t = await renderApp({ zone: ZONE, layout: 'phone', seed: async (w) => { await week(w); await planned(w); } });
+    await screen.findByRole('button', { name: /^This week: \d+ to schedule/ }, FIRST);
+    await userEvent.click(screen.getByRole('button', { name: 'Capture a task' }));
+    await screen.findByRole('dialog', { name: 'Capture' });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    weeks.modelled = [];
+    await act(() => transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Buy milk' })));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(weeks.modelled).toEqual([]);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull());
+    await waitFor(() => expect(weeks.modelled.filter((week) => week === MON)).toEqual([MON]));
+  });
+});
 
 describe('this week before it is planned, on Today', () => {
   it('asks to plan with the card over the day instead of offering to edit, and Start planning opens planning', async () => {

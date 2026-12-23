@@ -58,14 +58,15 @@ export function useOwnFinder(options: { first?: string; here?: string } = {}): T
       clearTimeout(timer);
     };
   }, []);
-  const tasks = useQuery((sql) => (drawn ? openTasks(sql) : Promise.resolve([])), [drawn]).data;
-  const projects = useQuery((sql) => listRecords(sql, 'project'), []).data;
-  const goals = useQuery((sql) => listRecords(sql, 'objective'), []).data;
-  const practices = useQuery((sql) => listRecords(sql, 'practice'), []).data;
-  const found = useMemo(
-    () => openFindable(tasks ?? [], projects ?? [], goals?.filter((g) => g.state !== 'archived') ?? [], practices ?? []),
-    [tasks, projects, goals, practices],
-  );
+  // In one read, so the page draws once for them all: what was typed in the meantime waited for each.
+  const read = useQuery(
+    (sql) => (drawn ? Promise.all([openTasks(sql), listRecords(sql, 'project'), listRecords(sql, 'objective'), listRecords(sql, 'practice')]) : Promise.resolve(undefined)),
+    [drawn],
+  ).data;
+  const found = useMemo(() => {
+    const [tasks, projects, goals, practices] = read ?? [[], [], [], []];
+    return openFindable(tasks, projects, goals.filter((g) => g.state !== 'archived'), practices);
+  }, [read]);
   return {
     find: (typed) => search(found, typed, options.first),
     pick: async (key) => {

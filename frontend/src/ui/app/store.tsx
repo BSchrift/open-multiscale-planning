@@ -132,7 +132,7 @@ export function sameData(a: unknown, b: unknown): boolean {
   return true;
 }
 
-function queryStore<T>(run: (sql: Sql) => Promise<T>, db: Db, seed: T | undefined, status: boolean) {
+function queryStore<T>(run: (sql: Sql) => Promise<T>, db: Db, seed: T | undefined, status: boolean, inPane: boolean) {
   let snapshot: QueryResult<T> = { data: seed, error: undefined };
   let generation = 0;
   let subscribers = 0;
@@ -186,8 +186,10 @@ function queryStore<T>(run: (sql: Sql) => Promise<T>, db: Db, seed: T | undefine
     const current = () => mine === generation && !mixed;
     const stopping = new AbortController();
     stop = stopping;
+    // A page with nothing drawn yet is read even behind Capture, so a sheet over a launch never keeps the page empty.
+    const behind = inPane && snapshot.data !== undefined;
     // A query that throws before its first await still ends its read, as a rejection.
-    new Promise<T>((resolve) => resolve(run(db.reading(stopping.signal))))
+    new Promise<T>((resolve) => resolve(run(db.reading(stopping.signal, { behind }))))
       .then(
         (data) => {
           if (!current()) return;
@@ -245,13 +247,15 @@ export function useQuery<T>(
   opts: { whileHidden?: boolean; status?: boolean } = {},
 ): QueryResult<T> {
   const { db, clock } = useApp();
-  const shown = (useContext(PaneShown) ?? true) || !!opts.whileHidden;
+  const pane = useContext(PaneShown);
+  const inPane = pane !== null;
+  const shown = (pane ?? true) || !!opts.whileHidden;
   const latest = useRef(query);
   latest.current = query;
   const previous = useRef<T | undefined>(undefined);
   const status = !!opts.status;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const store = useMemo(() => queryStore((sql) => latest.current(sql, clock), db, previous.current, status), [db, clock, status, ...deps]);
+  const store = useMemo(() => queryStore((sql) => latest.current(sql, clock), db, previous.current, status, inPane), [db, clock, status, inPane, ...deps]);
   // Before the frame that shows the pane, so its read starts as it draws.
   useLayoutEffect(() => store.show(shown), [store, shown]);
   const result = useSyncExternalStore(store.subscribe, store.getSnapshot);

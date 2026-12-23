@@ -767,7 +767,7 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   if (phone) return expect(errors).toEqual([]);
 
   // Tuesday's at 7am, then moved to 8:30, kept for Tuesdays only.
-  await page.getByRole('button', { name: 'Morning run, Practice, 30 minutes on Tuesday around 7 AM, to schedule' }).click();
+  await page.getByRole('button', { name: 'Morning run, Practice, 30 minutes on Tuesday at 7 AM, to schedule' }).click();
   await page.getByRole('group', { name: 'Morning run' }).getByRole('button', { name: 'Tue, 7am to 7:30am' }).click();
   await moveByHand(page, page.getByRole('button', { name: /^Morning run, Tue Nov 3, 7am/ }), 'Morning run');
   // Each press moves it a quarter hour, keeping focus, and Enter saves it.

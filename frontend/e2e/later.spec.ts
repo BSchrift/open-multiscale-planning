@@ -61,7 +61,7 @@ test('Later until a date from the popup folds a one off away, and on that day it
 
   const fold = pane(page, 'One offs').getByRole('button', { name: 'Later, 3' });
   await expect(fold).toHaveAttribute('aria-expanded', 'false');
-  await expect(fold).toContainText('Later 3 tasks, 4h 30m');
+  await expect(fold).toHaveText('Later3');
   if (phone) await expectTapTarget(fold);
   await expect(boxes(page)).toHaveCount(1);
   // Phone's WebKit keeps the database in IndexedDB a moment after the change, so the reload waits for it (seed.ts).

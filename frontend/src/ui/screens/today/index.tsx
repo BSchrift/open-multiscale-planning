@@ -178,7 +178,6 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
     <PlacingHolds.Provider value={!!placing}>
     <div className={`wrap stack24 today${listRows.length || before.length || planning ? ' dlgrid' : ''}`} data-week-read={!!lane}>
       <Head date={data.date} title="Today" action={(planButton || change) && <div className="row">{planButton}{change}</div>} />
-      {placing && <PlacingBar placing={placing} />}
       {planning ? (
         <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />
       ) : (
@@ -196,7 +195,11 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       {lane && <ToSchedule lane={lane} date={data.date} missed={missed} landing={props.toSchedule} folded={planning} />}
       <NotesToday />
       {placing ? (
-        <PlacingDay date={data.date} placing={placing} onMoving={(at) => setPlacing({ ...placing, at })} />
+        <>
+          <PlacingDay date={data.date} placing={placing} onMoving={(at) => setPlacing({ ...placing, at })} />
+          {/* Pinned to the foot of the day while its block waits there. */}
+          <PlacingBar placing={placing} />
+        </>
       ) : (
         (work || !unplanned) && <DayTimeline data={data} events={data.events} offered={planning ? offered : undefined} />
       )}

@@ -1239,6 +1239,10 @@ button.lrowtitle:focus-visible::after {
   font-weight: var(--fw-strong);
 }
 
+.tssechead .kindmark {
+  margin-inline-end: var(--space-2);
+}
+
 .tssechead .quiet {
   font-size: var(--fs-meta);
   font-weight: var(--fw-regular);

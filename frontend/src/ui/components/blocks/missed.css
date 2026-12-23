@@ -24,6 +24,10 @@
   max-height: min(60dvh, var(--sheet-room));
 }
 
+/* Three answers with their words across a phone's width, on one line. */
+[data-layout='phone'] .missed .answerbtns { flex-wrap: nowrap; }
+[data-layout='phone'] .missed .answerbtns .btn { flex: 1 1 auto; padding-inline: var(--space-2); }
+
 /* At the largest text: full height, and answers one to a line; the bars unpin themselves. */
 :root[data-text='large'] [data-layout='phone'] .sheet.missed { max-height: var(--sheet-room); }
 :root[data-text='large'] [data-layout] .missed .answerbtns { flex-direction: column; align-items: stretch; }

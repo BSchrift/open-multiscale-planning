@@ -252,16 +252,17 @@ gantt
 CI's iPhone jobs, `ios-simulator` with the extensions off and on, hold two of the few macOS runners for about half an
 hour each, and the widgets job holds one for about seven minutes. So `scripts/ci-changes.sh`, in CI's `changes` job,
 decides whether a PR runs them, and the run's summary says why. Every push to main, every scheduled run and every run
-started by hand runs both.
+of `ci.yml` started by hand runs both. `gh workflow run ios-by-hand.yml --ref <branch>` runs the two iPhone jobs and
+nothing else, as `ios-by-hand (NO)` and `ios-by-hand (YES)`.
 
 A PR runs the iPhone jobs when it has the `ios` label, or when a changed path is the iPhone's native code
 (`frontend/ios/`), its app shell (what the iPhone's shell hash is made of: `frontend/ios/`, `capacitor.config.json` and
-the packages; and Capacitor's adapter and the native checks, which only the iPhone runs), or what builds the app and runs
-its tests (`cap sync`'s and `make test-ios`'s scripts, the Makefile and `ci.yml`). The rest of the web app, its build
-and its config run in the iPhone's WebKit as they do in the browser suite's phone project, which every PR runs, so they
-skip the iPhone jobs, and main runs them after the merge. [testing.md](testing.md#when-the-iphone-tests-run) says which
-changes should carry the label. The widgets job runs for the widgets' Swift package, the widget and share extensions and
-what they share with the app.
+the packages; and Capacitor's adapter and the native checks, which only the iPhone runs), or what builds the app and
+runs its tests (`cap sync`'s and `make test-ios`'s scripts, the Makefile, `ci.yml` and its iPhone action). The rest of
+the web app, its build and its config run in the iPhone's WebKit as they do in the browser suite's phone project, which
+every PR runs, so they skip the iPhone jobs, and main runs them after the merge.
+[testing.md](testing.md#when-the-iphone-tests-run) says which changes should carry the label. The widgets job runs for
+the widgets' Swift package, the widget and share extensions and what they share with the app.
 
 ```mermaid
 flowchart TB

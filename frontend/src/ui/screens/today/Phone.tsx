@@ -397,7 +397,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                 onConnect={() => void call(sync!.connectCalendar)}
                 onSkip={() => {
                   setSkippedCalendar(week);
-                  land(inView);
+                  land(inView, { still: true });
                 }}
               />
             )}

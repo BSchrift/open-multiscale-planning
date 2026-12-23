@@ -150,14 +150,15 @@ test('Stop for now asks how much is left, ends the block with that, and Undo bri
 
 test('Start now on another block stops the one counting, Undo puts both back, and the stopped one asks how it went', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  const errors = await open(page, [planned, project, report, fence, block('b1', 't1', '13:38', '14:38', { started_at: at('13:38') }), block('b2', 't2', '16:00', '17:00')]);
+  // Its block is clear of the phone's raised card, which reaches past 4pm.
+  const errors = await open(page, [planned, project, report, fence, block('b1', 't1', '13:38', '14:38', { started_at: at('13:38') }), block('b2', 't2', '17:00', '18:00')]);
   const now = await showNow(page, phone);
   const counting = () =>
     phone
       ? expect(page.getByRole('button', { name: /^Now, Write the report, 1:38pm to 2:38pm, Project\./ })).toBeVisible()
       : Promise.all([expect(now.getByRole('heading', { name: 'Write the report' })).toBeVisible(), expect(now.getByRole('timer')).toHaveText('38:00')]);
   await counting();
-  const later = page.getByRole(phone ? 'slider' : 'button', { name: /^Paint the fence, 4pm to 5pm/ });
+  const later = page.getByRole(phone ? 'slider' : 'button', { name: /^Paint the fence, 5pm to 6pm/ });
   await later.scrollIntoViewIfNeeded();
   await openBlock(page, later, phone);
   const popup = page.getByRole('dialog', { name: 'Paint the fence' });
@@ -167,7 +168,7 @@ test('Start now on another block stops the one counting, Undo puts both back, an
   const said = page.getByText('Started Paint the fence. It now runs 2pm to 3pm. Stopped Write the report at 2pm.');
   await expect(said).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
-  // The report counts again where it was, and the fence is back at 4pm, not started.
+  // The report counts again where it was, and the fence is back at 5pm, not started.
   await expect(start).toBeVisible();
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await counting();
@@ -228,9 +229,9 @@ test("on desktop, the Needs you strip asks at the top of Today, Week and Done, w
     await expect(strip.getByRole('group', { name: 'Block ended' })).toBeVisible();
     // In the page's flow, above its content, the question one row under the strip's name, its answers at the end.
     expect((await strip.boundingBox())!.y).toBeLessThan(260);
-    expect((await strip.boundingBox())!.height).toBeLessThan(name === 'Today' ? 190 : 140);
+    expect((await strip.boundingBox())!.height).toBeLessThan(name === 'Week' ? 140 : 190);
     const row = (await strip.getByRole('group', { name: 'Block ended' }).boundingBox())!;
-    const last = (await strip.getByRole('button', { name: name === 'Today' ? 'Not done: Write the report' : 'Answer later' }).boundingBox())!;
+    const last = (await strip.getByRole('button', { name: name === 'Week' ? 'Answer later' : 'Not done: Write the report' }).boundingBox())!;
     expect(Math.abs(row.x + row.width - (last.x + last.width))).toBeLessThan(2);
     await page.screenshot({ path: info.outputPath(`strip-${name.toLowerCase()}.png`) });
   }

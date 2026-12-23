@@ -294,6 +294,12 @@ describe('Plan page', () => {
       expect(t.nav().flow?.area).toBe('plan');
     });
 
+    it("names a first stretch's own month over its axis only where the next month leaves it room", async () => {
+      await page(layout, { seed: unplanned, now: '2026-11-28T20:00:00Z' });
+      const axis = (await screen.findByRole('region', { name: 'Projects in this stretch' })).querySelector('.tlaxis')!;
+      expect([...axis.querySelectorAll('span')].map((s) => s.textContent)).toEqual(['Dec']);
+    });
+
     it('before the first stretch starts, shows it with Plan your first stretch', async () => {
       await page(layout, { seed: async (w) => (await unplanned(w), updateSettings(w, { plan_cadence: { every: 1, unit: 'quarters', anchor: '2026-11-03' } })) });
       const card = await screen.findByRole('region', { name: 'Next stretch' });

@@ -38,6 +38,8 @@ export function TimelineAxis(props: Days & { thisWeek?: LocalDate; band?: { from
   const pos = (day: LocalDate) => along(start, end, day);
   const weekAt = week && across(props, week, addDays(week, 6)) ? (pos(week) + pos(addDays(week, 7))) / 2 : null;
   const months = axisMonths(props);
+  // An axis starting mid-month, as a first plan's does, names that month at its start, where the next leaves it room.
+  const named = months[0] && pos(months[0]) < 10 ? months : [start, ...months];
   return (
     <div className={`tlaxis${weekAt !== null || band ? ' named' : ''}`} aria-hidden="true">
       {weekAt !== null && (
@@ -47,8 +49,7 @@ export function TimelineAxis(props: Days & { thisWeek?: LocalDate; band?: { from
         </b>
       )}
       {band && <b style={{ left: `${pos(band.from)}%` }}>{band.label}</b>}
-      {/* An axis starting mid-month, as a first plan's does, names that month at its start. */}
-      {(months[0] === start ? months : [start, ...months])
+      {named
         .filter((m) => pos(m) <= LAST_LABEL)
         .map((m) => (
           <span key={m} style={{ left: `${pos(m)}%` }}>

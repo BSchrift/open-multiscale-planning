@@ -678,11 +678,18 @@ button.lrowtitle:focus-visible::after {
   height: var(--space-4);
 }
 
+/* The ringed diamond keeps the others' room, ring and all, so it stays clear of its word. */
+.tlkeydia .gdia.done {
+  width: 8px;
+  height: 8px;
+  outline-offset: 1px;
+}
+
 /* The today line as the key draws it: the track's own 2px ink line, centred in the diamond's box. */
 .tlkeytoday {
   position: absolute;
-  top: var(--space-1);
-  bottom: var(--space-1);
+  top: 2px;
+  bottom: 2px;
   left: calc(50% - 1px);
   width: 2px;
   background: var(--ink);

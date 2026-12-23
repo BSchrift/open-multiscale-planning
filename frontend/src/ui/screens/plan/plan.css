@@ -674,6 +674,11 @@
   color: var(--ink-3);
 }
 
+/* A name's own mark stands clear of it. */
+[data-layout] :is(.stline, .planshow h3) .kindmark {
+  margin-inline-end: var(--space-2);
+}
+
 [data-layout] .stnext {
   font-size: var(--fs-label);
 }

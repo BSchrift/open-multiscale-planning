@@ -769,6 +769,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const fitBar = step !== 'start' && step !== 'finish' && (
     <FitLine
       words={words}
+      share={fit.capacity == null ? null : fit.capacity > 0 ? fit.planned / fit.capacity : Number(fit.planned > 0)}
       bar={
         fit.capacity != null && (
           <Meter bare label="Planned" value={fit.planned} total={fit.capacity} valueWord="planned" kind="project" />

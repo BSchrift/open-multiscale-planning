@@ -227,3 +227,7 @@
 :where([data-layout='phone']) .plitem.off .plname{color:var(--ink-3)}
 :where([data-layout='phone']) .plname{display:flex;align-items:center;flex:1;min-width:0;min-height:44px;padding:0;border:0;background:transparent;font-size:var(--fs-meta);text-align:left}
 :where([data-layout='phone']) .plname .msdia{flex:none}
+/* At the accessibility text sizes a milestone's date drops under its name. */
+[data-layout='phone'] .flowpane.big .plitem{flex-wrap:wrap}
+[data-layout='phone'] .flowpane.big .plitem .plname{flex:1 0 100%}
+[data-layout='phone'] .flowpane.big .plitem .pldate{margin-left:var(--space-4)}

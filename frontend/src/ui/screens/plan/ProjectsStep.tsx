@@ -31,7 +31,7 @@ import {
 import type { PlanChange, PlanContext, ProjectPlan, Stretch } from '../../../core/plan';
 import { newId } from '../../../core/records';
 import { moveOnce, onceWhen, setOnceDates } from '../../../core/schedule';
-import { status, withStatusLine } from '../../../core/status';
+import { fixSummary, status, withStatusLine } from '../../../core/status';
 import { closeProject, isOpenTask, scheduledWork } from '../../../core/tasks';
 import type { Fields, LocalDate, Milestone, Objective, Task } from '../../../core/types';
 import { useApp } from '../../app/store';
@@ -42,6 +42,7 @@ import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
 import { TaskName } from '../../components/task/TaskName';
+import { TimelineKey } from '../../components/MilestoneDiamond';
 import { axisMonths } from '../../components/TimelineBar';
 import { useToast } from '../../components/Toast';
 import { useFocusLanding } from '../../components/useFocusLanding';
@@ -58,6 +59,7 @@ import { Tooltip } from '../../components/ds/Tooltip';
 import { Icon } from '../../components/ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
+import { ConfirmQuestion } from '../../components/ds/Questions';
 
 /** Within this many days of the band's end, a dropped diamond means "by the end" rather than a date. */
 const EDGE_DAYS = 3;
@@ -691,6 +693,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
   const toast = useToast();
   const [asking, setAsking] = useState<'finished' | 'dropped' | null>(null);
   const [keeping, setKeeping] = useState(false);
+  const [dropping, setDropping] = useState(false);
   const finishRef = useRef<HTMLButtonElement>(null);
   const dropRef = useRef<HTMLButtonElement>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
@@ -703,6 +706,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
     void act(p.key, p.text, (w) => applyPlanChange(w, p.change));
   };
   const tasksOpen = plan.tasks.some(isOpenTask);
+  const n = plan.tasks.filter((t) => t.milestone_id === m?.id && isOpenTask(t)).length;
   const close = (state: 'finished' | 'dropped', closing?: Closing) => {
     setAsking(null);
     leaving();
@@ -737,10 +741,8 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
     });
   };
   // Same as dropping on Goals: done tasks stay on record and open ones move to the next open milestone.
-  const drop = () =>
-    m
-      ? run({ key: `ms-${m.id}`, text: `Dropped ${m.title}.`, change: withStatusLine(plan, dropMilestone(plan, m.id, { cancelOpen: false }, ctx), ctx) })
-      : setAsking('dropped');
+  const drop = (ms: Milestone) =>
+    run({ key: `ms-${ms.id}`, text: `Dropped ${ms.title}.`, change: withStatusLine(plan, dropMilestone(plan, ms.id, { cancelOpen: false }, ctx), ctx) });
   return (
     <div className={phone ? 'plcall' : 'plancall'} data-call={call.key}>
       <div>
@@ -761,14 +763,14 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
         <CloseQuestion state={asking} name={plan.project.title} left={call.leftMin} onYes={() => close(asking)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
       ) : m ? (
         <div className="row">
-          <Button {...btn} type="button" aria-label={`Mark done: ${call.title}`} onClick={() => markDone(m)}>
-            Mark done
+          <Button {...btn} type="button" aria-label={`Mark milestone done: ${call.title}`} onClick={() => markDone(m)}>
+            Mark milestone done
           </Button>
           <Button ref={keepRef} {...btn} type="button" aria-label={`Update date: ${call.title}`} onClick={() => setKeeping(true)}>
             Update date
           </Button>
-          <Button ref={dropRef} {...btn} type="button" aria-label={`Drop ${call.title}`} onClick={drop}>
-            Drop
+          <Button ref={dropRef} {...btn} variant="destructive" type="button" aria-label={`Drop milestone: ${call.title}`} aria-expanded={dropping} onClick={() => setDropping(!dropping)}>
+            Drop milestone…
           </Button>
         </div>
       ) : (
@@ -777,7 +779,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
           <Button {...btn} className={phone ? 'grow plextend' : undefined} type="button" aria-label={`Extend to ${by}: ${call.title}`} onClick={extend}>
             Extend to {by}
           </Button>
-          <Button ref={dropRef} {...btn} variant="destructive" type="button" aria-label={`Drop project: ${call.title}`} onClick={drop}>
+          <Button ref={dropRef} {...btn} variant="destructive" type="button" aria-label={`Drop project: ${call.title}`} onClick={() => setAsking('dropped')}>
             Drop project
           </Button>
           <Button ref={finishRef} {...btn} type="button" aria-label={`Mark project done: ${call.title}`} onClick={() => setAsking('finished')}>
@@ -787,6 +789,18 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
       )}
       {asking && tasksOpen && (
         <CloseDialog plan={plan} state={asking} onYes={(closing) => close(asking, closing)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
+      )}
+      {m && dropping && (
+        <ConfirmQuestion
+          question={`Drop ${m.title}?`}
+          line={n ? `Its open ${n === 1 ? 'task moves' : 'tasks move'} to ${fixSummary(plan, m.id, ctx).target?.title ?? 'Project end'}.` : 'It has no open tasks.'}
+          yes="Yes, drop"
+          onYes={() => drop(m)}
+          onCancel={() => {
+            setDropping(false);
+            dropRef.current?.focus();
+          }}
+        />
       )}
       {m && keeping && (
         <DateForm
@@ -1055,7 +1069,7 @@ export function ProjectsStep(props: {
         {adding && <ProjectAdd objectiveId={null} end={st.end} write={add.project} onClose={() => setAdding(false)} />}
         {later.length > 0 && <Caret open={laterOpen} label={`Paused or starting later (${later.length})`} onToggle={() => setLaterOpen(!laterOpen)} phone={phone} />}
         {laterOpen && later.map(row)}
-        <Legend phone={phone} />
+        <TimelineKey marks={['on', 'off', 'end', 'done', 'late']} today className="plankey" />
       </section>
       {(oneOffs.length > 0 || loose.length > 0) && (
         <section ref={oneOffsRef} className="card" aria-label="One offs in this plan">
@@ -1073,28 +1087,6 @@ export function ProjectsStep(props: {
           {looseOpen && loose.map((t, i) => <Undated key={t.id} task={t} phone={phone} act={act} onSave={() => landFrom(i)} />)}
         </section>
       )}
-    </div>
-  );
-}
-
-function Legend(props: { phone: boolean }) {
-  const key = (cls: string, label: string) => (
-    <span>
-      <Diamond cls={cls} phone={props.phone} />
-      {label}
-    </span>
-  );
-  return (
-    <div className={props.phone ? 'legend plankey' : 'ctkey small quiet plankey'}>
-      {key('on', 'In this plan')}
-      {key('', 'Not in this plan')}
-      {key('on done', 'Project end')}
-      {key('met', 'Done')}
-      {key('late', 'Overdue')}
-      <span>
-        <i aria-hidden="true" />
-        Today
-      </span>
     </div>
   );
 }

@@ -545,6 +545,25 @@ describe('Toast', () => {
       Reflect.deleteProperty(document, 'elementFromPoint');
     }
   });
+
+  it("moves above a bar that comes after it, as a flow's does once its step has loaded", async () => {
+    await inApp(<Host />);
+    fireEvent.click(screen.getByText('go'));
+    const toast = toastOf(screen.getByText('Moved'));
+    expect(toast).not.toHaveAttribute('data-docked');
+    const bar = document.createElement('div');
+    bar.setAttribute('data-dock', '');
+    vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 0, y: window.innerHeight - 90, width: 390, height: 90 }));
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => bar });
+    try {
+      document.body.append(bar);
+      await waitFor(() => expect(toast).toHaveAttribute('data-docked'));
+      expect(toast.style.getPropertyValue('--dock')).toBe('90px');
+    } finally {
+      bar.remove();
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
 });
 
 describe('The green check', () => {

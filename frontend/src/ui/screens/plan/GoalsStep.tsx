@@ -505,7 +505,7 @@ export function GoalsStep(props: {
         )}
         {backlogBlock(g, asks)}
         {!has && <div className="small quiet">No practices or projects</div>}
-        {late > 0 && <div className="small overtext">{plural(late, 'project')} late</div>}
+        {late > 0 && <div className="small overtext">{plural(late, 'project')} overdue</div>}
         {asks && (
           <div className="row" role="group" aria-label={`Still a goal: ${g.title}?`}>
             <span className="small quiet grow">Nothing active. Still a goal?</span>

@@ -3,8 +3,9 @@
 // waits on each in words, the current one strong over a 2px rule, the fit line, the step, and an ActionBar, at the end of
 // the pinned tab row on desktop and in a PinnedBar at the foot on phone, after Back. They're apart so the top row stays
 // mounted, and keeps focus, while the steps under it are drawn again, as weekly planning's are when its week changes. A
-// held Undo line takes the toast's look: on phone it floats above the bar, on desktop under the fit line, and at the
-// accessibility text sizes it sits at the end of the step.
+// held Undo line takes the toast's look: on phone it floats above the bar, on desktop under the fit line. At the
+// accessibility text sizes the bar holds the primary alone, so the step shows as it opens; Back, the secondary and the
+// held line sit at the end of the step.
 
 import { cloneElement, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactElement, ReactNode, Ref } from 'react';
@@ -203,10 +204,11 @@ export function FlowSteps<K extends string | number>(props: {
         {props.children}
         {big && heldLine(false)}
       </div>
+      {phone && big && (props.secondary || back) && <ActionBar className="frameend" secondary={props.secondary} quiet={back} />}
       {phone && (
         <PinnedBar edge="bottom" className="framebar">
           {!big && heldLine(true)}
-          <ActionBar primary={primary} secondary={props.secondary} quiet={back} commit={props.commit} />
+          <ActionBar primary={primary} secondary={!big && props.secondary} quiet={!big && back} commit={props.commit} />
         </PinnedBar>
       )}
     </>

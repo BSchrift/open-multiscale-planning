@@ -14,6 +14,7 @@ import type { PickTask } from './model';
 import type { PickProps } from './PickStep';
 import type { Selection } from './Select';
 import { TimePopover } from './TimePopover';
+import { Checkbox } from '../../../components/ds/Checkbox';
 import { Icon } from '../../../components/ds/Icon';
 import { ListRow } from '../../../components/ds/Layout';
 import { TagPills } from '../../../components/ds/TagPill';
@@ -144,9 +145,8 @@ export function PickRow(props: PickProps & { row: PickTask; phone: boolean; sele
           selecting ? (
             <span className="ckt">
               {!done && (
-                <input
+                <Checkbox
                   className="selbox"
-                  type="checkbox"
                   aria-label={`Select ${r.title}${source}${r.c.picked ? ', in this week' : ''}`}
                   aria-describedby={props.describedBy}
                   checked={chosen}

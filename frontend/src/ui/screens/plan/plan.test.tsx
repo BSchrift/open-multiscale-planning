@@ -629,7 +629,7 @@ describe('Planning ahead', () => {
       expect(within(bread).getByRole('heading', { level: 3, name: 'Learn to bake bread' })).toBeVisible();
       expect(within(bread).getByText('2h this stretch')).toBeVisible();
       expect(within(bread).getByRole('button', { name: 'Open project Bake a sourdough loaf' })).toBeVisible();
-      expect(within(bread).getByText('1 project late')).toBeVisible();
+      expect(within(bread).getByText('1 project overdue')).toBeVisible();
       // One Add under each goal, offering what it takes.
       await userEvent.click(within(bread).getByRole('button', { name: 'Add to Learn to bake bread' }));
       const menu = screen.getByRole('dialog', { name: 'Add' });
@@ -1057,12 +1057,13 @@ describe('Planning ahead', () => {
       await waitFor(async () => expect((await record(t, 'milestone', rows[0]!.id))?.deleted_at).toBeTruthy());
     });
 
-    it('answers an overdue milestone: Mark done, Update date with a date in this stretch, or Drop, each with Undo', async () => {
+    it('answers an overdue milestone: Mark milestone done, Update date with a date in this stretch, or Drop milestone, which asks first, each with Undo', async () => {
       const { t } = await flow(layout, 'projects');
       const overdue = await screen.findByRole('region', { name: 'Overdue (2)' });
       expect(within(overdue).queryByRole('button', { name: /^Bring in/ })).toBeNull();
 
-      await userEvent.click(within(overdue).getByRole('button', { name: 'Mark done: Make a starter' }));
+      expect(within(overdue).getByRole('button', { name: 'Drop milestone: Make a starter' })).toHaveTextContent('Drop milestone…');
+      await userEvent.click(within(overdue).getByRole('button', { name: 'Mark milestone done: Make a starter' }));
       await waitFor(async () => expect((await record(t, 'milestone', 'm1'))?.met_at).toBeTruthy());
       expect((await record(t, 'task', 't1'))?.done_at).toBeTruthy();
       expect(await screen.findByRole('region', { name: 'Overdue (1)' })).toBeVisible();
@@ -1084,7 +1085,13 @@ describe('Planning ahead', () => {
       await userEvent.click(undoButton('Kept Make a starter in this plan, Feb 14.'));
       await waitFor(async () => expect((await record(t, 'milestone', 'm1'))?.due).toBe('2026-10-25'));
 
-      await userEvent.click(await screen.findByRole('button', { name: 'Drop Make a starter' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Drop milestone: Make a starter' }));
+      const ask = screen.getByRole('alertdialog', { name: 'Drop Make a starter?' });
+      expect(ask).toHaveTextContent(/Its open tasks? moves? to /);
+      await userEvent.click(within(ask).getByRole('button', { name: /^Cancel/ }));
+      expect((await record(t, 'task', 't1'))?.milestone_id).toBe('m1');
+      await userEvent.click(screen.getByRole('button', { name: 'Drop milestone: Make a starter' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Yes, drop' }));
       expect(await screen.findByText('Dropped Make a starter.', { selector: ':not(.sr)' })).toBeVisible();
       expect((await record(t, 'task', 't1'))?.milestone_id).toBe('m2');
       await userEvent.click(undoButton('Dropped Make a starter.'));
@@ -1102,7 +1109,7 @@ describe('Planning ahead', () => {
       const left = await screen.findByRole('region', { name: 'Overdue (1)' });
       expect(within(left).queryByText('Train for the race')).toBeNull();
       // Its row went with the button pressed, so focus lands on the next one's first answer.
-      await waitFor(() => expect(within(left).getByRole('button', { name: 'Mark done: Make a starter' })).toHaveFocus());
+      await waitFor(() => expect(within(left).getByRole('button', { name: 'Mark milestone done: Make a starter' })).toHaveFocus());
       await userEvent.click(undoButton('Extended Train for the race to Mar 31.'));
       await waitFor(async () => expect((await record(t, 'project', 'p2'))?.end).toBe('2026-10-20'));
       expect(await screen.findByRole('region', { name: 'Overdue (2)' })).toBeVisible();
@@ -1111,7 +1118,8 @@ describe('Planning ahead', () => {
     it('lands focus on the next answer as each overdue row goes, then on the project once none are left', async () => {
       await flow(layout, 'projects');
       const overdue = await screen.findByRole('region', { name: 'Overdue (2)' });
-      await userEvent.click(within(overdue).getByRole('button', { name: 'Drop Make a starter' }));
+      await userEvent.click(within(overdue).getByRole('button', { name: 'Drop milestone: Make a starter' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Yes, drop' }));
       // The one before it, when it was the last.
       const left = await screen.findByRole('region', { name: 'Overdue (1)' });
       await waitFor(() => expect(within(left).getByRole('button', { name: 'Extend to Mar 31: Train for the race' })).toHaveFocus());
@@ -1134,14 +1142,14 @@ describe('Planning ahead', () => {
     it('answers a project past its end, marked as a project: Drop project, and Mark project done after asking where its task goes', async () => {
       const { t } = await flow(layout, 'projects');
       const overdue = await screen.findByRole('region', { name: 'Overdue (2)' });
-      // Dropping a project is red; marking it done and dropping a milestone aren't.
+      // Dropping either is red, and marking one done isn't.
       const finish = within(overdue).getByRole('button', { name: 'Mark project done: Train for the race' });
       expect(finish).toHaveTextContent(/^Mark project done$/);
       expect(finish).not.toHaveClass('danger');
       expect(within(overdue).getByRole('button', { name: 'Drop project: Train for the race' })).toHaveClass('danger');
       expect(within(overdue).getByText('Train for the race').parentElement!.querySelector('.projmark')).toHaveAttribute('aria-hidden', 'true');
       expect(within(overdue).getByText('Make a starter').parentElement!.querySelector('.projmark')).toBeNull();
-      expect(within(overdue).getByRole('button', { name: 'Drop Make a starter' })).not.toHaveClass('danger');
+      expect(within(overdue).getByRole('button', { name: 'Drop milestone: Make a starter' })).toHaveClass('danger');
       await userEvent.click(finish);
       expect((await record(t, 'project', 'p2'))?.state).toBe('active');
       // Its open task has no place yet, so Yes asks where it goes, and Drop task drops it as before.
@@ -1246,6 +1254,7 @@ describe('Planning ahead', () => {
       // One line, named in full words, that opens the whole fit.
       expect(fitLine()).toHaveAccessibleName('Fits, 2 hours planned of 26 hours. Does it fit?');
       expect(fitLine()).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(fitLine().querySelector('.fitring')).toHaveClass('calm');
       // An Inbox item filed under a planned milestone adds its time at once.
       await t.write((w) => w.set('task', 'i1', { kind: 'project', project_id: 'p1', milestone_id: 'm2' }));
       await waitFor(() => expect(fitLine()).toHaveTextContent('Fits · 3h planned of 26h'));

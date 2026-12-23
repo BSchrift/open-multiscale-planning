@@ -47,6 +47,8 @@ test('the tabs move between the steps, each main button names what comes next, a
   await expect(page.getByRole('button', { name: /^(Previous|Next) step$/ })).toHaveCount(0);
   if (phone) {
     const header = ['Save and exit', 'Previous week', 'Next week', 'Capture a task'].map((name) => page.locator('.framerow').getByRole('button', { name }));
+    const [a, b] = [(await past.boundingBox())!, (await next.boundingBox())!];
+    expect(a.y + a.height, 'Continue on the same line as Process').toBeCloseTo(b.y + b.height, 0);
     for (const target of [next, past, ...header, ...(await steps(page).getByRole('tab').all())]) await expectTapTarget(target);
   }
   await past.click();

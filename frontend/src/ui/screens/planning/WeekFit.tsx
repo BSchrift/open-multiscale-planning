@@ -115,7 +115,7 @@ export function WeekFit(props: { week: LocalDate; preview: FitPreview | null }) 
   }, [delta]);
   if (!fit || used === undefined) return null;
 
-  const { numbers } = fit;
+  const { numbers, open } = fit;
   const { preview } = props;
   const note = preview?.text ?? (delta ? (delta > 0 ? `+${formatMinutes(delta)}` : `${formatMinutes(-delta)} freed`) : null);
   const words = fitLine(numbers);
@@ -132,8 +132,12 @@ export function WeekFit(props: { week: LocalDate; preview: FitPreview | null }) 
     ],
   };
   return (
-    <FitLine words={words} bar={<Meter bare {...meter} />} note={note}>
-      <Meter {...meter} note={{ shown: words.lead, said: words.lead }} />
+    <FitLine words={words} share={numbers.share} extra={(preview?.minutes ?? 0) / (open || 1)} bar={<Meter bare {...meter} />} note={note}>
+      {/* Answers first, as the line that opens it does, so the bar goes without its own words. */}
+      <p>
+        {words.lead} · {words.line}
+      </p>
+      <Meter bare {...meter} />
       <FitRows numbers={numbers} />
     </FitLine>
   );

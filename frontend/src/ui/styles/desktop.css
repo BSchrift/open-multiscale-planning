@@ -66,7 +66,7 @@
 :where([data-layout='desktop']) .mbandhead{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3)}
 :where([data-layout='desktop']) .mbandhead .mrow{flex:1 1 200px;padding-left:0}
 :where([data-layout='desktop']) .mband .pcard{margin:0;background:var(--card)}
-:where([data-layout='desktop']) .planitem.is-maint,:where([data-layout='desktop']) .schedrow.is-maint{padding-left:var(--space-2);border-left:4px solid var(--oneoff)}
+:where([data-layout='desktop']) .planitem.is-maint,:where([data-layout='desktop']) .schedrow.is-maint{padding-left:var(--space-2);border-left:var(--edge) dotted var(--oneoff)}
 :where([data-layout='desktop']) .mhead{padding-left:var(--space-3);border-left:4px solid var(--oneoff)}
 :where([data-layout='desktop']) .hbar.mnt{margin-top:var(--space-1);padding-top:var(--space-2);border-top:1px solid var(--hairline)}
 :where([data-layout='desktop']) .hbar.mnt .fill{background:var(--oneoff)}

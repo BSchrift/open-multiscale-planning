@@ -22,6 +22,7 @@ import { AddMenu } from '../../components/AddMenu';
 import type { AddItem } from '../../components/AddMenu';
 import { useToast } from '../../components/Toast';
 import { TimeNav } from '../../components/ds/TimeNav';
+import { useLargeText } from '../../app/largeText';
 import { useLater } from '../../app/laterSetting';
 import { useLeaveFlow, useNav } from '../../app/nav';
 import type { Layout, ScreenProps } from '../../app/registry';
@@ -168,6 +169,7 @@ function Flow(props: {
   const [scheduleDay, setScheduleDay] = useState<LocalDate | undefined>(undefined);
   // Continue, named in full by a step that has more to say, such as Pick's "6 need you", or the step's own primary.
   const [nextName, setNextName] = useState<NextName | null>(null);
+  const big = useLargeText();
   // Phone: Open the day, from a time in Pick's Add suggested, opens Schedule on that day with the time drawn dashed, and
   // back on Pick the sheet opens again with what was unticked, until it closes. Kept in memory only.
   const [dayOpen, setDayOpen] = useState<{ time: SuggestedTime; unticked: readonly string[] } | null>(null);
@@ -302,17 +304,20 @@ function Flow(props: {
   // The step's one filled button: Continue, named in full by a step with more to say, or one of the step's own, such as
   // Process 2 items, with Continue beside it.
   // Not shown until the Inbox knows which it is, or Process would land under a press meant for Continue.
+  // On phone it says only Continue beside a button of the step's own, and in the bar at the accessibility text sizes, so
+  // the bar keeps to one line; its name says where to.
   const own = nextName?.own;
+  const words = layout === 'phone' && (own || big) && step < STEPS.length - 1 ? 'Continue' : next(step);
   const onward = (
     <Button
       type="button"
       data-continue={own ? undefined : true}
-      aria-label={own ? undefined : nextName?.label}
+      aria-label={(own ? undefined : nextName?.label) ?? (words === next(step) ? undefined : next(step))}
       aria-describedby={own ? undefined : nextName?.describedBy}
       onClick={step === STEPS.length - 1 ? onFinish : () => onNext(step)}
       style={step === 0 && !nextName ? { visibility: 'hidden' } : undefined}
     >
-      {next(step)}
+      {words}
     </Button>
   );
   return (

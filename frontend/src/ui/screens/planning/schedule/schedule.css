@@ -14,7 +14,11 @@
 [data-layout='desktop'] .planning .schedcard.card { padding: var(--space-2); }
 [data-layout='desktop'] .planning .planright.card { padding: var(--space-3) var(--space-4) var(--space-4) var(--space-2); }
 [data-layout='phone'] .planning .weektop { border-bottom: 0; background: var(--ground); }
-[data-layout='phone'] .planning .weektop > .card { padding: var(--space-3) var(--space-3); }
+[data-layout='phone'] .planning .weektop > .card { padding: var(--space-2) var(--space-3); }
+/* Under the flow's own head, the days' bars are short, so the day itself keeps the room it had. */
+[data-layout='phone'] .planning .weektop .wday.sched { min-height: 0; }
+[data-layout='phone'] .planning .weektop .wshape { flex: none; height: calc(var(--space-8) + var(--space-1)); }
+[data-layout='phone'] .planning .weektop .sl { flex: 1 1 0; height: auto; }
 [data-layout='phone'] .planning .card > .daywrap { padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-12) + var(--space-3)); }
 [data-layout='phone'] .planning .card .dragday { margin-bottom: 0; }
 /* The placing bar: the task being placed, pinned above the list, under the frame's pinned tabs and fit line, so its controls stay in reach
@@ -32,7 +36,9 @@
 /* Practices, drawn as Week draws them: teal with a double edge, and a mark of their own rather than a number. */
 [data-layout='desktop'] .schedrow.is-practice { border-left: 4px double var(--practice); border-radius: 0 var(--radius-control) var(--radius-control) 0; background: var(--practice-tint); color: var(--practice-ink); }
 [data-layout='desktop'] .schednow.is-practice { border-left: 4px double var(--practice); }
-[data-layout='desktop'] .schednow.is-maint { border-left: 4px solid var(--oneoff); }
+/* A one off's own edge, on the placing bar and on its row in the phone's list. */
+[data-layout='desktop'] .schednow.is-maint,
+[data-layout='phone'] .schname.mhead { border-left: var(--edge) dotted var(--oneoff); }
 [data-layout] .is-practice :is(.schedmark, .schmark) { color: var(--practice); }
 [data-layout='phone'] .schsheet { margin: 0; padding: 0; list-style: none; }
 [data-layout='phone'] .schsheet > li { display: flex; align-items: center; border-top: 1px solid var(--hairline); }

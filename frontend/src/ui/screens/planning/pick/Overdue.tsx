@@ -18,6 +18,7 @@ import { useFit } from '../WeekFit';
 import type { ListProps } from './Cards';
 import type { PickGroup, PickTask } from './model';
 import { Button } from '../../../components/ds/Button';
+import { Checkbox } from '../../../components/ds/Checkbox';
 import { ConfirmQuestion } from '../../../components/ds/Questions';
 import { Pill } from '../../../components/Pill';
 
@@ -48,7 +49,7 @@ export function UpdateDate(props: ListProps & { plan: ProjectPlan; milestone: Mi
         <>
           {add.length > 0 && (
             <label className="keeptick">
-              <input type="checkbox" checked={tick} onChange={(event) => setTick(event.target.checked)} />
+              <Checkbox checked={tick} onChange={(event) => setTick(event.target.checked)} />
               Add its open {add.length === 1 ? 'task' : 'tasks'}, {listed(add)}, to this week
             </label>
           )}
@@ -90,7 +91,7 @@ export function MilestoneChoices(props: ListProps & { plan: ProjectPlan; milesto
         <Button {...btn} label={`Mark milestone done: ${m.title}`} onClick={() => props.milestoneDone(plan, m)}>
           Mark milestone done
         </Button>
-        <Button ref={dateRef} {...btn} variant="quiet" label={`Update date: ${m.title}`} aria-expanded={open === 'date'} onClick={() => setOpen(open === 'date' ? null : 'date')}>
+        <Button ref={dateRef} {...btn} label={`Update date: ${m.title}`} aria-expanded={open === 'date'} onClick={() => setOpen(open === 'date' ? null : 'date')}>
           Update date
         </Button>
         <Button ref={dropRef} {...btn} variant="destructive" label={`Drop milestone: ${m.title}`} aria-expanded={open === 'drop'} onClick={() => setOpen(open === 'drop' ? null : 'drop')}>

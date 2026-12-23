@@ -182,6 +182,12 @@ export function ProjectSection(props: ListProps & { s: PickProject }) {
           </span>
         )}
       </h3>
+      {/* On phone the name's line keeps to 44px as it sticks, so this goes under it. */}
+      {phone && s.reason?.outside && (
+        <span className="outpill" aria-hidden="true">
+          <Pill>Outside this stretch</Pill>
+        </span>
+      )}
       {s.groups.map((g) => (
         <Group key={g.key} {...props} group={g} head={head} />
       ))}

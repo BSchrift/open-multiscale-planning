@@ -296,7 +296,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   three rows at most, the third "N more", which opens the day's whole list.
 - **No day yet** (`useNoDay`, in `components/day`): what ends a day's list, a `Fold` of the week's tasks with neither a time
   nor a day, closed until pressed and kept so on the device. Its button is quiet, with the count and a chevron: a line
-  across the list on desktop, and on phone the end of Add task's line, so it takes no row from the pinned list. Its rows
+  across the list on desktop, and on phone the end of Add task's line, with "N done" on the heading's then, so it takes no row from the pinned list. Its rows
   are plain day rows ending in the day shown, "Today", which one press gives, and the calendar (`GiveDay`) for another,
   both quiet since every row has them. A row's end takes such controls through `RowActions.end`.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder

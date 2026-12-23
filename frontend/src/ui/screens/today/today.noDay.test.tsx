@@ -188,7 +188,7 @@ describe.each(['phone', 'desktop'] as const)("No day yet on today's list, on %s"
 });
 
 describe('No day yet on phone', () => {
-  it("shows a task given today past the list's two rows, which stays till the section is closed", async () => {
+  it("shows a task given today besides the list's two rows, which stays till the section is closed", async () => {
     await open(
       async (w) => {
         await week(w);
@@ -198,15 +198,24 @@ describe('No day yet on phone', () => {
     );
     const list = await region();
     expect(within(list).getByRole('button', { name: '2 more' })).toBeVisible();
+    const before = names(list);
     const turn = await noDay(list);
     await userEvent.click(turn);
     await press(list, 'Today: Put up the shelf');
     await waitFor(() => expect(names(rowsOf(turn))).toHaveLength(2));
-    expect(names(list)).toContain('Put up the shelf done');
+    expect(names(list)).toEqual(expect.arrayContaining([...before, 'Put up the shelf done']));
     expect(within(list).getByRole('button', { name: '2 more' })).toBeVisible();
+    // Closed, the list goes back to its two rows, and stays so opened again.
     await userEvent.click(turn);
     await waitFor(() => expect(names(list)).toHaveLength(2));
     expect(within(list).getByRole('button', { name: '3 more' })).toBeVisible();
+    await userEvent.click(turn);
+    // With the last ones given, the section goes and they stay in sight.
+    await press(list, 'Today: Fix the gate');
+    await press(list, 'Today: Read the chapter 2 notes');
+    await waitFor(() => expect(within(list).queryByRole('button', { name: /^No day yet/ })).toBeNull());
+    expect(names(list)).toHaveLength(4);
+    expect(names(list)).toEqual(expect.arrayContaining(['Fix the gate done', 'Read the chapter 2 notes done']));
   });
 
   it("is on the week's coming days, one with nothing on it too, giving the day shown, and not on a day gone by", async () => {

@@ -310,36 +310,32 @@
   margin-left: auto;
   color: var(--ink-3);
 }
-/* "3 more" sits at the end of the heading's line, before the fold's chevron. */
+/* "3 more", or "1 done" with No day yet on Add task's line, sits at the end of the heading's line, before the fold's
+   chevron. */
 .dlhead .dlmore {
   position: absolute;
   top: 50%;
   right: calc(var(--icon-md) + var(--space-2));
   transform: translateY(-50%);
 }
-/* Add task, and "N done" at the end of its line, wrapping under it at the largest text. */
+/* Add task, and "N done" or No day yet at the end of its line, wrapping under it at the largest text. */
 .dladd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
 }
-/* What sits at the end of Add task's line: "N done", then No day yet, its chevron under the heading's. */
-.dlends {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-3);
-  margin-left: auto;
-}
-[data-layout='phone'] .dlends .dlnoday .btn {
+/* No day yet ends the line on phone, its chevron under the heading's. */
+[data-layout='phone'] .dladd .dlnoday .btn {
   padding-inline: 0;
+}
+.dlbig .dlnoday .btn {
+  text-align: left;
 }
 [data-layout] .dladd .dldone {
   padding-inline: var(--space-3) 0;
 }
-/* Wrapped under Add task, it starts where the names do. */
-.dlbig .dladd .btn.dldone {
+.dlbig .dladd :is(.dldone, .dlnoday .btn) {
   padding-inline-start: calc(var(--edge) + var(--tap) + 2 * var(--space-1) - var(--border-hairline));
 }
 /* On phone its plus is under the check circles and its words under the names, with room for the focus ring below. */
@@ -411,6 +407,10 @@
   position: sticky;
   /* Taller than the window, as with No day yet open, it scrolls to its end before it's held (--dlcol, DayListColumn.tsx). */
   top: min(var(--space-6), calc(100vh - var(--dlcol, 0px) - var(--space-6)));
+}
+/* A row's calendar can be wider than the column, over the day beside it. */
+[data-layout='desktop'] .dlcol:has(.qpop) {
+  z-index: var(--z-sticky);
 }
 [data-layout='desktop'] .dlcol {
   padding: var(--space-3) var(--space-4) var(--space-4);

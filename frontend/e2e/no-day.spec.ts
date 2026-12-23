@@ -36,8 +36,8 @@ const WAITING: Seed[] = [
 ];
 const MANY: Seed[] = Array.from({ length: 12 }, (_, i) => picked(`n-many${String(i).padStart(2, '0')}`, `Errand ${i + 1}`, 30)).flat();
 
-async function open(page: Page, records: Seed[]) {
-  await page.clock.install({ time: new Date(at(9, '13:00')) });
+async function open(page: Page, records: Seed[], now = '13:00') {
+  await page.clock.install({ time: new Date(at(9, now)) });
   await openSeeded(page, records);
   await expect(page.getByRole('region', { name: "Today's timeline" })).toBeVisible();
 }
@@ -88,6 +88,23 @@ test.describe('phone', () => {
     await expect(button(band, 'Today: Fix the gate')).toBeVisible();
     await expect.poll(async () => (await readRecord(page, 'task', 'n-gate'))?.schedule ?? null).toBeNull();
     expect(await page.locator('.pane[aria-label="Today"]').evaluate((p) => p.scrollWidth <= p.clientWidth + 1)).toBe(true);
+  });
+
+  test('with a task done too, "1 done" goes to the heading\'s line, so the list keeps its height, on the narrowest phone too', async ({ page }) => {
+    const done: Seed = { type: 'task', id: 't-plants', fields: { title: 'Water the plants', kind: 'one_off', ...once('2026-12-09'), done_at: at(9, '09:00') } };
+    await page.setViewportSize({ width: 375, height: 812 });
+    await open(page, [...DAY.filter((s) => s.id !== 't-stamps'), done]);
+    const band = list(page);
+    await expect(button(band, '1 done')).toBeVisible();
+    const before = (await band.boundingBox())!;
+    await seed(page, [...WAITING, ...MANY]);
+    await expect(noDay(band)).toHaveAccessibleName('No day yet, 15 tasks this week');
+    expect((await band.boundingBox())!).toEqual(before);
+    await expect(band).toHaveClass(/\bpinned\b/);
+    await expectTapTarget(button(band, '1 done'));
+    await expectOnTop(button(band, '1 done'));
+    await button(band, '1 done').tap();
+    await expect(band.getByRole('checkbox', { name: 'Water the plants done' })).toBeChecked();
   });
 
   test('kept open, Today opens with the list under the day row; closed, pinned over the time Today opens at', async ({ page }) => {
@@ -203,27 +220,27 @@ test.describe('desktop', () => {
 });
 
 test('a row dragged onto the day is placed there, and a press held on its day button moves nothing', async ({ page }, info) => {
-  await open(page, [...DAY, ...WAITING]);
+  // At 8am, so the day's next hours are on the screen under the open list on phone.
+  await open(page, [...DAY, ...WAITING], '08:00');
   const box = list(page);
   await noDay(box).click();
   const row = box.locator('.dlrow', { hasText: 'Fix the gate' });
   await expect(row).toHaveClass(/\bdldrag\b/);
   const day = page.locator('[data-drop-date="2026-12-09"]');
-  const threePm = async () => {
+  const tenAm = async () => {
     const r = (await day.boundingBox())!;
     const [from, to] = await day.evaluate((el) => [Number((el as HTMLElement).dataset.dropFrom), Number((el as HTMLElement).dataset.dropTo)]);
-    return { x: r.x + r.width / 2, y: r.y + ((15 * 60 - from!) / (to! - from!)) * r.height + 2 };
+    return { x: r.x + r.width / 2, y: r.y + ((10 * 60 - from!) / (to! - from!)) * r.height + 2 };
   };
   const phone = info.project.name === 'phone';
-  if (phone) await page.locator('.dayhr', { hasText: /^3pm$/ }).evaluate((el) => el.scrollIntoView({ block: 'end' }));
   const today = button(box, 'Today: Fix the gate');
   if (phone) {
     await expect(row).toBeInViewport();
-    await touchDrag(page, today, await threePm(), 600, 300);
+    await touchDrag(page, today, await tenAm(), 600, 300);
     await expect(page.locator('.cardghost')).toHaveCount(0);
     expect(await readRecord(page, 'task', 'n-gate')).toBeTruthy();
     await expect(row).toBeVisible();
-    await touchDrag(page, row.locator('.dlname'), await threePm(), 600, 300);
+    await touchDrag(page, row.locator('.dlname'), await tenAm(), 600, 300);
   } else {
     const middle = async (of: Locator) => {
       const r = (await of.boundingBox())!;
@@ -232,14 +249,14 @@ test('a row dragged onto the day is placed there, and a press held on its day bu
     const from = await middle(today);
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
-    await page.mouse.move((await threePm()).x, (await threePm()).y, { steps: 8 });
+    await page.mouse.move((await tenAm()).x, (await tenAm()).y, { steps: 8 });
     await expect(page.locator('.cardghost')).toHaveCount(0);
     await page.mouse.up();
     await expect(row).toBeVisible();
     await grabMouse(page, await middle(row.locator('.dlname')));
-    await page.mouse.move((await threePm()).x, (await threePm()).y, { steps: 8 });
+    await page.mouse.move((await tenAm()).x, (await tenAm()).y, { steps: 8 });
     await page.mouse.up();
   }
-  await expect(page.getByText(/^Placed Fix the gate, /)).toBeVisible();
+  await expect(page.getByText(/^Placed Fix the gate, .*10am/)).toBeVisible();
   await expect(row).toHaveCount(0);
 });

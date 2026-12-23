@@ -39,6 +39,7 @@ export function DayListBand(props: {
   const { rows, before = [], blocks, day, today, big } = props;
   const titleId = useId();
   const listId = useId();
+  const doneId = useId();
   const band = useRef<HTMLElement>(null);
   const head = useRef<HTMLButtonElement>(null);
   const empty = !rows.length && !before.length;
@@ -51,12 +52,14 @@ export function DayListBand(props: {
   const [all, setAll] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const [pinned, setPinned] = useState(!big);
-  // Given the day from No day yet: shown past the two rows, so each is seen to move up.
+  // Given the day from No day yet: shown besides the two rows, so each is seen to move up, till that's closed.
   const [given, setGiven] = useState<ReadonlySet<string>>(new Set());
 
   const actions = useRowActions(day, blocks);
   const { listed, fading, done, focus, draw } = useDayRows(rows, today, band, head, actions);
   const noDay = useNoDay({ rows: noDayRows(props.noDay, blocks, day), day, today, head, actions, onGiven: (id) => setGiven((s) => new Set(s).add(id)) });
+  if (noDay.turn && !noDay.open && given.size) setGiven(new Set());
+  const drawn = !empty || day === today || !!noDay.turn;
 
   // Pinned while the day row and the list fit in a third of the screen. Where Today lands the day, and what the day brings
   // into view, stop clear of it then (--day-list).
@@ -84,7 +87,7 @@ export function DayListBand(props: {
       window.removeEventListener('resize', measure);
       pane.style.removeProperty('--day-list');
     };
-  }, [big]);
+  }, [big, drawn]);
 
   // Grown past a third of the screen, by "3 more", "1 done" or, on a small phone, a task added from it, it unpins, and its
   // heading comes back from under the day row.
@@ -95,12 +98,22 @@ export function DayListBand(props: {
 
   // The row for what's left from before this week takes a row's place, so the list still fits pinned.
   const fit = SHOWN_ROWS - (before.length ? 1 : 0) + fading;
-  const shown = all ? listed : listed.filter((r, i) => i < fit || (noDay.open && given.has(r.task.id)));
+  const own = listed.filter((r) => !given.has(r.task.id)).slice(0, fit);
+  const shown = all ? listed : listed.filter((r) => given.has(r.task.id) || own.includes(r));
   const more = listed.length - shown.length;
   const count = listCount([...rows, ...before]);
   const title = dayListTitle(day, today);
 
-  if (empty && day !== today && !noDay.turn) return null;
+  // At the end of Add task's line, or with No day yet there, of the heading's, which "3 more" has left free: the three
+  // together wrap on most phones, and a line more unpins the list.
+  const doneTurn = (cls: string) =>
+    done.length > 0 &&
+    more === 0 && (
+      <Button variant="quiet" className={cls} type="button" aria-expanded={showDone} aria-controls={doneId} onClick={() => setShowDone(!showDone)}>
+        {done.length} done
+      </Button>
+    );
+  if (!drawn) return null;
   return (
     <section ref={band} className={`dlband${pinned ? ' pinned' : ''}${big ? ' dlbig' : ''}${empty ? ' dlempty' : ''}`} aria-labelledby={titleId}>
       <div className="card">
@@ -140,23 +153,15 @@ export function DayListBand(props: {
               {more} more
             </Button>
           )}
+          {!folded && noDay.turn && doneTurn('dlmore')}
         </div>
         <Fold open={!folded} id={listId}>
             <NewTimeRow rows={before} today={today} />
             {shown.length > 0 && <ul className="dllist">{shown.map(draw)}</ul>}
             <AddLine day={day} today={today}>
-              {(noDay.turn || (done.length > 0 && more === 0)) && (
-                <div className="dlends">
-                  {done.length > 0 && more === 0 && (
-                    <Button variant="quiet" className="dldone" type="button" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
-                      {done.length} done
-                    </Button>
-                  )}
-                  {noDay.turn}
-                </div>
-              )}
+              {noDay.turn ?? doneTurn('dldone')}
             </AddLine>
-            <Fold open={showDone && more === 0 && done.length > 0}>
+            <Fold open={showDone && more === 0 && done.length > 0} id={doneId}>
               <ul className="dllist">{done.map(draw)}</ul>
             </Fold>
             {noDay.list}

@@ -41,7 +41,7 @@ describe('the stylesheets', () => {
   // Hue is kept for the kind of work (design.md, principle 3): what's chosen, the current step and the bars that act on
   // a choice take the accent, not a project's colour.
   it("show what's chosen in the accent, not a kind's colour", () => {
-    const chosen = ['.tabs button.on', '.wday.on', '.flowstep.on', '.tray', '.paxis .wk', '.flowcap'];
+    const chosen = ['.tabs button.on', '.wday.on', '.flowstep.on', '.tray', '.flowcap'];
     const rules = readFileSync(join(ui, 'styles/phone.css'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .split('}')

@@ -129,6 +129,11 @@
   text-align: start;
 }
 
+/* Its months would run into each other there, and each row says its own date. */
+:root[data-text='large'] [data-layout] .gline:has(> .tlaxis) {
+  display: none;
+}
+
 [data-layout] .mstasks {
   display: flex;
   flex-direction: column;
@@ -189,10 +194,6 @@
   text-overflow: ellipsis;
 }
 
-[data-layout='desktop'] .gtrack .gdia {
-  top: 7px;
-}
-
 /* Desktop: Project settings ends the row of add buttons. */
 [data-layout='desktop'] .projectbody {
   flex-flow: row wrap;
@@ -221,7 +222,7 @@
   box-shadow: none;
 }
 
-[data-layout='desktop'] .detail .gtrack:not(.ghead) {
+[data-layout='desktop'] .detail .tltrack {
   background: var(--card);
 }
 

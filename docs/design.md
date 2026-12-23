@@ -410,8 +410,8 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   words beside it say the same, and gives the track a 1px `--line`; `current` marks the one on view.
 - **`BarColumns`**: N equal fixed columns that never wrap, each named in full; their Caption caps at its 23pt size, with
   an optional second line. The `current` one takes the current-place look and aria-current.
-- **`Timeline`** and **`TimelineKey`**: for Plan, planning's Projects step and Goals: the weeks' axis, a track per row
-  with its span in its kind, milestone diamonds (filled in this plan, hollow not, red overdue, ringed project end), the
+- **`TimelineAxis`**, **`TimelineTrack`** and **`TimelineKey`**: for Plan, planning's Projects step and Goals: the months'
+  axis, a track per row with the project's span, milestone diamonds (filled in this plan, hollow not, red overdue, ringed project end), the
   today line, the stretch being planned (`band`) and this week's column. Those two are different things in two looks,
   each between 1px `--line` edges: the band is the card's colour on the track, the column a wash. The key names the
   diamonds once.

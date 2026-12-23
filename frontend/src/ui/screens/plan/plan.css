@@ -54,16 +54,7 @@
   gap: var(--space-1);
 }
 
-/* Every 6 [Weeks | Months] on one row, the slider under it. */
-[data-layout] .cadevery {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-}
-
-/* The date button over the date input it opens: the input is the picker's anchor, never shown or tabbed to. */
+/* The date field over the date input it opens: the input is the picker's anchor, never shown or tabbed to. */
 [data-layout] .datebtn {
   position: relative;
   display: block;
@@ -82,6 +73,14 @@
   pointer-events: none;
 }
 
+/* Every 6 [weeks | months] on one row, the slider under it. */
+[data-layout] .cadevery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
 [data-layout] .planflow .aimfield {
   display: flex;
   align-items: center;
@@ -94,6 +93,28 @@
 
 [data-layout='desktop'] .planflow .aimfield .estslider {
   min-width: 260px;
+}
+
+/* The Projects step's tracks hold diamonds that drag, so they take a pointer's room, the span a bar along the middle. */
+[data-layout] .tltrack.plantrack {
+  height: 36px;
+  border-radius: var(--radius-block);
+  touch-action: none;
+}
+
+[data-layout] .tltrack.pltrack {
+  height: var(--tap);
+  border-radius: var(--radius-block);
+}
+
+[data-layout] :is(.plantrack, .pltrack) > .tlspan {
+  top: calc(50% - var(--space-1) - 1px);
+  bottom: calc(50% - var(--space-1) - 1px);
+}
+
+[data-layout] :is(.qline, .prow).muted .tlspan {
+  border-color: var(--line);
+  background: var(--wash);
 }
 
 [data-layout] .planflow .tlkey {
@@ -557,6 +578,23 @@
   padding: var(--space-4);
 }
 
+[data-layout] :is(.stcard, .stweekcard) > .cardhead {
+  padding: 0;
+}
+
+/* Its title stays level with This stretch's beside it, whatever Open Week's height. */
+[data-layout] .stweekcard > .cardhead {
+  align-items: flex-start;
+}
+
+/* The overdue count's pill sits on the counts' line, and under it where there's no room. */
+[data-layout] .stcounts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
 [data-layout] .stcard > div:last-child:has(.btn) {
   margin-top: var(--space-2);
 }
@@ -584,21 +622,6 @@
   flex-direction: column;
   gap: var(--space-1);
   padding-bottom: var(--space-1);
-}
-
-/* The months are placed, so they don't size the axis: it takes their line's height, which grows with the text size. */
-[data-layout] .staxis {
-  position: relative;
-  height: var(--lh-caption);
-  color: var(--ink-3);
-  font-size: var(--fs-caption);
-  line-height: var(--lh-caption);
-}
-
-[data-layout] .staxis span {
-  position: absolute;
-  bottom: 0;
-  white-space: nowrap;
 }
 
 [data-layout] .strow {
@@ -655,38 +678,6 @@
   font-size: var(--fs-label);
 }
 
-[data-layout] .sttrack {
-  width: 100%;
-  border-radius: var(--radius-block);
-}
-
-/* The project's span: the stretch's edges square off a span that runs on past them. */
-[data-layout] .stbar {
-  position: absolute;
-  top: var(--space-1);
-  bottom: var(--space-1);
-  border: var(--border-hairline) solid var(--project);
-  border-radius: var(--radius-block);
-  background: var(--project-tint);
-}
-
-[data-layout] .stbar.before {
-  border-left: 0;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-}
-
-[data-layout] .stbar.after {
-  border-right: 0;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-[data-layout] .sttrack .gdia {
-  top: 50%;
-  margin-top: calc(-1 * var(--space-1) - 1px);
-}
-
 /* The key sits directly under the rows. */
 [data-layout] .stproj .tlkey {
   padding: var(--space-2) 0;
@@ -709,8 +700,7 @@
   font: inherit;
 }
 
-[data-layout] .stmore .ico,
-[data-layout] .stitem .ico {
+[data-layout] .stmore .ico {
   flex: none;
   color: var(--ink-3);
 }
@@ -824,33 +814,6 @@
   font-size: var(--fs-label);
 }
 
-/* This week's column across the timeline, today's line inside it, and its name over the months. */
-[data-layout] .sttrack .stweek {
-  position: absolute;
-  top: -2px;
-  bottom: -2px;
-  border-inline: var(--border-hairline) solid var(--line);
-  background: var(--wash);
-}
-
-/* Two caption lines: This week's name over the months. */
-[data-layout] .staxis:has(.staxisweek) {
-  height: calc(2 * var(--lh-caption));
-}
-
-[data-layout] .staxisweek {
-  position: absolute;
-  top: 0;
-  transform: translateX(-50%);
-  color: var(--ink);
-  font-weight: var(--fw-strong);
-  white-space: nowrap;
-}
-
-[data-layout] .staxisweek.atstart {
-  transform: none;
-}
-
 /* An aim's week on desktop: done solid, planned striped, the aim a tick. */
 [data-layout] .staim {
   position: relative;
@@ -890,14 +853,13 @@
   padding: 0 0 var(--space-3);
 }
 
-/* Desktop: the stretch card takes half the width, a row's name sits beside its track, and one offs beside practices.
-   Narrower, or with large text, they stack as on phone. */
+/* Desktop: the stretch card takes half the width, cards side by side take one height, a row's name sits beside its track,
+   and one offs beside practices. Narrower, or with large text, they stack as on phone. */
 [data-layout='desktop'] .sttop,
 [data-layout='desktop'] .stpair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
-  align-items: start;
 }
 
 [data-layout='desktop'] .sthead,
@@ -963,21 +925,29 @@
 }
 
 /* The largest text: the shared axis would sit screens above most tracks, so each row writes its span and next date
-   under its own track instead, and a row's task count drops under its name. Desktop's rows sit by the axis. */
+   under its own track instead, and a row's task count drops under its name. */
+[data-layout] .sttime {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 [data-layout] .stspanline {
   display: none;
 }
 
-:root[data-text='large'] [data-layout='phone'] .staxis {
+:root[data-text='large'] [data-layout] .stproj .tlaxis,
+:root[data-text='large'] [data-layout] .stweekhead {
   display: none;
 }
 
-:root[data-text='large'] [data-layout='phone'] .stspanline {
+:root[data-text='large'] [data-layout] .stspanline {
   display: block;
   color: var(--ink-2);
 }
 
-:root[data-text='large'] [data-layout='phone'] .stline {
+:root[data-text='large'] [data-layout] .stline {
   flex-direction: column;
   align-items: flex-start;
 }

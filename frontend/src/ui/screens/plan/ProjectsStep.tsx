@@ -5,8 +5,8 @@
 // act, so the pinned Undo line takes them back newest first.
 
 import { useRef, useState } from 'react';
-import type { FormEvent, PointerEvent as ReactPointerEvent, ReactNode, Ref, RefObject } from 'react';
-import { addDays, dayNumber, diffDays, formatDate, formatMinutes, fromDayNumber, isDay, nowInstant, today } from '../../../core/dates';
+import type { FormEvent, PointerEvent as ReactPointerEvent, Ref, RefObject } from 'react';
+import { addDays, dayNumber, diffDays, formatDate, formatDay, formatMinutes, fromDayNumber, isDay, nowInstant, today } from '../../../core/dates';
 import {
   applyPlanChange,
   doneDateError,
@@ -37,13 +37,12 @@ import type { Fields, LocalDate, Milestone, Objective, Task } from '../../../cor
 import { useApp } from '../../app/store';
 import { CloseDialog, CloseQuestion, DateForm, ProjectAdd, UNSAVED, useLeave } from '../../components/editors';
 import type { Closing } from '../../components/editors';
-import { TimelineKey } from '../../components/ds';
+import { TimelineAxis, TimelineKey, TimelineTrack } from '../../components/ds';
 import { OneOffDateForm } from '../../components/oneoff';
 import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
 import { TaskName } from '../../components/task/TaskName';
-import { axisMonths } from '../../components/TimelineBar';
 import { useToast } from '../../components/Toast';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import type { PlanData } from './data';
@@ -157,36 +156,9 @@ function useDrag(axis: Axis) {
   return { drag, dragged, grab };
 }
 
-function Track(props: { axis: Axis; st: Stretch; on: LocalDate; phone: boolean; label: string; children: ReactNode }) {
-  const { axis, st } = props;
-  const months = axisMonths({ start: fromDayNumber(axis.lo), end: fromDayNumber(axis.hi) });
-  return (
-    <div className={props.phone ? 'pltrack' : 'ptrack plantrack'} role="group" aria-label={props.label}>
-      <span className="ctband" style={{ left: pct(pos(axis, st.start)), width: pct(pos(axis, st.end) - pos(axis, st.start)) }} />
-      {months.map((m) => (
-        <span key={m} className="ptick" style={{ left: pct(pos(axis, m)) }} />
-      ))}
-      <span className="cttoday" style={{ left: pct(pos(axis, props.on)) }} aria-hidden="true" />
-      {props.children}
-    </div>
-  );
-}
-
-function AxisHead(props: { axis: Axis; st: Stretch }) {
-  const { axis, st } = props;
-  return (
-    <div className="paxis" aria-hidden="true">
-      {axisMonths({ start: fromDayNumber(axis.lo), end: fromDayNumber(axis.hi) }).map((m) => (
-        <span key={m} style={{ left: pct(pos(axis, m)) }}>
-          {formatDate(m).split(' ')[0]}
-        </span>
-      ))}
-      <span className="wk" style={{ left: pct(pos(axis, st.start)) }}>
-        {formatDate(st.start)} to {formatDate(st.end)}
-      </span>
-    </div>
-  );
-}
+/** The days the axis covers, whose percentages are pos's. */
+const daysOf = (axis: Axis) => ({ start: fromDayNumber(axis.lo), end: fromDayNumber(axis.hi - 1) });
+const bandOf = (st: Stretch) => ({ from: st.start, to: st.end });
 
 interface RowProps {
   plan: ProjectPlan;
@@ -312,7 +284,7 @@ function ProjectRow(props: RowProps) {
       const inPlan = msInPlan(plan, m, st);
       const due = effectiveDue(plan, m, ctx);
       const day = dayOf(m.id, due);
-      const what = reached ? 'done' : `${late(m) ? `Overdue, due ${formatDate(due)}` : msWhen(plan, m, ctx)}${inPlan ? ', in this plan' : ', not in this plan'}`;
+      const what = reached ? 'done' : `${late(m) ? `Overdue, due ${formatDay(due)}` : msWhen(plan, m, ctx)}${inPlan ? ', in this plan' : ', not in this plan'}`;
       return {
         key: m.id,
         day,
@@ -342,13 +314,13 @@ function ProjectRow(props: RowProps) {
   const items = [
     ...open.map((m) => {
       const inPlan = msInPlan(plan, m, st);
-      const when = late(m) ? formatDate(effectiveDue(plan, m, ctx)) : msWhen(plan, m, ctx);
+      const when = late(m) ? `Due ${formatDay(effectiveDue(plan, m, ctx))}` : msWhen(plan, m, ctx);
       return {
         key: m.id,
         name: m.title,
         on: inPlan,
         cls: dotCls(m),
-        late: late(m),
+        state: late(m) ? 'Overdue' : null,
         when,
         nameLabel: inPlan ? `Remove milestone ${m.title} from this plan` : `Add milestone ${m.title} to this plan`,
         dateLabel: `Update date: ${m.title}, ${when}`,
@@ -364,10 +336,10 @@ function ProjectRow(props: RowProps) {
       name: 'Project end',
       on: doneOn,
       cls: `done${doneOn ? ' on' : ''}`,
-      late: project.end < on,
-      when: formatDate(project.end),
+      state: project.end < on ? 'Past end date' : null,
+      when: project.end < on ? `Ended ${formatDay(project.end)}` : formatDate(project.end),
       nameLabel: project.state === 'paused' ? `Resume ${project.title}` : `Project end, ${doneOn ? 'in' : 'not in'} this plan. Update end date`,
-      dateLabel: `Update end date: ${project.title}, ${formatDate(project.end)}`,
+      dateLabel: `Update end date: ${project.title}, ${project.end < on ? `Ended ${formatDay(project.end)}` : formatDate(project.end)}`,
       toggle: project.state === 'paused' ? pause : edit('done'),
       openDate: edit('done'),
     },
@@ -380,8 +352,7 @@ function ProjectRow(props: RowProps) {
   const end = dayOf('done', project.end);
 
   const track = (
-    <Track axis={axis} st={st} on={on} phone={phone} label={alt}>
-      <span className="pspan" style={{ left: pct(pos(axis, start)), width: pct(Math.max(0.5, pos(axis, end) - pos(axis, start))) }} />
+    <TimelineTrack {...daysOf(axis)} today={on} band={bandOf(st)} span={{ from: start, to: end }} className={phone ? 'pltrack' : 'plantrack'} label={alt}>
       {!phone && (
         <span
           className="cthandle"
@@ -416,7 +387,7 @@ function ProjectRow(props: RowProps) {
           </button>
         );
       })}
-    </Track>
+    </TimelineTrack>
   );
 
   const closeDialog = asking && tasksOpen && (
@@ -607,7 +578,8 @@ function ProjectRow(props: RowProps) {
                 <Diamond cls={it.cls} phone />
                 <span>{it.name}</span>
               </button>
-              <button className={`pldate${it.late ? ' late' : ''}`} type="button" aria-label={it.dateLabel} onClick={it.openDate}>
+              {it.state && <Pill tone="red">{it.state}</Pill>}
+              <button className="pldate" type="button" aria-label={it.dateLabel} onClick={it.openDate}>
                 {it.when}
               </button>
             </div>
@@ -643,7 +615,8 @@ function ProjectRow(props: RowProps) {
               <Diamond cls={it.cls} phone={false} />
               {it.name}
             </button>
-            <button className={`plandate${it.late ? ' late' : ''}`} type="button" aria-label={it.dateLabel} onClick={it.openDate}>
+            {it.state && <Pill tone="red">{it.state}</Pill>}
+            <button className="plandate" type="button" aria-label={it.dateLabel} onClick={it.openDate}>
               {it.when}
             </button>
           </span>
@@ -724,7 +697,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
           ) : (
             <span className="projmark" aria-hidden="true" />
           )}
-          <span className="strong">{call.title}</span> {m && <Pill tone="red">Overdue</Pill>}
+          <span className="strong">{call.title}</span> <Pill tone="red">{m ? 'Overdue' : 'Past end date'}</Pill>
         </div>
         <div className="small quiet">{call.sub}</div>
       </div>
@@ -832,7 +805,7 @@ function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; 
     </button>
   );
   const track = (
-    <Track axis={axis} st={st} on={on} phone={phone} label={tip}>
+    <TimelineTrack {...daysOf(axis)} today={on} band={bandOf(st)} className={phone ? 'pltrack' : 'plantrack'} label={tip}>
       <button
         className={`oomark${drag ? ' drag' : ''}`}
         type="button"
@@ -842,7 +815,7 @@ function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; 
         onPointerDown={grab('date', (d) => [addDays(d, -half), on].sort().pop()!, commit)}
         onClick={() => !dragged.current && setEditing(true)}
       />
-    </Track>
+    </TimelineTrack>
   );
   return (
     <>
@@ -996,12 +969,12 @@ export function ProjectsStep(props: {
       <section ref={projectsRef} className="card" aria-label="Projects in this plan">
         {phone ? (
           <div className="pkaxis">
-            <AxisHead axis={axis} st={st} />
+            <TimelineAxis {...daysOf(axis)} band={{ ...bandOf(st), label: range(st) }} />
           </div>
         ) : (
           <div className="qline qhead">
             <h3>Active projects</h3>
-            <AxisHead axis={axis} st={st} />
+            <TimelineAxis {...daysOf(axis)} band={{ ...bandOf(st), label: range(st) }} />
           </div>
         )}
         {active.map(row)}

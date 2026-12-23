@@ -196,16 +196,16 @@ test("at the largest text, Plan drops the shared month axis and writes each proj
   const projects = pane(page, 'Plan').getByRole('region', { name: 'Projects in this stretch' });
   const row = projects.getByRole('button', { name: /^The book, / });
   await expect(row).toBeVisible();
-  await expect(projects.locator('.staxis')).toBeVisible();
+  await expect(projects.locator('.tlaxis')).toBeVisible();
   await textSize(page, 53);
   await row.scrollIntoViewIfNeeded();
   // Month labels at this size would crowd the track, so the axis goes and the row says its dates in words.
-  await expect(projects.locator('.staxis')).toBeHidden();
+  await expect(projects.locator('.tlaxis')).toBeHidden();
   const span = projects.locator('.stspanline').first();
   await expect(span).toBeVisible();
-  await expect(span).toHaveText(/^[A-Z][a-z]{2} \d+ to [A-Z][a-z]{2} \d+( · Next [A-Z][a-z]{2} \d+)?$/);
+  await expect(span).toHaveText(/^[A-Z][a-z]{2} \d+ to [A-Z][a-z]{2} \d+( · Next [A-Z][a-z]{2} [A-Z][a-z]{2} \d+)?$/);
   // Under its own track, and inside its row, above the next row's dividing line.
-  const track = (await projects.locator('.sttrack').first().boundingBox())!;
+  const track = (await projects.locator('.tltrack').first().boundingBox())!;
   const box = (await span.boundingBox())!;
   const rowBox = (await row.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(track.y + track.height - 0.5);

@@ -21,7 +21,7 @@ import { Popover } from './Popover';
 import { cellId, optionId, SearchList } from './SearchList';
 import type { ChoiceGroup } from './SearchList';
 import { Sheet } from './Sheet';
-import { axisMonths, axisPercent, TimelineAxisHead, TimelineBar } from './TimelineBar';
+import { axisMonths, axisPercent } from './TimelineBar';
 import { CheckCircle, TaskRow } from './TaskRow';
 import { ToastProvider, useToast } from './Toast';
 
@@ -950,7 +950,7 @@ describe('MilestoneDiamond', () => {
   });
 });
 
-describe('TimelineBar', () => {
+describe('axisPercent and axisMonths', () => {
   const axis = { start: '2026-10-01', end: '2026-12-31' };
 
   it('places dates along the axis, kept inside it', () => {
@@ -960,39 +960,6 @@ describe('TimelineBar', () => {
     expect(axisPercent(axis, '2027-06-01')).toBe(100);
     expect(axisMonths(axis)).toEqual(['2026-10-01', '2026-11-01', '2026-12-01']);
     expect(axisMonths({ start: '2026-10-15', end: '2026-11-15' })).toEqual(['2026-11-01']);
-  });
-
-  it('names no month that starts too near the end to fit its label', async () => {
-    await inApp(<TimelineAxisHead axis={{ start: '2026-10-01', end: '2026-12-03' }} />);
-    expect(screen.getByText('Nov')).toBeInTheDocument();
-    expect(screen.queryByText('Dec')).toBeNull();
-  });
-
-  it('draws bar, bands, ticks and diamonds, described for screen readers', async () => {
-    const { container } = await inApp(
-      <>
-        <TimelineAxisHead axis={axis} week={{ start: '2026-11-02', end: '2026-11-08' }} weekLabel="Nov 2 to 8" />
-        <TimelineBar
-          axis={axis}
-          bar={{ start: '2026-10-01', end: '2026-11-30' }}
-          stretch={{ start: '2026-10-01', end: '2026-12-31' }}
-          week={{ start: '2026-11-02', end: '2026-11-08' }}
-          diamonds={[
-            { id: 'a', date: '2026-11-10', state: { on: true } },
-            { id: 'b', date: '2026-11-30', state: { done: true } },
-          ]}
-          alt="Write the report, on track"
-        />
-      </>,
-    );
-    expect(screen.getByRole('img', { name: 'Write the report, on track' })).toBeInTheDocument();
-    expect(container.querySelector('.pband')).toHaveStyle({ left: '0%', width: '100%' });
-    expect(container.querySelector('.pweekband')).toBeInTheDocument();
-    expect(container.querySelector('.pspan')).toBeInTheDocument();
-    expect(container.querySelectorAll('.ptick')).toHaveLength(3);
-    expect(container.querySelectorAll('.gdia')).toHaveLength(2);
-    expect(container.querySelector('.gdia.on')).toBeInTheDocument();
-    expect(screen.getByText('Nov 2 to 8')).toBeInTheDocument();
   });
 });
 

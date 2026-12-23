@@ -401,7 +401,8 @@ function FinishStep(props: {
           <div className="card stack8">
             {overdue.map((c) => (
               <div key={c.key} className="small">
-                {c.title}. {c.sub}
+                <span className="strong">{c.title}</span> <Pill tone="red">{c.milestone ? 'Overdue' : 'Past end date'}</Pill>
+                <div className="quiet">{c.sub}</div>
               </div>
             ))}
           </div>

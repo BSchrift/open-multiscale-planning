@@ -160,10 +160,6 @@ p {
   background: var(--ground);
 }
 
-[data-layout='desktop'] .ptrack .gdia {
-  top: 3px;
-}
-
 /* Phone: one scrolling page above five tabs. */
 [data-layout='phone'] {
   position: relative;

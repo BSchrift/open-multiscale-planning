@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectNoSideways, expectTapTarget, openSeeded, textSize } from './seed';
+import { expectTapTarget, openSeeded, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -163,10 +163,12 @@ test('a project\'s Add task goes to Project end, unless Add to milestone puts th
   if (!phone) return;
   await textSize(page, 53);
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
-  await expectNoSideways(editor);
+  const fits = () => editor.evaluate((e) => e.scrollWidth <= e.clientWidth);
+  expect(await fits()).toBe(true);
   await to.click();
-  await expectNoSideways(editor);
-  expect((await off.boundingBox())!.y).toBeGreaterThanOrEqual((await choice.boundingBox())!.y + (await choice.boundingBox())!.height);
+  expect(await fits()).toBe(true);
+  const field = (await choice.boundingBox())!;
+  expect((await off.boundingBox())!.y).toBeGreaterThanOrEqual(field.y + field.height);
   await off.click();
   await expect(to).toBeFocused();
 });

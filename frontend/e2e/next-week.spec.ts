@@ -5,7 +5,7 @@ import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { processTo } from './journeys/journey';
 import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
-import { expectTapTarget, openSeeded, pane, startPlanningOnToday } from './seed';
+import { expectTapTarget, openSeeded, pane, sendTo, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -144,14 +144,13 @@ test("Capture's Add details offers the weeks once Send to is One offs, and the t
   await capture.getByRole('combobox', { name: /^Capture to/ }).fill('Return the library books');
   await capture.getByRole('button', { name: 'Add details' }).click();
   await expect(capture.getByRole('group', { name: 'Add to a week' })).toHaveCount(0);
-  await capture.getByLabel('Send to').selectOption({ label: 'One offs' });
+  await sendTo(page, 'One offs');
   const next = capture.getByRole('button', { name: 'Add to next week' });
   if (phone) await expectTapTarget(next);
   await next.click();
   await expect(next).toHaveAttribute('aria-pressed', 'true');
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
   else {
-    await expect(capture.getByText('Saves to One offs, next week')).toBeVisible();
     await capture.getByRole('combobox', { name: 'Capture to One offs' }).press('Enter');
   }
   await expect(phone ? page.locator('.toast') : capture.getByRole('status')).toContainText('Saved to One offs, next week');

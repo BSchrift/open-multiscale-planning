@@ -890,7 +890,8 @@ button.lrowtitle:focus-visible::after {
   gap: var(--space-1);
 }
 
-.formrow > label {
+.formrow > label,
+.fieldlabel {
   color: var(--ink-2);
   font-size: var(--fs-label);
 }

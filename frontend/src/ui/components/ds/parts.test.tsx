@@ -762,6 +762,16 @@ describe('SheetHead', () => {
     expect(close).toHaveClass('btn-icon');
     expect(close).toHaveTextContent('');
   });
+
+  it('has the × on phone too at the largest text, so its head is one line', () => {
+    large.on = true;
+    render(
+      <On layout="phone">
+        <SheetHead title="Belongs to" onClose={() => {}} />
+      </On>,
+    );
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('btn-icon');
+  });
 });
 
 describe('PlacePicker', () => {

@@ -21,7 +21,9 @@ export function ActionBar(props: { primary?: ReactNode; secondary?: ReactNode; q
   const stacked = large || tight;
   useLayoutEffect(() => {
     const el = row.current;
-    if (!el) return;
+    // Stacked at the large text sizes whatever fits. Measuring there would draw it side by side for a moment, which
+    // shortens a sheet scrolled to its end, so what's in it moves under the finger as it's pressed.
+    if (!el || large) return;
     const measure = () => {
       // Side by side while it's measured, before anything is drawn: stacked, each button is as wide as the bar.
       const was = el.dataset.stacked;

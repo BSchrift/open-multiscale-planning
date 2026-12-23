@@ -272,11 +272,36 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   in a form whose labels sit above their fields, `className="stacked"` puts "Add to" above the pills in the label style.
   It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
   toggle the pills while one has focus.
-- **`Segmented`**: two or three views of one thing, such as Calendar and List. New choices use `ChoiceField`.
+- **`Segmented`**: two or three views of one thing, such as Calendar and List. New choices use `ChoiceField`. `wide`
+  makes it as wide as the fields around it, its choices sharing the width.
+- **A task's day and time** (`TimeFields`, with `.whenfield`, `.whenline` and `.whenadd` in `shell.css`): one section in
+  Capture, the task popup and One offs' add form. Day, then Add time or Time, then Deadline. Each label sits above its
+  fields, or in desktop's Capture in the column Time estimate's label is in, every control starting at one edge. A field
+  and its Clear button share a line and a height, the button at the line's end, so Clear day sits over Clear time; at
+  the larger text sizes each field takes the whole width and the Clear button a line of its own at the end, Day's and
+  Time's together. Add day, Add end date, Add time and Add end time are quiet buttons under what they add to. Time is
+  "Time", and a `wide` `Segmented` chooses Time range or Set time. A set time is one time, Starts at, labelled over it,
+  until Add end time (once there's a start) shows Ends at beside it, also labelled; a range is two times either side of
+  "to". Ends at is never kept: it's the start and the Time estimate together, and typing an end sets the estimate. Its
+  label says the length too, "Ends at · 1h", since the estimate's slider may be off screen; an Ends at emptied goes back
+  to Add end time, the estimate as it was. Add tag lines up with them, its plus as big and growing with the text alike.
+  Capture shows no Deadline with a time, since its start places a block; the popup and the form keep it with a set
+  time, which places itself only when that time is free. In Capture, Day is a `FormRow` whose `FieldButton` says the day in
+  words (Today, Tomorrow, Thu Dec 3) and opens the platform's date picker; Add day and Add details are quiet buttons with a
+  plus, in its foot's `ActionBar` on desktop; Clear day and Clear time are icon buttons.
+- **Capture** (`screens/capture`): on phone a `Sheet` with `SheetHead`, titled Capture, which drags it down to close; on
+  desktop a palette that joins the layer stack as a sheet does, the rest of the screen inert, and never taller than the
+  window, its form scrolling as a sheet's does. Its foot is an `ActionBar` in a `PinnedBar`: Cancel, then the one filled
+  Save with its `Keycap`, off until there's a name. Its field says "Type a thought" and is named "Capture to {place}";
+  "Saves to {place}" shows above the buttons until Add details shows Send to, a `FormRow` holding a `PlacePicker`: Inbox and
+  One offs, then each goal over its projects, their milestones and its own tasks. Every label sits above its field. The list
+  of tasks you have shows only while what's typed matches one.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
-- **Sliders**: `EstimateSlider` sets a time estimate or an aim. Every `<input type="range">` takes one look from
-  `shell.css`: a 6px `--line` track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under
-  3:1. The hour slider in Settings draws its own two handles.
+- **Sliders**: `EstimateSlider` sets a time estimate or an aim. Its value keeps the width of its none label, such as
+  No estimate, whatever it reads, so the track keeps its length and place; on phone the label takes its words' room
+  first, on one line at the usual sizes. Every `<input type="range">` takes one look from `shell.css`: a 6px `--line`
+  track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under 3:1. The hour slider in
+  Settings draws its own two handles.
 - **`Card`**: a section card named by its heading at Heading size, with one meta line under it and one trailing action
   beside it: `<Card title="To schedule" meta="3 to place" action={<Button variant="quiet">Plan today</Button>}>`.
   Padded at `--pad-card`; a card whose rows run edge to edge pads only its head. No card inside a card.
@@ -473,8 +498,9 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   bottom on `--raised` with a hairline above. An editor is `tall`; a picker keeps its content's height. A sheet over a
   sheet dims the one under it. Its opening motion is above, under Motion.
 - **`SheetHead`**: a sheet's head: on phone a grabber, the title centred and the word Close at the trailing edge; on
-  desktop the title at the start and a × named Close at the end. `close="icon"` keeps the × on phone. On phone the whole
-  head drags the sheet down to close it.
+  desktop the title at the start and a × named Close at the end. `close="icon"` keeps the × on phone, and at the largest
+  text every head has it, on one line with the title at the start. On phone the whole head drags the sheet down to close
+  it.
 - **The layer stack** (`useDialogFocus`, `useLayer`): every layer over the page (a sheet, a dialog, a popover, a menu,
   Process, Capture, Search) takes the next `data-layer` in the order it opened, and only the newest answers Esc. While
   it's open, everything beside it up to the layout's root is inert, sparing its scrim and live regions (`data-live`, such

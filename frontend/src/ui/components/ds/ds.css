@@ -301,6 +301,21 @@
   min-height: var(--tap);
 }
 
+/* Wide: as wide as the fields around it, its choices sharing the width. */
+.seg.segwide {
+  display: flex;
+}
+
+.seg.segwide > button {
+  flex: 1 1 0;
+}
+
+/* One to a line there, each as tall as its words. */
+:root[data-text='large'] .seg.segwide > button {
+  flex: none;
+  width: 100%;
+}
+
 .seg > button {
   display: inline-flex;
   align-items: center;
@@ -635,13 +650,19 @@
   justify-self: end;
 }
 
-/* At large text the title takes a line of its own, with Close under it. */
+/* At large text the title starts the line and the × ends it. */
 :root[data-text='large'] .sheethead.phone {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
-:root[data-text='large'] .sheethead.phone > * {
+:root[data-text='large'] .sheethead.phone h2 {
   grid-column: 1;
+  text-align: start;
+  overflow-wrap: break-word;
+}
+
+:root[data-text='large'] .sheethead.phone .sheetclose {
+  grid-column: 2;
 }
 
 .grabber {

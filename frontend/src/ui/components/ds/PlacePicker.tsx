@@ -10,6 +10,7 @@ import { count, mark, optionId, SearchList, step } from '../SearchList';
 import type { Choice, ChoiceGroup } from '../SearchList';
 import { Button } from './Button';
 import { FieldButton } from './Form';
+import type { FieldProps } from './Form';
 import { KindMark } from './Kinds';
 import type { Kind } from './Kinds';
 import './parts.css';
@@ -122,7 +123,8 @@ export function PlaceList(props: ListProps) {
   );
 }
 
-export function PlacePicker(props: ListProps) {
+/** `value` is what the field shows where the chosen place's own name isn't the whole of it, as a milestone's with its project. */
+export function PlacePicker(props: ListProps & { value?: string; field?: Partial<FieldProps> }) {
   const [open, setOpen] = useState(false);
   const chosen = props.groups.flatMap((g) => g.places).find((p) => p.id === props.chosen);
   const close = () => setOpen(false);
@@ -130,7 +132,8 @@ export function PlacePicker(props: ListProps) {
     <div className="placefield">
       <FieldButton
         label={props.label}
-        value={chosen?.name ?? 'Choose'}
+        value={props.value ?? chosen?.name ?? 'Choose'}
+        {...(props.field ? { field: props.field } : {})}
         empty={!chosen}
         lead={chosen?.kind && <KindMark kind={chosen.kind} />}
         opens="dialog"

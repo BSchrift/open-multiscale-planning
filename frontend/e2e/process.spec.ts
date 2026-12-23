@@ -1,7 +1,7 @@
 import { chooseFromMenu, expect, menuShown, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { deleteFromProcess, fromPlaceList, processTo } from './journeys/journey';
-import { expectTapTarget, oneOffRow, openSeeded, pane, textSize } from './seed';
+import { expectTapTarget, oneOffRow, openSeeded, pane, sendTo, textSize } from './seed';
 import type { Seed } from './seed';
 import { waitingSheet } from './today';
 
@@ -581,7 +581,7 @@ test('Time under the name and Add details send a task with its time straight to 
   const capture = await openCapture(page, phone);
   await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Return the books');
   // Time shows before Add details, one Tab from the name on desktop.
-  const slider = capture.getByRole('slider', { name: 'Estimate' });
+  const slider = capture.getByRole('slider', { name: 'Time estimate' });
   await expect(slider).toHaveAttribute('aria-valuetext', 'No estimate');
   if (phone) await slider.focus();
   else await page.keyboard.press('Tab');
@@ -594,12 +594,11 @@ test('Time under the name and Add details send a task with its time straight to 
   await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', '1h');
   await capture.getByRole('button', { name: 'Add details' }).click();
-  await expect(capture.getByRole('slider', { name: 'Estimate' })).toHaveCount(1);
-  await capture.getByLabel('Send to').selectOption({ label: 'One offs' });
+  await expect(capture.getByRole('slider', { name: 'Time estimate' })).toHaveCount(1);
+  await sendTo(page, 'One offs');
   const field = capture.getByRole('combobox', { name: 'Capture to One offs' });
   await expect(field).toHaveValue('Return the books');
   await expect(slider).toHaveAttribute('aria-valuetext', '1h');
-  if (!phone) await expect(capture.getByText('Saves to One offs')).toBeVisible();
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
   else await field.press('Enter');
   await expect(phone ? toast(page) : capture.getByRole('status')).toContainText('Saved to One offs');

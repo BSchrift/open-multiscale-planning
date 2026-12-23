@@ -334,10 +334,15 @@
 }
 
 /* Icons in the slot grow with its text. */
-.tagslot .btn .ico,
-.tagfieldsec > .btn .ico {
+.tagslot .btn .ico {
   width: max(var(--icon-sm), 1em);
   height: max(var(--icon-sm), 1em);
+}
+
+/* Add tag's plus as big as Add time's above it (shell.css, .whenadd), so the two line up, words and all. */
+.tagfieldsec > .btn .ico {
+  width: max(var(--icon-md), 1em);
+  height: max(var(--icon-md), 1em);
 }
 
 /* At the accessibility text sizes the button takes a line of its own, its pills still on one line, and Show all and

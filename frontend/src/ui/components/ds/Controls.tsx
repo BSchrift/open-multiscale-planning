@@ -45,10 +45,19 @@ export function Switch(props: {
   );
 }
 
-/** Two or three views of one thing, such as Calendar and List: a group of buttons with the chosen one pressed. */
-export function Segmented<T extends string>(props: { label: string; options: readonly (readonly [NoInfer<T>, string])[]; value: T; onChange(value: T): void }) {
+/**
+ * Two or three views of one thing, such as Calendar and List: a group of buttons with the chosen one pressed. Wide, it's
+ * as wide as the fields around it, its choices sharing the width.
+ */
+export function Segmented<T extends string>(props: {
+  label: string;
+  options: readonly (readonly [NoInfer<T>, string])[];
+  value: T;
+  onChange(value: T): void;
+  wide?: boolean;
+}) {
   return (
-    <div className="seg" role="group" aria-label={props.label}>
+    <div className={props.wide ? 'seg segwide' : 'seg'} role="group" aria-label={props.label}>
       {props.options.map(([value, text]) => (
         <button key={value} type="button" aria-pressed={props.value === value} onClick={() => props.onChange(value)}>
           {props.value === value && <Icon name="done" size={16} />}

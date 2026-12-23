@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectBelongs, expectTapTarget, go, openSeeded, pane } from './seed';
+import { expectBelongs, expectTapTarget, go, openSeeded, pane, sendTo } from './seed';
 import { closeWaiting, nowCard, openBlock, phoneView, waitingSheet } from './today';
 import type { Seed } from './seed';
 
@@ -242,6 +242,28 @@ test("the Now card, or on phone a selected block's Details, a To schedule card a
   await expect(popup).toBeVisible();
 });
 
+// At 200% zoom or in a short window the desktop palette still fits: its body scrolls and Cancel and Save stay in reach.
+test('in a short window the desktop palette fits it, its body scrolling while Save stays put', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'the palette is desktop Capture');
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, records);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ }).click();
+  const capture = page.getByRole('dialog', { name: 'Capture' });
+  await capture.getByRole('combobox', { name: /^Capture to/ }).fill('Draft the appendix');
+  await capture.getByRole('button', { name: 'Add details' }).click();
+  await expect(capture.getByRole('textbox', { name: 'Description' })).toBeAttached();
+  const box = (await capture.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(400);
+  const save = capture.getByRole('button', { name: /^Save/ });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  const at = (await save.boundingBox())!.y;
+  const body = capture.locator('form').first();
+  await body.evaluate((f) => f.scrollTo(0, f.scrollHeight));
+  await expect.poll(() => body.evaluate((f) => f.scrollTop)).toBeGreaterThan(0);
+  expect((await save.boundingBox())!.y).toBe(at);
+});
+
 test("Capture shows Time under the name, and Add details opens under it with Send to, takes a description, and keeps Save in reach", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await page.clock.install({ time: NOW });
@@ -253,7 +275,7 @@ test("Capture shows Time under the name, and Add details opens under it with Sen
   // A new title, matching no task, so no list opens, which on phone would take Time into Add details.
   await field.fill('Draft the appendix');
   // Time is there before Add details, under the name and above the toggle.
-  const time = capture.getByRole('slider', { name: 'Estimate' });
+  const time = capture.getByRole('slider', { name: 'Time estimate' });
   await expect(time).toBeVisible();
   expect((await field.boundingBox())!.y).toBeLessThan((await time.boundingBox())!.y);
   if (phone) expect((await time.boundingBox())!.y).toBeLessThan((await capture.getByRole('button', { name: 'Add details' }).boundingBox())!.y);
@@ -265,21 +287,18 @@ test("Capture shows Time under the name, and Add details opens under it with Sen
     await expect(time).toBeFocused();
   }
   await capture.getByRole('button', { name: 'Add details' }).click();
-  await expect(capture.getByRole('slider', { name: 'Estimate' })).toHaveCount(1);
+  await expect(capture.getByRole('slider', { name: 'Time estimate' })).toHaveCount(1);
   if (!phone) {
     await field.focus();
     await page.keyboard.press('Tab');
     await expect(time).toBeFocused();
   }
   const top = async (l: Locator) => (await l.boundingBox())!.y;
-  const order = [capture.getByRole('slider', { name: 'Estimate' }), capture.getByLabel('Send to')];
-  await capture.getByLabel('Send to').selectOption({ label: 'Report' });
-  order.push(capture.getByRole('combobox', { name: 'Milestone' }), capture.getByRole('textbox', { name: 'Description' }));
-  await capture.getByRole('combobox', { name: 'Milestone' }).selectOption({ label: 'Drafts' });
+  await sendTo(page, 'Report, Drafts');
+  const order = [capture.getByRole('slider', { name: 'Time estimate' }), capture.getByRole('button', { name: /^Send to, / }), capture.getByRole('textbox', { name: 'Description' })];
   const tops = [];
   for (const l of order) tops.push(await top(l));
-  if (phone) expect(tops).toEqual([...tops].sort((a, b) => a - b));
-  else expect(tops[0]! < tops[1]! && tops[1] === tops[2] && tops[2]! < tops[3]!).toBe(true);
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
   const description = capture.getByRole('textbox', { name: 'Description' });
   await description.fill('Use the **Q3 numbers** first.');
   if (phone) {

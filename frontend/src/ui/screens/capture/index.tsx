@@ -1129,8 +1129,8 @@ function DesktopSheet(props: { fade: boolean; onClose(): void; anchor?(): DOMRec
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   // Beside the draft, on the side with room, its top level with the draft's. A draft too wide for either side, as on
   // Today's timeline, has it below, or above where there's no room below. Kept on screen, and placed again after each
-  // render, since Add details makes it taller.
-  useLayoutEffect(() => {
+  // render, and as it grows, since Add details unfolds over several frames with no render of its own.
+  const place = () => {
     const at = props.anchor?.();
     const el = ref.current;
     if (!at || !el) return;
@@ -1145,7 +1145,18 @@ function DesktopSheet(props: { fade: boolean; onClose(): void; anchor?(): DOMRec
     }
     el.style.left = `${Math.max(BESIDE_PX, Math.min(x, innerWidth - w - BESIDE_PX))}px`;
     el.style.top = `${Math.max(BESIDE_PX, Math.min(y, innerHeight - h - BESIDE_PX))}px`;
+  };
+  const placed = useRef(place);
+  useLayoutEffect(() => {
+    placed.current = place;
+    place();
   });
+  useLayoutEffect(() => {
+    if (!ref.current || typeof ResizeObserver === 'undefined') return;
+    const sized = new ResizeObserver(() => placed.current());
+    sized.observe(ref.current);
+    return () => sized.disconnect();
+  }, [ref]);
   return (
     <div ref={ref} className={`capsheet${props.fade ? ' fade' : ''}`} role="dialog" aria-modal="true" aria-label="Capture" tabIndex={-1}>
       {props.children}

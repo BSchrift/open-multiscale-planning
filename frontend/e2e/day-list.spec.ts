@@ -81,10 +81,12 @@ test.describe('phone', () => {
     // Scrolled from where the day opened, it's its heading alone, and a tap opens it again without moving the day.
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
     await expect(circles(band)).toHaveCount(0);
-    const nine = (await page.locator('.dayhr', { hasText: /^9pm$/ }).boundingBox())!.y;
     await expectTapTarget(fold);
     await page.screenshot({ path: shots('phone-scrolled-light') });
-    await fold.click();
+    const nine = (await page.locator('.dayhr', { hasText: /^9pm$/ }).boundingBox())!.y;
+    // Tapped where it is: a click by its locator first scrolls it clear of the page's scroll padding, which a finger doesn't.
+    const at = (await fold.boundingBox())!;
+    await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
     await expect(circles(band)).toHaveCount(3);
     expect((await page.locator('.dayhr', { hasText: /^9pm$/ }).boundingBox())!.y).toBeCloseTo(nine, 0);
     // What the day brings into view stops clear of it: the page's scroll padding and the day's own scroll margin.

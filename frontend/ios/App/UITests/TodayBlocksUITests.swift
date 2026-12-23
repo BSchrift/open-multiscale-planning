@@ -92,7 +92,6 @@ final class TodayBlocksUITests: ShellTestCase {
         app.tap(card, until: best)
         app.tap(best)
         gone(best)
-        app.tapWeb("Cancel")
         gone(card)
         app.tapLabeled("Close")
         gone(waiting)

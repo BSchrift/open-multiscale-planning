@@ -66,6 +66,8 @@ async function openOnPhone(page: Page) {
 }
 
 const sheet = (page: Page, count: number) => page.getByRole('dialog', { name: `${count} ${count === 1 ? 'block' : 'blocks'} to answer` });
+/** Its rows, a group each round the answers' own group. */
+const rows = (dialog: Locator) => dialog.locator('.missrow');
 const focusedRow = (page: Page) => page.evaluate(() => document.activeElement?.closest('[role="group"]')?.getAttribute('aria-label'));
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
@@ -74,7 +76,7 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   const errors = await open(page);
   const dialog = sheet(page, 6);
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('group')).toHaveText([/^Draft chapter five/, /^Email the editor/, /^Pay the water bill/, /^Draft chapter five/, /^Piano/, /^Book the dentist/]);
+  await expect(rows(dialog)).toHaveText([/^Draft chapter five/, /^Email the editor/, /^Pay the water bill/, /^Draft chapter five/, /^Piano/, /^Book the dentist/]);
   await expect(page.getByRole('button', { name: /None of them/ })).toHaveCount(0);
 
   // 440px wide, centred once it has faded in, no taller than 70% of the window.
@@ -90,14 +92,14 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   await expect.poll(() => focusedRow(page)).toBe('Draft chapter five');
   for (let i = 0; i < 25; i++) await page.keyboard.press('Tab');
   expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
-  await dialog.getByRole('group').first().focus();
+  await rows(dialog).first().focus();
 
   // No key to decode: each answer says its word beside its icon.
   await expect(dialog.getByRole('button', { name: 'What the icons mean' })).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Partly: Draft chapter five' }).first()).toHaveText('Partly');
 
   // 1 finishes the focused row; the chapter's later block goes with it, and Undo brings both back.
-  await dialog.getByRole('group').first().focus();
+  await rows(dialog).first().focus();
   await page.keyboard.press('1');
   await expect(page.getByText('Answered Draft chapter five with Done and removed 1 later block.')).toBeVisible();
   await expect(sheet(page, 4)).toBeVisible();
@@ -106,7 +108,7 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   await expect(sheet(page, 6)).toBeVisible();
 
   // 2 asks how much is left inside the dialog; Back changes nothing.
-  await dialog.getByRole('group').first().focus();
+  await rows(dialog).first().focus();
   await page.keyboard.press('2');
   const step = page.getByRole('dialog', { name: 'How much is left?' });
   await expect(step).toBeVisible();
@@ -118,7 +120,7 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
 
   // S, Space, arrows and A in Select mode, then 3 answers every ticked row, with one Undo.
   const five = sheet(page, 5);
-  await five.getByRole('group').first().focus();
+  await rows(five).first().focus();
   await page.keyboard.press('s');
   await expect(five.getByRole('status')).toHaveText('0 selected');
   await page.keyboard.press('Space');
@@ -163,7 +165,7 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   await dialog.getByRole('button', { name: 'Not done: Email the editor' }).click();
   await expect(page.getByText('Answered Email the editor with Not done and moved it to To schedule.')).toBeVisible();
   const four = sheet(page, 4);
-  await expect(four.getByRole('group')).toHaveCount(4);
+  await expect(rows(four)).toHaveCount(4);
 
   await four.getByRole('button', { name: 'Select', exact: true }).click();
   await four.getByRole('checkbox', { name: 'Pay the water bill' }).check();

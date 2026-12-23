@@ -43,6 +43,7 @@ export function AddTo(props: { disabled: boolean; pending: boolean; onAdd(place:
         <PlacePicker
           label="Add to"
           anchor={button.current}
+          start
           groups={groups}
           value={null}
           onChoose={(key) => {

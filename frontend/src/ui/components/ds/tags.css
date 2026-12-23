@@ -366,14 +366,14 @@
   }
 }
 
-/* On phone a chosen tag is never cut: the button takes the row, its pill at its full name and wrapping whole, with
-   "or 1 more" after it, and Show all and the count go to the next line. */
+/* On phone a chosen tag is never cut: the slot takes the row, its pill at its full name and wrapping whole, with
+   "or 1 more" after it, and Show all and the count go to the next line where they don't fit after it. */
 [data-layout='phone'] .tagslot:has(.tagfilterbtn.pills) {
   flex-basis: 100%;
 }
 
 [data-layout='phone'] .tagslotwrap:has(.tagfilterbtn.pills) {
-  flex-basis: 100%;
+  flex: 0 1 auto;
   max-width: 100%;
 }
 

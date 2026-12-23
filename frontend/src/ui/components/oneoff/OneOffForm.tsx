@@ -391,7 +391,8 @@ export function OneOffForm(props: {
   const buttons = (
     <ActionBar
       primary={
-        <Button variant="primary" type="submit" form={formId}>
+        // Folded it's one of the page's actions; with a title it's what the form is for.
+        <Button variant={folded ? 'secondary' : 'primary'} type="submit" form={formId}>
           Add one off
         </Button>
       }

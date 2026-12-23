@@ -11,6 +11,10 @@
 [data-layout] .oneoffform.folded > .actionbar {
   margin-top: calc(var(--lh-label) + var(--space-1));
 }
+/* Wide enough on phone for the seven days on one line. */
+[data-layout='phone'] .oneoffform.folds {
+  padding-inline: var(--space-3);
+}
 :root[data-text='large'] [data-layout] .oneoffform.folds.folded {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -142,7 +146,10 @@
 }
 /* Each button keeps its words on one line, and the last wraps under when they don't all fit. */
 :root:not([data-text='large']) .oodate > .btnrow > .btn {
-  flex-shrink: 0;
+  flex: 0 0 auto;
+}
+:root:not([data-text='large']) .oodate > .btnrow > .btn.grow {
+  flex-grow: 1;
 }
 /* At the large text sizes the editor takes the row's whole width, under its tick. */
 :root[data-text='large'] [data-layout='phone'] .tickrow .oodate {

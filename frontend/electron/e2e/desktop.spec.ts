@@ -506,14 +506,14 @@ test('Appearance in Settings sets the native theme and the window background, an
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Skip' }).click();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click();
-  const appearance = page.getByRole('group', { name: 'Appearance' });
+  const appearance = page.getByRole('radiogroup', { name: 'Appearance' });
   expect((await native(running)).source).toBe('system');
 
-  await appearance.getByRole('button', { name: 'Dark' }).click();
+  await appearance.getByRole('radio', { name: 'Dark' }).click();
   await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#0d0e10' });
-  await appearance.getByRole('button', { name: 'Light' }).click();
+  await appearance.getByRole('radio', { name: 'Light' }).click();
   await expect.poll(() => native(running)).toEqual({ source: 'light', background: '#efefea' });
-  await appearance.getByRole('button', { name: 'Dark' }).click();
+  await appearance.getByRole('radio', { name: 'Dark' }).click();
   await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#0d0e10' });
   await running.close();
 
@@ -539,7 +539,7 @@ test("Export diagnostic log in Settings saves the file where it's put, as a down
     saveTo,
   );
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('region', { name: 'Diagnostics' }).getByRole('button', { name: 'Export diagnostic log' }).click();
+  await page.getByRole('region', { name: 'About' }).getByRole('button', { name: 'Export diagnostic log' }).click();
   expect(await saved).toMatch(/^multiscale-diagnostics-\d{4}-\d{2}-\d{2}\.json completed$/);
   const file = JSON.parse(readFileSync(saveTo, 'utf8'));
   expect(file).toMatchObject({ file: 'multiscale-diagnostic-log', device: { platform: 'electron', database: 'better-sqlite3 in the main process' } });
@@ -561,18 +561,18 @@ test('a new capture shortcut from Settings replaces the old one, shows in the tr
     electronApp.evaluate(({ globalShortcut }) => [globalShortcut.isRegistered('Control+Alt+Shift+K'), globalShortcut.isRegistered('Shift+Command+Space')]);
   const settings = async () => {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click();
-    return page.getByRole('region', { name: 'Capture shortcut' });
+    return page.getByRole('region', { name: 'Keyboard' });
   };
 
   let section = await settings();
-  await expect(section.getByText(/^Opens capture from anywhere: ⇧⌘Space/)).toBeVisible();
-  await section.getByRole('button', { name: 'Change' }).click();
+  await expect(section.locator('.keycap', { hasText: '⇧⌘Space' })).toBeVisible();
+  await section.getByRole('button', { name: 'Change capture shortcut' }).click();
   // Escape leaves it as it was.
   await section.getByRole('button', { name: 'Press the new keys, or Escape' }).press('Escape');
-  await section.getByRole('button', { name: 'Change' }).click();
+  await section.getByRole('button', { name: 'Change capture shortcut' }).click();
   await section.getByRole('button', { name: 'Press the new keys, or Escape' }).press('Control+Alt+Shift+KeyK');
   await expect(section.getByRole('status')).toHaveText(/^Capture opens with ⌃⌥⇧K.* now\.$/);
-  await expect(section.getByText(/^Opens capture from anywhere: ⌃⌥⇧K/)).toBeVisible();
+  await expect(section.locator('.keycap', { hasText: '⌃⌥⇧K' })).toBeVisible();
   expect(await registered(running)).toEqual([true, false]);
 
   const items = await running.evaluate(() => globalThis.trayMenu.items.map((i) => ({ label: i.label, accelerator: i.accelerator ?? null, role: i.role ?? null })));
@@ -592,7 +592,7 @@ test('a new capture shortcut from Settings replaces the old one, shows in the tr
   ({ app: running, page } = await launch());
   expect(await registered(running)).toEqual([true, false]);
   section = await settings();
-  await expect(section.getByText(/^Opens capture from anywhere: ⌃⌥⇧K/)).toBeVisible();
+  await expect(section.locator('.keycap', { hasText: '⌃⌥⇧K' })).toBeVisible();
   await section.getByRole('button', { name: 'Use Shift Command Space' }).click();
   await expect(section.getByRole('status')).toHaveText(/^Capture opens with ⇧⌘Space.* now\.$/);
   expect(await registered(running)).toEqual([false, true]);

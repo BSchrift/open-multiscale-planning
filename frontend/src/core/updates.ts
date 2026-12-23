@@ -87,6 +87,9 @@ export interface NativeUpdates {
   app?: NativeAppUpdates;
 }
 
+/** A version as people read it: the day its bundle was built, the same on every device, such as 2026.12.15. */
+export const buildVersion = (build: number): string => new Date(build * 1000).toISOString().slice(0, 10).replaceAll('-', '.');
+
 export type UpdateStatus =
   | { state: 'idle' | 'checking' | 'current' }
   /** Downloaded: it runs from the next launch, or now on apply. */

@@ -1,6 +1,7 @@
 // What needs attention after plans meet the day: Needs a new time, Still want this?, the missed blocks after time away,
 // and Shift rest of today. All computed from records and never stored, so they can't drift from what happened.
 
+import { closedDays } from './closedDays';
 import { addDays, blockMinutes, formatDate, formatMinutes, instantMs, localDate, localToMs, nowInstant, today, toInstant, weekday } from './dates';
 import type { Clock } from './clock';
 import { applyPlanChange } from './plan';
@@ -186,8 +187,7 @@ export function conflictKey(conflict: BlockConflict | BlockOverrun): string {
 /** Whether these hours are closed today to a block's kind of work. Practices count as projects, as placing them does. */
 function closedToday(a: AvailabilityBlock, date: LocalDate, block: BlockRow): boolean {
   if (a.from === a.to || !(block.task_kind === 'one_off' ? a.one_offs : a.projects)) return false;
-  const weekend = weekday(date) >= 5;
-  return a.days === 'all' || (a.days === 'weekends') === weekend;
+  return closedDays(a).includes(weekday(date));
 }
 
 /**

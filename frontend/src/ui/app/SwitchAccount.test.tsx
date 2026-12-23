@@ -43,8 +43,9 @@ describe('switching accounts', () => {
       expect(dialog).toHaveAttribute('data-layer');
       expect(within(dialog).getByText(QUESTION)).toBeVisible();
       expect(within(dialog).getByText("2 changes haven't synced and will be lost.")).toBeVisible();
-      // The dialog itself has focus, so Enter can't erase by accident, and the warning is read out with its name.
-      expect(dialog).toHaveFocus();
+      // Cancel has focus, so Enter can't delete by accident, and the warning is read out with the dialog's name.
+      expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+      expect(within(dialog).getByRole('button', { name: 'Close' })).toBeVisible();
       expect(dialog).toHaveAccessibleDescription(`${QUESTION} 2 changes haven't synced and will be lost.`);
       expect(within(dialog).getByRole('button', { name: 'Yes, delete and sign in' })).toBeVisible();
       expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeVisible();
@@ -110,8 +111,8 @@ describe('switching accounts', () => {
       await waitFor(() => expect(screen.queryByRole('dialog', { name: "Delete this device's data?" })).toBeNull());
       if (layout === 'phone') await userEvent.click(await screen.findByRole('button', { name: 'More' }));
       await userEvent.click(await screen.findByRole('button', { name: /^Settings/ }));
-      const group = within(await screen.findByRole('region', { name: 'Appearance' })).getByRole('group', { name: 'Appearance' });
-      expect(within(group).getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+      const group = within(await screen.findByRole('region', { name: 'Appearance' })).getByRole('radiogroup', { name: 'Appearance' });
+      expect(within(group).getByRole('radio', { name: 'Dark' })).toBeChecked();
       expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
       expect(t.platform.appearances.at(-1)).toBe('dark');
       expect(localStorage.getItem('multiscale.appearance')).toBe('dark');

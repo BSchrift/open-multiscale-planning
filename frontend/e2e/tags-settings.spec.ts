@@ -30,7 +30,7 @@ async function open(page: Page, phone: boolean) {
   if (phone) {
     await nav(page).getByRole('button', { name: 'More' }).click();
     await pane(page, 'More').getByRole('button', { name: /^Settings/ }).click();
-    await settings(page).getByRole('button', { name: 'Tags', exact: true }).click();
+    await settings(page).getByRole('region', { name: 'Tags' }).getByRole('button').click();
     await expect(settings(page).getByRole('heading', { name: 'Tags', level: 1 })).toBeFocused();
   } else {
     await nav(page).getByRole('button', { name: 'Settings' }).click();

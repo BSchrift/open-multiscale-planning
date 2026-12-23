@@ -12,7 +12,7 @@ import { useApp, useMutation, useNow, useQuery, useStickyState, useToday } from 
 import { isSignedIn, syncStatus } from '../../../core/sync';
 import { PlanCard } from '../../components/planning/PlanCard';
 import { StretchRow } from '../../components/planning/StretchRow';
-import { useFocusLanding } from '../../components/useFocusLanding';
+import { firstControl, useFocusLanding } from '../../components/useFocusLanding';
 import { blockAhead, coveredWeek, makeDuePlanningTasks, stretchRow } from '../../../core/planning';
 import { DoneLine } from '../done/DoneLine';
 import { useCalendarCall } from '../settings/useCalendarCall';
@@ -26,11 +26,12 @@ import { beforeThisWeek, dayList } from '../../../core/dayList';
 import { ToSchedule } from './ToSchedule';
 import { PlacingDay, PlanTodayPanel } from './PlanToday';
 import type { DayPlacing, Offered } from './PlanToday';
+import { ReminderAsk } from './ReminderAsk';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { usePrompts, usePutAway } from './usePrompts';
 import type { PutAway } from './usePrompts';
 import { NextUp } from './Views';
-import { firstControl, PhoneToday } from './Phone';
+import { PhoneToday } from './Phone';
 import './today.css';
 import { Button } from '../../components/ds/Button';
 
@@ -171,6 +172,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       {planning && <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />}
       {shown && <PlanCard card={shown} />}
       <Alerts alerts={alerts} />
+      <ReminderAsk />
       {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
       {unplanned && !work ? (
         <NextUp data={data} />

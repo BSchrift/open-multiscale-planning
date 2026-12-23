@@ -12,6 +12,8 @@ const NOW = new Date('2026-11-02T20:00:00Z'); // Monday 2pm.
 
 const settings = (page: Page) => pane(page, 'Settings');
 const section = (page: Page, name: string) => settings(page).getByRole('region', { name });
+/** Part of the Planning group. */
+const part = (page: Page, name: string) => section(page, 'Planning').getByRole('group', { name });
 
 async function goSettings(page: Page, phone: boolean) {
   const nav = page.getByRole('navigation', { name: 'Main' });
@@ -43,12 +45,14 @@ async function reload(page: Page, phone: boolean) {
   await goSettings(page, phone);
 }
 
-test('Settings has each section in order, Keyboard and Tags on desktop alone, Capture shortcut in the Mac app alone, and ends with a link to the source code', async ({ page }, info) => {
+test('Settings has its groups in order, each title in its card, Keyboard on desktop alone, and a link to the source code', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
-  // Capture shortcut is the Mac app's, and Updates a signed app's.
-  const sections = ['Account', 'Unavailable hours', 'Planning cadence', 'Google Calendar', 'Away dates', 'Reminders', 'Appearance', ...(phone ? [] : ['Keyboard', 'Tags']), ...(onMac ? ['Capture shortcut'] : []), 'Data retention', 'Diagnostics'];
-  await expect(settings(page).getByRole('heading', { level: 2 })).toHaveText(sections);
+  const groups = ['Account', 'Planning', 'Google Calendar', 'Reminders', 'Appearance', ...(phone ? [] : ['Keyboard']), 'Tags', 'About'];
+  await expect(settings(page).getByRole('heading', { level: 2 })).toHaveText(groups);
+  await expect(settings(page).locator('.card h2')).toHaveCount(groups.length);
+  // The Mac app's capture shortcut is Keyboard's first row.
+  if (!phone) await expect(section(page, 'Keyboard').getByText('Capture shortcut')).toHaveCount(onMac ? 1 : 0);
   const source = settings(page).getByRole('link', { name: 'Source code' });
   await expect(source).toHaveAttribute('href', 'https://github.com/BSchrift/open-multiscale-planning');
   // A new tab in a browser, and the system browser in the apps.
@@ -60,7 +64,7 @@ test('Settings has each section in order, Keyboard and Tags on desktop alone, Ca
 test('desktop: Keyboard turns single-key shortcuts on for this device, and they stay on after a reload', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'Keyboard shortcuts are for the desktop card.');
   const errors = await open(page, false);
-  const keys = section(page, 'Keyboard').getByRole('checkbox', { name: 'Single-key shortcuts' });
+  const keys = section(page, 'Keyboard').getByRole('switch', { name: 'Single-key shortcuts' });
   await expect(keys).not.toBeChecked();
   await keys.check();
   await reload(page, false);
@@ -77,16 +81,16 @@ test('Reminders: Notify at block start, Ask at block end and the planning remind
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   const rem = section(page, 'Reminders');
-  const toggles = ['Notify at block start', 'Ask at block end', "Remind me when next week's planning has no time"].map((name) => rem.getByRole('checkbox', { name }));
+  const toggles = ['Notify at block start', 'Ask at block end', "Remind me when next week's planning has no time"].map((name) => rem.getByRole('switch', { name }));
   for (const toggle of toggles) {
     await expect(toggle).toBeChecked();
-    if (phone) await expectTapTarget(toggle.locator('xpath=ancestor::label'));
+    if (phone) await expectTapTarget(toggle);
     // A click, as uncheck() wants the box changed at once, and it shows what was saved, a moment later.
     await toggle.click();
     await expect(toggle).not.toBeChecked();
   }
   // Each one alone: Ask if I've started is still on, with its delay.
-  await expect(rem.getByRole('checkbox', { name: "Ask if I've started, unless I already tapped Start" })).toBeChecked();
+  await expect(rem.getByRole('switch', { name: "Ask if I've started, unless I already tapped Start" })).toBeChecked();
   await expect(rem.getByRole('slider', { name: 'After' })).toBeVisible();
   expect((await readRecord(page, 'settings', 'settings'))?.reminders).toEqual({ block_start: false, check_in: true, check_in_delay_min: 5, block_end: false, planning: false });
 
@@ -101,7 +105,7 @@ test('Reminders: Notify at block start, Ask at block end and the planning remind
 test('the weekly one offs aim moves up from No aim and is kept, and on phone the More line says it', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
-  const aim = section(page, 'Unavailable hours').getByRole('slider', { name: 'Weekly one offs aim' });
+  const aim = section(page, 'Planning').getByRole('slider', { name: 'Weekly one offs aim' });
   await expect(aim).toHaveAttribute('aria-valuetext', 'No aim');
   if (phone) await expectTapTarget(aim);
   // Arrow keys pressed faster than each save reads back, each one counted.
@@ -128,7 +132,7 @@ test('the weekly one offs aim moves up from No aim and is kept, and on phone the
 test('Away dates: an end before the start is refused with a message, and Remove says what it removed, with Undo', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
-  const away = section(page, 'Away dates');
+  const away = part(page, 'Away dates');
   await away.getByLabel('From').fill('2026-12-28');
   await away.getByLabel(/^to$/i).fill('2026-12-20');
   await away.getByRole('button', { name: 'Add' }).click();
@@ -185,15 +189,31 @@ test('Google Calendar, signed out: Connect asks for a sign-in, and Disconnect as
   expect(errors).toEqual([]);
 });
 
-test("Unavailable hours: Closed to's two ticks line up under each other, One offs' edge out in the margin", async ({ page }, info) => {
+test("Unavailable hours: a time's Remove is at the card's end, and Closed to's two ticks share a line, with no kind's edge", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page, phone);
-  const hours = section(page, 'Unavailable hours');
+  const hours = part(page, 'Unavailable hours');
   await hours.getByRole('button', { name: 'Add unavailable time' }).click();
   const row = hours.getByRole('group', { name: 'Unavailable, 12pm to 1pm' });
   const [projects, oneOffs] = [row.getByRole('checkbox', { name: 'Projects' }), row.getByRole('checkbox', { name: 'One offs' })];
   await expect(oneOffs).toBeVisible();
-  if (phone) expect(Math.abs((await oneOffs.boundingBox())!.x - (await projects.boundingBox())!.x)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs((await oneOffs.boundingBox())!.y - (await projects.boundingBox())!.y)).toBeLessThanOrEqual(0.5);
+  await expect(oneOffs.locator('xpath=ancestor::label')).toHaveCSS('border-left-width', '0px');
+  const remove = (await row.getByRole('button', { name: 'Remove 12pm to 1pm' }).boundingBox())!;
+  const box = (await row.boundingBox())!;
+  expect(Math.abs(remove.x + remove.width - (box.x + box.width))).toBeLessThanOrEqual(1);
   await row.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath(`closed-to-${info.project.name}.png`) });
+});
+
+// The planning screens' stylesheet, which loads once the app has drawn, used to pad every Settings row (schedule.css).
+test('desktop: a row keeps its place once every screen has loaded', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'The rule was for desktop.');
+  await open(page, false);
+  const text = section(page, 'Google Calendar').getByText('Not connected.');
+  const before = (await text.boundingBox())!.x;
+  await page.evaluate(() => (window as unknown as { multiscaleLoadScreens(): Promise<void> }).multiscaleLoadScreens());
+  expect((await text.boundingBox())!.x).toBe(before);
+  const title = (await section(page, 'Google Calendar').getByRole('heading', { level: 2 }).boundingBox())!.x;
+  expect(Math.abs(before - title)).toBeLessThanOrEqual(0.5);
 });

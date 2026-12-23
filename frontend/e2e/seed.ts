@@ -197,6 +197,8 @@ export async function expectBelongs(popup: Locator, place: string, phone: boolea
 }
 
 export const pane = (page: Page, label: string) => page.locator(`.pane[aria-label='${label}']:visible`);
+/** One of Settings' on-off rows, in this build or the last release, which drew it as a checkbox. */
+export const settingSwitch = (page: Page, name: string) => pane(page, 'Settings').getByRole('switch', { name }).or(pane(page, 'Settings').getByRole('checkbox', { name }));
 export const account = (page: Page) => pane(page, 'Settings').getByRole('region', { name: 'Account' });
 
 /** Opens a desktop tab and waits for its heading. */

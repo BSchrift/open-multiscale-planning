@@ -73,17 +73,17 @@ test('edits settings in place', async ({ page }, info) => {
   await openSettings(page, phone);
   const p = pane(page, 'Settings');
 
-  // Account: this build has no sign-in yet, so it says so and offers it.
+  // Account: nobody has signed in here, so it says so and offers it.
   const account = p.getByRole('region', { name: 'Account' });
-  await expect(account.getByText('Signed out')).toBeVisible();
+  await expect(account.getByText('Not signed in')).toBeVisible();
   await expect(account.getByRole('button', { name: 'Sign in' })).toBeVisible();
 
   // Unavailable hours, with next week's busy time from the blocking calendar.
-  const hours = p.getByRole('region', { name: 'Unavailable hours' });
+  const hours = p.getByRole('group', { name: 'Unavailable hours' });
   await expect(hours.getByText('105h a week for projects and 105h for one offs, before 2h of calendar busy time next week.')).toBeVisible();
   await hours.getByRole('button', { name: 'Add unavailable time' }).click();
   const lunch = hours.getByRole('group', { name: 'Unavailable, 12pm to 1pm' });
-  await lunch.getByRole('combobox', { name: 'Days' }).selectOption('weekdays');
+  await lunch.getByRole('button', { name: 'Weekdays' }).click();
   await expect(hours.getByText(/^100h a week for projects and 100h for one offs/)).toBeVisible();
   // A click, as uncheck() wants the box changed at once, and it shows what was saved, a moment later.
   await lunch.getByRole('group', { name: 'Closed to' }).getByRole('checkbox', { name: 'One offs' }).click();
@@ -94,7 +94,8 @@ test('edits settings in place', async ({ page }, info) => {
   await expect(page.locator('.toast')).toContainText('Removed unavailable time 12pm to 1pm.');
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect(lunch.getByRole('checkbox', { name: 'One offs' })).not.toBeChecked();
-  await expect(lunch.getByRole('combobox', { name: 'Days' })).toHaveValue('weekdays');
+  await expect(lunch.getByRole('checkbox', { name: 'Friday' })).toBeChecked();
+  await expect(lunch.getByRole('checkbox', { name: 'Saturday' })).not.toBeChecked();
   await lunch.getByRole('button', { name: 'Remove 12pm to 1pm' }).click();
   await expect(hours.getByRole('group', { name: /^Unavailable, / })).toHaveCount(1);
 
@@ -102,13 +103,13 @@ test('edits settings in place', async ({ page }, info) => {
   const cal = p.getByRole('region', { name: 'Google Calendar' });
   await expect(cal.getByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible();
   await expect(cal.getByText('Last pushed 1:58pm')).toBeVisible();
-  await cal.getByRole('combobox', { name: 'Work' }).selectOption('info');
+  await cal.getByRole('radiogroup', { name: 'Work' }).getByRole('radio', { name: 'Information only' }).click();
   await expect(hours.getByText('105h a week for projects and 105h for one offs.')).toBeVisible();
   await cal.getByRole('button', { name: 'Refresh' }).click();
   await expect(page.getByText("Couldn't reach Google Calendar: you're signed out.")).toBeVisible();
 
   // Away dates.
-  const away = p.getByRole('region', { name: 'Away dates' });
+  const away = p.getByRole('group', { name: 'Away dates' });
   await away.getByLabel('From').fill('2026-12-20');
   await away.getByLabel(/^to$/i).fill('2026-12-28');
   await away.getByRole('button', { name: 'Add' }).click();
@@ -122,16 +123,16 @@ test('edits settings in place', async ({ page }, info) => {
   await expect(rem.getByText('15 minutes', { exact: true })).toBeVisible();
   const pauseNote = rem.getByText('A paused block also gets one reminder after 30 minutes.');
   await expect(pauseNote).toBeVisible();
-  await rem.getByRole('checkbox', { name: "Ask if I've started, unless I already tapped Start" }).click();
+  await rem.getByRole('switch', { name: "Ask if I've started, unless I already tapped Start" }).click();
   await expect(rem.getByRole('slider', { name: 'After' })).toHaveCount(0);
   await expect(pauseNote).toHaveCount(0);
 
-  if (phone) await expectTargets(p.locator('button, select, input:not([type=checkbox]), label.taskrow'));
+  if (phone) await expectTargets(p.locator('button, input:not([type=checkbox]), label.taskrow, label.daychip'));
   await page.screenshot({ path: info.outputPath('settings.png'), fullPage: true });
 
   // The cadence changes on the Plan page, and back returns here. On phone, Plan is a tab of its own, so back returns to
   // More, which shows Settings as it was left.
-  const cadence = p.getByRole('region', { name: 'Planning cadence' });
+  const cadence = p.getByRole('region', { name: 'Planning' });
   await expect(cadence.getByText('Calendar quarters')).toBeVisible();
   await cadence.getByRole('button', { name: 'Change planning cadence' }).click();
   await expect(pane(page, 'Plan')).toBeVisible();
@@ -147,8 +148,8 @@ test('edits settings in place', async ({ page }, info) => {
   } else {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click();
   }
-  await expect(pane(page, 'Settings').getByRole('region', { name: 'Google Calendar' }).getByRole('combobox', { name: 'Work' })).toHaveValue('info');
-  await expect(pane(page, 'Settings').getByRole('region', { name: 'Reminders' }).getByRole('checkbox', { name: "Ask if I've started, unless I already tapped Start" })).not.toBeChecked();
+  await expect(pane(page, 'Settings').getByRole('region', { name: 'Google Calendar' }).getByRole('radiogroup', { name: 'Work' }).getByRole('radio', { name: 'Information only' })).toBeChecked();
+  await expect(pane(page, 'Settings').getByRole('region', { name: 'Reminders' }).getByRole('switch', { name: "Ask if I've started, unless I already tapped Start" })).not.toBeChecked();
   expect(errors).toEqual([]);
 });
 
@@ -157,8 +158,7 @@ test("Data retention says what's kept and for how long, from this build's period
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await openSettings(page, phone);
-  const row = pane(page, 'Settings').getByRole('region', { name: 'Data retention' });
-  await expect(row.getByText("How long your history is kept before it's removed.")).toBeVisible();
+  const row = pane(page, 'Settings').getByRole('region', { name: 'About' });
   const open = row.getByRole('button', { name: 'Data retention' });
   if (phone) await expectTapTarget(open);
   await open.click();
@@ -193,7 +193,7 @@ test('Export diagnostic log downloads a file of what happened here, with no sign
   await openSettings(page, phone);
   // As the app reports an error it caught, here one that quotes a token.
   await page.evaluate(() => console.error('Request failed', new Error('401 for Bearer abc.def.ghi')));
-  const row = pane(page, 'Settings').getByRole('region', { name: 'Diagnostics' });
+  const row = pane(page, 'Settings').getByRole('region', { name: 'About' });
   await expect(row.getByText("This device's errors and syncs from the last 7 days.")).toBeVisible();
   const button = row.getByRole('button', { name: 'Export diagnostic log' });
   if (phone) await expectTapTarget(button);
@@ -225,18 +225,18 @@ test('appearance follows the system live until chosen, and a choice holds from t
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   await page.emulateMedia({ colorScheme: 'light' });
   await openSettings(page, phone);
-  const group = pane(page, 'Settings').getByRole('group', { name: 'Appearance' });
-  await expect(group.getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true');
+  const group = pane(page, 'Settings').getByRole('radiogroup', { name: 'Appearance' });
+  await expect(group.getByRole('radio', { name: 'System' })).toBeChecked();
   expect(await background()).toBe(LIGHT_PAGE);
   await page.emulateMedia({ colorScheme: 'dark' });
   expect(await background()).toBe(DARK_PAGE);
 
-  await group.getByRole('button', { name: 'Light' }).click();
+  await group.getByRole('radio', { name: 'Light' }).click();
   expect(await background()).toBe(LIGHT_PAGE);
   await page.emulateMedia({ colorScheme: 'light' });
-  await group.getByRole('button', { name: 'Dark' }).click();
+  await group.getByRole('radio', { name: 'Dark' }).click();
   expect(await background()).toBe(DARK_PAGE);
-  if (phone) await expectTargets(group.getByRole('button'));
+  if (phone) await expectTargets(group.getByRole('radio'));
 
   // On the next launch the root is marked before the page has a body, so the system's theme never shows first.
   await page.addInitScript(() => {

@@ -74,7 +74,7 @@ test('only Turn on asks the browser, and once allowed its row goes, with focus o
   if (info.project.name === 'phone') await expectTapTarget(turnOn);
   await turnOn.click();
   await expect(rem.getByText('Notifications are off in this browser')).toHaveCount(0);
-  await expect(rem.getByRole('checkbox', { name: 'Notify before block start and end' })).toBeFocused();
+  await expect(rem.getByRole('switch', { name: 'Notify before block start and end' })).toBeFocused();
   expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(1);
 });
 

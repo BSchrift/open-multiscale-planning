@@ -704,7 +704,9 @@
   align-items: stretch;
 }
 
-.btnrow.stacked > * {
+/* Each its own words' height, a grown one too. */
+[data-layout] .btnrow.stacked > * {
+  flex: none;
   width: 100%;
 }
 

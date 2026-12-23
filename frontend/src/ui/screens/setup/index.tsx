@@ -2,7 +2,7 @@
 // setup_done_at, which syncs, so a second device that signs in here skips the rest.
 
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { captureTitle } from '../../../core/captureTitle';
 import { nowInstant } from '../../../core/dates';
 import { getMeta, META } from '../../../core/db';
@@ -13,6 +13,7 @@ import { useApp, useMutation, useQuery, useStickyState } from '../../app/store';
 import { Pill } from '../../components/Pill';
 import { UnavailableList } from '../settings/Availability';
 import { useCalendarCall } from '../settings/useCalendarCall';
+import { ActionBar } from '../../components/ds/ActionBar';
 import { Button } from '../../components/ds/Button';
 
 type Step = 'welcome' | 'calendar' | 'hours' | 'start';
@@ -61,22 +62,33 @@ export default function Screen(props: ScreenProps) {
     void finish.run(kind);
   };
   if (!data) return null;
-  const btn = { className: layout === 'phone' ? 'grow' : undefined };
-  const back = (
-    <Button {...btn} type="button" onClick={() => setStep(steps[index - 1]!)}>
-      Back
+  // The same footer on every step, in the same place: Back, Skip, then the step's one primary.
+  const footer = (primary: ReactNode, skip?: () => void) => (
+    <ActionBar primary={primary}>
+      {index > 0 && (
+        <Button variant="quiet" type="button" onClick={() => setStep(steps[index - 1]!)}>
+          Back
+        </Button>
+      )}
+      {skip && (
+        <Button variant="quiet" type="button" onClick={skip}>
+          Skip
+        </Button>
+      )}
+    </ActionBar>
+  );
+  const onward = () => setStep(steps[index + 1]!);
+  const next = (
+    <Button variant="primary" type="button" onClick={onward}>
+      Next
     </Button>
   );
-  const next = (primary: boolean, label = 'Next') => (
-    <Button {...btn} variant={primary ? 'primary' : 'secondary'} type="button" onClick={() => setStep(steps[index + 1]!)}>
-      {label}
-    </Button>
-  );
+  const frame = layout === 'phone' ? 'stack setup' : 'wrap stack setup';
 
   // Back from the browser, the sign-in and its first sync take a moment; the account's data may skip the rest of setup.
   if (step === 'welcome' && data.signingIn) {
     return (
-      <div className={`${layout === 'phone' ? 'stack setup' : 'wrap stack setup'} welcome`}>
+      <div className={frame}>
         <p className="signing" role="status">
           <span className="spinner" aria-hidden="true" />
           Signing in.
@@ -84,8 +96,9 @@ export default function Screen(props: ScreenProps) {
       </div>
     );
   }
+  const written = !!title.trim();
   return (
-    <div className={`${layout === 'phone' ? 'stack setup' : 'wrap stack setup'}${step === 'welcome' ? ' welcome' : ''}`}>
+    <div className={frame}>
       <p className="small quiet">
         Step {index + 1} of {steps.length}
       </p>
@@ -99,24 +112,21 @@ export default function Screen(props: ScreenProps) {
               Your account and its data were deleted, from Multiscale and from this device.
             </p>
           )}
-          <p>Sign in to sync your plans between your devices.</p>
-          {signedIn && (
+          {signedIn ? (
             <div>
               <Pill tone="green">Signed in</Pill>
             </div>
+          ) : (
+            <p>Sign in to sync your plans between your devices.</p>
           )}
-          <div className="row">
-            {sync && !signedIn ? (
-              <>
-                <Button {...btn} variant="primary" type="button" onClick={() => void sync.signIn()}>
+          {sync && !signedIn
+            ? footer(
+                <Button variant="primary" type="button" onClick={() => void sync.signIn()}>
                   Sign in
-                </Button>
-                {canSkip && next(false, 'Skip')}
-              </>
-            ) : (
-              next(true)
-            )}
-          </div>
+                </Button>,
+                canSkip ? onward : undefined,
+              )
+            : footer(next)}
         </>
       )}
       {step === 'calendar' && sync && (
@@ -125,13 +135,12 @@ export default function Screen(props: ScreenProps) {
             Google Calendar
           </h1>
           <p>Connect it to plan around your events and see your blocks in Google.</p>
-          <div className="row">
-            {back}
-            <Button {...btn} variant="primary" type="button" pending={busy} onClick={() => void call(sync.connectCalendar)}>
+          {footer(
+            <Button variant="primary" type="button" pending={busy} onClick={() => void call(sync.connectCalendar)}>
               Connect
-            </Button>
-            {next(false, 'Skip')}
-          </div>
+            </Button>,
+            onward,
+          )}
         </>
       )}
       {step === 'hours' && (
@@ -140,13 +149,10 @@ export default function Screen(props: ScreenProps) {
             Unavailable hours
           </h1>
           <p className="quiet">Planning keeps these times free.</p>
-          <div className="card stack8">
-            <UnavailableList layout={layout} />
+          <div className="card settinggroup">
+            <UnavailableList />
           </div>
-          <div className="row">
-            {back}
-            {next(true)}
-          </div>
+          {footer(next)}
         </>
       )}
       {step === 'start' && (
@@ -154,7 +160,7 @@ export default function Screen(props: ScreenProps) {
           className="stack"
           onSubmit={(event: FormEvent) => {
             event.preventDefault();
-            if (title.trim()) done('goal');
+            if (written) done('goal');
           }}
         >
           <h1>Start with one thing</h1>
@@ -166,20 +172,17 @@ export default function Screen(props: ScreenProps) {
             onChange={(event) => setTitle(event.target.value)}
             autoFocus
           />
-          <div className="row">
-            <Button {...btn} variant="primary" type="submit" disabled={!title.trim()}>
-              Add goal
-            </Button>
-            <Button {...btn} type="button" disabled={!title.trim()} onClick={() => done('capture')}>
+          <div className="btnrow">
+            <Button type="button" disabled={!written} onClick={() => done('capture')}>
               Capture
             </Button>
           </div>
-          <div className="row">
-            {back}
-            <Button {...btn} type="button" onClick={() => done(null)}>
-              Skip
-            </Button>
-          </div>
+          {footer(
+            <Button variant="primary" type="submit" disabled={!written}>
+              Add goal
+            </Button>,
+            () => done(null),
+          )}
         </form>
       )}
     </div>

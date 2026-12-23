@@ -357,7 +357,7 @@ describe('notifications', () => {
   });
 
   it('schedules nothing until permission is granted, so it never prompts on its own', async () => {
-    vi.mocked(LocalNotifications.checkPermissions).mockResolvedValueOnce({ display: 'prompt' });
+    vi.mocked(LocalNotifications.checkPermissions).mockResolvedValueOnce({ display: 'prompt' }).mockResolvedValueOnce({ display: 'prompt' });
     const { notifications } = await createCapacitorPlatform();
     await notifications.replaceAll([reminder()]);
     expect(LocalNotifications.schedule).not.toHaveBeenCalled();
@@ -391,6 +391,29 @@ describe('notifications', () => {
     expect(await notifications.requestPermission()).toBe(true);
     vi.mocked(LocalNotifications.requestPermissions).mockResolvedValueOnce({ display: 'denied' });
     expect(await notifications.requestPermission()).toBe(false);
+  });
+
+  it("says whether it may notify, follows Turn on and the iPhone's own settings, and opens those", async () => {
+    const check = vi.mocked(LocalNotifications.checkPermissions);
+    check.mockResolvedValueOnce({ display: 'prompt' });
+    const { notifications } = await createCapacitorPlatform();
+    const access = notifications.permission!;
+    expect(access.state()).toBe('default');
+    const changed = vi.fn();
+    access.onChange(changed);
+    check.mockResolvedValueOnce({ display: 'denied' });
+    await access.ask();
+    expect(LocalNotifications.requestPermissions).toHaveBeenCalled();
+    expect(access.state()).toBe('denied');
+    const opened: string[] = [];
+    vi.stubGlobal('document', { createElement: () => ({ click(this: { href: string }) { opened.push(this.href); } }) });
+    await access.openSettings!();
+    vi.unstubAllGlobals();
+    expect(opened).toEqual(['app-settings:']);
+    // Allowed there, and back in the app.
+    native.fire('resume', undefined as never);
+    await vi.waitFor(() => expect(access.state()).toBe('granted'));
+    expect(changed).toHaveBeenCalledTimes(2);
   });
 
   it('turns an action or a tap into a response, and ignores a dismissal', async () => {

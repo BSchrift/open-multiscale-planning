@@ -334,7 +334,13 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   card lands on and fades onto. Hidden from screen readers; the words beside it say it.
 - **`Chip`**: a toggle, such as a day or a filter: `<Chip pressed={on} onClick={...}>Mon</Chip>`.
 - **`Switch`**: an on-off setting, such as Add to this week: `<Switch checked={on} onChange={setOn} label="Add to this
-  week" />`. Its name stays the same; on or off says the rest.
+  week" />`. Its name stays the same; on or off says the rest. `describedBy` ties a line about it to it.
+- **Settings' rows** (`screens/settings/Rows.tsx`): `SettingRow` is what a setting is, a meta line, then its control in one
+  column at the card's end, under the words where both don't fit and at the large text sizes. A `Segmented` there keeps
+  its words on one line, at Meta on phone, and stacks where they don't fit. `SwitchRow` is an on-off setting pressed over
+  its whole row, its meta line read with its switch; `PageRow` goes to a page and has the chevron; `RowButton` shows a
+  short word, Change, and is named in full, "Change capture shortcut". Each group of settings is a `Card` with its title
+  inside. On the page one button is filled: the first that needs doing, of Sign in, Connect and Restart to update.
 - **`WeekPills`**: Add to a week: "Add to", then two toggle pills, This week and Next week. `<WeekPills value={week}
   onChange={setWeek} keys={{ this: 'Alt+W', next: 'Alt+N' }} />`, with `value` `'this'`, `'next'` or `null`. In the tag
   pill's geometry, sides at 0.9 of the text size and 0.15 above and below, with the 3:1 control line for an edge; the
@@ -378,9 +384,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`Meter`**: how much of an aim is planned or done: a `meter` with its value said in full words, over a bar `--meter-h`
   tall on the wash, its parts stacked in kind order (project, practice, one off) with a 2px gap in the surface's colour, or
   `bare` for a single fill. `apart` hides it where words beside it say the same.
-- **`FitBar`** (`components/week`): how full a week is, everywhere it's drawn: a `Meter` of what's planned against the week's
-  open time, with a change not made yet shown pale after it. Its words come from `numbersWords`: "13h 45m planned · 53h 15m
-  free", or "2h over".
+- **`FitRing`** (`components/week`): how full a week is, everywhere it's drawn beside its words: an arc on a track, blue
+  with room, amber where a screen asks for Nearly full, red past full with a line for how far over, and a change not made
+  yet pale after it. **`FitBar`** is its breakdown by kind, a `Meter` on a line of its own. Their words come from
+  `numbersWords`: "13h 45m planned · 53h 15m free", or "2h over".
 - **`KindMark`** and **`CalendarKey`**: a kind's edge as a small mark beside its name, and the key that lists every
   kind's edge and, with `strip`, the day strip's free, planned, busy, unavailable, this task and suggested. **`TimelineKey`**
   is a project timeline's, for its diamonds: in plan, done, overdue and a one off's.

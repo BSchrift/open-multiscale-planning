@@ -30,7 +30,7 @@ export function ReminderAsk() {
     <div ref={ref} className="attn remindask" role="group" aria-label="Reminders">
       <span className="strong">Get a reminder when a block starts?</span>
       <div className="btnrow">
-        <Button size="compact" type="button" onClick={go(() => setSkipped(true))}>
+        <Button variant="quiet" size="compact" type="button" onClick={go(() => setSkipped(true))}>
           Skip for now
         </Button>
         <Button size="compact" type="button" onClick={go(() => void access.ask())}>

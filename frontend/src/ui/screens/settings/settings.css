@@ -77,8 +77,18 @@
   min-width: 0;
   margin-left: auto;
 }
+.setting > .btn {
+  align-self: flex-start;
+}
+.setting.links {
+  flex-flow: row wrap;
+}
 .setting > .switch {
   width: 100%;
+}
+/* A switch is a whole tap tall, so its meta line sits up under its words. */
+.setting > .switch + .settingmeta {
+  margin-top: calc(-1 * var(--space-3));
 }
 .setting:focus-visible {
   outline: 2px solid var(--focus);
@@ -114,6 +124,9 @@
 }
 :root[data-text='large'] .settingtrail > .seg {
   width: 100%;
+}
+:root[data-text='large'] .setting > .btn {
+  align-self: stretch;
 }
 
 /* First run: the step's content from the top, and its buttons at the foot. */
@@ -262,6 +275,7 @@
 [data-layout] .closedto input[type='checkbox'] {
   width: max(20px, 1em);
   height: max(20px, 1em);
+  accent-color: var(--accent);
 }
 /* A Mac app update downloading: a plain bar, which doesn't animate. */
 .settings .updbar {

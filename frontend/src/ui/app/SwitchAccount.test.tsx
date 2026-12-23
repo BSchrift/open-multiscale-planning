@@ -43,8 +43,9 @@ describe('switching accounts', () => {
       expect(dialog).toHaveAttribute('data-layer');
       expect(within(dialog).getByText(QUESTION)).toBeVisible();
       expect(within(dialog).getByText("2 changes haven't synced and will be lost.")).toBeVisible();
-      // The dialog itself has focus, so Enter can't erase by accident, and the warning is read out with its name.
-      expect(dialog).toHaveFocus();
+      // Cancel has focus, so Enter can't delete by accident, and the warning is read out with the dialog's name.
+      expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+      expect(within(dialog).getByRole('button', { name: 'Close' })).toBeVisible();
       expect(dialog).toHaveAccessibleDescription(`${QUESTION} 2 changes haven't synced and will be lost.`);
       expect(within(dialog).getByRole('button', { name: 'Yes, delete and sign in' })).toBeVisible();
       expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeVisible();

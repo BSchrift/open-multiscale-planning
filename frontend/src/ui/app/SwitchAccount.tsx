@@ -47,7 +47,7 @@ export function SwitchAccount() {
   const { email, unsynced } = data;
   const btn = { className: layout === 'phone' ? 'grow' : undefined };
   return (
-    // The dialog itself takes focus, so the warning is its description, read out with its name.
+    // Cancel takes focus, so Enter can't delete by accident, and the warning is the dialog's description, read with its name.
     <Sheet title="Delete this device's data?" describedBy={unsynced > 0 ? `${id}q ${id}n` : `${id}q`} onClose={cancel}>
       <p id={`${id}q`}>It's from another account{email ? `, and you're signing in as ${email}` : ''}.</p>
       {unsynced > 0 && <p id={`${id}n`}>{unsynced === 1 ? "1 change hasn't" : `${unsynced} changes haven't`} synced and will be lost.</p>}
@@ -58,7 +58,7 @@ export function SwitchAccount() {
           </Button>
         }
       >
-        <Button {...btn} type="button" pending={busy} onClick={cancel}>
+        <Button {...btn} type="button" autoFocus pending={busy} onClick={cancel}>
           Cancel
         </Button>
       </ActionBar>

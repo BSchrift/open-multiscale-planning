@@ -47,11 +47,22 @@
 [data-layout] .oorow > .oodate { flex-basis: 100%; }
 
 
+/* Pause and Resume, as the ring of time worked in the Now card's top corner, clear of the title: the arc in --accent over
+   a thin track in --line, the icon inside and the word under it, all one target. Paused, the arc turns grey. */
+[data-layout] .now.timed { position: relative; }
+[data-layout] .now.timed > :is(:first-child, h2, .nownotes, .nowlinks) { padding-right: calc(var(--space-16) + var(--space-6)); }
+[data-layout] .ringctl { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); min-width: 72px; padding: var(--space-1); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-label); line-height: var(--lh-label); font-weight: var(--fw-strong); cursor: pointer; }
+[data-layout='desktop'] .ringctl:hover { background: var(--wash); }
+[data-layout] .ringctl:active { background: var(--pressed); }
+[data-layout] .now > .ringctl { position: absolute; top: var(--space-2); right: var(--space-2); }
+[data-layout] .ringface { position: relative; display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; }
+[data-layout] .ringface > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+[data-layout] .ringface circle { fill: none; }
+[data-layout] .ringface .rtrack { stroke: var(--line); stroke-width: 2; }
+[data-layout] .ringface .rfill { stroke: var(--accent); stroke-width: 6; stroke-linecap: round; transition: stroke-dasharray var(--dur-slow) var(--ease), stroke var(--dur-slow); }
+[data-layout] .ringctl.paused .rfill { stroke: var(--ink-3); }
 /* The Now card's buttons start where its words do, as on Today's other cards. */
 [data-layout='desktop'] .nowbar .actionbtns { justify-content: flex-start; }
-/* The time worked, over its bar. */
-.workedmeter { display: flex; flex-direction: column; gap: var(--space-1); }
-.workedline { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-2); }
 
 /* The first two lines of the block's description, without their marks. */
 [data-layout] .nownotes {
@@ -444,3 +455,6 @@
 /* Desktop's timeline is the calendar page (ds CalendarPage): its head sticks, on the card, as the day scrolls. */
 [data-layout='desktop'] .tl .calhead { padding: 0; border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--card); }
 [data-layout='desktop'] .tl .calgrid { overflow: visible; }
+/* The ring's icon and its face grow with the word under them. */
+:root[data-text='large'] [data-layout='phone'] .ringface { width: calc(2.4 * var(--fs-label)); height: calc(2.4 * var(--fs-label)); }
+:root[data-text='large'] [data-layout='phone'] .ringface > .ico { width: 1em; height: 1em; }

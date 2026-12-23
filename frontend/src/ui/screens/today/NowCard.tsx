@@ -1,5 +1,5 @@
-// The block in progress with its countdown, and under it a Meter of the time worked, filling toward the end, or the
-// next one with Start early. Pause and Resume are a button in words beside Mark done now; on desktop, P does the same.
+// The block in progress with its countdown and its ring of time worked, or the next one with Start early. The ring is
+// also Pause and Resume, with the icon and the word of what a press does; on desktop, P does the same.
 // During a task's block the card also shows the first lines of its description, its links, which open in the browser,
 // and how many photos it has. The block's name opens its popup: a task's, or a practice's with the block's section at
 // its top.
@@ -10,9 +10,9 @@
 
 import { useEffect, useRef } from 'react';
 import { webAddress } from '../../../core/attachments';
-import { currentBlock, isPaused, nextBlock, pauseWords, timeLeftMs, timeSpentMs } from '../../../core/blocks';
-import { formatMinutes, formatTime, instantMs } from '../../../core/dates';
-import { freeOrBusy } from '../../../core/dayWords';
+import { currentBlock, isPaused, nextBlock, pauseWords, ringFill, timeLeftMs, timeSpentMs } from '../../../core/blocks';
+import { formatTime, instantMs } from '../../../core/dates';
+import { freeOrBusy, minutesSaid } from '../../../core/dayWords';
 import { notesLines } from '../../../core/notes';
 import { taskAttachments } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
@@ -31,7 +31,6 @@ import { keyshortcuts } from '../process/Keys';
 import { PlanningNow } from './PlanningNow';
 import { ActionBar } from '../../components/ds/Bars';
 import { Button } from '../../components/ds/Button';
-import { Meter } from '../../components/ds/Meter';
 import { Icon } from '../../components/ds/Icon';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -55,36 +54,38 @@ export function spoken(minutes: number): string {
   return [h ? plural(h, 'hour') : '', m || !h ? plural(m, 'minute') : ''].filter(Boolean).join(' ');
 }
 
-/** Meter's fill colour for the block's kind. */
-const meterKind = (block: BlockRow) => (block.practice_id ? 'practice' : block.task_kind === 'one_off' || block.task_kind === 'inbox' ? 'oneoff' : 'project');
+const R = 28;
+const C = 2 * Math.PI * R;
 
 /**
- * The time worked on the block in progress, of the time worked and left: 'Time worked 25m' over a bar that fills toward
- * the end, after `left`, the time left, on the phone's card. Not a control: Pause is the button beside Mark done now.
+ * Pause and Resume, as the ring of time worked: one arc that fills toward the block's end, with the icon of what a press
+ * does inside it and the word under it. P on desktop does the same. It never goes off while saving; a press that lands
+ * meanwhile finds Pause or Resume already done.
  */
-export function WorkedMeter(props: { block: BlockRow; now: number; left?: string }) {
-  const { block, now } = props;
-  const worked = Math.floor(timeSpentMs(block, now) / MINUTE_MS);
-  const whole = worked + Math.max(0, Math.ceil(timeLeftMs(block, now) / MINUTE_MS));
-  return (
-    <div className="workedmeter">
-      <div className="workedline" aria-hidden="true">
-        {props.left && <span className="strong">{props.left}</span>}
-        <span className="small quiet">Time worked {formatMinutes(worked)}</span>
-      </div>
-      <Meter label="Time worked" value={worked} total={whole} valueWord="worked" totalWord="planned" kind={meterKind(block)} bare />
-    </div>
-  );
-}
-
-/** Pause or Resume, with its icon, beside Mark done now: P on desktop does the same. */
-export function PauseButton(props: { block: BlockRow; phone: boolean; onToggle(): void }) {
+export function RingControl(props: { block: BlockRow; now: number; phone: boolean; onToggle(): void }) {
   const [keysOn] = useProcessKeys();
-  const paused = isPaused(props.block);
+  const { block, now } = props;
+  const paused = isPaused(block);
+  const fill = Math.max(0, Math.min(1, ringFill(block, now)));
+  const word = paused ? 'Resume' : 'Pause';
   return (
-    <Button type="button" icon={paused ? 'play' : 'pause'} className={props.phone ? 'grow' : undefined} aria-keyshortcuts={props.phone ? undefined : keyshortcuts('P', keysOn)} onClick={props.onToggle}>
-      {paused ? 'Resume' : 'Pause'}
-    </Button>
+    <button
+      type="button"
+      className={`ringctl${paused ? ' paused' : ''}`}
+      aria-label={`${word}, ${minutesSaid(Math.floor(timeSpentMs(block, now) / MINUTE_MS))} worked`}
+      aria-keyshortcuts={props.phone ? undefined : keyshortcuts('P', keysOn)}
+      onClick={props.onToggle}
+    >
+      <span className="ringface">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <circle className="rtrack" cx="32" cy="32" r={R} />
+          {/* A round cap draws a dot at nothing worked, so there's no arc then. */}
+          {fill > 0 && <circle className="rfill" cx="32" cy="32" r={R} strokeDasharray={`${(fill * C).toFixed(2)} ${C.toFixed(2)}`} />}
+        </svg>
+        <Icon name={paused ? 'play' : 'pause'} size={20} />
+      </span>
+      {word}
+    </button>
   );
 }
 
@@ -165,7 +166,6 @@ export function NowCard(props: { blocks: readonly BlockRow[]; events: readonly C
           <>
             {markDone}
             {stop}
-            {toggle && <PauseButton block={cur} phone={phone} onToggle={toggle} />}
           </>
         }
       />
@@ -215,6 +215,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; events: readonly C
           </ul>
         )}
         {photos > 0 && <div className="small quiet">{photos === 1 ? '1 photo' : `${photos} photos`}</div>}
+        {toggle && <RingControl block={cur} now={now} phone={phone} onToggle={toggle} />}
         {started && (
           <div className="stack8">
             <div>
@@ -222,7 +223,6 @@ export function NowCard(props: { blocks: readonly BlockRow[]; events: readonly C
               <Countdown block={cur} now={now} />
               {paused && <div className="small quiet">Ends at {formatTime(cur.end, zone)} unless you resume.</div>}
             </div>
-            <WorkedMeter block={cur} now={now} />
           </div>
         )}
         {/* Out of sight while the strip asks, so the one that asked it gets focus back. */}

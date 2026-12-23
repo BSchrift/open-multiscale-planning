@@ -48,8 +48,7 @@ describe('the end-of-block prompt', () => {
     expect(within(prompt).queryByRole('button', { name: /Still going/ })).toBeNull();
     await userEvent.click(within(prompt).getByRole('button', { name: 'Resume, 28m left' }));
     const now = screen.getByRole('region', { name: 'Current block' });
-    const ring = await within(now).findByRole('button', { name: 'Pause' });
-    expect(within(now).getByRole('meter', { name: 'Time worked' })).toHaveAttribute('aria-valuetext', '22 minutes worked of 50 minutes planned');
+    const ring = await within(now).findByRole('button', { name: 'Pause, 22 minutes worked' });
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: null, paused_min: 38, end: at('14:28') });
     expect(await screen.findByText('Resumed. It now ends at 2:28pm.')).toBeVisible();
     // Pressed by mistake, a tap on Pause takes it back: paused from the same moment, and the block missed again.

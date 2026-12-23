@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { arrivals, enterScreen, leaveCopy, leaveScreen, screenMoves, showScreen } from './motion';
+import { arrivals, enterScreen, leaveCopy, leaveScreen, ms, screenMoves, showScreen } from './motion';
 
 // jsdom runs no CSS, so each motion is stood in for: getAnimations() returns one animation that finishes when the test
 // lands it, as the browser's would after its duration.
@@ -43,6 +43,18 @@ afterEach(async () => {
   document.body.replaceChildren();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+describe('a duration token', () => {
+  it('reads the same however the stylesheet writes it: a build turns 200ms into .2s', () => {
+    const root = document.documentElement.style;
+    for (const written of ['200ms', ' 200ms', '.2s', '0.2s']) {
+      root.setProperty('--dur-medium', written);
+      expect(ms('--dur-medium'), written).toBe(200);
+    }
+    root.removeProperty('--dur-medium');
+    expect(ms('--dur-medium')).toBe(0);
+  });
 });
 
 describe('arrivals', () => {

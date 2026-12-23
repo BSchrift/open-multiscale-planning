@@ -30,7 +30,8 @@ jobs:
       options: --ipc=host
     timeout-minutes: 30
     steps:
-      # The merge of the PR into its base, so the base commit is the same code without the PR.
+      # The merge of the PR into its base, whose first parent is the same code without the PR. The event's base.sha can be
+      # an older commit, and then what main gained since would count as the PR's.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
@@ -44,9 +45,8 @@ jobs:
       - run: npm ci --ignore-scripts
         working-directory: frontend
       - name: Time the PR beside its base, in turns
-        run: scripts/test-perf.sh
+        run: BASE="$(git rev-parse HEAD^1)" scripts/test-perf.sh
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
           PERF_PLATFORMS: ${{ matrix.platform }}
           PERF_LAUNCHES: "0"
           PERF_CONFIRM: "1"
@@ -79,11 +79,13 @@ jobs:
       - name: Compare
         id: compare
         env:
-          PERF_INTRO: Web desktop and web phone (4× CPU), one year of data, against the base at ${{ github.event.pull_request.base.sha }} on the same runner.
           LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'perf-accepted') }}
           BODY: ${{ github.event.pull_request.body }}
         run: |
           mkdir -p results/raw
+          # The merge's first parent, as the timing used. This checkout is the merge alone, so it's read from the commit.
+          base="$(git cat-file commit HEAD | awk '/^parent/ { print $2; exit }')"
+          export PERF_INTRO="Web desktop and web phone (4× CPU), one year of data, against the base at $base on the same runner."
           report=(node frontend/scripts/perf-report.ts results/raw --base base --head this --markdown comment.md --blocked blocked.txt)
           [ ! -d results/raw-again ] || report+=(--again results/raw-again)
           [ ! -f results/notes.txt ] || report+=(--notes results/notes.txt)
@@ -115,7 +117,7 @@ jobs:
         if: steps.compare.outputs.accepted != 'true'
         run: |
           [ -s blocked.txt ] || exit 0
-          echo "Slower, on KPIs that block a merge (KPI, platform, change at p95):" >&2
+          echo "Slower, on KPIs that block a merge (KPI, platform, change):" >&2
           cat blocked.txt >&2
           echo "To accept it on purpose: a \"Performance\" heading in the description saying why, then the perf-accepted label." >&2
           exit 1

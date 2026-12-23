@@ -6,8 +6,8 @@
 // stays drawn, out of reach, until the new one has come in. Each ends with nothing left running and focus where it was
 // or on the new page, the page takes taps while it comes in, nothing scrolls sideways, and with reduced motion nothing
 // runs at all. No fixed waits: each waits on the motion's own end, or holds it where the test looks.
-import { expect, onMac, test } from './platform';
-import type { Page } from '@playwright/test';
+import { chooseFromMenu, expect, onMac, test } from './platform';
+import type { Locator, Page } from '@playwright/test';
 import { openSeeded, pane, textSize } from './seed';
 import type { Seed } from './seed';
 
@@ -274,6 +274,65 @@ test('a fold eases open and shut, revealing its content at its own height, keepi
   await held.go();
   expect(await stillRunning(page)).toBe(0);
 });
+
+/**
+ * Taps a control whose fold opens onto a field drawn with autoFocus, and says what has focus while the tap is still being
+ * handled, before a frame, not once the fold has opened: only then does an iPhone bring its keyboard, or a date's
+ * calendar, up for it. And how much what the fold is in has grown by then, which is nothing, since it eases.
+ */
+const focusedByTap = (button: Locator) =>
+  button.evaluate(async (b) => {
+    const heights = () => new Map([...document.querySelectorAll('.foldbox')].map((f) => [f, f.parentElement!.getBoundingClientRect().height]));
+    const before = heights();
+    (b as HTMLElement).click();
+    // React draws the change in a microtask queued as the click was handled.
+    await Promise.resolve();
+    const at = document.activeElement;
+    const fold = at?.closest('.foldbox');
+    const field = at instanceof HTMLInputElement ? (at.getAttribute('aria-label') ?? at.labels?.[0]?.textContent) : at?.tagName;
+    return { field, grown: fold ? Math.round(heights().get(fold)! - (before.get(fold) ?? 0)) : null };
+  });
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test.describe(`a field that takes focus as its fold opens has it as the tap is handled, ${reducedMotion === 'reduce' ? 'with reduced motion' : 'before it eases open'}:`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await openGoals(page, [{ type: 'task', id: 'o1', fields: { kind: 'one_off', title: 'Tidy the shed', estimate_min: 30 } }]);
+    });
+    const grown = reducedMotion === 'reduce' ? expect.any(Number) : 0;
+
+    test('New goal, on phone', async ({ page }, info) => {
+      test.skip(info.project.name !== 'phone', 'On desktop its field always shows');
+      expect(await focusedByTap(page.getByRole('button', { name: 'New goal', exact: true }))).toEqual({ field: 'New goal', grown });
+      expect(await stillRunning(page)).toBe(0);
+      await expect(page.getByRole('textbox', { name: 'New goal' })).toBeFocused();
+    });
+
+    test("a one off's Add date", async ({ page }, info) => {
+      const nav = page.getByRole('navigation', { name: 'Main' });
+      if (info.project.name === 'phone') await nav.getByRole('button', { name: 'More' }).click();
+      await page.getByRole('button', { name: /^One offs/ }).click();
+      expect(await focusedByTap(page.getByRole('button', { name: 'Add date for Tidy the shed' }))).toEqual({ field: 'Date', grown });
+      expect(await stillRunning(page)).toBe(0);
+      await expect(page.getByRole('form', { name: 'Dates for Tidy the shed' }).getByLabel('Date', { exact: true })).toBeFocused();
+    });
+
+    test("Date, from Add details on Process's card", async ({ page }, info) => {
+      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
+      await page.getByRole('button', { name: 'Process 1 item' }).click();
+      const card = page.getByRole('dialog', { name: 'Process Inbox' });
+      await chooseFromMenu(page, 'Date');
+      await card.getByRole('button', { name: 'Add details' }).click();
+      // macOS's own menu hands its choice back once it has closed, so on the Mac app there's no tap to look in.
+      if (onMac) return expect(card.getByLabel('Date', { exact: true })).toBeFocused();
+      const date = info.project.name === 'phone' ? page.getByRole('dialog', { name: 'Add details' }).getByRole('button', { name: 'Date' }) : page.getByRole('menuitem', { name: 'Date' });
+      // The card is a grid, whose gap beside the form shows at once (Fold.tsx).
+      expect(await focusedByTap(date)).toMatchObject({ field: 'Date' });
+      expect(await stillRunning(page)).toBe(0);
+      await expect(card.getByLabel('Date', { exact: true })).toBeFocused();
+    });
+  });
+}
 
 test('a second tap while a fold moves turns it around from where it is', async ({ page }) => {
   await openGoals(page);

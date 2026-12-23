@@ -250,25 +250,26 @@
 }
 
 /* On phone the list takes the place of the fields under Title while it shows, as tall as its rows up to a few, and
-   above the keyboard it gives way, down to a row, so Title and the form's buttons stay in view. */
-[data-layout='phone'] .sheet:has(> form > .findfield > .pkopts) {
+   above the keyboard it gives way, down to a row, so Title and the form's buttons stay in view. TaskSearch.tsx marks
+   the form and its sheet (data-finding) while the list shows. */
+[data-layout='phone'] .sheet[data-finding] {
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-[data-layout='phone'] .sheet > form:has(> .findfield > .pkopts) {
+[data-layout='phone'] .sheet > form[data-finding] {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
 }
 
-[data-layout='phone'] form:has(> .findfield > .pkopts) > :not(:first-child, .findfield, :last-child) {
+[data-layout='phone'] form[data-finding] > :not(:first-child, .findfield, :last-child) {
   display: none;
 }
 
-[data-layout='phone'] form > .findfield:has(> .pkopts) {
+[data-layout='phone'] form[data-finding] > .findfield {
   flex: 0 1 auto;
   min-height: 0;
 }

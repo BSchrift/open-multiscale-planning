@@ -6,8 +6,8 @@
 //   node scripts/perf-report.ts <raw folder> [--summary <folder>]
 //     [--base <build> --head <build> [--again <second round's raw folder>] [--notes <file>] [--markdown <file>]
 //      [--flagged <file>] [--blocked <file>] [--twin <build>] [--slower <file>]]
-// --twin is the head timed a second time, as the nightly does: a KPI is slower, at its median or its p95, only if both
-// say so, and what the head and its twin differ in, by the PR check's rule, are the false alarms --flagged lists.
+// --twin is the head timed a second time, as the nightly does: a KPI is slower only if both say so, and what the head and
+// its twin differ in are the false alarms --flagged lists.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +15,7 @@ import { pathToFileURL } from 'node:url';
 import { BLOCKING, DEFAULT_SCENARIO, kpi, KPIS, targetFor } from '../../config/perf.ts';
 import type { Kpi, Platform } from '../../config/perf.ts';
 import { compare, summarize } from './perf-stats.ts';
-import type { Summary, Verdict } from './perf-stats.ts';
+import type { At, Summary, Verdict } from './perf-stats.ts';
 
 export interface Raw {
   target: string;
@@ -32,9 +32,6 @@ export interface Row extends Summary {
 
 const order = (a: Row, b: Row) =>
   KPIS.findIndex((k) => k.name === a.kpi) - KPIS.findIndex((k) => k.name === b.kpi) || a.platform.localeCompare(b.platform) || a.scenario.localeCompare(b.scenario);
-
-/** The percentiles the nightly compares: the median as well as p95. */
-const NIGHTLY = [0.5, 0.95];
 
 /** Each KPI's percentiles in one build's raw files. */
 export function summaries(raws: readonly Raw[]): Row[] {
@@ -66,14 +63,16 @@ export interface Change {
   base: Summary;
   head: Summary;
   verdict: Verdict;
+  /** The percentile that says so, and its change. */
+  at: At;
   change: number;
 }
 
 /** Whether a KPI is ever compared: sync.push is for trends, and one-a-run numbers such as the heap need the nightly's 14 runs. */
 export const compared = (k: Kpi | undefined): k is Kpi => !!k && !k.trendOnly && k.kind !== 'run' && k.kind !== 'build';
 
-/** Each KPI both builds measured many times, compared by perf-stats' rule, at p95 or at any of the percentiles given. */
-export function changes(base: readonly Raw[], head: readonly Raw[], at?: readonly number[]): Change[] {
+/** Each KPI both builds measured many times, compared by perf-stats' rule. */
+export function changes(base: readonly Raw[], head: readonly Raw[]): Change[] {
   const out: Change[] = [];
   for (const h of head) {
     const b = base.find((r) => r.platform === h.platform && r.scenario === h.scenario);
@@ -82,8 +81,8 @@ export function changes(base: readonly Raw[], head: readonly Raw[], at?: readonl
       const k = kpi(name);
       const before = b.samples[name];
       if (!compared(k) || !before?.length || !values.length) continue;
-      const { verdict, change } = compare(before, values, k.floorMs ?? 0, at);
-      out.push({ kpi: name, platform: h.platform, scenario: h.scenario, base: summarize(before), head: summarize(values), verdict, change });
+      const { verdict, at, change } = compare(before, values, k.floorMs ?? 0);
+      out.push({ kpi: name, platform: h.platform, scenario: h.scenario, base: summarize(before), head: summarize(values), verdict, at, change });
     }
   }
   return out.sort((a, b) => order({ ...a, ...a.head }, { ...b, ...b.head }));
@@ -119,7 +118,7 @@ export function markdown(found: readonly Change[], intro: string, options: { noB
   const faster = found.filter((c) => c.verdict === 'faster');
   const same = found.filter((c) => c.verdict === 'unchanged');
   const row = (c: Change) =>
-    `| ${c.kpi} | ${c.platform}${c.scenario === DEFAULT_SCENARIO ? '' : `, ${c.scenario}`} | ${c.base.p50} | ${c.head.p50} | ${c.base.p95} | ${c.head.p95} | ${c.head.p99} | ${c.verdict === 'unchanged' ? 'no change' : `${percent(c.change)} ${c.verdict}`} |`;
+    `| ${c.kpi} | ${c.platform}${c.scenario === DEFAULT_SCENARIO ? '' : `, ${c.scenario}`} | ${c.base.p50} | ${c.head.p50} | ${c.base.p95} | ${c.head.p95} | ${c.head.p99} | ${c.verdict === 'unchanged' ? 'no change' : `${percent(c.change)} ${c.verdict} at ${c.at}`} |`;
   const head = '| KPI | Platform | main p50 | PR p50 | main p95 | PR p95 | PR p99 | |\n| --- | --- | --- | --- | --- | --- | --- | --- |';
   return [
     `**Performance: ${slower.length} slower, ${faster.length} faster, ${same.length} unchanged.** ${intro}`,
@@ -154,11 +153,11 @@ function main(argv: string[]) {
   const [base, head, again, twin] = [option('--base'), option('--head'), option('--again'), option('--twin')];
   if (base && head) {
     const second = again && existsSync(again) ? readRaw(again) : undefined;
-    const between = (from: string, to: string, at?: readonly number[]) => {
-      const pair = (all: readonly Raw[]) => changes(all.filter((r) => r.target === from), all.filter((r) => r.target === to), at);
+    const between = (from: string, to: string) => {
+      const pair = (all: readonly Raw[]) => changes(all.filter((r) => r.target === from), all.filter((r) => r.target === to));
       return second ? confirm(pair(raws), pair(second)) : pair(raws);
     };
-    const found = twin ? confirm(between(base, head, NIGHTLY), between(base, twin, NIGHTLY)) : between(base, head);
+    const found = twin ? confirm(between(base, head), between(base, twin)) : between(base, head);
     const notes = option('--notes') && existsSync(option('--notes')!) ? readFileSync(option('--notes')!, 'utf8').split('\n').filter(Boolean) : [];
     const text = markdown(found, process.env.PERF_INTRO ?? '', { noBase: !raws.some((r) => r.target === base), notes });
     console.log(`\n${text}`);
@@ -172,7 +171,7 @@ function main(argv: string[]) {
     if (slower) writeFileSync(slower, found.filter((c) => c.verdict === 'slower').map((c) => `${slowerLine(c)}\n`).join(''));
     // The slower KPIs that block, for the PR check to fail on unless the slowdown is accepted.
     const blocks = option('--blocked');
-    if (blocks) writeFileSync(blocks, blocked(found).map((c) => `${c.kpi} ${c.platform} ${percent(c.change)}\n`).join(''));
+    if (blocks) writeFileSync(blocks, blocked(found).map((c) => `${c.kpi} ${c.platform} ${percent(c.change)} at ${c.at}\n`).join(''));
   }
   return 0;
 }

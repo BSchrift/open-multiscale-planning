@@ -354,6 +354,25 @@ describe('PageHead', () => {
     { id: 'reset', label: "Reset this week's plan…", run: vi.fn(), danger: true },
   ];
 
+  it("keeps a menu action under More though there's room for its button, and one set apart last after a separator, in ink", async () => {
+    render(
+      <On>
+        <PageHead
+          title="Last week"
+          actions={[
+            { id: 'stats', label: "See that week's analytics", run: vi.fn(), menu: true },
+            { id: 'reset', label: "Reset this week's plan…", run: vi.fn(), apart: true },
+          ]}
+        />
+      </On>,
+    );
+    expect(names(screen.getAllByRole('button'))).toEqual(['More actions']);
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    const menu = screen.getByRole('menu', { name: 'More actions' });
+    expect([...menu.querySelectorAll('[role="menuitem"], [role="separator"]')].map((e) => e.textContent || '-')).toEqual(["See that week's analytics", '-', "Reset this week's plan…"]);
+    expect(menu.querySelector('.mdanger')).toBeNull();
+  });
+
   it('shows the first two actions on desktop and the rest under More, a danger one last after a separator', async () => {
     render(
       <On>
@@ -480,6 +499,33 @@ describe('Meter', () => {
     const items = screen.getAllByRole('listitem');
     expect(items.map((li) => li.getAttribute('aria-label'))).toEqual(['Monday, 2 hours', 'Tuesday, 30 minutes']);
     expect(items.map((li) => li.getAttribute('aria-current'))).toEqual([null, 'true']);
+  });
+
+  it('with onPick each column is a button: the one on view pressed, today on its disc, and a clock where work waits', async () => {
+    const pick = vi.fn();
+    render(
+      <BarColumns
+        label="Choose a day"
+        onPick={pick}
+        columns={[
+          { name: 'Monday Nov 2, 2 hours free', day: { letter: 'M', date: 2, today: true }, shape: <i data-testid="shape" />, label: '2h' },
+          { name: 'Tuesday Nov 3, 30 minutes free, 1 to schedule', day: { letter: 'T', date: 3 }, waiting: true, shape: <i data-testid="shape" />, label: '30m', current: true },
+        ]}
+      />,
+    );
+    const [monday, tuesday] = within(screen.getByRole('group', { name: 'Choose a day' })).getAllByRole('button');
+    expect(monday).toHaveAccessibleName('Monday Nov 2, 2 hours free');
+    expect(monday).toHaveAttribute('aria-current', 'date');
+    expect(monday!.querySelector('.todayfigure')).toHaveTextContent('2');
+    expect(monday!.querySelector('[data-icon="clock"]')).toBeNull();
+    expect(tuesday).toHaveAttribute('aria-pressed', 'true');
+    expect(tuesday).not.toHaveAttribute('aria-current');
+    expect(tuesday!.querySelector('[data-icon="clock"]')).toBeInTheDocument();
+    // Its own shape stands in for the bar.
+    expect(screen.getAllByTestId('shape')).toHaveLength(2);
+    expect(tuesday!.querySelector('.barcoltrack')).toBeNull();
+    await userEvent.click(tuesday!);
+    expect(pick).toHaveBeenCalledExactlyOnceWith(1);
   });
 });
 

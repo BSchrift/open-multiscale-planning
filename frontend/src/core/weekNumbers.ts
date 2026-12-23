@@ -154,16 +154,13 @@ export function aimMinutes(input: {
 }
 
 /** The week's numbers in words, as every screen says them: "15h 45m planned" and "74h 15m free of 98h", or "2h over". */
-export function numbersWords(n: { planned: { total: Minutes }; free: Minutes; available: Minutes }): { planned: string; rest: string } {
+export function numbersWords(n: { planned: { total: Minutes }; free: Minutes; available: Minutes }): { planned: string; rest: string; free: string } {
+  const over = `${formatMinutes(-n.free)} over`;
   return {
     planned: `${formatMinutes(n.planned.total)} planned`,
-    rest: n.free < 0 ? `${formatMinutes(-n.free)} over` : `${formatMinutes(n.free)} free of ${formatMinutes(n.available)}`,
+    rest: n.free < 0 ? over : `${formatMinutes(n.free)} free of ${formatMinutes(n.available)}`,
+    free: n.free < 0 ? over : `${formatMinutes(n.free)} free`,
   };
-}
-
-/** Week's summary: '{planned} planned · {free} free', or '{planned} planned · {t} over' past full. */
-export function plannedFree(n: { planned: { total: Minutes }; free: Minutes }): string {
-  return `${formatMinutes(n.planned.total)} planned · ${n.free < 0 ? `${formatMinutes(-n.free)} over` : `${formatMinutes(n.free)} free`}`;
 }
 
 /** From this share of the week's open time used, planning's meter reads Nearly full. */

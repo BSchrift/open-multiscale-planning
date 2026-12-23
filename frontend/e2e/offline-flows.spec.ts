@@ -219,10 +219,10 @@ test('plans the week offline, through each step: Inbox, Pick, Schedule and Revie
   const week = pane(page, phone ? 'Today' : 'Week');
   if (phone) {
     await expect(week.getByRole('region', { name: /^This week, / })).toBeVisible();
-    await expect(week.getByRole('button', { name: /\d+ to schedule/ })).toHaveCount(0);
+    await expect(week.getByRole('button', { name: /^\d+ (today|this week)/ })).toHaveCount(0);
   } else await expect(week.getByText('Everything this week is on the calendar.')).toBeVisible();
   // Its suggested time was Tuesday's first free one.
-  if (phone) await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  if (phone) await (await openStrip(page)).getByRole('button', { name: /^Tuesday Nov 3/ }).tap();
   await expect(week.getByText('Write chapter one').first()).toBeVisible();
   expectOffline(offline);
 });
@@ -259,7 +259,7 @@ test('schedules the week offline: one task by hand, then the rest, with Undo', a
   // desktop, one column right and 48px down at 48px an hour.
   let start: string;
   if (phone) {
-    await page.getByRole('group', { name: 'Compare days' }).getByRole('button', { name: /^Tue Nov 3, .*, 7:30am suggested(,|$)/ }).click();
+    await page.getByRole('group', { name: 'Compare days' }).getByRole('button', { name: /^Tuesday Nov 3, .*, 7:30am suggested(,|$)/ }).click();
     await page.getByRole('button', { name: 'Move to Tue Nov 3' }).click();
     const handle = page.getByRole('slider', { name: /^Time for Collect the sources/ });
     // Moved to Tuesday's suggested time first: a key pressed before that moves the block from Monday.
@@ -295,7 +295,7 @@ test('schedules the week offline: one task by hand, then the rest, with Undo', a
   await reloadOnline(page, offline);
   // On phone, on Today, which draws the week.
   await tab(page, phone, phone ? 'Today' : 'Week');
-  if (phone) await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  if (phone) await (await openStrip(page)).getByRole('button', { name: /^Tuesday Nov 3/ }).tap();
   await expect(pane(page, phone ? 'Today' : 'Week').getByText('Collect the sources').first()).toBeVisible();
   expectOffline(offline);
 });

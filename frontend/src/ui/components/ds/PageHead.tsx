@@ -24,18 +24,22 @@ export interface PageAction {
   danger?: boolean;
   /** One that opens a panel beside the page, such as Week's Shift days: whether it's open, said on its button. */
   expanded?: boolean;
+  /** Always under More, however few buttons show. */
+  menu?: boolean;
+  /** Last, after a separator, in ink: one that isn't Delete or Drop but undoes a lot, such as Reset. */
+  apart?: boolean;
 }
 
 /** How many actions desktop shows as buttons before the rest go under More. */
 export const SHOWN_ON_DESKTOP = 2;
 
-/** The menu's entries: the actions in order, a danger one last after a separator. */
+/** The menu's entries: the actions in order, a danger one or one set apart last after a separator. */
 export function actionEntries(actions: readonly PageAction[]): MenuEntry[] {
-  const plain = actions.filter((a) => !a.danger);
-  const danger = actions.filter((a) => a.danger);
+  const plain = actions.filter((a) => !a.danger && !a.apart);
+  const last = actions.filter((a) => a.danger || a.apart);
   const icons = actions.every((a) => a.icon);
   const entry = (a: PageAction): MenuEntry => ({ id: a.id, label: a.label, ...(icons && a.icon ? { icon: a.icon } : {}), ...(a.danger ? { tone: 'danger' as const } : {}) });
-  return [...plain.map(entry), ...(plain.length && danger.length ? ['separator' as const] : []), ...danger.map(entry)];
+  return [...plain.map(entry), ...(plain.length && last.length ? ['separator' as const] : []), ...last.map(entry)];
 }
 
 function MoreMenu(props: { label: string; actions: readonly PageAction[] }) {
@@ -104,7 +108,7 @@ export function PageHead(props: {
   const { layout } = useApp();
   const actions = props.actions ?? [];
   const phone = layout === 'phone';
-  const shown = phone ? [] : actions.filter((a) => !a.danger).slice(0, SHOWN_ON_DESKTOP);
+  const shown = phone ? [] : actions.filter((a) => !a.danger && !a.menu && !a.apart).slice(0, SHOWN_ON_DESKTOP);
   const rest = actions.filter((a) => !shown.includes(a));
   useWindowTitle(props.windowTitle ?? (typeof props.title === 'string' ? props.title : undefined));
   const large = useLargeText();

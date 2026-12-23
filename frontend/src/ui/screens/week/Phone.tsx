@@ -11,9 +11,9 @@ import { weekPageActions } from './pageActions';
 import { PlacingBar } from '../../components/ds/Calendar';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { addDays, diffDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, localMinutes, today, weekday, weekStart } from '../../../core/dates';
-import { Meter } from '../../components/ds/Meter';
-import { plannedFree } from '../../../core/weekNumbers';
+import { addDays, diffDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, formatWeekRange, localMinutes, today, weekday, weekStart } from '../../../core/dates';
+import { numbersWords } from '../../../core/weekNumbers';
+import { WeekSum } from '../../components/week/WeekSum';
 import { FIRST_BLOCK_MIN } from '../../../core/plan';
 import { closestFit, defaultSlot, DRAWN_DAY, GRID, offers, slotNotes } from '../../../core/slots';
 import { SLIDER_STEP } from '../../components/EstimateSlider';
@@ -437,18 +437,20 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
     // The folded strip's date beside the day's name, which its name holds as shown (WCAG 2.5.3 Label in Name).
     const slimDate = words.name === longDay(selDay) ? words.date : `${formatWeekday(selDay)} ${Number(selDay.slice(8))}`;
     const actions = weekPageActions({
-      // A planned week changes in planning, on Schedule, which places nothing for planning itself.
-      ...(isThis && model.thisPlanned && !placing ? { change: () => nav.openFlow('planning', { week: data.week, step: 'schedule' }) } : {}),
-      // Today's card plans next week from Friday; before then, and until it's planned, it's here.
-      ...(isThis && !placing && !data.nextPlanning.plan?.finished_at ? { start: { label: 'Plan next week' as const, run: () => void planning.start(data.nextPlanning.week) } } : {}),
+      // Only once planned, so it never stands in for Today's card to plan. A planned week changes on Schedule.
+      ...((isThis || offset === 1) && !placing && data.weekPlans.some((p) => p.week_start === data.week && p.finished_at)
+        ? { plan: { label: `Change ${isThis ? 'this' : 'next'} week's plan`, run: () => nav.openFlow('planning', { week: data.week, step: 'schedule' }) } }
+        : {}),
       ...(offset <= 0 ? { analytics: { label: isThis ? "See this week's analytics" : "See that week's analytics", run: () => nav.go('analytics', { week: data.week }) } } : {}),
+      // Today's card plans next week from Friday; before then, and until it's planned, it's here.
+      ...(isThis && !placing && !data.nextPlanning.plan?.finished_at ? { next: () => void planning.start(data.nextPlanning.week) } : {}),
       ...(!placing && resetShown(data, offset, now) ? { reset: { label: `Reset ${offset === 0 ? 'this' : 'next'} week's plan…`, run: () => setResetAsking(true) } } : {}),
     });
     const w: HostWeek = {
       day: selDay,
       offset,
       heading: words,
-      // The same list desktop's PageHead draws (pageActions.ts), every one here, Reset… last after a separator.
+      // The same list desktop's PageHead draws, every one here, Reset… last after a separator.
       menu: actionEntries(actions),
       choose: (id) => actions.find((a) => a.id === id)?.run(),
       goToday: () => {
@@ -472,17 +474,13 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       },
     };
     const dataOn = (date: LocalDate) => (weekStart(date) === data.week ? data : weekStart(date) === besideWeek && besideData?.week === besideWeek ? besideData : null);
-    // Under each day its free time, as Week's headings say; a day gone by has none, so it says what was planned.
-    const plannedOn = (date: LocalDate) => {
-      if (date >= today(clock)) return undefined;
-      const mins = stripModel.blocks.filter((b) => b.date === date && b.kind !== 'planning').reduce((sum, b) => sum + b.end - b.start, 0);
-      return { text: mins ? formatMinutes(mins) : '', say: mins ? `${formatMinutes(mins)} planned` : '' };
-    };
+    // What waits for that day alone, such as a set day's practice session.
+    const waitingOn = (date: LocalDate) => stripModel.waiting.filter((x) => x.dates?.from === date && x.dates.to === date).length;
     const beside = stripModel !== model;
     const gated = props.gated && !beside;
     const stripCtx = beside ? stripModel.ctx : ctx;
     const stripTitle = beside ? weekTitle(offset + diffDays(data.week, stripWeek) / 7) : props.title;
-    const stripLabel = beside ? `${formatDate(stripWeek)} to ${formatDate(addDays(stripWeek, 6))}` : props.label;
+    const stripLabel = beside ? formatWeekRange(stripWeek) : props.label;
     const dots: Dot[] = [0, 1, 2, 3, 4, 5, 6].map((i) => {
       const date = addDays(stripWeek, i);
       return date === (near ?? selDay) ? 'on' : date < day0 ? 'past' : '';
@@ -513,8 +511,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
                 ctx={stripCtx}
                 placed={stripCtx.placed}
                 draft={placing ? at : null}
-                hint={(date) => ({ noFit: noFit(date), waiting: 0 })}
-                under={plannedOn}
+                hint={(date) => ({ noFit: noFit(date), waiting: waitingOn(date) })}
                 {...(host.count ? { tasks: host.count } : {})}
                 onPick={pickDay}
               />
@@ -524,31 +521,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
             <div className="sffootrow">
               {/* A week gone by has no time ahead to count. */}
               {stripWeek >= stripModel.current && (
-                // Under each day its free time, as desktop's headings say; here the week's '{planned} planned · {free}
-                // free', its fit the kinds stacked in one Meter.
-                <span className="sfsum">
-                  {gated ? (
-                    <span className="strong">Not planned yet</span>
-                  ) : (
-                    <Meter
-                      label="Planned of the week's free time"
-                      value={stripModel.numbers.planned.total}
-                      max={stripModel.numbers.planned.total + Math.max(0, stripModel.numbers.free)}
-                      valueText={plannedFree(stripModel.numbers).replace(' · ', ', ')}
-                      parts={[
-                        { kind: 'project', value: stripModel.numbers.planned.project },
-                        { kind: 'practice', value: stripModel.numbers.planned.practice },
-                        { kind: 'oneoff', value: stripModel.numbers.planned.one_off },
-                      ]}
-                      line={
-                        <span className={stripModel.numbers.free < 0 ? 'weekover' : undefined}>
-                          {stripModel.numbers.free < 0 && <Icon name="warning" size={16} className="fwarn" />}
-                          {plannedFree(stripModel.numbers)}
-                        </span>
-                      }
-                    />
-                  )}
-                </span>
+                <span className="sfsum">{gated ? `Not planned yet · ${numbersWords(stripModel.numbers).free}` : <WeekSum numbers={stripModel.numbers} />}</span>
               )}
               {!placing && host.foot(w)}
             </div>
@@ -562,7 +535,6 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
           }}
         />
         {!showDrag && host.band(selDay)}
-        {offset < 0 && <p className="small quiet">Past weeks can be viewed but not changed.</p>}
         <PackedDay date={selDay} ctx={ctx} />
         {ask && <PracticeAsk ask={ask} model={model} onDone={() => setAsk(null)} />}
         {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}

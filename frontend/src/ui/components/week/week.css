@@ -30,21 +30,6 @@
   font-weight: var(--fw-strong);
 }
 
-/* A day with work waiting for it in To schedule, such as a set day's practice session. */
-[data-layout] .wday {
-  position: relative;
-}
-
-[data-layout] .wwait {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-circle);
-  background: var(--practice);
-}
-
 /* How many tasks are on a day's list with no time, under its date. */
 [data-layout] .wtasks {
   display: inline-flex;
@@ -215,9 +200,12 @@
 }
 
 /* At the larger text sizes a day's hours and its minutes take a line each, rather than run into the next day's. */
-[data-layout='phone'] .sfdays .wfree {
+[data-layout='phone'] .wstrip :is(.barcollabel, .barcolsecond) {
   white-space: normal;
-  text-align: center;
+}
+
+:root[data-text='large'] [data-layout='phone'] .wday.sched {
+  height: auto;
 }
 
 [data-layout='phone'] .sfdays .wshape {
@@ -333,21 +321,30 @@
   line-height: var(--lh-meta);
 }
 
-/* The week's figures, after the week-fit ring. */
-/* The week's fit, one Meter: its line over its bar, as wide as the row leaves it. */
-[data-layout='phone'] .sfsum {
-  flex: 1 1 auto;
-  min-width: 0;
+[data-layout='phone'] .sffootrow:empty {
+  display: none;
 }
 
-[data-layout='phone'] .sfwait {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+/* What waits, a ListRow the footer's whole width. */
+[data-layout='phone'] .sffootrow .sfwait {
+  flex: 1 1 100%;
   min-height: var(--tap);
-  color: var(--accent);
+  padding: 0;
+}
+
+[data-layout='phone'] .sfwait .lrowtitle {
   font-weight: var(--fw-strong);
-  text-decoration: none;
+  text-wrap: balance;
+}
+
+/* At the accessibility sizes the strip's head and foot take its days' capped Caption, so the strip stays one bar. */
+:root[data-text='large'] [data-layout='phone'] :is(.sfweek, .sffoot) {
+  --fs-meta: var(--fs-caption);
+  --lh-meta: var(--lh-caption);
+  --fs-label: var(--fs-caption);
+  --lh-label: var(--lh-caption);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -415,4 +412,22 @@
 [data-layout] .weeknearly {
   color: var(--warn);
   font-weight: var(--fw-strong);
+}
+
+/* The week's figures with their Meter on one line (WeekSum.tsx). */
+[data-layout] .weeksum {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-layout] .weeksum .meter {
+  flex: none;
+  width: 5em;
+}
+
+[data-layout='desktop'] .pageheadsum .meter {
+  --meter-on: var(--ground);
 }

@@ -271,14 +271,12 @@ describe('the end-of-block prompt', () => {
     await block(w, 'b2', 't2', '12:00', '13:00', { start: at('14:00', '2026-10-30'), end: at('15:00', '2026-10-30') });
   };
 
-  it('on phone, missed blocks from earlier days wait behind the waiting row, not a sheet of their own', async () => {
+  it("on phone, missed blocks from earlier days wait behind the strip footer's row, not a sheet of their own", async () => {
     await open(earlier, { layout: 'phone' });
-    await userEvent.click(await screen.findByRole('button', { name: '2 missed blocks to check in on' }));
-    expect(screen.queryByRole('dialog', { name: /missed/i })).toBeNull();
-    // On today, the row opens Plan today, which starts with them.
-    const sheet = await dialog('Plan today');
-    expect(await within(sheet).findByText('Check in on 2 missed blocks')).toBeVisible();
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Review' }));
+    const row = await screen.findByRole('button', { name: '2 to answer' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // With nothing left to schedule, the row opens them at once.
+    await userEvent.click(row);
     expect(await dialog('2 missed blocks')).toBeVisible();
   });
 

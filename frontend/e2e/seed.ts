@@ -220,7 +220,7 @@ export const planCard = (scope: Page | Locator): Locator => scope.getByRole('reg
  */
 export async function startPlanningOnToday(page: Page): Promise<void> {
   const planIt = page.getByRole('button', { name: /^Plan (this|next) week$/ });
-  const start = page.getByRole('button', { name: /Start planning|^Start now: planning$/ });
+  const start = page.getByRole('button', { name: /Start planning|Keep going|^Start now: planning$/ });
   await expect(planIt.or(start).first()).toBeVisible();
   if (await planIt.isVisible()) await planIt.click();
   await start.first().click();
@@ -237,7 +237,7 @@ export async function skipPlanningOnToday(page: Page): Promise<void> {
 
 /** Today's card to plan, or in the last release the prompt to plan this week. */
 export const planPrompt = (page: Page): Locator =>
-  planCard(page).or(page.getByRole('button', { name: 'Plan this week', exact: true })).or(page.getByRole('button', { name: /Start planning|^Start now: planning$/ })).first();
+  planCard(page).or(page.getByRole('button', { name: 'Plan this week', exact: true })).or(page.getByRole('button', { name: /Start planning|Keep going|^Start now: planning$/ })).first();
 
 /**
  * Start planning, then its toast's Undo, which keeps this week's times free: Start puts planning on the clock from now.

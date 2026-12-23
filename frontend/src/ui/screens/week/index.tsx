@@ -5,7 +5,7 @@
 // time, which the arrows can carry to any week from this one to the last day it can go on.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { addDays, diffDays, formatDate, formatTime, instantMs, localDate, weekStart } from '../../../core/dates';
+import { addDays, diffDays, formatTime, formatWeekRange, instantMs, localDate, weekStart } from '../../../core/dates';
 import type { Slot } from '../../../core/slots';
 import { dayName } from '../../components/weekgrid';
 import type { KeptTime } from '../../components/week/DayPager';
@@ -83,7 +83,8 @@ export interface PlacingPlanning extends PlanningPlace {
 export function weekTitle(offset: number) {
   if (offset === 0) return 'This week';
   if (offset === 1) return 'Next week';
-  return offset > 1 ? 'Future week' : 'Past week';
+  if (offset === -1) return 'Last week';
+  return offset > 1 ? `In ${offset} weeks` : `${-offset} weeks ago`;
 }
 
 export default function WeekScreen(props: ScreenProps) {
@@ -158,7 +159,7 @@ export function useWeekScreen(props: ScreenProps, tab: 'week' | 'today', start?:
     model,
     offset,
     title: weekTitle(offset),
-    label: `${formatDate(data.week)} to ${formatDate(addDays(data.week, 6))}`,
+    label: formatWeekRange(data.week),
     // From Friday the card to plan is next week's, and this week no longer asks.
     gated: asks && weekGate(data.planning, clock) === 'gate' && cardWeek(clock) === data.week,
     planningAt,

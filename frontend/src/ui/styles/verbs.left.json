@@ -11,6 +11,5 @@
   "src/ui/screens/settings/index.tsx": 14,
   "src/ui/screens/settings/useCalendarCall.ts": 1,
   "src/ui/screens/today/Phone.tsx": 2,
-  "src/ui/screens/week/lane.tsx": 2,
-  "src/ui/screens/week/reset.tsx": 1
+  "src/ui/screens/week/lane.tsx": 2
 }

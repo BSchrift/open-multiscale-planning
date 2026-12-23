@@ -417,7 +417,7 @@ describe('the Review step', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Review' }));
     await userEvent.click(within(await screen.findByRole('region', { name: 'Week by day' })).getByRole('button', { name: 'Fri Nov 6: 0m planned' }));
     expect(await screen.findByRole('button', { name: /^Schedule/, current: 'step' })).toBeInTheDocument();
-    expect(within(screen.getByRole('group', { name: 'Compare days' })).getByRole('button', { pressed: true })).toHaveAccessibleName(/^Fri Nov 6/);
+    expect(within(screen.getByRole('group', { name: 'Compare days' })).getByRole('button', { pressed: true })).toHaveAccessibleName(/^Friday Nov 6/);
   });
 
   it('Finish plan marks the week planned and makes the next planning, and its Undo takes back both', async () => {

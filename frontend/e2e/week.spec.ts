@@ -68,7 +68,7 @@ test('week arrows reach any week and This week comes back', async ({ page }, inf
   if (phone) await expectTapTarget(previous);
   for (let i = 0; i < 3; i++) await previous.click();
   await expect(weekTitled(page, phone, 'Past week')).toBeVisible();
-  await expect(page.getByText('Oct 12 to Oct 18')).toBeVisible();
+  await expect(page.getByText('Oct 12 to 18')).toBeVisible();
   await expect(page.getByText('Past weeks can be viewed but not changed.')).toBeVisible();
   // On phone, the Today button beside the day's title.
   await (phone ? page.locator('.tdhead').getByRole('button', { name: 'Today' }) : page.getByRole('button', { name: 'This week', exact: true })).click();
@@ -292,7 +292,7 @@ test("desktop: zoom draws the week's hours taller and back, as Today's does, blo
 test("a task's block opens the task's popup, with the block's own section at its top, and Remove from calendar offers Undo", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await openWeek(page);
-  if (phone) await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  if (phone) await (await openStrip(page)).getByRole('button', { name: /^Tuesday Nov 3/ }).tap();
   // On phone a block still to come is a slider. A tap selects it, raised as a card whose Details opens it, and which
   // focus goes back to.
   const block = page.getByRole(phone ? 'slider' : 'button', { name: /^Draft the summary, (Tue Nov 3, )?6pm to 7pm/ });
@@ -435,7 +435,7 @@ test("phone: each day in Today's strip draws its free, planned and busy time, ea
   ];
   const errors = await openWeek(page, week, new Date('2026-11-24T19:00:00Z'));
   const days = await openStrip(page);
-  const wed = days.getByRole('button', { name: 'Wed Nov 25, W 25, 13h free' });
+  const wed = days.getByRole('button', { name: 'Wednesday Nov 25, 13 hours free' });
   await expect(wed).toBeVisible();
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
@@ -503,7 +503,7 @@ test('phone: a day with no slot stays readable', async ({ page }, info) => {
   await expect(page.getByRole('region', { name: 'Placing Draft the summary' }).getByText('Moving · 1h, from Tue 6pm')).toBeVisible();
   const thursday = (await openStrip(page)).getByRole('button', { name: /^Thu.*no slot for this task/ });
   await expect(thursday).toContainText('No slot');
-  const contrast = await thursday.locator('.wfree').evaluate((el) => {
+  const contrast = await thursday.locator('.barcollabel').evaluate((el) => {
     const rgb = (c: string) => c.match(/[\d.]+/g)!.map(Number);
     const lum = ([r, g, b]: number[]) => {
       const lin = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -752,7 +752,7 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   // A card in the sheet on phone; on desktop, a chip on Friday above the calendar.
   const friday = phone ? 'Morning run, 30m, usually 9:30am, Practice on Friday, to schedule' : 'Morning run, Practice, 30 minutes on Friday around 9:30 AM, to schedule';
   // On phone, Friday on the strip, whose sheet of what's waiting holds Friday's session.
-  if (phone) await (await openStrip(page)).getByRole('button', { name: /^Fri Nov 6/ }).tap();
+  if (phone) await (await openStrip(page)).getByRole('button', { name: /^Friday Nov 6/ }).tap();
   const lane = phone ? await waitingSheet(page) : page;
   await expect(lane.getByRole('button', { name: friday })).toBeVisible();
   await page.screenshot({ path: info.outputPath(`week-practice-${info.project.name}.png`), fullPage: !phone });

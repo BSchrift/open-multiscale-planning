@@ -49,7 +49,7 @@ async function open(page: Page) {
 }
 
 async function planToday(page: Page, phone: boolean) {
-  if (phone) await page.getByRole('button', { name: /^(This|Next) week: \d+ to schedule/ }).click();
+  if (phone) await page.getByRole('button', { name: /^\d+ (today|this week|next week)/ }).click();
   else await page.getByRole('button', { name: 'Plan today' }).first().click();
   const plan = phone ? page.getByRole('dialog', { name: 'Plan today' }) : page.getByRole('region', { name: 'Plan today' });
   await expect(plan.getByRole('heading', { name: 'Plan today' })).toBeVisible();

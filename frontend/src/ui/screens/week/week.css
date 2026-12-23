@@ -151,11 +151,6 @@
 [data-layout='desktop'] .week .calgrid:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 [data-layout='desktop'] .week .calgrid .gridbox { overflow: visible; }
 [data-layout='desktop'] .week .calgrid .colhead { position: sticky; top: 0; z-index: var(--z-sticky); background: var(--card); }
-/* week-09 B: the week's fit beside each day's planned time, kept short in the head. */
-[data-layout='desktop'] .wkfitb { align-items: flex-end; gap: var(--space-6); }
-[data-layout='desktop'] .wkfitb .wkmeter { flex: 1 1 280px; }
-[data-layout='desktop'] .wkfitb .barcols { flex: 0 1 320px; }
-[data-layout='desktop'] .wkfitb .barcoltrack { height: var(--space-6); }
 /* week-02 B on phone: the placing bar sits where the tray did, clear of the tab bar, at the screen's width, and the +
    steps aside while it's up. */
 [data-layout='phone'] .week .placingbar { position: fixed; inset: auto var(--space-4) calc(60px + max(8px, env(safe-area-inset-bottom)) + var(--space-4)); z-index: calc(var(--z-nav) + 1); margin: 0; }

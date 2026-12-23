@@ -8,7 +8,7 @@
 
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { currentBlock, nextBlock, timeLeftMs } from '../../../core/blocks';
-import { addDays, addWeeks, formatDate, formatMinutes, formatTime, instantMs, localDate, localMinutes, thisWeek, today, weekStart } from '../../../core/dates';
+import { addDays, addWeeks, formatDate, formatMinutes, formatTime, formatWeekRange, instantMs, localDate, localMinutes, thisWeek, today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import type { ScreenProps } from '../../app/registry';
 import { blockAhead, coveredWeek, stretchRow, weekGate, weekRow } from '../../../core/planning';
@@ -29,6 +29,7 @@ import { StretchRow } from '../../components/planning/StretchRow';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { ListRow } from '../../components/ds/Layout';
 import { DoneLine } from '../done/DoneLine';
 import { TodaysNotes } from '../notes/NoteList';
 import { useCalendarCall } from '../settings/useCalendarCall';
@@ -271,9 +272,9 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const zoomIn = PHONE_STEPS.find((z) => z > ph);
   const zoomOut = [...PHONE_STEPS].reverse().find((z) => z < ph);
   const viewMenu: MenuEntry[] = [
-    ...(view === 'calendar' && zoomIn ? [{ id: 'in', label: 'Zoom in', icon: 'zoom-in' as const }] : []),
-    ...(view === 'calendar' && zoomOut ? [{ id: 'out', label: 'Zoom out', icon: 'zoom-out' as const }] : []),
-    view === 'calendar' ? { id: 'list', label: 'Show as a list', icon: 'list' } : { id: 'calendar', label: 'Show as a calendar', icon: 'calendar' },
+    ...(view === 'calendar' && zoomIn ? [{ id: 'in', label: 'Zoom in' }] : []),
+    ...(view === 'calendar' && zoomOut ? [{ id: 'out', label: 'Zoom out' }] : []),
+    view === 'calendar' ? { id: 'list', label: 'Show as a list' } : { id: 'calendar', label: 'Show as a calendar' },
   ];
   const choose = (id: string, w: HostWeek) => {
     if (id === 'in' && zoomIn) setPh(zoomIn);
@@ -389,9 +390,9 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               connect={connect}
               opening={toSchedule}
               // On today, what's waiting opens Plan today; on another day, or only to connect, the week's To schedule.
-              onWaiting={(waiting) => {
+              onOpen={(kind) => {
                 setToSchedule(false);
-                setPanel({ kind: waiting && w.day === data.date ? 'plan' : 'waiting', day: w.day, add: w.add, place: w.place });
+                setPanel({ kind, day: w.day, add: w.add, place: w.place });
               }}
               // This week, once it's planned or put aside: as in Week's header on desktop.
               {...(w.offset === 0 && !planThis ? { onShift: () => setPanel({ kind: 'shiftDays' }) } : {})}
@@ -497,31 +498,40 @@ function OtherDay(props: { date: LocalDate; week: WeekData; phoneDay: PhoneDay }
   return <DayTimeline data={data} events={data.events} phoneDay={props.phoneDay} />;
 }
 
-/** The strip footer's action: how much of the week is waiting for a time, whichever day is shown, which opens one sheet. */
+/**
+ * The strip footer's row: what waits, each count named by its scope, in one row that opens a sheet. On today '4 today · 7
+ * this week · 2 to answer' opens Plan today, and with nothing left to schedule '2 to answer' opens the blocks to answer;
+ * on another day '7 this week' opens that week's To schedule.
+ */
 function TodayFoot(props: {
   data: TodayData;
   day: LocalDate;
-  missed: { title: string; count: number } | null;
+  missed: { count: number; review(): void } | null;
   connect: boolean;
   /** Opens the week's To schedule as soon as it's drawn. */
   opening: boolean;
-  /** Told whether anything waits for a time or a check-in, or it's only Connect Google Calendar. */
-  onWaiting(waiting: boolean): void;
+  onOpen(sheet: 'plan' | 'waiting'): void;
   onShift?(): void;
 }) {
-  const { data, missed } = props;
+  const { data, opening, onOpen } = props;
   const { clock } = useApp();
   const lane = useToSchedule(props.day);
-  const { opening, onWaiting } = props;
   useEffect(() => {
-    if (opening) onWaiting(false);
-  }, [opening, onWaiting]);
-  // The week's, as Plan's This week counts it, Needs a new time included.
-  const waiting = lane?.model.toSchedule.count ?? data.queue.length;
-  const count = waiting ? `${waiting} to schedule` : '';
-  const rest = missed ? `${missed.count} missed ${missed.count === 1 ? 'block' : 'blocks'} to check in on` : '';
-  const label = [count, rest].filter(Boolean).join(', ') || (props.connect ? 'Connect Google Calendar' : '');
-  const week = weekSaid(weekStart(props.day), thisWeek(clock));
+    if (opening) onOpen('waiting');
+  }, [opening, onOpen]);
+  const onToday = props.day === data.date;
+  // The week's, as Plan's This week counts it, work that didn't get done included; today's part, as Plan today lists it.
+  const week = lane?.model.toSchedule.count ?? data.queue.length;
+  const day = onToday ? (lane?.items.length ?? 0) : 0;
+  const missed = onToday ? props.missed : null;
+  const at = weekStart(props.day);
+  const current = thisWeek(clock);
+  const said = at === current ? 'this week' : at === addWeeks(current, 1) ? 'next week' : 'that week';
+  const counts = [day ? `${day} today` : '', week ? `${week} ${said}` : '', missed ? `${missed.count} to answer` : ''].filter(Boolean);
+  const open = () => {
+    if (!week && missed) missed.review();
+    else onOpen(week && onToday ? 'plan' : 'waiting');
+  };
   return (
     <>
       {props.onShift && (
@@ -529,20 +539,7 @@ function TodayFoot(props: {
           Shift days
         </Button>
       )}
-      {label && (
-        <button
-          className="link sfwait"
-          type="button"
-          aria-haspopup="dialog"
-          // The strip shows which week the count is; heard after the day's heading, the count says so first, so the words
-          // shown follow in order (WCAG 2.5.3 Label in Name).
-          aria-label={count ? `${week[0]!.toUpperCase()}${week.slice(1)}: ${label}` : undefined}
-          onClick={() => props.onWaiting(!!(count || rest))}
-        >
-          {label}
-          <Icon name="chevron-right" size={16} />
-        </button>
-      )}
+      {(counts.length > 0 || props.connect) && <ListRow className="sfwait" title={counts.join(' · ') || 'Connect Google Calendar'} goes="list" onOpen={open} />}
     </>
   );
 }
@@ -613,7 +610,7 @@ function WaitingSheet(props: {
           {other && (
             <div className="small quiet">
               {other === addWeeks(current, 1) ? 'Next week, ' : ''}
-              {formatDate(other)} to {formatDate(addDays(other, 6))}
+              {formatWeekRange(other)}
             </div>
           )}
           {total && total.count > 0 && (

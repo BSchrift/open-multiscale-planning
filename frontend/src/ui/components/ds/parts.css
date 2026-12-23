@@ -486,7 +486,7 @@ button.lrowtitle:focus-visible::after {
   --lh-caption: min(calc(16 * var(--pt)), calc(16px * 23 / 17));
 }
 
-.barcols li {
+.barcols > * {
   padding-block-end: var(--space-1);
   display: flex;
   flex-direction: column;
@@ -535,8 +535,30 @@ button.lrowtitle:focus-visible::after {
   color: var(--ink-3);
 }
 
-.barcols li[aria-current] {
+.barcols > :is(li[aria-current], [aria-pressed='true']) {
+  color: var(--current-ink);
+  font-weight: var(--fw-strong);
   box-shadow: inset 0 calc(-1 * var(--border-emphasis)) 0 var(--current-rule);
+}
+
+/* A column that's pressed to go to its day: a whole column tall, its figure's hours and minutes a line each where one
+   line can't hold them. */
+.barcol {
+  width: 100%;
+  min-height: var(--tap);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+}
+
+.barcolmarks {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-2);
 }
 
 .barcols li[aria-current] :is(.barcollabel, .barcolsecond) {

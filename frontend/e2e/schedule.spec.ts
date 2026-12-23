@@ -126,7 +126,7 @@ test('desktop: the draft floats over a placed block, which stays put, and Place 
 test('phone: the draft floats beside a placed block, which stays put, and Place here asks, then Replace takes it off to place again', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'The strip and dock are the phone layout');
   const errors = await openSchedule(page, true);
-  await page.getByRole('group', { name: 'Compare days' }).getByRole('button', { name: /^Tue Nov 3,/ }).click();
+  await page.getByRole('group', { name: 'Compare days' }).getByRole('button', { name: /^Tuesday Nov 3,/ }).click();
   await page.getByRole('button', { name: 'Move to Tue Nov 3' }).click();
   const session = page.getByRole('slider', { name: /^Morning stretch\./ });
   const was = await session.boundingBox();
@@ -152,7 +152,7 @@ test('phone: the draft floats beside a placed block, which stays put, and Place 
   await expect(session).toHaveCount(0);
   const said = page.locator('.pktoast', { hasText: 'Removed Morning stretch from the calendar to place again' });
   await said.getByRole('button', { name: 'Undo' }).click();
-  await page.getByRole('group', { name: 'Compare days' }).getByRole('button', { name: /^Tue Nov 3,/ }).click();
+  await page.getByRole('group', { name: 'Compare days' }).getByRole('button', { name: /^Tuesday Nov 3,/ }).click();
   await expect(session).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -176,7 +176,7 @@ test('phone: compare days, move the task to another day, place it, and place the
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toHaveCount(0);
 
-  await strip.getByRole('button', { name: /^Tue Nov 3, .*, 7:30am suggested(,|$)/ }).click();
+  await strip.getByRole('button', { name: /^Tuesday Nov 3, .*, 7:30am suggested(,|$)/ }).click();
   await expect(page.getByRole('heading', { name: 'Tue Nov 3' })).toBeVisible();
   const moveHere = page.getByRole('button', { name: 'Move to Tue Nov 3' });
   await expectTapTarget(moveHere);
@@ -414,7 +414,7 @@ test('phone: a task moved by hand stays where it was put when it is tapped, and 
   test.skip(info.project.name !== 'phone', 'The strip and dock are the phone layout');
   const errors = await openSchedule(page, true);
   const strip = page.getByRole('group', { name: 'Compare days' });
-  await strip.getByRole('button', { name: /^Thu Nov 5,/ }).click();
+  await strip.getByRole('button', { name: /^Thursday Nov 5,/ }).click();
   await page.getByRole('button', { name: 'Move to Thu Nov 5' }).click();
   const handle = page.getByRole('slider', { name: /^Time for Collect the sources, being placed\./ });
   await expect(handle).toHaveAttribute('aria-valuetext', 'Thu Nov 5, 7am to 9am');
@@ -441,7 +441,7 @@ test('phone: a task moved by hand stays where it was put when it is tapped, and 
 
   // Placed there, a tap on its block opens its popup, and the block stays.
   await page.getByRole('button', { name: 'Place here' }).click();
-  await strip.getByRole('button', { name: /^Thu Nov 5,/ }).click();
+  await strip.getByRole('button', { name: /^Thursday Nov 5,/ }).click();
   const placed = page.getByRole('slider', { name: /^Collect the sources\./ });
   await expect(placed).toHaveAttribute('aria-valuetext', 'Thu Nov 5, 8am to 10am');
   await placed.tap();

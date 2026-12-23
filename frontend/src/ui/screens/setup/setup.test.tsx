@@ -158,6 +158,7 @@ describe('first-run setup', () => {
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeVisible();
     expect((await getSettings(t.db)).setup_done_at).toBeTruthy();
     expect(await listRecords(t.db, 'objective')).toHaveLength(0);
-    expect(await listRecords(t.db, 'task')).toHaveLength(0);
+    // Today, as it draws, makes the task to plan the first stretch. Nothing else is there.
+    expect((await listRecords(t.db, 'task')).filter((task) => task.kind !== 'planning')).toHaveLength(0);
   });
 });

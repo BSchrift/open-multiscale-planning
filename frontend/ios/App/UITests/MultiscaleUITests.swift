@@ -263,7 +263,7 @@ func launchApp(seed: String? = nil, realClock: Bool = false, clockAt: (hour: Int
     let app = XCUIApplication()
     app.launchArguments = arguments
     if seed != nil, !realClock {
-        let shift = String(Int(clockShift(now: Date(), to: clockAt.hour, clockAt.minute) * 1000))
+        let shift = String(Int(startClock(to: clockAt.hour, clockAt.minute) * 1000))
         for launched in [checks, app] { launched.launchEnvironment["MULTISCALE_CLOCK_SHIFT_MS"] = shift }
     }
     if remindingOnLeave { app.launchEnvironment[remindersOnLeave] = "YES" }
@@ -302,6 +302,20 @@ func clockShift(now: Date, to hour: Int = 10, _ minute: Int = 0, calendar: Calen
     let then = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: now)!
     return (then >= now ? then : calendar.date(byAdding: .day, value: 1, to: then)!).timeIntervalSince(now)
 }
+
+/// When the last seeded app launched started its clock, on its own today.
+private var clockStart: Date?
+
+/// Starts a seeded app's clock, once for the test page and the app, and gives its shift. The next 10am is a day later once
+/// the real clock passes 10am, as it can while a test runs, so a test never works the app's day out again: it's appToday().
+func startClock(now: Date = Date(), to hour: Int = 10, _ minute: Int = 0, calendar: Calendar = .current) -> TimeInterval {
+    let shift = clockShift(now: now, to: hour, minute, calendar: calendar)
+    clockStart = now.addingTimeInterval(shift)
+    return shift
+}
+
+/// The seeded app's today, at the time its clock started. Read after launchApp, which starts it.
+func appToday() -> Date { clockStart! }
 
 /// When a seed on the real clock can run: at once, except in the last ten minutes of a day, which it waits out so the
 /// test that follows ends on the day it started. Only a seed that places no blocks runs on the real clock.

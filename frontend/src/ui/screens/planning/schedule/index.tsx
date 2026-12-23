@@ -14,7 +14,7 @@
 // shortcut: blocks outside the tag filter aren't veiled on the week yet; they will be once Today and Week veil theirs.
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { moveBlock, nextBlock, placeBlock, placeSession, placeWeekPractices, removeBlock, skipPractice, skipSession, unscheduleBlock } from '../../../../core/blocks';
 import { addDays, formatMinutes, formatTimeOfDay, formatWeekday, localDate, weekday, weekRange } from '../../../../core/dates';
@@ -44,7 +44,7 @@ import { DAY_NAMES } from '../../../components/editors/PracticeSchedule';
 import type { KeepChoice } from '../../../components/editors/PracticeSchedule';
 import { Popover } from '../../../components/Popover';
 import { Sheet } from '../../../components/Sheet';
-import { onTaps, useToast } from '../../../components/Toast';
+import { onTaps, useFromKeys, useToast } from '../../../components/Toast';
 import type { Say, ToastStep } from '../../../components/Toast';
 import { TaskName, useOpenTask } from '../../../components/task/TaskName';
 import { useFocusLanding } from '../../../components/useFocusLanding';
@@ -83,8 +83,8 @@ interface ScheduleStepProps {
 
 const { from: DAY_FROM, to: DAY_TO } = DRAWN_DAY;
 const same = (a: Slot, b: Slot) => a.date === b.date && a.start === b.start && a.end === b.end;
-/** Wraps after a dot, never before one. */
-const lines = (parts: string) => parts.replaceAll(' ·', '\u00a0·');
+/** '4 to place · 1 unscheduled' and what's at a set time under it, where phone has no room for all three in a line. */
+const lines = (parts: string) => parts.replace(/( · .*) · /, '$1\n');
 /** 'A', 'A and B', 'A, B and C' */
 const listed = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
@@ -127,26 +127,30 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const lenId = useId();
   const groupId = useId();
   const land = useFocusLanding();
-  const nowRef = useRef<HTMLHeadingElement>(null);
-  const noneRef = useRef<HTMLHeadingElement>(null);
+  // The name of the one being placed, or what's said once none is. On phone each is a line of the dock.
+  const nowRef = useRef<HTMLElement>(null);
+  const noneRef = useRef<HTMLElement>(null);
   const nowBox = useRef<HTMLElement>(null);
   const listBox = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   // Desktop: a row focused while scrolled under the pinned Now stops clear of it, so focus is never hidden behind it.
   useLayoutEffect(() => listBox.current?.style.setProperty('--now-h', `${nowBox.current?.offsetHeight ?? 0}px`));
   // The app's toast sits under a phone flow, so phone says it above the dock, as Pick tasks does.
-  const [flash, setFlash] = useState<{ text: string; undo?: () => unknown } | null>(null);
+  const [flash, setFlash] = useState<{ text: string; undo?: () => unknown; stay?: boolean } | null>(null);
+  const fromKeys = useFromKeys();
   useEffect(() => {
     if (!flash) return;
-    // In the iPhone tests that ask, it stays until a tap elsewhere, as the app's toast does there (Toast.tsx): on CI's
-    // Simulator, finding and tapping its Undo has taken longer than its five seconds.
-    if (window.multiscaleToastsStay) {
-      return onTaps((target) => {
-        if (!target.closest?.('.pktoast')) setFlash(null);
-      });
-    }
-    const timer = setTimeout(() => setFlash(null), flash.undo ? 5000 : 3500);
-    return () => clearTimeout(timer);
+    // A tap elsewhere puts it away, as it does the app's toast, so the day under it is soon clear.
+    const stop = onTaps((target) => {
+      if (!target.closest?.('.pktoast')) setFlash(null);
+    });
+    // In the iPhone tests that ask, only that does, as with the app's toast there (Toast.tsx): on CI's Simulator, finding
+    // and tapping its Undo has taken longer than its five seconds.
+    const timer = window.multiscaleToastsStay || flash.stay ? undefined : setTimeout(() => setFlash(null), flash.undo ? 5000 : 3500);
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
   }, [flash]);
   // A change is recorded in the undo history, as the app's toast records it, and Undo here undoes it from there.
   const say = useCallback<Say>(
@@ -157,10 +161,10 @@ export function ScheduleStep(props: ScheduleStepProps) {
           const outcome = await history.undo({ showing: true });
           if (outcome.kind !== 'done') setFlash({ text: undoMessage(outcome) });
         };
-        setFlash({ text, undo });
+        setFlash({ text, undo, stay: fromKeys.current });
       } else setFlash({ text, ...(o?.undo ? { undo: o.undo } : {}) });
     },
-    [history],
+    [history, fromKeys],
   );
   const notify = (text: string, step?: ToastStep, focusUndo = false) => (phone ? say : toast.show)(text, step ? { step, focusUndo } : {});
   // Mark done says what it did as Today's block popup does, in the step's own toast on phone.
@@ -250,8 +254,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
     setEditId(x.id);
     setLook(null);
   };
-  // Desktop: each choice for a task, or finishing with it, moves Now on to the next, so focus lands on it there, at the top.
-  const landOnCurrent = () => !phone && land(() => nowRef.current ?? noneRef.current);
+  // Each choice for a task, or finishing with it, moves on to the next, so focus lands on its name, at the top.
+  const landOnCurrent = () => land(() => nowRef.current ?? noneRef.current);
   const moveOn = () => {
     setSelected(null);
     setEditId(null);
@@ -260,27 +264,25 @@ export function ScheduleStep(props: ScheduleStepProps) {
   /** For Undo: the row is the one being placed again. */
   const backTo = (id: string) => () => {
     landOnCurrent();
+    askAbout([id]);
     setSelected(id);
     setEditId(null);
     reset();
   };
-  /** Leave unscheduled and Place later change only what the step asks about, so their Undo is the toast's alone. */
-  const choose = (change: (was: Choices) => Choices, text: string) => {
-    if (!cur) return;
-    const { id } = cur;
-    const was = choices;
+  /** Leave unscheduled and Place later change only what the step asks about, so there's nothing to write, or to undo there. */
+  const choose = (r: SchedRow, name: string, change: Partial<Choices>, text: string) => {
+    const { later } = choices;
     landOnCurrent();
-    onChoices(change);
+    onChoices((c) => ({ ...c, ...change }));
     moveOn();
-    (phone ? say : toast.show)(text, {
-      undo: () => {
-        onChoices((c) => ({ later: was.later, unscheduled: c.unscheduled.filter((x) => x !== id) }));
-        backTo(id)();
-      },
-    });
+    const after = () => {
+      onChoices((c) => ({ ...c, later }));
+      backTo(r.id)();
+    };
+    notify(text, { name, subject: ofRow(r), reverse: { writes: [] }, wrote: [], apply: async () => null, after });
   };
-  const leave = () => cur && choose((c) => ({ ...c, unscheduled: [...c.unscheduled, cur.id] }), `Left ${cur.title} unscheduled.`);
-  const placeLater = () => cur && choose((c) => ({ ...c, later: [...c.later.filter((id) => id !== cur.id), cur.id] }), `Moved ${cur.title} to the end of the list.`);
+  const leave = (r: SchedRow) => choose(r, 'Leave unscheduled', { unscheduled: [...choices.unscheduled, r.id] }, `Left ${r.title} unscheduled.`);
+  const placeLater = (r: SchedRow) => choose(r, 'Place later', { later: [...choices.later.filter((id) => id !== r.id), r.id] }, `Moved ${r.title} to the end of the list.`);
   const done = () => {
     landOnCurrent();
     setEditId(null);
@@ -395,14 +397,18 @@ export function ScheduleStep(props: ScheduleStepProps) {
     const words = choice.done && followed ? { words: choice.done } : {};
     notify([choice.done, followed].filter(Boolean).join(' '), { name: 'Use in future weeks', subject: { type: 'practice', id: x.practice_id }, ...words, ...done });
   };
-  const togglePractice = (id: string, off: boolean) => void run((w) => skipPractice(w, week, id, off, clock));
+  const togglePractice = (id: string, off: boolean) => {
+    if (!off) askAbout([id]);
+    void run((w) => skipPractice(w, week, id, off, clock));
+  };
   /** A session at its set time, off the calendar from the group's list: it waits in To schedule. */
   const takeOff = async (x: PlacedBlock) => {
     const done = await run((w) => removeBlock(w, x.id));
     if (done) notify(tookOff(x), { name: 'Remove from calendar', words: tookOffWords(x), subject: ofBlock(x), ...done }, true);
   };
-  // A set day's session, as Place the rest would put it, is for its own day, which Skip skips this week.
-  const skipDay = cur?.practice && usual?.[0] && setTime(cur.practice, usual[0].date) !== null ? usual[0].date : null;
+  // A set day's session, as Place the rest would put it, is for its own day, which Skip skips this week. With no time
+  // open on any of its days, it's the first of them whose set time is taken.
+  const skipDay = !cur?.practice || !usual ? null : !usual[0] ? (cur.why?.date ?? null) : setTime(cur.practice, usual[0].date) !== null ? usual[0].date : null;
   const skipThatDay = async () => {
     if (!cur || !skipDay) return;
     landOnCurrent();
@@ -535,13 +541,20 @@ export function ScheduleStep(props: ScheduleStepProps) {
   // Practices are up first, then tasks, each a list of its own, and one placed later starts another below if it isn't
   // like the row before it. Tasks are numbered in the order they come up.
   const tasks = rows.filter((r) => !r.practice);
-  const groups: { key: string; name: 'Practices' | 'Tasks'; rows: SchedRow[] }[] = [];
+  const groups: { key: string; name: 'Practices' | 'Tasks'; later: boolean; rows: SchedRow[] }[] = [];
   for (const r of rows) {
     const name = r.practice ? 'Practices' : 'Tasks';
     const last = groups[groups.length - 1];
     if (last?.name === name) last.rows.push(r);
-    else groups.push({ key: `list${groups.length}`, name, rows: [r] });
+    else groups.push({ key: `list${groups.length}`, name, later: groups.some((g) => g.name === name), rows: [r] });
   }
+  // The second list of a kind says why to a screen reader, which hears two of the same name.
+  const groupName = (g: (typeof groups)[number]) => (
+    <>
+      {g.name}
+      {g.later && <span className="sr"> placed later</span>}
+    </>
+  );
   /** Drawn as Week draws its blocks: a one off with a purple edge, a practice teal with a double edge. */
   const kindCls = (r: SchedRow) => (r.oneOff ? ' is-maint' : r.practice ? ' is-practice' : '');
   const removeAction = (r: SchedRow) => (
@@ -646,18 +659,23 @@ export function ScheduleStep(props: ScheduleStepProps) {
         </Button>
       </div>
     ) : (
-      <div className="row schchoices">
+      // Drawn again for each one asked about, so a press never lands on the next one's button and focus moves to its name.
+      <div key={`${cur?.id} ${skipDay}`} className="row schchoices">
         {draftSlot && (
           <Button variant="primary" className={cls} type="button" onClick={() => void place()}>
             Place here
           </Button>
         )}
-        <Button variant={phone ? 'secondary' : 'quiet'} className={cls} type="button" onClick={leave}>
+        <Button variant={phone ? 'secondary' : 'quiet'} className={cls} type="button" onClick={() => cur && leave(cur)}>
           Leave unscheduled
         </Button>
         {cur?.practice ? (
           <Button variant={phone ? 'secondary' : 'quiet'} className={cls} type="button" onClick={() => void (skipDay ? skipThatDay() : skipThisWeek())}>
-            Skip {skipDay ? DAY_NAMES[weekday(skipDay)] : 'this week'}
+            {/* Phone's narrow buttons break every label in two. */}
+            <span>
+              Skip {phone && <br />}
+              {skipDay ? DAY_NAMES[weekday(skipDay)] : 'this week'}
+            </span>
           </Button>
         ) : (
           <Button variant={phone ? 'secondary' : 'quiet'} className={cls} type="button" aria-haspopup="dialog" aria-expanded={!!removing?.current} onClick={() => cur && setRemoving({ id: cur.id, current: true })}>
@@ -665,7 +683,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
           </Button>
         )}
         {rest.some((r) => r !== cur) && (
-          <Button variant={phone ? 'secondary' : 'quiet'} className={cls} type="button" onClick={placeLater}>
+          <Button variant={phone ? 'secondary' : 'quiet'} className={cls} type="button" onClick={() => cur && placeLater(cur)}>
             Place later
           </Button>
         )}
@@ -706,7 +724,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
             {none && (
               <div className="stack8">
-                <h2 ref={noneRef} tabIndex={-1}>
+                <h2 ref={noneRef as RefObject<HTMLHeadingElement>} tabIndex={-1}>
                   {noneTitle}
                 </h2>
                 {noneText && <p className="small quiet">{noneText}</p>}
@@ -727,7 +745,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                     Now
                   </h3>
                   <div className="scheddetail stack8">
-                    <h4 ref={nowRef} className="schedtitle" tabIndex={-1}>
+                    <h4 ref={nowRef as RefObject<HTMLHeadingElement>} className="schedtitle" tabIndex={-1}>
                       {name}
                     </h4>
                     <div className="small quiet">{context}</div>
@@ -746,7 +764,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                     return (
                       <div key={g.key}>
                         <h3 id={`${groupId}${g.key}`} className="schedgh">
-                          {g.name}
+                          {groupName(g)}
                         </h3>
                         <List className="schedlist" aria-labelledby={`${groupId}${g.key}`}>
                           {g.rows.map((r) => {
@@ -939,36 +957,43 @@ export function ScheduleStep(props: ScheduleStepProps) {
         </div>
       </div>
       <div className="pksum">
-        {flash && (
-          <div className="pktoast" role="status">
-            <span>{flash.text}</span>
-            {flash.undo && (
-              <button
-                type="button"
-                onClick={() => {
-                  void flash.undo?.();
-                  setFlash(null);
-                }}
-              >
-                Undo
-              </button>
-            )}
-          </div>
-        )}
+        {/* Mounted throughout, so a screen reader announces what appears inside it. */}
+        <div role="status">
+          {flash && (
+            <div className="pktoast">
+              <span>{flash.text}</span>
+              {flash.undo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void flash.undo?.();
+                    setFlash(null);
+                  }}
+                >
+                  Undo
+                </button>
+              )}
+            </div>
+          )}
+        </div>
         <div className="flowdock stack8" data-dock={phone || undefined}>
           <button className="flowsum schsum" type="button" aria-label={`All picked tasks, ${progress}`} onClick={() => setListOpen(true)}>
-            <span className="small quiet">{lines(progress)}</span>
+            <span className="small quiet schlines">{lines(progress)}</span>
             <span className="small strong schlink">All tasks <Icon name="chevron-right" size={16} /></span>
           </button>
           {none ? (
             <div>
-              <div className="strong">{noneTitle}</div>
+              <div ref={noneRef as RefObject<HTMLDivElement>} className="strong" tabIndex={-1}>
+                {noneTitle}
+              </div>
               {noneText && <p className="small quiet">{noneText}</p>}
             </div>
           ) : (
             <>
               <div ref={dockRef} className={oneOffCls}>
-                <div className="strong">{name}</div>
+                <div ref={nowRef as RefObject<HTMLDivElement>} className="strong" tabIndex={-1}>
+                  {name}
+                </div>
                 <div className="small quiet">{context}</div>
                 {b && (
                   <div className="small strong" role="status">
@@ -1018,7 +1043,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
           <div className="between">
             <div>
               <h2>All tasks</h2>
-              <div className="small quiet">{lines(progress)}</div>
+              <div className="small quiet schlines">{lines(progress)}</div>
             </div>
             <Button type="button" onClick={() => setListOpen(false)}>
               Close
@@ -1029,7 +1054,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             const List = g.name === 'Tasks' ? 'ol' : 'ul';
             return (
               <div key={g.key}>
-                <h3 id={`${groupId}${g.key}`}>{g.name}</h3>
+                <h3 id={`${groupId}${g.key}`}>{groupName(g)}</h3>
                 <List className="schsheet" aria-labelledby={`${groupId}${g.key}`}>
                   {g.rows.map((r) => {
                     const { on, sub, mark } = rowParts(r);

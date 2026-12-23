@@ -9,7 +9,7 @@
 //   toast.next(); // 'Move': what Cmd+Z would undo, for the Mac's Edit › Undo
 
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { TOAST_UNDO_MS, undoMessage, useUndoHistory } from '../app/undoHistory';
 import type { UndoStep } from '../app/undoHistory';
 import { DoneCheck } from './ds/DoneCheck';
@@ -97,6 +97,35 @@ export function onTaps(tap: (target: Element) => void): () => void {
   };
 }
 
+/**
+ * Whether the last action came from the keyboard: a key, or a click with no press, as Enter, a screen reader or a switch
+ * makes one. A toast's Undo then stays until the next action, since 5 seconds is too short to reach it (WCAG 2.2.1).
+ */
+export function useFromKeys(): RefObject<boolean> {
+  const fromKeys = useRef(false);
+  useEffect(() => {
+    let pressed = false;
+    const key = () => void (fromKeys.current = true);
+    const down = () => {
+      pressed = true;
+      fromKeys.current = false;
+    };
+    const click = () => {
+      if (!pressed) fromKeys.current = true;
+      pressed = false;
+    };
+    document.addEventListener('keydown', key, true);
+    document.addEventListener('pointerdown', down, true);
+    document.addEventListener('click', click, true);
+    return () => {
+      document.removeEventListener('keydown', key, true);
+      document.removeEventListener('pointerdown', down, true);
+      document.removeEventListener('click', click, true);
+    };
+  }, []);
+  return fromKeys;
+}
+
 export function useToast(): ToastApi {
   const toast = useContext(ToastContext);
   if (!toast) throw new Error('useToast needs a ToastProvider');
@@ -145,29 +174,7 @@ export function ToastProvider(props: { children: ReactNode }) {
   const shown = useRef<Current | null>(null);
   shown.current = check ? null : current;
   const watchers = useRef(new Set<() => void>());
-  // Whether the last action came from the keyboard: a key, or a click with no press, as Enter, a screen reader or a switch
-  // makes one. A toast's Undo then stays until the next action, since 5 seconds is too short to reach it (WCAG 2.2.1).
-  const fromKeys = useRef(false);
-  useEffect(() => {
-    let pressed = false;
-    const key = () => void (fromKeys.current = true);
-    const down = () => {
-      pressed = true;
-      fromKeys.current = false;
-    };
-    const click = () => {
-      if (!pressed) fromKeys.current = true;
-      pressed = false;
-    };
-    document.addEventListener('keydown', key, true);
-    document.addEventListener('pointerdown', down, true);
-    document.addEventListener('click', click, true);
-    return () => {
-      document.removeEventListener('keydown', key, true);
-      document.removeEventListener('pointerdown', down, true);
-      document.removeEventListener('click', click, true);
-    };
-  }, []);
+  const fromKeys = useFromKeys();
 
   const api = useMemo<ToastApi>(() => {
     const show: ToastApi['show'] = (message, { step, ...options } = {}) => {

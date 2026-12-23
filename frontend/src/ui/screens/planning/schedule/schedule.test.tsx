@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localToInstant } from '../../../../core/dates';
@@ -212,6 +212,39 @@ describe('Schedule on desktop', () => {
     expect(listed()).toEqual(['▸Paint the fence', '2Collect the sources', '3Write chapter one']);
     await choose('Place later');
     expect(listed()).toEqual(['▸Collect the sources', '2Write chapter one', '3Paint the fence']);
+  });
+
+  it('once their toasts have gone, Undo still steps back through each choice, newest first', async () => {
+    const t = await open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Place here' }));
+    await screen.findByText('Placed Collect the sources, Mon 2pm.');
+    await choose('Place later');
+    await choose('Leave unscheduled');
+    expect(t.history.next().undo).toBe('Leave unscheduled');
+    await act(() => t.history.undo());
+    expect(within(now()).getByRole('heading', { name: 'Paint the fence' })).toBeInTheDocument();
+    expect(t.history.next().undo).toBe('Place later');
+    await act(() => t.history.undo());
+    expect(listed()).toEqual(['✓Collect the sourcesMon 2pm', '▸Write chapter one', '3Paint the fence']);
+    await act(() => t.history.undo());
+    await waitFor(async () => expect(await blocks(t, 't1')).toEqual([]));
+  });
+
+  it('a task left unscheduled is asked about again once Review says to place it, or once it leaves the week and comes back', async () => {
+    const t = await open();
+    await screen.findByRole('button', { name: 'Place here' });
+    for (let i = 0; i < 3; i++) await choose('Leave unscheduled');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to review' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Place now' }));
+    expect(await screen.findByRole('region', { name: 'Now' })).toBeInTheDocument();
+    expect(listed()).toEqual(['▸Collect the sources', '2Write chapter one', '3Paint the fence']);
+
+    await choose('Leave unscheduled');
+    await userEvent.click(screen.getByRole('button', { name: '2. Pick tasks' }));
+    await t.write((w) => w.delete('week_pick', weekPickId(WEEK, 't1')));
+    await screen.findByRole('button', { name: '3. Schedule, 2 to place' });
+    await t.write((w) => setWeekPick(w, WEEK, 't1', 120));
+    expect(await screen.findByRole('button', { name: '3. Schedule, 3 to place' })).toBeInTheDocument();
   });
 
   it('Place later is there only while another waits', async () => {
@@ -435,13 +468,27 @@ describe('Schedule on desktop', () => {
     expect((await getRecord(t.db, 'time_block', 'p1'))?.deleted_at).toBeFalsy();
   });
 
+  it('a session with no open time on its day is skipped for that day only, not the week', async () => {
+    const t = await open({
+      seed: async (w) => {
+        await atSetTimes(w);
+        await w.delete('time_block', 'session:pr:2026-11-04');
+        await w.create('calendar', { connected: true, events: [{ id: 'e1', calendar: 'primary', title: 'Conference', start: at('2026-11-04', 0), end: at('2026-11-05', 0) }] }, 'calendar');
+      },
+    });
+    await waitFor(() => expect(within(now()).getByRole('heading', { name: 'Morning stretch' })).toBeInTheDocument());
+    await choose('Skip Wednesday');
+    expect(await screen.findByText('Skipped Morning stretch on Wednesday this week.')).toBeInTheDocument();
+    expect((await getRecord(t.db, 'time_block', 'session:pr:2026-11-03'))?.deleted_at).toBeFalsy();
+  });
+
   it('a practice placed later moves below the tasks, where it comes up again', async () => {
     await open({ seed: async (w) => (await picked(w), piano(w)) });
     await waitFor(() => expect(within(now()).getByRole('heading', { name: 'Piano' })).toBeInTheDocument());
     await choose('Place later');
     expect(queue()).toEqual([['Tasks', 'Collect the sources', 'Write chapter one', 'Paint the fence'], ['Practices', 'Piano']]);
     await choose('Place later');
-    expect(queue()).toEqual([['Tasks', 'Write chapter one', 'Paint the fence'], ['Practices', 'Piano'], ['Tasks', 'Collect the sources']]);
+    expect(queue()).toEqual([['Tasks', 'Write chapter one', 'Paint the fence'], ['Practices', 'Piano'], ['Tasks placed later', 'Collect the sources']]);
     // Numbered through both lists.
     expect(row('Collect the sources').querySelector('.schedmark')).toHaveTextContent('3');
   });
@@ -917,6 +964,33 @@ describe('Schedule on phone', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
     await waitFor(async () => expect(await blocks(t, 't1')).toEqual([[at(WEEK, 14), at(WEEK, 16)]]));
     expect(await screen.findByRole('button', { name: 'All picked tasks, 1 of 3 placed' })).toBeInTheDocument();
+  });
+
+  it('puts focus on the next one in the dock after a choice and after Undo, whose toast goes with a tap elsewhere but waits for keys', async () => {
+    await phone();
+    const name = () => document.querySelector('.flowdock .strong[tabindex="-1"]');
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave unscheduled' }));
+    await waitFor(() => expect(name()).toHaveFocus());
+    expect(name()).toHaveTextContent('Write chapter one');
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(name()).toHaveTextContent('Collect the sources'));
+    await waitFor(() => expect(name()).toHaveFocus());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Place later' }));
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('heading', { name: 'Mon Nov 2' }));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      screen.getByRole('button', { name: 'Place later' }).focus();
+      fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
+      fireEvent.click(document.activeElement!);
+      act(() => void vi.advanceTimersByTime(20_000));
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('offers the four choices in the dock, each with Undo above it, and All tasks shows what they did', async () => {

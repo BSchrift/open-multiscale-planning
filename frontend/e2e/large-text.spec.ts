@@ -288,7 +288,7 @@ test('at the largest text, each step of weekly planning keeps at least half the 
 
 // The dock covers the day behind it, so its four choices take one line, no taller than a button, until the accessibility
 // sizes, where the step scrolls whole and each has a line of its own.
-for (const width of [390, 375]) {
+for (const width of [390, 375, 320]) {
   test(`at ${width}pt wide, Schedule's four choices share one line at the usual text sizes and have one each at the largest, their words inside them`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.clock.install({ time: new Date(at(2, '14:10')) });
@@ -298,7 +298,7 @@ for (const width of [390, 375]) {
     const choices = page.locator('.flowdock .schchoices').getByRole('button');
     await expect(choices).toHaveText(['Place here', 'Leave unscheduled', 'Remove from this week', 'Place later']);
     const lines = () => choices.evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size);
-    for (const body of [17, 23, 28, 53]) {
+    for (const body of [17, 19, 21, 28, 53]) {
       await textSize(page, body);
       await expect.poll(lines, { message: `lines at ${body}pt` }).toBe(body < 28 ? 1 : 4);
       expect(await spills(choices), `at ${body}pt`).toEqual([]);

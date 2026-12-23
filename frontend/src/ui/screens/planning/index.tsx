@@ -78,6 +78,10 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   const [choices, setChoices] = useState<Choices>({ later: [], unscheduled: [] });
   const rows = useMemo(() => data && model && scheduleModel(data, model, [], clock).rows, [data, model, clock]);
   const toPlace = rows?.filter((r) => waits(r, choices)).length;
+  // One taken out of the week from another step is asked about again if it comes back. Schedule's own Undo keeps it.
+  useEffect(() => {
+    if (rows && step !== 2) setChoices((c) => (c.unscheduled.every((id) => rows.some((r) => r.id === id)) ? c : { ...c, unscheduled: c.unscheduled.filter((id) => rows.some((r) => r.id === id)) }));
+  }, [rows, step]);
   const inbox = useQuery((sql) => inboxCount(sql), []).data;
   const counts = [inbox, undefined, toPlace, undefined];
   // Schedule passes with every pick on the calendar or left unscheduled, so Pick tasks goes on to Review. Until it's known, to Schedule.
@@ -217,6 +221,8 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
             onFinish={onFinish}
             onNextPlanning={onNextPlanning}
             onSchedule={(day) => {
+              // Place now is for everything Review lists as waiting, those left unscheduled too.
+              if (!day) setChoices((c) => ({ ...c, unscheduled: [] }));
               setScheduleDay(day);
               go(2);
             }}

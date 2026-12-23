@@ -9,14 +9,14 @@ import { formatDate, formatMinutes } from '../../../core/dates';
 import { applyPlanChange, doneInPlan, effectiveDue, msInPlan, msReached, pinStretch, planMinutes, planningOpens, planStretch, plannedIds, stretchError, withChange } from '../../../core/plan';
 import type { PlanChange, PlanContext, Stretch } from '../../../core/plan';
 import { formatTime, formatWeekday, localDate } from '../../../core/dates';
-import { addStretchMinutes, finishStretchPlanning, stopPlanning, stretchPlanningId } from '../../../core/planning';
+import { addStretchMinutes, finishStretchPlanning, stretchPlanningId } from '../../../core/planning';
 import { getRecord, SETTINGS_ID, updateSettings } from '../../../core/records';
 import { recorded } from '../../../core/undo';
 import { colourOf, hereCounts, matchesFilter } from '../../../core/tags';
 import { usePlanningTime } from '../planning/usePlanningTime';
 import type { Writer } from '../../../core/records';
 import type { Fields, PlanProgress, Practice } from '../../../core/types';
-import { useLeaveFlow, useNav, useOverlay } from '../../app/nav';
+import { useNav, useOverlay } from '../../app/nav';
 import type { Layout, RouteParams } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { PracticeAdd, practiceRule, ProjectAdd, useLeave } from '../../components/editors';
@@ -292,7 +292,7 @@ function FinishStep(props: {
   onUndo(key: string): void;
   /** The note is shared with your other devices once you leave it. */
   onNoteDone(): void;
-  onFinish(week: boolean): void;
+  onFinish(): void;
 }) {
   const { data, ctx, st, fit, phone } = props;
   const on = useToday();
@@ -371,6 +371,12 @@ function FinishStep(props: {
             </div>
           ))}
         </div>
+        {/* The other way to end sits with the plan it finishes, so the bar holds only Back and the one that goes on. */}
+        <div>
+          <Button type="button" onClick={props.onFinish}>
+            Finish
+          </Button>
+        </div>
       </section>
       <section className="stack8" aria-label="What changed">
         <h3>What changed</h3>
@@ -447,11 +453,9 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   // The stretch's planning task is the plan being made: the stretch under way for a first plan, else the next.
   const planning = { stretch: first && cur ? cur : st, first };
   const time = usePlanningTime((w, minutes, began) => addStretchMinutes(w, planning.stretch.start, minutes, began));
-  const stop = useMutation((w) => stopPlanning(w, planning, clock));
-  const leave = () => time.flush().then(() => stop.run());
-  const exit = () => void leave().then(close);
-  // Every other way out saves planning as Save and exit does.
-  useLeaveFlow(() => void leave());
+  // Leaving, here or by any other way out, adds the minutes and keeps the step; its block runs on until it ends, so
+  // Today offers Keep going until then.
+  const exit = () => void time.flush().then(close);
   // A project's page is outside planning, so going there says planning is saved, to continue later.
   const openGoals = (params: RouteParams) => {
     nav.go('goals', params);
@@ -732,7 +736,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         onGo={go}
         onUndo={undo}
         onNoteDone={() => (settleNote(), shareNow())}
-        onFinish={finish}
+        onFinish={() => void finish(false)}
       />
     ),
   }[step];
@@ -807,7 +811,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         />
       </SheetOnPhone>
     ) : adding === 'project' ? (
-      <ProjectAdd objectiveId={null} end={st.end} write={add.project} onClose={doneAdding} />
+      <ProjectAdd objectiveId={null} goals={shownGoals(data.objectives, on)} end={st.end} write={add.project} onClose={doneAdding} />
     ) : adding === 'practice' ? (
       <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onClose={doneAdding} />
     ) : null;
@@ -817,17 +821,11 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       {mainLabel}
     </Button>
   );
-  // Finish's two ways to end sit side by side.
-  const secondary =
-    step === 'finish' ? (
-      <Button type="button" onClick={() => finish(false)}>
-        Finish
-      </Button>
-    ) : mainProcesses ? (
-      <Button type="button" onClick={pastInbox}>
-        Continue
-      </Button>
-    ) : null;
+  const secondary = mainProcesses && (
+    <Button type="button" onClick={pastInbox}>
+      Continue
+    </Button>
+  );
   const frame = (content: ReactNode) => (
     <PlanFrame
       phone={phone}

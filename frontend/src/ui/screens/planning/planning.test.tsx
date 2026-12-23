@@ -72,7 +72,7 @@ describe('the planning frame', () => {
     const save = within(row).getByRole('button', { name: 'Save and exit' });
     expect(save).not.toHaveClass('pri');
     expect(save).not.toHaveClass('plain');
-    const add = within(row).getByRole('button', { name: 'Add a task, one off, milestone or project' });
+    const add = await within(row).findByRole('button', { name: 'Add a task, one off, milestone or project' });
     // Outlined, since it adds: not the bare look of an icon button that only opens or moves.
     expect(add).toHaveClass('btn-icon');
     expect(add).not.toHaveClass('bare');
@@ -610,17 +610,19 @@ describe('the Review step', () => {
       expect((await getRecord(t.db, 'week_plan', weekPlanId('2026-11-09')))?.finished_at).toBeNull();
     });
 
-    it('Save and exit ends the planning block under way at that minute', async () => {
+    it('Save and exit leaves the planning block running, for Keep going', async () => {
       const close = vi.fn();
       const t = await openPlanning({ params: { week: '2026-11-09' }, close, seed: seed({ start: '2026-11-02T19:50:00Z', end: '2026-11-02T20:20:00Z', started_at: '2026-11-02T19:50:00Z' }) });
       await userEvent.click(await screen.findByRole('button', { name: 'Save and exit' }));
       await waitFor(() => expect(close).toHaveBeenCalled());
-      expect(await getRecord(t.db, 'time_block', 'p1')).toMatchObject({ end: '2026-11-02T20:00:00Z', ended_at: '2026-11-02T20:00:00Z' });
+      const block = await getRecord(t.db, 'time_block', 'p1');
+      expect(block?.end).toBe('2026-11-02T20:20:00Z');
+      expect(block?.ended_at ?? null).toBeNull();
     });
   });
 
-  // Every way out of an open flow does what Save and exit does (PF6): the minutes are added, the block under way ends at
-  // that minute, and the step is kept.
+  // Every way out of an open flow does what Save and exit does (PF6): the minutes are added and the step is kept, with the
+  // block under way left running until it ends.
   describe('leaving through the app around it', () => {
     const WEEK = '2026-11-02';
     const PLAN = weekPlanningId(WEEK);
@@ -644,8 +646,9 @@ describe('the Review step', () => {
     };
     const saved = async (t: Awaited<ReturnType<typeof open>>) => {
       await waitFor(() => expect(screen.queryByRole('tablist', { name: 'Planning steps' })).toBeNull());
-      await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'p1')).toMatchObject({ end: '2026-11-02T20:04:00Z', ended_at: '2026-11-02T20:04:00Z' }));
-      expect((await getRecord(t.db, 'week_plan', weekPlanId(WEEK)))?.planning_min).toBe(4);
+      await waitFor(async () => expect((await getRecord(t.db, 'week_plan', weekPlanId(WEEK)))?.planning_min).toBe(4));
+      const block = await getRecord(t.db, 'time_block', 'p1');
+      expect([block?.end, block?.ended_at ?? null]).toEqual(['2026-11-02T20:20:00Z', null]);
       expect(localStorage.getItem(`multiscale.planning.step.${WEEK}`)).toBe('3');
     };
     it.each([

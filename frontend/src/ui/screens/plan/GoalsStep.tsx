@@ -1,6 +1,6 @@
 // The Goals step, which planning starts with: how the stretch is going, then one card per goal with what it got and
-// what's under it, so each can be kept, renamed, put off or archived, and given a project or practice in place. Below
-// them, what has no goal yet, and the goals put off for now. Every change goes through act, so each has Undo.
+// what's under it, so each can be kept, renamed, put off or archived; a project or practice for one is the frame's Add,
+// which asks for the goal. Below them, what has no goal yet, and the goals put off for now. Every change goes through act, so each has Undo.
 // Each project under a goal is a block that opens a preview over the step, since opening the project itself leaves
 // planning; the preview offers that too, saving planning first. A goal's backlog is a block after its projects, and its
 // preview is where untouched tasks get Keep or Drop, so tidying happens inside planning, and where ticked tasks can
@@ -20,8 +20,7 @@ import { closeTask, isOpenTask } from '../../../core/tasks';
 import type { Fields, Objective, Task } from '../../../core/types';
 import { plural } from '../../../core/words';
 import { newId } from '../../../core/records';
-import { AddMenu } from '../../components/AddMenu';
-import { PracticeAdd, ProjectAdd } from '../../components/editors';
+import { ProjectAdd } from '../../components/editors';
 import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
@@ -324,9 +323,6 @@ export function GoalsStep(props: {
   const root = useRef<HTMLDivElement>(null);
   const newRef = useRef<HTMLButtonElement>(null);
   const [newOpen, setNewOpen] = useState(false);
-  const [adding, setAdding] = useState<{ kind: 'project' | 'practice'; goal: string } | null>(null);
-  // The goal whose Add is open, offering a project or a practice for it.
-  const [addTo, setAddTo] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [picking, setPicking] = useState<{ item: Linked; at: number } | null>(null);
@@ -343,13 +339,6 @@ export function GoalsStep(props: {
     setMade(null);
     block.focus();
   });
-
-  // The menu item that opened the form has gone, so focus goes back to its goal's Add.
-  const doneAdding = () => {
-    const goal = adding?.goal;
-    setAdding(null);
-    land(() => root.current?.querySelector<HTMLElement>(`[data-add="${goal}"]`));
-  };
 
   const goals = shownGoals(data.objectives, on);
   const notNow = kept(data.objectives).filter((g) => resting(g, on));
@@ -517,30 +506,6 @@ export function GoalsStep(props: {
             </Button>
           </div>
         )}
-        <div className="editrow goaladd">
-          <Button {...btn} variant="quiet" icon="plus" type="button" data-add={g.id} label={`Add to ${g.title}`} aria-haspopup="dialog" aria-expanded={addTo === g.id} onClick={() => setAddTo(addTo === g.id ? null : g.id)}>
-            Add
-          </Button>
-          {addTo === g.id && (
-            <AddMenu
-              phone={phone}
-              items={(['project', 'practice'] as const).map((kind) => ({
-                label: `Add ${kind}`,
-                onPick: () => {
-                  setAddTo(null);
-                  setAdding({ kind, goal: g.id });
-                },
-              }))}
-              onClose={() => setAddTo(null)}
-            />
-          )}
-        </div>
-        {adding?.goal === g.id &&
-          (adding.kind === 'project' ? (
-            <ProjectAdd objectiveId={g.id} goalTitle={g.title} end={st.end} write={add.project} onClose={doneAdding} />
-          ) : (
-            <PracticeAdd goals={data.objectives} objectiveId={g.id} write={add.practice} onClose={doneAdding} />
-          ))}
       </section>
     );
   };

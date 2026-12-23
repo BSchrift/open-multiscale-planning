@@ -194,6 +194,28 @@ describe('the planning frame', () => {
     expect(await screen.findByRole('tab', { name: 'Review' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('on phone, Continue beside Process says only Continue, its name where to, so the two share a line', async () => {
+    await openPlanning({ layout: 'phone', seed: (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1') });
+    await screen.findByRole('button', { name: 'Process 1 item' });
+    const bar = document.querySelector('.framebar') as HTMLElement;
+    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Continue', 'Process 1 item']);
+    expect(within(bar).getByRole('button', { name: 'Continue to picking tasks' })).not.toHaveClass('pri');
+  });
+
+  it('on phone at the accessibility text sizes, the bar holds only the primary, and the rest ends the step', async () => {
+    await openPlanning({ layout: 'phone', step: 1, seed: seedWeek });
+    await screen.findByRole('button', { name: 'Continue to scheduling' });
+    document.querySelector<HTMLElement>('[data-layout]')!.style.fontSize = '28px';
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    const bar = document.querySelector('.framebar') as HTMLElement;
+    await waitFor(() => expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Continue']));
+    expect(within(bar).getByRole('button')).toHaveAccessibleName(/^Continue to scheduling/);
+    const back = screen.getByRole('button', { name: 'Back' });
+    expect(back.closest('.frameend')!.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(back);
+    expect(screen.getByRole('tab', { name: /^Inbox/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('on phone has tappable steps, a Continue button that names the next step, and Capture, which Pick makes Add', async () => {
     const t = await openPlanning({
       layout: 'phone',
@@ -277,6 +299,8 @@ describe('Does it fit?', () => {
     await waitFor(() => expect(fit()).toHaveTextContent('Fits · 1h 30m planned of 98h'));
     expect(fit()).toHaveAccessibleName('Fits, 1 hour 30 minutes planned of 98 hours. Does it fit?');
     expect(fit()).toHaveAttribute('aria-haspopup', 'dialog');
+    // The ring is how full it is, before the words; the bar after them is the kinds.
+    expect(fit().firstElementChild).toHaveClass('fitring', 'calm');
     expect(fit().querySelector('.meter')).toHaveAttribute('aria-hidden', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }));
     await waitFor(() => expect(fit()).toHaveTextContent('Fits · 3h 30m planned of 98h'));
@@ -301,6 +325,7 @@ describe('Does it fit?', () => {
     await openPlanning({ step: 0, seed: big });
     await waitFor(() => expect(fit()).toHaveTextContent('Over by 3h 30m · 101h 30m planned of 98h'));
     expect(fit()).toHaveClass('over');
+    expect(fit().querySelector('.fitring')).toHaveClass('over');
     expect(fit().querySelector('[data-icon="warning"]')).not.toBeNull();
   });
 
@@ -311,6 +336,7 @@ describe('Does it fit?', () => {
     };
     await openPlanning({ step: 0, seed: near });
     await waitFor(() => expect(fit()).toHaveTextContent('Nearly full · 84h 50m planned of 98h'));
+    expect(fit().querySelector('.fitring')).toHaveClass('nearly');
   });
 
   it.each(['phone', 'desktop'] as const)('on %s, opens what it is worked out from in a sheet, on every step', async (layout) => {

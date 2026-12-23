@@ -383,12 +383,19 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`Meter`**: how much of an aim is planned or done: a `meter` with its value said in full words, over a bar `--meter-h`
   tall on the wash, its parts stacked in kind order (project, practice, one off) with a 2px gap in the surface's colour, or
   `bare` for a single fill. `apart` hides it where words beside it say the same.
-- **`FitBar`** (`components/week`): how full a week is, everywhere it's drawn: a `Meter` of what's planned against the week's
-  open time, with a change not made yet shown pale after it. Its words come from `numbersWords`: "13h 45m planned · 53h 15m
+- **`FitRing`** (`components/week`): how full a week is, everywhere it's said: an arc on a track, 20px beside its words, or
+  `large` on desktop Week, sweeping to each change; one not made yet shows pale after the fill, and past full the ring is red.
+  Hidden, as the words beside it say it all.
+- **`FitBar`** (`components/week`): how a week's planned time splits by kind, beside or under the ring's words: a `Meter` of
+  what's planned against the week's open time, with a change not made yet shown pale after it. Its words come from `numbersWords`: "13h 45m planned · 53h 15m
   free", or "2h over".
 - **`KindMark`** and **`CalendarKey`**: a kind's edge as a small mark beside its name, and the key that lists every
   kind's edge and, with `strip`, the day strip's free, planned, busy, unavailable, this task and suggested. **`TimelineKey`**
   is a project timeline's, for its diamonds: in plan, done, overdue and a one off's.
+- **`Checkbox`**: a tick that chooses something, such as a row in Select or an option in a form, never work done, which is the
+  check circle's. A box in `--line` on `--radius-block`, as tall as its label's text and at least 20px, filled with the accent
+  under a tick, its label or its row the target: `<Checkbox checked={on} onChange={...} />`. The system's own square shows only
+  with forced colours.
 - **`ActionBar`**: a row of actions, quiet, then outlined, then the primary last; one to a line with the primary first in the
   large-text layout and wherever they don't fit. The DOM's order is the one drawn. Every button in it is `--tap` tall.
 - **`Pill`**: a state after a name, its tone and mark from `STATES` (States). `reason` says why something is shown (Overdue,

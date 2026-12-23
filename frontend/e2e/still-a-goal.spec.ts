@@ -85,7 +85,7 @@ test('No, drop it moves the goal to Archived, where Restore brings it back with 
   const restore = page.getByRole('button', { name: 'Restore Learn Spanish' });
   if (phone) {
     await expectTapTarget(restore);
-    await expectTapTarget(page.getByRole('button', { name: 'Delete goal Learn Spanish' }));
+    await expectTapTarget(page.getByRole('button', { name: 'Delete… Learn Spanish' }));
   }
   await restore.click();
   const undo = page.locator('.toast').getByRole('button', { name: 'Undo' });
@@ -96,7 +96,7 @@ test('No, drop it moves the goal to Archived, where Restore brings it back with 
   await expect(goal(page, 'Learn Spanish')).toHaveCount(0);
 
   // Deleting an archived goal asks first.
-  await page.getByRole('button', { name: 'Delete goal Learn Spanish' }).click();
+  await page.getByRole('button', { name: 'Delete… Learn Spanish' }).click();
   const ask = page.getByRole('dialog', { name: 'Delete Learn Spanish?' });
   await ask.getByRole('button', { name: 'Yes, delete' }).click();
   await expect(page.getByText('Deleted Learn Spanish.')).toBeVisible();

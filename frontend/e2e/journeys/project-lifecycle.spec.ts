@@ -41,12 +41,12 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await fix.getByRole('button', { name: 'Move to Nov 12' }).click();
   await expect(fix).toHaveCount(0);
   await expect(project.getByText(/^Nov 5: Moved Supplies bought from Nov 4 to Nov 12\./)).toBeVisible();
-  await expect(project.getByRole('group', { name: 'Milestone: Supplies bought' })).toContainText('1 of 2 done, due Thu Nov 12, was Wed Nov 4');
+  await expect(project.getByRole('group', { name: 'Milestone: Supplies bought', exact: true })).toContainText('1 of 2 done, due Thu Nov 12, was Wed Nov 4');
 
   // Undo puts the date and the question back.
   await project.getByRole('button', { name: 'Undo' }).click();
   await expect(fix).toBeVisible();
-  await expect(project.getByRole('group', { name: 'Milestone: Supplies bought' })).toContainText('1 of 2 done, due Wed Nov 4');
+  await expect(project.getByRole('group', { name: 'Milestone: Supplies bought', exact: true })).toContainText('1 of 2 done, due Wed Nov 4');
   await fix.getByRole('button', { name: 'Update date' }).click();
   await fix.getByRole('button', { name: 'Move to Nov 12' }).click();
   await expect(project.getByText('Replanned: 8 days later')).toBeVisible();

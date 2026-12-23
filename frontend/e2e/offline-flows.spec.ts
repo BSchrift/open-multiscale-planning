@@ -443,7 +443,7 @@ test('adds a goal, a project and a task offline, and finishes a task', async ({ 
   };
   await goals(page, phone);
 
-  if (phone) await page.getByRole('button', { name: 'Add goal', exact: true }).click();
+  await page.getByRole('button', { name: 'Add goal', exact: true }).click();
   await page.getByRole('textbox', { name: 'Goal name' }).fill('Write a book');
   await page.getByRole('textbox', { name: 'Goal name' }).press('Enter');
   await page.getByRole('button', { name: /^Write a book/ }).click();

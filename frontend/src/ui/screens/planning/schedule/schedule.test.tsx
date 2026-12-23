@@ -1177,6 +1177,17 @@ describe.each(['desktop', 'phone'] as const)('hold to create in Schedule, on %s'
     expect(t.platform.haptics).toEqual([]);
   });
 
+  it('while the step’s task waits, a hold on time gone by drafts nothing and says why', async () => {
+    await open({ layout });
+    await waitFor(() => expect(waiting()).toHaveTextContent(/^Collect the sources/));
+    fireEvent.pointerDown(today(), { clientX: 20, clientY: y(9 * 60), button: 0, pointerType, pointerId: 1 });
+    await pass(450);
+    letGo(9 * 60);
+    expect(await screen.findByText('That time has gone by. Hold on a later time.')).toBeVisible();
+    expect(draft()).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull();
+  });
+
   it('with a placed block chosen, a hold on empty time still drafts an hour there', async () => {
     await open({ layout, seed: allPlaced });
     await waitFor(() => expect(target()).not.toBeNull());

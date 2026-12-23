@@ -126,8 +126,8 @@ export interface PickProject {
   /** In the list: with a tag chosen, only a project with a task that has it is. */
   listed: boolean;
   /**
-   * Shown, with no aim, nothing suggested and nothing that needs you, nor in the week, so it starts closed under Other
-   * projects. Kept as it was when the step was entered, so adding time to one doesn't move it.
+   * Shown, with no aim, nothing suggested and nothing that needs you, nor in the week, so it's under Other projects.
+   * Kept as it was when the step was entered, so adding time to one doesn't move it.
    */
   quiet: boolean;
 }
@@ -582,7 +582,7 @@ export function holdOrder(now: PickView, was: PickView, dropped: readonly PickTa
   const projectKey = (p: PickProject) => p.plan.project.id;
   const projects = held(pulled.projects, was.projects.map(projectKey), projectKey).map((p) => {
     const before = was.projects.find((x) => projectKey(x) === projectKey(p));
-    // One added since, such as a project made here, opens where it lands.
+    // One added since, such as a project made here, goes in the list itself.
     return before ? { ...p, quiet: before.quiet, groups: heldGroups(p.groups, before.groups) } : { ...p, quiet: false };
   });
   const oneOffGroups = heldGroups(pulled.oneOffs.groups, was.oneOffs.groups);

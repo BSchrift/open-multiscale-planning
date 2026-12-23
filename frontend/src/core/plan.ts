@@ -356,20 +356,23 @@ export function sortedMilestones(plan: ProjectPlan, ctx: PlanContext): Milestone
 }
 
 /**
- * The projects planning can schedule now, soonest date first, so there's no order to keep up. Goal backlogs, when a
- * caller passes them, come after every dated project, whatever their placeholder dates say.
+ * The projects planning can schedule now, soonest date first, so there's no order to keep up. For a week, one that
+ * starts by its end counts too. Goal backlogs, when a caller passes them, come after every dated project, whatever
+ * their placeholder dates say.
  */
-export function plannable(plans: readonly ProjectPlan[], ctx: PlanContext): ProjectPlan[] {
+export function plannable(plans: readonly ProjectPlan[], ctx: PlanContext, weekStart?: LocalDate): ProjectPlan[] {
   const backlogs = plans.filter(({ project }) => isBacklog(project) && project.state === 'active');
-  return [...plannableProjects(plans.filter(({ project }) => !isBacklog(project)), ctx), ...backlogs];
+  return [...plannableProjects(plans.filter(({ project }) => !isBacklog(project)), ctx, weekStart), ...backlogs];
 }
 
-function plannableProjects(plans: readonly ProjectPlan[], ctx: PlanContext): ProjectPlan[] {
+function plannableProjects(plans: readonly ProjectPlan[], ctx: PlanContext, weekStart?: LocalDate): ProjectPlan[] {
   const on = today(ctx.clock);
+  const weekEnd = weekStart ? addDays(weekStart, 6) : on;
+  const startsBy = weekEnd > on ? weekEnd : on;
   const when = (plan: ProjectPlan) =>
     openMilestones(plan).filter((m) => m.due).map((m) => m.due!).sort()[0] ?? plan.project.end;
   return plans
-    .filter(({ project }) => project.state === 'active' && project.start <= on)
+    .filter(({ project }) => project.state === 'active' && project.start <= startsBy)
     // A project past its end with an overdue milestone still needs that sorted out, so it stays.
     .filter((plan) => plan.project.end >= on || lateMilestone(plan, ctx))
     .map((plan) => ({ plan, date: when(plan) }))
@@ -424,9 +427,17 @@ export function taskWork(t: Task, due: TaskDue, weekStart: LocalDate): Work {
   };
 }
 
-/** What a task is due by, from a milestone or a one off's dates, which sets the day that's best for it. */
+/**
+ * What a task is due by, from a milestone or a one off's dates, which sets the day that's best for it, and the day its
+ * project starts, when that's after Monday.
+ */
 export function taskDue(t: Task, plan: ProjectPlan | null, weekStart: LocalDate, ctx: PlanContext): TaskDue {
   if (!plan) return oneOffDue(t, weekStart);
+  const opens = diffDays(weekStart, plan.project.start);
+  return { ...milestoneDue(t, plan, weekStart, ctx), ...(opens > 0 ? { opensDay: opens } : {}) };
+}
+
+function milestoneDue(t: Task, plan: ProjectPlan, weekStart: LocalDate, ctx: PlanContext): TaskDue {
   const m = plan.milestones.find((x) => x.id === t.milestone_id && !x.dropped_at && !x.met_at);
   if (!m) return { label: '', why: EMPTIEST_DAY };
   const due = effectiveDue(plan, m, ctx);
@@ -629,7 +640,7 @@ export function suggestions(plans: readonly ProjectPlan[], oneOffs: readonly Tas
   const counted = weekMinutesByTask(week);
   const plannedFor = (tasks: readonly Task[]) => tasks.reduce((sum, t) => sum + (counted.get(t.id) ?? 0), 0);
   // Nothing in a backlog is due, so nothing there is suggested, whatever aim an older app gave it.
-  for (const plan of plannable(plans, ctx).filter((p) => !isBacklog(p.project))) {
+  for (const plan of plannable(plans, ctx, week.weekStart).filter((p) => !isBacklog(p.project))) {
     const aim = week.aims?.[plan.project.id] ?? plan.project.weekly_aim ?? 0;
     fill(projectCandidates(plan, week, ctx), plan, plannedFor(plan.tasks), aim);
   }
@@ -650,7 +661,7 @@ export function isPlanned(t: Pick<Task, 'milestone_id'>, plan: ProjectPlan | nul
 
 /** Everything picked, due work first, then project order with one offs last, then carried work and milestone date. */
 export function scheduleOrder(plans: readonly ProjectPlan[], oneOffs: readonly Task[], week: WeekInput, ctx: PlanContext): Candidate[] {
-  const ranked = plannable(plans, ctx);
+  const ranked = plannable(plans, ctx, week.weekStart);
   const projectRows = ranked.flatMap((plan, rank) =>
     projectCandidates(plan, week, ctx, true)
       .filter((c) => c.picked)

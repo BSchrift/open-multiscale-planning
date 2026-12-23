@@ -4,7 +4,8 @@
 
 import { useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { Fields, RepeatUnit } from '../../../core/types';
+import { endField, fieldTime, lengthTo } from '../../../core/captureSlot';
+import type { Fields, Minutes, RepeatUnit } from '../../../core/types';
 import { useApp, useToday } from '../../app/store';
 import { DayChips } from '../DayChips';
 import { EstimateSlider } from '../EstimateSlider';
@@ -12,7 +13,8 @@ import { NotesField } from '../notes/NotesField';
 import { draftDays, draftError, draftSchedule, emptyDraft, oneDay, oneOffFields, REPEAT_TYPES } from './draft';
 import { hasOneDate } from '../../../core/schedule';
 import type { OneOffDraft, RepeatType, RuleDay, RuleOf, RulePos, TimeOfDayChoice } from './draft';
-import { Segmented, Switch } from '../ds/Controls';
+import { Switch } from '../ds/Controls';
+import { TimeFields } from '../TimeFields';
 import './oneoff.css';
 import { FindTitle } from '../../screens/capture/TaskSearch';
 import type { FoundChip } from '../../screens/capture/TaskSearch';
@@ -79,24 +81,28 @@ function Choice<T extends string | number>(props: { label: string; value: T; opt
   );
 }
 
-const TIME_KINDS: readonly (readonly [Exclude<TimeOfDayChoice, 'none'>, string])[] = [
-  ['between', 'Time range'],
-  ['at', 'Set time'],
-];
-
 /** The draft with no time of day. */
 const NO_TIME: Partial<OneOffDraft> = { tod: 'none', betweenFrom: '', betweenTo: '', time: '' };
 
 /**
  * How a one off repeats, and its date or dates when it doesn't: the add form's fields, which the task popup shows too.
  * onceOnly leaves out the repeat, for a project's task, which can have a date but never repeats. added counts the add
- * form's adds.
+ * form's adds. A set time ends where its estimate does, the draft's unless the popup keeps its own (estimate,
+ * onEstimate): Ends at shows its start and the estimate together, and an end typed there sets the estimate. The day and
+ * time are laid out as Capture's are (TimeFields, shell.css .whenfield).
  */
-export function RepeatFields(props: { draft: OneOffDraft; put(patch: Partial<OneOffDraft>): void; onceOnly?: boolean; added?: number }) {
+export function RepeatFields(props: {
+  draft: OneOffDraft;
+  put(patch: Partial<OneOffDraft>): void;
+  onceOnly?: boolean;
+  added?: number;
+  estimate?: Minutes;
+  onEstimate?(minutes: Minutes): void;
+}) {
   const { draft, put } = props;
-  const { layout } = useApp();
-  const phone = layout === 'phone';
-  const ids = { type: useId(), from: useId(), to: useId(), starts: useId(), months: useId(), time: useId(), bfrom: useId(), bto: useId() };
+  const estimate = props.estimate ?? draft.estimate;
+  const setEstimate = props.onEstimate ?? ((m: Minutes) => put({ estimate: m }));
+  const ids = { type: useId(), from: useId(), to: useId(), starts: useId(), months: useId() };
   const toggleMonth = (m: number) => put({ months: draft.months.includes(m) ? draft.months.filter((x) => x !== m) : [...draft.months, m] });
   // The day starts hidden behind Add day, as does the time behind Add time, until there's one to show. Whatever a press
   // adds or clears takes focus next, so a keyboard carries on from the button it pressed.
@@ -133,6 +139,8 @@ export function RepeatFields(props: { draft: OneOffDraft; put(patch: Partial<One
       }}
     />
   );
+  const fromInput = <input id={ids.from} ref={focusOn('from')} className="field" type="date" value={draft.from} onChange={(e) => put({ from: e.target.value })} />;
+  const start = fieldTime(draft.time);
   return (
     <>
       {!props.onceOnly && (
@@ -151,43 +159,58 @@ export function RepeatFields(props: { draft: OneOffDraft; put(patch: Partial<One
       )}
       {draft.type === 'once' &&
         (dayShown ? (
-          <div className="stack8">
+          <div className="stack8 whenfield oospan">
             <label className="small quiet" htmlFor={ids.from}>
               Day
             </label>
-            <div className={phone ? 'stack8' : 'row'}>
-              <div className="row oonowrap">
+            {draft.ranged ? (
+              <div className="whenline to">
+                {fromInput}
+                <span className="small quiet" aria-hidden="true">
+                  to
+                </span>
+                <label className="sr" htmlFor={ids.to}>
+                  End date
+                </label>
                 <input
-                  id={ids.from}
-                  ref={focusOn('from')}
-                  className="field oodatefield"
+                  id={ids.to}
+                  ref={focusOn('to')}
+                  className="field"
                   type="date"
-                  value={draft.from}
-                  onChange={(e) => put({ from: e.target.value })}
+                  min={draft.from || undefined}
+                  value={draft.to}
+                  onChange={(e) => put({ to: e.target.value })}
                 />
-                {phone && clearDay}
+                {clearDay}
               </div>
-              {draft.ranged ? (
-                <>
-                  <label className="sr" htmlFor={ids.to}>
-                    End date
-                  </label>
-                  <input id={ids.to} className="field oodatefield" type="date" min={draft.from || undefined} value={draft.to} onChange={(e) => put({ to: e.target.value })} />
-                </>
-              ) : (
-                <div>
-                  <Button variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" onClick={() => put({ ranged: true })}>
+            ) : (
+              <>
+                <div className="whenline">
+                  {fromInput}
+                  {clearDay}
+                </div>
+                <div className="whenadd">
+                  <Button
+                    variant="quiet"
+                    size="compact"
+                    icon="plus"
+                    type="button"
+                    onClick={() => {
+                      focusNext.current = 'to';
+                      put({ ranged: true });
+                    }}
+                  >
                     Add end date
                   </Button>
                 </div>
-              )}
-              {!phone && clearDay}
-            </div>
+              </>
+            )}
           </div>
         ) : (
-          <div>
+          <div className="whenadd">
             <Button
               ref={focusOn('addDay')}
+              variant="quiet"
               size="compact"
               type="button"
               icon="plus"
@@ -265,15 +288,16 @@ export function RepeatFields(props: { draft: OneOffDraft; put(patch: Partial<One
 
       {/* A deadline and a time of day go on one day at a time: a range, a window or months have no one day for them. A
           time range is on one date only, and a must already, so the switch goes with it; a set time is a one off's. The
-          deadline shows as soon as a day is being added; a time waits for the day itself. */}
+          deadline shows as soon as a day is being added; a time waits for the day itself. As in Capture, Add time or the
+          time comes first, then the switch. */}
       {(oneDayShown || timeable) && (
         <div className="oospan stack8 oowhen">
-          {tod !== 'between' && <Switch checked={draft.deadline} onChange={(deadline) => put({ deadline })} label="Deadline" />}
           {timeable &&
             (tod === 'none' ? (
-              <div>
+              <div className="whenadd">
                 <Button
                   ref={focusOn('addTime')}
+                  variant="quiet"
                   size="compact"
                   type="button"
                   icon="plus"
@@ -287,67 +311,27 @@ export function RepeatFields(props: { draft: OneOffDraft; put(patch: Partial<One
                 </Button>
               </div>
             ) : (
-              <div className="stack8">
-                <span className="small quiet">Time of day</span>
-                {/* Only a one off has a set time, and only on one day does it choose between the two. */}
-                {!props.onceOnly && draft.type === 'once' && (
-                  <Segmented label="Time of day" options={TIME_KINDS} value={tod as Exclude<TimeOfDayChoice, 'none'>} onChange={(chosen) => put({ tod: chosen })} />
-                )}
-                <div className="row oonowrap">
-                  {tod === 'at' ? (
-                    <label className={phone ? 'stack8 small quiet grow' : 'popfield grow'}>
-                      <span className={draft.type === 'once' ? 'sr' : undefined}>Set time</span>
-                      <input
-                        ref={focusOn('time')}
-                        className="field ootime"
-                        type="time"
-                        step={900}
-                        aria-describedby={ids.time}
-                        value={draft.time}
-                        onChange={(e) => put({ time: e.target.value })}
-                      />
-                    </label>
-                  ) : (
-                    <div className="oobetween grow">
-                      <label className="sr" htmlFor={ids.bfrom}>
-                        Start time
-                      </label>
-                      <input
-                        id={ids.bfrom}
-                        ref={focusOn('bfrom')}
-                        className="field ootime"
-                        type="time"
-                        step={900}
-                        value={draft.betweenFrom}
-                        onChange={(e) => put({ betweenFrom: e.target.value })}
-                      />
-                      <span className="small quiet" aria-hidden="true">
-                        to
-                      </span>
-                      <label className="sr" htmlFor={ids.bto}>
-                        End time
-                      </label>
-                      <input id={ids.bto} className="field ootime" type="time" step={900} value={draft.betweenTo} onChange={(e) => put({ betweenTo: e.target.value })} />
-                    </div>
-                  )}
-                  <Button
-                    variant="icon"
-                    icon="close"
-                    label="Clear time"
-                    type="button"
-                    onClick={() => {
-                      focusNext.current = 'addTime';
-                      put(NO_TIME);
-                    }}
-                  />
-                </div>
-                {tod === 'at' && (
-                  <p id={ids.time} className="small quiet">
-                    With a time, it's placed then by itself when that time is free.
-                  </p>
-                )}
-              </div>
+              <TimeFields
+                kind={tod}
+                // Only a one off has a set time, and only on one day does it choose between the two.
+                {...(!props.onceOnly && draft.type === 'once' ? { onKind: (chosen: Exclude<TimeOfDayChoice, 'none'>) => put({ tod: chosen }) } : {})}
+                fields={{
+                  start: { ref: focusOn('time'), value: draft.time, onChange: (e) => put({ time: e.target.value }) },
+                  from: { ref: focusOn('bfrom'), value: draft.betweenFrom, onChange: (e) => put({ betweenFrom: e.target.value }) },
+                  to: { value: draft.betweenTo, onChange: (e) => put({ betweenTo: e.target.value }) },
+                }}
+                end={endField(start, estimate)}
+                onEnd={(value) => {
+                  const length = lengthTo(start, value);
+                  if (length !== null) setEstimate(length);
+                }}
+                onClear={() => {
+                  focusNext.current = 'addTime';
+                  put(NO_TIME);
+                }}
+              />
             ))}
+          {tod !== 'between' && <Switch checked={draft.deadline} onChange={(deadline) => put({ deadline })} label="Deadline" />}
         </div>
       )}
     </>
@@ -415,7 +399,7 @@ export function OneOffForm(props: {
       )}
       <RepeatFields draft={draft} put={put} added={added} />
       <div className="oospan">
-        <EstimateSlider label="Time" value={draft.estimate} onChange={(estimate) => put({ estimate })} />
+        <EstimateSlider label="Time estimate" value={draft.estimate} onChange={(estimate) => put({ estimate })} />
       </div>
       <div className="oospan">
         <NotesField key={added} value={draft.notes ?? ''} onChange={(notes) => put({ notes })} />

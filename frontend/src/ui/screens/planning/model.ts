@@ -156,7 +156,7 @@ export function weekModel(d: PlanningData, clock: Clock, later = false) {
   const { week, settings, records } = d;
   const ctx: PlanContext = { settings, clock, away: records.away };
   const plans = gatherPlans(records.projects, records.milestones, records.tasks);
-  const ranked = plannable(plans, ctx);
+  const ranked = plannable(plans, ctx, week);
   // Goal backlogs: picked from their own band, never suggested, and scheduled like any picked task.
   const backlogs = gatherBacklogs(records.projects, records.milestones, records.tasks).filter((b) => b.project.state === 'active');
   const weekPlan = d.weekPlans.find((p) => p.week_start === week) ?? null;

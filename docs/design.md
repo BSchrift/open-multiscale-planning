@@ -255,9 +255,10 @@ layer is open.
 - **Desktop Today:** in the Now card. About the card's own block, the question takes the place of its buttons; about
   another, it stands over what the card shows. Focus moves to the question's heading, never to an answer, and only when it
   was asked for or took the place of a button that had focus.
-- **Desktop's other pages:** in the corner card. While a task or block is being placed or moved, Shift days is open or a
-  flow is, it's one line: 'Feed the starter ended · Answer'. The card and the line carry `data-dock`, so a toast sits
-  above them, and their height is the page's scroll padding, so what takes focus stops clear.
+- **Desktop's other pages:** in the corner card. While a task or block is being placed or moved, or Shift days is open,
+  it's one line: 'Feed the starter ended · Answer'. The card and the line carry `data-dock`, so a toast sits above them,
+  and their height is the page's scroll padding, so what takes focus stops clear.
+- **A flow:** nowhere. A question that would open by itself waits, and asks once the flow closes.
 - **Phone:** in a sheet, or on the block itself, raised on the day.
 
 Its expected answer (Yes, started; Done; Did it) is the view's one filled button. The page's own primary is outlined while

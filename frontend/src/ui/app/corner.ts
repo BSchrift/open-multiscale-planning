@@ -1,5 +1,5 @@
-// Whether a block's question would cover the work under way on desktop: a task or block being placed or moved on Week, Shift
-// days, or a planning flow. While it would, the corner card shrinks to a line (BlockPrompts.tsx).
+// Whether a block's question would cover the work under way: a task or block being placed or moved on Week, or Shift days,
+// for which the corner card shrinks to a line (BlockPrompts.tsx), or a planning flow, for which the question waits.
 
 import { useContext, useLayoutEffect, useSyncExternalStore } from 'react';
 import { PaneShown, useOptionalNav } from './nav';
@@ -23,14 +23,15 @@ export function useHoldCorner(on: boolean): void {
   }, [on, shown]);
 }
 
+/** Inside a flow no question asks by itself: it waits until the flow closes. */
+export const useInFlow = (): boolean => !!useOptionalNav()?.flow;
+
 export function useCornerHeld(): boolean {
-  const flow = !!useOptionalNav()?.flow;
-  const held = useSyncExternalStore(
+  return useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
     () => holds.size > 0,
   );
-  return flow || held;
 }

@@ -25,7 +25,7 @@ import type { BlockLook, BlockState } from '../../components/ds/Block';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import type { useBlockCommands } from '../../components/blocks/useBlockCommands';
-import { PauseButton, WorkedMeter } from './NowCard';
+import { RingControl } from './NowCard';
 import { ActionBar } from '../../components/ds/Bars';
 import { usePlanningNow } from './PlanningNow';
 import type { Raise } from './selection';
@@ -334,8 +334,8 @@ function NowBody(props: Parts) {
             </div>
           )}
         </div>
+        {started && <RingControl block={block} now={now} phone onToggle={toggle} />}
       </div>
-      {started && <WorkedMeter block={block} now={now} />}
       {started ? (
         <ActionBar
           className="rcacts"
@@ -351,7 +351,6 @@ function NowBody(props: Parts) {
               ) : (
                 props.details
               )}
-              <PauseButton block={block} phone onToggle={toggle} />
             </>
           }
         />

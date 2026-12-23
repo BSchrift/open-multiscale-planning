@@ -330,6 +330,17 @@ describe('Plan page', () => {
       expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Change planning cadence']);
     });
 
+    it("names the next stretch's milestones soonest first, whatever order they were added in", async () => {
+      await page(layout, {
+        seed: async (w) => {
+          await seed(w);
+          await w.create('milestone', { project_id: 'p1', title: 'Second loaf', due: '2027-01-08', stretch: '2027-01-01' }, 'm9');
+          await updateSettings(w, { plan_stretch: { last_planned: '2027-01-01' } });
+        },
+      });
+      expect(await screen.findByRole('button', { name: /^Bake a sourdough loaf, .* Next stretch: Second loaf, First loaf$/ })).toBeVisible();
+    });
+
     it('with no stretch now and the next one planned, its projects take the timeline on their own', async () => {
       await page(layout, {
         seed: async (w) => (await seed(w), updateSettings(w, { plan_cadence: null, plan_stretch: { last_planned: '2027-01-01', one_offs: [{ start: '2027-01-01', end: '2027-03-31' }] } })),

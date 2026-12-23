@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { addDays, formatDate, formatMonth, thisWeek } from '../../../core/dates';
-import { cadenceLabel, doneInPlan, msInPlan, planningOpens } from '../../../core/plan';
+import { cadenceLabel, doneInPlan, msInPlan, planningOpens, sortedMilestones } from '../../../core/plan';
 import type { PlanContext, Stretch } from '../../../core/plan';
 import { updateSettings } from '../../../core/records';
 import { colourOf } from '../../../core/tags';
@@ -153,7 +153,7 @@ function withNext(data: PlanData, st: Stretch, next: Stretch, ctx: PlanContext):
   const rows = stretchRows(data, st, ctx).map((r) => ({ ...r, inNext: [] as string[] }));
   for (const n of stretchRows(data, next, ctx)) {
     const marks = n.marks.map((m) => ({ ...m, key: `next:${m.key}`, state: m.state.met ? m.state : { ...m.state, on: true } }));
-    const names = [...n.plan.milestones.filter((m) => msInPlan(n.plan, m, next)).map((m) => m.title), ...(doneInPlan(n.plan, next) ? ['Project end'] : [])];
+    const names = [...sortedMilestones(n.plan, ctx).filter((m) => msInPlan(n.plan, m, next)).map((m) => m.title), ...(doneInPlan(n.plan, next) ? ['Project end'] : [])];
     const row = rows.find((r) => r.plan.project.id === n.plan.project.id);
     if (row) Object.assign(row, { marks: [...row.marks, ...marks], inNext: names });
     else rows.push({ ...n, marks, inNext: names });

@@ -24,8 +24,9 @@ export interface PlaceOption {
   shown?: string;
   /** What a screen reader hears, if not its label: "Lay the base, in Build the garden shed". */
   said?: string;
-  /** Which mark leads it: a project's, One offs' or the Inbox's; a milestone is indented under its project instead. */
-  kind?: 'project' | 'milestone' | 'oneoffs' | 'inbox';
+  /** Which mark leads it: a project's, One offs' or the Inbox's, or for a goal's own tasks the goal's; a milestone is
+   *  indented under its project instead. */
+  kind?: 'project' | 'milestone' | 'oneoffs' | 'inbox' | 'goal';
   /** Red, as Delete is. */
   danger?: boolean;
 }
@@ -146,8 +147,14 @@ function choice(o: PlaceOption, typed: string): Choice {
     className: [!typed && o.kind === 'milestone' ? 'ind' : '', o.danger ? 'del' : ''].filter(Boolean).join(' '),
     body: (
       <>
-        {o.kind && o.kind !== 'milestone' && <KindMark kind={o.kind === 'oneoffs' ? 'oneoff' : o.kind} />}
-        <span className="grow">{mark(text, typed)}</span>
+        <span className="pkname">
+          {o.kind && o.kind !== 'milestone' && (
+            <span className="pkmark" aria-hidden="true">
+              {o.kind === 'goal' ? <Icon name="goals" size="text" /> : <KindMark kind={o.kind === 'oneoffs' ? 'oneoff' : o.kind} />}
+            </span>
+          )}
+          <span>{mark(text, typed)}</span>
+        </span>
       </>
     ),
   };

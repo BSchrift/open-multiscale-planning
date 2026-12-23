@@ -210,6 +210,8 @@ test('in a short window with many projects, the whole place list fits on screen 
     const box = (await list.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(700);
+    // The card may scroll to hold it, but never its way out, its count or Undo.
+    for (const seen of [card(page).getByRole('button', { name: 'Close' }), card(page).getByText('1 of 3', { exact: true }), card(page).getByRole('button', { name: 'Undo' })]) await expect(seen).toBeInViewport({ ratio: 1 });
   }
   // Arrowing down to the last row brings it into view.
   for (let i = 0; i < 40 && (await last.getAttribute('aria-selected')) !== 'true'; i++) await picker.press('ArrowDown');

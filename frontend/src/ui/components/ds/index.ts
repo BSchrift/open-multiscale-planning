@@ -8,6 +8,7 @@ export type { BlockLook, BlockState } from './Block';
 export { Button, Keycap, Keys, keysSaid, Spinner } from './Button';
 export type { Key } from './Button';
 export { Card, Empty, Failed, ItemRow, ListRow, Loading } from './Layout';
+export { Checkbox } from './Checkbox';
 export { Chip, Segmented, Switch, TextField } from './Controls';
 export { ChoiceField, DateField, FieldButton } from './Fields';
 export { DoneCheck } from './DoneCheck';

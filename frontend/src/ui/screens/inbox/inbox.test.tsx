@@ -106,16 +106,18 @@ describe('Inbox on desktop', () => {
 });
 
 describe('Inbox on phone', () => {
-  it('shares the row under the title between Select and Capture, as the + steps aside for the docked Process button', async () => {
+  it('puts Capture at the end of the title row, over the row Tags and Select share, as the + steps aside for the docked Process button', async () => {
     const t = await renderScreen('inbox', { seed, layout: 'phone' });
     await screen.findByText('Call the bank');
     const bar = screen.getByRole('button', { name: 'Select' }).closest('.inboxbar')!;
     expect(bar.contains(screen.getByRole('heading', { name: 'Inbox', level: 1 }))).toBe(false);
-    const capture = within(bar as HTMLElement).getByRole('button', { name: 'Capture a task' });
+    const head = screen.getByRole('heading', { name: 'Inbox', level: 1 }).parentElement!;
+    const capture = within(head).getByRole('button', { name: 'Capture a task' });
     // Outlined, as an icon button that adds is.
     expect(capture).toHaveClass('btn-icon');
     expect(capture).not.toHaveClass('chrome');
-    expect(bar.lastElementChild).toBe(capture);
+    expect(head.lastElementChild).toBe(capture);
+    expect(bar.contains(capture)).toBe(false);
     await userEvent.click(capture);
     expect(t.nav().overlay).toEqual({ area: 'capture', params: {} });
   });
@@ -354,6 +356,8 @@ describe('Inbox select mode', () => {
       const t = await renderScreen('inbox', { seed: many, layout });
       await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
       expect(screen.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Book the flights', 'Renew the passport', 'Call the bank', 'Buy stamps']);
+      // Drawn by the app, not the browser.
+      expect(screen.getAllByRole('checkbox').every((c) => c.classList.contains('checkbox'))).toBe(true);
       // While selecting, a row ticks its box rather than opening Process or the popup.
       expect(screen.queryByRole('button', { name: /Call the bank/ })).toBeNull();
       count('0 selected');

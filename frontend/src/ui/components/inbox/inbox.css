@@ -90,6 +90,12 @@
   padding-top: calc(var(--space-4) + var(--space-1));
 }
 
+/* What's just above it, such as the page's title, is drawn over that padding, which would cut it at rest. */
+[data-layout] :has(+ .inboxsel) {
+  position: relative;
+  z-index: calc(var(--z-raised) + 2);
+}
+
 [data-layout] .inboxacts {
   display: flex;
   flex-wrap: wrap;
@@ -109,21 +115,8 @@
   flex: 1;
 }
 
-[data-layout] .inboxtick input {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
 [data-layout='phone'] .inboxlist > .inboxtick {
   padding-right: var(--space-4);
-}
-
-[data-layout='phone'] .inboxtick input {
-  width: 22px;
-  height: 22px;
 }
 
 /* On phone the two actions share the bar evenly. */
@@ -140,6 +133,12 @@
 [data-layout] .inboxlist > .inboxasking {
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--hairline);
+}
+
+/* With a tag chosen Tags still shares its row with Select, Show all and the count going under the tag where they don't
+   fit beside it. */
+:root:not([data-text='large']) [data-layout='phone'] .inboxbar > .tagslot:has(.tagfilterbtn.pills) {
+  flex-basis: 0;
 }
 
 /* At the large text sizes Tags takes a line of its own, over Select. */

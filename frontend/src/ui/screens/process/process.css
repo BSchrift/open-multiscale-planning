@@ -77,11 +77,13 @@
   flex: none;
   display: inline-flex;
   color: var(--ink-3);
+  font-size: var(--fs-label);
 }
 
-[data-layout='desktop'] .pxedit .pen svg {
-  width: var(--icon-lg);
-  height: var(--icon-lg);
+/* An icon-only button's icon, growing with the text at its own size rather than the title's. */
+[data-layout] .pxedit .pen svg {
+  width: max(var(--icon-lg), 1em);
+  height: max(var(--icon-lg), 1em);
 }
 
 @media (hover: hover) {
@@ -108,14 +110,9 @@
 [data-layout='phone'] .pxedit .pen {
   align-items: center;
   justify-content: center;
-  width: var(--tap);
-  height: var(--tap);
+  min-width: var(--tap);
+  min-height: var(--tap);
   margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) calc(-1 * var(--space-1)) 0;
-}
-
-[data-layout='phone'] .pxedit .pen svg {
-  width: var(--icon-md);
-  height: var(--icon-md);
 }
 
 /* The title being edited: a field of the title's own size. */
@@ -151,12 +148,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-[data-layout] .pxchip svg {
-  flex: none;
-  width: var(--icon-sm);
-  height: var(--icon-sm);
 }
 
 [data-layout] .pxdatenote {
@@ -393,12 +384,28 @@
 [data-layout] .pklist[data-held] {
   position: static;
   margin-top: var(--space-2);
+  scroll-margin-bottom: var(--space-4);
+}
+
+/* The card's top row stays as it scrolls, so the way out, the progress and Undo are always in view. */
+[data-layout='desktop'] .pxcard > .pxtop {
+  position: sticky;
+  top: calc(-1 * var(--space-6));
+  z-index: calc(var(--z-raised) + 4);
+  margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-8)) calc(-1 * var(--space-2));
+  padding: var(--space-6) var(--space-8) var(--space-2);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--raised);
+}
+
+[data-layout='desktop'] .pxcard:has(.pklist[data-held]) > .pxtop {
+  box-shadow: 0 var(--border-hairline) 0 var(--hairline);
 }
 
 [data-layout] .pkfield > svg {
   flex: none;
-  width: var(--icon-md);
-  height: var(--icon-md);
+  width: max(var(--icon-md), 1em);
+  height: max(var(--icon-md), 1em);
 }
 
 /* A chevron that says the field opens a list. */
@@ -515,20 +522,6 @@
 [data-layout] .pkone {
   color: var(--ink);
   font-weight: var(--fw-strong);
-}
-
-/* Every row's leading mark in one slot, so the names line up: a kind's mark, or the foot's icons. */
-[data-layout] .pkmark {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--icon-lg);
-  color: var(--ink-2);
-}
-
-[data-layout] .pkmark > .kindmark {
-  margin-right: 0;
 }
 
 /* In a person's first runs, a few words on One offs and the foot's rows. */

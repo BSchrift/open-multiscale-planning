@@ -521,6 +521,14 @@ test('select mode adds to a project or One offs, and deletes, many items at once
 
   await toggle.click();
   await expect(pane.getByRole('status')).toHaveText('0 selected');
+  // The actions' backing covers none of the page's title.
+  const whole = await pane.getByRole('heading', { name: 'Inbox', level: 1 }).evaluate((el) => {
+    const words = document.createRange();
+    words.selectNodeContents(el);
+    const r = words.getBoundingClientRect();
+    return [r.top + 1, r.bottom - 1].every((y) => document.elementFromPoint(r.left + r.width / 2, y) === el);
+  });
+  expect(whole).toBe(true);
   if (phone) {
     // The docked Process button steps aside while selecting.
     await expect(pane.getByRole('button', { name: 'Process 3 items' })).toBeHidden();
@@ -534,6 +542,10 @@ test('select mode adds to a project or One offs, and deletes, many items at once
   await pane.getByRole('button', { name: 'Add to…' }).click();
   const places = page.getByRole('dialog', { name: 'Add to' });
   await expect(places.getByRole('option').first()).toHaveAccessibleName('One offs');
+  // Every name starts at the same place, after its mark: One offs', a project's and a goal's No project.
+  const starts = await places.locator('.pkname > :last-child').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
+  expect(starts.length).toBeGreaterThan(2);
+  expect(new Set(starts).size).toBe(1);
   await page.screenshot({ path: info.outputPath('inbox-add-to.png') });
   await places.getByRole('option', { name: /^Paint the fence/ }).click();
   await expect(page.getByText('Added 2 items to Paint the fence.')).toBeVisible();

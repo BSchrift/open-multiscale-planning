@@ -3,7 +3,7 @@
 // press on phone or a right-click on desktop, whose menu has Process, Open and Delete…, which asks in place; on phone a
 // swipe, and a button only screen readers reach, say the same, since WebKit doesn't reliably offer custom actions on web
 // content. Select ticks many items and gives them all a home at once, so a long Inbox takes a few actions rather than a
-// card each. A page can put its own controls at the start of the Select row (lead) and after it (trail). The Inbox, the Plan screen and planning's Inbox step show it. Given colourOf, each row's tags
+// card each. A page can put its own controls at the start of the Select row (lead). The Inbox, the Plan screen and planning's Inbox step show it. Given colourOf, each row's tags
 // show at the end of its meta line; with the tag filter on, the rows given are the ones shown, so Select all reaches only
 // those, and says so.
 
@@ -28,6 +28,7 @@ import { HOLD_MS, SLOP_PX, swallowClick } from '../weekgrid';
 import { SelectBar } from './SelectBar';
 import './inbox.css';
 import { Button } from '../ds/Button';
+import { Checkbox } from '../ds/Checkbox';
 import { Icon } from '../ds/Icon';
 import { ConfirmQuestion } from '../ds/Parts';
 import { TagPills } from '../ds/TagPill';
@@ -56,8 +57,6 @@ export function InboxList(props: {
   filter?: TagFilter | null;
   /** The page's own controls at the start of the Select row, such as its title and tag filter; drawn even with no rows. */
   lead?(selecting: boolean): ReactNode;
-  /** The page's own controls after Select, while not selecting. */
-  trail?: ReactNode;
   /** What goes between the Select row and the rows while not selecting, such as desktop's Process button. */
   under?: ReactNode;
 }) {
@@ -215,7 +214,6 @@ export function InboxList(props: {
           {selecting ? 'Cancel' : 'Select'}
         </Button>
       )}
-      {!selecting && props.trail}
     </div>
   );
   return (
@@ -232,12 +230,12 @@ export function InboxList(props: {
           const when = whenWords(i, today);
           const est = i.block_start && i.block_end ? (
             <>
-              <Icon name="calendar" size={16} />
+              <Icon name="calendar" size="text" />
               {`${dayWord(localDate(i.block_start, zone), today)}, ${formatRange(i.block_start, i.block_end, zone)}`}
             </>
           ) : when ? (
             <>
-              <Icon name={when.clock ? 'clock' : 'calendar'} size={16} />
+              <Icon name={when.clock ? 'clock' : 'calendar'} size="text" />
               {when.shown}
             </>
           ) : i.estimate_min ? (
@@ -255,7 +253,7 @@ export function InboxList(props: {
           if (selecting) {
             return (
               <label key={i.id} className={`inboxrow inboxtick${phone ? ' phone' : ''}`} data-id={i.id}>
-                <input type="checkbox" aria-label={i.title} checked={ticked.has(i.id)} onChange={() => tick(i.id)} />
+                <Checkbox aria-label={i.title} checked={ticked.has(i.id)} onChange={() => tick(i.id)} />
                 <span className="inboxlines">
                   <span className="rowname">{i.title}</span>
                   {meta && <span className="small quiet inboxmeta">{meta}</span>}

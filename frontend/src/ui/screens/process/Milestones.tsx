@@ -169,7 +169,7 @@ function MilestoneList(props: Parameters<typeof Milestones>[0] & { onClose(): vo
     body: (
       <>
         <span className="pkmark" aria-hidden="true">
-          {key === 'new' ? <Icon name="plus" size={16} /> : on && <Icon name="done" size={16} />}
+          {key === 'new' ? <Icon name="plus" size="text" /> : on && <Icon name="done" size="text" />}
         </span>
         {body}
       </>

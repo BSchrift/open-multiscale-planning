@@ -7,7 +7,7 @@
 // place and the card's filled button adds the item there; a goal's No project adds it there at once. A foot row opens its
 // own chooser or form. The list never opens by itself. On desktop it opens as a popover under the field, capped at the
 // window less its gutters so the foot stays whole while the places scroll; with too little room for that, the card
-// scrolls to hold it. On phone the field is a button that opens it in a sheet, ready to search, where the foot follows
+// scrolls to hold it, the places taking the card's height under its top row. On phone the field is a button that opens it in a sheet, ready to search, where the foot follows
 // the projects.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -197,7 +197,8 @@ export function Picker(props: {
   }, [q, shownKey]);
   // On desktop the open list is a popover under the field, capped at the window less its gutters: the foot stays whole
   // and the places scroll in what's left. When below can't hold the foot and a few places, it takes its place in the
-  // card instead, which scrolls to hold it, so it never covers the item.
+  // card instead, which scrolls to hold it, so it never covers the item: the places get what the card has left under its
+  // top row, which stays, and the field.
   // shortcut: measured once, as it opens, so typing or resizing while it's open keeps that room; measure again if
   // someone hits that.
   useLayoutEffect(() => {
@@ -209,8 +210,14 @@ export function Picker(props: {
     const foot = list.querySelector<HTMLElement>('.pkfoot')?.offsetHeight ?? 0;
     const held = below < foot + LEAST_PLACES;
     list.toggleAttribute('data-held', held);
-    list.style.setProperty('--places', `${held ? LEAST_PLACES : below - foot - 2}px`);
-    if (held) list.scrollIntoView?.({ block: 'nearest' });
+    list.style.setProperty('--places', `${below - foot - 2}px`);
+    if (!held) return;
+    // As tall as the card gets, less its top row and the field, each with 8px, the list's borders and 16px under it.
+    const card = list.closest<HTMLElement>('.pxcard');
+    list.style.setProperty('--places', '100vh');
+    const room = (card?.clientHeight ?? 0) - (card?.querySelector<HTMLElement>('.pxtop')?.offsetHeight ?? 0) - at.height - foot - 34;
+    list.style.setProperty('--places', `${Math.max(LEAST_PLACES, room)}px`);
+    list.scrollIntoView?.({ block: 'nearest' });
   }, [open, phone]);
   // The lit row stays in view as the arrows move it.
   useEffect(() => {
@@ -258,9 +265,9 @@ export function Picker(props: {
     const key = row.kind === 'foot' ? FOOT_KEYS[row.foot] : undefined;
     const mark_: ReactNode =
       row.kind === 'foot' ? (
-        <Icon name={row.foot === 'note' ? 'note' : 'plus'} size={16} />
+        <Icon name={row.foot === 'note' ? 'note' : 'plus'} size="text" />
       ) : row.kind === 'own' ? (
-        <Icon name="goals" size={16} />
+        <Icon name="goals" size="text" />
       ) : (
         <KindMark kind={row.kind === 'one' ? 'oneoff' : 'project'} />
       );
@@ -278,10 +285,12 @@ export function Picker(props: {
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => choose(row)}
       >
-        <span className="pkmark" aria-hidden="true">
-          {mark_}
+        <span className="pkname">
+          <span className="pkmark" aria-hidden="true">
+            {mark_}
+          </span>
+          <span>{row.kind === 'project' ? mark(row.dest.title, typed) : row.kind === 'own' ? mark(OWN_LIST, typed) : row.kind === 'foot' && row.foot in SOMEWHERE ? mark(said, typed) : said}</span>
         </span>
-        <span>{row.kind === 'project' ? mark(row.dest.title, typed) : row.kind === 'own' ? mark(OWN_LIST, typed) : row.kind === 'foot' && row.foot in SOMEWHERE ? mark(said, typed) : said}</span>
         {row.kind === 'project' && lq && row.dest.goal && <span className="pkgoal">{mark(row.dest.goal, typed)}</span>}
         {row.kind === 'own' && lq && <span className="pkgoal">{mark(row.goal.title, typed)}</span>}
         {label && (

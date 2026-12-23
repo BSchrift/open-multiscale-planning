@@ -22,13 +22,14 @@ export function AddTo(props: { disabled: boolean; pending: boolean; onAdd(place:
     const [projects, goals] = await Promise.all([listRecords(sql, 'project'), listRecords(sql, 'objective')]);
     const going = projects.filter((p) => !isBacklog(p) && (p.state === 'active' || p.state === 'paused'));
     goals.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : 1));
+    const ownOf = (g: (typeof goals)[number]): PlaceOption => ({ key: OWN + g.id, label: backlogTitle(g.title), shown: 'No project', kind: 'goal' });
     const projectsOf = (held: typeof going): PlaceOption[] => held.map((p) => ({ key: p.id, label: p.title, kind: 'project' }));
     const all: PlaceGroup[] = [
       { key: ONE_OFFS, options: [{ key: ONE_OFFS, label: 'One offs', kind: 'oneoffs' }] },
       ...goals.map((g) => ({
         key: g.id,
         label: g.title,
-        options: [...projectsOf(going.filter((p) => p.objective_id === g.id)), ...(g.state === 'archived' ? [] : [{ key: OWN + g.id, label: backlogTitle(g.title), shown: 'No project' }])],
+        options: [...projectsOf(going.filter((p) => p.objective_id === g.id)), ...(g.state === 'archived' ? [] : [ownOf(g)])],
       })),
       { key: 'none', label: 'No goal', options: projectsOf(going.filter((p) => !goals.some((g) => g.id === p.objective_id))) },
     ];

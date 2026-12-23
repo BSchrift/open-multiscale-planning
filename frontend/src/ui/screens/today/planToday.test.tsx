@@ -150,7 +150,7 @@ describe('Plan today', () => {
     expect(choices().map((b) => b.querySelector('[data-icon]'))).toEqual([null, null, null]);
   });
 
-  it("asks Still want this? as the design system's row question under its name, Keep and Drop each named for the task (ts-19 B)", async () => {
+  it("asks Still want this? as the design system's row question under its name, Keep and Drop each named for the task", async () => {
     await open(
       async (w) => {
         await morning(w);

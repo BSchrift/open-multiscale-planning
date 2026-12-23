@@ -24,7 +24,7 @@ export const whereOf = (item: Pick<LaneItem, 'kind' | 'task'>, projects: Readonl
 
 export function PlacingBar(props: { placing: DayPlacing }) {
   const { item, at, where } = props.placing;
-  // The design system's placing bar (ts-08 B): what it is, the time it's at, then Cancel and the one filled Place here.
+  // The design system's placing bar: what it is, the time it's at, then Cancel and the one filled Place here.
   return (
     <Bar
       name={item.title}

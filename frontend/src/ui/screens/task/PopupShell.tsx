@@ -49,7 +49,7 @@ export function PopupShell(props: {
   // A blank name is the one error about the name; the others are about the dates.
   const tie = useFieldError(props.error);
   const head = useRef<HTMLHeadingElement>(null);
-  // A step inside, such as Partly's Save answer, takes the fill while it's open, and Save steps down (foundation 5).
+  // A step inside, such as Partly's Save answer, takes the fill while it's open, and Save steps down.
   const [held, setHeld] = useState(false);
 
   // After the dialog takes focus, which its own effect does first.

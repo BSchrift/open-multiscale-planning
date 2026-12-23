@@ -179,7 +179,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
   const { clock } = useApp();
   const now = useNow(1000);
   const actions = useBlockActions();
-  // While something's placed by hand, Place here holds the view's fill (foundation 5).
+  // While something's placed by hand, Place here holds the view's fill.
   const held = useContext(PlacingHolds);
   const head = useRef<HTMLHeadingElement>(null);
   // Start, Start early and Do next block instead go once pressed, so focus moves to the card's heading, not the page.

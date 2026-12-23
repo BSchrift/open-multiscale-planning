@@ -616,7 +616,7 @@ describe('answering', () => {
     expect(screen.getByRole('button', { name: '5 minutes more: Write the report' })).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('Stepper takes uneven steps, as an estimate does, and inside a form its buttons never submit it (ts-14 B)', async () => {
+  it('Stepper takes uneven steps, as an estimate does, and inside a form its buttons never submit it', async () => {
     const submit = vi.fn((event: { preventDefault(): void }) => event.preventDefault());
     function Step() {
       const [v, setV] = useState(60);
@@ -639,7 +639,7 @@ describe('answering', () => {
 });
 
 describe('RowQuestion', () => {
-  it('in a list of several, names its group and each button for its row (ts-19 B)', () => {
+  it('in a list of several, names its group and each button for its row', () => {
     render(<RowQuestion question="Still want this?" name="Renew the passport" keep="Keep" drop="Drop" onKeep={() => undefined} onDrop={() => undefined} />);
     const asks = screen.getByRole('group', { name: 'Still want this? Renew the passport' });
     expect(within(asks).getByRole('button', { name: 'Keep: Renew the passport' })).toHaveTextContent(/^Keep$/);

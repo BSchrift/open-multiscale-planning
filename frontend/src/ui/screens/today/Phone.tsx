@@ -539,7 +539,7 @@ function TodayFoot(props: {
           Shift days
         </Button>
       )}
-      {/* The design system's ListRow (ts-06 B): the words open the sheet, and the whole row is their tap target. */}
+      {/* The design system's ListRow: the words open the sheet, and the whole row is their tap target. */}
       {label && (
         <ListRow
           className="sfrow"

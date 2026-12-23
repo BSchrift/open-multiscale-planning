@@ -679,11 +679,11 @@ export function Placing(props: {
         </div>
       ))}
       <div className="row">
-        <Button variant="primary" size="compact" type="button" disabled={!!props.problem} onClick={props.onPlace}>
-          {props.verb ?? 'Place here'}
-        </Button>
         <Button size="compact" type="button" onClick={props.onCancel}>
           Cancel
+        </Button>
+        <Button variant="primary" size="compact" type="button" disabled={!!props.problem} onClick={props.onPlace}>
+          {props.verb ?? 'Place here'}
         </Button>
       </div>
       <p className="small quiet holdhint">{props.hint}</p>

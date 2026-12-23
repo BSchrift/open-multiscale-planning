@@ -127,9 +127,9 @@ describe("a block's quick menu", () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove from calendar' }));
     expect(await screen.findByText("Removed Piano practice from Mon, 6pm and moved it to To schedule.")).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'session:pr:2026-11-02')).toMatchObject({ cancelled: true });
-    // It waits in To schedule, with its set time first.
+    // It waits in To schedule, with the week's other days.
     const lane = await screen.findByRole('region', { name: 'To schedule' });
-    expect(within(lane).getByText('30m · usually 6pm')).toBeVisible();
+    expect(within(lane).getByText('7 sessions left · 30m each')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'session:pr:2026-11-02'))?.cancelled).toBeNull());
   });

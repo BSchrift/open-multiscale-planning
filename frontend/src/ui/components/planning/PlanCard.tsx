@@ -69,8 +69,8 @@ export function PlanCard(props: {
         <span key={c}>
           {i > 0 && ' '}
           <span className="nb">
-            {i > 0 && '· '}
             <span>{c}</span>
+            {i < lines.length - 1 && ' ·'}
           </span>
         </span>
       ))}

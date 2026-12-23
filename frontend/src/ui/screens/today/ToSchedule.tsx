@@ -36,7 +36,7 @@ export function byDay(
   const week = weekStart(date);
   // A count's sessions wait on any day from today without one of its sessions; a dated card, on its own days only.
   const fits = (x: Item, d: LocalDate) =>
-    x.dates ? x.dates.from <= d && d <= x.dates.to : d >= today && !(x.practice && blocks.some((b) => b.practice_id === x.practice!.id && b.date === d));
+    x.days ? x.days.includes(d) : x.dates ? x.dates.from <= d && d <= x.dates.to : d >= today && !(x.practice && blocks.some((b) => b.practice_id === x.practice!.id && b.date === d));
   let left = [...cards];
   const days: { date: LocalDate | 'earlier' | null; items: Item[] }[] = [];
   for (const d of [date, ...Array.from({ length: 7 }, (_, k) => addDays(week, k)).filter((d) => d !== date && d >= today)]) {
@@ -99,8 +99,8 @@ export function cardOf(lane: Lane, missed: Missed) {
   return { since, waiting, shown: waiting > 0 || !!missed || (since?.inbox.length ?? 0) > 0 };
 }
 
-/** How many of the week's picks and practices still wait for a time, which planning's Schedule places. */
-export const toPlaceOn = (model: WeekModel) => model.cards.filter((x) => !x.carried && x.kind !== 'planning').length;
+/** How many of the week's picks and practices still wait for a time, each practice once, as planning's Schedule lists them. */
+export const toPlaceOn = (model: WeekModel) => model.waiting.filter((x) => !x.carried).length;
 
 /** Opens planning on its Schedule step, where a planned week changes. */
 export function ChangePlan(props: { week: LocalDate }) {

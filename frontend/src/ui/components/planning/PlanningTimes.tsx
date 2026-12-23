@@ -71,7 +71,7 @@ export function PlanningTimes(props: {
       <p className="quiet">
         <About minutes={estimate.minutes} after={estimateSource(estimate)} />
       </p>
-      <div className="row" role="group" aria-label="Suggested times">
+      <div className="btnrow" role="group" aria-label="Suggested times">
         {now && (
           // Focus lands on the first time, the one most people take.
           <Button
@@ -102,7 +102,7 @@ export function PlanningTimes(props: {
         ))}
         {!now && times.length === 0 && <p className="small">No open time fits it.</p>}
       </div>
-      <div className="row">
+      <div className="btnrow">
         <Button variant="quiet" size="compact" type="button" onClick={another}>
           Choose a time
         </Button>

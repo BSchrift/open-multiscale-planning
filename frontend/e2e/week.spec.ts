@@ -700,7 +700,12 @@ test("desktop: a toast that takes another's place under the resting mouse is hel
 
 test("phone: a card held in Today's sheet of what's waiting, then dragged down onto the day, is placed where it is let go", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'Holding first is for touch');
-  const errors = await openWeek(page);
+  // Enough picked to fill the sheet past the screen.
+  const more = Array.from({ length: 9 }, (_, i): Seed[] => [
+    { type: 'task', id: `more${i}`, fields: { kind: 'project', project_id: 'p', title: `Sort box ${i + 1}`, estimate_min: 30 } },
+    { type: 'week_pick', id: `pick:2026-11-02:more${i}`, fields: { week_start: '2026-11-02', task_id: `more${i}`, minutes: 30 } },
+  ]).flat();
+  const errors = await openWeek(page, [...records, ...more]);
   // Today, Monday, has its session waiting, in the sheet behind the strip's count of what's waiting for a time.
   const card = (await waitingSheet(page)).getByRole('region', { name: 'Waiting for today' }).getByRole('button', { name: 'Piano practice' });
   await expect(card).toBeVisible();
@@ -763,7 +768,8 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   await page.screenshot({ path: info.outputPath(`week-practice-${info.project.name}.png`), fullPage: !phone });
   await friday.click();
   const popup = page.getByRole('dialog', { name: 'Morning run' });
-  await expect(popup.getByRole('heading', { name: 'To schedule 30m · usually 9:30am' })).toBeVisible();
+  // On phone its row stands for Tuesday's session too.
+  await expect(popup.getByRole('heading', { name: phone ? 'To schedule 2 sessions left · 30m each' : 'To schedule 30m · usually 9:30am' })).toBeVisible();
   await popup.getByRole('button', { name: 'Fri, 9:30am: Morning run' }).click();
   await expect(page.getByText('Placed Morning run on Fri Nov 6, 9:30am.')).toBeVisible();
   await expect(friday).toHaveCount(0);

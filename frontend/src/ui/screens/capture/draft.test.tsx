@@ -68,7 +68,7 @@ describe('Capture on a calendar’s draft, with the tasks you have', () => {
       'Plan the offsite, Project · 2h, Longer by 45m',
       'Piano, Practice, 30m, Fits',
       "Stretching, Practice, Thursday's session · 20m · usually 7am, Fits",
-      'Climbing, Practice, 1 more this week · 1h each, Already on Monday, 7am',
+      'Climbing, Practice, 1 session left · 1h, Already on Monday, 7am',
     ]);
     expect(screen.getByRole('option', { name: /^Stretching/ }).textContent).toBe("StretchingThursday's session · 20m · usually 7amFits");
   });

@@ -28,17 +28,17 @@ async function openSlider(page: Page) {
   return popup.getByRole('slider', { name: 'Time estimate' });
 }
 
-/** The slider's track on the screen: where a time's thumb is centred, and how far apart its stops are. */
+/** The slider's track on the screen: where a time's thumb is centred, and how far a slow finger goes for five minutes. */
 async function track(slider: Locator) {
   const box = (await slider.boundingBox())!;
   const stopPx = (box.width - 24) / (EST_STEPS.length - 1);
-  return { stopPx, y: box.y + box.height / 2, xOf: (minutes: number) => box.x + 12 + placeOf(minutes) * stopPx };
+  return { fivePx: Math.max(stopPx, 8), y: box.y + box.height / 2, xOf: (minutes: number) => box.x + 12 + placeOf(minutes) * stopPx };
 }
 
 test('past 2h a slow drag goes in fives, a quick one stop to stop, and the time is kept', async ({ page }, info) => {
   const slider = await openSlider(page);
   await slider.scrollIntoViewIfNeeded();
-  const { stopPx, y, xOf } = await track(slider);
+  const { fivePx, y, xOf } = await track(slider);
   const reads = () => slider.getAttribute('aria-valuetext');
   // The clock stands still but for what each slow step takes, so a busy machine can't slow a quick drag.
   await page.clock.pauseAt(NOW.getTime() + 60_000);
@@ -47,25 +47,26 @@ test('past 2h a slow drag goes in fives, a quick one stop to stop, and the time 
   const seen: (string | null)[] = [];
   await page.mouse.move(xOf(300), y);
   await page.mouse.down();
-  for (let px = 1; px <= Math.round(4 * stopPx); px++) {
+  for (let px = 1; px <= Math.ceil(4 * fivePx); px++) {
     await page.clock.runFor(25);
     await page.mouse.move(xOf(300) + px, y);
     seen.push(await reads());
   }
+  await expect(slider).toHaveAttribute('aria-valuetext', '5h 20m');
   expect([...new Set(seen)]).toEqual(['5h', '5h 5m', '5h 10m', '5h 15m', '5h 20m']);
   await page.screenshot({ path: info.outputPath('slider-slow.png') });
   // Quick again, the thumb is under the finger: down to 1h, up to 6h, and down to 45m, a time as easy to hit as ever.
   for (const [to, said] of [[60, '1h'], [360, '6h'], [45, '45m']] as const) {
     await page.mouse.move(xOf(to), y, { steps: 12 });
-    expect(await reads()).toBe(said);
+    await expect(slider).toHaveAttribute('aria-valuetext', said);
   }
   // Up to 3h, then slowly back a stop's width.
   await page.mouse.move(xOf(180), y, { steps: 12 });
-  for (let px = 1; px <= Math.round(stopPx); px++) {
+  for (let px = 1; px <= Math.ceil(fivePx); px++) {
     await page.clock.runFor(25);
     await page.mouse.move(xOf(180) - px, y);
   }
-  expect(await reads()).toBe('2h 55m');
+  await expect(slider).toHaveAttribute('aria-valuetext', '2h 55m');
   await page.mouse.up();
   await page.clock.resume();
   await expect(slider).toHaveAttribute('aria-valuetext', '2h 55m');

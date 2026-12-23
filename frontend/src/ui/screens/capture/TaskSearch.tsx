@@ -329,6 +329,17 @@ function useFormSearch(o: { text: string; group: string; place: string; newWords
       for (const element of behind) element.removeAttribute('inert');
     };
   }, [up]);
+  // While the list shows, the form and its sheet are marked, so on phone it takes the place of the form's other fields
+  // (searchlist.css). A :has() there would be checked on every form and sheet the app opens.
+  useLayoutEffect(() => {
+    const form = ref.current?.form;
+    if (!s.shown || !form) return;
+    const marked = [form, ...(form.parentElement?.matches('.sheet') ? [form.parentElement] : [])];
+    for (const element of marked) element.setAttribute('data-finding', '');
+    return () => {
+      for (const element of marked) element.removeAttribute('data-finding');
+    };
+  }, [s.shown]);
   // The popup closed: back in Title with the caret at the end, so typing goes on, the new task lit, so Enter adds, and
   // the task's row in view. Unless focus went elsewhere, such as to a toast's Undo.
   useEffect(() => {

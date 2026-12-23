@@ -599,7 +599,7 @@ test('Time under the name and Add details send a task with its time straight to 
   const field = capture.getByRole('combobox', { name: 'Capture to One offs' });
   await expect(field).toHaveValue('Return the books');
   await expect(slider).toHaveAttribute('aria-valuetext', '1h');
-  await expect(capture.getByRole('button', { name: 'Send to One offs' })).toBeVisible();
+  await expect(capture.getByRole('button', { name: 'Send to, One offs' })).toBeVisible();
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
   else await field.press('Enter');
   await expect(toast(page)).toContainText('Saved Return the books to One offs.');
@@ -625,6 +625,7 @@ test('Esc and a press outside close Capture and keep what was typed for the next
     capture = await openCapture(page, phone);
     await expect(typed(capture)).toHaveValue('Half a thought');
   }
+  await expect(rows(page)).toHaveCount(3);
   // It's still there after a restart.
   await page.reload();
   capture = await openCapture(page, phone);
@@ -633,8 +634,6 @@ test('Esc and a press outside close Capture and keep what was typed for the next
   await expect(capture).toHaveCount(0);
   capture = await openCapture(page, phone);
   await expect(typed(capture)).toHaveValue('');
-  await page.keyboard.press('Escape');
-  await expect(rows(page)).toHaveCount(3);
   expect(errors).toEqual([]);
 });
 

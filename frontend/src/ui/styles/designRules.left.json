@@ -1,9 +1,9 @@
 {
   "busy": {
     "app/SwitchAccount.tsx": 2,
-    "components/blocks/BlockPrompts.tsx": 12,
+    "components/blocks/BlockPrompts.tsx": 11,
     "components/blocks/BlockSection.tsx": 7,
-    "components/blocks/MissedSheet.tsx": 3,
+    "components/blocks/MissedSheet.tsx": 2,
     "components/inbox/SelectBar.tsx": 3,
     "components/planning/PlanCard.tsx": 2,
     "components/planning/StretchRow.tsx": 2,
@@ -63,7 +63,6 @@
     "screens/today/ShiftPanel.tsx": 1,
     "screens/week/Desktop.tsx": 1,
     "screens/week/Phone.tsx": 1,
-    "screens/week/lane.tsx": 1,
     "screens/week/reset.tsx": 1
   },
   "confirm": {
@@ -108,8 +107,8 @@
     "screens/planning/planning.css": 1,
     "screens/planning/schedule/schedule.css": 7,
     "screens/process/process.css": 16,
-    "screens/today/today.css": 4,
-    "screens/week/week.css": 8,
+    "screens/today/today.css": 1,
+    "screens/week/week.css": 6,
     "styles/base.css": 15,
     "styles/desktop.css": 16,
     "styles/phone.css": 22
@@ -118,7 +117,6 @@
     "components/EstimateSlider.tsx": 1,
     "components/SearchSelect.tsx": 2,
     "components/attachments/Attachments.tsx": 2,
-    "components/blocks/BlockPrompts.tsx": 1,
     "components/editors/CloseProject.tsx": 1,
     "components/editors/HomeForm.tsx": 2,
     "components/editors/MilestoneEditor.tsx": 2,
@@ -154,7 +152,7 @@
     "screens/notes/index.tsx": 1,
     "screens/plan/Cadence.tsx": 3,
     "screens/plan/Flow.tsx": 1,
-    "screens/planning/schedule/index.tsx": 2,
+    "screens/planning/schedule/index.tsx": 1,
     "screens/settings/Availability.tsx": 4,
     "screens/settings/Retention.tsx": 1,
     "screens/settings/index.tsx": 15
@@ -188,7 +186,6 @@
     "components/editors/SheetOnPhone.tsx": 1,
     "components/editors/SplitAsk.tsx": 1,
     "components/later/LaterChoices.tsx": 1,
-    "components/planning/PlanningTimes.tsx": 1,
     "components/weekgrid/MoreButton.tsx": 1,
     "screens/capture/index.tsx": 1,
     "screens/goals/GoalsPage.tsx": 1,
@@ -214,9 +211,7 @@
     "screens/settings/Tags.tsx": 1,
     "screens/task/PopupShell.tsx": 1,
     "screens/task/index.tsx": 1,
-    "screens/today/Phone.tsx": 4,
-    "screens/today/PlanToday.tsx": 1,
-    "screens/today/ToSchedule.tsx": 1,
+    "screens/today/Phone.tsx": 2,
     "screens/week/Phone.tsx": 1,
     "screens/week/reset.tsx": 1,
     "screens/week/shift.tsx": 1
@@ -237,7 +232,6 @@
   },
   "tip": {
     "components/CalendarZoom.tsx": 2,
-    "components/blocks/MissedSheet.tsx": 1,
     "components/day/DayRow.tsx": 1,
     "components/day/RangeRail.tsx": 1,
     "components/notes/NotesField.tsx": 1,

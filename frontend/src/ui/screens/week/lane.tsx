@@ -1,23 +1,15 @@
-// To schedule, on both layouts: work in the week waiting for a time, as cards that drag onto a day or open their
-// suggested times.
+// The words for work in the week waiting for a time, as To schedule's rows and cards and the chips on Week's days say it
+// (components/ds/ToScheduleList.tsx draws them).
 
-import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, today, weekday, weekStart } from '../../../core/dates';
+import { formatDate, formatMinutes, formatWeekday, weekday } from '../../../core/dates';
+import { minutesSaid } from '../../../core/dayWords';
 import { whySaid } from '../../../core/setTimes';
 import { practiceTime } from '../../../core/slots';
-import type { Slot, SlotContext } from '../../../core/slots';
-import { useApp } from '../../app/store';
-import { dragCard } from '../../components/weekgrid';
 import { KIND_WORD } from '../../components/blocks/describe';
-import { DAY_NAMES, sayMinutes, sayTime } from '../../components/editors/PracticeSchedule';
-import { TaskName } from '../../components/task/TaskName';
-import { useOpenPractice } from '../../components/blocks/BlockName';
-import { dayName } from '../../components/weekgrid';
+import { DAY_NAMES, sayTime } from '../../components/editors/PracticeSchedule';
 import type { LaneItem } from './data';
-import type { LocalDate } from '../../../core/types';
 // The card styles, for Today too.
 import './week.css';
-import { Button } from '../../components/ds/Button';
-import { Icon } from '../../components/ds/Icon';
 
 export const KIND_CLASS = { project: 'k-project', practice: 'k-practice', one_off: 'k-maint', planning: 'k-planning' } as const;
 
@@ -38,13 +30,19 @@ export const sessionDay = (item: LaneItem) => {
  *  line and dates. */
 export function laneWords(item: LaneItem): string {
   const s = sessionDay(item);
-  if (s && item.why) return `${sayMinutes(item.length)} on ${DAY_NAMES[s.day]}, ${sayTime(item.why.time)} ${item.why.why}`;
-  if (s) return `${sayMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? '' : ` around ${sayTime(s.time)}`}`;
+  if (s && item.why) return `${minutesSaid(item.length)} on ${DAY_NAMES[s.day]}, ${sayTime(item.why.time)} ${item.why.why}`;
+  if (s) return `${minutesSaid(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? '' : ` around ${sayTime(s.time)}`}`;
   if (item.practice || item.carried) return item.line.replace(' · ', ', ');
   const when = datesText(item.dates);
   const why = item.why ? `, ${sayTime(item.why.time)} ${item.why.why}` : '';
   return `${item.line}${when ? `, ${when}` : ''}${why}`;
 }
+
+/** A row's meta line in full words, with its kind, which the row shows by its edge: '1 hour, Not done Nov 1, Project'. */
+export const laneSaid = (item: LaneItem) =>
+  `${laneWords(item)
+    .replaceAll(' · ', ', ')
+    .replace(/\b(?:(\d+)h(?: (\d+)m)?|(\d+)m)\b/g, (_, h, m, only) => minutesSaid(Number(h ?? 0) * 60 + Number(m ?? only ?? 0)))}, ${KIND_WORD[item.kind]}`;
 
 /**
  * A card's name: what it shows, in the order shown, then its kind and what its line leaves out, such as 'Piano, 30m,
@@ -62,155 +60,4 @@ export function laneName(item: LaneItem): string {
       ? ` on ${DAY_NAMES[s.day]}`
       : `${when ? `, ${when}` : ''}${item.why ? `, ${whySaid(item.why, false)}` : ''}`;
   return `${item.title}, ${shown}, ${KIND_WORD[item.kind]}${rest}, to schedule`;
-}
-
-export function LaneCard(props: {
-  item: LaneItem;
-  ctx: SlotContext;
-  open: boolean;
-  /** Off for weeks other than this one: the card only opens. */
-  draggable: boolean;
-  onToggle(): void;
-  onPreview(slot: Slot | null): void;
-  onDrop(slot: Slot): void;
-  /** As it lifts to drag, and as it's put down: To schedule's sheet on Today steps aside meanwhile. */
-  onLift?(): void;
-  onPut?(): void;
-  /** Let go over a day's band on Week, which gives it that day with no time. */
-  onBand?(date: LocalDate): void;
-}) {
-  const { item } = props;
-  const { platform } = useApp();
-  return (
-    <button
-      type="button"
-      className={`lanecard ${KIND_CLASS[item.kind]}${props.open ? ' on' : ''}`}
-      aria-expanded={props.open}
-      aria-label={laneName(item)}
-      onPointerDown={props.draggable ? (e) => dragCard(e, item, props.ctx, { preview: props.onPreview, drop: props.onDrop, haptic: platform.haptic, lift: props.onLift, put: props.onPut, ...(props.onBand ? { band: props.onBand } : {}) }) : undefined}
-      onClick={props.onToggle}
-    >
-      <span className="strong lanet">{item.title}</span>{' '}
-      {item.why && item.dates ? (
-        <span className="small quiet lanewarn">
-          <Icon name="warning" size={16} />
-          {`${formatWeekday(item.dates.from)} · ${whySaid(item.why, false)}`}
-        </span>
-      ) : (
-        <span className="small quiet">{item.line}</span>
-      )}
-    </button>
-  );
-}
-
-/**
- * An opened card: its suggested times, Choose a time, Skip a set day, Remove from this week, Drop and Mark done. Work
- * passed over at the last planning asks Keep or Drop before it offers times.
- */
-export function LaneActions(props: {
-  item: LaneItem;
-  /** Off for weeks other than this one, which plan through Schedule. */
-  canPlace: boolean;
-  onPlace(slot: Slot): void;
-  onChoose?(): void;
-  /** A set day's session: skips that one session this week. */
-  onSkipDay?(): void;
-  onTakeOut(): void;
-  /** Work that didn't get done: Keep answers Still want this?, and Drop gives it up, its history kept. */
-  onKeep?(): void;
-  onDrop?(): void;
-  onDone(): void;
-  onClose(): void;
-}) {
-  const { item } = props;
-  const { clock, layout } = useApp();
-  const asking = !!item.carried?.stale;
-  const canPlace = props.canPlace && !asking;
-  // Next week's time, offered when nothing fits this one, says its date.
-  const lastDay = addDays(weekStart(today(clock)), 6);
-  const openPractice = useOpenPractice();
-  const btn = { size: 'compact' as const };
-  const when = datesText(item.dates);
-  const s = sessionDay(item);
-  const sub = s
-    ? `Practice, ${formatMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? ', any time' : `, usually ${formatTimeOfDay(s.time)}`}`
-    : item.practice
-      ? `Practice, ${item.line.replace(' · ', ', ')}`
-      : item.carried
-        ? // Passed over, it says why, as Still want this? asks below.
-          `${KIND_WORD[item.kind]}, ${item.carried.stale ? `${formatMinutes(item.left)}, ${item.carried.reason}` : laneWords(item)}`
-        : `${KIND_WORD[item.kind]}, ${item.line} to schedule${when ? `, ${when}` : ''}`;
-  return (
-    <>
-      <div>
-        {/* A task's name opens its popup, and a practice's opens its own, with no block yet. */}
-        <div className={`strong mhead ${KIND_CLASS[item.kind]}`}>
-          {item.task ? (
-            <TaskName className="rowname" id={item.task.id} title={item.title} details={!!item.task.notes} />
-          ) : item.practice ? (
-            <button className="taskname" type="button" onClick={() => openPractice({ practice: item.practice!.id })}>
-              {item.title}
-            </button>
-          ) : (
-            item.title
-          )}
-        </div>
-        <div className="small quiet">{sub}</div>
-      </div>
-      {asking && props.onKeep && props.onDrop && (
-        <div className="row">
-          <span className="small">Still want this?</span>
-          <Button {...btn} variant="primary" type="button" onClick={props.onKeep}>
-            Keep
-          </Button>
-          <Button {...btn} type="button" onClick={props.onDrop}>
-            Drop
-          </Button>
-        </div>
-      )}
-      {canPlace && (
-        <div className={layout === 'phone' ? 'stack8' : 'row'} role="group" aria-label={`Suggested times for ${item.title}`}>
-          {item.offers.map((o, i) => (
-            <Button key={`${o.date}${o.start}`} {...btn} variant={i === 0 ? 'primary' : 'secondary'} type="button" onClick={() => props.onPlace(o)}>
-              {o.date > lastDay ? dayName(o.date) : dayName(o.date).slice(0, 3)} {formatTimeOfDay(o.start)} to {formatTimeOfDay(o.end)}
-            </Button>
-          ))}
-          {item.offers.length === 0 && (
-            <p className="small">{s ? `No open time on ${DAY_NAMES[s.day]}. Drag it to any time.` : 'No open time fits it this week. Drag it to any time.'}</p>
-          )}
-        </div>
-      )}
-      {canPlace && item.note && <p className="small quiet">{item.note}</p>}
-      <div className="row">
-        {canPlace && props.onChoose && (
-          <Button {...btn} type="button" onClick={props.onChoose}>
-            Choose a time
-          </Button>
-        )}
-        {s && props.onSkipDay && (
-          <Button {...btn} type="button" onClick={props.onSkipDay}>
-            Skip {DAY_NAMES[s.day]}
-          </Button>
-        )}
-        {(item.practice || (item.picked && !item.dates)) && (
-          <Button {...btn} type="button" onClick={props.onTakeOut}>
-            Remove from this week
-          </Button>
-        )}
-        {item.carried && !asking && props.onDrop && (
-          <Button {...btn} type="button" onClick={props.onDrop}>
-            Drop
-          </Button>
-        )}
-        {item.task && (
-          <Button {...btn} type="button" onClick={props.onDone}>
-            Mark done
-          </Button>
-        )}
-        <Button {...btn} type="button" onClick={props.onClose}>
-          Close
-        </Button>
-      </div>
-    </>
-  );
 }

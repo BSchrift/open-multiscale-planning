@@ -56,7 +56,7 @@ async function shoot(page: Page, target: Locator, path: (theme: string) => strin
 }
 
 /** The popup's frame, as from every opener: the block's section or the practice's actions, its fields, then its bar. */
-async function expectFrame(popup: Locator, first: 'Time block' | 'Actions', phone: boolean) {
+async function expectFrame(popup: Locator, first: 'Time block' | 'Actions' | 'To schedule', phone: boolean) {
   await expect(popup).toHaveClass(/\btaskpop\b/);
   await expect(popup.getByRole('region', { name: first })).toBeVisible();
   await expect(popup.getByLabel('Goal')).toBeVisible();
@@ -123,11 +123,9 @@ test("To schedule and Done: a practice's name opens the same popup, with Pause p
   const shot = (name: string) => (theme: string) => info.outputPath(`practice-popup-${name}-${info.project.name}-${theme}.png`);
   const errors = await open(page);
   // On phone, To schedule is in the sheet behind the strip's count, today's cards first.
-  await (phone ? (await waitingSheet(page)).getByRole('region', { name: 'Waiting for today' }) : page.getByRole('region', { name: 'To schedule' })).getByRole('button', { name: /^Stretch, .*, Practice/ }).click();
-  const card = phone ? page.getByRole('dialog', { name: 'Stretch' }) : page.getByRole('group', { name: 'Stretch' });
-  await card.getByRole('button', { name: 'Stretch', exact: true }).click();
+  await (phone ? (await waitingSheet(page)).getByRole('region', { name: 'Waiting for today' }) : page.getByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Stretch', exact: true }).click();
   const stretch = page.getByRole('dialog', { name: 'Stretch' }).and(page.locator('.taskpop'));
-  await expectFrame(stretch, 'Actions', phone);
+  await expectFrame(stretch, 'To schedule', phone);
   await shoot(page, stretch, shot('to-schedule'));
   await stretch.getByRole('button', { name: 'Pause practice' }).click();
   await expect(page.locator('.toast')).toContainText('Paused Stretch.');
@@ -136,7 +134,6 @@ test("To schedule and Done: a practice's name opens the same popup, with Pause p
   await expect(stretch.getByRole('button', { name: 'Pause practice' })).toBeVisible();
   await stretch.getByRole('button', { name: 'Cancel' }).click();
   await expect(stretch).toHaveCount(0);
-  await card.getByRole('button', { name: 'Close', exact: true }).click();
   if (phone) await closeWaiting(page);
 
   const nav = page.getByRole('navigation', { name: 'Main' });

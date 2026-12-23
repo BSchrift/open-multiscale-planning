@@ -10,10 +10,16 @@
 :where([data-layout='desktop']) .oochip.planchip{border-color:var(--line);background:var(--wash);color:var(--ink-2)}
 /* The card to plan: its counts wrap only between them; at the largest text, they wrap anywhere and each button has a line. */
 [data-layout] .plancard{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-4);border:1px solid var(--hairline);border-radius:var(--radius-card);background:var(--card);box-shadow:var(--shadow-1)}
-.plancard h2{font-size:var(--fs-title);line-height:var(--lh-title)}
+.plancard h2{font-size:var(--fs-heading);line-height:var(--lh-heading)}
 .plancounts{color:var(--ink-2)}
 .plancounts .nb{white-space:nowrap}
 .plancard.big .plancounts .nb{white-space:normal}
 .planacts{margin-top:var(--space-1)}
 .plancard.big .planacts > .btn{flex:1 1 100%}
 [data-layout] .plancard.planskip{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:var(--space-2) var(--space-2) var(--space-2) var(--space-4)}
+/* Since you planned: its rows sit on the card they're in, and make one of their own in a sheet. */
+.sincehead{margin:0;color:var(--ink-2);font-size:var(--fs-label);line-height:var(--lh-label)}
+.sincerow{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);min-height:var(--tap);font-size:var(--fs-meta);line-height:var(--lh-meta)}
+.sincerow + .sincerow{border-top:var(--border-hairline) solid var(--hairline)}
+.sheet .sincerows{padding-inline:var(--space-4);border-radius:var(--radius-card);background:var(--card);box-shadow:var(--shadow-1)}
+:root[data-text='large'] .sincerow{flex-wrap:wrap;padding-block:var(--space-2)}

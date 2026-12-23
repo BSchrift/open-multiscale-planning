@@ -32,7 +32,10 @@ import { Icon } from '../../components/ds/Icon';
 import { RowQuestion } from '../../components/ds/Questions';
 import { SinceGroup } from '../../components/planning/SincePlanned';
 import { Sheet } from '../../components/Sheet';
-import { TaskName } from '../../components/task/TaskName';
+import { useOpenTask } from '../../components/task/TaskName';
+import { SheetHead } from '../../components/ds/SheetHead';
+import { ToScheduleList } from '../../components/ds/ToScheduleList';
+import type { ToScheduleGroup, ToScheduleItem } from '../../components/ds/ToScheduleList';
 import { useToast } from '../../components/Toast';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { dayName } from '../../components/weekgrid';
@@ -65,8 +68,6 @@ export interface Offered {
   kind: BlockKind;
   slot: Slot;
 }
-
-const KIND_CLASS = { project: 'k-project', practice: 'k-practice', one_off: 'k-maint', planning: 'k-planning' } as const;
 
 /** Each row's time: its offer, or where it was placed. Offers are given in order, each kept clear of the ones before. */
 function timesFor(rows: readonly Row[], done: Readonly<Record<string, Done>>, ctx: SlotContext, day: LocalDate): Map<string, Slot> {
@@ -217,87 +218,82 @@ type PlanTodayModel = NonNullable<ReturnType<typeof usePlanToday>>;
 
 const count = (rows: readonly Row[]) => `${rows.length} · ${formatMinutes(rows.reduce((sum, r) => sum + r.item.left, 0))}`;
 
-function PlanRow(props: { plan: PlanTodayModel; row: Row; onChoose(row: Row): void }) {
-  const { plan, row } = props;
-  const openPractice = useOpenPractice();
+/** A row as To schedule's list draws it: its state in words as well as lit. */
+function itemOf(plan: PlanTodayModel, row: Row): ToScheduleItem {
   const x = plan.live(row);
   const done = plan.done[row.key] ?? {};
-  const slot = plan.times.get(row.key);
-  const asking = !!x.carried?.stale && !done.placed;
-  const task = x.task;
-  // Only what's waiting can be given today with no time: the day's tasks already have it.
-  const offersAny = row.list === 'schedule' && !!task;
   // Placed by hand on another day, from the strip on phone, it says which.
-  const away = done.placed && done.placed.slot.date !== plan.day ? dayName(done.placed.slot.date) : null;
-  // Its state in words, as well as lit: placed, it says when; given today, it says so; with no time open, that.
+  const away = awayOf(plan, row);
   const meta = done.placed
     ? `${away ? `${away}, ` : ''}${formatTimeOfDay(done.placed.slot.start)} to ${formatTimeOfDay(done.placed.slot.end)} · ${row.where}`
     : done.given
       ? `Any time today · ${row.where}`
-      : asking
-        ? // The question is the row question's own words, under it (ts-19 B).
+      : asks(plan, row)
+        ? // The question is the row question's own words, under it.
           `${row.where} · ${formatMinutes(x.left)}`
-        : `${row.where} · ${row.list === 'day' ? formatMinutes(x.left) : x.line}${!slot ? ' · No open time today' : ''}`;
+        : `${row.where} · ${row.list === 'day' ? formatMinutes(x.left) : x.line}${!plan.times.get(row.key) ? ' · No open time today' : ''}`;
+  return { id: row.key, title: x.title, kind: KIND[x.kind], details: !!x.task?.notes, meta };
+}
+const KIND = { project: 'project', practice: 'practice', one_off: 'oneoff', planning: 'project' } as const;
+const awayOf = (plan: PlanTodayModel, row: Row) => {
+  const placed = plan.done[row.key]?.placed;
+  return placed && placed.slot.date !== plan.day ? dayName(placed.slot.date) : null;
+};
+const asks = (plan: PlanTodayModel, row: Row) => !!plan.live(row).carried?.stale && !plan.done[row.key]?.placed;
+
+/** The line under a row: Still want this?, or its times. */
+function PlanControls(props: { plan: PlanTodayModel; row: Row; onChoose(row: Row): void }) {
+  const { plan, row } = props;
+  const x = plan.live(row);
+  const done = plan.done[row.key] ?? {};
+  const slot = plan.times.get(row.key);
+  const task = x.task;
+  // Only what's waiting can be given today with no time: the day's tasks already have it.
+  const offersAny = row.list === 'schedule' && !!task;
+  const away = awayOf(plan, row);
   const time = slot && formatTimeOfDay(slot.start);
   // Every row's choices stay as they are while a tap saves, so nothing dims and focus stays on the one pressed.
   const once = (fn: () => unknown) => () => {
     if (!plan.pending) void fn();
   };
+  if (asks(plan, row)) {
+    return <RowQuestion question="Still want this?" name={x.title} keep="Keep" drop="Drop" onKeep={once(() => plan.act.keep(x.carried!))} onDrop={once(() => plan.act.drop(x.carried!, task))} />;
+  }
+  // Its time, Any time and Choose a time each keep a column of their own in every row, so they line up down the list, and
+  // one lit keeps its words and its place.
   return (
-    <li className={`ptrow ${KIND_CLASS[x.kind]}`} data-row={row.key}>
-      <div className="ptname">
-        {task ? (
-          <TaskName className="rowname" id={task.id} title={x.title} details={!!task.notes} />
-        ) : x.practice ? (
-          <button className="taskname rowname" type="button" onClick={() => openPractice({ practice: x.practice!.id })}>
-            {x.title}
-          </button>
-        ) : (
-          x.title
-        )}
-        <div className="small quiet">{meta}</div>
-      </div>
-      {/* Its time, Any time and Choose a time each keep a column of their own in every row, so they line up down the
-          list, and one lit keeps its words and its place. Asked Still want this?, the row question takes their place. */}
-      {/* Asked, the design system's RowQuestion (ts-19 B): the question, then Keep outlined and Drop in danger, neither
-          filled, each named for the row. */}
-      {asking ? (
-        <RowQuestion question="Still want this?" name={x.title} keep="Keep" drop="Drop" onKeep={once(() => plan.act.keep(x.carried!))} onDrop={once(() => plan.act.drop(x.carried!, task))} />
-      ) : (
-        <div className="ptacts">
-          {slot && (
-            <Button
-              size="compact"
-              className="pttime"
-              type="button"
-              aria-pressed={!!done.placed}
-              aria-label={`${time}${away ? ` ${away}` : ''}: ${x.title}`}
-              onClick={once(() => (done.placed ? plan.takeBack(row, done.placed) : plan.place(row, slot)))}
-            >
-              {time}
-            </Button>
-          )}
-          {offersAny && !done.placed && (
-            <Button
-              size="compact"
-              className="ptany"
-              type="button"
-              aria-pressed={!!done.given}
-              aria-label={`Any time: ${x.title}`}
-              onClick={once(() => (done.given ? plan.takeBackDay(row, done.given) : plan.give(row, task)))}
-            >
-              Any time
-            </Button>
-          )}
-          {!done.placed && (
-            // Quiet: it leads to placing by hand, where the one-press choices beside it are outlined (ts-19 A).
-            <Button variant="quiet" size="compact" className="ptchoose" type="button" aria-label={`Choose a time: ${x.title}`} onClick={once(() => props.onChoose(row))}>
-              Choose a time
-            </Button>
-          )}
-        </div>
+    <div className="ptacts">
+      {slot && (
+        <Button
+          size="compact"
+          className="pttime"
+          type="button"
+          aria-pressed={!!done.placed}
+          aria-label={`${time}${away ? ` ${away}` : ''}: ${x.title}`}
+          onClick={once(() => (done.placed ? plan.takeBack(row, done.placed) : plan.place(row, slot)))}
+        >
+          {time}
+        </Button>
       )}
-    </li>
+      {offersAny && !done.placed && (
+        <Button
+          size="compact"
+          className="ptany"
+          type="button"
+          aria-pressed={!!done.given}
+          aria-label={`Any time: ${x.title}`}
+          onClick={once(() => (done.given ? plan.takeBackDay(row, done.given) : plan.give(row, task)))}
+        >
+          Any time
+        </Button>
+      )}
+      {!done.placed && (
+        // Quiet: it leads to placing by hand, where the one-press choices beside it are outlined.
+        <Button variant="quiet" size="compact" className="ptchoose" type="button" aria-label={`Choose a time: ${x.title}`} onClick={once(() => props.onChoose(row))}>
+          Choose a time
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -348,27 +344,24 @@ function Body(props: { plan: PlanTodayModel; checkIn: ReactNode; onClose(): void
   const schedule = plan.rows.filter((r) => r.list === 'schedule');
   const day = plan.rows.filter((r) => r.list === 'day');
   const freeSaid = plan.free < 0 ? `${formatMinutes(-plan.free)} over` : `${formatMinutes(plan.free)} free`;
-  const group = (name: 'To schedule' | 'For today', rows: Row[]) =>
-    rows.length > 0 && (
-      <section className="stack8" aria-label={name}>
-        <h3 className="tdsh">
-          {/* What's still waiting: a row placed or given today stays, lit, but is no longer counted. */}
-          {name} <span className="quiet">{count(rows.filter((r) => !plan.done[r.key]?.placed && !plan.done[r.key]?.given))}</span>
-        </h3>
-        {/* On desktop the panel is the card, and the rows' hairlines part them. */}
-        <ul className={layout === 'phone' ? 'card ptlist' : 'ptlist'}>
-          {rows.map((row) => (
-            <PlanRow key={row.key} plan={plan} row={row} onChoose={props.onChoose} />
-          ))}
-        </ul>
-      </section>
-    );
+  const byKey = new Map(plan.rows.map((r) => [r.key, r]));
+  const openTask = useOpenTask();
+  const openPractice = useOpenPractice();
+  const open = (key: string) => {
+    const x = plan.live(byKey.get(key)!);
+    if (x.task) openTask(x.task.id);
+    else if (x.practice) openPractice({ practice: x.practice.id });
+  };
+  // What's still waiting is counted: a row placed or given today stays, lit, but no longer counts.
+  const group = (label: 'To schedule' | 'For today', rows: Row[]): ToScheduleGroup => ({
+    label,
+    note: count(rows.filter((r) => !plan.done[r.key]?.placed && !plan.done[r.key]?.given)),
+    items: rows.map((r) => itemOf(plan, r)),
+  });
   return (
     <>
-      <div className="between">
-        <h2>Plan today</h2>
-        <Button variant="icon" icon="close" label="Close" type="button" onClick={props.onClose} />
-      </div>
+      {/* On phone the sheet draws its own head. */}
+      {layout === 'desktop' && <SheetHead title="Plan today" onClose={props.onClose} />}
       {layout === 'phone' && !big && <DayLine plan={plan} />}
       <p className="ptfig">
         <span className="strong">Today</span>{' '}
@@ -377,8 +370,11 @@ function Body(props: { plan: PlanTodayModel; checkIn: ReactNode; onClose(): void
         </span>
       </p>
       {props.checkIn}
-      {group('To schedule', schedule)}
-      {group('For today', day)}
+      <ToScheduleList
+        groups={[group('To schedule', schedule), group('For today', day)]}
+        onOpen={(item) => open(item.id)}
+        controls={(item) => <PlanControls plan={plan} row={byKey.get(item.id)!} onChoose={props.onChoose} />}
+      />
       {schedule.length + day.length === 0 && <p className="quiet">Nothing is waiting for today.</p>}
       {props.onWeek && (
         <Button variant="quiet" className="ptweek" type="button" onClick={props.onWeek}>
@@ -443,7 +439,7 @@ export function PlanTodaySheet(props: { data: TodayData; missed: Missed; place: 
   };
   if (away) return null;
   return (
-    <Sheet label="Plan today" onClose={onClose} tall className="tdsheet ptsheet">
+    <Sheet label="Plan today" title="Plan today" onClose={onClose} tall className="tdsheet ptsheet">
       {plan && <Body plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} onWeek={props.onWeek} onChoose={choose} />}
     </Sheet>
   );

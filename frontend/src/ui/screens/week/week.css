@@ -1,6 +1,7 @@
 /* Week, on top of the shared week classes. */
 [data-layout] .wkhead { gap: var(--space-3); }
-[data-layout] .wkpanel { margin-bottom: var(--space-4); }
+/* What's being placed stays in view over the week, however far down its block waits. */
+[data-layout] .wkpanel { position: sticky; top: var(--space-2); z-index: var(--z-sticky); margin-bottom: var(--space-4); }
 /* Each section is a card on the ground. Panels are grey boxes elsewhere, so here they take the card's look. */
 [data-layout] .week .panel { border-color: var(--hairline); background: var(--card); box-shadow: var(--shadow-1); }
 [data-layout='desktop'] .week .panel { border-radius: var(--radius-card); }
@@ -75,24 +76,24 @@
 @media (prefers-reduced-motion: reduce) {
   [data-layout] .dragblock, [data-layout] .evdrag { transition: none; }
 }
-/* To schedule: cards waiting for a time, above the week. They drag, so text never selects under the pointer. */
-[data-layout] .tosched { padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); border-radius: var(--radius-control); background: var(--wash); outline: 2px dashed transparent; outline-offset: -2px; }
-[data-layout='phone'] .tosched { background: var(--card); }
+/* To schedule: cards waiting for a time, in one row above the week with its title and count, which scrolls sideways
+   when they don't fit. They drag, so text never selects under the pointer. */
+[data-layout] .tosched { border-radius: var(--radius-control); outline: 2px dashed transparent; outline-offset: -2px; }
+[data-layout] .wkband { display: flex; align-items: center; gap: var(--space-3); min-width: 0; margin-bottom: var(--space-3); }
+[data-layout] .wkband > h2 { flex: none; font-size: var(--fs-heading); line-height: var(--lh-heading); }
+[data-layout] .wkband > h2 .quiet { font-size: var(--fs-meta); font-weight: var(--fw-regular); }
 [data-layout] .tosched.drop, [data-layout] .collane.drop { outline-color: var(--focus); background: var(--wash); }
-[data-layout] .lanerow { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-[data-layout='phone'] .lanerow { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--space-1); }
-[data-layout] .lanecard { font: inherit; text-align: left; display: flex; flex-direction: column; gap: 1px; max-width: 220px; padding: var(--space-1) var(--space-2); border: 1px solid var(--hairline); border-left: var(--edge) solid var(--project); border-radius: var(--radius-block); background: var(--card); color: var(--ink); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: pan-x; }
-[data-layout='phone'] .lanecard { flex: none; min-height: 44px; max-width: 70vw; }
+[data-layout] .lanerow { display: flex; flex: 1; gap: var(--space-2); min-width: 0; overflow-x: auto; padding-block: var(--space-1); }
+[data-layout] .lanecard { font: inherit; text-align: left; display: flex; flex: none; flex-direction: column; gap: 1px; max-width: 220px; padding: var(--space-1) var(--space-2); border: 1px solid var(--hairline); border-left: var(--edge) solid var(--project); border-radius: var(--radius-block); background: var(--card); color: var(--ink); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: pan-x; }
 [data-layout] .lanecard.k-practice { border-left: var(--edge) double var(--practice); }
 [data-layout] .lanecard.k-maint { border-left: var(--edge) dotted var(--oneoff); }
-[data-layout] .lanecard.on { outline: 2px solid var(--focus); outline-offset: 1px; }
 /* A set day's session whose set time is taken: the warning icon in its tone, the words as quiet as any card's line. */
 [data-layout] .lanewarn { display: inline-flex; align-items: center; gap: var(--space-1); }
 [data-layout] .lanewarn svg { flex: none; color: var(--warn); }
 [data-layout] .lanet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-layout] .collane .oochip { touch-action: none; user-select: none; -webkit-user-select: none; }
 /* A set day's practice session, waiting above its own day. */
-[data-layout] .collane .oochip.pracchip { border-color: var(--practice); border-left-style: double; background: var(--practice-tint); color: var(--practice-ink); }
+[data-layout] .collane .oochip.pracchip { border-color: var(--line); border-left: var(--edge) double var(--practice); background: var(--card); color: var(--ink); }
 [data-layout] .lanecard { -webkit-touch-callout: none; transition: transform var(--dur-fast); }
 /* Held long enough on phone: the card lifts out of the row. */
 [data-layout] .lanecard.lifted { opacity: .4; }
@@ -141,7 +142,3 @@
 /* A day kept free on Today: its date and chip above the timeline, and a plain wash behind its hours. */
 [data-layout] .keptline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
 [data-layout] .day.kept::before { content: ''; position: absolute; inset: 0; background: var(--wash); pointer-events: none; }
-/* An opened card's head takes its kind's edge, as its card does (ts-03 A), not One offs' purple. */
-[data-layout] .mhead.k-project { border-left: var(--edge) solid var(--project); }
-[data-layout] .mhead.k-practice { border-left: var(--edge) double var(--practice); }
-[data-layout] .mhead.k-maint { border-left: var(--edge) dotted var(--oneoff); }

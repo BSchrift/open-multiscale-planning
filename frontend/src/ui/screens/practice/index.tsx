@@ -30,13 +30,13 @@ import { PopupSections } from '../task/sections';
 
 /** Over the page: params block, for a session or planning, with practice or planning; or practice alone, with no block. */
 export default function Screen(props: ScreenProps) {
-  const { block, practice, planning, schedule } = props.params;
+  const { block, practice, planning, schedule, week } = props.params;
   const data = useQuery(async (sql) => ({ row: block ? await blockRow(sql, block) : undefined }), [block]).data;
   // Drawn once the block is read, so its section doesn't take the place of the practice's actions as it opens.
   if (!data) return null;
   const section = data.row && <BlockSection block={data.row} />;
-  // Opened from To schedule, its To schedule section comes first, in the order every popup shares (ts-18 B).
-  if (practice) return <PracticePopupFor id={practice} close={props.close} block={section} schedule={schedule} />;
+  // Opened from To schedule, its To schedule section comes first, in the order every popup shares.
+  if (practice) return <PracticePopupFor id={practice} close={props.close} block={section} schedule={schedule} week={week} />;
   if (planning) return <PlanningPopupFor id={planning} close={props.close} block={section} />;
   return null;
 }
@@ -60,7 +60,7 @@ async function loadPractice(sql: Sql, id: string) {
 }
 
 /** close has the fields Save wrote, for Goals, whose row moves to the practice's new goal. */
-export function PracticePopupFor(props: { id: string; close(saved?: Fields<'practice'>): void; block?: ReactNode; schedule?: string | undefined }) {
+export function PracticePopupFor(props: { id: string; close(saved?: Fields<'practice'>): void; block?: ReactNode; schedule?: string | undefined; week?: string | undefined }) {
   const { id, close } = props;
   const data = useQuery((sql) => loadPractice(sql, id), [id]).data;
   // Deleted, here or on another device, it has nothing left to show.
@@ -69,10 +69,10 @@ export function PracticePopupFor(props: { id: string; close(saved?: Fields<'prac
     if (gone) close();
   }, [gone, close]);
   if (!data?.practice || gone) return null;
-  return <PracticePopup key={id} practice={data.practice} goals={data.goals} close={close} block={props.block} schedule={props.schedule} />;
+  return <PracticePopup key={id} practice={data.practice} goals={data.goals} close={close} block={props.block} schedule={props.schedule} week={props.week} />;
 }
 
-function PracticePopup(props: { practice: Practice; goals: readonly Objective[]; close(saved?: Fields<'practice'>): void; block?: ReactNode; schedule?: string | undefined }) {
+function PracticePopup(props: { practice: Practice; goals: readonly Objective[]; close(saved?: Fields<'practice'>): void; block?: ReactNode; schedule?: string | undefined; week?: string | undefined }) {
   const { practice: p, close } = props;
   const draft = usePracticeDraft(p, { onClose: close });
   const { paused, pause, end } = usePracticeActions(p, close);
@@ -103,6 +103,7 @@ function PracticePopup(props: { practice: Practice; goals: readonly Objective[];
     >
       <PopupSections
         schedule={props.schedule}
+        week={props.week}
         block={props.block}
         actions={
           <section className="taskacts" aria-label="Actions">

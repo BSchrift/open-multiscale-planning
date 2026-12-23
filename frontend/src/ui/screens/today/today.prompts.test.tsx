@@ -8,7 +8,7 @@ import { ZONE, DAY, at, NOW, task, block, open, dialog, raisedCard, taskPopup } 
 
 /** Presses a minutes stepper's minus `times` times, one step of the estimate's each. */
 async function less(question: HTMLElement, times: number) {
-  for (let i = 0; i < times; i++) await userEvent.click(within(question).getByRole('button', { name: /^\d.* less$/ }));
+  for (let i = 0; i < times; i++) await userEvent.click(within(question).getByRole('button', { name: /^Less time left/ }));
 }
 
 afterEach(cleanup);
@@ -63,7 +63,7 @@ describe('the end-of-block prompt', () => {
     expect(await screen.findByRole('button', { name: /^Answer/ })).toBeVisible();
   });
 
-  it('Partly sets the time left on a stepper that starts at what is left, and the toast says it in words', async () => {
+  it('Partly sets the time left on a stepper that starts at what is left, and the toast says it', async () => {
     const t = await open(ended);
     await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Partly' }));
     const question = await dialog('How much is left?');
@@ -73,7 +73,7 @@ describe('the end-of-block prompt', () => {
     await less(question, 6);
     expect(within(stepper).getByRole('status')).toHaveTextContent('1 hour 30 minutes left');
     await userEvent.click(within(question).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Answered Write the report: partly, 1 hour 30 minutes left in To schedule.')).toBeVisible();
+    expect(await screen.findByText('Answered Write the report with Partly, 1h 30m left.')).toBeVisible();
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toMatchObject({ result: 'partly', remaining_min: 90 });
     expect((await getRecord(t.db, 'task', 't1'))?.remaining_min).toBe(90);
   });
@@ -82,7 +82,7 @@ describe('the end-of-block prompt', () => {
     const t = await open(ended);
     await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Partly' }));
     const question = await dialog('How much is left?');
-    await userEvent.click(within(question).getByRole('button', { name: '30 minutes more' }));
+    await userEvent.click(within(question).getByRole('button', { name: 'More time left: Write the report' }));
     expect(within(question).getByRole('status')).toHaveTextContent('2 hours 30 minutes left');
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toBeUndefined();
     await userEvent.click(within(question).getByRole('button', { name: 'Save' }));
@@ -113,9 +113,9 @@ describe('the end-of-block prompt', () => {
     const sheet = await dialog('2 blocks to answer');
     expect(within(sheet).getByRole('heading', { name: '2 blocks to answer' })).toBeVisible();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Not done: Write the report' }));
-    await userEvent.click(within(await dialog('1 block to answer')).getByRole('button', { name: 'Later' }));
+    await userEvent.click(within(await dialog('1 block to answer')).getByRole('button', { name: 'Close' }));
     expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.result).toBe('not');
-    expect(await within(screen.getByRole('region', { name: 'To schedule' })).findByRole('button', { name: 'Write the report, 1h, Not done today, Project, to schedule' })).toBeVisible();
+    expect(await within(screen.getByRole('region', { name: 'To schedule' })).findByRole('button', { name: 'Write the report' })).toBeVisible();
     const prompt = await dialog('Block ended');
     await userEvent.click(within(prompt).getByRole('button', { name: 'Still going, add 30m' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b2'))?.end).toBe(at('14:25')));
@@ -137,7 +137,7 @@ describe('the end-of-block prompt', () => {
   it("each answer to the prompt has Undo, which takes the answer back and reopens what Done finished", async () => {
     const t = await open(ended);
     await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Done' }));
-    expect(await screen.findByText('Answered Write the report: done.')).toBeVisible();
+    expect(await screen.findByText('Answered Write the report with Done.')).toBeVisible();
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(at('13:00'));
     expect(t.history.next().undo).toBe('Answer');
     expect((await t.history.undo()).kind).toBe('done');
@@ -161,7 +161,7 @@ describe('the end-of-block prompt', () => {
       await w.create('time_block', { practice_id: 'pr', start: at('13:00'), end: at('13:30'), tz: ZONE }, 'pb');
     });
     await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Did it' }));
-    expect(await screen.findByText('Answered Piano practice: did it.')).toBeVisible();
+    expect(await screen.findByText('Answered Piano practice with Did it.')).toBeVisible();
     expect(t.history.next().undo).toBe('Answer');
     expect((await t.history.undo()).kind).toBe('done');
     expect((await getRecord(t.db, 'block_outcome', outcomeId('pb')))?.deleted_at).toBeTruthy();
@@ -204,10 +204,10 @@ describe('the end-of-block prompt', () => {
     // From half the block, on the 5-minute steps.
     const stepper = within(prompt).getByRole('group', { name: 'How much did you do?' });
     await waitFor(() => expect(stepper).toHaveFocus());
-    expect(within(stepper).getByRole('status')).toHaveTextContent('15 minutes done');
-    await userEvent.click(within(stepper).getByRole('button', { name: '5 minutes more' }));
+    expect(within(stepper).getByRole('status')).toHaveTextContent('15 minutes worked');
+    await userEvent.click(within(stepper).getByRole('button', { name: 'More time worked: Piano practice' }));
     await userEvent.click(within(prompt).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Answered Piano practice: some, 20 minutes done.')).toBeVisible();
+    expect(await screen.findByText('Answered Piano practice with Some, 20m worked.')).toBeVisible();
     expect(await getRecord(t.db, 'block_outcome', outcomeId('pb'))).toMatchObject({ result: 'done', logged_min: 20 });
   });
 
@@ -218,7 +218,7 @@ describe('the end-of-block prompt', () => {
     });
     const prompt = await dialog('Block ended');
     await userEvent.click(within(prompt).getByRole('button', { name: 'Did it' }));
-    expect(await screen.findByText('Answered Piano practice: did it.')).toBeVisible();
+    expect(await screen.findByText('Answered Piano practice with Did it.')).toBeVisible();
     expect(await getRecord(t.db, 'block_outcome', outcomeId('pb'))).toMatchObject({ result: 'done', logged_min: 30 });
   });
 
@@ -290,7 +290,7 @@ describe('the end-of-block prompt', () => {
 
   it('on desktop, missed blocks put off wait in the To schedule card, not an alert of their own', async () => {
     await open(earlier);
-    await userEvent.click(within(await dialog('2 blocks to answer')).getByRole('button', { name: 'Later' }));
+    await userEvent.click(within(await dialog('2 blocks to answer')).getByRole('button', { name: 'Close' }));
     const card = await screen.findByRole('region', { name: 'To schedule' });
     expect(await within(card).findByText('2 blocks to answer')).toBeVisible();
     expect(screen.queryAllByRole('status').filter((s) => /to answer/.test(s.textContent ?? ''))).toEqual([]);

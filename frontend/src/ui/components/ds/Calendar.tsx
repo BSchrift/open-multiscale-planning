@@ -80,12 +80,15 @@ export interface TimeOffer {
   said: string;
 }
 
-/** Every list of suggested times: a group of buttons in the order they're offered, each named in full. */
-export function TimeOffers(props: { label: string; offers: readonly TimeOffer[]; onPick(id: string): void; more?: { label: string; run(): void } }) {
+/**
+ * Every list of suggested times: a group of buttons in the order they're offered, each named in full. `autoFocus` puts
+ * focus on the first, the one most people take. `more` is Choose a time, quiet, since it leads to placing by hand.
+ */
+export function TimeOffers(props: { label: string; offers: readonly TimeOffer[]; onPick(id: string): void; autoFocus?: boolean; more?: { label: string; run(): void } }) {
   return (
     <div className="timeoffers" role="group" aria-label={props.label}>
-      {props.offers.map((o) => (
-        <Button key={o.id} size="compact" type="button" aria-label={o.said} onClick={() => props.onPick(o.id)}>
+      {props.offers.map((o, i) => (
+        <Button key={o.id} size="compact" type="button" autoFocus={props.autoFocus && i === 0} aria-label={o.said} onClick={() => props.onPick(o.id)}>
           {o.short}
         </Button>
       ))}

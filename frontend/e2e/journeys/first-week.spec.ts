@@ -148,16 +148,16 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   // Down the estimate's steps to 45 minutes, each press checked before the next.
   for (let i = 0; i < 40 && (await left.getByRole('status').textContent()) !== '45 minutes left'; i++) {
     const was = await left.getByRole('status').textContent();
-    await left.getByRole('button', { name: / less$/ }).click();
+    await left.getByRole('button', { name: /^Less time left/ }).click();
     await expect(left.getByRole('status')).not.toHaveText(was ?? '');
   }
   await expect(left.getByRole('status')).toHaveText('45 minutes left');
   await page.getByRole('dialog', { name: 'How much is left?' }).getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText(/^Answered .*: partly, 45 minutes left in To schedule\.$/)).toBeVisible();
+  await expect(page.getByText(/^Answered .* with Partly, 45m left\.$/)).toBeVisible();
 
   // It waits in To schedule: give it a new time. On phone, behind Today's row of what's waiting for a time.
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });
-  await lane.getByRole('button', { name: 'Write the opening scene, Partly done today, 45m left, Project, to schedule' }).click();
+  await lane.getByRole('button', { name: 'Write the opening scene', exact: true }).click();
   // Its name opens its popup, with its To schedule section first.
   const actions = page.getByRole('dialog', { name: 'Write the opening scene' });
   if (phone) {

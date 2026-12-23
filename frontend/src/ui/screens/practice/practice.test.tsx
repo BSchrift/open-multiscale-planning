@@ -170,7 +170,7 @@ describe("a practice's popup", () => {
 
   it('opens from its name in To schedule with no block, its To schedule section first, then Pause practice, with Undo', async () => {
     const t = await open('today', piano);
-    await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, .*, Practice.*, to schedule$/ }));
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'To schedule' })).findByRole('button', { name: 'Piano practice' }));
     const popup = await popupOf('Piano practice');
     expect(sections(popup)).toEqual(['To schedule', 'Actions', ...FIELDS]);
     await userEvent.click(within(popup).getByRole('button', { name: 'Pause practice' }));
@@ -206,7 +206,7 @@ describe("a practice's popup", () => {
     await userEvent.click(within(popup).getByRole('button', { name: 'Save answer' }));
     // A practice logs the time it got, as the prompt's Partly does.
     await waitFor(async () => expect(await getRecord(t.db, 'block_outcome', outcomeId('bg'))).toMatchObject({ result: 'done', logged_min: 15 }));
-    expect(await screen.findByText('Answered Piano practice: some, 15 minutes done.')).toBeVisible();
+    expect(await screen.findByText('Answered Piano practice with Some, 15m worked.')).toBeVisible();
   });
 
   it('saves its name, goal and schedule together, with Undo, and Cancel drops them', async () => {

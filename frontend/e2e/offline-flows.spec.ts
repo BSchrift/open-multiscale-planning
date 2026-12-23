@@ -322,11 +322,11 @@ test('answers time blocks on Today offline: how the last one went, then Start an
   await expect(left.getByRole('status')).toHaveText('2 hours left');
   // Five minutes a step, each checked before the next.
   for (const text of ['1 hour 55 minutes', '1 hour 50 minutes', '1 hour 45 minutes', '1 hour 40 minutes', '1 hour 35 minutes', '1 hour 30 minutes']) {
-    await left.getByRole('button', { name: '5 minutes less' }).click();
+    await left.getByRole('button', { name: /^Less time left/ }).click();
     await expect(left.getByRole('status')).toHaveText(`${text} left`);
   }
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Answered Write the report: partly, 1 hour 30 minutes left in To schedule.')).toBeVisible();
+  await expect(page.getByText('Answered Write the report with Partly, 1h 30m left.')).toBeVisible();
   expect(await readRecord(page, 'block_outcome', 'outcome:b1')).toMatchObject({ result: 'partly', remaining_min: 90 });
 
   // The one under way: Start, then Mark done now, and Undo puts it back. On phone, the answer handed the selection back

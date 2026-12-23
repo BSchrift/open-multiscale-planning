@@ -224,7 +224,7 @@ describe('Pick: what this stretch means', () => {
       await w.create('week_plan', { week_start: '2026-11-09', finished_at: '2026-11-08T20:00:00Z' }, weekPlanId('2026-11-09'));
     });
     expect(v.newTime.rows.map((r) => [r.title, r.where, r.missed])).toEqual([
-      ['Restring it', 'Learn the guitar', 'Ignored at last planning · 30m'],
+      ['Restring it', 'Learn the guitar', 'Not picked at last planning · 30m'],
       ['Sand the doors', 'Kitchen renovation', 'Partly Tue Nov 10 · 1h left'],
       ['Measure the walls', 'Kitchen renovation', 'Missed Thu Nov 12 · 1h'],
       ['Book the gas check', 'One offs', 'Missed Fri Nov 13 · 30m'],

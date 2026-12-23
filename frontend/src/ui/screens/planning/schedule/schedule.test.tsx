@@ -46,7 +46,7 @@ const open = (options: HarnessOptions & { seed?(w: Writer): Promise<unknown> } =
 const blocks = async (t: { db: Parameters<typeof listRecords>[0] }, task: string) =>
   (await listRecords(t.db, 'time_block')).filter((b) => b.task_id === task && !b.deleted_at && !b.cancelled).map((b) => [b.start, b.end]);
 /** A row in the Practices or Tasks list, which come before the sessions at their set times. */
-const row = (title: string) => screen.getAllByText(title, { selector: '.subline' })[0]!.closest('li')!;
+const row = (title: string) => screen.getAllByText(title, { selector: '.tsrow .lrowtitle, .subline' })[0]!.closest('li')!;
 /** A row's button in the list, rather than the same task's name under Now, which opens its popup. */
 const rowButton = (name: RegExp) => within(screen.getByRole('list', { name: 'Tasks' })).getByRole('button', { name });
 /** On desktop, the task or practice being placed, pinned at the top of the list. */
@@ -63,9 +63,9 @@ describe('Schedule on desktop', () => {
     await open();
     expect(await screen.findByText('0 of 3 placed')).toBeInTheDocument();
     const list = screen.getByRole('list', { name: 'Tasks' });
-    expect([...list.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['▸Collect the sources', '2Write chapter one', '3Paint the fence']);
+    expect([...list.querySelectorAll('.lrowtitle')].map((b) => b.closest('.lrow')!.querySelector('.tsmark')!.textContent! + b.textContent)).toEqual(['▸Collect the sources', '2Write chapter one', '3Paint the fence']);
     expect(within(list).getByRole('button', { name: /^Collect the sources/ })).toHaveAttribute('aria-current', 'step');
-    expect(row('Paint the fence')).toHaveClass('is-maint');
+    expect(row('Paint the fence').querySelector('.kindmark')).toHaveClass('oneoff');
     const cur = now();
     expect(within(cur).getByRole('heading', { name: 'Collect the sources' })).toBeInTheDocument();
     expect(within(cur).getByText('Write the report, Gather notes, overdue since Oct 18')).toBeInTheDocument();
@@ -104,7 +104,7 @@ describe('Schedule on desktop', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Place here' }));
     await waitFor(async () => expect(await blocks(t, 't1')).toEqual([[at(WEEK, 14), at(WEEK, 16)]]));
     expect(await screen.findByText('1 of 3 placed')).toBeInTheDocument();
-    expect(row('Collect the sources').querySelector('.schedmark')).toHaveTextContent('✓');
+    expect(row('Collect the sources').querySelector('.tsmark')).toHaveTextContent('✓');
     expect(within(row('Collect the sources')).getByText('Mon 2pm')).toBeInTheDocument();
 
     const next = now();
@@ -135,7 +135,7 @@ describe('Schedule on desktop', () => {
     await open();
     await userEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
     expect(within(row('Collect the sources')).getByText('Skipped')).toBeInTheDocument();
-    expect(row('Collect the sources').querySelector('.schedmark')).toHaveTextContent('–');
+    expect(row('Collect the sources').querySelector('.tsmark')).toHaveTextContent('–');
     expect(rowButton(/^Write chapter one/)).toHaveAttribute('aria-current', 'step');
     await userEvent.click(rowButton(/^Collect the sources/));
     expect(within(now()).getByRole('heading', { name: 'Collect the sources' })).toBeInTheDocument();
@@ -227,10 +227,10 @@ describe('Schedule on desktop', () => {
     const practices = screen.getByRole('list', { name: 'Practices' });
     const tasks = screen.getByRole('list', { name: 'Tasks' });
     expect(practices.compareDocumentPosition(tasks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect([...practices.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['▸Morning stretch']);
-    expect([...tasks.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['1Collect the sources', '2Write chapter one', '3Paint the fence']);
+    expect([...practices.querySelectorAll('.lrowtitle')].map((b) => b.closest('.lrow')!.querySelector('.tsmark')!.textContent! + b.textContent)).toEqual(['▸Morning stretch']);
+    expect([...tasks.querySelectorAll('.lrowtitle')].map((b) => b.closest('.lrow')!.querySelector('.tsmark')!.textContent! + b.textContent)).toEqual(['1Collect the sources', '2Write chapter one', '3Paint the fence']);
     // Drawn as Week draws a practice: teal, with a double edge, not by colour alone.
-    expect(row('Morning stretch')).toHaveClass('is-practice');
+    expect(row('Morning stretch').querySelector('.kindmark')).toHaveClass('practice');
     // Practices are up first, so the first one is being placed without a click.
     const cur = now();
     expect(within(cur).getByRole('heading', { name: 'Morning stretch' })).toBeInTheDocument();
@@ -243,7 +243,7 @@ describe('Schedule on desktop', () => {
     expect(await within(now()).findByText('Wed Nov 4, 7am to 7:30am (30m)')).toBeInTheDocument();
     // Waiting while another is placed, a practice's row keeps its own mark rather than a number.
     await userEvent.click(rowButton(/^Collect the sources/));
-    expect(row('Morning stretch').querySelector('.schedmark')).toHaveTextContent('↻');
+    expect(row('Morning stretch').querySelector('.tsmark')).toHaveTextContent('↻');
     // A practice is skipped from its own list below, so its row has no Remove from this week.
     expect(screen.queryByRole('button', { name: 'Remove Morning stretch from this week' })).toBeNull();
   });
@@ -272,7 +272,7 @@ describe('Schedule on desktop', () => {
     expect(await screen.findByText('4 to place · 1 at their set times')).toBeInTheDocument();
     const practices = screen.getByRole('list', { name: 'Practices' });
     expect(within(practices).getByText('Wed Nov 4 · 7am is taken')).toBeInTheDocument();
-    expect(within(practices).getByRole('button', { name: /^Morning stretch/ }).querySelector('[data-icon="warning"]')).not.toBeNull();
+    expect(practices.querySelector('.tsmark [data-icon="warning"]')).not.toBeNull();
     const cur = now();
     expect(within(cur).getByText('Wed Nov 4, 8am to 8:30am (30m)')).toBeInTheDocument();
     expect(within(cur).getByText('7am is taken by Dentist, so 8am')).toBeInTheDocument();
@@ -380,7 +380,7 @@ describe('Schedule on desktop', () => {
     await waitFor(async () => expect(await blocks(t, 't1')).toEqual([[at('2026-11-03', 14), at('2026-11-03', 16)]]));
     expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBe(true);
     expect(await screen.findByText('Removed Paint the fence from the calendar to place again')).toBeInTheDocument();
-    expect(row('Paint the fence').querySelector('.schedmark')).toHaveTextContent('3');
+    expect(row('Paint the fence').querySelector('.tsmark')).toHaveTextContent('3');
     expect(screen.getByText('1 of 3 placed')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBeFalsy());
@@ -595,7 +595,7 @@ describe('Schedule on desktop', () => {
     await open();
     const tasks = await screen.findByRole('list', { name: 'Tasks' });
     expect(now().compareDocumentPosition(tasks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const order = () => [...tasks.querySelectorAll('.schedbtn')].map((b) => b.textContent);
+    const order = () => [...tasks.querySelectorAll('.lrowtitle')].map((b) => b.closest('.lrow')!.querySelector('.tsmark')!.textContent! + b.textContent);
     expect(order()).toEqual(['▸Collect the sources', '2Write chapter one', '3Paint the fence']);
     const fence = rowButton(/^Paint the fence/);
     await userEvent.click(fence);
@@ -654,7 +654,7 @@ describe('Schedule on desktop', () => {
     await waitFor(async () => expect((await getRecord(t.db, 'week_pick', weekPickId(WEEK, 't2')))?.deleted_at).toBeFalsy());
     expect((await getRecord(t.db, 'week_pick', weekPickId(WEEK, 't2')))?.minutes).toBe(240);
     expect((await getRecord(t.db, 'time_block', 'b2'))?.cancelled).toBeFalsy();
-    expect(await screen.findByText('Write chapter one', { selector: '.subline' })).toBeInTheDocument();
+    expect(await screen.findByText('Write chapter one', { selector: '.lrowtitle' })).toBeInTheDocument();
   });
 
   it('removing the task being placed moves on to the next, and a one off stays in One offs', async () => {
@@ -853,9 +853,10 @@ describe('Schedule on phone', () => {
     expect(practices.compareDocumentPosition(tasks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Practices are up first.
     expect(within(practices).getByRole('button', { name: /^Morning stretch/ })).toHaveAttribute('aria-current', 'step');
-    expect(within(practices).getByRole('listitem')).toHaveClass('is-practice');
-    expect(within(tasks).getAllByRole('button', { name: /^(?!Remove)/ }).map((b) => b.textContent)).toEqual(['1Collect the sources', '2Write chapter one', '3Paint the fence']);
-    expect(within(sheet).getByText('Paint the fence').closest('.mhead')).not.toBeNull();
+    expect(practices.querySelector('.kindmark')).toHaveClass('practice');
+    expect(within(tasks).getAllByRole('button', { name: /^(?!Remove)/ }).map((b) => b.textContent)).toEqual(['Collect the sources', 'Write chapter one', 'Paint the fence']);
+    expect([...tasks.querySelectorAll('.tsmark')].map((m) => m.textContent)).toEqual(['1', '2', '3']);
+    expect(tasks.querySelectorAll('.kindmark')[2]).toHaveClass('oneoff');
     expect(within(sheet).getByRole('heading', { name: 'Skip a practice this week' })).toBeInTheDocument();
     expect(await within(sheet).findByText('0 sessions, 0m')).toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole('button', { name: /^Write chapter one/ }));

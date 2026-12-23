@@ -566,7 +566,7 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   // Waiting to be placed: above the day on desktop, and on phone behind Today's waiting row.
   const lane = page.getByRole('region', { name: 'To schedule' });
   const waiting = () =>
-    phone ? expect(page.getByRole('button', { name: /\d+ this week/ })).toBeVisible() : expect(lane.getByRole('button', { name: /^Write the report, .*, Project/ })).toBeVisible();
+    phone ? expect(page.getByRole('button', { name: /\d+ this week/ })).toBeVisible() : expect(lane.getByRole('button', { name: 'Write the report', exact: true })).toBeVisible();
   await waiting();
   await settled(page);
   const capture = page.getByRole('dialog', { name: 'Capture' });

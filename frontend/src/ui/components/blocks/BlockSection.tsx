@@ -13,7 +13,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState } from 'r
 import type { ReactNode } from 'react';
 import { halfOfPractice, isPaused, nextBlock, partlyLeft, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
-import { dayRange, formatDayLong, formatTimeOfDay, instantMs, localDate, weekday } from '../../../core/dates';
+import { dayRange, formatWeekdayLong, formatTimeOfDay, instantMs, localDate, weekday } from '../../../core/dates';
 import { planningWeekOf } from '../../../core/planning';
 import { blocksInRange } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
@@ -27,7 +27,7 @@ import { Menu } from '../Menu';
 import { useFocusLanding } from '../useFocusLanding';
 import { BlockDetailBody } from './BlockDetail';
 import { dayName, formatRange } from './describe';
-import { CHOICES, Stepper, WORDS } from './MissedSheet';
+import { BlockStepper, CHOICES, WORDS } from './MissedSheet';
 import { useBlockCommands } from './useBlockCommands';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
@@ -38,7 +38,7 @@ import { Icon } from '../ds/Icon';
  */
 function takenOffLine(date: LocalDate, today: boolean, p: Practice | undefined): string {
   const day = weekday(date);
-  const name = formatDayLong(date).split(',')[0]!;
+  const name = formatWeekdayLong(date);
   const when = today ? 'today' : `on ${name}`;
   const time = p && p.per === 'day' && practiceDays(p).includes(day) ? practiceTime(p, day) : null;
   return `Taken off, it waits in To schedule for another time ${when}.${time === null ? '' : ` Next ${name} it's back at ${formatTimeOfDay(time)}.`}`;
@@ -63,7 +63,7 @@ export const LeavePopup = createContext<(() => boolean) | null>(null);
 /** Whether the popup around the section has a filled Save, so the section's own buttons are outlined beside it. */
 export const PopupSaves = createContext(false);
 
-/** Hands the popup's fill to a step inside it, as Partly's Save answer, and back (foundation 5). */
+/** Hands the popup's fill to a step inside it, as Partly's Save answer, and back. */
 export const HoldPopupSave = createContext<((held: boolean) => void) | null>(null);
 
 export function BlockSection(props: {
@@ -195,7 +195,7 @@ export function BlockSection(props: {
               <div id={stepId} className="strong">
                 {practice ? 'How much did you do?' : 'How much is left?'}
               </div>
-              <Stepper block={block} value={left} labelledBy={stepId} focusRef={stepper} onChange={setLeft} />
+              <BlockStepper block={block} value={left} labelledBy={stepId} focusRef={stepper} onChange={setLeft} />
               <div className="row blocksecacts">
                 <Button variant="primary" size="compact" type="button" disabled={actions.pending} onClick={() => answer('partly', left)}>
                   {saves ? 'Save answer' : 'Save'}

@@ -95,10 +95,10 @@ export function Prompt(props: { question: string; asked?: boolean; children: Rea
  */
 export function RowQuestion(props: { question: string; keep: string; drop: string; onKeep(): void; onDrop(): void; name?: string }) {
   const id = useId();
-  // In a list of several, `name` says which row the group and each button are for: "Keep Renew the passport".
-  const of = props.name ? ` ${props.name}` : '';
+  // In a list of several, `name` says which row the group and each button are for: "Keep: Renew the passport".
+  const of = props.name ? `: ${props.name}` : '';
   return (
-    <div className="rowq" role="group" aria-labelledby={props.name ? undefined : id} aria-label={props.name ? `${props.question}${of}` : undefined}>
+    <div className="rowq" role="group" aria-labelledby={props.name ? undefined : id} aria-label={props.name ? `${props.question} ${props.name}` : undefined}>
       <span id={id} className="rowqtext">
         {props.question}
       </span>

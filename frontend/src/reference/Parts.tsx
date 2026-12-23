@@ -285,10 +285,22 @@ export function Parts() {
           <PlacingBar name="Feed the starter" meta="Practice · Thu 7am" status="Overlaps Standup" place="Move here" canPlace={false} onPlace={() => {}} cancel={{ label: 'Skip Thursday', run: () => {} }} />
         </div>
         <ToScheduleList
-          label="To schedule"
-          empty="Nothing left to schedule."
-          variant="card"
-          action={() => <Button size="compact">Schedule…</Button>}
+          as="card"
+          waiting={{ today: 2, week: 7, since: false }}
+          onWeek={() => {}}
+          end={<Button>Change this week's plan</Button>}
+          onOpen={() => {}}
+          groups={[
+            { label: 'Today', items: [{ id: '2', title: 'Feed the starter', kind: 'practice', meta: '3 sessions left' }] },
+            { label: 'Any day', items: [{ id: '1', title: 'Write the report', kind: 'project', meta: '2h left' }] },
+          ]}
+        />
+        <ToScheduleList as="card" waiting={{ today: 0, week: 5, since: false }} onWeek={() => {}} end={<Button>Change this week's plan</Button>} groups={[]} />
+        <ToScheduleList
+          as="band"
+          count="2 · 3h 30m"
+          empty="Everything this week is on the calendar."
+          onOpen={() => {}}
           groups={[
             {
               items: [

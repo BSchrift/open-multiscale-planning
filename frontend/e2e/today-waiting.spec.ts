@@ -72,10 +72,13 @@ test("work that didn't get done is a To schedule card: a suggested time places i
   if (phone) await expect(page.getByRole('button', { name: /2 this week/ })).toBeVisible();
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });
   await expect(page.getByText("2 tasks that didn't get done.")).toHaveCount(0);
-  const reportCard = lane.getByRole('button', { name: 'Write the report, 1h, Not done today, Project, to schedule' });
-  const notesCard = lane.getByRole('button', { name: 'Read the notes, 1h, Still want this?, Project, to schedule' });
+  const reportCard = lane.getByRole('button', { name: 'Write the report', exact: true });
+  const notesCard = lane.getByRole('button', { name: 'Read the notes', exact: true });
   await expect(reportCard).toBeVisible();
-  // A row's name opens its popup, its To schedule section first (ts-18 A).
+  // Each row says why it waits, beside its name.
+  await expect(lane.getByText('1h · Not done today')).toBeVisible();
+  await expect(lane.getByText('1h · Still want this?')).toBeVisible();
+  // A row's name opens its popup, its To schedule section first.
   const actions = (title: string) => page.getByRole('dialog', { name: title });
 
   // Passed over, it asks before offering a time.
@@ -92,7 +95,7 @@ test("work that didn't get done is a To schedule card: a suggested time places i
   await asks.getByRole('button', { name: 'Cancel', exact: true }).focus();
   await page.keyboard.press('Escape');
   await expect(asks).toHaveCount(0);
-  await expect(lane.getByRole('button', { name: 'Read the notes, 1h, Not done Oct 28, Project, to schedule' })).toBeVisible();
+  await expect(lane.getByText('1h · Not done Oct 28')).toBeVisible();
 
   await reportCard.click();
   const offer = actions('Write the report').getByRole('group', { name: 'Suggested times for Write the report' }).getByRole('button').first();
@@ -150,8 +153,10 @@ test("on a planned week, what changed since it was planned leads the phone's To 
     await expect(asking).toHaveCount(0);
     await tab(page, 'Week');
     const used = page.getByRole('region', { name: "How this week's time is used" });
-    await expect(used.getByText('Since you planned, Mon Nov 2: 1 block to answer, 1 new in the Inbox')).toBeVisible();
-    await used.getByRole('button', { name: 'Answer: 1 block to answer' }).click();
+    const group = used.getByRole('region', { name: 'Since you planned, Mon Nov 2' });
+    await expect(group.getByText('1 block to answer')).toBeVisible();
+    await expect(group.getByText('1 new in the Inbox')).toBeVisible();
+    await group.getByRole('button', { name: 'Answer: 1 block to answer' }).click();
     await expect(page.getByRole('dialog', { name: '1 block to answer' })).toBeVisible();
   }
   expect(errors).toEqual([]);
@@ -194,9 +199,9 @@ test("on phone, To schedule's count is the week's, on Today's strip footer as on
   await expect
     .poll(() => sheet.getByRole('region').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label'))))
     .toEqual(['Any day']);
-  await expect(sheet.getByRole('region', { name: 'Any day' }).getByRole('button', { name: /^Write the report, 1h, Not done today, Project/ })).toBeVisible();
-  await expect(sheet.getByRole('region', { name: 'Any day' }).getByRole('button', { name: /^Read the notes, .*, Project/ })).toBeVisible();
-  await expect(sheet.getByRole('button', { name: /^(Pay the bill|Call the bank), / })).toHaveCount(0);
+  await expect(sheet.getByRole('region', { name: 'Any day' }).getByText('1h · Not done today')).toBeVisible();
+  await expect(sheet.getByRole('region', { name: 'Any day' }).getByRole('button', { name: 'Read the notes', exact: true })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /^(Pay the bill|Call the bank)$/ })).toHaveCount(0);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.screenshot({ path: shot('sheet', scheme) });

@@ -99,7 +99,7 @@ describe('this week before it is planned, on Today', () => {
         await w.create('time_block', { task_id: 'planning:week:2026-11-02', start: '2026-11-04T00:00:00Z', end: '2026-11-04T00:30:00Z', tz: 'America/Chicago' }, 'p1');
       },
     });
-    const set = await screen.findByRole('region', { name: 'Planning is set for Tue 6pm.' });
+    const set = await screen.findByRole('region', { name: 'Planning is set for Tue, 6pm.' });
     expect(screen.queryByRole('button', { name: 'Plan this week' })).toBeNull();
     await userEvent.click(within(set).getByRole('button', { name: 'Start now' }));
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-02' } });
@@ -329,15 +329,15 @@ describe("To schedule, from Today's strip footer", () => {
   };
   afterEach(() => Reflect.deleteProperty(document, 'elementFromPoint'));
 
-  it("a card in the footer's sheet opens its suggested times in a sheet of its own, and one places it", async () => {
+  it("a row in the footer's sheet opens its popup, whose suggested times place it", async () => {
     const t = await open({ seed: picks });
     // Today is Monday, so the sheet shows Monday's session first.
     const waiting = within(await waitingSheet()).getByRole('region', { name: 'Waiting for today, Nov 2' });
-    await userEvent.click(within(waiting).getByRole('button', { name: 'Piano practice, 30m, Practice on Monday, to schedule' }));
+    await userEvent.click(within(waiting).getByRole('button', { name: 'Piano practice' }));
     const sheet = await screen.findByRole('dialog', { name: 'Piano practice' });
     await userEvent.click(within(within(sheet).getByRole('group', { name: 'Suggested times for Piano practice' })).getAllByRole('button')[0]!);
     await waitFor(async () => expect(await live(t, (b) => b.practice_id === 'pr')).toHaveLength(2));
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^Piano practice, (Practice, 30 minutes|30m.*, Practice) on Monday/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Waiting for today, Nov 2' })).toBeNull());
   });
 
   it("Choose a time from a card places a set day's session by hand, for its own day", async () => {
@@ -355,7 +355,7 @@ describe("To schedule, from Today's strip footer", () => {
     try {
       const t = await open({ seed: picks });
       // Monday's, the day shown, which drags onto it.
-      const card = within(within(await waitingSheet()).getByRole('region', { name: 'Waiting for today, Nov 2' })).getByRole('button', { name: /^Piano practice, .*, Practice/ });
+      const card = within(within(await waitingSheet()).getByRole('region', { name: 'Waiting for today, Nov 2' })).getByRole('button', { name: 'Piano practice' });
       // jsdom has no layout: the day is drawn 450px tall from the minute it opens at to the one it ends at.
       const day = document.querySelector<HTMLElement>('.day[data-drop-date="2026-11-02"]')!;
       const [from, to] = [Number(day.dataset.dropFrom), Number(day.dataset.dropTo)];
@@ -538,7 +538,7 @@ describe("the week's blocks on Today's day", () => {
     const popup = await screen.findByRole('dialog', { name: 'Paint the fence' });
     const asks = within(popup).getByRole('group', { name: 'How did it go?' });
     await userEvent.click(within(asks).getByRole('button', { name: 'Not done' }));
-    expect(await screen.findByText('Answered Paint the fence: not done.')).toBeVisible();
+    expect(await screen.findByText("Answered Paint the fence with Not done and moved it to To schedule.")).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b3')))?.result).toBe('not'));
     // Answered, the question goes and the section says how it went.
     await waitFor(() => expect(within(popup).queryByRole('group', { name: 'How did it go?' })).toBeNull());
@@ -808,7 +808,7 @@ describe('placing on Today from a link', () => {
 });
 
 describe('placing planning from Choose a time, on Today', () => {
-  // Friday, Nov 6 at 10am, the week planned: next week's planning task waits for a time, and Choose a time in
+  // Friday Nov 6 at 10am, the week planned: next week's planning task waits for a time, and Choose a time in
   // its sheet brought it here, 45 minutes long, waiting at 6pm today.
   const PLAN = 'planning:week:2026-11-09';
   const later: PlanningPlace = { for: '2026-11-09', minutes: 45, at: { date: FRI, start: 18 * 60, end: 18 * 60 + 45 } };

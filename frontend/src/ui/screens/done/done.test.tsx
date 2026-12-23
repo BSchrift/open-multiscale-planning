@@ -141,7 +141,7 @@ describe('Done', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Answer: Fix the login redirect' }));
     const dialog = await screen.findByRole('dialog', { name: '1 block to answer' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Done: Fix the login redirect' }));
-    expect(await screen.findByText('Answered Fix the login redirect: done.')).toBeVisible();
+    expect(await screen.findByText('Answered Fix the login redirect with Done.')).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(rows('Done')).toContain('4:30pmFix the login redirectWebsite refresh3:30pm to 4:30pm · 1h');
     expect(screen.queryByRole('region', { name: 'To answer' })).toBeNull();
@@ -156,16 +156,16 @@ describe('Done', () => {
     expect((await getRecord(t.db, 'task', 'login'))?.done_at).toBeFalsy();
   });
 
-  it('Not done takes the block off the list, and Later leaves it waiting', async () => {
+  it('Not done takes the block off the list, and Close leaves it waiting', async () => {
     await open('phone');
     await userEvent.click(await screen.findByRole('button', { name: 'Answer: Fix the login redirect' }));
-    await userEvent.click(within(await screen.findByRole('dialog', { name: '1 block to answer' })).getByRole('button', { name: 'Later' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: '1 block to answer' })).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByRole('button', { name: 'Answer: Fix the login redirect' })).toBeVisible();
 
     await userEvent.click(screen.getByRole('button', { name: 'Answer: Fix the login redirect' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: '1 block to answer' })).getByRole('button', { name: 'Not done: Fix the login redirect' }));
-    expect(await screen.findByText('Answered Fix the login redirect: not done.')).toBeVisible();
+    expect(await screen.findByText("Answered Fix the login redirect with Not done and moved it to To schedule.")).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('region', { name: 'To answer' })).toBeNull());
     expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
   });

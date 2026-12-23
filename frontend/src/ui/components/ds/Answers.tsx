@@ -14,11 +14,12 @@ const ICONS: Record<BlockAnswer, IconName> = { done: 'done', partly: 'partly', n
 
 /**
  * Icon-and-word buttons, each named word first with the block, "Done: Write the report". `filled` is the one that
- * takes the view's fill, when this set holds it, such as the top row of the blocks-to-answer sheet.
+ * takes the view's fill, when this set holds it, such as the top row of the blocks-to-answer sheet. With no name they
+ * answer several blocks at once, each named by its word alone.
  */
-export function AnswerButtons(props: { name: string; practice?: boolean; onAnswer(answer: BlockAnswer): void; filled?: BlockAnswer; compact?: boolean }) {
+export function AnswerButtons(props: { name?: string; practice?: boolean; onAnswer(answer: BlockAnswer): void; filled?: BlockAnswer; compact?: boolean; disabled?: boolean }) {
   return (
-    <div className="answerbtns" role="group" aria-label={`Answer ${props.name}`}>
+    <div className="answerbtns" role="group" aria-label={props.name ? `Answer ${props.name}` : 'Answer'}>
       {(['done', 'partly', 'notdone'] as const).map((a) => {
         const word = answerWord(a, props.practice);
         return (
@@ -27,8 +28,10 @@ export function AnswerButtons(props: { name: string; practice?: boolean; onAnswe
             variant={props.filled === a ? 'primary' : 'secondary'}
             size={props.compact ? 'compact' : 'default'}
             icon={ICONS[a]}
-            aria-label={`${word}: ${props.name}`}
+            aria-label={props.name && `${word}: ${props.name}`}
             data-answer={a}
+            type="button"
+            disabled={props.disabled}
             onClick={() => props.onAnswer(a)}
           >
             {word}

@@ -61,6 +61,7 @@ import type { SchedRow } from './model';
 import './schedule.css';
 import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
 import { Icon } from '../../../components/ds/Icon';
+import { ToScheduleList } from '../../../components/ds/ToScheduleList';
 
 interface ScheduleStepProps {
   /** The Monday being planned. */
@@ -513,6 +514,25 @@ export function ScheduleStep(props: ScheduleStepProps) {
       </div>
     </Popover>
   );
+  /** What's picked, through the design system's To schedule list; `asks` opens a row's own Remove question under it. */
+  const list = (asks: boolean) => (
+    <ToScheduleList
+      groups={groups.map((g) => ({
+        label: g.name,
+        ordered: g.key === 'tasks',
+        items: g.rows.map((r, i) => {
+          const { on, sub, mark } = rowParts(r, i);
+          return { id: r.id, title: r.title, kind: r.oneOff ? 'oneoff' : r.practice ? 'practice' : 'project', mark, current: on, ...(sub ? { meta: sub } : {}), ...(r.task ? {} : { popup: false as const }) };
+        }),
+      }))}
+      onOpen={(x) => pick(s.rows.find((r) => r.id === x.id)!)}
+      action={(x) => {
+        const row = s.rows.find((r) => r.id === x.id)!;
+        return row.task && removeAction(row);
+      }}
+      {...(asks ? { controls: (x) => removing === x.id && confirm } : {})}
+    />
+  );
 
   /** The sessions at their set times: one ticked row a practice, and Show to list each session with Remove from calendar. */
   const setGroup = s.setTimes.length > 0 && (
@@ -672,36 +692,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
               )}
               {(groups.length > 0 || setGroup) && (
                 <div ref={listBox} className="schedcard card">
-                  {groups.map((g) => {
-                    const List = g.key === 'tasks' ? 'ol' : 'ul';
-                    return (
-                      <div key={g.key}>
-                        <h3 id={`${groupId}${g.key}`} className="schedgh">
-                          {g.name}
-                        </h3>
-                        <List className="schedlist" aria-labelledby={`${groupId}${g.key}`}>
-                          {g.rows.map((r, i) => {
-                            const { on, sub, mark } = rowParts(r, i);
-                            return (
-                              <li key={r.id} className={`schedrow editrow${on ? ' cur' : ''}${kindCls(r)}`}>
-                                <button className="schedbtn" type="button" aria-current={on ? 'step' : undefined} aria-haspopup={r.task ? 'dialog' : undefined} onClick={() => pick(r)}>
-                                  <span className="schedmark" aria-hidden="true">
-                                    {mark}
-                                  </span>
-                                  <span>
-                                    <span className={`subline${on ? ' strong' : ''}`}>{r.title}</span>
-                                    {sub && <span className="subline small">{sub}</span>}
-                                  </span>
-                                </button>
-                                {r.task && removeAction(r)}
-                                {removing === r.id && confirm}
-                              </li>
-                            );
-                          })}
-                        </List>
-                      </div>
-                    );
-                  })}
+                  {list(true)}
                   {setGroup}
                 </div>
               )}
@@ -958,33 +949,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             </Button>
           </div>
           {s.rows.length === 0 && <p className="small quiet">Nothing is picked yet.</p>}
-          {groups.map((g) => {
-            const List = g.key === 'tasks' ? 'ol' : 'ul';
-            return (
-              <div key={g.key}>
-                <h3 id={`${groupId}${g.key}`}>{g.name}</h3>
-                <List className="schsheet" aria-labelledby={`${groupId}${g.key}`}>
-                  {g.rows.map((r, i) => {
-                    const { on, sub, mark } = rowParts(r, i);
-                    return (
-                      <li key={r.id} className={r.practice ? 'is-practice' : undefined}>
-                        <button className="projbtn morerow" type="button" aria-current={on ? 'step' : undefined} aria-haspopup={r.task ? 'dialog' : undefined} onClick={() => pick(r)}>
-                          <span className="small schmark" aria-hidden="true">
-                            {mark}
-                          </span>
-                          <span className={`schname${r.oneOff ? ' mhead' : ''}`}>
-                            <span className={`block${on ? ' strong' : ''}`}>{r.title}</span>
-                            {sub && <span className="small quiet block">{sub}</span>}
-                          </span>
-                        </button>
-                        {r.task && removeAction(r)}
-                      </li>
-                    );
-                  })}
-                </List>
-              </div>
-            );
-          })}
+          {list(false)}
           {setGroup}
           {rest.length > 0 && (
             <Button type="button" onClick={() => void placeTheRest().then(() => setListOpen(false))}>

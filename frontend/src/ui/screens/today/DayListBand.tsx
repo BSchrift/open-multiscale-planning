@@ -1,10 +1,11 @@
 // The phone's list of the day's tasks with no time, under the strip's day row: "For today", then "For tomorrow" and
 // "For Fri". Pinned there, so it stays in view as the day scrolls, while it and the day row fit in a third of the
 // screen: three rows, then "3 more" on the heading's line. Past that, or at the accessibility text sizes, it scrolls with
-// the page and opens folded. Ticked rows fold away under "N done". Its heading folds it, kept on this device. On Today,
+// the page and opens folded. Ticked rows fold away under "N done". Its heading folds it, kept on this device. Scrolled
+// from where the day opened, it's its heading alone, as the strip is its slim bar, till a tap opens it again. On Today,
 // what's left from before this week is one row above the list that opens planning, counted in the heading.
 
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { DayListRow } from '../../../core/dayList';
 import { dayListTitle, listCount } from '../../../core/dayWords';
 import type { LocalDate } from '../../../core/types';
@@ -17,8 +18,18 @@ import { useRowActions } from './useRowActions';
 
 /** How many open rows show before "N more". */
 export const SHOWN_ROWS = 3;
+/** The most the page leaves between the strip and the list, in points: past it, the list is stuck and the day scrolls. */
+const ROW_GAP = 24;
 
-export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; day: LocalDate; today: LocalDate; big: boolean }) {
+export function DayListBand(props: {
+  rows: DayListRow[];
+  before?: DayListRow[];
+  day: LocalDate;
+  today: LocalDate;
+  big: boolean;
+  /** Whether the page is still where the day opened, scrolled by nothing since. */
+  landed(): boolean;
+}) {
   const { rows, before = [], day, today, big } = props;
   const titleId = useId();
   const listId = useId();
@@ -28,6 +39,11 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
   const [usualFolded, setUsualFolded] = useStickyState('today.listFolded', false);
   const [largeFolded, setLargeFolded] = useStickyState('today.largeListFolded', true);
   const [folded, setFolded] = big ? [largeFolded, setLargeFolded] : [usualFolded, setUsualFolded];
+  // Scrolled since the day opened, or since its heading was tapped, so it's its heading alone.
+  const [scrolled, setScrolled] = useState(false);
+  const shut = folded || scrolled;
+  /** Its height open, whose room it keeps on the page while it's shut by a scroll, so the day under it stays put. */
+  const whole = useRef(0);
   const [all, setAll] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const [pinned, setPinned] = useState(!big);
@@ -55,6 +71,38 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
     };
   }, [big]);
 
+  const { landed } = props;
+  useEffect(() => {
+    const pane = band.current?.closest<HTMLElement>('.pane');
+    if (!pane) return;
+    let frame = 0;
+    const look = () => {
+      const el = band.current;
+      if (!el) return;
+      const above = el.previousElementSibling?.getBoundingClientRect().bottom ?? el.parentElement!.getBoundingClientRect().top;
+      // More than the gap it sits at under what's above it.
+      const stuck = el.classList.contains('pinned') && el.getBoundingClientRect().top > above + ROW_GAP;
+      // Never over what has focus, which would go with its row (WCAG 2.4.11).
+      if (!stuck || landed()) setScrolled(false);
+      else if (!el.contains(document.activeElement)) setScrolled(true);
+    };
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(look);
+    };
+    pane.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      pane.removeEventListener('scroll', onScroll);
+    };
+  }, [landed]);
+  useLayoutEffect(() => {
+    const el = band.current;
+    if (!el) return;
+    if (!shut) whole.current = el.offsetHeight;
+    el.style.marginBottom = scrolled && !folded ? `${Math.max(0, whole.current - el.offsetHeight)}px` : '';
+  });
+
   const actions = useRowActions(day);
   const { listed, fading, done, focus, draw } = useDayRows(rows, today, band, head, actions);
   // The row for what's left from before this week takes a row's place, so the list still fits pinned.
@@ -74,9 +122,12 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
               className="dlfold"
               type="button"
               aria-label={`${title}, ${count.said}`}
-              aria-expanded={!folded}
+              aria-expanded={!shut}
               aria-controls={listId}
-              onClick={() => setFolded(!folded)}
+              onClick={() => {
+                setScrolled(false);
+                setFolded(!shut);
+              }}
             >
               <span id={titleId} className="dlt">
                 {title}
@@ -86,10 +137,10 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
                   {count.shown}
                 </span>
               )}
-              <Icon name={folded ? 'chevron-down' : 'chevron-up'} />
+              <Icon name={shut ? 'chevron-down' : 'chevron-up'} />
             </button>
           </h2>
-          {!folded && more > 0 && (
+          {!shut && more > 0 && (
             <Button
               variant="quiet"
               className="dlmore"
@@ -104,7 +155,7 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
             </Button>
           )}
         </div>
-        {!folded && (
+        {!shut && (
           <div id={listId}>
             <NewTimeRow rows={before} today={today} />
             {shown.length > 0 && <ul className="dllist">{shown.map(draw)}</ul>}

@@ -227,6 +227,18 @@ export function formatDayLong(date: LocalDate): string {
   return `${WEEKDAYS_LONG[weekday(date)]}, ${formatDate(date)}`;
 }
 
+/**
+ * A day as a row, a field or a toast says it: 'Today', 'Tomorrow', the weekday within six days, else 'Fri Dec 18', with
+ * the year only when it's another one. Said in full: 'Friday Dec 18'.
+ */
+export function dayWords(date: LocalDate, today: LocalDate): { shown: string; said: string } {
+  if (date === today) return { shown: 'Today', said: 'today' };
+  if (date === addDays(today, 1)) return { shown: 'Tomorrow', said: 'tomorrow' };
+  if (date > today && date < addDays(today, 7)) return { shown: formatWeekday(date), said: formatWeekdayLong(date) };
+  const year = date.slice(0, 4) === today.slice(0, 4) ? '' : `, ${date.slice(0, 4)}`;
+  return { shown: `${formatWeekday(date)} ${formatDate(date)}${year}`, said: `${formatWeekdayLong(date)} ${formatDate(date)}${year}` };
+}
+
 /** 'Nov 2 to 8', or 'Oct 26 to Nov 1' across months. */
 export function formatWeekRange(weekStartDate: LocalDate): string {
   return formatDays(weekStartDate, addDays(weekStartDate, 6));

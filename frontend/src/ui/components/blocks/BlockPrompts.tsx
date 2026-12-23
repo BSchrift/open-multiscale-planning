@@ -19,7 +19,9 @@ import { useApp, useQuery } from '../../app/store';
 import { Sheet } from '../Sheet';
 import { useDialogFocus } from '../useDialogFocus';
 import { BlockName } from './BlockName';
-import { Stepper } from './MissedSheet';
+import { AnswerButtons } from '../ds/Answers';
+import { ActionBar } from '../ds/Bars';
+import { BlockStepper } from './MissedSheet';
 import { useBlockActions } from './useBlockActions';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
@@ -67,12 +69,10 @@ export const busy = () =>
 const BUSY_CHECK_MS = 250;
 
 /**
- * The corner panel on desktop, a sheet on phone, or with `sheet` a sheet on both, with that class. It waits while you're
- * busy, looking again each time it re-renders and every BUSY_CHECK_MS while it waits. `asked` is for one the person
- * asked for, which takes focus on desktop; one that opens by itself says `said`, or its label, instead.
+ * False while you're busy, looking again each time what asks renders and every BUSY_CHECK_MS while it waits; then true
+ * for good.
  */
-export function PromptFrame(props: { label: string; said?: string; asked?: boolean; onClose(): void; tall?: boolean; sheet?: string; children: ReactNode }) {
-  const { layout } = useApp();
+export function useAskable(): boolean {
   const [ready, setReady] = useState(false);
   // Read only to render again when Capture or Process closes, which renders nothing else here.
   useOverlay();
@@ -89,10 +89,19 @@ export function PromptFrame(props: { label: string; said?: string; asked?: boole
     }, BUSY_CHECK_MS);
     return () => clearInterval(timer);
   });
-  if (!ready) return null;
-  if (layout === 'phone' || props.sheet) {
+  return ready;
+}
+
+/**
+ * The corner panel on desktop, a sheet on phone. It waits while you're busy. `asked` is for one the person asked for,
+ * which takes focus on desktop; one that opens by itself says `said`, or its label, instead.
+ */
+export function PromptFrame(props: { label: string; said?: string; asked?: boolean; onClose(): void; tall?: boolean; children: ReactNode }) {
+  const { layout } = useApp();
+  if (!useAskable()) return null;
+  if (layout === 'phone') {
     return (
-      <Sheet label={props.label} onClose={props.onClose} {...(props.tall ? { tall: true } : {})} {...(props.sheet ? { className: props.sheet } : {})}>
+      <Sheet label={props.label} onClose={props.onClose} {...(props.tall ? { tall: true } : {})}>
         {props.children}
       </Sheet>
     );
@@ -137,7 +146,7 @@ function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean })
     // Asked for: from Partly, Stop for now or a notification. Focus starts on the stepper, named by the question.
     <PromptFrame label="How much is left?" asked onClose={props.onClose}>
       <Heading over={<BlockName block={block} className="rowname" />} title="How much is left?" id={id} />
-      {value !== null && <Stepper block={block} value={value} labelledBy={id} focusRef={box} onChange={setLeft} />}
+      {value !== null && <BlockStepper block={block} value={value} labelledBy={id} focusRef={box} onChange={setLeft} />}
       <div className="row">
         <Button variant="primary" type="button" disabled={!value || actions.pending} onClick={() => answer({ result: 'partly', remaining_min: value })}>
           Save
@@ -177,32 +186,31 @@ function PracticeLog(props: { block: BlockRow; asked?: boolean; onClose(): void 
     <PromptFrame label="Block ended" said={ended(block)} asked={props.asked} onClose={props.onClose}>
       <Heading over="Block ended" title={<BlockName block={block} />} />
       {minutes === null ? (
-        <div className="row">
-          <Button variant="primary" type="button" icon="done" disabled={actions.pending} onClick={() => answer(length)}>
-            Did it
-          </Button>
-          <Button type="button" icon="partly" onClick={() => setMinutes(Math.min(length, halfOfPractice(block)))}>
-            Some
-          </Button>
-          <Button type="button" icon="not-done" disabled={actions.pending} onClick={() => answer(0)}>
-            Skipped
-          </Button>
-        </div>
+        <AnswerButtons
+          practice
+          filled="done"
+          disabled={actions.pending}
+          onAnswer={(a) => (a === 'partly' ? setMinutes(Math.min(length, halfOfPractice(block))) : answer(a === 'done' ? length : 0))}
+        />
       ) : (
         <div className="stack8">
           <div id={id} className="strong">
             How much did you do?
           </div>
           {/* Some replaces itself with this, so focus goes to the stepper, named by the question. */}
-          <Stepper block={block} value={minutes} labelledBy={id} focusRef={box} onChange={setMinutes} />
-          <div className="row">
-            <Button variant="primary" type="button" disabled={actions.pending} onClick={() => answer(minutes)}>
-              Save
-            </Button>
-            <Button type="button" onClick={() => setMinutes(null)}>
-              Back
-            </Button>
-          </div>
+          <BlockStepper block={block} value={minutes} labelledBy={id} focusRef={box} onChange={setMinutes} />
+          <ActionBar
+            secondary={
+              <Button type="button" onClick={() => setMinutes(null)}>
+                Back
+              </Button>
+            }
+            primary={
+              <Button variant="primary" type="button" disabled={actions.pending} onClick={() => answer(minutes)}>
+                Save
+              </Button>
+            }
+          />
         </div>
       )}
     </PromptFrame>

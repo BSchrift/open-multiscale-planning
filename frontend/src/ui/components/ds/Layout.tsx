@@ -99,17 +99,21 @@ export function ListRow(
     /** What the row's marks say, in words: 'has details', 'done', 'dropped'. */
     states?: readonly string[];
     onOpen?(): void;
+    /** Its title opens a popup or dialog. */
+    popup?: boolean;
+    /** The step being done, in a list worked through one by one. */
+    current?: boolean;
     className?: string;
   } & ({ trailing?: ReactNode; goes?: never } | { goes: 'page' | 'list'; trailing?: never }),
 ) {
   const said = props.states?.length ? <span className="sr">{`, ${props.states.join(', ')}`}</span> : null;
   return (
-    <div className={`lrow${props.leading || props.time ? ' lead' : ''}${props.time ? ' timed' : ''}${props.onOpen ? ' opens' : ''}${props.className ? ` ${props.className}` : ''}`}>
+    <div className={`lrow${props.leading || props.time ? ' lead' : ''}${props.time ? ' timed' : ''}${props.onOpen ? ' opens' : ''}${props.current ? ' cur' : ''}${props.className ? ` ${props.className}` : ''}`}>
       {props.time && <span className="lrowtime">{props.time}</span>}
       {props.leading && <span className="lrowlead">{props.leading}</span>}
       <div className="lrowmain">
         {props.onOpen ? (
-          <button type="button" className="lrowtitle" onClick={props.onOpen} aria-haspopup={props.goes === 'list' ? 'dialog' : undefined}>
+          <button type="button" className="lrowtitle" onClick={props.onOpen} aria-current={props.current ? 'step' : undefined} aria-haspopup={props.popup || props.goes === 'list' ? 'dialog' : undefined}>
             {props.title}
             {said}
           </button>

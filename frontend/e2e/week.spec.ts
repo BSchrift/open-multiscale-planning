@@ -632,16 +632,19 @@ test('to schedule: picked work waits above the week, a suggestion places it, Und
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });
   // Piano practice counts a session for each day still without one, the week's, on phone too.
   await expect(lane.getByText('7 · 5h')).toBeVisible();
-  const card = lane.getByRole('button', { name: 'Draft the summary, 2h of 3h left, Project, to schedule' });
-  if (phone) await expectTapTarget(card);
+  const card = lane.getByRole('button', { name: phone ? 'Draft the summary' : 'Draft the summary, 2h of 3h left, Project, to schedule', exact: true });
+  // On phone a row, whose whole height opens it.
+  if (phone) await expectTapTarget(lane.locator('.tsrow', { has: card }));
   await page.screenshot({ path: info.outputPath(`to-schedule-${info.project.name}.png`) });
 
   await card.click();
-  const panel = phone ? page.getByRole('dialog', { name: 'Draft the summary' }) : page.getByRole('group', { name: 'Draft the summary' });
-  const first = panel.getByRole('group', { name: 'Suggested times' }).getByRole('button').first();
-  await expect(first).toHaveAccessibleName(/^\w{3} \d/);
+  // It opens its popup, its To schedule section first.
+  const popup = page.getByRole('dialog', { name: 'Draft the summary' });
+  const first = popup.getByRole('group', { name: 'Suggested times' }).getByRole('button').first();
+  await expect(first).toHaveText(/^(\w+, )?\d[\d:]*[ap]m$/);
   await first.click();
   await expect(card).toHaveCount(0);
+  await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(lane.getByText('6 · 3h')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(card).toBeVisible();
@@ -697,7 +700,7 @@ test("phone: a card held in Today's sheet of what's waiting, then dragged down o
   test.skip(info.project.name !== 'phone', 'Holding first is for touch');
   const errors = await openWeek(page);
   // Today, Monday, has its session waiting, in the sheet behind the strip's count of what's waiting for a time.
-  const card = (await waitingSheet(page)).getByRole('button', { name: 'Piano practice, 30m, Practice on Monday, to schedule' });
+  const card = (await waitingSheet(page)).getByRole('region', { name: 'Waiting for today' }).getByRole('button', { name: 'Piano practice' });
   await expect(card).toBeVisible();
   // The sheet lists the whole week, taller than the screen here, so it scrolls its own cards: dragged to the edge, the
   // card must scroll the day under it, not the sheet.
@@ -750,26 +753,28 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   });
   const errors = await openWeek(page, [...records.filter((r) => r.id !== 'pr' && r.id !== 'b2'), run, off(3, '07:00', '07:30'), off(6, '09:30', '10:00')]);
   // A card in the sheet on phone; on desktop, a chip on Friday above the calendar.
-  const friday = phone ? 'Morning run, 30m, usually 9:30am, Practice on Friday, to schedule' : 'Morning run, Practice, 30 minutes on Friday around 9:30 AM, to schedule';
   // On phone, Friday on the strip, whose sheet of what's waiting holds Friday's session.
   if (phone) await (await openStrip(page)).getByRole('button', { name: /^Fri Nov 6/ }).tap();
-  const lane = phone ? await waitingSheet(page) : page;
-  await expect(lane.getByRole('button', { name: friday })).toBeVisible();
+  const lane = phone ? (await waitingSheet(page)).getByRole('region', { name: 'Waiting for Friday Nov 6' }) : page;
+  const friday = lane.getByRole('button', { name: phone ? 'Morning run' : 'Morning run, Practice, 30 minutes on Friday around 9:30 AM, to schedule', exact: true });
+  await expect(friday).toBeVisible();
   await page.screenshot({ path: info.outputPath(`week-practice-${info.project.name}.png`), fullPage: !phone });
-  await lane.getByRole('button', { name: friday }).click();
-  const panel = phone ? page.getByRole('dialog', { name: 'Morning run' }) : page.getByRole('group', { name: 'Morning run' });
-  await expect(panel.getByText('Practice, 30m on Friday, usually 9:30am')).toBeVisible();
-  await panel.getByRole('button', { name: 'Fri 9:30am to 10am' }).click();
+  await friday.click();
+  const popup = page.getByRole('dialog', { name: 'Morning run' });
+  await expect(popup.getByRole('heading', { name: 'To schedule 30m · usually 9:30am' })).toBeVisible();
+  await popup.getByRole('button', { name: 'Fri, 9:30am: Morning run' }).click();
   await expect(page.getByText('Placed Morning run, Fri Nov 6, 9:30am')).toBeVisible();
-  await expect(lane.getByRole('button', { name: friday })).toHaveCount(0);
+  await expect(friday).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
-  // On phone the sheet of what's waiting is still open, drawn again once the card's own sheet closed.
-  await expect(lane.getByRole('button', { name: friday })).toBeVisible();
+  await popup.getByRole('button', { name: 'Cancel' }).click();
+  // On phone the sheet of what's waiting is still open under the popup.
+  await expect(friday).toBeVisible();
   if (phone) return expect(errors).toEqual([]);
 
   // Tuesday's at 7am, then moved to 8:30, kept for Tuesdays only.
   await page.getByRole('button', { name: 'Morning run, Practice, 30 minutes on Tuesday around 7 AM, to schedule' }).click();
-  await page.getByRole('group', { name: 'Morning run' }).getByRole('button', { name: 'Tue 7am to 7:30am' }).click();
+  await popup.getByRole('button', { name: 'Tomorrow, 7am: Morning run' }).click();
+  await popup.getByRole('button', { name: 'Cancel' }).click();
   await moveByHand(page, page.getByRole('button', { name: /^Morning run, Tue Nov 3, 7am/ }), 'Morning run');
   // Each press moves it a quarter hour, keeping focus, and Enter saves it.
   for (const time of ['7:15', '7:30', '7:45', '8', '8:15', '8:30']) {

@@ -231,17 +231,18 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   await expect(left.getByRole('status')).toHaveText('2 hours left');
   // Five minutes a step, each checked before the next.
   for (const text of ['1 hour 55 minutes', '1 hour 50 minutes', '1 hour 45 minutes', '1 hour 40 minutes', '1 hour 35 minutes', '1 hour 30 minutes']) {
-    await left.getByRole('button', { name: '5 minutes less' }).click();
+    await left.getByRole('button', { name: /^Less time left/ }).click();
     await expect(left.getByRole('status')).toHaveText(`${text} left`);
   }
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Answered Write the report: partly, 1 hour 30 minutes left in To schedule.')).toBeVisible();
+  await expect(page.getByText('Answered Write the report with Partly, 1h 30m left.')).toBeVisible();
 
   // It waits in To schedule, saying why: on phone in the sheet behind the waiting row. Its name, a whole tap target on
   // phone, opens its popup, whose To schedule section offers times.
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });
-  const card = lane.getByRole('button', { name: 'Write the report, Partly done today, 1h 30m left, Project, to schedule' });
-  if (phone) await expectTapTarget(card);
+  const card = lane.getByRole('button', { name: 'Write the report', exact: true });
+  await expect(lane.getByText('Partly done today, 1h 30m left')).toBeVisible();
+  if (phone) await expectTapTarget(lane.locator('.tsrow', { has: card }));
   await card.click();
   const opened = page.getByRole('dialog', { name: 'Write the report' });
   await expect(opened.getByRole('button', { name: 'Delete task' })).toBeVisible();
@@ -539,7 +540,7 @@ test("Mark done in a block's popup: one later today finishes its task and frees 
 test('on desktop, a 15-minute block moves from wherever it is pressed, even right by its bottom edge', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'Phone holds first, and draws no handle on a short block');
   const errors = await open(page, [planned, report, block('b1', 't1', '16:00', '16:15')]);
-  // Read, with nothing waiting this week, To schedule is left out (ts-10 A).
+  // Read, with nothing waiting this week, To schedule is left out.
   await expect(page.locator('.today[data-week-read="true"]')).toBeVisible();
   await expect(page.getByRole('region', { name: 'To schedule' })).toHaveCount(0);
   const b = page.getByRole('button', { name: /^Write the report, 4pm to 4:15pm/ });
@@ -729,8 +730,8 @@ test("to schedule sits just above the day, or on phone in the waiting row's shee
     await expect(page.getByRole('region', { name: 'Plan your first stretch' })).toBeVisible();
     await settled(page);
     const day = page.locator('[data-drop-date="2026-11-02"]');
-    const card = (await waitingSheet(page)).getByRole('button', { name: /^Paint the fence, 30m, One off/ });
-    await expectTapTarget(card);
+    const card = (await waitingSheet(page)).getByRole('button', { name: 'Paint the fence', exact: true });
+    await expectTapTarget(page.locator('.tsrow', { has: card }));
     await page.screenshot({ path: info.outputPath(`today-to-schedule-${info.project.name}.png`) });
     // 3pm brought up to the middle of the screen, above the sheet and away from the bottom edge, where a held card
     // scrolls the day on. The day is measured once the page, and the strip folding as it scrolls, have come to rest.
@@ -753,7 +754,7 @@ test("to schedule sits just above the day, or on phone in the waiting row's shee
     return;
   }
   const lane = page.getByRole('region', { name: 'To schedule' });
-  const card = lane.getByRole('button', { name: /^Paint the fence, 30m, One off/ });
+  const card = lane.getByRole('button', { name: 'Paint the fence', exact: true });
   await expect(card).toBeVisible();
   // The day is measured once nothing above it is still to come, since the drop goes where 3pm was then. The prompt for
   // the planning task Today makes once it has drawn lands above To schedule, and the other screens' code, loaded once
@@ -811,7 +812,7 @@ test("a practice on set days, taken off its set time, waits in To schedule on it
   await page.reload();
   // On Friday the card to plan next week is full size, which holds the phone's footer row back until it's skipped.
   if (phone) await page.getByRole('button', { name: 'Skip for now' }).click();
-  const card = (phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Morning run, 30m, usually 9:30am, Practice on Friday, to schedule' });
+  const card = (phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Morning run', exact: true }).first();
   await card.click();
   await expect(page.getByRole('group', { name: 'Suggested times for Morning run' }).getByRole('button').first()).toHaveText('9:30am');
   await page.screenshot({ path: info.outputPath(`today-practice-${info.project.name}.png`) });

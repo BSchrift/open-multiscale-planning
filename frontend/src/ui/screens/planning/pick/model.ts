@@ -524,12 +524,12 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
 
 /**
  * What happened to a task needing a new time: 'Missed Thu Nov 12 · 2h', 'Partly Tue Nov 10 · 1h left', or, passed over
- * at the last planning, 'Ignored at last planning · 2h'.
+ * at the last planning, 'Not picked at last planning · 2h'.
  */
 function missedWords(q: QueueItem, clock: Clock): string {
   const on = localDate(q.block_start, clock.zone());
   const day = on === today(clock) ? 'today' : `${formatWeekday(on)} ${formatDate(on)}`;
-  if (q.stale) return `Ignored at last planning · ${formatMinutes(q.minutes)}`;
+  if (q.stale) return `Not picked at last planning · ${formatMinutes(q.minutes)}`;
   return q.result === 'partly' ? `Partly ${day} · ${formatMinutes(q.minutes)} left` : `Missed ${day} · ${formatMinutes(q.minutes)}`;
 }
 

@@ -251,7 +251,7 @@ describe('the Now card', () => {
         editable.setAttribute('contenteditable', 'true');
         const dialog = document.createElement('div');
         dialog.setAttribute('role', 'dialog');
-        dialog.setAttribute('data-layer', '1');
+        dialog.setAttribute('aria-modal', 'true');
         dialog.append(document.createElement('button'));
         for (const [holder, field] of [
           [document.createElement('input'), null],
@@ -424,13 +424,13 @@ describe('the Now card', () => {
       const now = await screen.findByRole('region', { name: 'Current block' });
       await userEvent.click(within(now).getByRole('button', { name: 'Stop for now' }));
       const prompt = await dialog('How much is left?');
-      // 3h estimated, 1h spent.
+      // 3h estimated, 1h worked.
       const stepper = within(prompt).getByRole('group', { name: 'How much is left?' });
       expect(within(stepper).getByRole('status')).toHaveTextContent('2 hours left');
       expect(within(prompt).getByRole('button', { name: 'Not done' })).toBeVisible();
       // Nothing has changed until it's answered.
       expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBeFalsy();
-      for (let i = 0; i < 6; i++) await userEvent.click(within(stepper).getByRole('button', { name: '5 minutes less' }));
+      for (let i = 0; i < 6; i++) await userEvent.click(within(stepper).getByRole('button', { name: 'Less time left: Write the report' }));
       await userEvent.click(within(prompt).getByRole('button', { name: 'Save' }));
 
       expect(await screen.findByText('Stopped after 1h. Added to To schedule.')).toBeVisible();

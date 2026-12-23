@@ -107,7 +107,7 @@
 [data-layout='phone'] .tdrow .chev { flex: none; color: var(--ink-3); }
 [data-layout='phone'] .tdplan > .btn { flex: none; white-space: nowrap; }
 [data-layout='phone'] .tdplan { align-items: center; min-height: calc(var(--tap) + var(--space-3)); font-size: var(--fs-meta); line-height: var(--lh-meta); }
-[data-layout='phone'] .tdsh { margin: 0; color: var(--ink-2); font-size: var(--fs-label); line-height: var(--lh-label); }
+[data-layout] .tdsh { margin: 0; color: var(--ink-2); font-size: var(--fs-label); line-height: var(--lh-label); }
 /* Due: an all-day row on the day's card, chips beside the hour labels' gutter. */
 [data-layout='phone'] .tddue { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) calc(-1 * var(--space-4)) calc(-1 * var(--space-2)); padding: var(--space-2) var(--space-4) var(--space-2) 0; border-top: 1px solid var(--hairline); background: var(--card); }
 [data-layout='phone'] .tdduel { flex: none; width: calc(var(--space-12) + var(--space-1)); padding-right: var(--space-2); color: var(--ink-3); font-size: var(--fs-caption); line-height: var(--lh-caption); text-align: right; }
@@ -394,15 +394,9 @@
 
 /* Plan today (PlanToday.tsx): a list of rows, each its name and line, then its time, Any time and Choose a time on a
    line of their own. The row's edge is its kind's, as a To schedule card's is. */
-[data-layout] .ptlist { list-style: none; margin: 0; padding: 0; }
-[data-layout] .ptrow { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-left: var(--edge) solid var(--project); container-type: inline-size; }
-[data-layout] .ptrow + .ptrow { border-top: var(--border-hairline) solid var(--hairline); }
-[data-layout] .ptrow.k-practice { border-left: var(--edge) double var(--practice); }
-[data-layout] .ptrow.k-maint { border-left: var(--edge) dotted var(--oneoff); }
-[data-layout] .ptname { min-width: 0; overflow-wrap: anywhere; }
-/* A row's name keeps its line's height on phone; its tap target reaches 44pt around it, as on Week and Done. */
-[data-layout='phone'] .ptname .taskname.rowname { position: relative; min-height: 0; }
-[data-layout='phone'] .ptname .taskname.rowname::before { content: ''; position: absolute; left: 0; right: 0; top: min(0px, calc((100% - var(--tap)) / 2)); bottom: min(0px, calc((100% - var(--tap)) / 2)); }
+/* Plan today's rows: each row's choices, or its question, on a line under its words. */
+[data-layout] .tsrow:has(> :is(.ptacts, .rowq)) { container-type: inline-size; cursor: auto; }
+[data-layout] .tsrow > :is(.ptacts, .rowq) { padding: 0 var(--space-3) var(--space-3); }
 /* A row's choices are secondary buttons, as a Pick row's are (Overdue.tsx), sized on phone as they are there, in three
    columns the same in every row: its time, Any time, then Choose a time at the edge, half as wide again for its words.
    A row without one leaves its column empty, so each lines up down the list; Keep and Drop take the first two. Lit, a

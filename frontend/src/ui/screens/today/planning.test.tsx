@@ -46,7 +46,7 @@ describe('the card to plan', () => {
     const t = await open({ layout });
     const c = await card();
     expect(within(c).getByRole('heading', { name: 'Plan Nov 9 to 15' })).toBeVisible();
-    expect(within(c).getByText('1 in your Inbox')).toBeVisible();
+    expect(within(c).getByText('1 to sort in Inbox')).toBeVisible();
     expect(within(c).getAllByRole('button').map((b) => b.textContent)).toEqual(['Start planning', 'Schedule…', 'Skip for now']);
     // No gate and no second way in: the day is there under the card, and the strip's footer has no Plan button.
     expect(screen.queryByRole('heading', { name: 'Plan your week' })).toBeNull();
@@ -114,15 +114,15 @@ describe('the card to plan', () => {
     expect(await getRecord(t.db, 'task', NEXT_ID)).toBeUndefined();
   });
 
-  it('Choose a time lists Now and the next free times, says where the estimate comes from, and Now starts planning', async () => {
+  it('Schedule… lists Now and the next free times, says where the estimate comes from, and Now starts planning', async () => {
     const t = await open();
     await userEvent.click(within(await card()).getByRole('button', { name: 'Schedule… planning next week' }));
     const sheet = await screen.findByRole('dialog', { name: 'When will you plan next week?' });
     expect(within(sheet).getByText('About 30m, a first guess.')).toBeVisible();
-    expect(within(sheet).getByRole('button', { name: 'Start planning now' })).toHaveTextContent('Now, until 10:30am');
-    expect(within(sheet).getByRole('button', { name: 'Schedule planning for Saturday, Nov 7 at 9am' })).toBeVisible();
-    expect(document.activeElement).toBe(within(sheet).getByRole('button', { name: 'Start planning now' }));
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Start planning now' }));
+    expect(within(sheet).getByRole('button', { name: 'Now, until 10:30am: start planning' })).toHaveTextContent('Now, until 10:30am');
+    expect(within(sheet).getByRole('button', { name: 'Tomorrow, 9am: schedule planning for Saturday, Nov 7 at 9am' })).toBeVisible();
+    expect(document.activeElement).toBe(within(sheet).getByRole('button', { name: 'Now, until 10:30am: start planning' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Now, until 10:30am: start planning' }));
     expect(await screen.findByText('Planning until 10:30am.')).toBeVisible();
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: NEXT } });
     expect(await blocksOf(t, NEXT_ID)).toMatchObject([{ start: FRIDAY, end: at('2026-11-06', '10:30'), started_at: FRIDAY }]);
@@ -136,10 +136,10 @@ describe('the card to plan', () => {
     const length = within(sheet).getByRole('slider', { name: 'Length' });
     expect(length).toHaveAttribute('step', '5');
     fireEvent.change(length, { target: { value: '50' } });
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Schedule planning for Saturday, Nov 7 at 9am' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Tomorrow, 9am: schedule planning for Saturday, Nov 7 at 9am' }));
     expect(await screen.findByText('Planning scheduled for Sat 9am.')).toBeVisible();
     expect(await blocksOf(t, NEXT_ID)).toMatchObject([{ start: at('2026-11-07', '09:00'), end: at('2026-11-07', '09:50') }]);
-    const set = await screen.findByRole('region', { name: 'Planning is set for Sat 9am.' });
+    const set = await screen.findByRole('region', { name: 'Planning is set for Sat, 9am.' });
     expect(screen.queryByRole('region', { name: 'Plan Nov 9 to 15' })).toBeNull();
     await userEvent.click(within(set).getByRole('button', { name: 'Start now' }));
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: NEXT } });
@@ -190,7 +190,7 @@ describe('the card, once the week has started unplanned', () => {
     });
     const c = await card('Plan Nov 4 to 8');
     expect(within(c).getByText('5 days left')).toBeVisible();
-    expect(within(c).getByText('1 in your Inbox')).toBeVisible();
+    expect(within(c).getByText('1 to sort in Inbox')).toBeVisible();
     expect(within(c).getByText('1 to answer')).toBeVisible();
     expect(within(c).getAllByRole('button').map((b) => b.textContent)).toEqual(['Start planning', 'Skip for now']);
   });
@@ -198,7 +198,7 @@ describe('the card, once the week has started unplanned', () => {
   it('on Monday names the whole week, and Start planning places a block from now with Undo', async () => {
     const t = await unplanned();
     const c = await card('Plan Nov 2 to 8');
-    expect(within(c).getByText('1 in your Inbox')).toBeVisible();
+    expect(within(c).getByText('1 to sort in Inbox')).toBeVisible();
     await userEvent.click(within(c).getByRole('button', { name: 'Start planning' }));
     expect(await screen.findByText('Planning until 9:30am.')).toBeVisible();
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: THIS } });
@@ -221,7 +221,7 @@ describe('the card, once the week has started unplanned', () => {
         await w.create('time_block', { task_id: THIS_ID, start: at(THIS, '18:00'), end: at(THIS, '18:30'), tz: ZONE }, 'p1');
       },
     });
-    const set = await screen.findByRole('region', { name: 'Planning is set for Mon 6pm.' });
+    const set = await screen.findByRole('region', { name: 'Planning is set for Mon, 6pm.' });
     await userEvent.click(within(set).getByRole('button', { name: 'Start now' }));
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: THIS } });
   });
@@ -268,12 +268,15 @@ describe('the card learns', () => {
     await userEvent.click(within(await card()).getByRole('button', { name: 'Schedule… planning next week' }));
     const sheet = await screen.findByRole('dialog', { name: 'When will you plan next week?' });
     expect(within(sheet).getByText('About 45m, from your last 4 plans.')).toBeVisible();
-    expect(within(sheet).getByRole('button', { name: 'Schedule planning for Sunday, Nov 8 at 5pm, your usual time' })).toHaveTextContent('Sun 5pm, your usual time');
+    expect(within(sheet).getByRole('button', { name: 'Sun, 5pm, your usual time: schedule planning for Sunday, Nov 8 at 5pm' })).toHaveTextContent('Sun, 5pm, your usual time');
   });
 
-  it('begun and stopped, Start planning places a block for the time left', async () => {
+  it('begun and stopped, the card says Keep going and where it was left, which places a block for the time left', async () => {
     const t = await open({ seed: (w) => w.create('week_plan', { week_start: NEXT, planning_min: 16, planning_started_at: at('2026-11-05', '20:00') }, weekPlanId(NEXT)) });
-    await userEvent.click(within(await card()).getByRole('button', { name: 'Start planning' }));
+    const c = await card();
+    expect(c.querySelector('.plancounts')).toHaveTextContent('On Inbox · 1 to sort');
+    expect(within(c).queryByRole('button', { name: 'Start planning' })).toBeNull();
+    await userEvent.click(within(c).getByRole('button', { name: 'Keep going' }));
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: NEXT } });
     expect(await blocksOf(t, NEXT_ID)).toMatchObject([{ start: FRIDAY, end: at('2026-11-06', '10:15') }]);
   });

@@ -170,10 +170,10 @@ test('Week, desktop: a click that wobbles opens a block or a card, and a mouse d
   await page.getByRole('button', { name: 'Move here' }).click();
   await expect(page.getByRole('button', { name: /^Write the report, Mon Nov 2, 5pm to 6pm/ })).toBeVisible();
 
-  // A card waiting in To schedule opens its suggested times the same way.
-  const card = page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: /^Book the printer, / });
+  // A card waiting in To schedule opens its popup, with its suggested times, the same way.
+  const card = page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: /^Book the printer/ });
   await wobblyClick(page, card);
-  await expect(page.getByRole('group', { name: 'Book the printer' }).getByRole('group', { name: 'Suggested times' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Book the printer' }).getByRole('group', { name: 'Suggested times' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

@@ -7,7 +7,7 @@ import { REMINDER_ACTION } from './reminders';
 import { instantAt } from './time-testing';
 import { openTestDb } from '../platform/node-sqlite';
 
-// Wednesday, Nov 11 in Chicago: the week of Nov 16 is next, and its row opens on Friday.
+// Wednesday Nov 11 in Chicago: the week of Nov 16 is next, and its row opens on Friday.
 const ZONE = 'America/Chicago';
 const WEEK = '2026-11-16';
 const ID = weekPlanningId(WEEK);
@@ -43,14 +43,14 @@ describe('the weekly reminder', () => {
       block_id: ID,
       at: at('2026-11-13', '14:00'),
       title: "Next week isn't planned yet",
-      body: 'About 30m. Fri 5pm is free.',
+      body: 'About 30m. Fri, 5pm is free.',
       actions: [{ id: REMINDER_ACTION.choosePlanningTime, title: 'Schedule…', opens_app: true }],
     });
   });
 
   it('carries the counts line of the card to plan, counts only, never names', async () => {
-    const counts = ['3 in your Inbox', '4 need a new time', '2 one offs due'];
-    expect((await remind(undefined, { counts }))!.body).toBe('About 30m. 3 in your Inbox · 4 need a new time · 2 one offs due. Fri 5pm is free.');
+    const counts = ['3 to sort in Inbox', '4 need a new time', '2 one offs due'];
+    expect((await remind(undefined, { counts }))!.body).toBe('About 30m. 3 to sort in Inbox · 4 need a new time · 2 one offs due. Fri, 5pm is free.');
   });
 
   it('goes once planning is scheduled, finished or deleted, with the switch off, or on away dates', async () => {

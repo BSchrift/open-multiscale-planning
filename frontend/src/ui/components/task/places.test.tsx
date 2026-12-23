@@ -87,7 +87,7 @@ describe('the task popup opens from', () => {
 
   it('a To schedule row, by its name, with its To schedule section first and its suggested times there', async () => {
     await open('today');
-    const name = await screen.findByRole('button', { name: /^Check the totals, .*, Project(, .*)?, to schedule$/ });
+    const name = await within(await screen.findByRole('region', { name: 'To schedule' })).findByRole('button', { name: 'Check the totals' });
     await userEvent.click(name);
     const element = await popup('Check the totals');
     const section = within(element).getByRole('region', { name: /^To schedule/ });

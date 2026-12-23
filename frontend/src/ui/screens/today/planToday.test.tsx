@@ -134,7 +134,7 @@ describe('Plan today', () => {
     const choices = () =>
       [timeOf(sheet, 'Buy rye flour'), within(sheet).getByRole('button', { name: 'Any time: Buy rye flour' }), within(sheet).getByRole('button', { name: 'Choose a time: Buy rye flour' })];
     // The design system's button, the same size on each; a row's own classes only place it. The one-press choices are
-    // outlined and Choose a time, which leads on to placing by hand, is quiet (ts-19 A).
+    // outlined and Choose a time, which leads on to placing by hand, is quiet.
     const looks = choices().map((b) => b.className.replace(/\bpt\w+/g, '').trim());
     expect(looks).toEqual(['btn sm', 'btn sm', 'btn plain sm']);
     expect(choices().map((b) => b.querySelector('[data-icon]'))).toEqual([null, null, null]);
@@ -167,14 +167,14 @@ describe('Plan today', () => {
     expect(within(asks).getByText('Still want this?')).toBeVisible();
     expect(row.querySelector('.ptacts')).toBeNull();
     expect(within(asks).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep', 'Drop']);
-    expect(within(row).getByRole('button', { name: 'Keep Renew the passport' })).toHaveTextContent(/^Keep$/);
+    expect(within(row).getByRole('button', { name: 'Keep: Renew the passport' })).toHaveTextContent(/^Keep$/);
     // Neither filled: Keep outlined, Drop in danger.
-    expect(within(row).getByRole('button', { name: 'Keep Renew the passport' })).not.toHaveClass('pri');
-    expect(within(row).getByRole('button', { name: 'Drop Renew the passport' })).toHaveClass('danger');
-    expect(within(row).getByRole('button', { name: 'Drop Renew the passport' })).toHaveTextContent(/^Drop$/);
+    expect(within(row).getByRole('button', { name: 'Keep: Renew the passport' })).not.toHaveClass('pri');
+    expect(within(row).getByRole('button', { name: 'Drop: Renew the passport' })).toHaveClass('danger');
+    expect(within(row).getByRole('button', { name: 'Drop: Renew the passport' })).toHaveTextContent(/^Drop$/);
   });
 
-  it("a row's name opens the task's popup", async () => {
+  it("a row's name opens the task's popup, over the sheet", async () => {
     await open(morning, { layout: 'phone' });
     const sheet = await plan('phone');
     await userEvent.click(within(list(sheet, 'For today')).getByRole('button', { name: 'Buy stamps' }));

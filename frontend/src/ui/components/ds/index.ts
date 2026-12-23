@@ -31,7 +31,7 @@ export { SheetHead } from './SheetHead';
 export { TimeNav } from './TimeNav';
 export { Timeline, TimelineKey } from './Timeline';
 export type { TimelineRow } from './Timeline';
-export { ToScheduleList } from './ToScheduleList';
+export { ToScheduleList, toScheduleState } from './ToScheduleList';
 export type { ToScheduleItem } from './ToScheduleList';
 export { Tooltip } from './Tooltip';
 export { Chip, Segmented, Switch, TextField } from './Controls';

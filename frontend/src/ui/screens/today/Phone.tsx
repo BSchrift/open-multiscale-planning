@@ -8,7 +8,8 @@
 
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { currentBlock, nextBlock, timeLeftMs } from '../../../core/blocks';
-import { addDays, addWeeks, formatDate, formatMinutes, formatTime, instantMs, localDate, localMinutes, thisWeek, today, weekStart } from '../../../core/dates';
+import { addDays, addWeeks, formatDate, formatDays, formatMinutes, formatTime, instantMs, localDate, localMinutes, thisWeek, today, weekStart } from '../../../core/dates';
+import { minutesSaid } from '../../../core/dayWords';
 import type { LocalDate } from '../../../core/types';
 import type { ScreenProps } from '../../app/registry';
 import { blockAhead, coveredWeek, stretchRow, weekGate, weekRow } from '../../../core/planning';
@@ -33,8 +34,7 @@ import { ListRow } from '../../components/ds/Layout';
 import { DoneLine } from '../done/DoneLine';
 import { TodaysNotes } from '../notes/NoteList';
 import { useCalendarCall } from '../settings/useCalendarCall';
-import { sayMinutes } from '../../components/editors/PracticeSchedule';
-import type { LaneItem, WeekData } from '../week/data';
+import type { WeekData } from '../week/data';
 import { useWeekScreen } from '../week/index';
 import { dayHeading, PhoneWeek } from '../week/Phone';
 import { fitZoom, usePinchZoom } from '../../components/week/pinch';
@@ -44,13 +44,12 @@ import { dayOfWeek, todayCard } from './data';
 import type { TodayData } from './data';
 import { DayTimeline, PHONE_STEPS, PHONE_ZOOM } from './DayTimeline';
 import type { PhoneDay } from './DayTimeline';
-import { spoken } from './NowCard';
 import { minutesWords } from './Raised';
 import { defaultSelection, openMinute, raiseOf } from './selection';
 import { ShiftPanel, useConflict } from './ShiftPanel';
-import { useToSchedule } from './ToSchedule';
-import type { byDay } from './ToSchedule';
-import { ToScheduleRows } from './ToScheduleRows';
+import { ToScheduleList } from '../../components/ds/ToScheduleList';
+import { groupsOf, toPlaceOn, useToSchedule } from './ToSchedule';
+import { rowsOf, useOpenScheduled, useRowsOf } from './ToScheduleRows';
 import { PlanTodaySheet } from './PlanToday';
 import { useLargeText } from '../../app/largeText';
 import { beforeThisWeek, dayList } from '../../../core/dayList';
@@ -343,7 +342,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
         ),
         above: evening && <DoneLine />,
         // Today's and the days after: a day gone by has Done on it instead.
-        band: (date) => date >= data.date && <DayListBand key={date} rows={listOf(date)} {...(date === data.date ? { before } : {})} day={date} today={data.date} big={big} />,
+        band: (date) => date >= data.date && <DayListBand key={date} rows={listOf(date)} {...(date === data.date ? { before } : {})} day={date} today={data.date} big={big} landed={place.landed} />,
         count: (date) => (date >= data.date ? listOf(date).filter((r) => !r.done).length : 0),
         rows: (
           <>
@@ -374,7 +373,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               </div>
             )}
             {panel?.kind === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
-            {shownCard && <PlanCard card={shownCard} />}
+            {shownCard && <PlanCard card={shownCard} toPlace={weekProps.data.week === shownCard.planning.week ? toPlaceOn(weekProps.model) : undefined} />}
             {stretchShown && <StretchRow stretch={stretchPlan.stretch} first={stretchPlan.first} onGone={onGone} />}
             <NotesRow />
           </>
@@ -500,7 +499,7 @@ function OtherDay(props: { date: LocalDate; week: WeekData; phoneDay: PhoneDay }
 }
 
 /**
- * The strip footer's row (ts-06 A): what waits, in ink words, start-aligned, with its chevron in a fixed trailing column.
+ * The strip footer's row: what waits, in ink words, start-aligned, with its chevron in a fixed trailing column.
  * On today, '4 today · 7 this week · 2 to answer', which opens Plan today; on another day, '7 this week', which opens the
  * week's To schedule sheet.
  */
@@ -577,7 +576,7 @@ function SelectedHeading(props: { block: TodayData['blocks'][number] | undefined
   const text =
     raise === 'now'
       ? block.started_at
-        ? `Now: ${title}, ${spoken(Math.max(0, Math.ceil(timeLeftMs(block, clock.now()) / 60_000)))} left`
+        ? `Now: ${title}, ${minutesSaid(Math.max(0, Math.ceil(timeLeftMs(block, clock.now()) / 60_000)))} left`
         : `Now: ${title}, not started`
       : raise === 'answer'
         ? `${title} ended at ${formatTime(block.ended_at ?? block.end, clock.zone())}. How did it go?`
@@ -585,26 +584,6 @@ function SelectedHeading(props: { block: TodayData['blocks'][number] | undefined
           ? `Next: ${title}, at ${formatTime(block.start, clock.zone())}`
           : `Selected: ${title}, at ${formatTime(block.start, clock.zone())}`;
   return <h2 className="sr">{text}</h2>;
-}
-
-/**
- * The week sheet's groups: the day shown's dated rows, then those that can go any day, then the days left, as byDay finds
- * them. `here` marks the rows that drag onto the day shown.
- */
-function groupsOf(days: ReturnType<typeof byDay>, shown: LocalDate) {
-  type Group = { date: LocalDate | 'earlier' | 'any' | null; items: LaneItem[]; here: boolean };
-  const out: Group[] = [];
-  for (const g of days) {
-    if (g.date !== shown) {
-      out.push({ ...g, here: false });
-      continue;
-    }
-    const dated = g.items.filter((x) => x.dates);
-    const any = g.items.filter((x) => !x.dates);
-    if (dated.length) out.push({ date: shown, items: dated, here: true });
-    if (any.length) out.push({ date: 'any', items: any, here: true });
-  }
-  return out;
 }
 
 /**
@@ -624,14 +603,10 @@ function WaitingSheet(props: {
   const { data, missed, connect, onClose } = props;
   const lane = useToSchedule(props.day);
   const { clock } = useApp();
-  const nav = useNav();
   const act = useWeekActions();
   // Held, a row lifts and the sheet steps aside, so it can be let go on the day; dropped there, it's placed.
   const [aside, setAside] = useState(false);
   const { landing, takeOff, asking } = useLanding(lane?.model.blocks ?? [], lane?.week ?? data.date);
-  const all = lane?.days.flatMap((g) => g.items) ?? [];
-  const plan = lane?.data.weekPlans.find((p) => p.week_start === lane.week);
-  const partWay = !!plan?.planning_started_at && !plan.finished_at;
   // The footer's count, with the time it all takes.
   const total = lane?.model.toSchedule;
   const on = today(clock);
@@ -640,68 +615,56 @@ function WaitingSheet(props: {
   const other = lane && lane.week !== current ? lane.week : null;
   const dayName = (date: LocalDate) => dayHeading(date, on).name;
   const daySaid = (date: LocalDate) => dayName(date).replace(/^(Today|Tomorrow|Yesterday)$/, (n) => n.toLowerCase());
+  const title = other ? `To schedule ${weekSaid(other, current)}` : 'To schedule';
+  const groups = lane ? groupsOf(lane.days, props.day) : [];
+  const here = new Set(groups.filter((g) => g.here).flatMap((g) => g.items.map((x) => x.id)));
+  const rows = useRowsOf({
+    items: groups.flatMap((g) => g.items),
+    ctx: lane?.model.ctx ?? null,
+    draggable: (x) => here.has(x.id),
+    onOpen: useOpenScheduled(other ?? undefined),
+    onDragging: setAside,
+    onDrop: (x, slot) => {
+      // Still aside while a landing on a block asks first; placed, the sheet's done.
+      setAside(true);
+      void landing(x.title, slot).then(async ({ go, off }) => {
+        if (!go) return setAside(false);
+        if (await act.place(x, slot)) takeOff(off);
+        onClose();
+      });
+    },
+  });
   return (
     <>
-    <Sheet label={other ? `To schedule ${weekSaid(other, current)}` : 'To schedule'} onClose={onClose} tall aside={aside} className={`tdsheet${aside ? ' aside' : ''}`}>
-      <div className="between">
-        <div>
-          <h2>To schedule</h2>
-          {other && (
-            <div className="small quiet">
-              {other === addWeeks(current, 1) ? 'Next week, ' : ''}
-              {formatDate(other)} to {formatDate(addDays(other, 6))}
-            </div>
-          )}
+    <Sheet label={title} title={title} onClose={onClose} tall aside={aside} className={`tdsheet${aside ? ' aside' : ''}`}>
+      {(other || (total && total.count > 0)) && (
+        <div className="small quiet">
+          {other && <div>{formatDays(other, addDays(other, 6))}</div>}
           {total && total.count > 0 && (
-            <div className="small quiet">
+            <div>
               <span aria-hidden="true">
                 {total.count} · {formatMinutes(total.minutes)}
               </span>
               <span className="sr">
-                {total.count} to schedule, {sayMinutes(total.minutes)}
+                {total.count} to schedule, {minutesSaid(total.minutes)}
               </span>
             </div>
           )}
         </div>
-        <Button variant="icon" icon="close" label="Close" type="button" onClick={onClose} />
-      </div>
+      )}
       <SinceGroup since={sincePlanned(data.planning.this.plan, missed?.count ?? 0, data.inboxIds)} missed={missed} onLeave={onClose} />
-      {/* The week's rows by the first day each can go on (ts-11 A): the day shown's own, then what can go any day, then
+      {/* The week's rows by the first day each can go on: the day shown's own, then what can go any day, then
           the days left. Only the day shown's rows drag onto it; any row's name opens its popup. */}
-      {lane && all.length > 0 && lane.days[0]?.date !== props.day && <p className="small quiet">Nothing is waiting for {daySaid(props.day)}.</p>}
-      {lane &&
-        groupsOf(lane.days, props.day).map((g) => {
+      <ToScheduleList
+        groups={groups.map((g) => {
           const day = g.date !== null && g.date !== 'earlier' && g.date !== 'any' ? g.date : null;
           // Today and Tomorrow are said from today, not the day shown, so each day says its date too.
-          const name = day ? dayName(day) : g.date === 'any' ? 'Any day' : g.date === 'earlier' ? 'Earlier this week' : 'No open day left';
-          return (
-            <section key={g.date ?? 'none'} className="stack8" aria-label={day ? `Waiting for ${daySaid(day)}, ${formatDate(day)}` : name}>
-              <h3 className="tdsh">
-                {name}
-                {day && <> <span className="quiet">{formatDate(day)}</span></>}
-              </h3>
-              <div className="card tslist">
-                <ToScheduleRows
-                  label={name}
-                  items={g.items}
-                  ctx={lane.model.ctx}
-                  draggable={g.here}
-                  onLift={() => setAside(true)}
-                  onPut={() => setAside(false)}
-                  onDrop={(x, slot) => {
-                    // Still aside while a landing on a block asks first; placed, the sheet's done.
-                    setAside(true);
-                    void landing(x.title, slot).then(async ({ go, off }) => {
-                      if (!go) return setAside(false);
-                      if (await act.place(x, slot)) takeOff(off);
-                      onClose();
-                    });
-                  }}
-                />
-              </div>
-            </section>
-          );
+          const label = day ? dayName(day) : g.date === 'any' ? 'Any day' : g.date === 'earlier' ? 'Earlier this week' : 'No open day left';
+          const said = day && `Waiting for ${daySaid(day)}${/^(Today|Tomorrow|Yesterday)$/.test(dayName(day)) ? ',' : ''} ${formatDate(day)}`;
+          return { label, ...(day ? { note: formatDate(day) } : {}), ...(said ? { said } : {}), items: rowsOf(g.items) };
         })}
+        {...rows}
+      />
       <div className="row">
         {lane && !other && (
           <Button type="button" onClick={props.onAdd}>
@@ -709,21 +672,6 @@ function WaitingSheet(props: {
           </Button>
         )}
       </div>
-      {/* A planned week changes in planning, on Schedule; one part-way through planning keeps going there (ts-17 A1). */}
-      {lane && !other && all.length > 0 && (lane.model.thisPlanned ? (
-        <Button variant="quiet" className="tschange" type="button" onClick={() => nav.openFlow('planning', { week: lane.week, step: 'schedule' })}>
-          Change this week's plan
-        </Button>
-      ) : (
-        partWay && (
-          <div className="row tschange">
-            <Button variant="quiet" type="button" onClick={() => nav.openFlow('planning', { week: lane.week, step: 'schedule' })}>
-              Keep going
-            </Button>
-            <span className="small quiet">{all.filter((x) => !x.carried).length} to place</span>
-          </div>
-        )
-      ))}
       {connect && (
         <div className="attn tdrow">
           <div className="grow">

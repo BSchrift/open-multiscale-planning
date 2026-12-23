@@ -24,7 +24,7 @@ import type { Db } from '../../../core/db';
 import { snoozeUntil } from '../../../core/reminders';
 import { closeTask, tickOneOff } from '../../../core/tasks';
 import { snoozeBlock, STILL_GOING_MIN } from '../../app/reminders';
-import { saidOfAnswer } from './MissedSheet';
+import { answeredWords } from './answerWords';
 import { useApp } from '../../app/store';
 import { useToastOr } from '../Toast';
 import type { Say } from '../Toast';
@@ -81,13 +81,12 @@ export function useBlockActions(say?: Say) {
   return {
     pending,
     /**
-     * The end-of-block answer, with Undo, said in the one form every answer takes (saidOf): 'Answered Write the report:
-     * partly, 45 minutes left in To schedule.'
+     * The end-of-block answer, with Undo, said in the one form every surface says an answer in (answeredWords).
      */
     answer: async (block: BlockRow, answer: BlockAnswer) => {
       const done = await run((w) => answerBlock(w, block.id, answer, clock));
       if (!done) return;
-      toast.show(saidOfAnswer(block, answer), { step: { name: 'Answer', subject: of(block), ...done } });
+      toast.show(answeredWords(block, answer), { step: { name: 'Answer', subject: of(block), ...done } });
     },
     /**
      * Answers from the missed blocks sheet, one row or several, in one transaction with one Undo. The message hears

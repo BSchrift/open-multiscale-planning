@@ -101,10 +101,10 @@ describe('the timeline', () => {
       // It was stopped, so it isn't still going.
       expect(within(prompt).queryByRole('button', { name: /Still going/ })).toBeNull();
       await userEvent.click(within(prompt).getByRole('button', { name: 'Partly' }));
-      // 3h estimated, 1h spent.
+      // 3h estimated, 1h worked.
       expect(within(await dialog('How much is left?')).getByRole('status')).toHaveTextContent('2 hours left');
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Answered Paint the fence: partly, 2 hours left in To schedule.')).toBeVisible();
+      expect(await screen.findByText('Answered Paint the fence with Partly, 2h left.')).toBeVisible();
       expect(await getRecord(t.db, 'block_outcome', outcomeId('b0'))).toMatchObject({ result: 'partly', remaining_min: 120 });
     });
   });
@@ -126,11 +126,11 @@ describe('the timeline', () => {
     await userEvent.click(within(asks).getByRole('button', { name: 'Partly' }));
     // 3 hours estimated, an hour of it done.
     expect(within(asks).getByText('2h left')).toBeVisible();
-    // Its Save answer takes the popup's fill while it asks, and Save steps down (foundation 5).
+    // Its Save answer takes the popup's fill while it asks, and Save steps down.
     expect([...popup.querySelectorAll('.btn.pri')].map((b) => b.textContent)).toEqual(['Save answer']);
-    await userEvent.click(within(asks).getByRole('button', { name: '30 minutes more' }));
+    await userEvent.click(within(asks).getByRole('button', { name: 'More time left: Write the report' }));
     await userEvent.click(within(asks).getByRole('button', { name: 'Save answer' }));
-    expect(await screen.findByText('Answered Write the report: partly, 2 hours 30 minutes left in To schedule.')).toBeVisible();
+    expect(await screen.findByText('Answered Write the report with Partly, 2h 30m left.')).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b0')))?.result).toBe('partly'));
     expect((await getRecord(t.db, 'task', 't1'))?.remaining_min).toBe(150);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));

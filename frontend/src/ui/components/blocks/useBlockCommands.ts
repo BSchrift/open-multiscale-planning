@@ -20,7 +20,8 @@ import { useToastOr } from '../Toast';
 import type { Say } from '../Toast';
 import { landsOn, useBothAsk } from './BothAsk';
 import { dayName } from './describe';
-import { answerFor, saidOf } from './MissedSheet';
+import { answeredWords } from './answerWords';
+import { answerFor } from './MissedSheet';
 import { useBlockActions } from './useBlockActions';
 
 const MINUTE_MS = 60_000;
@@ -52,7 +53,7 @@ export function useBlockCommands(say?: Say) {
 
   /** One block's answer, as the missed blocks sheet saves a row. Resolves to whether it saved. */
   const answer = (block: BlockRow, choice: BlockAnswer['result'], minutes: Minutes = 0) =>
-    actions.answerAll([{ blockId: block.id, answer: answerFor(block, choice, minutes) }], (freed) => saidOf(block, choice, minutes, freed));
+    actions.answerAll([{ blockId: block.id, answer: answerFor(block, choice, minutes) }], (later) => answeredWords(block, answerFor(block, choice, minutes), later));
 
   /** Where a block sits on its day, in minutes. */
   const slotOf = (block: BlockRow): Slot => {

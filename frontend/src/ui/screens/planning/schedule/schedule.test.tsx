@@ -858,7 +858,7 @@ describe('Schedule on phone', () => {
     // Practices are up first.
     expect(within(practices).getByRole('button', { name: /^Morning stretch/ })).toHaveAttribute('aria-current', 'step');
     expect(within(practices).getByRole('listitem')).toHaveClass('is-practice');
-    expect(within(tasks).getAllByRole('button', { name: /^(?!Remove)/ }).map((b) => b.textContent)).toEqual(['Collect the sources', 'Write chapter one', 'Paint the fence']);
+    expect(within(tasks).getAllByRole('button', { name: /^(?!Remove)/ }).map((b) => b.textContent)).toEqual(['1Collect the sources', '2Write chapter one', '3Paint the fence']);
     expect(within(sheet).getByText('Paint the fence').closest('.mhead')).not.toBeNull();
     expect(within(sheet).getByRole('heading', { name: 'Skip a practice this week' })).toBeInTheDocument();
     expect(await within(sheet).findByText('0 sessions, 0m')).toBeInTheDocument();

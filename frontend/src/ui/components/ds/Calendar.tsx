@@ -71,14 +71,15 @@ const NOW_LINE_PX = 18;
 /**
  * The slot NowMarker's words take beside its dot, over a day drawn at `hour` pixels an hour: whether there's room to draw
  * them, and how far an event at that time keeps clear of them (its CSS left). They're only said where a block, or
- * anything else that can't move aside, is drawn there. In a week's narrow column they take two lines.
+ * anything else that can't move aside, is drawn there. In a week's narrow column they take a line each, so an event
+ * beside them keeps half the day.
  */
 export function nowSlot(at: { minutes: number; words: string | undefined; hour: number; narrow?: boolean; taken: readonly { from: number; to: number }[] }) {
-  const half = (NOW_LINE_PX * (at.narrow ? 2 : 1) * 60) / at.hour / 2;
+  const half = (NOW_LINE_PX * (at.narrow ? 3 : 1) * 60) / at.hour / 2;
   const on = (i: { from: number; to: number }) => i.from < at.minutes + half && at.minutes - half < i.to;
   const drawn = !!at.words && !at.taken.some(on);
-  // As wide as the words can be, in the caption's size they're drawn in: in two lines, 'Busy until' or '12:30pm'.
-  const letters = at.narrow ? 10 : (at.words?.length ?? 0);
+  // As wide as the words can be, in the caption's size they're drawn in.
+  const letters = at.narrow ? Math.max(0, ...(at.words ?? '').split(' ').map((w) => w.length)) : (at.words?.length ?? 0);
   const width = `calc(var(--fs-caption) * ${(letters * 0.55).toFixed(1)} + var(--space-4))`;
   return { drawn, clear: (i: { from: number; to: number }) => (drawn && on(i) ? width : undefined) };
 }
@@ -94,27 +95,18 @@ export function NowMarker(props: {
   minutes: number;
   /** 'Busy until 1:30pm' or 'Free until 3pm'. */
   words?: string | undefined;
-  /** Whether the words are drawn, not only said, and in two lines. */
+  /** Whether the words are drawn, not only said, and a line each. */
   drawn?: boolean;
   narrow?: boolean;
 }) {
   const { words } = props;
   const said = `Now, ${formatTimeOfDay(props.minutes)}${words ? `, ${words.charAt(0).toLowerCase()}${words.slice(1)}` : ''}`;
-  const split = words?.lastIndexOf(' ') ?? 0;
   return (
     <div className="nowline" style={{ top: props.top }} role="img" aria-label={said}>
       <i />
       {words && props.drawn && (
         <span className="nowwords" aria-hidden="true">
-          {props.narrow ? (
-            <>
-              {words.slice(0, split)}
-              <br />
-              {words.slice(split + 1)}
-            </>
-          ) : (
-            words
-          )}
+          {props.narrow ? words.split(' ').map((word) => <span key={word}>{word}</span>) : words}
         </span>
       )}
     </div>

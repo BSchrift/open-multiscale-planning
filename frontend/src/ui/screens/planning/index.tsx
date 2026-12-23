@@ -287,7 +287,8 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
         {/* The tabs go back a step, so the bar holds only Continue and +. */}
         <div className="flowbot" data-dock>
           <Button
-            variant="primary" className="grow"
+            variant={nextName?.secondary ? 'secondary' : 'primary'}
+            className="grow"
             type="button"
             data-continue
             aria-label={nextName?.label}

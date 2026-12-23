@@ -473,7 +473,7 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   Move here, aria-disabled with the line saying why when the time can't be used. The corner card and its pill sit above
   it, and the toast above both. At large text on phone its buttons take its width, one under the other. NowMarker
   draws the current time's line and dot, and with nothing under way the words Busy until 1:30pm or Free until 3pm, in a
-  slot beside the dot (`nowSlot`) that events at now start clear of. On a week's narrow columns they take two lines, and
+  slot beside the dot (`nowSlot`) that events at now start clear of. On a week's narrow columns they take a line each, and
   where a block is about to start there, only its name says them.
 - **`Sheet`**: `<Sheet label="Move to" title="Move to" onClose={close} foot={<ActionBar … />}>`. Given a `title` it draws
   its SheetHead, pinned, with a hairline under it only once the content has scrolled; given a `foot`, it pins that at the

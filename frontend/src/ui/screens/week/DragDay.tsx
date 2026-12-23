@@ -11,7 +11,7 @@ import { NowLine } from '../../components/NowLine';
 import { OutcomeTag } from '../../components/blocks/Outcome';
 import { blockClass, BlockMarks, blockState, LOOK } from '../../components/ds/Block';
 import { Icon } from '../../components/ds/Icon';
-import { clearLane, columnStyle, dayName, holdToDrag, MORE_INSET, MORE_PX, overLane, overlapGroups, overlapNote, shownColumns, slotRange, useWidth } from '../../components/weekgrid';
+import { clearLane, columnStyle, dayLayout, dayName, drawnHeight, holdToDrag, MORE_INSET, MORE_PX, overLane, overlapNote, shownColumns, slotRange, useWidth } from '../../components/weekgrid';
 import type { GridGhost, PlacedBlock } from '../../components/weekgrid';
 import { MoreButton } from '../../components/weekgrid/MoreButton';
 import { DraftBlock, HoldRing, overlapWords, useHoldToCreate } from '../../components/weekgrid/holdCreate';
@@ -78,7 +78,7 @@ export function DragDay(props: {
   const [preview, setPreview] = useLanded(props.blocks);
   // Blocks at the same time sit side by side, laid out where they're saved, so a block being dragged keeps its column.
   const [measure, width] = useWidth<HTMLDivElement>();
-  const groups = overlapGroups(props.blocks).map((group) => ({ group, shown: shownColumns(group.cols, width && width - 4, MORE_PX) }));
+  const groups = dayLayout(props.blocks, hour).map((group) => ({ group, shown: shownColumns(group.cols, width && width - 4, MORE_PX) }));
   const live = (b: PlacedBlock) => props.editing && b.start >= floor && !b.past;
   const bounds = { from: floor, to: DAY_TO };
   const zones: { top: number; h: number; lock?: boolean }[] = [];
@@ -205,7 +205,7 @@ export function DragDay(props: {
         aria-valuemax={DAY_TO - floor}
         aria-valuenow={DAY_TO - shown.start}
         aria-valuetext={`${dayName(date)}, ${slotRange(shown)}`}
-        style={{ top: y(shown.start), height: Math.max(24, y(shown.end) - y(shown.start)), ...column?.style }}
+        style={{ top: y(shown.start), height: drawnHeight(shown, hour), ...column?.style }}
         onPointerDown={drag('move')}
         onKeyDown={step}
       >
@@ -246,14 +246,14 @@ export function DragDay(props: {
         {ctx.busy
           .filter((e) => e.date === date && !props.blocks.some((b) => b.id === e.id))
           .map((e, i) => (
-            <div key={`b${i}`} className={`cev ${blockClass('event', 'planned')}`} style={{ top: y(e.start), height: Math.max(13, y(e.end) - y(e.start)) }}>
+            <div key={`b${i}`} className={`cev ${blockClass('event', 'planned')}`} style={{ top: y(e.start), height: drawnHeight(e, hour) }}>
               {e.title || 'Busy'}
             </div>
           ))}
         {props.info
           .filter((e) => e.date === date)
           .map((e, i) => (
-            <div key={`i${i}`} className={`cev ${blockClass('info', 'planned')}`} style={{ top: y(e.start), height: y(e.end) - y(e.start) }}>
+            <div key={`i${i}`} className={`cev ${blockClass('info', 'planned')}`} style={{ top: y(e.start), height: drawnHeight(e, hour) }}>
               {e.title}
             </div>
           ))}
@@ -267,9 +267,9 @@ export function DragDay(props: {
                 const unschedule = props.onUnschedule && (() => props.onUnschedule!(b));
                 return handle(b.id, b.title, b.kind, b, b.id !== props.selected, { change: (s) => props.onChange(b, s), commit: true, open: () => props.onOpen(b.id), enter: () => props.onOpen(b.id), ...(unschedule ? { unschedule } : {}) }, column);
               }
-              const h = Math.max(13, y(b.end) - y(b.start));
+              const h = y(b.end) - y(b.start);
               return (
-                <div key={b.id} className={`cev ${fixedLook(b, h < 24)}${h < 24 ? ' compact' : ''}`} style={{ top: y(b.start), height: h, ...column?.style }}>
+                <div key={b.id} className={`cev ${fixedLook(b, h < 24)}${h < 24 ? ' compact' : ''}`} style={{ top: y(b.start), height: drawnHeight(b, hour), ...column?.style }}>
                   <BlockMarks state={blockState({ result: b.result, ended: b.ended, now: b.now })} short={h < 24} look={LOOK[b.kind]} />
                   <OutcomeTag result={b.result} />
                   <span className="blktitle">{b.title}</span>

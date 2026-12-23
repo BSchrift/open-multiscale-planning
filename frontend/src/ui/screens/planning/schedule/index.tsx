@@ -57,7 +57,7 @@ import { CalendarPage, PlacingBar } from '../../../components/ds/Calendar';
 import { ZoomButtons } from '../../../components/CalendarZoom';
 import { ZOOM } from '../../../components/zoom';
 import type { PlanningData, WeekModel } from '../model';
-import { useNewTask } from '../WeekFit';
+import { ContinueSecondary, useNewTask } from '../WeekFit';
 import { pickChange } from '../pick/PickStep';
 import type { SuggestedTime } from '../pick/PickStep';
 import { scheduleModel } from './model';
@@ -862,6 +862,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
 
   return (
     <>
+      <ContinueSecondary on={!none} />
       <div className="scroll">
         <div className="stack8">
           {slot}

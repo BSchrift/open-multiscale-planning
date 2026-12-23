@@ -1014,6 +1014,7 @@ button.lrowtitle:focus-visible::after {
   top: var(--border-hairline);
   left: calc(var(--space-2) + var(--space-1));
   padding-inline: var(--space-1);
+  border-radius: var(--radius-block);
   background: var(--card);
   color: var(--ink-2);
   font-size: var(--fs-caption);
@@ -1021,6 +1022,10 @@ button.lrowtitle:focus-visible::after {
   white-space: nowrap;
   transform: translateY(-50%);
   pointer-events: none;
+}
+
+.nowwords > span {
+  display: block;
 }
 
 /* FlowFrame: the top row, the step tabs with the primary at their end on desktop, the fit line and the bottom bar. */

@@ -36,8 +36,10 @@ interface FitHooks {
 }
 
 export interface NextName {
-  label: string;
+  label?: string;
   describedBy?: string;
+  /** Continue steps down to secondary while the step's own control takes the fill, as Place here does on Schedule. */
+  secondary?: boolean;
 }
 
 export const FitContext = createContext<FitHooks>({ preview: () => {}, add: () => {}, newTask: () => {}, next: () => {} });
@@ -49,7 +51,13 @@ export function useNextName(name: NextName) {
     hooks.next(name);
     return () => hooks.next(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name.label, name.describedBy]);
+  }, [name.label, name.describedBy, name.secondary]);
+}
+
+/** For a step: Continue steps down to secondary while `on`, as the step's own control takes the fill. */
+export function ContinueSecondary(props: { on: boolean }) {
+  useNextName(props.on ? { secondary: true } : {});
+  return null;
 }
 
 /** For a step: what + Add offers while it's showing. Each item's action is read when it's picked. */

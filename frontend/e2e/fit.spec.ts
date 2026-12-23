@@ -162,6 +162,16 @@ test('in a short window, and at the largest text on phone, Capture and a task po
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await capture.getByRole('combobox', { name: /^Capture to/ }).fill('Order flour');
   await inReach(capture.getByRole('button', { name: 'Save', exact: true }));
+  if (!phone) {
+    // With a day and the details open the palette still fits the window: its body scrolls between the name and the foot.
+    await capture.getByRole('button', { name: 'Add details' }).click();
+    await capture.getByRole('button', { name: 'Add day' }).click();
+    const { height } = page.viewportSize()!;
+    const box = (await capture.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
+    await capture.getByRole('textbox', { name: 'Description' }).scrollIntoViewIfNeeded();
+    for (const control of [capture.getByRole('combobox', { name: /^Capture to/ }), capture.getByRole('button', { name: 'Save', exact: true })]) await expect(control).toBeInViewport({ ratio: 1 });
+  }
   await capture.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(capture).toHaveCount(0);
   await nav(page).getByRole('button', { name: /^Inbox/ }).click();

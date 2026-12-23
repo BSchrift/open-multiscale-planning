@@ -27,6 +27,7 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
   const { rows, before = [], day, today, big } = props;
   const titleId = useId();
   const listId = useId();
+  const doneId = useId();
   const band = useRef<HTMLElement>(null);
   const head = useRef<HTMLButtonElement>(null);
   const empty = !rows.length && !before.length;
@@ -161,12 +162,12 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
             {shown.length > 0 && <ul className="dllist">{shown.map(draw)}</ul>}
             <AddLine day={day} today={today}>
               {done.length > 0 && more === 0 && (
-                <Button variant="quiet" className="dldone" type="button" aria-expanded={showDone} onClick={() => (showDone || opens(), setShowDone(!showDone))}>
+                <Button variant="quiet" className="dldone" type="button" aria-expanded={showDone} aria-controls={doneId} onClick={() => (showDone || opens(), setShowDone(!showDone))}>
                   {done.length} done
                 </Button>
               )}
             </AddLine>
-            <Fold open={showDone && more === 0 && done.length > 0}>
+            <Fold open={showDone && more === 0 && done.length > 0} id={doneId}>
               <ul className="dllist">{done.map(draw)}</ul>
             </Fold>
         </Fold>

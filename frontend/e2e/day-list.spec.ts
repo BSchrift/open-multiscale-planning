@@ -164,6 +164,44 @@ test.describe('phone', () => {
     });
   });
 
+  test('the last row under "1 done" unticked from the keyboard, focus goes with it to its circle, and the page stays where it is', async ({ page }) => {
+    const some = new Set(['t-books', 't-plants']);
+    await open(page, NOTHING.map((s) => (some.has(s.id!) ? SEEDS.find((x) => x.id === s.id)! : s)));
+    await settled(page);
+    const today = page.locator('.pane[aria-label="Today"]');
+    await list(page).getByRole('button', { name: '1 done' }).tap();
+    const plants = list(page).getByRole('checkbox', { name: 'Water the plants done' });
+    await expect(plants).toBeChecked();
+    await expect(list(page).locator('.foldbox[data-moving]')).toHaveCount(0);
+    const top = await today.evaluate((p) => p.scrollTop);
+    await plants.focus();
+    await page.keyboard.press('Space');
+    await expect(list(page).getByRole('button', { name: '1 done' })).toHaveCount(0);
+    // Until what's done has closed, the row is there twice, once out of reach.
+    await expect(list(page).locator('.foldbox[data-moving]')).toHaveCount(0);
+    await expect(plants).not.toBeChecked();
+    await expect(plants).toBeFocused();
+    expect(await today.evaluate((p) => p.scrollTop)).toBeCloseTo(top, 0);
+  });
+
+  test('a row unticked that goes behind "1 more", focus goes to the heading, and the page stays where it is', async ({ page }) => {
+    const some = new Set(['t-books', 't-email', 't-plants']);
+    await open(page, NOTHING.map((s) => (some.has(s.id!) ? SEEDS.find((x) => x.id === s.id)! : s)));
+    await settled(page);
+    await list(page).getByRole('button', { name: '1 done' }).tap();
+    const plants = list(page).getByRole('checkbox', { name: 'Water the plants done' });
+    await expect(list(page).locator('.foldbox[data-moving]')).toHaveCount(0);
+    const today = page.locator('.pane[aria-label="Today"]');
+    const top = await today.evaluate((p) => p.scrollTop);
+    await plants.focus();
+    await page.keyboard.press('Space');
+    await expect(list(page).getByRole('button', { name: '1 more' })).toBeVisible();
+    await expect(list(page).locator('.foldbox[data-moving]')).toHaveCount(0);
+    await expect(plants).toHaveCount(0);
+    await expect(list(page).getByRole('button', { name: /^For today/ })).toBeFocused();
+    expect(await today.evaluate((p) => p.scrollTop)).toBeCloseTo(top, 0);
+  });
+
   test.describe('its rows changing under it, a pinned list stays pinned past a third of the screen, and the page stays put', () => {
     const LONG = 'Ask the plumber about the kitchen tap, the boiler service and whether the radiator in the hall can move';
     // With no estimate, so a tick leaves the week's total above the list on the lines it's on.
@@ -579,6 +617,19 @@ test.describe('desktop', () => {
     await expect(page.getByText(/^Placed Buy stamps, /)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(list(page).getByRole('checkbox', { name: 'Buy stamps done' })).toHaveCount(0);
+  });
+
+  test('the last row under "1 done" unticked, focus goes with it to its circle among the open rows', async ({ page }) => {
+    await open(page);
+    const column = list(page);
+    await column.getByRole('button', { name: '1 done' }).click();
+    const plants = column.getByRole('checkbox', { name: 'Water the plants done' });
+    await expect(plants).toBeChecked();
+    await plants.click();
+    await expect(column.getByRole('button', { name: '1 done' })).toHaveCount(0);
+    await expect(column.locator('.foldbox[data-moving]')).toHaveCount(0);
+    await expect(plants).not.toBeChecked();
+    await expect(plants).toBeFocused();
   });
 
   test('a tick marks a row done with Undo, and focus goes on to the next circle', async ({ page }) => {

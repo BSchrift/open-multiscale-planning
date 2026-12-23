@@ -160,6 +160,25 @@ describe('Fold', () => {
     expect(screen.getByRole('button', { name: 'Disconnect' })).toHaveFocus();
   });
 
+  it('named by a button that goes as it closes, it lets focus go rather than give it to another section', async () => {
+    function Gone() {
+      const [open, setOpen] = useState(true);
+      return (
+        <div>
+          <button type="button" aria-expanded={false}>Other</button>
+          {open && <button type="button" aria-expanded aria-controls="done-list">1 done</button>}
+          <Fold id="done-list" open={open}>
+            <button type="button" onClick={() => setOpen(false)}>Untick</button>
+          </Fold>
+        </div>
+      );
+    }
+    render(<Gone />);
+    moving = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Untick' }));
+    expect(document.body).toHaveFocus();
+  });
+
   it('keeps showing what it showed while it closes, though what it is given has gone', async () => {
     function Panel() {
       const [item, setItem] = useState<string | null>('Buy milk');

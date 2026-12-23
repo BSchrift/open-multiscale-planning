@@ -4,15 +4,17 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { parse } from 'yaml';
 
-const dir = join(import.meta.dirname, '../../.github/workflows');
-const workflows = readdirSync(dir)
+const dir = join(import.meta.dirname, '../../.github');
+const workflows = ['workflows', 'actions']
+  .flatMap((folder) => readdirSync(join(dir, folder), { recursive: true, encoding: 'utf8' }).map((file) => join(folder, file)))
   .filter((file) => file.endsWith('.yml'))
   .map((file) => ({ file, text: readFileSync(join(dir, file), 'utf8') }));
 
-describe('the GitHub Actions workflows, .github/workflows', () => {
+describe("the GitHub Actions workflows, .github/workflows, and the repo's own actions, .github/actions", () => {
   it('pin each action by its commit, with the release it is in a comment beside it', () => {
     for (const { file, text } of workflows) {
-      for (const [line] of text.matchAll(/^\s*(?:- )?uses: .*$/gm)) {
+      // The repo's own actions come from the commit checked out.
+      for (const [line] of text.matchAll(/^\s*(?:- )?uses: (?!\.\/\.github\/actions\/).*$/gm)) {
         assert.match(line, /uses: [\w.-]+\/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)*$/, `${file}: ${line.trim()}`);
       }
     }

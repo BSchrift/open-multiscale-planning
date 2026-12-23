@@ -111,6 +111,18 @@
   overflow-y: auto;
 }
 
+/* The name stays in view too, but for the large text sizes, where it scrolls so the fields have the room. */
+:root:not([data-text='large']) [data-layout='desktop'] .capdesk .capinput {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-raised);
+  background: var(--raised);
+}
+
+:root:not([data-text='large']) [data-layout='desktop'] .capdesk > form {
+  scroll-padding-top: var(--space-16);
+}
+
 [data-layout='desktop'] .capdesk .capfoot {
   position: sticky;
   bottom: 0;

@@ -695,14 +695,15 @@
 }
 
 /* A checkbox (Checkbox): a tick that chooses something, never done, which is the check circle's. Drawn here rather than by
-   the system, so it's the same box in every browser and theme, and as tall as its label's text. */
+   the system, so it's the same box in every browser and theme. */
 .checkbox {
   appearance: none;
   -webkit-appearance: none;
   flex: none;
   box-sizing: border-box;
-  width: max(var(--icon-md), 1em);
-  height: max(var(--icon-md), 1em);
+  /* It grows with the text, to the check circle's size. */
+  width: clamp(var(--icon-md), 1em, 28px);
+  height: clamp(var(--icon-md), 1em, 28px);
   margin: 0;
   border: var(--border-hairline) solid var(--line);
   border-radius: var(--radius-block);

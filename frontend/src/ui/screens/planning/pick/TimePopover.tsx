@@ -311,15 +311,15 @@ export function TimePopover(props: {
             {error || said}
           </div>
         )}
-        <div className="row">
-          {/* Leaving unsaved focuses Save, which then reads why. */}
-          <Button ref={saveRef} {...btn} variant="primary" type="button" aria-describedby={error || said ? `${id}-said` : undefined} onClick={save}>
-            Save
-          </Button>
-          <Button {...btn} type="button" onClick={props.onClose}>
-            Cancel
-          </Button>
-        </div>
+      </div>
+      <div className="row">
+        {/* Leaving unsaved focuses Save, which then reads why. */}
+        <Button ref={saveRef} {...btn} variant="primary" type="button" aria-describedby={error || said ? `${id}-said` : undefined} onClick={save}>
+          Save
+        </Button>
+        <Button {...btn} type="button" onClick={props.onClose}>
+          Cancel
+        </Button>
       </div>
     </Popover>
   );

@@ -45,16 +45,17 @@ export interface NextName {
 export const FitContext = createContext<FitHooks>({ preview: () => {}, add: () => {}, newTask: () => {}, next: () => {} });
 
 /** For a step: names Continue in full while it's showing, such as with what still needs you, or gives its own primary. */
-export function useNextName(name: NextName) {
+export function useNextName(name: NextName | null) {
   const hooks = useContext(FitContext);
   const latest = useRef(name);
   latest.current = name;
   useEffect(() => {
+    if (!latest.current) return;
     const { own } = latest.current;
-    hooks.next({ ...latest.current, ...(own ? { own: { ...own, run: () => latest.current.own?.run() } } : {}) });
+    hooks.next({ ...latest.current, ...(own ? { own: { ...own, run: () => latest.current?.own?.run() } } : {}) });
     return () => hooks.next(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name.label, name.describedBy, name.own?.text, name.own?.label]);
+  }, [!name, name?.label, name?.describedBy, name?.own?.text, name?.own?.label]);
 }
 
 /** For a step: what + Add offers while it's showing. Each item's action is read when it's picked. */

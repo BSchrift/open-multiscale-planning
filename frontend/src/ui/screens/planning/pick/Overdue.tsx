@@ -128,13 +128,9 @@ export function MilestoneChoices(props: ListProps & { plan: ProjectPlan; milesto
 export function LateHead(props: { group: PickGroup; id?: string }) {
   const { group: g } = props;
   return (
-    <h4 id={props.id} className="gh">
+    <h4 id={props.id} className="gh" aria-label={`Milestone: ${g.milestone!.title}, Overdue`}>
       <MilestoneDiamond {...(g.state ? { state: g.state } : {})} />
-      <span className="sr">Milestone:</span>{' '}
-      <span>
-        {g.milestone!.title}
-        <span className="sr">,</span>
-      </span>{' '}
+      <span className="sr">Milestone:</span> <span>{g.milestone!.title}</span>{' '}
       <Pill tone="red">Overdue</Pill>
     </h4>
   );

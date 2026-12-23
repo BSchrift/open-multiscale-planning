@@ -42,7 +42,7 @@ const TIPS: Record<string, { on?: 'desktop'; words: RegExp; show(page: Page, pho
   'About stretches': {
     words: /^A stretch is the time between planning ahead\./,
     show: async (page) => {
-      await open(page, book);
+      await open(page, [...book, { type: 'settings', id: 'settings', fields: { plan_cadence: null } }]);
       await go(page, 'Plan');
       return page.getByRole('region', { name: 'No stretch yet' });
     },

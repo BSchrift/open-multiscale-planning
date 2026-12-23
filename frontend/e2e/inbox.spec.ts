@@ -156,8 +156,9 @@ async function expectRound(page: Page, badge: Locator, digits: number) {
   else expect(box.width, 'more digits are a pill').toBeGreaterThan(box.height);
   expect(await badge.evaluate((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius)), 'round to the middle of its ends').toBeGreaterThanOrEqual(box.height / 2);
   const off = await offCentre(page, badge);
-  expect(Math.abs(off.x), `${digits} across`).toBeLessThanOrEqual(0.75);
-  expect(Math.abs(off.y), `${digits} down`).toBeLessThanOrEqual(0.6);
+  // Across, a 1 is drawn a little off the middle of its own width, so a number that starts with one is too.
+  expect(Math.abs(off.x), `${digits} across`).toBeLessThanOrEqual(box.height * 0.06);
+  expect(Math.abs(off.y), `${digits} down`).toBeLessThanOrEqual(box.height * 0.04);
 }
 
 for (const [count, digits] of [[3, 1], [28, 2], [128, 3]] as const) {

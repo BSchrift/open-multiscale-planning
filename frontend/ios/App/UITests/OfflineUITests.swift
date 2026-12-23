@@ -188,7 +188,7 @@ extension SignedInUITests {
         app.tapWeb("Add to One offs")
         exists(app.webText("Added \(oneOff) to One offs."))
         // Process goes on to the next item, which a deployment's Inbox may hold besides this run's.
-        app.tapWeb("Exit")
+        app.tapWeb("Close")
         onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
         app.tapWeb("Sync now")

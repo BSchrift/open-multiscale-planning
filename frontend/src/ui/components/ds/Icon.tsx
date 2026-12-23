@@ -163,6 +163,14 @@ const PATHS = {
     </>
   ),
   live: <circle className="fc" cx="12" cy="12" r="4.5" />,
+  pause: <path d="M9 6v12M15 6v12" />,
+  play: <path d="M8.5 5.5v13l10-6.5z" />,
+  dropped: (
+    <>
+      <circle cx="12" cy="12" r="7.5" />
+      <path d="M8 12h8" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

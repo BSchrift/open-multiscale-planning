@@ -1,7 +1,7 @@
 // Adding to next week from Process, Capture, and in Pick to the week after the one planned, named by its dates: the same
 // week pick dated a week later, so that week's planning opens with the task already picked. At desktop and phone size.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { processTo } from './journeys/journey';
 import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
@@ -74,22 +74,22 @@ test('processes an item to next week, then plans next week and finds it already 
   expect(errors).toEqual([]);
 });
 
-test('Option+N chooses Next week from the place field, types nothing there, and says what it chose', async ({ page }, info) => {
+test('Option+N chooses Next week from the place field, leaves focus there, and says what it chose', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'Keys are for the desktop card.');
   const errors = await processInbox(page, false);
-  const field = page.getByRole('combobox', { name: 'Where it goes' });
+  const field = card(page).getByRole('button', { name: 'Where it goes, Choose' });
   await expect(field).toBeFocused();
   await page.keyboard.press('Alt+KeyN');
   await expect(card(page).getByRole('button', { name: 'Add to next week' })).toHaveAttribute('aria-pressed', 'true');
   await expect(card(page).locator('.pxweeksaid')).toHaveText('Next week');
-  await expect(field).toHaveValue('');
+  await expect(field).toBeFocused();
   await page.keyboard.press('Alt+KeyW');
   await expect(card(page).getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'true');
   await expect(card(page).getByRole('button', { name: 'Add to next week' })).toHaveAttribute('aria-pressed', 'false');
   await expect(card(page).locator('.pxweeksaid')).toHaveText('This week');
   await page.keyboard.press('Alt+KeyW');
   await expect(card(page).locator('.pxweeksaid')).toHaveText('No week');
-  await expect(field).toHaveValue('');
+  await expect(field).toBeFocused();
   expect(errors).toEqual([]);
 });
 

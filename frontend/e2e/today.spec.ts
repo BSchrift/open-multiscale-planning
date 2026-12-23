@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { formatClock } from '../src/core/clock';
 import { expectTapTarget, grabMouse, openSeeded, overNowLine, planCard, saved, settled, skipPlanningOnToday, touchDrag, wobblyClick } from './seed';

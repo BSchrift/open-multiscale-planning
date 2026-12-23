@@ -1,28 +1,11 @@
-// The one sentence every answer to a block toasts, wherever it was answered: the corner card, the Now card, the
-// blocks-to-answer sheet, a popup or a notification. Past-tense verb first, the block named, the answer after a colon,
-// and any minutes in full words, since a screen reader says '45m' as 45 meters.
-
-import type { Minutes } from './types';
+// The words for answering a block, one set for the buttons, the toasts and the notifications: Done, Partly and Not done
+// for a task's block; Did it, Some and Skipped for a practice's.
 
 export type BlockAnswer = 'done' | 'partly' | 'notdone';
 
-/** '30 minutes', '1 hour 15 minutes'. */
-export function minutesSaid(minutes: Minutes): string {
-  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return [h ? unit(h, 'hour') : '', m || !h ? unit(m, 'minute') : ''].filter(Boolean).join(' ');
-}
+const WORDS: Record<'task' | 'practice', Record<BlockAnswer, string>> = {
+  task: { done: 'Done', partly: 'Partly', notdone: 'Not done' },
+  practice: { done: 'Did it', partly: 'Some', notdone: 'Skipped' },
+};
 
-/**
- * 'Answered Write the report: done.', 'Answered Write the report: partly, 45 minutes left in To schedule.', and for a
- * practice 'Answered Feed the starter: some, 20 minutes done.' `verb` is the owner's word for answering a block.
- */
-export function answeredSaid(name: string, answer: BlockAnswer, opts: { practice?: boolean; minutes?: Minutes; verb?: string } = {}): string {
-  const verb = opts.verb ?? 'Answered';
-  const minutes = opts.minutes ?? 0;
-  const tail = opts.practice
-    ? { done: 'did it', partly: `some, ${minutesSaid(minutes)} done`, notdone: 'skipped' }[answer]
-    : { done: 'done', partly: `partly, ${minutesSaid(minutes)} left in To schedule`, notdone: 'not done' }[answer];
-  return `${verb} ${name}: ${tail}.`;
-}
+export const answerWord = (answer: BlockAnswer, practice = false) => WORDS[practice ? 'practice' : 'task'][answer];

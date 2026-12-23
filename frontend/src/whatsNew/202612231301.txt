@@ -1,0 +1,1 @@
+Process picks where an item goes from one place list, and keeps three choices under the card.

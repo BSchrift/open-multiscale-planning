@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, readRecord } from './seed';
 import type { Seed } from './seed';
@@ -42,8 +42,7 @@ test('an Inbox item saved as a note is found by search, opened, deleted, restore
   await page.locator(".pane[aria-label='Inbox']:visible").getByRole('button', { name: 'Process 2 items' }).click();
 
   // At the foot of the place list, under the field on desktop and in its sheet on phone.
-  if (phone) await card(page).getByRole('button', { name: /^Where it goes/ }).click();
-  else await page.getByRole('combobox', { name: 'Where it goes' }).click();
+  await card(page).getByRole('button', { name: /^Where it goes/ }).click();
   const save = page.getByRole('option', { name: /^Save as a note…/ });
   if (phone) await expectTapTarget(save);
   await page.screenshot({ path: info.outputPath('process.png'), fullPage: true, animations: 'disabled' });
@@ -110,8 +109,7 @@ test("a note attached to a project shows on its goal's card and its page, and on
   ]);
   await nav(page).getByRole('button', { name: phone ? 'Inbox, 1 to sort' : 'Inbox' }).click();
   await page.locator(".pane[aria-label='Inbox']:visible").getByRole('button', { name: 'Process 1 item' }).click();
-  if (phone) await card(page).getByRole('button', { name: /^Where it goes/ }).click();
-  else await page.getByRole('combobox', { name: 'Where it goes' }).click();
+  await card(page).getByRole('button', { name: /^Where it goes/ }).click();
   await page.getByRole('option', { name: /^Save as a note…/ }).click();
   await page.getByRole('combobox', { name: 'Attach note to' }).fill('kitchen');
   await page.keyboard.press('Enter');

@@ -16,6 +16,7 @@ import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
+import { useLeave } from './useLeave';
 
 export type HomeKind = Home['kind'];
 
@@ -41,6 +42,8 @@ export function HomeForm(props: {
   /** Makes the home. True once it's saved; a failed save keeps the form as it was. */
   onSave(home: Home): Promise<boolean>;
   onClose(): void;
+  /** How a press outside or Esc leaves it: with changes it stays and says so. */
+  leaveRef?: { current: (() => void) | null };
 }) {
   const { layout, clock } = useApp();
   const phone = layout === 'phone';
@@ -97,6 +100,11 @@ export function HomeForm(props: {
     return () => field.removeEventListener('keydown', onKey);
   }, [newGoal === null]);
 
+  const changed =
+    title !== (props.name ?? props.item) || goal !== props.goal || !!newGoal?.trim() || start !== on || end !== props.end || target !== 30 || per !== 'day';
+  const { saveRef, leave } = useLeave(changed, props.onClose, setError);
+  if (props.leaveRef) props.leaveRef.current = leave;
+
   const change = <T,>(set: (value: T) => void) => (value: T) => {
     set(value);
     setError('');
@@ -126,15 +134,9 @@ export function HomeForm(props: {
   };
 
   const btn = { size: 'compact' as const };
-  const label = `New ${kind}`;
+  const label = `Add ${kind}`;
   // Adding the item is the next step, so a project's button only makes it.
   const submit = kind === 'project' ? 'Add project' : onCard || filing ? `Add ${kind}` : `Make it a ${kind}`;
-  const cap = (k: string) =>
-    !phone && (
-      <kbd className="keycap" aria-hidden="true">
-        {k}
-      </kbd>
-    );
   const ruleText = `${formatMinutes(target)} a ${per}`;
 
   const form = (
@@ -188,7 +190,7 @@ export function HomeForm(props: {
           )
         ) : (
           <div className="popfield">
-            <label htmlFor={goalId}>New goal name</label>
+            <label htmlFor={goalId}>Goal name</label>
             <div className="row nowrap">
               <input maxLength={MAX_TITLE} id={goalId} ref={goalRef} className="field grow" {...tie.field(!!title.trim() && !newGoal.trim())} autoFocus value={newGoal} onChange={(event) => change(setNewGoal)(event.target.value)} />
               <Button {...btn} className="iconbtn" type="button" aria-label="Cancel new goal" onClick={() => setNewGoal(null)}>
@@ -213,9 +215,9 @@ export function HomeForm(props: {
           <div className="row homeline">
             <span>{`${start === on ? 'Today' : formatDate(start)} to ${formatDate(end)}`}</span>
             <span aria-hidden="true">·</span>
-            <button className="link" type="button" aria-label="Change dates" onClick={() => setDates(true)}>
+            <Button variant="link" type="button" aria-label="Change dates" onClick={() => setDates(true)}>
               Change
-            </button>
+            </Button>
           </div>
         ))}
       {kind === 'practice' &&
@@ -243,9 +245,9 @@ export function HomeForm(props: {
           <div className="row homeline">
             <span>{ruleText}</span>
             <span aria-hidden="true">·</span>
-            <button className="link" type="button" aria-label="Change time" onClick={() => setTiming(true)}>
+            <Button variant="link" type="button" aria-label="Change time" onClick={() => setTiming(true)}>
               Change
-            </button>
+            </Button>
           </div>
         ))}
       {kind === 'goal' && (
@@ -270,13 +272,11 @@ export function HomeForm(props: {
         </div>
       )}
       <div className="row homeacts">
-        <Button {...btn} variant="primary" className="grow" type="submit">
+        <Button {...btn} ref={saveRef} variant="primary" className="grow" type="submit" keys={phone ? undefined : 'Enter'}>
           {submit}
-          {cap('↩')}
         </Button>
-        <Button {...btn} type="button" onClick={props.onClose}>
+        <Button {...btn} type="button" keys={phone ? undefined : 'Escape'} onClick={props.onClose}>
           Cancel
-          {cap('esc')}
         </Button>
       </div>
     </form>
@@ -284,7 +284,7 @@ export function HomeForm(props: {
 
   if (!phone) return form;
   return (
-    <Sheet label={label} tall onClose={props.onClose}>
+    <Sheet label={label} tall onClose={leave}>
       {form}
     </Sheet>
   );

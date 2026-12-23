@@ -4,25 +4,31 @@
 
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { ActionBar } from './Bars';
 import { Button } from './Button';
 import { ChoiceField } from './Choice';
+import './parts.css';
+
+/** Whether a Yes drops or deletes, from its own verb: 'Yes, drop', 'Drop milestone', 'Yes, delete and sign in'. */
+export const dropsOrDeletes = (yes: string) => /^(?:yes, )?(?:drop|delete)\b/i.test(yes);
 
 /**
- * The question as heading, one line of what goes, Yes by its verb and a secondary Cancel. Yes is destructive and filled
- * for Drop, Delete and Switch accounts, and primary for every other question. An alertdialog labelled by the question and
- * described by its line; focus starts on Cancel, so Enter after Delete… cancels, and Esc backs out. `choice` is its one
- * optional choice, stacked, such as where a dropped milestone's open tasks go.
+ * The question as heading, one line of what goes, a secondary Cancel and Yes, in an ActionBar. Yes takes its look from
+ * its verb: destructive and filled to drop or delete, which Switch accounts' 'Yes, delete and sign in' does too, and
+ * primary for every other question. An alertdialog labelled by the question and described by its line; focus starts on
+ * Cancel, so Enter after Delete… cancels, and Esc backs out. `choice` is its one optional choice, stacked, such as where
+ * a dropped milestone's open tasks go. In place on a page or in a sheet, it's the same.
  */
 export function ConfirmQuestion<T extends string>(props: {
   question: string;
   line?: ReactNode;
   yes: string;
-  destructive?: boolean;
   onYes(): void;
   onCancel(): void;
   choice?: { label: string; options: readonly (readonly [T, string])[]; value: T; onChange(value: T): void };
 }) {
   const id = useId();
+  const drops = dropsOrDeletes(props.yes);
   return (
     <div
       className="confirmq"
@@ -38,15 +44,19 @@ export function ConfirmQuestion<T extends string>(props: {
       <h2 id={`${id}-q`}>{props.question}</h2>
       {props.line && <p id={`${id}-l`}>{props.line}</p>}
       {props.choice && <ChoiceField form="stacked" {...props.choice} />}
-      <div className="confirmbtns">
-        <Button variant={props.destructive ? 'destructive' : 'primary'} filled={props.destructive} onClick={props.onYes}>
-          {props.yes}
-        </Button>
-        {/* The safe answer takes focus, so Enter cancels. */}
-        <Button autoFocus onClick={props.onCancel}>
-          Cancel
-        </Button>
-      </div>
+      <ActionBar
+        // The safe answer takes focus, so Enter cancels.
+        secondary={
+          <Button type="button" autoFocus keys="Escape" onClick={props.onCancel}>
+            Cancel
+          </Button>
+        }
+        primary={
+          <Button type="button" variant={drops ? 'destructive' : 'primary'} filled={drops} onClick={props.onYes}>
+            {props.yes}
+          </Button>
+        }
+      />
     </div>
   );
 }

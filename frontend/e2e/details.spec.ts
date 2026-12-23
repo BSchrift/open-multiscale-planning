@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectBelongs, expectTapTarget, go, openSeeded, pane } from './seed';
 import { closeWaiting, nowCard, openBlock, phoneView, waitingSheet } from './today';

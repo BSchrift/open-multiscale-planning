@@ -168,13 +168,13 @@ describe('tags on the card, on desktop', () => {
     await userEvent.keyboard('{Escape}');
 
     // The card's Undo puts the item back as it arrived.
-    await userEvent.click(btn('Undo and go back'));
+    await userEvent.click(btn('Undo'));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'i2'))?.tags ?? null).toBeNull());
 
     // Filed, it keeps its tags.
-    await userEvent.click(btn('Undo and go back'));
+    await userEvent.click(btn('Undo'));
     expect(title()).toHaveTextContent('Book the car service');
-    await userEvent.type(within(card()).getByRole('combobox', { name: 'Where it goes' }), 'One offs{Enter}{Enter}');
+    await userEvent.type(within(card()).getByRole('button', { name: /^Where it goes, / }), 'One offs{Enter}{Enter}');
     await waitFor(async () => expect(await getRecord(t.db, 'task', 'i1')).toMatchObject({ kind: 'one_off', tags: ['errands', 'calls'] }));
   });
 

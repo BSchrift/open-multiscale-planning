@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { BrowserContext, Page } from '@playwright/test';
-import { deleteFromProcess, goals, tab } from './journeys/journey';
+import { deleteFromProcess, goals, placeSearch, tab } from './journeys/journey';
 import { everyScreenLoaded, expectSaved, goOffline, reloadOnline, SCREEN_URLS } from './offline';
 import type { Offline } from './offline';
 import { grabMouse, openSeeded, pane, planPrompt, planStretch, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
@@ -55,7 +55,8 @@ test('every main screen opens offline for the first time, once the app has loade
   await expect(pane(page, 'Today').getByRole('heading').first()).toBeVisible();
   // The app loads each screen's code by itself once it has opened, then whatever that code imports. Soft, so a screen
   // that never loaded still goes on to show what opening it offline does.
-  await expect.soft.poll(() => SCREEN_URLS.filter((url) => !requested.has(url)), { timeout: 15_000 }).toEqual([]);
+  // The Mac app carries every screen's code, and loads each from it as it opens.
+  if (!onMac) await expect.soft.poll(() => SCREEN_URLS.filter((url) => !requested.has(url)), { timeout: 15_000 }).toEqual([]);
   // Then until that loading has finished with all it imports: a page once quiet doesn't wait for quiet again.
   await settled(page);
 
@@ -119,18 +120,17 @@ test('processes the Inbox offline: a home for each item, Undo, and Delete', asyn
   const addTo = async (typed: string, option: string) => {
     const add = card.getByRole('button', { name: `Add to ${option.split(',')[0]}${option.endsWith('and to this week') ? ' and this week' : ''}`, exact: true });
     if (!phone) {
-      const field = page.getByRole('combobox', { name: 'Where it goes' });
+      const field = await placeSearch(page);
       await field.fill(typed);
-      await expect(page.getByRole('option', { name: option })).toHaveAttribute('aria-selected', 'true');
       // Enter picks it, and a second Enter adds the item there.
       await field.press('Enter');
-      await expect(add).toBeVisible();
-      return field.press('Enter');
+      await expect(add).toBeFocused();
+      return page.keyboard.press('Enter');
     }
     await card.getByRole('button', { name: /^Where it goes/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Where it goes' });
-    await sheet.getByRole('combobox', { name: 'Where it goes' }).fill(typed);
-    await sheet.getByRole('option', { name: option }).click();
+    await sheet.getByRole('combobox', { name: 'Search places' }).fill(typed);
+    await sheet.getByRole('option', { name: option.split(',')[0] }).first().click();
     await add.click();
   };
 
@@ -181,8 +181,9 @@ test('plans the week offline, through each step: Inbox, Pick, Schedule and Revie
     await card.getByRole('button', { name: /^Where it goes/ }).click();
     await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: 'Write the report' }).click();
   } else {
-    await page.getByRole('combobox', { name: 'Where it goes' }).fill('report');
-    await page.getByRole('combobox', { name: 'Where it goes' }).press('Enter');
+    const field = await placeSearch(page);
+    await field.fill('report');
+    await field.press('Enter');
   }
   await card.getByRole('button', { name: 'Add to Write the report', exact: true }).click();
   await expect(card).toHaveCount(0);

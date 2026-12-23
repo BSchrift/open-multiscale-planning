@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { processTo } from './journeys/journey';
+import { placeSearch, processTo } from './journeys/journey';
 import { openSeeded, pane, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 
@@ -116,9 +116,8 @@ test('Inbox clear holds a moment and fades quickly; a tap on it puts it away at 
   const addLast = async () => {
     await inbox.getByRole('button', { name: 'Process 1 item' }).click();
     const add = card(page).getByRole('button', { name: 'Add to One offs', exact: true });
-    const picker = page.getByRole('combobox', { name: 'Where it goes' });
+    const picker = await placeSearch(page);
     if (phone) {
-      await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
       await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: 'One offs' }).click();
     } else {
       await picker.fill('One offs');

@@ -48,7 +48,7 @@ async function seed(w: Writer) {
 }
 
 const card = () => screen.getByRole('dialog', { name: 'Process Inbox' });
-const picker = () => within(card()).getByRole('combobox', { name: 'Where it goes' });
+const picker = () => within(card()).getByRole('button', { name: /^Where it goes, / });
 
 /**
  * Presses a button whose step saves, and lets the save finish as another render draws the card it's leaving, outside
@@ -77,5 +77,5 @@ it('focus lands in Add to on the card a step goes to, even when its save finishe
   await userEvent.click(picker());
   await userEvent.click(within(card()).getByRole('option', { name: 'One offs' }));
   await step('Add to One offs', 'Fix the gate');
-  await step('Undo and go back', 'Call the bank');
+  await step('Undo', 'Call the bank');
 });

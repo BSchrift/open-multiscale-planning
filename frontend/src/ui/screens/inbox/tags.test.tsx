@@ -120,7 +120,7 @@ describe.each(['desktop', 'phone'] as const)('tags in the Inbox, on %s', (layout
     await userEvent.click(screen.getByRole('button', { name: 'Select all shown (3)' }));
     expect(screen.getByText('3 selected')).toHaveAttribute('role', 'status');
     await userEvent.click(screen.getByRole('button', { name: 'Add to…' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'One offs' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'One offs' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'i3'))?.kind).toBe('one_off'));
     expect((await getRecord(t.db, 'task', 'i1'))?.kind).toBe('one_off');
     expect((await getRecord(t.db, 'task', 'i4'))?.kind).toBe('inbox');

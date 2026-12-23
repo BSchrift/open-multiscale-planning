@@ -120,7 +120,7 @@ const rows: Row[] = [
     async open() {
       const t = await renderScreen('process', { seed, presentation: 'overlay' });
       await screen.findByRole('heading', { name: 'Call the bank' });
-      await userEvent.type(screen.getByRole('combobox', { name: 'Where it goes' }), 'New{Enter}');
+      await userEvent.type(screen.getByRole('button', { name: /^Where it goes, / }), 'Zebra{Enter}');
       const form = within(screen.getByRole('dialog', { name: 'Process Inbox' })).getByRole('form');
       await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Goal' }), 'Learn to bake bread');
       const field = within(form).getByLabelText('Name');
@@ -132,12 +132,12 @@ const rows: Row[] = [
     async open() {
       const t = await renderScreen('process', { seed, presentation: 'overlay' });
       await screen.findByRole('heading', { name: 'Call the bank' });
-      const picker = screen.getByRole('combobox', { name: 'Where it goes' });
+      const picker = screen.getByRole('button', { name: /^Where it goes, / });
       await userEvent.type(picker, 'sourdough{Enter}');
       // Option M, which types another character on a Mac.
       fireEvent.keyDown(picker, { key: '∂', code: 'KeyM', altKey: true });
       const card = screen.getByRole('dialog', { name: 'Process Inbox' });
-      const field = within(card).getByRole('textbox', { name: 'New milestone name' });
+      const field = within(card).getByRole('textbox', { name: 'Milestone name' });
       const submit = async () => {
         await userEvent.type(field, '{Enter}');
         await userEvent.click(within(card).getByRole('button', { name: 'Add to Bake a sourdough loaf' }));

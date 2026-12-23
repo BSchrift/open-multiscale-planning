@@ -2,7 +2,7 @@
 // straight away, once it has moved past a click's wobble, and a finger only after a hold, so a swipe still scrolls. A
 // hand that shifts a few pixels while clicking still clicks, whether or not the block can move.
 
-import { expect, test } from '@playwright/test';
+import { chooseFromMenu, expect, menuShown, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, settled, touchDrag, withClockStill, wobblyClick as wobbleAt } from './seed';
 import { openBlock, todayRead } from './today';
@@ -228,6 +228,14 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
     await shot('today-menu-move');
     await menu('Move to').getByRole('menuitem', { name: 'Back', exact: true }).tap();
     await menu('Write the report').getByRole('menuitem', { name: 'Done' }).tap();
+  } else if (onMac) {
+    // macOS draws the menu, with the same items in its title case, and the test chooses Done from it.
+    await report.scrollIntoViewIfNeeded();
+    await chooseFromMenu(page, 'Done');
+    await report.click({ button: 'right' });
+    await expect
+      .poll(() => menuShown(page))
+      .toEqual(['Done', 'Start Now', { 'Move To': ['Next Free Time, 5pm', 'Tomorrow, 4pm', '-', 'Choose a Time'] }, 'Open', '-', 'Remove from Calendar', 'Delete Task']);
   } else {
     await report.scrollIntoViewIfNeeded();
     await report.click({ button: 'right' });
@@ -269,10 +277,16 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
   await expect(report).toBeVisible();
 
   // The block under way, which doesn't move, has one too: Pause pauses it, as on the Now card.
-  if (phone) await holdInPlace(page, figures);
-  else await figures.click({ button: 'right' });
-  await expect(menu('Check the figures').getByRole('menuitem')).toHaveText(['Done', 'Pause', 'Open', 'Delete task…']);
-  await (phone ? menu('Check the figures').getByRole('menuitem', { name: 'Pause' }).tap() : menu('Check the figures').getByRole('menuitem', { name: 'Pause' }).click());
+  if (onMac) {
+    await chooseFromMenu(page, 'Pause');
+    await figures.click({ button: 'right' });
+    await expect.poll(() => menuShown(page)).toEqual(['Done', 'Pause', 'Open', '-', 'Delete Task']);
+  } else {
+    if (phone) await holdInPlace(page, figures);
+    else await figures.click({ button: 'right' });
+    await expect(menu('Check the figures').getByRole('menuitem')).toHaveText(['Done', 'Pause', 'Open', 'Delete task…']);
+    await (phone ? menu('Check the figures').getByRole('menuitem', { name: 'Pause' }).tap() : menu('Check the figures').getByRole('menuitem', { name: 'Pause' }).click());
+  }
   await expect(page.getByText('Paused Check the figures')).toBeVisible();
   await expect(page.getByRole('menu')).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -332,10 +346,14 @@ test("Today: Move to, Tomorrow asks first when tomorrow has a block at that time
   if (phone) await holdInPlace(page, report);
   else {
     await report.scrollIntoViewIfNeeded();
+    // macOS draws the menu in the Mac app, so the test chooses from it as the click opens it.
+    await chooseFromMenu(page, 'Tomorrow, 4pm');
     await report.click({ button: 'right' });
   }
-  await press(page.getByRole('menu', { name: 'Write the report' }).getByRole('menuitem', { name: 'Move to' }));
-  await press(page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Tomorrow, 4pm' }));
+  if (!onMac) {
+    await press(page.getByRole('menu', { name: 'Write the report' }).getByRole('menuitem', { name: 'Move to' }));
+    await press(page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Tomorrow, 4pm' }));
+  }
   const ask = page.getByRole('dialog', { name: 'Schedule both at the same time?' });
   await expect(ask).toContainText('Write the report overlaps Paint the fence.');
   await expect(ask.getByRole('button', { name: 'Keep both' })).toBeFocused();

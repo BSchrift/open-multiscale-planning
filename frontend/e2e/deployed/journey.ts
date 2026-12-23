@@ -9,6 +9,7 @@
 
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { placeSearch } from '../journeys/journey';
 import { GRAB_PX } from '../../src/ui/components/weekgrid/holdMs';
 
 /**
@@ -75,18 +76,19 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   const onCard = page.getByRole('button', { name: 'New practice from this item' });
   if (await onCard.isVisible()) await onCard.click();
   else {
-    await page.getByRole('combobox', { name: /^(Where it goes|Add to a project or One offs)$/ }).click();
-    await page.getByRole('option', { name: /^New practice/ }).click();
+    await placeSearch(page);
+    await page.getByRole('option', { name: /^(New|Add) practice/ }).click();
   }
   await page.getByRole('button', { name: 'Make it a practice' }).click();
-  await expect(page.getByText(`${title} is now a practice.`)).toBeVisible();
-  await page.getByRole('button', { name: 'Undo and go back' }).click();
-  await expect(page.getByText(`Undone: ${title} removed. ${title} is back.`)).toBeVisible();
+  // In this release's words or the one before's, which the prod Test step meets, here and below.
+  await expect(page.getByText(`Made ${title} a practice.`).or(page.getByText(`${title} is now a practice.`))).toBeVisible();
+  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^Undo( and go back)?$/ }).click();
+  await expect(page.getByText(/^(Undid|Undone): /)).toBeVisible();
 
   // Add to this week picks it for the week, and puts nothing on the calendar. A pill since the release that added Next
   // week; the switch on the release before, which the prod Test step meets.
   await page.getByRole('button', { name: 'Add to this week' }).or(page.getByRole('switch', { name: 'Add to this week' })).click();
-  await page.getByRole('combobox', { name: /^(Where it goes|Add to a project or One offs)$/ }).fill('One offs');
+  await (await placeSearch(page)).fill('One offs');
   await page.keyboard.press('Enter');
   // Enter picks One offs, and Add to adds the item there; with the week on, the button says so ("Add to One offs and this
   // week"). The release before, which the prod Test step meets, added it on the pick, so Add to is pressed only while the
@@ -98,7 +100,7 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   if (!(await added.isVisible())) await add.click();
   await expect(added).toBeVisible();
   // The second check is on the card now, for the cleanup below to delete.
-  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^(Exit|Close)$/ }).click();
 
   // Week: it waits in To schedule; a suggestion places it, and Undo brings it back.
   await nav.getByRole('button', { name: 'Week' }).click();
@@ -204,7 +206,7 @@ export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Co
       await expect(card).toHaveCount(0);
     }
     // The last one closes this release's Process by itself.
-    if (await process.count()) await process.getByRole('button', { name: 'Close', exact: true }).click();
+    if (await process.count()) await process.getByRole('button', { name: /^(Exit|Close)$/ }).click();
     // On a long history the Inbox can read the delete back after this looks again, and its row, still there, would be
     // pressed again: Process opens on an item it no longer has, so on the rest of the Inbox once it has read it, over
     // the page after this has moved on. That's the page 11 of the first 14 staging runs of the history journey failed

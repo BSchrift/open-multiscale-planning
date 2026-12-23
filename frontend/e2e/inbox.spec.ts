@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { addDetail, deleteFromProcess, fromPlaceList, openProject } from './journeys/journey';
+import { addDetail, deleteFromProcess, fromPlaceList, openProject, placeSearch } from './journeys/journey';
 import { expectTapTarget, openSeeded, settled, textSize } from './seed';
 import type { Seed } from './seed';
 
@@ -152,11 +152,11 @@ test('processes the Inbox one card at a time: one picker for where it goes, and 
   await inboxPane(page).getByRole('button', { name: 'Process 3 items' }).click();
   await expect(card(page).getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
   // Focus starts in the place field, ready to type where the item goes.
-  const field = phone ? card(page).getByRole('button', { name: /^Where it goes/ }) : page.getByRole('combobox', { name: 'Where it goes' });
+  const field = card(page).getByRole('button', { name: /^Where it goes/ });
   await expect(field).toBeFocused();
   await page.screenshot({ path: info.outputPath('process.png') });
   if (phone) {
-    for (const name of ['Where it goes: Search projects or One offs', 'Choose where it goes…', 'Undo and go back', 'Skip', 'Mark done', 'More for Call the bank']) {
+    for (const name of ['Where it goes, Choose', 'Choose where it goes', 'Undo', 'Skip', 'Mark done', 'More for Call the bank']) {
       await expectTapTarget(card(page).getByRole('button', { name, exact: true }));
     }
     for (const name of ['Add to this week', 'Add to next week']) await expectTapTarget(card(page).getByRole('button', { name }));
@@ -165,19 +165,18 @@ test('processes the Inbox one card at a time: one picker for where it goes, and 
   /** Picks a place, typed and Enter on desktop or a tap in the sheet on phone, then adds the item there. */
   const addTo = async (typed: string, option: string) => {
     const add = card(page).getByRole('button', { name: `Add to ${option.split(',')[0]}${option.endsWith('and to this week') ? ' and this week' : ''}`, exact: true });
+    const search = await placeSearch(page);
+    await search.fill(typed);
     if (!phone) {
-      await field.fill(typed);
-      await expect(page.getByRole('option', { name: option })).toHaveAttribute('aria-selected', 'true');
-      await field.press('Enter');
-      // Enter only picks it; the item waits for a second Enter.
-      await expect(add).toBeVisible();
-      return field.press('Enter');
+      await expect(page.locator('.pkopt.lit')).toHaveAccessibleName(new RegExp(`^${option.split(',')[0]}`));
+      await search.press('Enter');
+      // Enter only picks it, on to the button that adds it: the item waits for a second Enter.
+      await expect(add).toBeFocused();
+      return page.keyboard.press('Enter');
     }
-    await field.click();
     const sheet = page.getByRole('dialog', { name: 'Where it goes' });
-    await sheet.getByRole('combobox', { name: 'Where it goes' }).fill(typed);
     for (const row of await sheet.getByRole('option').all()) await expectTapTarget(row);
-    await sheet.getByRole('option', { name: option }).click();
+    await sheet.getByRole('option', { name: option.split(',')[0] }).first().click();
     await add.click();
   };
   const toast = page.locator('.toast');
@@ -211,7 +210,7 @@ test('processes the Inbox one card at a time: one picker for where it goes, and 
   await expect(toast).toContainText('Added Fix the gate to Write the report.');
 
   await deleteFromProcess(page);
-  await expect(card(page).getByRole('alert')).toContainText('Delete this item?');
+  await expect(card(page).getByRole('alertdialog', { name: /^Delete .*\?$/ })).toBeVisible();
   await card(page).getByRole('button', { name: 'Yes, delete' }).click();
   // That was the last: Process closes itself, and a green check over the empty Inbox says so, then fades.
   await expect(card(page)).toHaveCount(0);
@@ -286,9 +285,8 @@ for (const [how, body, reduced] of [['', 0, false], [', with Reduce motion', 0, 
     const inbox = inboxPane(page);
     await inbox.getByRole('button', { name: 'Process 1 item' }).click();
     const add = card(page).getByRole('button', { name: 'Add to One offs', exact: true });
-    const picker = page.getByRole('combobox', { name: 'Where it goes' });
+    const picker = await placeSearch(page);
     if (phone) {
-      await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
       await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: 'One offs' }).click();
     } else {
       await picker.fill('One offs');
@@ -298,7 +296,7 @@ for (const [how, body, reduced] of [['', 0, false], [', with Reduce motion', 0, 
     // The page's clock stopped, so the card goes only when the test says; CSS animations play as they would. Set a
     // second ahead, as the clock runs on while the time is read, and a pause in the past throws.
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
-    await (phone ? add.click() : picker.press('Enter'));
+    await (phone ? add.click() : page.keyboard.press('Enter'));
     const veil = page.locator('.clearveil');
     await expect.poll(async () => (await page.clock.runFor(10), await veil.count())).toBe(1);
     await expect(veil).toHaveText('Inbox clear1 item processed');
@@ -335,20 +333,19 @@ for (const [how, body, reduced] of [['', 0, false], [', with Reduce motion', 0, 
   });
 }
 
-test('a new project from the picker: the form, a Created toast, then a second Enter adds the item', async ({ page }, info) => {
+test('a new project from the picker: the form, an Added toast, then a second Enter adds the item', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page, phone);
   await inboxPane(page).getByRole('button', { name: 'Process 3 items' }).click();
   await expect(card(page).getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
-  if (phone) await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
-  const picker = page.getByRole('combobox', { name: 'Where it goes' });
+  const picker = await placeSearch(page);
   await picker.fill('Fix up the shed');
-  if (phone) await page.getByRole('option', { name: 'New project “Fix up the shed”' }).click();
+  if (phone) await page.getByRole('option', { name: 'Add project “Fix up the shed”' }).click();
   else await picker.press('Enter');
-  const form = page.getByRole('form', { name: 'New project' });
+  const form = page.getByRole('form', { name: 'Add project' });
   await expect(form.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Fix up the shed');
   // Every project sits under a goal, and with none yet, the form opens on a new one's name.
-  const goal = form.getByRole('textbox', { name: 'New goal name' });
+  const goal = form.getByRole('textbox', { name: 'Goal name' });
   await expect(goal).toHaveValue('');
   await expect(form.getByRole('textbox', { name: /Milestone/ })).toHaveCount(0);
   await form.getByRole('button', { name: 'Add project' }).click();
@@ -356,7 +353,7 @@ test('a new project from the picker: the form, a Created toast, then a second En
   await goal.fill('Home');
   await page.screenshot({ path: info.outputPath('process-new-project.png') });
   await form.getByRole('button', { name: 'Add project' }).click();
-  await expect(page.locator('.toast')).toContainText('Created Fix up the shed, under Home.');
+  await expect(page.locator('.toast')).toContainText('Added Fix up the shed under Home.');
   await expect(card(page).getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
   const add = card(page).getByRole('button', { name: 'Add to Fix up the shed' });
   if (!phone) await expect(add).toBeFocused();
@@ -402,8 +399,8 @@ test('edits the item on the card: its title, a description and a link, and Undo 
   await links.getByRole('button', { name: 'Close' }).click();
   await expect(card(page).getByRole('button', { name: 'Links and photos, 1 link' })).toBeVisible();
 
-  await card(page).getByRole('button', { name: 'Undo and go back' }).click();
-  await expect(page.locator('.toast')).toContainText('Call the bank is back as it arrived.');
+  await card(page).getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.locator('.toast')).toContainText('Put Call the bank back as it arrived.');
   await expect(card(page).getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
   await expect(card(page).getByRole('button', { name: /^Links and photos/ })).toHaveCount(0);
   await expect(card(page).locator('.pxdesc')).toHaveCount(0);
@@ -427,10 +424,9 @@ test("a date set on the card goes with the item to a project, warned in the pick
   await card(page).getByRole('button', { name: 'Set date' }).click();
   await expect(card(page).getByRole('button', { name: 'Update date, Feb 10' })).toBeVisible();
 
-  if (phone) await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Where it goes' }).fill('paint');
-  const option = page.getByRole('option', { name: 'Paint the fence, Keep the house, due after the project ends (Jan 31)' });
-  await expect(option.locator('.latewarn')).toHaveText('Due after the project ends (Jan 31)');
+  await (await placeSearch(page)).fill('paint');
+  const option = page.getByRole('option', { name: 'Paint the fence, project, Due after the project ends (Jan 31)' });
+  await expect(option).toContainText('Due after the project ends (Jan 31)');
   await page.screenshot({ path: info.outputPath('process-late.png') });
   // It only warns: the item is added, date and all.
   await (phone ? option.click() : page.keyboard.press('Enter'));
@@ -476,7 +472,7 @@ test('an Inbox row opens its popup from anywhere on it, ends clean, and a hold o
     await row.click({ button: 'right' });
   }
   const menu = page.getByRole('menu', { name: 'Fix the gate' });
-  await expect(menu.getByRole('menuitem')).toHaveText(['Process', 'Open', 'Delete']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['Process', 'Open', 'Delete…']);
   await expect(popup).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('inbox-row-menu.png') });
   await menu.getByRole('menuitem', { name: 'Process' }).click();
@@ -587,9 +583,9 @@ test('select mode adds to a project or One offs, and deletes, many items at once
   await expect(pane.getByRole('status')).toHaveText('2 selected');
   await pane.getByRole('button', { name: 'Add to…' }).click();
   const places = page.getByRole('dialog', { name: 'Add to' });
-  await expect(places.getByRole('button').first()).toHaveAccessibleName('One offs');
+  await expect(places.getByRole('option').first()).toHaveAccessibleName('One offs');
   await page.screenshot({ path: info.outputPath('inbox-add-to.png') });
-  await places.getByRole('button', { name: /^Paint the fence/ }).click();
+  await places.getByRole('option', { name: /^Paint the fence/ }).click();
   await expect(page.getByText('Added 2 items to Paint the fence.')).toBeVisible();
   await expect(rows).toHaveCount(1);
   await expect(pane.getByRole('button', { name: 'Fix the gate', exact: true })).toBeFocused();
@@ -620,7 +616,7 @@ test('select mode adds to a project or One offs, and deletes, many items at once
   await expect(pane.getByRole('status')).toHaveText('0 selected');
   await pane.getByRole('checkbox', { name: 'Fix the gate' }).check();
   await pane.getByRole('button', { name: 'Add to…' }).click();
-  await page.getByRole('dialog', { name: 'Add to' }).getByRole('button', { name: 'One offs' }).click();
+  await page.getByRole('dialog', { name: 'Add to' }).getByRole('option', { name: 'One offs' }).click();
   await expect(page.getByText('Added 1 item to One offs.')).toBeVisible();
   await expect(rows).toHaveCount(2);
   await expect(pane.getByRole('button', { name: 'Buy stamps', exact: true })).toBeFocused();
@@ -636,30 +632,28 @@ test('keyboard shortcuts on the desktop card: with Option or Alt, or alone once 
   await open(page, false);
   await processOne(page, 'Fix the gate');
   await expect(card(page).getByRole('heading', { name: 'Fix the gate', level: 1 })).toBeVisible();
-  const picker = page.getByRole('combobox', { name: 'Where it goes' });
+  const picker = card(page).getByRole('button', { name: /^Where it goes/ });
   await expect(picker).toBeFocused();
-  // In the place field, letters search, Enter picks the lit row, and a second Enter adds the item there.
+  // Enter opens the list, whose search takes letters; Enter picks the lit row, and a second Enter adds the item there.
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('combobox', { name: 'Search places' })).toBeFocused();
   await page.keyboard.type('paint');
   await page.keyboard.press('Enter');
-  await expect(picker).toHaveValue('Paint the fence');
+  await expect(picker).toHaveAccessibleName('Where it goes, Paint the fence');
   await expect(card(page).getByRole('heading', { name: 'Fix the gate' })).toBeVisible();
+  await expect(card(page).getByRole('button', { name: 'Add to Paint the fence', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(card(page).getByRole('heading', { name: 'Call the bank' })).toBeVisible();
   await expect(page.locator('.toast')).toContainText('Added Fix the gate to Paint the fence.');
-  // In a first run nothing carries: Enter opens the list on the place last used, said, for Enter to choose and add.
-  await expect(picker).toHaveValue('');
-  await expect(card(page).getByRole('button', { name: 'Choose where it goes…', exact: true })).toBeVisible();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('option', { name: 'Paint the fence, same as last' })).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('Escape');
+  // In a first run nothing carries.
+  await expect(picker).toHaveAccessibleName('Where it goes, Choose');
+  await expect(card(page).getByRole('button', { name: 'Choose where it goes', exact: true })).toBeVisible();
   // No button shows a key: the line under the choices does, with Option or Alt until Settings makes them work alone.
   await expect(card(page).locator('.pxlegend')).toContainText(/(⌥|Alt\+)SSkip/);
-  // Option or Alt keys work from Add to as anywhere on the card.
   await page.keyboard.press('Alt+KeyZ');
   await expect(card(page).getByRole('heading', { name: 'Fix the gate' })).toBeVisible();
   await page.keyboard.press('Alt+KeyS');
   await expect(card(page).getByRole('heading', { name: 'Call the bank' })).toBeVisible();
-  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(card(page)).toHaveCount(0);
 
@@ -668,32 +662,21 @@ test('keyboard shortcuts on the desktop card: with Option or Alt, or alone once 
   await nav(page).getByRole('button', { name: /^Inbox/ }).click();
   await processOne(page, 'Fix the gate');
   await expect(picker).toBeFocused();
-  // Single keys work once focus leaves the field.
-  await page.keyboard.press('Escape');
-  await expect(card(page).getByRole('heading', { name: 'Fix the gate', level: 1 }).getByRole('button')).toBeFocused();
+  // Single keys work from the place field, a button, as anywhere on the card.
   await page.keyboard.press('s');
   await expect(card(page).getByRole('heading', { name: 'Call the bank' })).toBeVisible();
-  // Each new item puts focus back in Add to, where a letter searches; Esc leaves it.
-  await expect(picker).toBeFocused();
-  await page.keyboard.press('Escape');
   await page.keyboard.press('z');
   await expect(card(page).getByRole('heading', { name: 'Fix the gate' })).toBeVisible();
-  // Back in Add to first: Esc pressed before focus gets there closes the card instead of leaving the field.
-  await expect(picker).toBeFocused();
-  // P opens the form on the name, selected; Esc goes back to the button that opened it.
-  await page.keyboard.press('Escape');
+  // P opens the form on the name, selected; Esc goes back to the field.
   await page.keyboard.press('p');
-  const form = card(page).getByRole('form', { name: 'New practice' });
+  const form = card(page).getByRole('form', { name: 'Add practice' });
   await expect(form.getByRole('textbox', { name: 'Name' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(form).toHaveCount(0);
   await expect(picker).toBeFocused();
-  // Out of the field, where S skips.
-  await page.keyboard.press('Escape');
   for (const next of ['Call the bank', 'Buy stamps']) {
     await page.keyboard.press('s');
     await expect(card(page).getByRole('heading', { name: next })).toBeVisible();
-    await page.keyboard.press('Escape');
   }
   // The last skipped, Process closes, and its check says none were processed and all three are still here.
   await page.keyboard.press('s');
@@ -712,44 +695,38 @@ test('makes a project under a new goal, a practice and a goal from cards, each o
 
   // Call the bank: a project under a new goal, named as typed in the picker, then the item added to it.
   await expect(card(page).getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
-  if (phone) await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Where it goes' }).fill('Sort out the bank');
-  await page.getByRole('option', { name: 'New project “Sort out the bank”' }).click();
-  const project = form('New project');
+  await (await placeSearch(page)).fill('Sort out the bank');
+  await page.getByRole('option', { name: 'Add project “Sort out the bank”' }).click();
+  const project = form('Add project');
   await expect(project.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Sort out the bank');
   // With no goals yet, it opens on a new goal's name.
-  await project.getByRole('textbox', { name: 'New goal name' }).fill('Money in order');
+  await project.getByRole('textbox', { name: 'Goal name' }).fill('Money in order');
   await expect(project.getByText('Today to Dec 31')).toBeVisible();
   await page.screenshot({ path: info.outputPath('home-form.png') });
   await project.getByRole('button', { name: 'Add project' }).click();
-  await expect(toast).toContainText('Created Sort out the bank, under Money in order.');
+  await expect(toast).toContainText('Added Sort out the bank under Money in order.');
   await card(page).getByRole('button', { name: 'Add to Sort out the bank' }).click();
   await expect(toast).toContainText('Added Call the bank to Sort out the bank.');
 
   // Fix the gate: a practice it becomes, then Undo takes back both the practice and the closing.
   await expect(card(page).getByRole('heading', { name: 'Fix the gate', level: 1 })).toBeVisible();
-  await fromPlaceList(page, phone, 'New practice');
-  await expect(form('New practice').getByRole('combobox', { name: 'Goal' })).toHaveValue(/.+/);
-  await form('New practice').getByRole('button', { name: 'Make it a practice' }).click();
-  await expect(toast).toContainText('Fix the gate is now a practice.');
-  await card(page).getByRole('button', { name: 'Undo and go back' }).click();
-  await expect(toast).toContainText('Undone: Fix the gate removed. Fix the gate is back.');
+  await fromPlaceList(page, phone, 'Add practice');
+  await expect(form('Add practice').getByRole('combobox', { name: 'Goal' })).toHaveValue(/.+/);
+  await form('Add practice').getByRole('button', { name: 'Make it a practice' }).click();
+  await expect(toast).toContainText('Made Fix the gate a practice.');
+  await card(page).getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(toast).toContainText('Undid: Made Fix the gate a practice.');
   await expect(card(page).getByRole('heading', { name: 'Fix the gate', level: 1 })).toBeVisible();
 
   // A goal, keeping the item on the card to file next.
-  await fromPlaceList(page, phone, 'New goal');
-  await form('New goal').getByRole('textbox', { name: 'Name' }).fill('Keep the house');
-  await form('New goal').getByRole('checkbox', { name: 'Put "Fix the gate" in this goal' }).uncheck();
-  await form('New goal').getByRole('checkbox', { name: 'Keep it on this card to file next' }).check();
-  await form('New goal').getByRole('button', { name: 'Add goal' }).click();
-  await expect(toast).toContainText('Created Keep the house.');
-  if (phone) {
-    await card(page).getByRole('button', { name: /^Where it goes/ }).click();
-    await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: 'Paint the fence' }).click();
-  } else {
-    await page.getByRole('combobox', { name: 'Where it goes' }).fill('paint');
-    await page.keyboard.press('Enter');
-  }
+  await fromPlaceList(page, phone, 'Add goal');
+  await form('Add goal').getByRole('textbox', { name: 'Name' }).fill('Keep the house');
+  await form('Add goal').getByRole('checkbox', { name: 'Put "Fix the gate" in this goal' }).uncheck();
+  await form('Add goal').getByRole('checkbox', { name: 'Keep it on this card to file next' }).check();
+  await form('Add goal').getByRole('button', { name: 'Add goal' }).click();
+  await expect(toast).toContainText('Added Keep the house.');
+  await placeSearch(page);
+  await page.getByRole('option', { name: 'Paint the fence' }).click();
   await card(page).getByRole('button', { name: 'Add to Paint the fence', exact: true }).click();
   await expect(toast).toContainText('Added Fix the gate to Paint the fence.');
   await card(page).getByRole('button', { name: 'Close', exact: true }).click();
@@ -767,9 +744,9 @@ test('phone: the form for a new home rises above the keyboard with its button in
   test.skip(info.project.name !== 'phone', 'The keyboard is a phone matter');
   await open(page, true);
   await inboxPane(page).getByRole('button', { name: 'Process 3 items' }).click();
-  await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
-  await page.getByRole('option', { name: 'New project' }).click();
-  const sheet = page.getByRole('dialog', { name: 'New project' });
+  await card(page).getByRole('button', { name: 'Where it goes, Choose', exact: true }).click();
+  await page.getByRole('option', { name: 'Add project' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add project' });
   const height = page.viewportSize()!.height;
   // As app/keyboard.ts sets it for a 336pt keyboard.
   await page.evaluate((room) => {
@@ -923,6 +900,7 @@ test('phone: the Capture sheet drags down from its top to close as a tap outside
 // must move, and the page behind fade, without painting anything.
 test.describe('at phone size, with a real finger', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.skip(onMac, "Phone size with a finger, which only Chromium's own pages take: the Mac app draws the desktop layout, in a window at least 900 wide.");
 
   test("the Capture sheet follows a finger on its top in each move's frame, painting nothing, and a quick short flick closes it", async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', "Only Chromium's CDP moves a real finger");

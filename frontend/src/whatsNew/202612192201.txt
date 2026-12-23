@@ -1,0 +1,1 @@
+Marking a project done or dropping it now asks where each of its open tasks goes.

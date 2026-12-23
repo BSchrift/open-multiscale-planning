@@ -169,13 +169,7 @@ export function LaterSheet(props: Props & { onClose(): void }) {
   const off = useId();
   const [dating, setDating] = useState(false);
   return (
-    <Sheet label="Later" describedBy={props.dateOff ? off : undefined} onClose={props.onClose}>
-      <div className="between">
-        <h2>Later</h2>
-        <Button type="button" onClick={props.onClose}>
-          Close
-        </Button>
-      </div>
+    <Sheet label="Later" title="Later" describedBy={props.dateOff ? off : undefined} onClose={props.onClose}>
       <DateOff id={off} when={props.dateOff} />
       <div className="pxlaterrows">
         {choices.map((c) => (

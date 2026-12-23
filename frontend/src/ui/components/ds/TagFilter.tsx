@@ -32,7 +32,7 @@ export function nothingTagged(where: string, filter: Filter): string {
 
 /** Someone typing, or working in a dialog, whose keys Alt+T would take. */
 const busy = () =>
-  !!document.querySelector('[aria-modal="true"]') ||
+  !!document.querySelector('[data-layer]') ||
   !!document.activeElement?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"]');
 
 export function TagFilter(props: {

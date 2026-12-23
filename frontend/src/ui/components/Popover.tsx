@@ -10,7 +10,10 @@ import { useDialogFocus } from './useDialogFocus';
 /** The gap it keeps from the window's edge. */
 const EDGE = 16;
 
-function Anchored(props: { label: string; onClose(): void; children: ReactNode }) {
+/** The least room a list that always opens below keeps, the page scrolling to hold it. */
+const LEAST = 320;
+
+function Anchored(props: { label: string; below?: boolean; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   const { onClose } = props;
   useEffect(() => {
@@ -18,7 +21,7 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
     // one in the dialog it's in, such as Process's card, is.
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element;
-      const above = target.closest?.('[role="dialog"][aria-modal="true"]');
+      const above = target.closest?.('[data-layer]');
       if (!ref.current?.contains(target) && !(above && !above.contains(ref.current)) && !target.closest?.('.toast')) onClose();
     };
     document.addEventListener('pointerdown', onPointerDown);
@@ -36,15 +39,16 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
       const anchor = el.offsetParent?.getBoundingClientRect();
       const below = Math.max(0, window.innerHeight - (anchor?.bottom ?? 0) - EDGE);
       const above = Math.max(0, (anchor?.top ?? 0) - EDGE);
-      const up = el.offsetHeight > below && el.offsetHeight <= above;
+      const up = !props.below && el.offsetHeight > below && el.offsetHeight <= above;
       el.classList.toggle('up', up);
-      el.style.setProperty('--room', `${up ? above : below}px`);
+      el.style.setProperty('--room', `${up ? above : props.below ? Math.max(below, LEAST) : below}px`);
     };
     measure();
+    if (props.below) el.scrollIntoView?.({ block: 'nearest' });
     const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
     sized?.observe(el);
     return () => sized?.disconnect();
-  }, [ref]);
+  }, [ref, props.below]);
   return (
     <div ref={ref} className="panel stack8 qpop popover" role="dialog" aria-label={props.label} tabIndex={-1}>
       {props.children}
@@ -52,11 +56,15 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
   );
 }
 
-export function Popover(props: { label: string; onClose(): void; children: ReactNode }) {
+/**
+ * `titled` gives its sheet on phone a head with the label and Close, for one whose content has no heading of its own.
+ * `below` keeps it under its anchor on desktop, never over what's above: the page scrolls to hold it.
+ */
+export function Popover(props: { label: string; titled?: boolean; below?: boolean; onClose(): void; children: ReactNode }) {
   const { layout } = useApp();
   if (layout === 'phone') {
     return (
-      <Sheet label={props.label} onClose={props.onClose}>
+      <Sheet label={props.label} {...(props.titled ? { title: props.label } : {})} onClose={props.onClose}>
         {props.children}
       </Sheet>
     );

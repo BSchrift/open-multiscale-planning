@@ -319,7 +319,7 @@ describe('the Inbox step', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Return the library books' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Call the bank' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add to…' }));
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Add to' })).getByRole('button', { name: 'One offs' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Add to' })).getByRole('option', { name: 'One offs' }));
     expect(await screen.findByText('Added 2 items to One offs.')).toBeVisible();
     expect((await getRecord(t.db, 'task', 'i3'))?.kind).toBe('one_off');
     expect(await screen.findByRole('button', { name: 'Process 1 item' })).toBeInTheDocument();

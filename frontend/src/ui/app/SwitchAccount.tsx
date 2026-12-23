@@ -18,6 +18,7 @@ export function SwitchAccount() {
     async (sql) =>
       sync && (await syncStatus(sql)).lastError === 'other_account' ? { email: await sync.email(), unsynced: await unsyncedChanges(sql) } : null,
     [sync],
+    { status: true },
   );
   if (!sync || !data) return null;
   const run = async (action: () => Promise<void>) => {

@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { META, setMeta } from '../../core/db';
 import { getRecord, weekPlanId } from '../../core/records';
 import type { Writer } from '../../core/records';
 import type { WidgetSnapshot } from '../../core/widgetSnapshot';
@@ -55,6 +56,15 @@ describe('the widget snapshot, written by the app', () => {
     act(() => t.platform.lifecycle.background());
     // Long before the second the change would otherwise wait.
     await waitFor(() => expect(last(widgets).inbox).toEqual({ count: 1 }), { timeout: 500 });
+  });
+
+  it('is written again with the time of a sync that changed nothing', async () => {
+    const widgets = memoryWidgets();
+    const t = await renderApp({ seed, widgets, kind: 'ios', layout: 'phone' });
+    await waitFor(() => expect(widgets.written.length).toBe(1), { timeout: 3000 });
+    await setMeta(t.platform.db, META.lastSyncAt, at('20:05'));
+    act(() => t.platform.db.notifyChanged({ source: 'status' }));
+    await waitFor(() => expect(last(widgets).syncedAt).toBe(at('20:05')), { timeout: 3000 });
   });
 
   it('is rewritten when iOS wakes the app to refresh the widgets, after a sync', async () => {

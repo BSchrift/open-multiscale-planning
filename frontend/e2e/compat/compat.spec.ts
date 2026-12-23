@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
 import { addDays, formatDate, weekStart } from '../../src/core/dates';
 import { clearLeftChecks, putPromptsAway, timezoneWithRoom, workJourney } from '../deployed/journey';
-import { goals, openProject, processTo } from '../journeys/journey';
+import { goals, openProject, placeSearch, processTo } from '../journeys/journey';
 import { account, go, oneOffRow, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow, wayIntoPlanning } from '../seed';
 import type { Seed } from '../seed';
 import { capture, closeDevices, daysAhead, DELETED, deleteAccount, deleteFromInbox, device, oneOff, signIn } from '../stack/devices';
@@ -77,7 +77,6 @@ function consoleErrors(page: Page, errors: string[], name: Bundle) {
   });
 }
 
-// Either bundle's words, where the glossary renamed one: the old bundle's until a release brings the new.
 /**
  * Process on one Inbox item: the row's own Process button where the bundle has one, else its menu's Process, as a row
  * from the Inbox head changes on opens its popup.
@@ -90,7 +89,9 @@ async function processOne(page: Page, name: RegExp) {
   await page.getByRole('menu', { name: title }).getByRole('menuitem', { name: 'Process' }).click();
 }
 
-const either = (old: string, now: string) => new RegExp(`^(?:${[old, now].map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
+// Either bundle's words, where the glossary renamed one: the old bundle's until a release brings the new. Some take
+// more than two, where words changed in more than one release.
+const either = (...words: string[]) => new RegExp(`^(?:${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
 
 /** Ticks a one off, which then waits behind Show done. A failed save shows in the errors. */
 async function tick(page: Page, title: string, errors: string[]) {
@@ -126,14 +127,21 @@ function house(run: string, dates: { start: string; end: string; due: string }) 
 
 type House = ReturnType<typeof house>['titles'];
 
-/** Marks the fence done from its settings, which cancels its open task. */
+/**
+ * Marks the fence done from its settings, which cancels its open task. This app asks in a dialog where the task goes,
+ * and Drop task cancels it, as older apps' question did.
+ */
 async function finishFence(page: Page, h: House) {
   const project = await openProject(page, false, h.goal, h.fence);
   await project.getByRole('button', { name: 'Project settings' }).click();
   const dialog = page.getByRole('dialog', { name: 'Project settings' });
   await dialog.getByRole('button', { name: /^(Finish|Mark done)$/ }).click();
-  await dialog.getByRole('button', { name: /^Yes, (finish|mark done)$/ }).click();
-  await expect(page.getByText(either('Finished. Open tasks cancelled.', `Marked ${h.fence} done. Open tasks dropped.`))).toBeVisible();
+  await page.getByRole('button', { name: /^Yes, (finish|mark done)$/ }).click();
+  const drop = page.getByRole('button', { name: 'Drop task' });
+  const said = page.getByText(either('Finished. Open tasks cancelled.', `Marked ${h.fence} done. Open tasks dropped.`, `Marked ${h.fence} done. Dropped 1 task.`));
+  await expect(drop.or(said)).toBeVisible();
+  if (await drop.isVisible()) await drop.click();
+  await expect(said).toBeVisible();
 }
 
 /** Restores the fence from Archived, and finds the task finishing it cancelled open again. */
@@ -365,11 +373,11 @@ test.describe('one device', () => {
     await go(page, 'Inbox');
     await processOne(page, /^(Assign|Process) Order more coffee beans$/);
     const card = page.getByRole('dialog', { name: 'Process Inbox' });
-    await page.getByRole('combobox', { name: 'Where it goes' }).click();
-    await card.getByRole('option', { name: /^New practice/ }).click();
-    await card.getByRole('form', { name: 'New practice' }).getByRole('textbox', { name: 'Name' }).fill('Brew coffee at home');
+    await placeSearch(page);
+    await card.getByRole('option', { name: /^(New|Add) practice/ }).click();
+    await card.getByRole('form', { name: /^(New|Add) practice$/ }).getByRole('textbox', { name: 'Name' }).fill('Brew coffee at home');
     await card.getByRole('button', { name: 'Make it a practice' }).click();
-    await expect(page.locator('.toast')).toContainText('Order more coffee beans is now the practice Brew coffee at home.');
+    await expect(page.locator('.toast').getByText(either('Order more coffee beans is now the practice Brew coffee at home.', 'Made Order more coffee beans the practice Brew coffee at home.'))).toBeVisible();
     await card.getByRole('button', { name: /^(Exit|Close)$/ }).click();
     await openFinished();
     await expect(finished().getByRole('button', { name: 'Became the practice Brew coffee at home' })).toBeVisible();
@@ -440,20 +448,20 @@ test.describe('one device', () => {
     await pane(page, 'Inbox').getByRole('button', { name: 'Process 2 items' }).click();
     const card = page.getByRole('dialog', { name: 'Process Inbox' });
     await expect(card.getByRole('heading', { level: 1, name: 'Look up a bike repair shop' })).toBeVisible();
-    await page.getByRole('combobox', { name: 'Where it goes' }).click();
+    await placeSearch(page);
     await card.getByRole('option', { name: /^Save as a note…/ }).click();
     await card.getByRole('combobox', { name: 'Attach note to' }).fill('first draft');
-    // Enter picks the home, and Enter again, in the place field, saves the note there.
+    // Enter picks the home, and Enter again, in the place field or on the button that saves, saves the note there.
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('combobox', { name: 'Where it goes' })).toBeFocused();
+    await expect(page.getByRole('combobox', { name: 'Where it goes' }).or(card.getByRole('button', { name: /^Save as a note/ })).and(page.locator(':focus'))).toHaveCount(1);
     await page.keyboard.press('Enter');
-    await expect(page.locator('.toast')).toContainText('Saved Look up a bike repair shop as a note on Finish the first draft.');
+    await expect(page.locator('.toast').getByText(either('Saved Look up a bike repair shop as a note on Finish the first draft.', "Saved Look up a bike repair shop to Finish the first draft's notes."))).toBeVisible();
     await expect(card.getByRole('heading', { level: 1, name: 'Order more coffee beans' })).toBeVisible();
-    await page.getByRole('combobox', { name: 'Where it goes' }).click();
+    await placeSearch(page);
     await card.getByRole('option', { name: /^Save as a note…/ }).click();
     await card.getByRole('option', { name: 'On its own, In Notes, no home' }).click();
     await card.getByRole('button', { name: 'Save as a note' }).click();
-    await expect(page.locator('.toast')).toContainText('Saved Order more coffee beans in Notes.');
+    await expect(page.locator('.toast').getByText(either('Saved Order more coffee beans in Notes.', 'Saved Order more coffee beans to Notes.'))).toBeVisible();
     // A one off finished now, so the bundle before has a finished task to list beside the notes' items. The week's
     // ladder, finished the day before, won't do: built for staging, both bundles keep a closed task 23 minutes
     // (config/retention.yaml), so the relaunch's expiry pass removes it, and One offs then hides Finished tasks.
@@ -842,7 +850,7 @@ test.describe('one device', () => {
     await go(page, 'Inbox');
     await processOne(page, /^(Assign|Process) Buy a bike lock$/);
     const card = page.getByRole('dialog', { name: 'Process Inbox' });
-    await page.getByRole('combobox', { name: 'Where it goes' }).click();
+    await placeSearch(page);
     await card.getByRole('option', { name: /^Save as a note/ }).click();
     await card.getByRole('option', { name: /^On its own/ }).click();
     await card.getByRole('button', { name: 'Save as a note' }).click();

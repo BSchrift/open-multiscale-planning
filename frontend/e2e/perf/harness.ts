@@ -20,6 +20,7 @@ import type { Platform } from '../../../config/perf';
 import { loadRetention } from '../../../config/retention';
 import { emptyAccount, historyChanges, keptHistory } from '../../src/core/history-testing';
 import type { RecordChange } from '../../src/core/types';
+import { inTurn } from '../../scripts/perf-stats';
 import { openWithHistory, readRecord } from '../seed';
 
 const num = (name: string, fallback: number) => (process.env[name] ? Number(process.env[name]) : fallback);
@@ -206,8 +207,8 @@ async function attempt(action: Action, page: Page, phone: boolean) {
 }
 
 /**
- * Warms each build up, then takes SAMPLES rounds' worth from them in turn, ROUND actions at a time, in alternating order
- * (ABBAAB...), so neither always goes first.
+ * Warms each build up, then takes SAMPLES rounds' worth from them in turn, ROUND actions at a time, each round starting
+ * with the next (AB BA, or ABC BCA CAB), so none always goes first.
  */
 export async function interleave(builds: { page: Page; results: Results }[], action: Action, phone: boolean) {
   const began = Date.now();
@@ -217,8 +218,7 @@ export async function interleave(builds: { page: Page; results: Results }[], act
     collect(page);
   }
   for (let round = 0; round * ROUND < SAMPLES; round++) {
-    const order = round % 2 === 0 ? builds : [...builds].reverse();
-    for (const { page, results } of order) {
+    for (const { page, results } of inTurn(builds, round)) {
       for (let i = 0; i < ROUND; i++) await attempt(action, page, phone);
       for (const [name, values] of Object.entries(collect(page))) results.add(name, values);
     }

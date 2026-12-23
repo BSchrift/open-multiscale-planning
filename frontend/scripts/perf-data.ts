@@ -1,8 +1,9 @@
 // The perf-data branch (docs/performance.md): one file per main, nightly, iPhone, Mac or staging run, with each KPI's
-// percentiles, and baseline.json, each KPI's median over main's last 10 runs, which trends and the nightly comparisons
-// read. Only the main and nightly workflows write it. The CloudWatch dashboard's numbers come from these files too.
+// percentiles, and baseline.json, each KPI's median over main's last 10 runs, which trends read. Only the main and
+// nightly workflows write it. The CloudWatch dashboard's numbers come from these files too.
 //   node scripts/perf-data.ts add <perf-data folder> <summary.json>... --kind main --commit <sha> --runner <runner>
 //     [--flagged <file of the A/A's flagged KPIs>]
+//   node scripts/perf-data.ts last <perf-data folder> <platform> <scenario>
 //   node scripts/perf-data.ts regressions <perf-data folder> <summary.json>...
 //   node scripts/perf-data.ts track <baseline.json> <summary.json>
 
@@ -10,6 +11,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { kpi } from '../../config/perf.ts';
+import { compared } from './perf-report.ts';
 import type { Row } from './perf-report.ts';
 
 export type Kind = 'main' | 'nightly' | 'ios' | 'mac' | 'staging' | 'aa';
@@ -82,16 +84,34 @@ export function baseline(runs: readonly Run[]): (Row & { runs: number })[] {
   }));
 }
 
+/** The commit of the last nightly run that timed a platform and a scenario, which the next is timed beside. */
+export const lastTimed = (runs: readonly Run[], platform: string, scenario: string): string | undefined =>
+  runs.findLast((run) => run.kind === 'nightly' && run.rows.some((r) => r.platform === platform && r.scenario === scenario))?.commit;
+
+/** How many samples a night's median and p95 each need to be held against other nights: of fewer, p95 is the slowest one alone. */
+const NIGHT_SAMPLES = { p50: 10, p95: 20 };
+/** How many nights they need to be held against. */
+const NIGHTS = 5;
+
 /**
- * The nightly's KPIs whose p95 is more than 10% and the KPI's floor over main's baseline. Without the samples there's no
- * test that they differ, so this is noisier than the PR check's rule; it only emails.
+ * The KPIs the nightly times on tonight's build alone, as sync between two browsers is, and are slower than any of the
+ * last 10 nights: the median or p95 more than half again the slowest night's, and the KPI's floor over it. Each night
+ * gets another machine, and a quiet one has been a third over the slowest of the ten before, so less than
+ * that says nothing. The flaky network's depend on when its resets and outages land, so they're left out.
  */
-export function regressions(base: readonly Row[], rows: readonly Row[]): string[] {
+export function regressions(runs: readonly Run[], rows: readonly Row[]): string[] {
+  const nights = runs.filter((run) => run.kind === 'nightly');
   return rows.flatMap((r) => {
     const k = kpi(r.kpi);
-    const b = base.find((x) => x.kpi === r.kpi && x.platform === r.platform && x.scenario === r.scenario);
-    if (!k || k.trendOnly || !b || !(r.p95 > b.p95 * 1.1 && r.p95 - b.p95 > (k.floorMs ?? 0))) return [];
-    return [`${r.kpi} on ${r.platform}, ${r.scenario}: p95 ${r.p95} ${k.unit} against a baseline of ${b.p95} ${k.unit} (+${Math.round((r.p95 / b.p95 - 1) * 100)}%)`];
+    const before = nights
+      .flatMap((night) => night.rows.filter((x) => x.kpi === r.kpi && x.platform === r.platform && x.scenario === r.scenario))
+      .slice(-BASELINE_RUNS);
+    if (!compared(k) || r.scenario === 'flaky' || before.length < NIGHTS) return [];
+    return (['p50', 'p95'] as const).flatMap((q) => {
+      const slowest = Math.max(...before.map((x) => x[q]));
+      if (r.n < NIGHT_SAMPLES[q] || !(r[q] > slowest * 1.5 && r[q] - slowest > (k.floorMs ?? 0))) return [];
+      return [`${r.kpi} on ${r.platform}, ${r.scenario}: ${q} ${r[q]} ${k.unit}, and ${slowest} ${k.unit} at most on the ${before.length} nights before`];
+    });
   });
 }
 
@@ -114,12 +134,16 @@ function main(argv: string[]) {
     console.log(track(JSON.parse(readFileSync(dir, 'utf8')) as Row[], JSON.parse(readFileSync(rest[0], 'utf8')) as Row[]).join('\n'));
     return 0;
   }
+  if (command === 'last' && dir && rest[1]) {
+    // node scripts/perf-data.ts last <perf-data folder> <platform> <scenario>: nothing if no night has timed them.
+    process.stdout.write(lastTimed(readRuns(dir), rest[0]!, rest[1]) ?? '');
+    return 0;
+  }
   if (command === 'regressions' && dir) {
-    // node scripts/perf-data.ts regressions <perf-data folder> <summary.json>...: exits 1 if there are any.
-    const base = JSON.parse(readFileSync(join(dir, 'baseline.json'), 'utf8')) as Row[];
-    const found = regressions(base, rest.flatMap((file) => JSON.parse(readFileSync(file, 'utf8')) as Row[]));
-    console.log(found.length ? `Slower than main's baseline:\n${found.join('\n')}` : "Nothing slower than main's baseline.");
-    return found.length ? 1 : 0;
+    // node scripts/perf-data.ts regressions <perf-data folder> <summary.json>...: a line each, nothing if there are none.
+    const found = regressions(readRuns(dir), rest.flatMap((file) => JSON.parse(readFileSync(file, 'utf8')) as Row[]));
+    process.stdout.write(found.map((line) => `${line}\n`).join(''));
+    return 0;
   }
   const option = (name: string) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined);
   const summaries = rest.filter((arg, i) => !arg.startsWith('--') && !rest[i - 1]?.startsWith('--'));

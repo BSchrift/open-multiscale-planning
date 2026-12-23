@@ -1,1 +1,1 @@
-Add one off opens a form in the middle of the window, with tags, so your list starts at the top.
+The form on One offs starts with just a title, and tags and the rest show once you type one.

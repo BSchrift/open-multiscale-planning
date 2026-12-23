@@ -23,11 +23,7 @@ async function seedList(w: Writer) {
 const checkboxes = (within_: HTMLElement = document.body) => within(within_).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'));
 const box = (title: string) => screen.getByRole('checkbox', { name: `${title} done` });
 const lineOf = (title: string) => shownText(box(title).closest('.itemrow')!.querySelector('.itemmeta')!);
-/** Add one off, and the form it opens. */
-const addForm = async () => {
-  await userEvent.click(await screen.findByRole('button', { name: 'Add one off' }));
-  return screen.getByRole('dialog', { name: 'Add a one off' });
-};
+const addForm = () => screen.findByRole('form', { name: 'Add a one off' });
 const repeating = () => screen.getByRole('region', { name: 'Repeating' });
 
 describe('One offs on desktop', () => {
@@ -191,8 +187,9 @@ describe('a one off at a time of day', () => {
     await userEvent.click(within(form).getByRole('button', { name: 'Add one off' }));
     expect(await screen.findByText('Placed Renew passport at its set time, Wed, 9am.')).toBeVisible();
     await waitFor(() => expect(lineOf('Renew passport')).toBe('Wed, 9am, 30m'));
-    expect(form).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add one off' })).toHaveFocus();
+    // Folded again, its title empty and no day shown.
+    expect(within(form).getByLabelText('Title')).toHaveValue('');
+    expect(within(form).queryByRole('button', { name: 'Add day' })).toBeNull();
     const blocks = async () => (await listRecords(t.db, 'time_block')).filter((b) => b.id.startsWith('due:') && !b.cancelled);
     expect((await blocks()).map((b) => b.start)).toEqual(['2026-11-04T15:00:00Z']);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -441,16 +438,12 @@ describe('Done tasks', () => {
 });
 
 describe('One offs on phone', () => {
-  it('adds through a sheet and ticks like the desktop', async () => {
+  it('adds from the form on the page and ticks like the desktop', async () => {
     await renderScreen('oneoffs', { layout: 'phone', seed: seedList });
-    const add = await screen.findByRole('button', { name: 'Add one off' });
-    expect(screen.queryByRole('form', { name: 'Add a one off' })).toBeNull();
+    const form = await addForm();
+    await userEvent.type(within(form).getByLabelText('Title'), 'Post the letter');
+    const add = within(form).getByRole('button', { name: 'Add one off' });
     await userEvent.click(add);
-    const sheet = screen.getByRole('dialog', { name: 'Add a one off' });
-    expect(within(sheet).getByLabelText('Title')).toHaveFocus();
-    await userEvent.type(within(sheet).getByLabelText('Title'), 'Post the letter');
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Add one off' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await screen.findByText('Post the letter')).toBeVisible();
     expect(lineOf('Post the letter')).toBe('Add day, 30m');
     expect(add).toHaveFocus();

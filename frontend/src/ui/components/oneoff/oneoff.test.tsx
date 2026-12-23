@@ -242,18 +242,25 @@ describe('OneOffForm', () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ title: 'Collect the parcel', estimate_min: 45 }));
   });
 
-  it('in its sheet, Cancel closes it, and Close with a title typed keeps it open and says so', async () => {
-    const onCancel = vi.fn();
-    await inApp(<OneOffForm sheet onSave={() => undefined} onCancel={onCancel} />, 'phone');
-    const sheet = screen.getByRole('dialog', { name: 'Add a one off' });
-    expect(field('Title')).toHaveFocus();
+  it('folded on a page, shows its title and Add one off alone until the title has text, and Cancel folds it afresh', async () => {
+    const onSave = vi.fn();
+    await inApp(<OneOffForm folds onSave={onSave} />, 'phone');
+    const named = () => screen.getAllByRole('button').map((b) => b.textContent);
+    expect(named()).toEqual(['Add one off']);
+    await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
+    expect(field('Title')).toHaveAccessibleDescription('Give it a title.');
     await userEvent.type(field('Title'), 'Collect the parcel');
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
-    expect(onCancel).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
-    expect(screen.getByRole('button', { name: 'Add one off' })).toHaveFocus();
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
-    expect(onCancel).toHaveBeenCalledOnce();
+    expect(field('Title')).toHaveFocus();
+    await chooseOption('Repeats', 'Weekly');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(field('Title')).toHaveValue('');
+    expect(field('Title')).toHaveFocus();
+    expect(named()).toEqual(['Add one off']);
+    // Added, it folds again, ready for the next.
+    await userEvent.type(field('Title'), 'Tidy the shed{Enter}');
+    await waitFor(() => expect(onSave.mock.calls[0]![0]).toMatchObject({ title: 'Tidy the shed', schedule: { type: 'once' } }));
+    await waitFor(() => expect(named()).toEqual(['Add one off']));
+    expect(field('Title')).toHaveFocus();
   });
 
   it("starts with the tag filter's tags, and saves the tags it has", async () => {

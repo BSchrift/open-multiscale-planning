@@ -182,11 +182,9 @@ final class GoalsUITests: ShellTestCase {
         app.tapWeb("More", until: app.webButton(startingWith: "One offs"))
         app.tapLabeled(startingWith: "One offs", until: app.webButton("Add one off"))
 
-        // Each from the sheet, which takes the title first; the row says how it repeats, then its time.
+        // Each from the form on the page, folded to its title first; the row says how it repeats, then its time.
         let title = app.page.textFields["Title"]
-        app.tapWeb("Add one off", until: title)
         app.type("Tidy the shed\n", into: title)
-        gone(title)
         exists(app.labeled("Add day for Tidy the shed"))
         // Each tap on a month or a day waits for its box to read the other way: CI's Simulator now and then loses a tap,
         // as it lost Wednesday's once, and the one off kept Wednesday. The form holds a box's change itself, with no save,
@@ -356,16 +354,15 @@ private extension XCUIApplication {
         putTheKeyboardAway(file: file, line: line)
     }
 
-    /// Adds a one off from its sheet: the title, which takes focus, how it repeats, then whatever else `fill` sets.
+    /// Adds a one off from the page's form: the title, which unfolds the rest, how it repeats, then whatever else `fill` sets.
     func addOneOff(_ title: String, repeats: String, then fill: () -> Void = {}, file: StaticString = #filePath, line: UInt = #line) {
         let field = page.textFields["Title"]
-        tapWeb("Add one off", until: field, file: file, line: line)
         type(title, into: field, file: file, line: line)
         // A field button that opens a list, whose choice closes it.
         tapWeb("Repeats, Doesn't repeat", until: labeled(repeats), file: file, line: line)
         tap(labeled(repeats), until: webButton("Repeats, \(repeats)"), file: file, line: line)
         fill()
         tapWeb("Add one off", file: file, line: line)
-        gone(field, file: file, line: line)
+        gone(webButton("Repeats, \(repeats)"), file: file, line: line)
     }
 }

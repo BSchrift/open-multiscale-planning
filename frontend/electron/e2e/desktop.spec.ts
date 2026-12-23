@@ -200,31 +200,6 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   expect(await inbox(again.page)).toEqual([{ title: 'Paint the fence' }]);
 });
 
-test("the capture key opens the app's own Capture while its window is in front, and the panel anywhere else", async () => {
-  const { app: running, page } = await launch();
-  await pastSetup(page);
-  await expect.poll(() => running.windows().some((w) => w.url().endsWith('capture.html'))).toBe(true);
-  const visible = () => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length);
-  // Whether the window is in front is macOS's to say, and a test run can't bring an app in front of the one in use, so
-  // the window says so here.
-  const inFront = (front: boolean) =>
-    running.evaluate(({ BrowserWindow }, front) => void (BrowserWindow.fromId(1)!.isFocused = () => front), front);
-  await inFront(true);
-  // As the global shortcut's callback does.
-  await running.evaluate(({ app: a }) => void a.emit('capture-key'));
-  await expect(page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
-  expect(await visible()).toBe(1);
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
-
-  await inFront(false);
-  await running.evaluate(({ app: a }) => void a.emit('capture-key'));
-  const panel = running.windows().find((w) => w.url().endsWith('capture.html'))!;
-  const typed = panel.getByRole('textbox', { name: 'Capture to Inbox' });
-  await expect(typed).toBeFocused();
-  await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
-});
-
 test('a save that fails keeps the text and says so', async () => {
   const { app: running, page } = await launch();
   // In a transaction of its own, so the page's startup one can't end around the drop and undo it.

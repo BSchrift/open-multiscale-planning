@@ -224,12 +224,14 @@ describe('the larger ring as you add to the week', () => {
     await add('Undo');
     await fits('3h 30m planned');
     expect(runs).toEqual([]);
-    // Nor does an add once saved leave the ring waiting for the next change.
     await add('Add 1h to this week: Fix the gate');
     await fits('4h 30m planned');
     expect(runs).toHaveLength(1);
+    // Another change while it shows puts it away.
+    expect(pops()).toHaveLength(1);
     await t.write((w) => setWeekPick(w, WEEK, 'b1', 60));
     await fits('5h 30m planned');
+    expect(pops()).toEqual([]);
     expect(runs).toHaveLength(1);
   });
 

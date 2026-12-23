@@ -715,8 +715,7 @@ async function holdRing(page: Page, ms: number) {
 
 test('a task added in planning shows the week-fit ring larger for between half and three quarters of a second, taking no taps or focus and moving nothing', async ({ page }) => {
   await openPick(page);
-  const small = page.locator('.planning .fitring').first();
-  const was = await small.boundingBox();
+  const small = await page.locator('.planning .fitring').first().boundingBox();
   const add = page.getByRole('button', { name: 'Add 30m to this week: Buy flour' });
   const held = await holdRing(page, 300);
   await add.click();
@@ -732,6 +731,8 @@ test('a task added in planning shows the week-fit ring larger for between half a
       inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
       hit: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)),
       focus: el.contains(document.activeElement),
+      // Out of the page's flow, so nothing makes room for it.
+      position: getComputedStyle(el).position,
     };
   });
   expect(shown.life).toHaveLength(1);
@@ -740,9 +741,8 @@ test('a task added in planning shows the week-fit ring larger for between half a
   // The arcs sweep, and have before it fades.
   expect(shown.sweeps.length).toBeGreaterThan(0);
   expect(Math.max(...shown.sweeps)).toBeLessThan(shown.life[0]! - (await token(page, '--dur-medium')));
-  expect(shown.width).toBeGreaterThan(3 * was!.width);
-  expect(shown).toMatchObject({ inside: true, hit: false, focus: false });
-  expect(await small.boundingBox()).toEqual(was);
+  expect(shown.width).toBeGreaterThan(3 * small!.width);
+  expect(shown).toMatchObject({ inside: true, hit: false, focus: false, position: 'fixed' });
 
   // Another add while it shows goes on from there: the same ring, at full strength, with its time started again.
   await ring.evaluate((el) => (el.id = 'first'));

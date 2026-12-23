@@ -120,10 +120,12 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
     if (!fit) return;
     const [was, now] = [before.current, fit.numbers];
     const change = was ? now.planned.total - was.planned.total : 0;
-    if (change) setDelta(change);
-    if (was && change > 0 && mine.current && !still()) {
+    if (was && change) {
+      setDelta(change);
+      const own = mine.current && change > 0 && !still();
       const as = (n: WeekNumbers) => ({ share: n.share, state: fitState(n, true) });
-      setPop((p) => ({ n: (p?.n ?? 0) + 1, minutes: change, from: as(was), to: as(now) }));
+      // Any other change puts the larger ring away, so the two never disagree.
+      setPop((p) => (own ? { n: (p?.n ?? 0) + 1, minutes: change, from: as(was), to: as(now) } : null));
     }
     mine.current = false;
     before.current = now;

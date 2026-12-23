@@ -60,16 +60,17 @@ const meterKind = (block: BlockRow) => (block.practice_id ? 'practice' : block.t
 
 /**
  * The time worked on the block in progress, of the time worked and left: 'Time worked 25m' over a bar that fills toward
- * the end. Not a control: Pause is the button beside Mark done now.
+ * the end, after `left`, the time left, on the phone's card. Not a control: Pause is the button beside Mark done now.
  */
-export function WorkedMeter(props: { block: BlockRow; now: number }) {
+export function WorkedMeter(props: { block: BlockRow; now: number; left?: string }) {
   const { block, now } = props;
   const worked = Math.floor(timeSpentMs(block, now) / MINUTE_MS);
   const whole = worked + Math.max(0, Math.ceil(timeLeftMs(block, now) / MINUTE_MS));
   return (
     <div className="workedmeter">
-      <div className="small quiet" aria-hidden="true">
-        Time worked {formatMinutes(worked)}
+      <div className="workedline" aria-hidden="true">
+        {props.left && <span className="strong">{props.left}</span>}
+        <span className="small quiet">Time worked {formatMinutes(worked)}</span>
       </div>
       <Meter label="Time worked" value={worked} total={whole} valueWord="worked" totalWord="planned" kind={meterKind(block)} bare />
     </div>

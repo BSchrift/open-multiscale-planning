@@ -51,6 +51,7 @@
 [data-layout='desktop'] .nowbar .actionbtns { justify-content: flex-start; }
 /* The time worked, over its bar. */
 .workedmeter { display: flex; flex-direction: column; gap: var(--space-1); }
+.workedline { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-2); }
 
 /* The first two lines of the block's description, without their marks. */
 [data-layout] .nownotes {

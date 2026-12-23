@@ -328,14 +328,9 @@ function NowBody(props: Parts) {
             {props.range}
           </div>
           {props.title}
-          {started && (
-            <div className="rcmeta strong" aria-hidden="true">
-              {paused ? `Paused, ${minutesWords(left)} left` : `${minutesWords(left)} left`}
-            </div>
-          )}
         </div>
       </div>
-      {started && <WorkedMeter block={block} now={now} />}
+      {started && <WorkedMeter block={block} now={now} left={paused ? `Paused, ${minutesWords(left)} left` : `${minutesWords(left)} left`} />}
       {started ? (
         <ActionBar
           className="rcacts"

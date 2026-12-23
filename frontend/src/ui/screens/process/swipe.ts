@@ -102,8 +102,8 @@ export function uncover(): void {
 }
 
 /**
- * Brings a card back over the one showing, the way it went. Called before React draws it, and gives what starts it
- * moving, once it's drawn whole; it starts by --dur-medium whatever is still loading.
+ * Brings a card back over the one showing, the way it went. Called before React draws it, and gives what to call once
+ * it's drawn whole, which starts it moving. It starts by --dur-medium whatever is still loading, which is then drawn on it.
  */
 export function swipeBack(process: HTMLElement | null): () => void {
   uncover();
@@ -119,21 +119,29 @@ export function swipeBack(process: HTMLElement | null): () => void {
   };
   hide();
   const start = () => {
-    if (coming !== mine || mine.back) return;
+    if (coming !== mine) return;
     const card = hide();
     if (!card) return uncover();
+    const copy = copyOf(card);
+    // It covers all of the card that was showing, however tall that is.
+    const height = Math.max(copy.offsetHeight, ...mine.copies.map((c) => c.offsetHeight));
+    if (mine.back) {
+      // Already on its way when its details came in: they're drawn on it where it is.
+      mine.back.replaceChildren(...copy.childNodes);
+      copy.remove();
+      return sizeTo(mine.back, card, height);
+    }
     // Undone while it was still going off, it turns round from where it is.
     const [going] = goingOff(layoutOf(card));
     const from = going && going.getBoundingClientRect().left - parseFloat(going.style.left);
     going?.remove();
-    const back = (mine.back = copyOf(card));
-    mine.copies.push(back);
-    if (from) back.style.setProperty('--from', `${from}px`);
-    back.dataset.enter = '';
-    // It covers all of the card that was showing, however tall that is.
-    sizeTo(back, card, Math.max(...mine.copies.map((copy) => copy.offsetHeight)));
-    ended(back, () => void (coming === mine && uncover()));
+    mine.back = copy;
+    mine.copies.push(copy);
+    if (from) copy.style.setProperty('--from', `${from}px`);
+    copy.dataset.enter = '';
+    sizeTo(copy, card, height);
+    ended(copy, () => void (coming === mine && uncover()));
   };
-  setTimeout(start, ms('--dur-medium'));
+  setTimeout(() => mine.back || start(), ms('--dur-medium'));
   return start;
 }

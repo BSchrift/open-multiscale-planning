@@ -1,4 +1,4 @@
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixedClock } from '../../../core/clock';
@@ -8,9 +8,13 @@ import { runSync } from '../../../core/sync';
 import { fakeSyncServer } from '../../../core/sync-testing';
 import { openTestDb } from '../../../platform/node-sqlite';
 import { planningToPlace } from '../../components/planning/usePlanning';
+import { holdTimers } from '../../app/testing';
 import { openPlanning, seedWeek } from './testing';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('the planning frame', () => {
   it('has four steps as tabs with arrows, starting at the Inbox', async () => {
@@ -340,6 +344,11 @@ describe('the Review step', () => {
     within(list)
       .queryAllByRole('listitem')
       .map((li) => ['.blktitle', '.dlmeta', '.giveday'].map((part) => li.querySelector(part)?.textContent).join(' '));
+  // Opening picks what's given a day in the week, in a write of its own, so a row for one can come after the rest.
+  const rowsBecome = (list: HTMLElement, rows: string[]) => waitFor(() => expect(rowsOf(list)).toEqual(rows));
+  /** A ticked row goes when its fade ends, which jsdom never runs. */
+  const fade = (list: HTMLElement) => act(() => list.querySelectorAll('.dlrow.leaving').forEach((row) => void fireEvent.animationEnd(row)));
+  const focusOn = (find: () => HTMLElement) => waitFor(() => expect(find()).toHaveFocus());
   const blocksOf = async (db: Parameters<typeof listRecords>[0], task: string) => (await listRecords(db, 'time_block')).filter((b) => b.task_id === task && !b.deleted_at);
 
   it('shows the week by day, the aims and what is unscheduled, under Does it fit', async () => {
@@ -359,10 +368,11 @@ describe('the Review step', () => {
     const rows = within(aims).getAllByRole('listitem').map((r) => r.textContent);
     expect(rows).toEqual(['Write the report0m of 4hNot reached', 'Learn to bake bread0m of 2hNot reached']);
     const waiting = screen.getByRole('region', { name: 'Unscheduled' });
-    expect(within(waiting).getByText('2 tasks · 3h 30m')).toBeInTheDocument();
     // One task a row, with its day; those with none first.
-    expect(rowsOf(waiting)).toEqual(['Collect the sources 2h Add day', 'Paint the fence 1h 30m Wed']);
-    expect(screen.getByRole('region', { name: 'Does it fit?' })).toHaveTextContent('3h 30m planned · 94h 30m free of 98h');
+    await rowsBecome(waiting, ['Collect the sources 2h Add day', 'Paint the fence 1h 30m Wed']);
+    expect(within(waiting).getByText('2 tasks · 3h 30m')).toBeInTheDocument();
+    // It reads the week for itself, so it can draw after the step.
+    expect(await screen.findByRole('region', { name: 'Does it fit?' })).toHaveTextContent('3h 30m planned · 94h 30m free of 98h');
     // One figure for the week's time, and no second meter.
     expect(screen.queryByRole('region', { name: "How this week's time is used" })).toBeNull();
   });
@@ -417,24 +427,34 @@ describe('the Review step', () => {
   it("a row's name opens the task, and its circle marks it done, with focus on the next circle and Undo", async () => {
     const t = await openPlanning({ step: 3, seed: review });
     const waiting = await screen.findByRole('region', { name: 'Unscheduled' });
+    const both = ['Collect the sources 2h Add day', 'Paint the fence 1h 30m Wed'];
+    await rowsBecome(waiting, both);
     await userEvent.click(within(waiting).getByRole('button', { name: 'Collect the sources, Project, 2 hours' }));
     expect(await screen.findByRole('dialog', { name: 'Collect the sources' })).toBeVisible();
     await act(async () => t.nav().closeOverlay());
-    await userEvent.click(within(waiting).getByRole('checkbox', { name: 'Collect the sources done' }));
+    holdTimers();
+    const collect = () => within(waiting).getByRole('checkbox', { name: 'Collect the sources done' });
+    await userEvent.click(collect());
     expect(await screen.findByText('Marked Collect the sources done.')).toBeVisible();
-    // It stays a moment, ticked, its day control out of use, before it leaves.
-    const ticked = await within(waiting).findByRole('checkbox', { name: 'Collect the sources done', checked: true });
-    expect(ticked.closest('li')!.querySelector('.dlend')).toHaveAttribute('inert');
-    await waitFor(() => expect(rowsOf(waiting)).toEqual(['Paint the fence 1h 30m Wed']), { timeout: 3000 });
-    expect(within(waiting).getByText('1 task · 1h 30m')).toBeInTheDocument();
-    expect(within(waiting).getByRole('checkbox', { name: 'Paint the fence done' })).toHaveFocus();
+    // Out of the count, its row stays until it has faded, ticked, its day control out of use.
+    expect(await within(waiting).findByText('1 task · 1h 30m')).toBeInTheDocument();
+    expect(collect()).toBeChecked();
+    expect(collect().closest('li')!.querySelector('.dlend')).toHaveAttribute('inert');
+    fade(waiting);
+    await rowsBecome(waiting, both.slice(1));
+    await focusOn(() => within(waiting).getByRole('checkbox', { name: 'Paint the fence done' }));
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(rowsOf(waiting)).toHaveLength(2));
+    await rowsBecome(waiting, both);
     // The last one ticked takes the list with it, and focus goes to the week by day.
-    await userEvent.click(within(waiting).getByRole('checkbox', { name: 'Collect the sources done' }));
+    await userEvent.click(collect());
+    await within(waiting).findByText('1 task · 1h 30m');
+    fade(waiting);
+    await rowsBecome(waiting, both.slice(1));
     await userEvent.click(within(waiting).getByRole('checkbox', { name: 'Paint the fence done' }));
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Unscheduled' })).toBeNull(), { timeout: 3000 });
-    expect(screen.getByRole('heading', { name: 'Week by day' })).toHaveFocus();
+    await within(waiting).findByText('0 tasks · 0m');
+    fade(waiting);
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Unscheduled' })).toBeNull());
+    await focusOn(() => screen.getByRole('heading', { name: 'Week by day' }));
   });
 
   it('ticks the right one of two tasks with the same name, and focus goes on to the other', async () => {
@@ -449,9 +469,12 @@ describe('the Review step', () => {
       },
     });
     const waiting = await screen.findByRole('region', { name: 'Unscheduled' });
+    holdTimers();
     await userEvent.click(within(waiting).getAllByRole('checkbox', { name: 'Follow up done' })[0]!);
-    await waitFor(() => expect(rowsOf(waiting)).toHaveLength(1), { timeout: 3000 });
-    expect(within(waiting).getByRole('checkbox', { name: 'Follow up done' })).toHaveFocus();
+    await within(waiting).findByText('1 task · 30m');
+    fade(waiting);
+    await rowsBecome(waiting, ['Follow up 30m Add day']);
+    await focusOn(() => within(waiting).getByRole('checkbox', { name: 'Follow up done' }));
   });
 
   it('a row given a day stays, after those with none, and counts on that day above, with Undo', async () => {
@@ -463,18 +486,18 @@ describe('the Review step', () => {
       },
     });
     const waiting = await screen.findByRole('region', { name: 'Unscheduled' });
-    expect(rowsOf(waiting)).toEqual(['Bake a test loaf 3h Add day', 'Collect the sources 2h Add day', 'Paint the fence 1h 30m Wed']);
+    await rowsBecome(waiting, ['Bake a test loaf 3h Add day', 'Collect the sources 2h Add day', 'Paint the fence 1h 30m Wed']);
     await userEvent.click(within(waiting).getByRole('button', { name: 'Add day: Bake a test loaf' }));
     await userEvent.click(screen.getByRole('radio', { name: 'Tuesday, November 3' }));
     expect(await screen.findByText('Moved Bake a test loaf to Tuesday, no set time')).toBeVisible();
-    await waitFor(() => expect(rowsOf(waiting)).toEqual(['Collect the sources 2h Add day', 'Bake a test loaf 3h Tue', 'Paint the fence 1h 30m Wed']));
+    await rowsBecome(waiting, ['Collect the sources 2h Add day', 'Bake a test loaf 3h Tue', 'Paint the fence 1h 30m Wed']);
     expect(within(waiting).getByText('3 tasks · 6h 30m')).toBeInTheDocument();
     // On to the next one with no day.
-    expect(within(waiting).getByRole('button', { name: 'Add day: Collect the sources' })).toHaveFocus();
+    await focusOn(() => within(waiting).getByRole('button', { name: 'Add day: Collect the sources' }));
     // Its time moves onto its day, and the week's total stays as it was.
     const days = screen.getByRole('region', { name: 'Week by day' });
     expect(within(days).getByRole('button', { name: 'Tue Nov 3: 3h planned, 1 day task' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Does it fit?' })).toHaveTextContent('6h 30m planned');
+    expect(await screen.findByRole('region', { name: 'Does it fit?' })).toHaveTextContent('6h 30m planned');
     // Still picked for the week, and on its day's list.
     expect(await getRecord(t.db, 'task', 'b1')).toMatchObject({ schedule: { type: 'once', from: '2026-11-03' }, next_due: '2026-11-03' });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -495,7 +518,7 @@ describe('the Review step', () => {
     expect(rowsOf(waiting)).toHaveLength(12);
     await userEvent.click(within(waiting).getByRole('button', { name: 'Show 3 more' }));
     expect(rowsOf(waiting)).toHaveLength(15);
-    expect(within(waiting).getByRole('checkbox', { name: 'Chapter 22 done' })).toHaveFocus();
+    await focusOn(() => within(waiting).getByRole('checkbox', { name: 'Chapter 22 done' }));
     expect(within(waiting).queryByRole('button', { name: /^Show/ })).toBeNull();
     cleanup();
 
@@ -507,7 +530,7 @@ describe('the Review step', () => {
     // The next one with no day takes its place, and the rest stay folded.
     expect(rowsOf(again)).toHaveLength(13);
     expect(within(again).getByRole('button', { name: 'Show 2 more' })).toBeInTheDocument();
-    expect(within(again).getByRole('button', { name: 'Add day: Chapter 11' })).toHaveFocus();
+    await focusOn(() => within(again).getByRole('button', { name: 'Add day: Chapter 11' }));
   });
 
   // Whether each of Review's sections comes after the one before it on the page.

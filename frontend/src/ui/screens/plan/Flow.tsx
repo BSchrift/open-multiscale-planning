@@ -63,7 +63,7 @@ import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { useOpenPractice } from '../../components/blocks/BlockName';
 import { Button } from '../../components/ds/Button';
-import { Meter } from '../../components/ds/Parts';
+import { KindMark, Meter } from '../../components/ds/Parts';
 import { Icon } from '../../components/ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
@@ -367,6 +367,7 @@ function FinishStep(props: {
           {lines.length === 0 && <p className="quiet">No milestones in this plan yet.</p>}
           {lines.map((line) => (
             <div key={line.key} className="small">
+              {line.key === 'oneoffs' && <KindMark kind="oneoff" />}
               <span className="strong">{line.title}:</span> {line.items}
             </div>
           ))}
@@ -775,6 +776,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const fitBar = step !== 'start' && step !== 'finish' && (
     <FitLine
       words={words}
+      share={fit.capacity == null ? null : fit.capacity > 0 ? fit.planned / fit.capacity : Number(fit.planned > 0)}
       bar={
         fit.capacity != null && (
           <span className={`fitmeter ${words.state}`}>

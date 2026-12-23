@@ -71,7 +71,6 @@
 :where([data-layout]) .planning .msl .gh{padding-top:var(--space-2)}
 :where([data-layout]) .planning .msl .msub{padding-left:calc(var(--space-8) + var(--space-1));color:var(--ink-2)}
 :where([data-layout]) :is(.msl,.ovrow) .acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
-:where([data-layout='phone']) :is(.msl,.ovrow) .acts{flex-direction:column;align-items:flex-start}
 :where([data-layout]) .ovrow .acts{padding-top:var(--space-1)}
 :where([data-layout]) :is(.msl,.ovrow) .confirmq{flex:1 1 100%}
 :where([data-layout]) .planning .msl > .planform{flex:1 1 100%}
@@ -93,12 +92,12 @@
 :where([data-layout]) .planning .ovline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-3) var(--space-3) var(--space-4)}
 :where([data-layout]) .planning .ovline .ovw{display:flex;align-items:center;gap:var(--space-2);color:var(--ink);font-weight:var(--fw-strong)}
 :where([data-layout]) .planning .ovline .ovw .ico{flex:none;color:var(--danger)}
-:where([data-layout]) .ovhead{display:flex;align-items:flex-start;gap:var(--space-2)}
-:where([data-layout]) .ovhead h2{flex:1 1 auto;min-width:0;margin:0}
 :where([data-layout]) .ovsteps{flex-wrap:wrap;gap:var(--space-2)}
 :where([data-layout]) .ovrow{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;padding:var(--space-2) 0;border-top:1px solid var(--hairline)}
-:where([data-layout]) .ovrow>input{justify-self:center;width:20px;height:20px;margin:var(--space-3) 0 0}
+:where([data-layout]) .ovrow>.checkbox{justify-self:center;margin:var(--space-3) 0 0}
 :where([data-layout]) .ovrow .ovw{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+:where([data-layout]) .ovrow .ovtitle{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2)}
+:where([data-layout]) .ovrow .ovtitle .msdia{margin:0}
 :where([data-layout]) .ovrow .ovname{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap);color:var(--ink);font-size:var(--fs-label);text-align:left}
 :where([data-layout]) .ovrow .ovpast{display:flex;align-items:center;gap:var(--space-1);color:var(--warn)}
 /* Each project's aim on its heading, as in Planned. */
@@ -126,7 +125,7 @@
 :where([data-layout]) .sggroup{border:1px solid var(--hairline);border-radius:var(--radius-control);background:var(--card);overflow:hidden}
 :where([data-layout]) .sghead{display:flex;align-items:center;min-height:44px;padding:var(--space-2) var(--space-3);background:var(--wash);font-weight:var(--fw-strong);color:var(--ink)}
 :where([data-layout]) .sgrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;column-gap:var(--space-2);min-height:56px;padding:var(--space-1) var(--space-3) var(--space-1) 0}
-:where([data-layout]) .sgrow>input{justify-self:center;width:20px;height:20px;margin:0;accent-color:var(--accent)}
+:where([data-layout]) .sgrow>.checkbox{justify-self:center}
 :where([data-layout]) .sgrow .tkw{display:flex;flex-direction:column;min-width:0}
 :where([data-layout]) .sgrow .tt{font-size:var(--fs-label);overflow-wrap: break-word; min-width: 0}
 :where([data-layout]) .sgrow .tm,:where([data-layout]) .sgrow .tq{font-size:var(--fs-meta);color:var(--ink-2)}
@@ -149,7 +148,6 @@
 /* Update date's tick and note, in its date editor: under the milestone's line on desktop, in a sheet on phone. */
 :where([data-layout]) .keepnote{margin:0;color:var(--ink-2)}
 :where([data-layout]) .keeptick{display:flex;align-items:center;gap:var(--space-2);min-height:44px;font-size:var(--fs-label)}
-:where([data-layout]) .keeptick input,:where([data-layout]) .planning .selbox{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)}
 /* The week's shape. */
 :where([data-layout]) .planning .wkshape{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4)}
 :where([data-layout]) .planning .ct{margin:0;font-size:var(--fs-body);font-weight:var(--fw-strong);color:var(--ink)}
@@ -181,6 +179,7 @@
 /* On phone: tabs under the heading, the cards one under another, and the week's tasks on their tab. */
 :where([data-layout='phone']) .planning .seg{display:flex;gap:var(--space-1);padding:var(--space-1);border-radius:var(--radius-control);background:var(--wash)}
 :where([data-layout='phone']) .planning .seg>button{flex:1 1 0;min-height:var(--tap);padding:var(--space-1) var(--space-3);border:0;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);font-size:var(--fs-meta)}
+:root[data-text='large'] .planning .seg>button{flex:none}
 :where([data-layout='phone']) .planning .seg>button[aria-pressed='true']{background:var(--card);color:var(--ink);font-weight:var(--fw-strong);box-shadow:var(--shadow-1)}
 :where([data-layout='phone']) .planning .pproj{padding:0 var(--space-2) var(--space-1)}
 /* The real heading sticks as its tasks scroll under it: one line, 44px at most, and a focused row is never under it.
@@ -189,6 +188,7 @@
 :where([data-layout='phone']) .planning .pph{position:sticky;top:-16px;z-index:calc(var(--z-raised) + 2);background:var(--card);flex-wrap:nowrap;max-height:44px;margin:0 calc(-1 * var(--space-2));padding:var(--space-1) var(--space-3);font-size:var(--fs-label);white-space:nowrap}
 :where([data-layout='phone']) .planning .pph .pn{overflow:hidden;text-overflow:ellipsis}
 :where([data-layout='phone']) .planning .pph .reasons{flex:none}
+:where([data-layout='phone']) .planning .outpill{display:flex;padding:0 var(--space-1) var(--space-1)}
 @media (max-height:37.5em){:where([data-layout='phone']) .planning .pph{position:static;flex-wrap:wrap;max-height:none;white-space:normal}}
 /* At the accessibility text sizes the whole flow scrolls (shell.css) and a name takes more than 44px, so it stays put, wrapping, rather than spill over the tasks under it. */
 :where([data-layout='phone']) .flowpane.big .planning .pph{position:static;flex-wrap:wrap;max-height:none;white-space:normal}
@@ -312,6 +312,10 @@
 /* Pick's own heading row on phone: the step's name, then Add suggested and More. */
 :where([data-layout]) .planning .pickhead{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-1) 0}
 :where([data-layout]) .planning .pickhead h2{margin:0}
+/* At the accessibility text sizes the step's name takes a line, and Add suggested the next beside More. */
+[data-layout='phone'] .flowpane.big .planning .pickhead{flex-wrap:wrap}
+[data-layout='phone'] .flowpane.big .planning .pkt{flex:1 0 100%}
+[data-layout='phone'] .flowpane.big .planning .pickhead > .btn:not(.pkmore){flex:1 1 0;min-width:0}
 
 /* The time popover: each slider's label above it, its value at the end of that line in the same capsule, so both tracks
    start at the same edge. */

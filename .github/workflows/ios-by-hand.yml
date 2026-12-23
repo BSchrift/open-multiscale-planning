@@ -11,6 +11,9 @@ name: iPhone tests by hand
 
 on:
   workflow_dispatch:
+  # Temporary, to prove the run before the file is on main. Removed in the next commit.
+  push:
+    branches: [ios-tests-by-hand]
 
 permissions:
   contents: read

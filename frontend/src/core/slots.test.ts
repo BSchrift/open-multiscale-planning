@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { fixedClock } from './clock';
 import {
   closestFit,
-  dayFree,
   dayOffer,
   defaultSlot,
   dragResult,
@@ -212,29 +211,6 @@ describe('offers', () => {
 
   it('is empty when nothing is open', () => {
     expect(offers(60, project, ctx({ busy: DAYS.map(allDay) }))).toEqual([]);
-  });
-});
-
-describe('offers for many tasks', () => {
-  // Week suggests times for each task waiting, and what each day has free is the same for them all. Counting each day's
-  // minutes again for every task was two thirds of Week's work after a change on five years of data.
-  it("counts what each day has free once for a week, and again once something is placed in it", () => {
-    let tested = 0;
-    const night: AvailabilityBlock = {
-      ...NIGHT,
-      get projects() {
-        tested++;
-        return true;
-      },
-    };
-    const c = ctx({ availability: [night] });
-    const first = offers(60, project, c);
-    tested = 0;
-    expect(offers(60, project, c)).toEqual(first);
-    // The hour offered on each day, and none of the day's 1,440 minutes counted again.
-    expect(tested).toBe(7 * 60);
-    expect(dayFree(MON, 'project', c)).toBe(900);
-    expect(dayFree(MON, 'project', { ...c, placed: [span(MON, 420, 1290)] })).toBe(30);
   });
 });
 

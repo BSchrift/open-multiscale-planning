@@ -136,28 +136,24 @@ export function dayBase(date: LocalDate, kind: WorkKind, availability: Availabil
   return minutesWhere(openOn(availability, date, kind));
 }
 
-/**
- * A figure for a day of a context, counted once. A context never changes once made: placing something in a week makes
- * another. Week offers times for every task waiting, each asking what the same seven days have free, and counting their
- * minutes again for each was two thirds of its work after a change on a long history.
- */
-function oncePerDay(count: (date: LocalDate, kind: WorkKind, ctx: SlotContext) => Minutes) {
-  const counted = new WeakMap<SlotContext, Map<string, Minutes>>();
-  return (date: LocalDate, kind: WorkKind, ctx: SlotContext): Minutes => {
-    const days = counted.get(ctx) ?? new Map<string, Minutes>();
-    counted.set(ctx, days);
-    const key = `${date} ${kind}`;
-    const total = days.get(key) ?? count(date, kind, ctx);
-    days.set(key, total);
-    return total;
-  };
+/** Each context's day totals. A context is never changed once made: one with another block placed is a copy. */
+const totals = new WeakMap<SlotContext, Map<string, Minutes>>();
+
+/** A day's total, added up once for a context, as every card waiting on Week asks for each day's again (offers). */
+function dayTotal(name: string, date: LocalDate, kind: WorkKind, ctx: SlotContext, test: (minute: TimeOfDay) => boolean): Minutes {
+  const known = totals.get(ctx) ?? new Map<string, Minutes>();
+  totals.set(ctx, known);
+  const key = `${name} ${date} ${kind}`;
+  const total = known.get(key) ?? minutesWhere(test);
+  known.set(key, total);
+  return total;
 }
 
 /** dayBase from ctx.earliest on, so a day gone by has none. */
-export const dayBaseAhead = oncePerDay((date, kind, ctx) => {
+export function dayBaseAhead(date: LocalDate, kind: WorkKind, ctx: SlotContext): Minutes {
   const open = openOn(ctx.availability, date, kind);
-  return minutesWhere((m) => !isPast(date, m, ctx) && open(m));
-});
+  return dayTotal('base', date, kind, ctx, (m) => !isPast(date, m, ctx) && open(m));
+}
 
 /** Open time left after calendar events, from ctx.earliest on: time that has passed can't take work. */
 export function dayAvail(date: LocalDate, kind: WorkKind, ctx: SlotContext): Minutes {
@@ -172,10 +168,10 @@ export function spansAhead(spans: readonly Span[], ctx: SlotContext): Span[] {
 }
 
 /** Open time left after calendar events and placed blocks, from ctx.earliest on. A day counts as tight against dayBaseAhead. */
-export const dayFree = oncePerDay((date, kind, ctx) => {
+export function dayFree(date: LocalDate, kind: WorkKind, ctx: SlotContext): Minutes {
   const open = openOn(ctx.availability, date, kind);
-  return minutesWhere((m) => !isPast(date, m, ctx) && open(m) && !isTaken(date, m, m + 1, ctx));
-});
+  return dayTotal('free', date, kind, ctx, (m) => !isPast(date, m, ctx) && open(m) && !isTaken(date, m, m + 1, ctx));
+}
 
 /** Whether new work can go here without a note: open hours, nothing in the way, not past. */
 export function fits(date: LocalDate, start: TimeOfDay, minutes: Minutes, kind: WorkKind, ctx: SlotContext): boolean {

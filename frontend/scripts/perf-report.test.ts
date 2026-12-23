@@ -33,7 +33,7 @@ describe('the report', () => {
     expect(found.map((c) => [c.kpi, c.verdict])).toEqual([['capture.open', 'unchanged'], ['capture.save', 'slower'], ['nav.week', 'faster']]);
     const text = markdown(found, 'On the same runner.');
     expect(text).toMatch(/^\*\*Performance: 1 slower, 1 faster, 1 unchanged\.\*\* On the same runner\./);
-    expect(text).toContain('| capture.save | web-phone | 89 | 133.5 | 134 | 201 | 207 | +50% slower |');
+    expect(text).toContain('| capture.save | web-phone | 89 | 133.5 | 134 | 201 | 207 | +50% slower at p95 |');
     expect(text.indexOf('capture.save')).toBeLessThan(text.indexOf('<details>'));
     expect(text).toContain('`perf-accepted`');
   });
@@ -43,6 +43,16 @@ describe('the report', () => {
     const first = changes([base], [raw('pr', { 'capture.save': range(40, 139).map((x) => x * 1.5), 'nav.week': range(60, 159).map((x) => x * 0.7) })]);
     const again = changes([base], [raw('pr', { 'capture.save': range(40, 139).map((x) => x * 1.5), 'nav.week': range(60, 159) })]);
     expect(confirm(first, again).map((c) => [c.kpi, c.verdict])).toEqual([['capture.save', 'slower'], ['nav.week', 'unchanged']]);
+  });
+
+  it('calls a KPI slower by its median in both rounds, though its p95 is within the floor in one, as #738 opened Capture', () => {
+    // The shape of its check on the phone, 15 December 2026: 21.9 to 31.6 ms at the median and 27.8 to 40.4 at p95, then
+    // 23.3 to 31.7 and 35.9 to 40.7, 4.8 ms up against a floor of 5.
+    const opened = (p50: number, p95: number) => range(1, 100).map((i) => (i <= 50 ? p50 : i <= 94 ? p50 + ((p95 - p50) * (i - 50)) / 45 : p95));
+    const round = (before: [number, number], after: [number, number]) => changes([raw('main', { 'capture.open': opened(...before) })], [raw('pr', { 'capture.open': opened(...after) })]);
+    const found = confirm(round([21.9, 27.8], [31.6, 40.4]), round([23.3, 35.9], [31.7, 40.7]));
+    expect(found.map((c) => c.verdict)).toEqual(['slower']);
+    expect(blocked(found, ['capture.open'])).toHaveLength(1);
   });
 
   it("writes what the nightly fails on: slower at the median or p95 than the last night's build, by both timings of tonight's and both rounds", () => {
@@ -66,9 +76,9 @@ describe('the report', () => {
     report('--twin', 'twin');
     expect(readFileSync(join(dir, 'slower.txt'), 'utf8')).toBe('capture.open on web-phone, one-year: p50 22.5 ms to 30.5 ms, p95 24.8 ms to 32.8 ms\n');
     expect(readFileSync(join(dir, 'flagged.txt'), 'utf8')).toBe('capture.save web-phone one-year\n');
-    // The PR check's rule, with one timing of the PR and p95 alone, says the opposite.
+    // The PR check's rule, with one timing of the PR, takes the noise too.
     report();
-    expect(readFileSync(join(dir, 'slower.txt'), 'utf8')).toMatch(/^capture\.save on web-phone[^\n]*\n$/);
+    expect(readFileSync(join(dir, 'slower.txt'), 'utf8').match(/^\S+/gm)).toEqual(['capture.open', 'capture.save']);
   });
 
   it('blocks only on a confirmed slower KPI the owner has let block, and says which ones block', () => {

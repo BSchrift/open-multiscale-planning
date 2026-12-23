@@ -90,9 +90,8 @@ What the runs showed beside the numbers:
   That let the phone's Today catch up between two captures made one after the other, where before its reads kept being
   overtaken, and catching up was slow: its strip, footer and day's list each read the week and worked it out again, with
   the page held for 0.2 to 0.6 seconds each time on CI's runner, and the next save waited for it. Since 22 December 2026
-  the week is read and worked out once for everything on the page (`screens/week/useWeek.ts`), each of its days' free
-  time is counted once rather than for every task waiting (`dayFree` in `core/slots.ts`), and the page behind Capture on
-  the phone waits until Capture closes (`Db.hold` in `core/db.ts`).
+  the week is read and worked out once for everything on the page (`screens/week/useWeek.ts`), and the page behind Capture
+  on the phone waits until Capture closes (`Db.hold` in `core/db.ts`).
 
 The baseline run took 5 minutes 11 seconds: about a minute to start the stack and build the app, a minute and a half
 to seed the account (35 s) and time the browser and the Mac app, and under three for the iPhone, two of them its first
@@ -170,9 +169,9 @@ read too. It's report-only: it fails when a spec can't run, never on a timing.
   HTTP cache; a cold Mac start is the first launch of a pair.
 - **Results:** the raw samples, a summary per build and, with a base, the comparison as the PR comment shows it, in
   `frontend/test-results/perf`.
-- **Slower** means all of: the samples differ (Mann-Whitney, p < 0.01), the p95 is more than 10% over the base's, and
-  by more than the KPI's floor (2 ms for frames and typing, 5 ms for quick actions, 25 ms for screens and sync, 100 ms
-  for starts). `sync.push` is never compared: the wait before a push, 2 seconds after the last edit or 10 after the
+- **Slower** means the samples differ (Mann-Whitney, p < 0.01) and the median or the p95 is more than 10% over the
+  base's, and by more than the KPI's floor (2 ms for frames and typing, 5 ms for quick actions, 25 ms for screens and
+  sync, 100 ms for starts). `sync.push` is never compared: the wait before a push, 2 seconds after the last edit or 10 after the
   first while edits keep coming, hides a slower one, which `sync.send` catches.
 
 It replaces the two capture benchmarks, `BENCH=1` in `e2e/capture-bench.spec.ts` and the Mac app's: their open, typing
@@ -224,8 +223,8 @@ its A/A false alarms stayed under 2% for two weeks, with a maintainer's OK for i
 above block from the first day.
 
 **Each PR** (`.github/workflows/perf.yml`, the `perf` check): desktop Chromium and the 4× slower phone, each in its own
-Linux job, time the PR's merge with its base beside the base commit on the same runner, 100 samples per KPI after 20
-thrown away, on a year of data. When the first round finds a KPI slower, a second round of fresh samples decides. One
+Linux job, time the PR's merge with its base beside the commit it merged into on the same runner, 100 samples per KPI
+after 20 thrown away, on a year of data. When the first round finds a KPI slower, a second round of fresh samples decides. One
 comment on the PR, updated on each push, says what's slower, faster and unchanged, with the bundle note; the raw
 samples are the run's artifacts. A fork's PR can't comment, so its numbers are in the run's summary. The perf check
 fails when the timing couldn't run, or when a KPI in `BLOCKING` is confirmed slower and the slowdown isn't accepted
@@ -264,14 +263,17 @@ in `frontend/` or `config/`, so timed the same app twice, found nothing slower.
 
 **A slowdown fails the nightly**, which GitHub emails, once the night is on `perf-data`. Each row is held against the
 commit of the last night that timed it, so a slowdown turns one night red, and the next compares with the slower app. A
-KPI is slower when its samples differ (Mann-Whitney, p < 0.01) and its median or its p95 is more than 10% and its floor
-over the last night's, by both of tonight's timings and again in a second round of fresh samples. One that comes in
-smaller steps than that, night after night, stays quiet: main's runs on the dashboard show it.
+KPI is slower when it's slower than the last night's, as above, by both of tonight's timings and again in a second round
+of fresh samples. One that comes in smaller steps than that, night after night, stays quiet: main's runs on the
+dashboard show it.
 
-It counts the median, which the PR check doesn't, because it moves less by chance: of 6,547 times one machine timed the
-same app twice, 19 nights' A/A runs and 58 merges to main that didn't change the app, one round called the median
-different 4 times and p95 24. And p95 can hide a slowdown: #738 made Capture open about 40% slower on the phone, in both
-rounds of its own check, whose second put p95 0.2 ms under the floor.
+The median counts as well as p95 because it moves less by chance: of 6,547 times one machine timed the same app twice,
+19 nights' A/A runs and 58 merges to main that didn't change the app, one round called the median different 4 times and
+p95 24. And p95 can hide a slowdown: #738 made Capture open about 40% slower on the phone, in both rounds of its own
+check, whose second put p95 0.2 ms under the floor, so the check, which judged p95 alone until 22 December 2026, passed
+it. By the rule it has now, its recorded samples are slower in both rounds, and the 189 recorded runs of PRs that didn't
+change the app are as quiet as before: of 2,472 comparisons, a first round called 4 slower, each by its p95, and no
+second round agreed.
 
 Nights aren't compared by the numbers they recorded, because each gets another machine. The Mac app's median warm start on
 a new account ran from 482 to 854 ms over the 14 nights from 3 to 22 December 2026, with nothing slower in it by any of

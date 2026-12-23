@@ -60,8 +60,9 @@ test('past 2h a slow drag goes in fives, a quick one stop to stop, and the time 
     await page.mouse.move(xOf(to), y, { steps: 12 });
     await expect(slider).toHaveAttribute('aria-valuetext', said);
   }
-  // Up to 3h, then slowly back a stop's width.
+  // Up to 3h, then after a rest slowly back five minutes.
   await page.mouse.move(xOf(180), y, { steps: 12 });
+  await page.clock.runFor(500);
   for (let px = 1; px <= Math.ceil(fivePx); px++) {
     await page.clock.runFor(25);
     await page.mouse.move(xOf(180) - px, y);

@@ -58,6 +58,18 @@ describe('a drag', () => {
     expect(go(at(120), 1)).toBe(120);
   });
 
+  it('reads a flick after a rest as quick, and the first slow move after one as slow', () => {
+    let drag = press(at(60), 60, 0, 0);
+    // Held for half a second, then flicked 96px in five moves.
+    for (let i = 1; i <= 5; i++) drag = pull(drag, at(60) + (i * 96) / 5 / STOP_PX, 500 + i * 16, STOP_PX);
+    expect(drag.shown).toBe(120);
+    for (let i = 1; i <= 5; i++) drag = pull(drag, at(120) + (i * 40) / 5 / STOP_PX, 1100 + i * 16, STOP_PX);
+    expect(drag.shown).toBe(300);
+    // Half a second later, 16px back at 40px a second.
+    for (let px = 1; px <= 16; px++) drag = pull(drag, at(300) - px / STOP_PX, 1700 + px * 25, STOP_PX);
+    expect(drag.shown).toBe(290);
+  });
+
   it('never moves the time against the finger, coming back quickly to a thumb it had passed', () => {
     let drag = press(at(300), 300, 0, 1);
     let t = 0;

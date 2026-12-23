@@ -18,6 +18,11 @@ const SLOW = 60;
 const QUICK = 110;
 /** How far back its speed is read over, in milliseconds. */
 const SPAN = 100;
+/**
+ * The most a move counts as taking. A finger tells of itself only as it moves, so after a rest the time since is the
+ * rest's, and a flick would read as slow.
+ */
+const STEP_MS = 50;
 /** How far a slow finger goes for five minutes past 2h, in pixels, or a stop's width where that's wider. */
 const FIVE_PX = 8;
 
@@ -58,8 +63,14 @@ export function press(raw: number, minutes: Minutes, at: number, grab: number): 
 
 /** The drag moved on to a place at a time, in milliseconds, with `stopPx` pixels from stop to stop. */
 export function pull(drag: Drag, raw: number, at: number, stopPx: number): Drag {
-  const from = drag.seen.findLast((s) => at - s.at >= SPAN) ?? drag.seen[0]!;
-  const speed = (Math.abs(raw - from.raw) * stopPx * 1000) / Math.max(at - from.at, Number.EPSILON);
+  // Back over the moves of the last moment, as far as a rest.
+  let [from, next, took] = [drag.seen.at(-1)!, at, 0];
+  for (const s of drag.seen.toReversed()) {
+    [from, took] = [s, took + Math.min(next - s.at, STEP_MS)];
+    if (took >= SPAN || next - s.at >= SPAN) break;
+    next = s.at;
+  }
+  const speed = (Math.abs(raw - from.raw) * stopPx * 1000) / Math.max(took, Number.EPSILON);
   const slow = speed < SLOW || (drag.slow && speed <= QUICK);
   const by = raw - drag.raw;
   const there = timeAt(raw);

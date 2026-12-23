@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane } from './seed';
+import { expectTapTarget, openSeeded, pane, screenStill } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -31,6 +31,7 @@ async function openOneOffs(page: Page, phone: boolean) {
     await nav.getByRole('button', { name: 'One offs' }).click();
   }
   await expect(pane(page, 'One offs').getByRole('heading', { name: 'One offs', level: 1 })).toBeVisible();
+  await screenStill(page);
 }
 
 const boxes = (page: Page) => pane(page, 'One offs').getByRole('checkbox');

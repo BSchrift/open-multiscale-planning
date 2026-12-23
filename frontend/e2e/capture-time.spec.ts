@@ -586,6 +586,8 @@ test('desktop with a long project and milestone in Send to and the row open: Can
   await sheet(page).getByRole('combobox', { name: 'Milestone' }).selectOption('Order the cabinets');
   await sheet(page).getByRole('button', { name: 'Hide details' }).click();
   await expect(sheet(page).getByText('Saves to Kitchen renovation, Order the cabinets')).toBeVisible();
+  // The details ease shut, and the foot is measured where it rests once they've gone.
+  await expect(sheet(page).getByRole('combobox', { name: 'Send to' })).toHaveCount(0);
   const cancel = (await sheet(page).getByRole('button', { name: 'Cancel' }).boundingBox())!;
   const save = (await sheet(page).getByRole('button', { name: 'Save' }).boundingBox())!;
   expect(Math.abs(cancel.y - save.y)).toBeLessThanOrEqual(1);

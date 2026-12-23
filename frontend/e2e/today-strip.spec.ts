@@ -352,6 +352,30 @@ test('back on Today after half an hour away, it opens again at the time you are 
   await atBand(page, '10:00');
 });
 
+test('left while it scrolls, Today comes back with the strip folded over the time it scrolled to', async ({ page }) => {
+  await open(page);
+  const opened = await scrollTop(page);
+  await scrollTo(page, 0);
+  await expect(strip(page)).toBeVisible();
+  // The frame that folds the strip for a scroll is still to come as Plan is tapped, and comes once Today has gone.
+  await page.evaluate(() => {
+    const [frame, held] = [window.requestAnimationFrame, [] as FrameRequestCallback[]];
+    window.requestAnimationFrame = (draw) => held.push(draw);
+    (window as unknown as { drawHeld(): void }).drawHeld = () => {
+      window.requestAnimationFrame = frame;
+      for (const draw of held) draw(performance.now());
+    };
+  });
+  await scrollTo(page, opened);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
+  await expect(page.locator('.pane[aria-label="Today"]')).toBeHidden();
+  await page.evaluate(() => (window as unknown as { drawHeld(): void }).drawHeld());
+  await todayTab(page).click();
+  await expect(slim(page)).toBeVisible();
+  await expect(strip(page)).toBeHidden();
+  expect(await scrollTop(page)).toBeCloseTo(opened, 0);
+});
+
 test('a new day that starts while Today is out of sight opens where it opens once Today shows again', async ({ page }) => {
   // 11:45pm, Paint the fence still asking: Today stays on Monday, at the top with what got done.
   await page.clock.install({ time: new Date(at(2, '23:45')) });

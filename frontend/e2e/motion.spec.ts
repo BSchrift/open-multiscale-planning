@@ -1,0 +1,500 @@
+// Folds and screen changes move a little, at desktop size in Chromium and phone size in WebKit: a fold's height eases
+// open and shut, revealing its content at its own height (components/ds/Fold.tsx); done tasks that Show done brings
+// fade in, in that list only; and the screen slides as it changes (app/motion.ts). Into a page, the new one pushes in
+// from the right over the page left, which moves a third of the way left and dims under it, and back reverses that;
+// between tabs, the new page comes in from the side its tab is on and pushes the page left out the other. The page left
+// stays drawn, out of reach, until the new one has come in. Each ends with nothing left running and focus where it was
+// or on the new page, the page takes taps while it comes in, nothing scrolls sideways, and with reduced motion nothing
+// runs at all. No fixed waits: each waits on the motion's own end, or holds it where the test looks.
+import { expect, test } from './platform';
+import type { Page } from '@playwright/test';
+import { openSeeded, pane, textSize } from './seed';
+import type { Seed } from './seed';
+
+test.use({ timezoneId: 'America/Chicago' });
+
+const NOW = new Date('2026-11-02T20:00:00Z'); // Monday 2pm
+
+const records: Seed[] = [
+  { type: 'objective', id: 'g1', fields: { title: 'Learn to bake bread', state: 'active' } },
+  { type: 'project', id: 'p1', fields: { objective_id: 'g1', title: 'Bake a sourdough loaf', state: 'active', start: '2026-10-01', end: '2026-12-15' } },
+  { type: 'milestone', id: 'm1', fields: { project_id: 'p1', title: 'First loaf', due: '2026-11-20' } },
+  { type: 'milestone', id: 'm2', fields: { project_id: 'p1', title: 'Second loaf', due: '2026-12-10' } },
+  { type: 'task', id: 't1', fields: { kind: 'project', project_id: 'p1', milestone_id: 'm1', title: 'Shape the dough', estimate_min: 60 } },
+  { type: 'task', id: 't2', fields: { kind: 'project', project_id: 'p1', milestone_id: 'm1', title: 'Feed the starter', estimate_min: 30, done_at: '2026-10-20T15:00:00Z' } },
+  { type: 'task', id: 't3', fields: { kind: 'project', project_id: 'p1', milestone_id: 'm2', title: 'Buy rye flour', estimate_min: 15, done_at: '2026-10-21T15:00:00Z' } },
+  { type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Book the car service' } },
+];
+
+/** A goal with more projects than the window is tall. */
+const tall: Seed[] = [
+  { type: 'objective', id: 'g2', fields: { title: 'Fix up the house', state: 'active' } },
+  ...Array.from({ length: 30 }, (_, i): Seed => ({
+    type: 'project',
+    id: `h${i}`,
+    fields: { objective_id: 'g2', title: `Room ${i + 1}`, state: 'active', start: '2026-10-01', end: '2026-12-15' },
+  })),
+];
+
+/** A page moving, a quarter of the way through its motion: its offset from where it rests, as a share of its width. */
+interface Moving {
+  way: string | undefined;
+  x: number;
+  dim: boolean;
+  z: number;
+  inert: boolean;
+}
+
+declare global {
+  interface Window {
+    /** What moved since the page opened: folds that started to, rows that faded in, and pages that came in. */
+    motion: {
+      folds: number;
+      arrived: string[];
+      screens: { page: string | null; way: string | undefined; focus: string | null; drawn: boolean; coming: Moving; leaving: Moving[]; sideways: boolean }[];
+    };
+  }
+}
+
+/**
+ * Counts each fold's transition as it starts, each row's fade in with its text, and each page as it starts to come in,
+ * with the way it came and whether its screen had drawn. For each page it also stops every page moving at a quarter of
+ * the way through, notes where each is, how it's drawn and whether anything scrolls sideways, then lets them run on.
+ */
+async function watchMotion(page: Page) {
+  await page.addInitScript(() => {
+    window.motion = { folds: 0, arrived: [], screens: [] };
+    document.addEventListener('transitionrun', (e) => {
+      // Sections only, not a line inside a button that shows only while its section is shut or open.
+      const fold = e.target as Element;
+      if (fold.classList?.contains('foldbox') && !fold.closest('button') && (e as TransitionEvent).propertyName === 'grid-template-rows') window.motion.folds++;
+    });
+    document.addEventListener('animationstart', (e) => {
+      const el = e.target as HTMLElement;
+      if (el.hasAttribute?.('data-arrive')) window.motion.arrived.push(el.textContent ?? '');
+      if (!el.classList?.contains('pane') || !el.dataset.enter || (e as AnimationEvent).animationName !== 'screen-in') return;
+      const moving = [...document.querySelectorAll<HTMLElement>('.pane[data-enter], .pane[data-leave]')];
+      const motions = moving.flatMap((p) => p.getAnimations());
+      // As each was: one a test holds stays held.
+      const was = motions.map((m) => [m.currentTime, m.playState] as const);
+      for (const m of motions) {
+        m.pause();
+        m.currentTime = 62.5;
+      }
+      const area = el.parentElement!;
+      const from = area.getBoundingClientRect().left + area.clientLeft;
+      const at = (p: HTMLElement): Moving => {
+        const [r, style] = [p.getBoundingClientRect(), getComputedStyle(p)];
+        return { way: p.dataset.enter ?? p.dataset.leave, x: Math.round(((r.left - from) / r.width) * 100), dim: style.filter !== 'none', z: Number(style.zIndex) || 0, inert: p.inert };
+      };
+      const layout = document.querySelector('[data-layout]')!;
+      window.motion.screens.push({
+        page: el.getAttribute('aria-label'),
+        way: el.dataset.enter,
+        focus: document.activeElement?.getAttribute('aria-label') ?? null,
+        drawn: !!el.querySelector(':scope > :not(.backbtn)'),
+        coming: at(el),
+        leaving: moving.filter((p) => p !== el).map(at),
+        sideways: layout.scrollWidth > layout.clientWidth || layout.scrollLeft !== 0 || document.documentElement.scrollWidth > innerWidth,
+      });
+      motions.forEach((m, i) => {
+        m.currentTime = was[i]![0] ?? 0;
+        if (was[i]![1] !== 'paused') m.play();
+      });
+    });
+  });
+}
+
+/** Holds every page moving `ms` into its motion, once the page coming in has started, so a test can look and tap mid-way; `go` lets them run on. */
+async function holdPages(page: Page, ms = 125) {
+  await page.waitForFunction(() => document.querySelector('.pane[data-enter]')?.getAnimations().some((a) => a.playState === 'running'));
+  await page.evaluate((at) => {
+    for (const a of [...document.querySelectorAll('.pane')].flatMap((p) => p.getAnimations())) {
+      a.pause();
+      a.currentTime = at;
+    }
+  }, ms);
+  return { go: () => page.evaluate(() => document.querySelectorAll<HTMLElement>('.pane').forEach((p) => p.getAnimations().forEach((a) => a.play()))) };
+}
+
+/** Where a page is, as a share of its width from where it rests, and where its edges are. */
+const placed = (page: Page, selector: string) =>
+  page.evaluate((s) => {
+    const el = document.querySelector<HTMLElement>(s)!;
+    const area = el.parentElement!;
+    const from = area.getBoundingClientRect().left + area.clientLeft;
+    const r = el.getBoundingClientRect();
+    return { x: ((r.left - from) / r.width) * 100, shift: r.left - from, left: r.left, right: r.right, from: el.style.getPropertyValue('--from') };
+  }, selector);
+
+/** Holds a fold's motion `ms` in, once it has started; `go` lets it run on. */
+async function holdFold(page: Page, selector: string, ms: number) {
+  await page.waitForFunction((s) => document.querySelector(s)?.getAnimations().some((a) => a.playState === 'running'), selector);
+  await page.evaluate(
+    ([s, at]) => {
+      const box = document.querySelector(s)!;
+      for (const a of [box, box.firstElementChild!].flatMap((el) => el.getAnimations())) {
+        a.pause();
+        a.currentTime = at;
+      }
+    },
+    [selector, ms] as const,
+  );
+  return { go: () => page.evaluate(() => document.getAnimations().forEach((a) => a.play())) };
+}
+
+/**
+ * Waits for every motion that ends to end, then says how many are still running, which should be none. The 0.01ms
+ * transitions shell.css gives every colour change with reduced motion aren't motion, and WebKit leaves some at their
+ * start, so they don't count.
+ */
+async function stillRunning(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    const finite = () => document.getAnimations().filter((a) => {
+      const timing = a.effect?.getComputedTiming();
+      return a.playState === 'running' && timing?.endTime !== Infinity && Number(timing?.duration) > 1;
+    });
+    await Promise.allSettled(finite().map((a) => a.finished));
+    await Promise.allSettled(finite().map((a) => a.finished));
+    return finite().length;
+  });
+}
+
+async function openGoals(page: Page, more: Seed[] = []) {
+  await watchMotion(page);
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [...records, ...more]);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
+  await expect(pane(page, 'Goals').getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
+  expect(await stillRunning(page)).toBe(0);
+}
+
+const box = (page: Page, selector: string) => page.evaluate((s) => document.querySelector(s)!.getBoundingClientRect().height, selector);
+
+test('a fold eases open and shut, revealing its content at its own height, keeping it until it has shut, with focus left on its button', async ({ page }) => {
+  await openGoals(page);
+  const goal = pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ });
+  const fold = pane(page, 'Goals').locator('.goal > .foldbox');
+  const row = '.pane:not([aria-hidden="true"]) .goal > .foldbox .foldin > :first-child';
+  await expect(goal).toHaveAttribute('aria-expanded', 'false');
+  await expect(fold).toBeHidden();
+
+  // By keyboard, since WebKit doesn't focus a button it clicks.
+  await goal.focus();
+  await page.keyboard.press('Enter');
+  await expect(goal).toHaveAttribute('aria-expanded', 'true');
+  await expect.poll(() => page.evaluate(() => window.motion.folds)).toBe(1);
+  expect(await stillRunning(page)).toBe(0);
+  await expect(fold).not.toHaveAttribute('data-moving');
+  await expect(fold.getByRole('button', { name: /^Bake a sourdough loaf/ })).toBeVisible();
+  await expect(goal).toBeFocused();
+  const [rest, full] = [await box(page, row), await box(page, '.goal > .foldbox')];
+
+  await page.keyboard.press('Enter');
+  await expect(goal).toHaveAttribute('aria-expanded', 'false');
+  // Said shut at once, its content still there while it goes, out of reach.
+  await expect(fold).toHaveAttribute('inert');
+  await expect.poll(() => page.evaluate(() => window.motion.folds)).toBe(2);
+  expect(await stillRunning(page)).toBe(0);
+  await expect(fold).toBeHidden();
+  await expect(fold).toHaveAttribute('inert');
+  await expect(fold.getByRole('button', { name: /^Bake a sourdough loaf/ })).toHaveCount(0);
+  await expect(goal).toBeFocused();
+
+  // Part way open, the fold is part of its height and what's in it is at its own: revealed, not squeezed.
+  await page.keyboard.press('Enter');
+  const held = await holdFold(page, '.goal > .foldbox', 60);
+  const part = await box(page, '.goal > .foldbox');
+  expect(part).toBeGreaterThan(0);
+  expect(part).toBeLessThan(full);
+  expect(await box(page, row)).toBe(rest);
+  await held.go();
+  expect(await stillRunning(page)).toBe(0);
+});
+
+test('a second tap while a fold moves turns it around from where it is', async ({ page }) => {
+  await openGoals(page);
+  const goal = pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ });
+  const fold = pane(page, 'Goals').locator('.goal > .foldbox');
+  await goal.click();
+  const held = await holdFold(page, '.goal > .foldbox', 60);
+  await expect(fold).toHaveAttribute('data-moving');
+  const part = await box(page, '.goal > .foldbox');
+  await goal.click();
+  await expect(goal).toHaveAttribute('aria-expanded', 'false');
+  // Shutting from where it was, not from open or shut.
+  const turned = await box(page, '.goal > .foldbox');
+  expect(turned).toBeGreaterThan(0);
+  expect(turned).toBeLessThanOrEqual(part + 1);
+  await held.go();
+  expect(await stillRunning(page)).toBe(0);
+  await expect(fold).toBeHidden();
+  await goal.click();
+  expect(await stillRunning(page)).toBe(0);
+  await expect(pane(page, 'Goals').getByRole('button', { name: /^Bake a sourdough loaf/ })).toBeVisible();
+});
+
+test('a fold taller than the window opens and shuts at once', async ({ page }) => {
+  await openGoals(page, tall);
+  // A frame after the tap: the short fold still moves, the tall one has opened.
+  const movingAfterTap = (name: string) =>
+    page.evaluate(async (name) => {
+      const goal = [...document.querySelectorAll<HTMLElement>('.pane:not([aria-hidden="true"]) .goal')].find((g) => g.textContent!.includes(name))!;
+      goal.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      return goal.querySelector(':scope > .foldbox')!.hasAttribute('data-moving');
+    }, name);
+  expect(await movingAfterTap('Learn to bake bread')).toBe(true);
+  expect(await movingAfterTap('Fix up the house')).toBe(false);
+  await expect(pane(page, 'Goals').getByRole('button', { name: /^Room 30/ })).toBeVisible();
+  expect(await movingAfterTap('Fix up the house')).toBe(false);
+  expect(await stillRunning(page)).toBe(0);
+});
+
+test('done tasks Show done brings fade in, in that list only, and Hide done takes them away at once', async ({ page }, info) => {
+  await openGoals(page);
+  await pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ }).click();
+  await pane(page, 'Goals').getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
+  if (info.project.name === 'phone') await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
+  expect(await stillRunning(page)).toBe(0);
+  const [first, second] = [page.getByRole('group', { name: 'Milestone: First loaf' }), page.getByRole('group', { name: 'Milestone: Second loaf' })];
+  await page.getByRole('button', { name: 'Second loaf tasks' }).click();
+  await expect(second.getByRole('button', { name: 'Show 1 done' })).toBeVisible();
+  expect(await stillRunning(page)).toBe(0);
+  await first.getByRole('button', { name: 'Show 1 done' }).click();
+  await expect(first.getByRole('checkbox', { name: 'Feed the starter done' })).toBeVisible();
+  // One choice for every list, so the other's shows too, at once.
+  await expect(second.getByRole('checkbox', { name: 'Buy rye flour done' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.motion.arrived)).toEqual([expect.stringContaining('Feed the starter')]);
+  expect(await stillRunning(page)).toBe(0);
+  await expect(page.locator('[data-arrive]')).toHaveCount(0);
+  await first.getByRole('button', { name: 'Hide done' }).click();
+  await expect(first.getByRole('checkbox', { name: 'Feed the starter done' })).toHaveCount(0);
+  expect(await stillRunning(page)).toBe(0);
+  expect(await page.evaluate(() => window.motion.arrived.length)).toBe(1);
+});
+
+/** Enough to sort that Inbox scrolls. */
+const inbox: Seed[] = Array.from({ length: 30 }, (_, i): Seed => ({ type: 'task', id: `in${i}`, fields: { kind: 'inbox', title: `Sort thing ${i + 1}` } }));
+
+test('between tabs the new page slides in from the side its tab is on, pushing the page left out the other, taking taps and focus as it does', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await openGoals(page, inbox);
+  // A page waits up to --dur-medium to draw from its data before it slides in, and after that is just there (the
+  // deadline has its own test in motion.test.ts). The Mac app on CI's virtual display can take longer than that going
+  // back to a tab, so here the wait is long enough for every page to slide: what's checked is which way.
+  await page.evaluate(() => document.documentElement.style.setProperty('--dur-medium', '2000ms'));
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  const screens = () => page.evaluate(() => window.motion.screens);
+  const leaving = page.locator('.pane[data-leave]');
+
+  // Inbox is left of Goals in the tab bar, and above it in the sidebar. A first visit slides only if its screen draws
+  // in time; it's there either way.
+  await nav.getByRole('button', { name: /^Inbox/ }).click();
+  await expect(pane(page, 'Inbox')).toBeVisible();
+  expect(await stillRunning(page)).toBe(0);
+  expect((await screens()).filter((s) => s.page === 'Inbox' && s.way !== 'previous')).toEqual([]);
+  await expect(leaving).toHaveCount(0);
+  // Scrolled, with what Inbox floats over itself on phone, its Process button, where it rests.
+  await pane(page, 'Inbox').evaluate((el) => (el.scrollTop = 300));
+  const tray = page.locator('.pane[aria-label="Inbox"] .tray');
+  const rest = phone ? await tray.boundingBox() : null;
+
+  // To Goals, right of it: Goals comes in from the right, pushing Inbox out to the left, edge to edge. Goals has focus as
+  // it starts to come in, and Inbox, still drawn, is out of reach.
+  const goal = pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ });
+  await nav.getByRole('button', { name: 'Goals' }).click();
+  const held = await holdPages(page);
+  await expect(pane(page, 'Goals')).toBeFocused();
+  await expect(leaving).toHaveAttribute('aria-label', 'Inbox');
+  await expect(leaving).toBeVisible();
+  await expect(leaving).toHaveAttribute('aria-hidden', 'true');
+  await expect(leaving).toHaveAttribute('inert');
+  const [goals, left] = [await placed(page, '.pane[data-enter]'), await placed(page, '.pane[data-leave]')];
+  expect(goals.x).toBeGreaterThan(0);
+  expect(goals.x).toBeLessThan(100);
+  expect(left.x).toBeLessThan(0);
+  expect(Math.abs(goals.left - left.right)).toBeLessThan(1);
+  // Inbox's Process button goes with Inbox, where it was on it.
+  if (rest) {
+    const now = (await tray.boundingBox())!;
+    expect(Math.abs(now.y - rest.y)).toBeLessThan(1);
+    expect(Math.abs(now.x - rest.x - left.shift)).toBeLessThan(1);
+  }
+  await expect.poll(async () => (await screens()).at(-1)).toMatchObject({
+    page: 'Goals',
+    way: 'next',
+    focus: 'Goals',
+    coming: { way: 'next', z: 1, dim: false, inert: false },
+    leaving: [{ way: 'next', z: 0, dim: false, inert: true }],
+    sideways: false,
+  });
+  const quarter = (await screens()).at(-1)!;
+  expect(Math.abs(quarter.coming.x - quarter.leaving[0]!.x - 100)).toBeLessThanOrEqual(1);
+  const at = (await goal.boundingBox())!;
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await expect(goal).toHaveAttribute('aria-expanded', 'true');
+  await held.go();
+  expect(await stillRunning(page)).toBe(0);
+  await expect(leaving).toHaveCount(0);
+  await expect(pane(page, 'Inbox')).toHaveCount(0);
+  const settled = await placed(page, '.pane[aria-label="Goals"]');
+  expect([Math.abs(settled.x) < 0.5, settled.from]).toEqual([true, '']);
+
+  // Back to Inbox, left of it: Inbox comes in from the left, pushing Goals out to the right. Inbox draws again from its
+  // data before it comes in, which in the Mac app can be after it's in the page, so the change is read once it's over.
+  await nav.getByRole('button', { name: /^Inbox/ }).click();
+  await expect(pane(page, 'Inbox')).toBeVisible();
+  await expect(page.locator('.pane[data-enter], .pane[data-leave]')).toHaveCount(0);
+  expect((await screens()).at(-1)).toMatchObject({ page: 'Inbox', way: 'previous', coming: { way: 'previous' }, leaving: [{ way: 'previous', inert: true }], sideways: false });
+  const back = (await screens()).at(-1)!;
+  expect(back.coming.x).toBeLessThan(0);
+  expect(Math.abs(back.leaving[0]!.x - back.coming.x - 100)).toBeLessThanOrEqual(1);
+
+  // Back to the tab being left, while the new page comes in: each turns around from where it is.
+  await nav.getByRole('button', { name: 'Goals' }).click();
+  await holdPages(page, 40);
+  const [going, coming] = [await placed(page, '.pane[aria-label="Inbox"]'), await placed(page, '.pane[aria-label="Goals"]')];
+  await nav.getByRole('button', { name: /^Inbox/ }).click();
+  const turned = await holdPages(page, 0);
+  const [inboxBack, goalsAway] = [await placed(page, '.pane[aria-label="Inbox"]'), await placed(page, '.pane[aria-label="Goals"]')];
+  expect(Math.abs(inboxBack.x - going.x)).toBeLessThan(1);
+  expect(Math.abs(goalsAway.x - coming.x)).toBeLessThan(1);
+  await turned.go();
+  expect(await stillRunning(page)).toBe(0);
+  await expect(pane(page, 'Inbox')).toBeVisible();
+  await expect(pane(page, 'Goals')).toHaveCount(0);
+  await expect(leaving).toHaveCount(0);
+
+  // A second tap on the tab bar while a page comes in lands where it says, the first page left going with it.
+  await nav.getByRole('button', { name: 'Goals' }).click();
+  const first = await holdPages(page);
+  await nav.getByRole('button', { name: 'Today' }).click();
+  await first.go();
+  expect(await stillRunning(page)).toBe(0);
+  await expect(pane(page, 'Today')).toBeVisible();
+  await expect(pane(page, 'Inbox')).toHaveCount(0);
+  await expect(pane(page, 'Goals')).toHaveCount(0);
+  await expect(leaving).toHaveCount(0);
+  expect((await screens()).filter((s) => s.sideways)).toEqual([]);
+});
+
+test('into a page the new one pushes in from the right over the page left, which moves a third of the way left and dims under it, and back reverses it', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await openGoals(page);
+  const screens = () => page.evaluate(() => window.motion.screens);
+  const leaving = page.locator('.pane[data-leave]');
+
+  // On phone from its row on Goals; on desktop, where Goals opens it in place, from Search over Goals.
+  const before = (await screens()).length;
+  if (phone) {
+    await pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ }).click();
+    await pane(page, 'Goals').getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
+  } else {
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Search/ }).click();
+    await page.getByRole('combobox', { name: 'Search' }).fill('sourdough');
+    await page.getByRole('listbox', { name: 'Search results' }).getByRole('option', { name: /^Bake a sourdough loaf/ }).click();
+  }
+  await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
+  expect(await stillRunning(page)).toBe(0);
+  // Forward, if it moved at all: a page opened for the first time comes in only if it draws within --dur-medium. A
+  // quarter of the way, the page coming in is over the page left, which has gone less than a third of the way left,
+  // dimmed.
+  for (const s of (await screens()).slice(before)) {
+    expect(s).toMatchObject({ way: 'forward', coming: { way: 'forward', z: 1, dim: false }, leaving: [{ way: 'forward', z: 0, dim: true, inert: true }], sideways: false });
+    expect(s.coming.x).toBeGreaterThan(0);
+    expect(s.coming.x).toBeLessThan(100);
+    expect(s.leaving[0]!.x).toBeLessThan(0);
+    expect(s.leaving[0]!.x).toBeGreaterThanOrEqual(-30);
+  }
+
+  // Back: a still copy of the project's page slides off to the right over Goals, which comes back from a third of the
+  // way left, brightening, live as it does.
+  await page.getByRole('button', { name: 'Back to Goals' }).click();
+  const back = await holdPages(page);
+  await expect(leaving).toHaveCount(1);
+  await expect(leaving).toContainText('Bake a sourdough loaf');
+  await expect(leaving).not.toHaveAttribute('aria-label');
+  await expect(leaving).toHaveAttribute('aria-hidden', 'true');
+  await expect(leaving).toHaveAttribute('inert');
+  await expect(pane(page, 'Goals')).toBeFocused();
+  const [goals, copy] = [await placed(page, '.pane[data-enter]'), await placed(page, '.pane[data-leave]')];
+  expect(goals.x).toBeLessThan(0);
+  expect(goals.x).toBeGreaterThanOrEqual(-30);
+  expect(copy.x).toBeGreaterThan(0);
+  await back.go();
+  await expect(pane(page, 'Goals').getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
+  expect(await stillRunning(page)).toBe(0);
+  await expect(leaving).toHaveCount(0);
+  const s = (await screens()).at(-1)!;
+  expect(s).toMatchObject({ page: 'Goals', way: 'back', coming: { way: 'back', z: 0, dim: true, inert: false }, leaving: [{ way: 'back', z: 1, dim: false, inert: true }], sideways: false });
+  expect(s.coming.x).toBeLessThan(0);
+  expect(s.leaving[0]!.x).toBeGreaterThan(0);
+  // No page came in before its screen had drawn.
+  expect((await screens()).filter((s) => !s.drawn)).toEqual([]);
+});
+
+test('nothing scrolls sideways while pages slide, at the largest text too', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the phone's text sizes");
+  await openGoals(page);
+  await textSize(page, 53);
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await nav.getByRole('button', { name: /^Inbox/ }).click();
+  await expect(pane(page, 'Inbox')).toBeVisible();
+  await nav.getByRole('button', { name: 'Goals' }).click();
+  await expect(pane(page, 'Goals')).toBeVisible();
+  await pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ }).click();
+  await pane(page, 'Goals').getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
+  await page.getByRole('button', { name: 'Back to Goals' }).click();
+  await expect(pane(page, 'Goals').getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
+  expect(await stillRunning(page)).toBe(0);
+  const screens = await page.evaluate(() => window.motion.screens);
+  expect(screens.map((s) => s.way)).toEqual(expect.arrayContaining(['next', 'back']));
+  expect(screens.filter((s) => s.sideways)).toEqual([]);
+});
+
+test("a page whose screen's code is still coming doesn't slide in empty: the page left holds still until it has drawn, then goes", async ({ page }, info) => {
+  // The code of One offs, on phone More, waits until the test lets it come, as on a slow first load.
+  let release!: () => void;
+  const coming = new Promise<void>((resolve) => (release = resolve));
+  await page.route(info.project.name === 'phone' ? /\/app\/MorePage\.tsx/ : /\/screens\/oneoffs\/index\.tsx/, async (route) => {
+    await coming;
+    await route.continue();
+  });
+  await openGoals(page);
+  // Goals stays where it is, under, until the page has something on it: read as the tap is handled, since a page with
+  // nothing by --dur-medium is just there once it has.
+  const held = await page.evaluate(async () => {
+    [...document.querySelectorAll<HTMLElement>('nav[aria-label="Main"] button')].find((b) => /^(One offs|More)/.test(b.textContent!.trim()))!.click();
+    // React draws the change in a microtask queued as the click was handled.
+    await Promise.resolve();
+    const left = document.querySelector<HTMLElement>('.pane[data-leave]');
+    return left && { page: left.getAttribute('aria-label'), way: left.dataset.leave, transform: getComputedStyle(left).transform };
+  });
+  expect(held).toMatchObject({ page: 'Goals', way: '' });
+  expect(['none', 'matrix(1, 0, 0, 1, 0, 0)']).toContain(held!.transform);
+  release();
+  await expect(page.getByRole('heading', { level: 1, name: /^One offs|^More/ })).toBeVisible();
+  expect(await stillRunning(page)).toBe(0);
+  await expect(page.locator('.pane[data-leave]')).toHaveCount(0);
+  expect((await page.evaluate(() => window.motion.screens)).filter((s) => !s.drawn)).toEqual([]);
+});
+
+test('with reduced motion nothing moves: folds open and shut and the screen changes at once', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openGoals(page);
+  const goal = pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ });
+  await goal.click();
+  await expect(pane(page, 'Goals').getByRole('button', { name: /^Bake a sourdough loaf/ })).toBeVisible();
+  await goal.click();
+  await expect(pane(page, 'Goals').locator('.goal > .foldbox')).toBeHidden();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Inbox' }).click();
+  await expect(pane(page, 'Inbox')).toBeVisible();
+  await expect(page.locator('.pane[data-leave]')).toHaveCount(0);
+  // Goals is out of the layout at once, read with the page as it is, not waited for, and nothing is moved aside.
+  expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.pane')].filter((p) => getComputedStyle(p).display !== 'none').map((p) => p.getAttribute('aria-label')))).toEqual(['Inbox']);
+  expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.pane')].map((p) => getComputedStyle(p).transform).filter((t) => t !== 'none'))).toEqual([]);
+  expect(await page.evaluate(() => ({ folds: window.motion.folds, screens: window.motion.screens.length }))).toEqual({ folds: 0, screens: 0 });
+  expect(await stillRunning(page)).toBe(0);
+});

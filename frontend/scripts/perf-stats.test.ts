@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compare, mannWhitney, percentile, summarize } from './perf-stats';
+import { compare, inTurn, mannWhitney, percentile, summarize } from './perf-stats';
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
@@ -28,6 +28,18 @@ describe('the Mann-Whitney test', () => {
   });
 });
 
+describe('the builds in turn', () => {
+  const turns = (builds: string[], rounds: number) => Array.from({ length: rounds }, (_, round) => inTurn(builds, round).join('')).join(' ');
+
+  it('alternates two, so neither always goes first', () => {
+    expect(turns(['a', 'b'], 4)).toBe('ab ba ab ba');
+  });
+
+  it('gives each of three every place, and never leaves one always between the others, whose first samples are slower', () => {
+    expect(turns(['a', 'b', 'c'], 4)).toBe('abc bca cab abc');
+  });
+});
+
 describe('a change', () => {
   const base = range(40, 139);
 
@@ -37,6 +49,13 @@ describe('a change', () => {
     expect(compare(range(1, 100), range(1, 100).map((x) => x * 1.2), 25).verdict).toBe('unchanged');
     // Within 10%.
     expect(compare(base, base.map((x) => x * 1.05), 1).verdict).toBe('unchanged');
+  });
+
+  it('is slower by its median alone when asked for the median too, as the nightly asks', () => {
+    // Half its samples 40% up, and the same p95.
+    const up = base.map((x) => (x < 100 ? x * 1.4 : x));
+    expect(compare(base, up, 5).verdict).toBe('unchanged');
+    expect(compare(base, up, 5, [0.5, 0.95]).verdict).toBe('slower');
   });
 
   it('is faster by the same rule the other way', () => {

@@ -25,6 +25,7 @@ import { PlacePicker } from './PlacePicker';
 import type { PlaceGroup, PlaceOption } from './PlacePicker';
 import { sayMinutes } from './PracticeSchedule';
 import { Button } from '../ds/Button';
+import { Fold } from '../ds/Fold';
 import { useFieldError } from '../ds/Controls';
 import { Icon } from '../ds/Icon';
 import './close.css';
@@ -541,7 +542,9 @@ function CloseButtons(props: CloseProps & { closing: CloseControls }) {
         </Button>
         {props.extra}
       </div>
-      {changing && <ChangeEndDate plan={plan} ctx={ctx} onDone={() => setChanging(false)} />}
+      <Fold open={changing}>
+        <ChangeEndDate plan={plan} ctx={ctx} onDone={() => setChanging(false)} />
+      </Fold>
     </div>
   );
 }

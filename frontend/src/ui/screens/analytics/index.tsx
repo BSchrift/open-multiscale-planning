@@ -17,6 +17,7 @@ import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { useToast } from '../../components/Toast';
 import './analytics.css';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 import type { IconName } from '../../components/ds/Icon';
 
@@ -398,13 +399,13 @@ function Trend(props: { layout: Layout; figures: WeekAnalytics; now: LocalDate; 
                 </span>
               ))}
             </div>
-            {nums && (
+            <Fold open={nums}>
               <div className="taxis tnums" aria-hidden="true">
                 {r.bars.map((b) => (
                   <span key={b.week}>{hm(b.min)}</span>
                 ))}
               </div>
-            )}
+            </Fold>
           </div>
         );
       })}

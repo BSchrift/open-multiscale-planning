@@ -1,9 +1,9 @@
 name: Performance nightly
 # The full matrix of performance KPIs (docs/performance.md, "In CI"), each night main moved: every scenario on Linux,
-# each timed beside the same commit built again (A/A), whose flags are the false alarms that decide in phase 3 whether
-# a KPI may ever block, and sync through a local stack behind Toxiproxy. The results go to the perf-data branch, and a
-# KPI slower than main's baseline fails the run, which emails it. Report-only otherwise. Away from midnight UTC, when
-# the iPhone tests' seed waits for its blocks to fit in one day.
+# each timed on one machine beside the last night's commit, and a second time beside itself (A/A), whose flags are the
+# false alarms that decide in phase 3 whether a KPI may ever block, and sync through a local stack behind Toxiproxy. The
+# results go to the perf-data branch, and a KPI slower than the last night's fails the run, which emails it. Report-only
+# otherwise. Away from midnight UTC, when the iPhone tests' seed waits for its blocks to fit in one day.
 on:
   schedule:
     - cron: "30 4 * * *"
@@ -48,6 +48,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # At least 10 launches, or none: 5 of each are too few to call a start slower, however much slower they are.
         include:
           - { platform: web-desktop, scenario: one-year, samples: "500", launches: "30" }
           - { platform: web-desktop, scenario: empty, samples: "100", launches: "10" }
@@ -56,18 +57,21 @@ jobs:
           - { platform: web-phone, scenario: one-year, samples: "500", launches: "10" }
           - { platform: web-phone, scenario: one-year+cpu6x, samples: "100", launches: "0" }
           - { platform: web-phone, scenario: one-year+offline, samples: "100", launches: "0" }
-          - { platform: web-phone, scenario: five-year, samples: "100", launches: "5" }
+          - { platform: web-phone, scenario: five-year, samples: "100", launches: "10" }
           - { platform: mac, scenario: one-year, samples: "500", launches: "30" }
           - { platform: mac, scenario: empty, samples: "100", launches: "10" }
           - { platform: mac, scenario: five-year, samples: "100", launches: "10" }
     runs-on: ubuntu-latest
     # The browser's rows in Playwright's image, which holds Chromium and its system libraries
     # (scripts/playwright-image.sh), with the runner's shared memory, not Docker's 64 MB, which slowed Chromium. The Mac
-    # app's drive Electron, which brings its own Chromium, on the runner: an empty image runs a row there.
+    # app's drive Electron, which brings its own Chromium, on the runner: an empty image runs a row there. Privileged,
+    # since a cold start is timed with the file cache emptied (PERF_PURGE below), which an ordinary container may not
+    # do. As in ci.yml's e2e-browser, that grants nothing the runner's sudo doesn't.
     container:
       image: ${{ matrix.platform != 'mac' && 'mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f' || '' }}
-      options: --ipc=host
-    timeout-minutes: 90
+      options: --ipc=host --privileged
+    # The phone's year of data takes about 50 minutes, and twice that when a second round decides.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -93,16 +97,23 @@ jobs:
         name: Download Electron
         run: ../scripts/retry.sh "the Electron download" node node_modules/electron/install.js
         working-directory: frontend
-      - name: Time main beside itself
-        run: scripts/test-perf.sh
+      # The last night's commit is the one perf-data has for this row, so a row that failed is timed beside the last
+      # night it ran, and nothing that made it slower since is missed.
+      - name: Time main beside the last night's commit, and beside itself
+        run: |
+          git worktree add --quiet --detach perf-data origin/perf-data
+          BASE="$(node frontend/scripts/perf-data.ts last perf-data "$PERF_PLATFORMS" "$PERF_SCENARIOS")"
+          export BASE
+          scripts/test-perf.sh
         env:
-          BASE: ${{ github.sha }}
           PERF_PLATFORMS: ${{ matrix.platform }}
           PERF_SCENARIOS: ${{ matrix.scenario }}
           PERF_SAMPLES: ${{ matrix.samples }}
           PERF_LAUNCHES: ${{ matrix.launches }}
           PERF_CONFIRM: "1"
+          PERF_TWIN: "1"
           PERF_PURGE: "1"
+      - run: cat frontend/test-results/perf/comparison.md >>"$GITHUB_STEP_SUMMARY" 2>/dev/null || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -138,10 +149,7 @@ jobs:
         run: scripts/test-perf.sh
         env:
           PERF_SYNC: "1"
-          PERF_PLATFORMS: web-desktop
-          PERF_SAMPLES: "10"
-          PERF_WARMUP: "2"
-          PERF_LAUNCHES: "0"
+          PERF_PLATFORMS: none
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -246,6 +254,16 @@ jobs:
         with:
           pattern: perf-nightly-*
           path: results
+      # The rows timed beside the last night's commit say what's slower; sync, timed alone, is held against the nights
+      # before, so before tonight's run joins them.
+      - name: Find what got slower
+        run: |
+          git fetch --quiet origin perf-data
+          git worktree add --quiet --detach perf-data FETCH_HEAD
+          find results -name slower.txt -exec cat {} + >"$RUNNER_TEMP/slower.txt"
+          sync=results/perf-nightly-sync/summary/this.json
+          if [ -f "$sync" ]; then node frontend/scripts/perf-data.ts regressions perf-data "$sync" >>"$RUNNER_TEMP/slower.txt"; fi
+          if [ -s "$RUNNER_TEMP/slower.txt" ]; then echo "Slower than the last night:"; sed 's/^/- /' "$RUNNER_TEMP/slower.txt"; else echo "Nothing slower than the last night."; fi >>"$GITHUB_STEP_SUMMARY"
       - name: Add the run and its A/A flags to perf-data
         env:
           COMMIT: ${{ github.sha }}
@@ -256,9 +274,11 @@ jobs:
           find results -name flagged.txt -exec cat {} + >"$RUNNER_TEMP/flagged.txt"
           echo "A/A false alarms: $(wc -l <"$RUNNER_TEMP/flagged.txt")" >>"$GITHUB_STEP_SUMMARY"
           FLAGGED="$RUNNER_TEMP/flagged.txt" scripts/perf-data.sh nightly "${summaries[@]}"
-      - name: Compare with main's baseline
+      # Last, so the night is on perf-data either way.
+      - name: Fail if anything got slower
         run: |
-          git fetch --quiet origin perf-data
-          mkdir -p data && git show FETCH_HEAD:baseline.json >data/baseline.json
-          mapfile -t summaries < <(find results -path '*/summary/this.json')
-          node frontend/scripts/perf-data.ts regressions data "${summaries[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -s "$RUNNER_TEMP/slower.txt" ]; then
+            echo "Slower than the last night:" >&2
+            cat "$RUNNER_TEMP/slower.txt" >&2
+            exit 1
+          fi

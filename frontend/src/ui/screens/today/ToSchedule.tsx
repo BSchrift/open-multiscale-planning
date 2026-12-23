@@ -16,6 +16,7 @@ import { useWeekActions } from '../week/useWeekActions';
 import { useLanding } from '../week/landing';
 import type { Slot } from '../../../core/slots';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 
 type Item = WeekModel['unscheduled'][number];
@@ -189,10 +190,14 @@ export function ToSchedule(props: {
           {phone && items.some((x) => !x.carried) && planOne}
         </>
       )}
-      {!phone && item && (
-        <div className="panel stack8" role="group" aria-label={item.title}>
-          {actions}
-        </div>
+      {!phone && (
+        <Fold open={!!item}>
+          {item && (
+            <div className="panel stack8" role="group" aria-label={item.title}>
+              {actions}
+            </div>
+          )}
+        </Fold>
       )}
       {phone && item && (
         <Sheet label={item.title} onClose={close}>

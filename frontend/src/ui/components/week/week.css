@@ -367,6 +367,8 @@
   text-align: start;
 }
 [data-layout='phone'] .sfwait .sfcounts { display: block; color: var(--ink-2); }
+/* A line breaks between counts, never inside one that fits it. */
+[data-layout='phone'] .sfwait .sfcounts > span { display: inline-block; }
 [data-layout='phone'] .sfwait svg { color: var(--ink-2); }
 
 @media (prefers-reduced-motion: reduce) {

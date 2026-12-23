@@ -6,7 +6,7 @@
 // second tap or Details opens its popup. Tapping Today again goes back to where the day opens, and tapped there, to the
 // top. A conflict to settle, or in the evening what got done, leads: then the day opens at the top.
 
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { currentBlock, nextBlock, timeLeftMs } from '../../../core/blocks';
 import { addDays, addWeeks, formatDate, formatDays, formatMinutes, formatTime, instantMs, localDate, localMinutes, spokenMinutes, thisWeek, today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
@@ -549,7 +549,19 @@ function TodayFoot(props: {
         >
           <span>
             <span className="strong">{label}</span>
-            {waiting > 0 && <span className="sfcounts">{parts.join(' · ')}</span>}
+            {waiting > 0 && (
+              <span className="sfcounts">
+                {parts.map((part, i) => (
+                  <Fragment key={part}>
+                    {i > 0 && ' '}
+                    <span>
+                      {part}
+                      {i < parts.length - 1 && ' ·'}
+                    </span>
+                  </Fragment>
+                ))}
+              </span>
+            )}
           </span>
           <Icon name="chevron-right" size="text" />
         </button>

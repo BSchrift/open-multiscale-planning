@@ -27,7 +27,7 @@
 }
 
 /* A line of a name with its state or its button wraps rather than run off its card. */
-:root[data-text='large'] [data-layout] :is(.between, .pillrow) {
+:root[data-text='large'] [data-layout] :is(.between, .pillrow, .offer) {
   flex-wrap: wrap;
 }
 

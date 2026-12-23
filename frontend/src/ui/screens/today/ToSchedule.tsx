@@ -91,8 +91,9 @@ export function groupsOf(days: Lane['days'], shown: LocalDate): LaneGroup[] {
 
 type Missed = { title: string; count: number; review(): void } | null;
 
-/** How many of the week's picks and practices still wait for a time, each practice once, as planning's Schedule lists them. */
-export const toPlaceOn = (model: WeekModel) => model.waiting.filter((x) => !x.carried).length;
+/** How much of the week's work still waits for a time, each practice once and tasks with a day too, as planning's Schedule lists it. */
+export const toPlaceOn = (model: WeekModel) =>
+  new Set(model.unscheduled.filter((x) => !x.carried && x.kind !== 'planning').map((x) => x.practice?.id ?? x.id)).size;
 
 /** Opens planning on its Schedule step, where a planned week changes. */
 function ChangePlan(props: { week: LocalDate }) {

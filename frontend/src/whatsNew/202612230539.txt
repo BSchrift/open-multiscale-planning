@@ -1,1 +1,0 @@
-In a task's popup, the line you're typing in a description now stays clear of Save and Cancel.

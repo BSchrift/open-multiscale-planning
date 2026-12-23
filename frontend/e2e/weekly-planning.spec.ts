@@ -43,7 +43,7 @@ test('the tabs move between the steps, each main button names what comes next, a
   // The Inbox has an item, so Process it is the one filled button, with Continue beside it.
   await expect(next).toHaveText('Process 1 item');
   const past = buttons.getByRole('button', { name: 'Continue to picking tasks' });
-  await expect(page.locator('.btn.pri')).toHaveText(['Process 1 item']);
+  await expect(page.locator('.planframe .btn.pri')).toHaveText(['Process 1 item']);
   await expect(page.getByRole('button', { name: /^(Previous|Next) step$/ })).toHaveCount(0);
   if (phone) {
     const header = ['Save and exit', 'Previous week', 'Next week', 'Capture a task'].map((name) => page.locator('.framerow').getByRole('button', { name }));

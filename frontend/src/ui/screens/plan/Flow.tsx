@@ -772,7 +772,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   );
   // Does it fit, one line on every step but Start, which has nothing planned to fit yet, and Finish, which shows all of it.
   const words = stretchFitLine(fit);
-  const fitBar = words && step !== 'start' && step !== 'finish' && (
+  const fitBar = step !== 'start' && step !== 'finish' && (
     <FitLine
       words={words}
       bar={

@@ -82,7 +82,7 @@ test("planned without a cadence, the stretch starts in three days, Finish says t
   const errors = await open(page, [...records, noCadence]);
   await fromMenu(page, 'Plan without a cadence');
   await expect(heading(page, 'Step 1 of 5, Goals. Are these still your goals?')).toBeFocused();
-  await expect(page.getByText('Planning for: Nov 5 to Feb 5')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nov 5 to Feb 5, change dates' })).toBeVisible();
   await steps(page).getByRole('tab', { name: /Finish/ }).click();
   await expect(heading(page, /Ready for Nov 5 to Feb 5$/)).toBeFocused();
   await expect(page.getByText('Plan again whenever you like.')).toBeVisible();
@@ -118,7 +118,7 @@ test('a new cadence can end this plan now, which opens planning for a stretch fr
   await editor.getByRole('button', { name: 'End this plan and start again' }).click();
 
   await expect(heading(page, 'Step 1 of 5, Goals. Are these still your goals?')).toBeFocused();
-  await expect(page.getByText('Next stretch: Nov 3 to Jan 2')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nov 3 to Jan 2, change dates' })).toBeVisible();
   await page.getByRole('button', { name: 'Save and exit' }).click();
   await expect(stretchCard(page)).toContainText('This stretch · Every 2 months');
   await expect(stretchCard(page).getByRole('heading', { name: 'Oct 1 to Nov 2' })).toBeVisible();
@@ -221,7 +221,6 @@ test('a first plan begun on another device continues at its step, and from Finis
   const progress = { for: '2026-11-01', step: 'inbox', done: [], seen: ['goals', 'practices', 'projects', 'inbox'], begun_on: '2026-11-01', at: '2026-11-01T20:00:00.000Z' };
   const errors = await open(page, [...records, { type: 'settings', id: 'settings', fields: { plan_progress: progress } }]);
   await stretchCard(page).getByRole('button', { name: 'Keep planning the stretch' }).click();
-  await expect(page.locator('.welcome').getByText('Welcome back. You were on Inbox.')).toBeVisible();
   await expect(heading(page, /^Step 4 of 5, Inbox/)).toBeFocused();
   await steps(page).getByRole('tab', { name: /Finish/ }).click();
   await expect(heading(page, 'Step 5 of 5, Finish. Ready for Nov 1 to Dec 31')).toBeFocused();

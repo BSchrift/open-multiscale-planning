@@ -6,6 +6,7 @@
 [data-layout] .planframe .framedates .datesbtn .icon{margin-left:var(--space-1);vertical-align:middle}
 [data-layout] .planframe .wkdates{font-size:var(--fs-label);font-weight:var(--fw-strong);white-space:nowrap}
 [data-layout] .planframe .frameadd{position:relative;flex:none;margin-left:auto}
+[data-layout='desktop'] .planframe .frameadd .popover{right:0;left:auto}
 /* The steps: the open one in the current place's look (StepTabs), what waits on each in words after its name. */
 [data-layout] .planframe .frametabrow{display:flex;align-items:center;gap:var(--space-3)}
 [data-layout] .planframe .frametabrow > [role='tablist']{flex:1 1 auto;min-width:0}

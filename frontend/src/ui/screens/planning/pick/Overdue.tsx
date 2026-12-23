@@ -130,8 +130,12 @@ export function LateHead(props: { group: PickGroup; id?: string }) {
   return (
     <h4 id={props.id} className="gh">
       <MilestoneDiamond {...(g.state ? { state: g.state } : {})} />
-      <span className="sr">Milestone:</span> <span>{g.milestone!.title}</span>
-      <span className="sr">,</span> <Pill tone="red">Overdue</Pill>
+      <span className="sr">Milestone:</span>{' '}
+      <span>
+        {g.milestone!.title}
+        <span className="sr">,</span>
+      </span>{' '}
+      <Pill tone="red">Overdue</Pill>
     </h4>
   );
 }

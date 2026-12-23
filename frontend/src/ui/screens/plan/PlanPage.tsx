@@ -8,7 +8,7 @@ import { cadenceLabel, planningOpens } from '../../../core/plan';
 import type { PlanContext, Stretch } from '../../../core/plan';
 import { updateSettings } from '../../../core/records';
 import { colourOf } from '../../../core/tags';
-import type { Fields, LocalDate } from '../../../core/types';
+import type { Fields } from '../../../core/types';
 import { useDrawnMark } from '../../app/drawn';
 import { useNav } from '../../app/nav';
 import type { Layout, RouteParams } from '../../app/registry';
@@ -79,10 +79,9 @@ function NextPlan(props: { data: PlanData; st: Stretch; phone: boolean }) {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Where the largest text drops the shared axis: the row's span and its next date, in words under its track. */
-function spanLine(row: StretchRow, on: LocalDate) {
+function spanLine(row: StretchRow) {
   const { project } = row.plan;
-  const next = row.marks.filter((m) => !m.state.met && m.date >= on).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
-  return `${formatDate(project.start)} to ${formatDate(project.end)}${next ? ` · Next ${dayDate(next.date)}` : ''}`;
+  return `${formatDate(project.start)} to ${formatDate(project.end)}${row.nextDate ? ` · Next ${dayDate(row.nextDate)}` : ''}`;
 }
 
 /** An aim's week on desktop: done solid, planned striped, the aim as a tick. Its words are beside it and in the row's name. */
@@ -171,7 +170,7 @@ function StretchProjects(props: { data: PlanData; st: Stretch; axis: Stretch; ct
                   marks={row.marks.filter((m) => m.date >= st.start && m.date <= st.end).map((m) => ({ key: m.key, at: m.date, state: m.state }))}
                 />
                 <span className="stspanline small" aria-hidden="true">
-                  {spanLine(row, on)}
+                  {spanLine(row)}
                 </span>
               </span>
               {aims && (
@@ -187,7 +186,7 @@ function StretchProjects(props: { data: PlanData; st: Stretch; axis: Stretch; ct
             </button>
             {isOpen && (
               <div className="stdetail">
-                <ProjectBody plan={row.plan} ctx={ctx} goals={data.objectives} colourOf={(tag) => colourOf(tag, data.settings)} inPlace />
+                <ProjectBody plan={row.plan} ctx={ctx} goals={data.objectives} colourOf={(tag) => colourOf(tag, data.settings)} />
               </div>
             )}
           </div>
@@ -254,7 +253,7 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
       {`${wk.due} `}
     </span>
   ) : (
-    <span className="stdue small">Nothing due </span>
+    <span className="stdue">Nothing due </span>
   );
   // On phone the card is one button, so its title is drawn at Heading, not a heading inside it.
   const head = (
@@ -391,8 +390,7 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
                 {counts.total > 0 && !(lastWeek && !planned) && counts.late > 0 && (
                   <>
                     {' '}
-                    <Pill tone="red">
-                      <Icon name="warning" />
+                    <Pill tone="red" icon="warning">
                       {`${counts.late} overdue`}
                     </Pill>
                   </>

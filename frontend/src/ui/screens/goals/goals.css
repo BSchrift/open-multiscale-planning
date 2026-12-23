@@ -100,9 +100,23 @@
   margin-left: var(--space-1);
 }
 
-/* A wrapped timeline label stays beside its diamond, and its status stays right-aligned. */
+/* A timeline label's first line is level with its status, pill and all; wrapped, it stays beside its diamond, its status
+   right-aligned. */
 [data-layout='phone'] .glabel {
-  align-items: flex-start;
+  align-items: baseline;
+  line-height: var(--lh-caption);
+}
+
+[data-layout='phone'] .glabel > :first-child > span {
+  align-self: baseline;
+}
+
+[data-layout='phone'] .gstate .pill {
+  align-items: baseline;
+}
+
+[data-layout='phone'] .gstate .pill > .ico {
+  align-self: center;
 }
 
 [data-layout='phone'] .glabel > :first-child {
@@ -183,9 +197,21 @@
   flex-wrap: nowrap;
 }
 
-/* Desktop's timeline keeps each row to its name; the state is in the drawing's description. */
-[data-layout='desktop'] .glabel .gstate {
+/* Desktop's timeline keeps each row to its name; the state is in the drawing's description. An overdue row says so, with
+   its date, under its name. */
+[data-layout='desktop'] .gantt > .gline {
+  grid-template-columns: minmax(90px, 200px) minmax(0, 1fr);
+}
+
+[data-layout='desktop'] :is(.gline:not(.late) .gstate, .gshare) {
   display: none;
+}
+
+[data-layout='desktop'] .gstate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
 }
 
 [data-layout='desktop'] .glabel {

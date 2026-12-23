@@ -33,6 +33,7 @@ import type { LookBack, PlanData } from './data';
 import { paceLine } from './FitBlock';
 import { GoalPicker, NewGoalForm, useAdd } from './GoalPicker';
 import type { Linked } from './GoalPicker';
+import { overdueText } from './model';
 import type { Act } from './model';
 import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
@@ -108,7 +109,7 @@ function ProjectPreview(props: { plan: ProjectPlan; goal: string; ctx: PlanConte
         </div>
       </div>
       <div className="pillrow">
-        <Pill tone={st.tone}>{st.pill}</Pill> <span className="small">{st.word}</span>
+        <Pill tone={st.tone}>{st.pill}</Pill> <span className="small">{st.late ? overdueText(plan, st.late, ctx) : st.word}</span>
       </div>
       <ProjectProgress plan={plan} ctx={ctx} st={st} />
       <div className="row">
@@ -398,7 +399,7 @@ export function GoalsStep(props: {
       >
         <span>{project.title}</span>
         <span id={statId} className="pillrow">
-          <Pill tone={stat.tone}>{stat.pill}</Pill> <span className="small">{phone ? shortWord(stat) : stat.word}</span>
+          <Pill tone={stat.tone}>{stat.pill}</Pill> <span className="small">{stat.late ? overdueText(plan, stat.late, ctx) : phone ? shortWord(stat) : stat.word}</span>
         </span>
       </button>
     );

@@ -7,7 +7,7 @@
 import type { ReactNode } from 'react';
 import { addDays, diffDays as daysBetween, formatMonth } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
-import { TimelineDiamond } from '../MilestoneDiamond';
+import { diamondClass, TimelineDiamond } from '../MilestoneDiamond';
 import type { DiamondState } from '../MilestoneDiamond';
 import { axisMonths } from '../TimelineBar';
 import './parts.css';
@@ -100,43 +100,53 @@ export function TimelineTrack(
   );
 }
 
-type KeyMark = 'on' | 'off' | 'met' | 'late' | 'end' | 'today';
-
-/** The key's marks, in its one order and words. */
-const KEY: readonly [KeyMark, string][] = [
-  ['on', 'In this plan'],
-  ['off', 'Not in this plan'],
-  ['met', 'Done'],
-  ['late', 'Overdue'],
-  ['end', 'Project end'],
-  ['today', 'Today'],
+/** The key's words, in its one order, each with its diamonds: Overdue and Project end are solid in the plan, hollow when not. */
+const KEY: readonly [string, readonly DiamondState[]][] = [
+  ['In this plan', [{ on: true }]],
+  ['Not in this plan', [{}]],
+  ['Done', [{ met: true }]],
+  ['Overdue', [{ on: true, late: true }, { late: true }]],
+  ['Project end', [{ on: true, done: true }, { done: true }]],
 ];
-const KEY_STATE: Record<Exclude<KeyMark, 'today'>, DiamondState> = { on: { on: true }, off: {}, met: { met: true }, late: { on: true, late: true }, end: { done: true } };
 
-/** Which of the key's marks a diamond is: an overdue Project end is both. */
-function keyMarks(state: DiamondState): KeyMark[] {
-  if (state.done) return state.late ? ['end', 'late'] : ['end'];
-  if (state.met) return ['met'];
-  if (state.late) return ['late'];
-  return [state.on ? 'on' : 'off'];
+/** Which of the key's diamonds one drawn is: an overdue Project end is both. */
+function keyMarks({ on, met, late, done }: DiamondState): DiamondState[] {
+  if (done) return [{ on, done }, ...(late ? [{ on, late }] : [])];
+  return met ? [{ met }] : [{ on, late }];
 }
 
 /**
- * The one key for every timeline (Plan, planning's Projects step, Goals): the diamonds drawn, then the today line, in
- * one order and one set of words, listing only the marks drawn. Hidden from screen readers: each row's name says its
- * marks in words.
+ * The one key for every timeline (Plan, planning's Projects step, Goals): the diamonds drawn, as they're drawn, then the
+ * today line, in one order and one set of words, listing only the marks drawn. Hidden from screen readers: each row's
+ * name says its marks in words.
  */
 export function TimelineKey(props: { marks: Iterable<DiamondState>; today?: boolean }) {
-  const drawn = new Set<KeyMark>(props.today ? ['today'] : []);
-  for (const m of props.marks) for (const k of keyMarks(m)) drawn.add(k);
+  const drawn = new Set([...props.marks].flatMap(keyMarks).map(diamondClass));
   return (
     <ul className="tlkey" aria-hidden="true">
-      {KEY.filter(([k]) => drawn.has(k)).map(([k, word]) => (
-        <li key={k}>
-          <span className="tlkeydia">{k === 'today' ? <i className="tlkeytoday" /> : <TimelineDiamond state={KEY_STATE[k]} percent={50} />}</span>
-          {word}
+      {KEY.map(([word, states]) => {
+        const marks = states.filter((s) => drawn.has(diamondClass(s)));
+        return (
+          marks.length > 0 && (
+            <li key={word}>
+              {marks.map((s) => (
+                <span key={diamondClass(s)} className="tlkeydia">
+                  <TimelineDiamond state={s} percent={50} />
+                </span>
+              ))}
+              {word}
+            </li>
+          )
+        );
+      })}
+      {props.today && (
+        <li>
+          <span className="tlkeydia">
+            <i className="tlkeytoday" />
+          </span>
+          Today
         </li>
-      ))}
+      )}
     </ul>
   );
 }

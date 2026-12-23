@@ -15,6 +15,7 @@ import type { Layout } from '../app/registry';
 import { EST_STEPS, estIndex, EstimateSlider } from './EstimateSlider';
 import { appleTitle, Menu, nativeMenu } from './Menu';
 import { MilestoneDiamond } from './MilestoneDiamond';
+import type { DiamondState } from './MilestoneDiamond';
 import { TimelineKey } from './ds';
 import { Pill } from './Pill';
 import { Popover } from './Popover';
@@ -995,6 +996,18 @@ describe('TimelineKey', () => {
     // Project end is ringed, from the one diamond set, on every layout.
     expect(container.querySelector('.tlkey .gdia.done')).not.toBeNull();
     expect(container.querySelector('.tlkey')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('draws Overdue and Project end as the timelines do: solid in the plan, hollow when not, both when both are', () => {
+    const marks = (states: DiamondState[]) => {
+      const { container, unmount } = render(<TimelineKey marks={states} />);
+      const drawn = [...container.querySelectorAll('.tlkey .gdia')].map((d) => d.className.replace('gdia', '').trim());
+      unmount();
+      return drawn;
+    };
+    expect(marks([{ late: true }, { done: true }])).toEqual(['late', 'done']);
+    expect(marks([{ on: true, late: true }, { on: true, done: true }])).toEqual(['on late', 'on done']);
+    expect(marks([{ late: true }, { on: true, late: true }])).toEqual(['on late', 'late']);
   });
 
   it('counts an overdue Project end as both, and leaves out the today line when none is drawn', () => {

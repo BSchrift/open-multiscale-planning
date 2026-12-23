@@ -710,17 +710,25 @@
   color: var(--ink-3);
 }
 
-[data-layout] .stlist h2 + .stitem {
+[data-layout] .stlist > .cardhead + .stitem {
   border-top: 0;
 }
 
 [data-layout] .stitem {
+  position: relative;
   color: var(--ink);
 }
 
-/* A one off's row: the dotted kind edge on its leading side, as on Today and Week. */
+/* A one off's row: the dotted kind edge on its leading side, as on Today and Week, clear of the lines between rows. Its
+   name starts where a project's and a practice's do. */
 [data-layout] .stitem.k-oneoff {
   padding-left: var(--space-3);
+}
+
+[data-layout] .stitem.k-oneoff::before {
+  content: '';
+  position: absolute;
+  inset: var(--space-2) auto var(--space-2) 0;
   border-left: var(--edge) dotted var(--oneoff);
 }
 

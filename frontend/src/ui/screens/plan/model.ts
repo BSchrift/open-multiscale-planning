@@ -50,10 +50,13 @@ export function planContext(data: PlanData, clock: Clock, planning: boolean): Pl
   return { settings: data.settings, clock, away: data.away, planning };
 }
 
-/** 'Jan 20', or 'by Mar 31' when undated. */
+/** 'Wed Jan 20', or 'by Wed Mar 31' when undated. */
 export function msWhen(plan: ProjectPlan, m: Milestone, ctx: PlanContext): string {
-  return `${m.due ? '' : 'by '}${formatDate(effectiveDue(plan, m, ctx))}`;
+  return `${m.due ? '' : 'by '}${dayDate(effectiveDue(plan, m, ctx))}`;
 }
+
+/** An overdue milestone beside its project's pill: 'Make a starter, due Sun Oct 25'. */
+export const overdueText = (plan: ProjectPlan, late: Milestone, ctx: PlanContext) => `${late.title}, due ${dayDate(effectiveDue(plan, late, ctx))}`;
 
 export interface Where {
   cur: Stretch | null;
@@ -297,6 +300,8 @@ export interface StretchRow {
   tasks: number;
   /** What's late, else the next milestone, else the project's end. */
   next: { text: string; late: boolean };
+  /** The next milestone's date still to come, past the stretch's end too. */
+  nextDate: LocalDate | null;
   /** Its milestones and Project end dated inside the stretch. */
   marks: { key: string; date: LocalDate; state: DiamondState }[];
   /** What only the timeline shows, in words for the row's name. */
@@ -318,10 +323,11 @@ export function stretchRows(data: PlanData, stretch: Stretch, ctx: PlanContext):
       const live = sortedMilestones(plan, ctx).filter((m) => !m.dropped_at);
       const upcoming = live.find((m) => !msReached(plan, m));
       const next = st.late
-        ? { text: `${st.late.title}, due ${dayDate(effectiveDue(plan, st.late, ctx))}`, late: true }
+        ? { text: overdueText(plan, st.late, ctx), late: true }
         : st.ended
           ? { text: `Ended ${dayDate(project.end)}${st.leftMin ? ` · ${formatMinutes(st.leftMin)} left` : ''}`, late: true }
           : { text: upcoming ? `${upcoming.title}, ${dayDate(effectiveDue(plan, upcoming, ctx))}` : `Project end, ${dayDate(project.end)}`, late: false };
+      const nextDate = live.filter((m) => !msReached(plan, m)).map((m) => effectiveDue(plan, m, ctx)).find((d) => d >= on) ?? null;
       const marks: StretchRow['marks'] = live
         .filter((m) => inside(effectiveDue(plan, m, ctx)))
         // The states diamondFor and doneDiamond draw, against this stretch: what's dated in it is in its plan.
@@ -333,7 +339,7 @@ export function stretchRows(data: PlanData, stretch: Stretch, ctx: PlanContext):
       ]
         .filter(Boolean)
         .join(', ');
-      return { plan, st, tasks: plan.tasks.filter(isOpenTask).length, next, marks, span: span.charAt(0).toUpperCase() + span.slice(1) };
+      return { plan, st, tasks: plan.tasks.filter(isOpenTask).length, next, nextDate, marks, span: span.charAt(0).toUpperCase() + span.slice(1) };
     });
   const needsYou = (r: StretchRow) => !!r.st.late || !!r.st.ended;
   return [...rows.filter(needsYou), ...rows.filter((r) => !needsYou(r))];

@@ -59,6 +59,9 @@ test("desktop: Plan is wide, cards side by side take one height, and an aim's we
   const [stretch, week] = await Promise.all(['This stretch', 'This week'].map(async (name) => (await page.getByRole('region', { name, exact: true }).boundingBox())!));
   expect(week!.y).toBe(stretch!.y);
   expect(week!.height).toBe(stretch!.height);
+  // Each card's range sits as far under its title, whatever button is beside them.
+  const [range, days] = await Promise.all([/^Oct 1 to Dec 31/, /^Nov 2 to 8/].map(async (text) => (await page.getByText(text).first().boundingBox())!));
+  expect(days!.y).toBe(range!.y);
   expect((await projects.boundingBox())!.width).toBeGreaterThan(1000);
   const track = (await projects.locator('.tltrack').first().boundingBox())!;
   const meter = (await projects.locator('.staim').first().boundingBox())!;
@@ -66,6 +69,21 @@ test("desktop: Plan is wide, cards side by side take one height, and an aim's we
   expect(meter.x).toBeGreaterThan(track.x + track.width);
   expect(Math.abs(meter.x - head.x)).toBeLessThan(2);
   expect(Math.abs(meter.y + meter.height / 2 - (track.y + track.height / 2))).toBeLessThan(24);
+});
+
+test("an overdue milestone on a project's timeline has its pill and date, level with its name on phone", async ({ page }, info) => {
+  await openPlan(page, [...records, { type: 'milestone', id: 'm3', fields: { project_id: 'p1', title: 'Feed the starter', due: '2026-10-25', stretch: '2026-10-01' } }, planned]);
+  await planEarly(page);
+  await page.getByRole('button', { name: 'Open project Bake a sourdough loaf' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Bake a sourdough loaf' });
+  const row = sheet.locator('.gline.late');
+  await expect(row.getByText('Overdue')).toBeVisible();
+  const due = row.getByText('due Sun Oct 25');
+  await expect(due).toBeVisible();
+  const [name, date, mark] = await Promise.all([row.getByText('Feed the starter'), due, row.locator('.glabel .msdia')].map(async (l) => (await l.boundingBox())!));
+  // Beside its diamond, on every layout.
+  expect(Math.abs(mark!.y + mark!.height / 2 - (name!.y + name!.height / 2))).toBeLessThanOrEqual(2);
+  if (info.project.name === 'phone') expect(Math.abs(date!.y - name!.y)).toBeLessThanOrEqual(1);
 });
 
 test("This week's missed blocks open Today's To schedule, where they wait to be checked in on", async ({ page }, info) => {
@@ -117,14 +135,14 @@ test('plans the next stretch: a milestone in by name and by dragging, then Finis
   const add = page.getByRole('button', { name: 'Add milestone Share a loaf to this plan' });
   if (phone) await expectTapTarget(add);
   await add.click();
-  const undo = page.getByRole('button', { name: 'Undo: Added Share a loaf to this plan, by Mar 31.' });
+  const undo = page.getByRole('button', { name: 'Undo: Added Share a loaf to this plan, by Wed Mar 31.' });
   await expect(undo).toBeVisible();
   await undo.click();
   await expect(add).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByRole('button', { name: /^Undo:/ })).toHaveCount(0);
 
   // By dragging its hollow diamond into the band.
-  const diamond = page.getByRole('button', { name: 'Milestone: Share a loaf, May 1, not in this plan. Update date' });
+  const diamond = page.getByRole('button', { name: 'Milestone: Share a loaf, Sat May 1, not in this plan. Update date' });
   if (phone) await expectTapTarget(diamond);
   const track = page.getByRole('group', { name: /^Bake a sourdough loaf, Oct 1 to Jun 30/ });
   const box = (await track.boundingBox())!;
@@ -208,7 +226,7 @@ test('types a date for a milestone, changes cadence in place, and resumes planni
   await main(page, phone, 'Goals look right').click();
   await steps.getByRole('button', { name: /Projects/ }).click();
   await expect(page.getByRole('heading', { name: /What will you reach by Feb 11\?$/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Update date: First loaf, Jan 20' }).click();
+  await page.getByRole('button', { name: 'Update date: First loaf, Wed Jan 20' }).click();
   const form = page.getByRole('form', { name: 'Date for First loaf' });
   await form.getByLabel('Date for First loaf').fill('2027-02-01');
   await form.getByRole('button', { name: 'Set date' }).click();
@@ -230,7 +248,7 @@ test('types a date for a milestone, changes cadence in place, and resumes planni
   await changed.getByRole('button', { name: 'Undo: First loaf, Feb 1.' }).click();
   await expect(changed).toContainText('You kept everything as it was.');
   await steps.getByRole('button', { name: /Projects/ }).click();
-  await expect(page.getByRole('button', { name: 'Update date: First loaf, Jan 20' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Update date: First loaf, Wed Jan 20' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -264,7 +282,7 @@ test('a goal’s projects are blocks that open a preview over Goals, and the pro
   }
   const sheet = page.getByRole('dialog', { name: 'Bake a sourdough loaf' });
   await expect(sheet.getByText('Goal: Learn to bake bread. Runs Oct 1 to Jun 30.')).toBeVisible();
-  await expect(sheet.getByRole('img', { name: /Milestone First loaf, due Jan 20/ })).toBeVisible();
+  await expect(sheet.getByRole('img', { name: /Milestone First loaf, due Wed Jan 20/ })).toBeVisible();
   const close = sheet.getByRole('button', { name: 'Close', exact: true });
   const open = sheet.getByRole('button', { name: 'Open project in Goals' });
   if (phone) await Promise.all([expectTapTarget(close), expectTapTarget(open)]);

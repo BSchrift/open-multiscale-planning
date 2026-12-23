@@ -162,8 +162,7 @@ test('in a short window, and at the largest text on phone, Capture and a task po
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await capture.getByRole('combobox', { name: /^Capture to/ }).fill('Order flour');
   await inReach(capture.getByRole('button', { name: 'Save', exact: true }));
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Escape');
+  await capture.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(capture).toHaveCount(0);
   await nav(page).getByRole('button', { name: /^Inbox/ }).click();
   await visiblePane(page).getByRole('button', { name: 'Book the car service', exact: true }).first().click();

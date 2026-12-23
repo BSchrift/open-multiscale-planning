@@ -26,9 +26,8 @@ declare const __BUILD__: { name: string; scheme: string; backendOrigins: string[
 /** Only an e2e build, which runs unpackaged, stands in for where the app is and for electron-updater (e2e/desktop.spec.ts). */
 declare const __E2E__: boolean;
 
-/** Custom events, so that the tray and tests take the same paths as the key press: the panel, and the key itself. */
+/** A custom event, so that the tray and tests take the same path as the key press. */
 const CAPTURE_EVENT = 'capture-shortcut';
-const CAPTURE_KEY_EVENT = 'capture-key';
 const APP_SCHEME = 'multiscale-app';
 const SAVE_TIMEOUT_MS = 15_000;
 const WEB_ROOT = join(__dirname, '../dist');
@@ -284,13 +283,6 @@ function createCaptureWindow() {
     captureWindow = undefined;
   });
   void captureWindow.loadURL(`${APP_SCHEME}://capture/capture.html`);
-}
-
-/** The capture key: with the app's window in front, its own Capture opens, the one with the details, rather than the
- * panel over it; anywhere else, the panel. */
-function pressCapture() {
-  if (pageReady && mainWindow.isVisible() && mainWindow.isFocused()) mainWindow.webContents.send('capture:open');
-  else app.emit(CAPTURE_EVENT);
 }
 
 function openCapture() {
@@ -702,8 +694,7 @@ function start() {
   const { wasOpenedAtLogin } = app.getLoginItemSettings();
   createMainWindow(rollbackOpenTransaction, wasOpenedAtLogin);
   (app as NodeJS.EventEmitter).on(CAPTURE_EVENT, openCapture);
-  (app as NodeJS.EventEmitter).on(CAPTURE_KEY_EVENT, pressCapture);
-  hotkey = captureHotkey(join(app.getPath('userData'), 'capture-shortcut.json'), globalShortcut, () => app.emit(CAPTURE_KEY_EVENT));
+  hotkey = captureHotkey(join(app.getPath('userData'), 'capture-shortcut.json'), globalShortcut, () => app.emit(CAPTURE_EVENT));
   handleFrom(main, 'shortcut:get', () => hotkey.get());
   handleFrom(main, 'shortcut:set', (accelerator: unknown) => {
     const ok = hotkey.set(accelerator);

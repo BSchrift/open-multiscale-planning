@@ -484,6 +484,18 @@ describe('A draft kept on the device', () => {
     expect(field()).toHaveValue('');
   });
 
+  it('a name that found a task you have is gone too, once that task is picked', async () => {
+    const pick = vi.fn(async () => true);
+    const finder = { find: () => [{ label: 'Inbox', tasks: [{ key: 'i1', title: 'Call the plumber', kind: 'inbox' as const, meta: 'Inbox' }] }], pick };
+    await renderInApp(<Capture layout="desktop" close={vi.fn()} finder={finder} />, { layout: 'desktop', seed });
+    await userEvent.type(field(), 'Call');
+    await userEvent.click(await screen.findByRole('option', { name: /^Call the plumber/ }));
+    expect(pick).toHaveBeenCalledWith('i1');
+    cleanup();
+    await open();
+    expect(field()).toHaveValue('');
+  });
+
   it('is gone once saved', async () => {
     const t = await open();
     await userEvent.type(field(), 'Call the bank{Enter}');

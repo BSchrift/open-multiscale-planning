@@ -49,7 +49,6 @@ const bridge: ElectronBridge = {
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   onDeepLink: (listener) => subscribe('deep-link', listener),
   onWake: (listener) => subscribe('power:wake', listener),
-  onOpenCapture: (listener) => subscribe('capture:open', listener),
   keepCapture: (name) => ipcRenderer.send('capture:keep', name),
   onKeptCapture: (listener) => subscribe('capture:kept', listener),
   onCapture: (listener) => subscribe('capture:save', listener),

@@ -32,8 +32,6 @@ export interface ElectronBridge {
   onDeepLink(listener: (url: string) => void): () => void;
   /** The computer woke from sleep or its screen unlocked. Apps from before it lack it. */
   onWake?(listener: () => void): () => void;
-  /** The capture shortcut, pressed while the app's window is in front, opens the page's own Capture. Apps from before it lack it. */
-  onOpenCapture?(listener: () => void): () => void;
   /** The name the capture window opens with, and the one typed there and not saved. Apps from before them lack them. */
   keepCapture?(name: string): void;
   onKeptCapture?(listener: (name: string) => void): () => void;

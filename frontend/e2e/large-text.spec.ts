@@ -144,7 +144,7 @@ for (const width of [390, 375]) {
       expect(list2.y + list2.height, `at ${body}pt`).toBeLessThanOrEqual(saved.y + 0.5);
       await expectTapTarget(save);
       await page.screenshot({ path: info.outputPath(`capture-list-${width}-${body}.png`) });
-      await page.keyboard.press('Escape');
+      await sheet.getByRole('button', { name: 'Cancel' }).click();
       await expect(sheet).toHaveCount(0);
     }
   });

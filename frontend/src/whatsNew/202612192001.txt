@@ -1,1 +1,0 @@
-On the Mac, the capture shortcut opens the full Capture while Multiscale is in front.

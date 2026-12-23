@@ -588,7 +588,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const pick = async (key: string) => {
     if (!finder || picking) return;
     setPicking(true);
-    if (!(await finder.pick(key))) setPicking(false);
+    if (!(await finder.pick(key))) return setPicking(false);
+    // What was typed found the task, so it isn't a thought to keep; anything in the details still is.
+    setKept(notes.trim() || where || links.length ? { text: '', notes, where, milestone, links } : null);
   };
   // The next address not yet answered here, once it's ended, while the task has room for another attachment.
   const answeredKeys = new Set([...links.map((l) => l.found.key), ...drafts.flatMap((d) => (d.kind === 'link' ? [addressKey(d.url)] : []))]);

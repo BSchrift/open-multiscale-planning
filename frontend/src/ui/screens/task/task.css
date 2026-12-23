@@ -317,11 +317,16 @@
   color: var(--ink-3);
 }
 
-/* At large text what it is goes above its value, so the value's words stay whole. */
+/* At large text its value goes under what it is, so the value's words stay whole; the chevron keeps the first line. */
 :root[data-text='large'] .sumrow {
   flex-wrap: wrap;
 }
 
 :root[data-text='large'] .sumlabel {
+  flex: 1 1 0;
+}
+
+:root[data-text='large'] .sumvalue {
+  order: 1;
   flex: 1 0 100%;
 }

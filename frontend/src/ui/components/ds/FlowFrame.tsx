@@ -3,7 +3,7 @@
 // current one strong over a 2px rule, the pinned fit line, and the buttons: an ActionBar pinned at the bottom on phone,
 // and on desktop the primary at the end of the pinned tab row.
 
-import { useEffect, useId, useRef } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useApp } from '../../app/store';
 import { ActionBar, PinnedBar } from './Bars';
@@ -38,11 +38,24 @@ export function FlowFrame(props: {
   const { layout } = useApp();
   const phone = layout === 'phone';
   const id = useId();
-  // Where the steps don't all fit, as at the largest text, the current one is brought into view.
+  // Where the steps don't all fit, as at the largest text, the current one is brought into view: as the step changes, and
+  // as the steps or the room for them change size, with the text. Only the steps scroll, never the page.
   const tabs = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    // In braces: a browser can answer with a promise, which an effect may not return.
-    tabs.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  useLayoutEffect(() => {
+    const row = tabs.current;
+    const current = row?.querySelector('[aria-selected="true"]');
+    if (!row || !current) return;
+    const show = () => {
+      const [room, tab] = [row.getBoundingClientRect(), current.getBoundingClientRect()];
+      if (tab.left < room.left) row.scrollLeft -= room.left - tab.left;
+      else if (tab.right > room.right) row.scrollLeft += Math.min(tab.right - room.right, tab.left - room.left);
+    };
+    show();
+    if (typeof ResizeObserver === 'undefined') return;
+    const sized = new ResizeObserver(show);
+    sized.observe(row);
+    sized.observe(current);
+    return () => sized.disconnect();
   }, [props.step]);
   // One tab stop: the arrows, Home and End go to a step and open it.
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {

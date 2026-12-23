@@ -99,7 +99,7 @@ export function ListRow(
   return (
     <div
       {...(props.landing ? { ref: props.landing.ref, role: 'group', 'aria-label': props.landing.label, tabIndex: -1 } : {})}
-      className={`lrow${props.leading || props.time ? ' lead' : ''}${props.time ? ' timed' : ''}${props.onOpen ? ' opens' : ''}${props.className ? ` ${props.className}` : ''}`}
+      className={`lrow${props.leading || props.time ? ' lead' : ''}${props.time ? ' timed' : ''}${props.onOpen ? ' opens' : ''}${props.goes ? ' goes' : ''}${props.className ? ` ${props.className}` : ''}`}
     >
       {props.time && <span className="lrowtime">{props.time}</span>}
       {props.leading && <span className="lrowlead">{props.leading}</span>}

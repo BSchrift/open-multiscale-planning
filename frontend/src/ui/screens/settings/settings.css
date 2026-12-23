@@ -9,7 +9,7 @@
 [data-layout] .settinggroup > .cardhead {
   padding: var(--space-3) var(--space-4) var(--space-1);
 }
-.settinggroup :is(.settingwide, .settingnote, .actionbar, .confirmq),
+.settinggroup :is(.settingwide, .settingnote, .confirmq),
 .settinggroup .settingpart > :is(h3, form) {
   padding: var(--space-2) var(--space-4);
 }
@@ -17,6 +17,8 @@
 .settinggroup > .lrow:not(:first-child) {
   border-top: var(--border-hairline) solid var(--hairline);
 }
+/* The first row has the card's edge or its title over it, on a page of its own too. */
+.settinggroup > :is(.lrow, .settingpart, .settingwide, .unavrow):first-child,
 .settinggroup > .cardhead + :is(.lrow, .settingpart, .settingwide) {
   border-top: 0;
 }
@@ -44,9 +46,6 @@
   box-sizing: border-box;
   padding: 0 var(--space-4) var(--space-2);
 }
-.settinggroup .actionbar > .actionmsg:empty {
-  display: none;
-}
 .settinggroup > .tagset {
   padding-inline: var(--space-4);
 }
@@ -59,20 +58,36 @@
   position: absolute;
   inset: 0;
 }
-/* A choice's segments take a line of their own on phone. */
-[data-layout='phone'] .settinggroup .lrow:has(> .lrowtrail .seg) {
+/* A row's actions are at its end. On phone more than one, or a choice's segments, take a line of their own. */
+[data-layout='phone'] .settinggroup .lrow:is(:has(> .lrowtrail .seg), :has(> .lrowtrail > .btn ~ .btn)) {
   grid-template-columns: minmax(0, 1fr);
 }
 [data-layout='phone'] .settinggroup .lrow:has(> .lrowtrail .seg) > .lrowtrail {
   justify-content: flex-start;
 }
+/* At the large text sizes they're under the words, each the row's width. */
+:root[data-text='large'] [data-layout='phone'] .settinggroup .lrow:not(.goes, .settingswitch) > .lrowtrail {
+  flex-direction: column;
+  align-items: stretch;
+  justify-self: stretch;
+}
+:root[data-text='large'] .settinggroup .settingwide > .btn {
+  width: 100%;
+}
 .settinggroup .lrow:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
+/* The aim's name is set as the rows' are, and its value ends where their controls do. */
 [data-layout='desktop'] .settingwide > .estslider {
   flex: none;
   max-width: none;
+}
+[data-layout] .settingwide > .estslider > label {
+  font-size: inherit;
+}
+[data-layout='desktop'] .settingwide > .estslider .estbtn {
+  padding-right: 0;
 }
 .settingwide.links {
   display: flex;
@@ -187,6 +202,14 @@
   transform: translateX(-50%);
   white-space: nowrap;
 }
+/* At the large text sizes there's room for two: midnight, from the track's own start, and noon. */
+:root[data-text='large'] .hourticks span:nth-child(even) {
+  display: none;
+}
+:root[data-text='large'] .hourticks span:first-child {
+  margin-left: calc(var(--thumb) / -2);
+  transform: none;
+}
 [data-layout='phone'] .settings .delay input[type='range'] {
   display: block;
   width: 100%;
@@ -227,10 +250,21 @@
 [data-layout] .closedto legend {
   padding: 0;
 }
+/* A checkbox takes no text size of its own accord, so an em is its words' here. */
 [data-layout] .closedto input[type='checkbox'] {
+  flex: none;
   width: max(20px, 1em);
   height: max(20px, 1em);
+  margin: 0;
+  font-size: inherit;
   accent-color: var(--accent);
+}
+/* Each tick is nearer its own word than the other's. */
+[data-layout] .closedto > .row {
+  gap: 0 var(--space-6);
+}
+[data-layout] .closedto .taskrow {
+  gap: var(--space-2);
 }
 /* A Mac app update downloading: a plain bar, which doesn't animate. */
 .settings .updbar {

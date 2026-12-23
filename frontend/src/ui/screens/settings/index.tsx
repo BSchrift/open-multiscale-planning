@@ -42,7 +42,6 @@ import { RetentionPage } from './Retention';
 import { TagsPage, TagsSection } from './Tags';
 import { useCalendarCall } from './useCalendarCall';
 import './settings.css';
-import { ActionBar } from '../../components/ds/Bars';
 import { Button } from '../../components/ds/Button';
 import { ChoiceField } from '../../components/ds/Choice';
 import { Keycap } from '../../components/ds/Keycap';
@@ -162,20 +161,16 @@ function Account(props: { first: First }) {
             </>
           )
         }
-      />
-      {sync &&
-        (signedOut ? (
-          <ActionBar
-            primary={
-              <Button data-sign-in="" variant={props.first === 'sign-in' ? 'primary' : 'secondary'} type="button" onClick={() => void sync.signIn()}>
-                Sign in
-              </Button>
-            }
-          />
-        ) : (
-          <ActionBar
-            quiet={
+        trailing={
+          sync &&
+          (signedOut ? (
+            <Button size="compact" data-sign-in="" variant={props.first === 'sign-in' ? 'primary' : 'secondary'} type="button" onClick={() => void sync.signIn()}>
+              Sign in
+            </Button>
+          ) : (
+            <>
               <Button
+                size="compact"
                 variant="quiet"
                 type="button"
                 onClick={() => {
@@ -185,20 +180,17 @@ function Account(props: { first: First }) {
               >
                 Sign out
               </Button>
-            }
-            // Signing in again, as another account, asks before anything here is deleted (app/SwitchAccount.tsx).
-            secondary={
-              <Button type="button" onClick={() => void sync.signIn({ again: true })}>
+              {/* Signing in again, as another account, asks before anything here is deleted (app/SwitchAccount.tsx). */}
+              <Button size="compact" type="button" onClick={() => void sync.signIn({ again: true })}>
                 Switch accounts…
               </Button>
-            }
-            primary={
-              <Button type="button" busy={syncing} busySaid="Syncing." onClick={() => void sync.syncNow()}>
+              <Button size="compact" type="button" busy={syncing} busySaid="Syncing." onClick={() => void sync.syncNow()}>
                 Sync now
               </Button>
-            }
-          />
-        ))}
+            </>
+          ))
+        }
+      />
     </Group>
   );
 }
@@ -296,23 +288,23 @@ function Calendar(props: { first: First }) {
       {gone ? (
         <ListRow title={<Pill tone="red">Not synced</Pill>} meta={CALENDAR_ERRORS.calendar_revoked} trailing={connect} />
       ) : calendar?.connected ? (
-        <>
-          <ListRow title="Connected. Blocks go to your Time blocks calendar." meta={calendar.synced_at && `Last pushed ${when(calendar.synced_at, clock)}`} />
-          {sync && !confirming && (
-            <ActionBar
-              quiet={
-                <Button ref={disconnect} variant="quiet" type="button" onClick={() => setConfirming(true)}>
+        <ListRow
+          title="Connected. Blocks go to your Time blocks calendar."
+          meta={calendar.synced_at && `Last pushed ${when(calendar.synced_at, clock)}`}
+          trailing={
+            sync &&
+            !confirming && (
+              <>
+                <Button size="compact" ref={disconnect} variant="quiet" type="button" onClick={() => setConfirming(true)}>
                   Disconnect…
                 </Button>
-              }
-              primary={
-                <Button type="button" busy={busy} onClick={() => void call(sync.refreshCalendar)}>
+                <Button size="compact" type="button" busy={busy} onClick={() => void call(sync.refreshCalendar)}>
                   Refresh
                 </Button>
-              }
-            />
-          )}
-        </>
+              </>
+            )
+          }
+        />
       ) : (
         <ListRow title="Not connected." trailing={connect} />
       )}
@@ -727,7 +719,7 @@ function Updates(props: { updates: Updater; first: First }) {
     switch (kind) {
       case 'restart':
         return (
-          <Button key={kind} {...lead} type="button" busy={restarting} onClick={() => {
+          <Button key={kind} size="compact" {...lead} type="button" busy={restarting} onClick={() => {
             setRestarting(true);
             setSaid('Restarting to update.');
             if (app && status.state !== 'ready') return void app.restart();
@@ -739,25 +731,25 @@ function Updates(props: { updates: Updater; first: First }) {
         );
       case 'move':
         return (
-          <Button key={kind} {...lead} type="button" onClick={() => void app?.move()}>
+          <Button key={kind} size="compact" {...lead} type="button" onClick={() => void app?.move()}>
             Move to Applications
           </Button>
         );
       case 'install':
         return (
-          <Button key={kind} {...lead} type="button" onClick={() => void app?.install()}>
+          <Button key={kind} size="compact" {...lead} type="button" onClick={() => void app?.install()}>
             Update the app
           </Button>
         );
       case 'dmg':
         return dmg ? (
-          <Button key={kind} type="button" onClick={() => void platform.openExternal(dmg)}>
+          <Button key={kind} size="compact" type="button" onClick={() => void platform.openExternal(dmg)}>
             Download the app
           </Button>
         ) : null;
       case 'how-to':
         return (
-          <Button key={kind} {...lead} type="button" onClick={() => setHowTo(true)}>
+          <Button key={kind} size="compact" {...lead} type="button" onClick={() => setHowTo(true)}>
             How to update
           </Button>
         );
@@ -785,20 +777,20 @@ function Updates(props: { updates: Updater; first: First }) {
             </span>
           </>
         }
+        trailing={
+          (check || actions.length > 0) && (
+            <>
+              {check && (
+                <Button size="compact" variant="quiet" type="button" busy={status.state === 'checking'} onClick={() => void updates.check()}>
+                  Check for updates
+                </Button>
+              )}
+              {actions[1] && action(actions[1])}
+              {actions[0] && action(actions[0])}
+            </>
+          )
+        }
       />
-      {(check || actions.length > 0) && (
-        <ActionBar
-          quiet={
-            check && (
-              <Button variant="quiet" type="button" busy={status.state === 'checking'} onClick={() => void updates.check()}>
-                Check for updates
-              </Button>
-            )
-          }
-          secondary={actions[1] && action(actions[1])}
-          primary={actions[0] && action(actions[0])}
-        />
-      )}
       {howTo && download && <HowToUpdate download={download} onClose={() => setHowTo(false)} />}
     </>
   );

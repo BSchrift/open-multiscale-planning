@@ -261,8 +261,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   week" />`. Its name stays the same; on or off says the rest. `describedBy` ties a line about it to it.
 - **Settings** is groups of `ListRow`s, each group a `Card` with its title inside: on desktop all on one page, on phone a list
   of the groups, each showing how it's set now and opening a page of its own. An on-off setting's trailing slot holds a
-  `Switch` pressed anywhere on the row (`SwitchRow` in `screens/settings/trailing.tsx`), and a row with more than one action has
-  an `ActionBar` under it. `RowButton` shows a short word, Change, and is named in full, "Change capture shortcut". One
+  `Switch` pressed anywhere on the row (`SwitchRow` in `screens/settings/trailing.tsx`), and a row's actions are all there, quiet
+  first; on phone more than one goes on a line under the words. `RowButton` shows a short word, Change, and is named in full, "Change capture shortcut". One
   button on the page is filled: the first that needs doing, of Sign in, Connect and Restart to update.
 - **`WeekPills`**: Add to a week: "Add to", then two toggle pills, This week and Next week. `<WeekPills value={week}
   onChange={setWeek} keys={{ this: 'Alt+W', next: 'Alt+N' }} />`, with `value` `'this'`, `'next'` or `null`. In the tag
@@ -292,7 +292,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   `states` its marks show ("Collect the sources, has details"). The meta line is text beside that button, `metaSaid` its
   full words, and every control is a sibling of it, never inside it. A search field's rows are `SearchList`'s options,
   not these. Settings rows are ListRows. At large text on phone it stacks: the time above, the trailing column under the
-  title, a leading mark still beside it; a card's action goes under its title. `landing` lets a link put
+  title, a leading mark and a chevron still beside it; a card's action goes under its title. `landing` lets a link put
   focus on a row, as Restart to update does on Settings' Version and updates.
 - **`TagPill`**: a tag, its name in a pill of its colour; the one way a tag is drawn. `<TagPill tag="errands"
   colour={colourOf(tag, settings)} size="meta" />`, at `meta` (rows, Next up, the Now card, Capture's Saves as line),

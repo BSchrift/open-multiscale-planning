@@ -83,7 +83,7 @@ function BlockRow(props: { block: AvailabilityBlock; onChange(patch: (b: Availab
       <DayChips legend="Days" days={closedDays(b)} onChange={(days) => onChange(({ days: _set, on: _days, ...x }) => ({ ...x, ...closedOn(days) }))} />
       <HoursSlider block={b} onChange={(patch) => onChange((x) => ({ ...x, ...patch }))} />
       <fieldset className="closedto">
-        <legend className="fieldlabel">Closed to</legend>
+        <legend className="small quiet">Closed to</legend>
         <div className="row">
           {kind('projects', 'Projects')}
           {kind('one_offs', 'One offs')}

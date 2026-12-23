@@ -1019,8 +1019,8 @@ describe('Settings updates on a Mac app that updates itself', () => {
     return { updates, t: renderScreen('settings', { updates }) };
   };
   const card = () => section('About');
-  /** The row's buttons, under it. */
-  const buttons = () => [...(card().querySelector('.actionbar')?.querySelectorAll('button') ?? [])].map((b) => b.textContent);
+  /** The row's buttons, at its end. */
+  const buttons = () => [...within(card()).getByRole('group', { name: 'Version and updates' }).querySelectorAll('.lrowtrail button')].map((b) => b.textContent);
 
   it.each([
     ['up to date', { state: 'current' }, {}, ['Up to date.'], ['Check for updates']],

@@ -118,7 +118,7 @@ test("in Pick, a task's time popover moves it to the week after, and Select adds
   await expect(page.getByRole('button', { name: /^(?!Add).* this week: Collect the sources$/ })).toBeVisible();
 
   if (phone) {
-    await page.getByRole('button', { name: 'More: change aims, select' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Select', exact: true }).click();
   } else await page.getByRole('button', { name: 'Select', exact: true }).click();
   await page.getByRole('checkbox', { name: /^Select Interview the finance team/ }).click();

@@ -28,7 +28,7 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   // 1. Work that needs you from outside this stretch shows, with the reason, first by date.
   const photo = project(page, 'Sort the photo albums');
   await expect(page.locator('.plist > section').first()).toHaveAttribute('aria-label', 'Sort the photo albums');
-  await expect(photo.getByRole('heading', { level: 3 })).toHaveText(phone ? 'Sort the photo albumsOverdue, overdue from the last stretch, outside this stretch' : 'Sort the photo albumsOverdue, from last stretch, overdue from the last stretch, outside this stretch');
+  await expect(photo.getByRole('heading', { level: 3 })).toHaveText(phone ? 'Sort the photo albumsOverdue, overdue from the last stretch, outside this stretch' : 'Sort the photo albumsOverdueOutside this stretch, overdue from the last stretch, outside this stretch');
   await expect(photo.getByRole('button', { name: 'Add 1h 30m to this week: Scan the last box, Sort the photo albums, outside this stretch' })).toBeVisible();
 
   // Projects with no aim, nothing suggested and nothing that needs you start closed under Other projects, each a line
@@ -67,10 +67,10 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   await expect(measure).toContainText('Kitchen renovation · Not done Thu Nov 12 · 1h');
   const thisWeek = measure.getByRole('button', { name: 'Add to Nov 16 to 22' });
   await expect(thisWeek).toBeVisible();
-  await expect(measure.getByRole('button', { name: 'Drop Measure the walls' })).toBeVisible();
+  await expect(measure.getByRole('button', { name: 'Drop task: Measure the walls' })).toBeVisible();
   if (phone) {
     await expectTapTarget(thisWeek);
-    await expectTapTarget(measure.getByRole('button', { name: 'Drop Measure the walls' }));
+    await expectTapTarget(measure.getByRole('button', { name: 'Drop task: Measure the walls' }));
   }
   await expect(project(page, 'Kitchen renovation').locator('li[data-task="k3"]')).toHaveCount(0);
 
@@ -226,7 +226,7 @@ test('Change aims fits the window, and Save stays in reach while its aims scroll
   await page.setViewportSize({ width: page.viewportSize()!.width, height: info.project.name === 'desktop' ? 1000 : 844 });
   await openPick(page);
   if (info.project.name === 'phone') {
-    await page.getByRole('button', { name: 'More: change aims, select' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Change aims for this week' }).click();
   } else await page.getByRole('button', { name: 'Change aims for this week' }).click();
   const aims = page.getByRole('dialog', { name: 'Aims for this week' });

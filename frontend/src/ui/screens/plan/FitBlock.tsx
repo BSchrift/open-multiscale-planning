@@ -41,11 +41,11 @@ const totalSaid = (minutes: number) => {
 /**
  * Does it fit's one line for a stretch, as weekly planning's: 'Fits · 2h planned of 19h', 'Over by 9h · 28h planned of
  * 19h', against what your pace would do. With no pace yet there's
- * nothing to answer with, so it says so, and with nothing planned either there's no line.
+ * nothing to answer with, so it says so.
  */
-export function stretchFitLine(fit: Fit): FitLineWords | null {
+export function stretchFitLine(fit: Fit): FitLineWords {
   const { planned, capacity } = fit;
-  if (capacity == null) return planned === 0 ? null : { state: 'calm', lead: 'No pace yet', line: `${total(planned)} planned`, said: `No pace yet, ${totalSaid(planned)} planned` };
+  if (capacity == null) return { state: 'calm', lead: 'No pace yet', line: `${total(planned)} planned`, said: `No pace yet, ${totalSaid(planned)} planned` };
   const line = `${total(planned)} planned of ${total(capacity)}`;
   const said = `${totalSaid(planned)} planned of ${totalSaid(capacity)}`;
   if (fit.over) {

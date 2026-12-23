@@ -62,9 +62,9 @@ describe('the pinned line', () => {
     expect(stretchFitLine(fit(1150, 1140))).toMatchObject({ lead: 'Over by less than 1h' });
   });
 
-  it('says there is no pace yet to answer with, and nothing at all with nothing planned either', () => {
+  it('says there is no pace yet to answer with, and answers with nothing planned too', () => {
     expect(stretchFitLine(fit(720, null))).toMatchObject({ lead: 'No pace yet', line: '12h planned' });
-    expect(stretchFitLine(fit(0, null))).toBeNull();
+    expect(stretchFitLine(fit(0, null))).toMatchObject({ lead: 'No pace yet', line: '0h planned' });
     expect(stretchFitLine(fit(0, 1140))).toMatchObject({ lead: 'Fits', line: '0h planned of 19h' });
   });
 });

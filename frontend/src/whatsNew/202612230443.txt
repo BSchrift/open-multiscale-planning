@@ -1,1 +1,1 @@
-New project tasks go to Project end. Press Add to milestone to put one under a milestone.
+New project tasks go to Project end, unless you press Add to milestone.

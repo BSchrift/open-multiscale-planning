@@ -38,6 +38,17 @@ extension XCUIApplication {
     func tapLabeled(startingWith prefix: String, until effect: XCUIElement? = nil, file: StaticString = #filePath, line: UInt = #line) {
         tap(labeled(startingWith: prefix), until: effect, file: file, line: line)
     }
+    /// The row at the foot of the week's strip that counts what waits this week: "1 today, 1 this week" on today. It opens
+    /// a sheet, so iOS can type it as a pop-up button: matched by its label alone.
+    func waitingThisWeek(_ count: Int) -> XCUIElement { labeled(containing: "\(count) this week") }
+    /// Opens the week's To schedule sheet from `count`, the count of what's waiting at the foot of the week's strip, and
+    /// waits for its Any day heading, over the work with no day of its own. On today the count opens Plan today, whose
+    /// link at its end, To schedule this week, leads there; Plan today lists the same titles, without that heading.
+    func openToSchedule(_ count: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let week = webButton("To schedule this week")
+        tap(count, until: week, file: file, line: line)
+        tap(week, until: labeled("Any day"), file: file, line: line)
+    }
 
     /// Opens a tab of the phone's bar (Today, Plan, Inbox, Goals, More), or a row under More (One offs, Notes, Analytics,
     /// Done, Settings).

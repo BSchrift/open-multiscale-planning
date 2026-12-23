@@ -315,6 +315,12 @@
   flex: 1 1 0;
 }
 
+/* One to a line there, each as tall as its words. */
+:root[data-text='large'] .seg.segwide > button {
+  flex: none;
+  width: 100%;
+}
+
 .seg > button {
   display: inline-flex;
   align-items: center;

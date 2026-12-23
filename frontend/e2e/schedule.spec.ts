@@ -105,7 +105,7 @@ test('desktop: the draft floats over a placed block, which stays put, and Place 
   await page.mouse.move(box.x + box.width / 2 + column.width + 2, box.y - 328, { steps: 4 });
   await page.mouse.up();
   await expect(page.getByRole('group', { name: /^Collect the sources, Tue Nov 3, 7am to 9am, Project\. Being placed\./ })).toBeVisible();
-  await expect(page.getByText(/^Overlaps Morning stretch, /)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Placing Collect the sources' }).getByRole('status')).toContainText('Overlaps Morning stretch, ');
   expect(await session.boundingBox()).toEqual(was);
   await page.screenshot({ path: info.outputPath('schedule-overlap-desktop.png') });
 
@@ -140,7 +140,7 @@ test('phone: the draft floats beside a placed block, which stays put, and Place 
   await page.mouse.move(box.x + box.width / 2, box.y - 12, { steps: 3 });
   await page.mouse.up();
   await expect(handle).toHaveAttribute('aria-valuetext', 'Tue Nov 3, 7am to 9am');
-  await expect(page.getByText(/^Overlaps Morning stretch, /)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Placing Collect the sources' }).getByRole('status')).toContainText('Overlaps Morning stretch, ');
   expect(await session.boundingBox()).toEqual(was);
   await page.screenshot({ path: info.outputPath('schedule-overlap-phone.png') });
 

@@ -70,8 +70,9 @@ describe('Schedule on desktop', () => {
     expect(row('Paint the fence')).toHaveClass('is-maint');
     const cur = placing();
     expect(cur).toBe(placing('Collect the sources'));
-    // Its row says what it's for.
-    expect(within(list).getByText('Write the report, Gather notes, overdue since Oct 18')).toBeInTheDocument();
+    expect(within(cur).getByText('Write the report, Gather notes, overdue since Oct 18')).toBeInTheDocument();
+    // Its row says only its name, so the rows under it stay where they are as it's picked.
+    expect(within(list).queryByText(/^Write the report/)).toBeNull();
     expect(within(cur).getByText(/^Mon Nov 2, 2pm to 4pm \(2h\)/)).toBeInTheDocument();
     expect(screen.getByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm, Project\. .*Enter places it\.$/ })).toHaveClass('evdraft');
     expect(screen.getAllByRole('button', { name: /^Suggested .*: use this time$/ }).map((b) => b.getAttribute('aria-label'))).toEqual([
@@ -237,7 +238,7 @@ describe('Schedule on desktop', () => {
     // Practices are up first, so the first one is being placed without a click.
     const cur = placing();
     expect(cur).toBe(placing('Morning stretch'));
-    expect(within(screen.getByRole('list', { name: 'Practices' })).getByText('Practice, 30m on Tue and Wed, around 7am')).toBeInTheDocument();
+    expect(within(cur).getByText('Practice, 30m on Tue and Wed, around 7am')).toBeInTheDocument();
     expect(within(cur).getByText(/^Tue Nov 3, 7am to 7:30am \(30m\)/)).toBeInTheDocument();
     expect(cur).toHaveTextContent('Also this week: Wed 7am.');
     expect(screen.getAllByRole('button', { name: /^Suggested .*: use this time$/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Suggested Wed Nov 4, 7am: use this time']);

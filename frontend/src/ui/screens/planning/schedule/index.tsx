@@ -52,7 +52,7 @@ import { HoldWeekGrid } from '../../../components/weekgrid/HoldWeekGrid';
 import type { GridBlock, GridGhost, PlacedBlock } from '../../../components/weekgrid';
 import { DayStrip, PackedDay } from '../../../components/week/DayStrip';
 import { DragDay } from '../../week/DragDay';
-import { placeOf, placingStatus } from '../../week/parts';
+import { placingStatus } from '../../week/parts';
 import { CalendarPage, PlacingBar } from '../../../components/ds/Calendar';
 import { ZoomButtons } from '../../../components/CalendarZoom';
 import { ZOOM } from '../../../components/zoom';
@@ -481,8 +481,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
     const sub = isSkipped ? 'Skipped' : last ? `${formatWeekday(last.date)} ${formatTimeOfDay(last.start)}${r.blocks.length > 1 ? `, and ${r.blocks.length - 1} more` : ''}` : '';
     // A day whose set time is taken says so, under the warning, even while it's the one being placed.
     if (r.why && !isSkipped) return { on, sub: `${dayName(r.why.date)} · ${whySaid(r.why.why, false)}`, mark: <Icon name="warning" size={16} /> };
-    // The one being placed says what it's for: the placing bar has its name and time.
-    return { on, sub: on ? r.context : sub, mark: on ? '▸' : r.toPlace <= 0 ? '✓' : isSkipped ? '–' : r.practice ? '↻' : String(i + 1) };
+    // The one being placed says nothing more: the placing bar has what it's for and its time.
+    return { on, sub: on ? '' : sub, mark: on ? '▸' : r.toPlace <= 0 ? '✓' : isSkipped ? '–' : r.practice ? '↻' : String(i + 1) };
   };
   // Practices are up first, then tasks, each a list of its own. Tasks are numbered in the order they come up.
   const groups = [
@@ -610,8 +610,6 @@ export function ScheduleStep(props: ScheduleStepProps) {
         )}
       </div>
     );
-  /** Its project, One off or Practice, as every placing bar says it. */
-  const placedIn = cur ? placeOf(data.records, cur.task?.id, curKind) : '';
   /** What said draws, after the time in the placing bar's status. */
   const saidWords = [amount && `${amount}.`, alsoText, cur?.practice && !editB && usual?.[0]?.note ? `${usual[0].note}.` : '', ...notes, cur && !draftSlot && !editB ? "There's no free time left this week." : ''].filter((n): n is string => !!n);
   const skipping = skipDay ? { label: `Skip ${DAY_NAMES[weekday(skipDay)]}`, run: () => void skipThatDay() } : { label: 'Skip for now', run: skip };
@@ -761,7 +759,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                 <PlacingBar
                   name={cur.title}
                   title={name}
-                  meta={placedIn}
+                  meta={context}
                   status={b ? placingStatus(b, saidWords) : saidWords.join(' ')}
                   place="Place here"
                   canPlace={!!draftSlot}
@@ -992,7 +990,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                     <PlacingBar
                       name={cur.title}
                       title={name}
-                      meta={placedIn}
+                      meta={context}
                       status={b ? placingStatus(b, saidWords) : saidWords.join(' ')}
                       place={away ? `Move to ${dayName(day)}` : 'Place here'}
                       canPlace={!!draftSlot}

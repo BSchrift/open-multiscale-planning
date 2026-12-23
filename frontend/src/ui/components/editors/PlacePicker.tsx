@@ -41,6 +41,8 @@ export function PlacePicker(props: {
   /** The task's name, or the bulk button's, naming the list. */
   label: string;
   anchor: HTMLElement | null;
+  /** Hung from the anchor's start edge rather than its end, as from a button at the start of its row. */
+  start?: boolean;
   groups: readonly PlaceGroup[];
   value: string | null;
   onChoose(key: string): void;
@@ -130,7 +132,7 @@ export function PlacePicker(props: {
     );
   }
   return (
-    <Hanging label={props.label} anchor={props.anchor} onClose={close}>
+    <Hanging label={props.label} anchor={props.anchor} start={props.start} onClose={close}>
       {body}
     </Hanging>
   );
@@ -152,15 +154,15 @@ function choice(o: PlaceOption, typed: string): Choice {
 }
 
 /**
- * Fixed under its row's right edge, so the dialog's own scrolling can't clip it, or over the row when there's more room
+ * Fixed under its row's right edge, or its left with `start`, so the dialog's own scrolling can't clip it, or over the row when there's more room
  * above. Placed as it opens, then moved over the row once its height is known, before it's drawn.
  */
-function Hanging(props: { label: string; anchor: HTMLElement | null; onClose(): void; children: ReactNode }) {
+function Hanging(props: { label: string; anchor: HTMLElement | null; start?: boolean; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   const { anchor, onClose } = props;
   const [style, setStyle] = useState<CSSProperties>(() => {
     const r = anchor?.getBoundingClientRect();
-    return r ? { top: r.bottom + 4, left: Math.max(8, r.right - 300) } : {};
+    return r ? { top: r.bottom + 4, left: props.start ? r.left : Math.max(8, r.right - 300) } : {};
   });
   useLayoutEffect(() => {
     const r = anchor?.getBoundingClientRect();

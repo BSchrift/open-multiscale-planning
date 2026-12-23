@@ -49,12 +49,3 @@
   min-height: var(--tap);
   font-size: var(--fs-label);
 }
-
-/* Capture ends the row under the title on phone. */
-[data-layout='phone'] .inboxbar > .btn-icon:last-child {
-  margin-left: auto;
-}
-
-[data-layout='phone'] .inboxbar > .inboxtoggle:has(+ .btn-icon) {
-  margin-left: 0;
-}

@@ -2,6 +2,7 @@
 
 /* Phone: the flow sits on the ground, where the usual track would vanish. */
 [data-layout='phone'] .pxbar {
+  min-width: var(--space-16);
   background: var(--hairline);
 }
 
@@ -524,6 +525,10 @@
   justify-content: center;
   width: var(--icon-lg);
   color: var(--ink-2);
+}
+
+[data-layout] .pkmark > .kindmark {
+  margin-right: 0;
 }
 
 /* In a person's first runs, a few words on One offs and the foot's rows. */

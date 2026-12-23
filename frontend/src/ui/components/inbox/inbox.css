@@ -66,7 +66,8 @@
   margin-left: auto;
 }
 
-/* Stuck, it sits at the very top of the page, its own padding covering the page's, so no row shows above it. */
+/* Stuck, it sits at the very top of the page, its own padding covering the page's, so no row shows above it. The margin
+   takes that padding back at rest, so nothing moves as select mode starts. */
 [data-layout] .inboxsel {
   position: sticky;
   z-index: calc(var(--z-raised) + 1);
@@ -79,11 +80,13 @@
 
 [data-layout='desktop'] .inboxsel {
   top: calc(-1 * var(--space-6));
+  margin-top: calc(-1 * var(--space-6));
   padding-top: var(--space-6);
 }
 
 [data-layout='phone'] .inboxsel {
   top: -20px;
+  margin-top: calc(-1 * (var(--space-4) + var(--space-1)));
   padding-top: calc(var(--space-4) + var(--space-1));
 }
 
@@ -142,6 +145,7 @@
 /* At the large text sizes the bar scrolls away with the rows, each of its controls on a line of its own. */
 :root[data-text='large'] .inboxsel {
   position: static;
+  margin-top: 0;
   padding-top: 0;
 }
 

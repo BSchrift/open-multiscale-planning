@@ -182,7 +182,7 @@ OfflineUITests.swift also extends SignedInUITests with three sync tests, the las
 
 | iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
 | --- | --- | --- |
-| `testATasksPopupFromItsProjectShowsItsDescriptionFormattedUndoesANewNameAndEstimateAndKeepsItsLinks` | `e2e/details.spec.ts` "a task opens in its popup from its project…"; `e2e/notes.spec.ts` "writes a description with the bar…"; `e2e/attachments.spec.ts` "a task’s links: added, opened outside…"; `e2e/estimate-edit.spec.ts` "types 5h 20m in…" | The list and italic marks go in from the bar with the real keyboard up, the estimate is turned on iOS's own wheel where the browser test types it, and the link's name, tapped above the real keyboard, adds the link with Return. |
+| `testATasksPopupFromItsProjectShowsItsDescriptionFormattedUndoesANewNameAndEstimateAndKeepsItsLinks` | `e2e/details.spec.ts` "a task opens in its popup from its project…"; `e2e/notes.spec.ts` "writes a description with the bar…"; `e2e/attachments.spec.ts` "a task’s links: added, opened outside…"; `e2e/estimate-edit.spec.ts` "types 5h 20m in…" | The list and italic marks go in from the bar with the real keyboard up, the estimate is turned on iOS's own wheel where the browser test types it, and the real keyboard bar's Next moves from the link's address to its name, whose Return adds the link. |
 
 ### DoneUITests
 

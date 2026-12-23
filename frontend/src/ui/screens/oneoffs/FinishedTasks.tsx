@@ -121,6 +121,7 @@ export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: s
                 {heading && <h3>{month}</h3>}
                 <TaskRow
                   title={row.title}
+                  kind="one_off"
                   checked={checked}
                   line={checked ? `Done ${formatDate(day)}` : 'Not done'}
                   pills={tags.length > 0 && <TagPills tags={tags} colourOf={props.colourOf} size="meta" />}

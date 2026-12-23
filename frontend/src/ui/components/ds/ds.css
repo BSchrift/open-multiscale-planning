@@ -28,6 +28,40 @@
   stroke: none;
 }
 
+/* A checkbox (Checkbox): a tick that chooses something, never done, which is the check circle's. Drawn here rather than by
+   the system, so it's the same box in every browser and theme. The tag chooser's rows, which are options, draw it too. */
+.checkbox,
+.tagbox {
+  flex: none;
+  box-sizing: border-box;
+  /* It grows with the text, to the check circle's size. */
+  width: clamp(var(--icon-md), 1em, 28px);
+  height: clamp(var(--icon-md), 1em, 28px);
+  margin: 0;
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-block);
+  background: var(--card);
+  font-size: inherit;
+}
+
+.checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.checkbox:checked,
+.tagrow[aria-selected='true'] .tagbox {
+  border-color: var(--accent);
+  background: var(--accent) var(--check) center / 100% no-repeat;
+}
+
+@media (hover: hover) {
+  .checkbox:hover {
+    border-color: var(--accent);
+  }
+}
+
 /* A button. Secondary is the default: outlined at 3:1, so it reads as a button beside the one filled primary. */
 .btn {
   display: inline-flex;

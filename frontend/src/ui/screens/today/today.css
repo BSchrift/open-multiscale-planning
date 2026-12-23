@@ -17,9 +17,8 @@
 /* A section's label sits on the ground above its card of rows. */
 [data-layout] .today > section > h3 { color: var(--ink-2); }
 [data-layout='phone'] .today > section > h3 { font-size: var(--fs-label); }
-[data-layout] .today .card > .maintrow { padding-inline: var(--space-2) var(--space-4); }
 [data-layout] .today .card > :is(.qrow, .rowline) { padding-inline: var(--space-4); }
-[data-layout] .today .card > :is(.maintrow, .qrow, .rowline):first-child, [data-layout] .tllist > :first-child { border-top: 0; }
+[data-layout] .today .card > :is(.qrow, .rowline):first-child, [data-layout] .tllist > :first-child { border-top: 0; }
 /* The timeline card: a header with the view toggle, over the calendar or the list. */
 [data-layout] .tlhead { padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-bottom: 1px solid var(--hairline); }
 [data-layout='phone'] .tlhead { flex-wrap: wrap; padding: var(--space-2) var(--space-4); }
@@ -222,8 +221,8 @@
 [data-layout='phone'] .rclink { align-self: flex-start; padding-inline: 0; }
 [data-layout='phone'] .rcans .btn { gap: var(--space-1); min-width: 0; padding-inline: var(--space-1); white-space: nowrap; }
 /* Today's sheets draw their rows as Today's cards do, though they open outside it. */
-[data-layout='phone'] .tdsheet .card > :is(.maintrow, .qrow, .rowline) { padding-inline: var(--space-4); }
-[data-layout='phone'] .tdsheet .card > :is(.maintrow, .qrow, .rowline):first-child { border-top: 0; }
+[data-layout='phone'] .tdsheet .card > :is(.qrow, .rowline) { padding-inline: var(--space-4); }
+[data-layout='phone'] .tdsheet .card > :is(.qrow, .rowline):first-child { border-top: 0; }
 /* A card held in the waiting sheet lifts out of it, and the sheet steps aside so it can be let go on the day. */
 [data-layout='phone'] .sheet.aside, [data-layout='phone'] .scrim:has(+ .sheet.aside) { visibility: hidden; }
 

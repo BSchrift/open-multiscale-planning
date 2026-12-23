@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded } from './seed';
+import { expectTapTarget, openSeeded, taskRow } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -65,7 +65,7 @@ test('answers the overdue question and adds and edits tasks on a project', async
   // Ticking the milestone's last open task answers the question, and the task goes behind Show done with Undo,
   // focus landing there; shown again, unticking brings the question back.
   const check = page.getByRole('checkbox', { name: 'Feed the starter done' });
-  if (phone) await expectTapTarget(page.locator('.taskcheck').first());
+  if (phone) await expectTapTarget(page.locator('.taskline .checktarget').first());
   await check.click();
   await expect(fix).toHaveCount(0);
   await expect(page.getByText('Marked Feed the starter done.')).toBeVisible();
@@ -93,10 +93,10 @@ test('answers the overdue question and adds and edits tasks on a project', async
   if (phone) await expectTapTarget(editor.getByRole('button', { name: 'Close' }));
   await editor.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Edit task Proof the dough, 1h' })).toBeVisible();
+  await expect(taskRow(page, 'Proof the dough')).toContainText('1h');
 
   // From the keyboard: Enter opens the task's popup, Esc closes it and puts focus back on its row.
-  const row = page.getByRole('button', { name: 'Edit task Feed the starter, 2h' });
+  const row = page.getByRole('button', { name: 'Feed the starter', exact: true });
   await row.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog', { name: 'Feed the starter' })).toBeVisible();

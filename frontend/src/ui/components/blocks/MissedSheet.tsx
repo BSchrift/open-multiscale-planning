@@ -22,6 +22,7 @@ import { formatRange } from './describe';
 import { useBlockActions } from './useBlockActions';
 import './missed.css';
 import { Button } from '../ds/Button';
+import { Checkbox } from '../ds/Checkbox';
 import { Icon } from '../ds/Icon';
 
 type Choice = BlockAnswer['result'];
@@ -367,7 +368,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
             <div key={b.id} className="missrow" role="group" aria-label={nameOf(b)} data-id={b.id} tabIndex={-1}>
               {selecting ? (
                 <label className="misstick">
-                  <input type="checkbox" aria-label={nameOf(b)} checked={ticked.has(b.id)} onChange={() => tick(b.id)} />
+                  <Checkbox aria-label={nameOf(b)} checked={ticked.has(b.id)} onChange={() => tick(b.id)} />
                   <span className="missname grow">{nameOf(b)}</span>
                   <span className="small quiet">
                     {day(b)} {formatTime(b.start, zone)}

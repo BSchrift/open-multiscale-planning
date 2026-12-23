@@ -63,6 +63,9 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .mfill.off{background:var(--line)}
 .mtick{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--ink)}
 .checkcircle:checked{border-color:var(--accent);background-color:var(--accent);background-image:var(--check)}
+.checkcircle:disabled{opacity:.35;cursor:default}
+/* With forced colours the fill a drawn tick shows on goes, so the system draws both ticks. */
+@media (forced-colors:active){input.checkcircle,input.checkbox{appearance:auto;-webkit-appearance:auto}}
 .capbar{display:flex;gap:var(--space-1);height:16px;border-radius:var(--radius-block);background:var(--wash);overflow:hidden}
 .capbar span{display:block;height:100%}
 .seg-project{background:var(--project)}
@@ -97,17 +100,3 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .gdia.late,.msdia.late,:where([data-layout='desktop']) .pdot.late{border-color:var(--danger);background:var(--card)}
 .gdia.late.on,.msdia.late.on,:where([data-layout='desktop']) .pdot.late.on{background:var(--danger)}
 .gdia.done,.msdia.done,:where([data-layout='desktop']) .pdot.done{box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--accent)}
-
-/* Finish or Drop's box that moves open tasks to the goal's backlog: the whole label is the target. */
-[data-layout] .movecheck {
-  gap: var(--space-2);
-  min-height: var(--tap);
-  cursor: pointer;
-}
-
-[data-layout] .movecheck input {
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--accent);
-}

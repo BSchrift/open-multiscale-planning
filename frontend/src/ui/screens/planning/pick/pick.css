@@ -101,7 +101,7 @@
 :where([data-layout]) .ovhead h2{flex:1 1 auto;min-width:0;margin:0}
 :where([data-layout]) .ovsteps{flex-wrap:wrap;gap:var(--space-2)}
 :where([data-layout]) .ovrow{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;padding:var(--space-2) 0;border-top:1px solid var(--hairline)}
-:where([data-layout]) .ovrow>input{justify-self:center;width:20px;height:20px;margin:var(--space-3) 0 0}
+:where([data-layout]) .ovrow>input{justify-self:center;margin:var(--space-3) 0 0}
 :where([data-layout]) .ovrow .ovw{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
 :where([data-layout]) .ovrow .ovname{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap);color:var(--ink);font-size:var(--fs-label);text-align:left}
 :where([data-layout]) .ovrow .ovpast{display:flex;align-items:center;gap:var(--space-1);color:var(--warn)}
@@ -132,7 +132,7 @@
 :where([data-layout]) .sghead{display:flex;align-items:center;min-height:44px;padding:var(--space-2) var(--space-3);background:var(--wash);font-weight:var(--fw-strong);color:var(--ink)}
 :where([data-layout]) .sghead .projmark.oo{background:var(--oneoff)}
 :where([data-layout]) .sgrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;column-gap:var(--space-2);min-height:56px;padding:var(--space-1) var(--space-3) var(--space-1) 0}
-:where([data-layout]) .sgrow>input{justify-self:center;width:20px;height:20px;margin:0;accent-color:var(--accent)}
+:where([data-layout]) .sgrow>input{justify-self:center}
 :where([data-layout]) .sgrow .tkw{display:flex;flex-direction:column;min-width:0}
 :where([data-layout]) .sgrow .tt{font-size:var(--fs-label);overflow-wrap:anywhere}
 :where([data-layout]) .sgrow .tm,:where([data-layout]) .sgrow .tq{font-size:var(--fs-meta);color:var(--ink-2)}
@@ -156,7 +156,6 @@
 /* Update date's tick and note, in its date editor: under the milestone's line on desktop, in a sheet on phone. */
 :where([data-layout]) .keepnote{margin:0;color:var(--ink-2)}
 :where([data-layout]) .keeptick{display:flex;align-items:center;gap:var(--space-2);min-height:44px;font-size:var(--fs-label)}
-:where([data-layout]) .keeptick input,:where([data-layout]) .planning .selbox{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)}
 /* The week's shape. */
 :where([data-layout]) .planning .wkshape{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4)}
 :where([data-layout]) .planning .ct{margin:0;font-size:var(--fs-body);font-weight:var(--fw-strong);color:var(--ink)}

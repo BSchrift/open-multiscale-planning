@@ -314,7 +314,7 @@ describe('Plan page', () => {
     await userEvent.click(row);
     expect(row).toHaveAttribute('aria-expanded', 'true');
     expect(await screen.findByRole('heading', { level: 2, name: /^Milestone: Make a starter/ })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Edit task Feed the starter, 1h' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Feed the starter' })).toBeVisible();
     await userEvent.click(row);
     expect(screen.queryByRole('heading', { level: 2, name: /^Milestone: Make a starter/ })).toBeNull();
   });

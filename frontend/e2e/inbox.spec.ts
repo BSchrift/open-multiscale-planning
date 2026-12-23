@@ -1,7 +1,7 @@
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { addDetail, deleteFromProcess, fromPlaceList, openProject } from './journeys/journey';
-import { expectTapTarget, openSeeded, screenStill, settled, textSize } from './seed';
+import { expectTapTarget, openSeeded, screenStill, settled, taskRow, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -436,7 +436,8 @@ test("a date set on the card goes with the item to a project, warned in the pick
   await expect(card(page)).toHaveCount(0);
 
   await openProject(page, phone, 'Keep the house', 'Paint the fence');
-  const row = page.getByRole('button', { name: 'Edit task Call the bank, Feb 10, No estimate, due after the project ends (Jan 31)' });
+  const row = taskRow(page, 'Call the bank');
+  await expect(row).toContainText('Feb 10');
   await expect(row).toBeVisible();
   await expect(row.locator('.latewarn')).toHaveText('Due after the project ends (Jan 31)');
   await page.screenshot({ path: info.outputPath('project-late.png') });

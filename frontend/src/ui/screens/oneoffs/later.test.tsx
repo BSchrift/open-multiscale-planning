@@ -24,7 +24,7 @@ async function seedLater(w: Writer) {
 }
 
 const checkboxes = (within_: HTMLElement = document.body) => within(within_).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'));
-const lineOf = (title: string) => screen.getByRole('checkbox', { name: `${title} done` }).closest('.maintrow')!.querySelector('.small.quiet')!.textContent;
+const lineOf = (title: string) => screen.getByRole('checkbox', { name: `${title} done` }).closest('.taskline')!.querySelector('.dlmeta')!.textContent;
 const laterGroup = () => screen.getByRole('region', { name: 'Later' });
 const fold = () => screen.getByRole('button', { name: /^Later, / });
 
@@ -35,7 +35,7 @@ describe('One offs with Later off', () => {
     await renderScreen('oneoffs', { seed: seedLater });
     await screen.findByText('Fix the fence');
     expect(screen.queryByRole('region', { name: 'Later' })).toBeNull();
-    expect(lineOf('Renew passport')).toBe('No date, 1h');
+    expect(lineOf('Renew passport')).toBe('1h');
   });
 });
 
@@ -69,7 +69,7 @@ describe('One offs with Later', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Bring back, Try the new ramen place' })).toHaveFocus());
     expect(await getRecord(t.db, 'task', 'fence')).toMatchObject({ later_on: null, later_until: null });
     expect(checkboxes(laterGroup())).toEqual(['Try the new ramen place done']);
-    expect(lineOf('Fix the fence')).toBe('No date, 2h');
+    expect(lineOf('Fix the fence')).toBe('2h');
 
     await userEvent.click(screen.getByRole('button', { name: 'Bring back, Try the new ramen place' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Later' })).toBeNull());
@@ -89,7 +89,7 @@ describe('One offs with Later', () => {
 
   it("a row's right-click offers Later with its choices, and the row goes to the group, focus to the next row", async () => {
     const t = await renderScreen('oneoffs', { seed: seedLater });
-    const row = (await screen.findByRole('checkbox', { name: 'Renew passport done' })).closest('.maintrow')!;
+    const row = (await screen.findByRole('checkbox', { name: 'Renew passport done' })).closest('.taskline')!;
     expect(fireEvent.contextMenu(row, { clientX: 200, clientY: 300 })).toBe(false);
     const menu = await screen.findByRole('menu', { name: 'Renew passport' });
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Later' }));
@@ -104,7 +104,7 @@ describe('One offs with Later', () => {
 
   it('Until a date… asks for a day after today under the row', async () => {
     const t = await renderScreen('oneoffs', { seed: seedLater });
-    const row = (await screen.findByRole('checkbox', { name: 'Buy a rain jacket done' })).closest('.maintrow')!;
+    const row = (await screen.findByRole('checkbox', { name: 'Buy a rain jacket done' })).closest('.taskline')!;
     fireEvent.contextMenu(row, { clientX: 200, clientY: 300 });
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Buy a rain jacket' })).getByRole('menuitem', { name: 'Later' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Later' })).getByRole('menuitem', { name: 'Until a date…' }));
@@ -121,7 +121,7 @@ describe('One offs with Later', () => {
 
   it("isn't offered on a repeating one off", async () => {
     await renderScreen('oneoffs', { seed: seedLater });
-    const row = (await screen.findByRole('checkbox', { name: 'Water the plants done' })).closest('.maintrow')!;
+    const row = (await screen.findByRole('checkbox', { name: 'Water the plants done' })).closest('.taskline')!;
     expect(fireEvent.contextMenu(row, { clientX: 200, clientY: 300 })).toBe(true);
     expect(screen.queryByRole('menu')).toBeNull();
   });

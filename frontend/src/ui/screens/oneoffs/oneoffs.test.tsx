@@ -22,7 +22,7 @@ async function seedList(w: Writer) {
 
 const checkboxes = (within_: HTMLElement = document.body) => within(within_).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'));
 const box = (title: string) => screen.getByRole('checkbox', { name: `${title} done` });
-const lineOf = (title: string) => box(title).closest('.maintrow')!.querySelector('.small.quiet')!.textContent;
+const lineOf = (title: string) => box(title).closest('.taskline')!.querySelector('.dlmeta')?.textContent ?? '';
 const repeating = () => screen.getByRole('region', { name: 'Repeating' });
 
 describe('One offs on desktop', () => {
@@ -33,7 +33,7 @@ describe('One offs on desktop', () => {
     expect(checkboxes()).toEqual(['Mend the gate done', 'Return the drill done', 'Tidy the shed done', 'Feed the fish done', 'Sharpen the knives done']);
     expect(checkboxes(repeating())).toEqual(['Feed the fish done', 'Sharpen the knives done']);
     expect(lineOf('Mend the gate')).toBe('Nov 3 to Nov 6, 1h');
-    expect(lineOf('Tidy the shed')).toBe('No date');
+    expect(lineOf('Tidy the shed')).toBe('');
     expect(lineOf('Feed the fish')).toBe('Weekly, next Mon Nov 9');
     expect(lineOf('Sharpen the knives')).toBe('6 weeks after last done, next after first done');
     expect(screen.queryByText('Write the report')).toBeNull();
@@ -76,7 +76,7 @@ describe('One offs on desktop', () => {
     await userEvent.click(show);
     expect(show).toHaveAccessibleName('Hide done in One offs');
     expect(box('Return the drill')).toBeChecked();
-    expect(screen.getByRole('button', { name: 'Return the drill' }).parentElement).toHaveClass('done');
+    expect(screen.getByRole('button', { name: 'Return the drill' }).closest('.taskline')).toHaveClass('s-done');
     expect(lineOf('Return the drill')).toBe('Done today');
     expect(screen.queryByRole('button', { name: /date for Return the drill/ })).toBeNull();
 
@@ -370,10 +370,10 @@ describe('Done tasks', () => {
     const t = await renderScreen('oneoffs', { seed: seedFinished });
     await userEvent.click(await screen.findByRole('button', { name: 'Done tasks' }));
     const fence = await within(finished()).findByRole('checkbox', { name: 'Paint the fence done' });
-    expect(fence.closest('.maintrow')).toHaveTextContent('Done Oct 28');
+    expect(fence.closest('.taskline')).toHaveTextContent('Done Oct 28');
     await userEvent.click(fence);
     await waitFor(() => expect(within(finished()).getByRole('checkbox', { name: 'Paint the fence done' })).not.toBeChecked());
-    expect(within(finished()).getByRole('checkbox', { name: 'Paint the fence done' }).closest('.maintrow')).toHaveTextContent('Not done');
+    expect(within(finished()).getByRole('checkbox', { name: 'Paint the fence done' }).closest('.taskline')).toHaveTextContent('Not done');
     await waitFor(() => expect(checkboxes().filter((c) => c === 'Paint the fence done')).toHaveLength(2));
     expect((await getRecord(t.db, 'task', 'fence'))?.done_at).toBeNull();
 
@@ -407,7 +407,7 @@ describe('Done tasks', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Done tasks' }));
     const link = await within(finished()).findByRole('button', { name: 'Became the practice Meditate' });
-    expect(link.closest('.maintrow')).toHaveTextContent('Done Nov 1');
+    expect(link.closest('.taskline')).toHaveTextContent('Done Nov 1');
     await userEvent.click(link);
     expect(t.nav().route).toMatchObject({ area: 'goals', params: { show: 'pr1' } });
     await userEvent.click(within(finished()).getByRole('button', { name: 'Became the project Japan trip' }));
@@ -418,7 +418,7 @@ describe('Done tasks', () => {
 describe('One offs on phone', () => {
   it('adds through a sheet and ticks like the desktop', async () => {
     await renderScreen('oneoffs', { layout: 'phone', seed: seedList });
-    expect(await screen.findByText('Not part of a project or goal.')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'One offs', level: 1 })).toBeVisible();
     expect(screen.queryByRole('form', { name: 'Add a one off' })).toBeNull();
     const add = screen.getByRole('button', { name: 'Add one off' });
     await userEvent.click(add);
@@ -428,7 +428,7 @@ describe('One offs on phone', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add one off' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await screen.findByText('Post the letter')).toBeVisible();
-    expect(lineOf('Post the letter')).toBe('No date, 30m');
+    expect(lineOf('Post the letter')).toBe('30m');
     expect(add).toHaveFocus();
 
     await userEvent.click(box('Post the letter'));

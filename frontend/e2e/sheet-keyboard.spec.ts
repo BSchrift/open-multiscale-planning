@@ -138,7 +138,7 @@ test("Add task's Add and Cancel stay at the foot of its sheet, where Add adds", 
 
 test("the task popup's Save and Cancel stay above the keyboard, with its name on the screen", async ({ page }, info) => {
   await openProject(page);
-  await page.getByRole('button', { name: 'Edit task Feed the starter, 2h' }).click();
+  await page.getByRole('button', { name: 'Feed the starter', exact: true }).click();
   const popup = page.getByRole('dialog', { name: 'Feed the starter' });
   await popup.getByRole('textbox', { name: 'Description' }).click();
   const top = await keyboardUp(page);
@@ -224,7 +224,7 @@ test("Add task's and the task popup's descriptions keep the line being typed abo
   await typeLines(page, add, add.getByRole('button', { name: 'Add' }).locator('..'));
   await add.getByRole('button', { name: 'Cancel' }).click();
 
-  await page.getByRole('button', { name: 'Edit task Feed the starter, 2h' }).click();
+  await page.getByRole('button', { name: 'Feed the starter', exact: true }).click();
   const popup = page.getByRole('dialog', { name: 'Feed the starter' });
   await typeLines(page, popup, popup.getByRole('button', { name: 'Save' }).locator('..'));
 });

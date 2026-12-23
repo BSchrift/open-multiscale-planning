@@ -293,11 +293,12 @@ test('desktop: in a long list the placing bar stays at the foot of the week, and
   await expect(title).toHaveText('Write the summary');
   expect((await far.boundingBox())!.y).toBe(before.y);
   await expect(far).toBeFocused();
-  await expect(now).toBeInViewport();
-  // Going back up the list by keys, past rows scrolled under Now, each stops clear of it rather than behind it.
+  await expect(now).toBeInViewport({ ratio: 0.9 });
+  // Going back up the list by keys, past rows scrolled under the pinned Does it fit bar, each stops clear of it rather
+  // than behind it.
   for (let i = 0; i < 20; i++) {
     await page.keyboard.press('Shift+Tab');
-    const pinned = (await now.boundingBox())!;
+    const pinned = (await page.locator('.planpin:visible').boundingBox())!;
     expect((await page.locator(':focus').boundingBox())!.y).toBeGreaterThanOrEqual(pinned.y + pinned.height - 1);
   }
   // Two stops a row, the row and its Remove: ten rows up.
@@ -310,7 +311,7 @@ test('desktop: in a long list the placing bar stays at the foot of the week, and
   const ask = page.getByRole('dialog', { name: 'Remove Email the team from this week' });
   await expect(ask).toContainText("Remove Email the team from this week's plan? It stays in its project.");
   await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  // Scrolled up to Now, it's still drawn over it.
+  // Scrolled up to the pinned bar, it's still drawn over it.
   for (const button of await ask.getByRole('button').all()) await expectOnTop(button);
   await page.screenshot({ path: info.outputPath('schedule-remove-desktop.png') });
   await page.keyboard.press('Escape');

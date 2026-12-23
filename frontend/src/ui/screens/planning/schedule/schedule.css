@@ -12,6 +12,7 @@
 [data-layout='phone'] .schname { min-width: 0; }
 /* The task list, the week and the day each sit in a card. On phone the sticky header is ground, as on Week, holding the days as a card. */
 [data-layout='desktop'] .planning .schedcard.card { padding: var(--space-2); }
+[data-layout='desktop'] .planning .planright { align-self: stretch; }
 [data-layout='desktop'] .planning .schedweek.card { position: sticky; top: var(--pin-top, 0px); height: max(420px, calc(100vh - var(--week-top, 0px) - var(--space-4))); padding: var(--space-1) var(--space-4) 0 var(--space-2); }
 [data-layout='desktop'] .planning .schedweek .calhead { padding-inline-start: var(--space-2); background: var(--card); }
 [data-layout='desktop'] .planning .schedweek .gridbox { overflow: visible; }

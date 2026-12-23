@@ -1,5 +1,5 @@
-// The glossary's words, as checks over the source: nothing the app shows or says uses a retired verb, and a control's
-// screen-reader name starts with the words it shows. docs/design.md#words has the glossary; verbs.test.ts runs the
+// The glossary's words, as checks over the source: nothing the app shows or says uses a retired verb, a control's
+// screen-reader name starts with the words it shows, and no text goes on to explain itself. docs/design.md#words has the glossary; verbs.test.ts runs the
 // checks over the web app, the Mac app's own menus and the iPhone's widgets. Test-only: nothing in the app imports this.
 
 import { parseAst } from 'vite';
@@ -7,7 +7,7 @@ import { parseAst } from 'vite';
 export interface Offence {
   file: string;
   line: number;
-  rule: 'retired' | 'name';
+  rule: 'retired' | 'name' | 'explains';
   text: string;
 }
 
@@ -70,6 +70,10 @@ export function retired(file: string, text: string): boolean {
   return RETIRED.some((rx) => rx.test(t)) || (BLOCK_SURFACES.test(file) && BLOCK_WORDS.test(t));
 }
 
+// A second sentence that explains the first: what it is, or how to press or drag it. The screen should show that itself.
+const EXPLAINS = /[.!?:] (?:It|This|You can|Tap|Drag)\b/;
+export const explains = (text: string) => EXPLAINS.test(text);
+
 type Node = { type: string; start: number; end: number; [key: string]: unknown };
 const isNode = (x: unknown): x is Node => typeof x === 'object' && x !== null && typeof (x as Node).type === 'string';
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
@@ -113,7 +117,9 @@ export function sourceOffences(file: string, source: string): Offence[] {
   const at = (start: number) => source.slice(0, start).split('\n').length;
   const check = (text: string, start: number) => {
     const t = squash(text);
-    if (t && prose(t) && !SQL.test(t) && retired(file, t)) found.push({ file, line: at(start), rule: 'retired', text: t, start });
+    if (!t || !prose(t) || SQL.test(t)) return;
+    if (retired(file, t)) found.push({ file, line: at(start), rule: 'retired', text: t, start });
+    if (explains(t)) found.push({ file, line: at(start), rule: 'explains', text: t, start });
   };
   const visit = (node: unknown): void => {
     if (Array.isArray(node)) return node.forEach(visit);
@@ -185,7 +191,9 @@ export function swiftOffences(file: string, source: string): Offence[] {
     if (/^\s*\/\//.test(line)) return;
     for (const m of line.matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
       const text = squash(m[1]!.replace(/\\\([^)]*\)/g, '…'));
-      if (text && prose(text) && retired(file, text)) found.push({ file, line: i + 1, rule: 'retired', text });
+      if (!text || !prose(text)) continue;
+      if (retired(file, text)) found.push({ file, line: i + 1, rule: 'retired', text });
+      if (explains(text)) found.push({ file, line: i + 1, rule: 'explains', text });
     }
   });
   return found;

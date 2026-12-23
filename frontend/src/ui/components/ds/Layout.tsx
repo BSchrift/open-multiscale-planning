@@ -5,6 +5,7 @@ import { useId } from 'react';
 import type { ReactNode, Ref } from 'react';
 import { Button } from './Button';
 import { Icon } from './Icon';
+import './parts.css';
 
 /**
  * One main column and an aside, shared by Today, Week's side panels and Plan, so the aside stacks under the main
@@ -80,31 +81,71 @@ export function FoldHeader(props: { label: string; count?: number; open: boolean
 
 /**
  * A row in a list: a leading column (a check, KindMark or answer), the title, one meta line, and one trailing column
- * with at most one control, action or chevron, visible at rest and lined up row to row. `time` is the timed row's
- * leading time column, as on the day's list. A row that opens on tap puts its open target in `title`; a control in the
- * row is a sibling of it, never inside it.
+ * lined up row to row. `time` is a timed row's leading time column, as on the day's list. With `onOpen` the title is the
+ * row's button, its press area stretched over the row, named by the title and then the states the row's marks show:
+ * "Collect the sources, has details". The meta line is text beside that button and every control is a sibling of it,
+ * never inside it, so each is read at a stop of its own. The trailing column holds one thing, by the row's job: a
+ * control or an action given as `trailing`, or, on a row that `goes` to another page or opens a list, a chevron. A
+ * search field's rows are SearchList's options, not these.
  */
-export function ListRow(props: { title: ReactNode; meta?: ReactNode; leading?: ReactNode; time?: ReactNode; trailing?: ReactNode; className?: string }) {
+export function ListRow(
+  props: {
+    title: ReactNode;
+    meta?: ReactNode;
+    /** The meta line in full words, where it's shown short: "2 hours left" for "2h left". */
+    metaSaid?: string;
+    leading?: ReactNode;
+    time?: ReactNode;
+    /** What the row's marks say, in words: 'has details', 'done', 'dropped'. */
+    states?: readonly string[];
+    onOpen?(): void;
+    className?: string;
+  } & ({ trailing?: ReactNode; goes?: never } | { goes: 'page' | 'list'; trailing?: never }),
+) {
+  const said = props.states?.length ? <span className="sr">{`, ${props.states.join(', ')}`}</span> : null;
   return (
-    <div className={`lrow${props.leading || props.time ? ' lead' : ''}${props.time ? ' timed' : ''}${props.className ? ` ${props.className}` : ''}`}>
+    <div className={`lrow${props.leading || props.time ? ' lead' : ''}${props.time ? ' timed' : ''}${props.onOpen ? ' opens' : ''}${props.className ? ` ${props.className}` : ''}`}>
       {props.time && <span className="lrowtime">{props.time}</span>}
       {props.leading && <span className="lrowlead">{props.leading}</span>}
       <div className="lrowmain">
-        <span className="lrowtitle">{props.title}</span>
-        {props.meta && <span className="lrowmeta">{props.meta}</span>}
+        {props.onOpen ? (
+          <button type="button" className="lrowtitle" onClick={props.onOpen} aria-haspopup={props.goes === 'list' ? 'dialog' : undefined}>
+            {props.title}
+            {said}
+          </button>
+        ) : (
+          <span className="lrowtitle">
+            {props.title}
+            {said}
+          </span>
+        )}
+        {props.meta && (
+          <span className="lrowmeta">
+            {props.metaSaid ? (
+              <>
+                <span aria-hidden="true">{props.meta}</span>
+                <span className="sr">{props.metaSaid}</span>
+              </>
+            ) : (
+              props.meta
+            )}
+          </span>
+        )}
       </div>
-      {props.trailing && <div className="lrowtrail">{props.trailing}</div>}
+      {(props.trailing || props.goes) && <div className="lrowtrail">{props.trailing ?? <Icon name="chevron-right" size={16} />}</div>}
     </div>
   );
 }
 
 /**
- * An empty list: one sentence-case line with a full stop, at one row's height with no outline, so the list keeps its
- * shape, and at most one quiet action. The end of a job, such as Inbox clear, isn't an empty list.
+ * An empty list: one sentence-case line with a full stop, at one row's height so the list keeps its shape, and at most
+ * one quiet action. It has no frame of its own in a card; on the page's ground, `card` gives it a card's, with a
+ * hairline edge. Never a dashed edge, which means an Inbox item or a drop target. The end of a job, such as Inbox clear,
+ * isn't an empty list.
  */
-export function Empty(props: { children: ReactNode; action?: { label: string; run(): void } }) {
+export function Empty(props: { children: ReactNode; action?: { label: string; run(): void }; card?: boolean }) {
   return (
-    <div className="empty">
+    <div className={props.card ? 'empty card' : 'empty'}>
       <p>{props.children}</p>
       {props.action && (
         <Button variant="quiet" onClick={props.action.run}>

@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { retired, sourceOffences, swiftOffences } from './verbs';
+import { explains, retired, sourceOffences, swiftOffences } from './verbs';
 import type { Offence } from './verbs';
+import left from './verbs.left.json';
 
 const said = (found: Offence[]) => found.map((o) => `${o.rule}: ${o.text}`);
 
@@ -53,6 +54,17 @@ describe('the retired verbs', () => {
   it("allow Keep them only as the answer that keeps a task's blocks when Pick takes it out of the week", () => {
     expect(retired('ui/screens/planning/pick/UnpickAsk.tsx', 'Keep them')).toBe(false);
     expect(retired('ui/components/inbox/SelectBar.tsx', 'Keep them')).toBe(true);
+  });
+});
+
+describe('explaining', () => {
+  it('is a second sentence saying what the first is, or how to press or drag it', () => {
+    for (const text of ["Resumed. It now ends at 3pm.", 'Each day has a session. Tap a card for suggested times.', 'No open time fits. Drag it to any time.', 'Reset the plan? This clears it.', 'You can undo it. You can also wait.']) {
+      expect(explains(text), text).toBe(true);
+    }
+    for (const text of ['Moved Renew passport to Wed 10am.', "Couldn't add the photo: it's over 10 MB.", 'It ends Friday', 'This week', 'Marked Bake bread done. Moved 2 tasks to Home.']) {
+      expect(explains(text), text).toBe(false);
+    }
   });
 });
 
@@ -116,12 +128,24 @@ describe('the app', () => {
       .map((file) => `${dir}/${file}`)
       .filter((file) => take.test(file) && !skip.test(file));
 
-  it('says each thing in the words of the glossary', () => {
-    const found = [
+  const read = () => {
+    return [
       ...files('src', /\.tsx?$/, /\.test\.tsx?$|-testing\.ts$|\/verbs\.ts$/).flatMap((f) => sourceOffences(f, readFileSync(join(frontend, f), 'utf8'))),
       ...files('electron', /\.ts$/, /\.test\.ts$|\/e2e\//).flatMap((f) => sourceOffences(f, readFileSync(join(frontend, f), 'utf8'))),
       ...files('ios/App', /\.swift$/, /Tests\/|UITests\/|CapApp-SPM/).flatMap((f) => swiftOffences(f, readFileSync(join(frontend, f), 'utf8'))),
     ];
+  };
+
+  it('says each thing in the words of the glossary', () => {
+    const found = read().filter((o) => o.rule !== 'explains');
     expect(found.map((o) => `${o.file}:${o.line} ${o.rule}: ${o.text}`)).toEqual([]);
+  });
+
+  // The lines that explained themselves before this check, by file. A new one fails: say it in one sentence, or show it.
+  // One fewer fails too, until its count here goes down with it.
+  it('explains nothing more in a second sentence', () => {
+    const now: Record<string, number> = {};
+    for (const o of read()) if (o.rule === 'explains') now[o.file] = (now[o.file] ?? 0) + 1;
+    expect(now).toEqual(left);
   });
 });

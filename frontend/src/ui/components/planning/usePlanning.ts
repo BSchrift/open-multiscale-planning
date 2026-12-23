@@ -66,7 +66,8 @@ export const shortTime = (s: Slot) => `${formatWeekday(s.date)} ${formatTimeOfDa
 /** 'Friday, Nov 6 at 5pm', for a control's name. */
 export const longTime = (s: Slot) => `${formatDayLong(s.date)} at ${formatTimeOfDay(s.start)}`;
 
-export { spokenMinutes } from '../../../core/words';
+/** '30 minutes', '1 hour 15 minutes': what a screen reader says for '1h 15m'. */
+export { minutesSaid as spokenMinutes } from '../../../core/dayWords';
 
 async function loadInput(sql: Sql, clock: Clock, p: PlanningFor) {
   const current = thisWeek(clock);

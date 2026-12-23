@@ -1,19 +1,20 @@
 // The frame every flow draws in (docs/design.md): weekly planning, stretch planning, first run and Process. The way
 // out, the title with its dates, Add as an outlined icon in the top row, the steps as a tablist with their counts, the
-// pinned fit line, and the buttons: an ActionBar pinned at the bottom on phone, and on desktop the primary at the end of
-// the pinned tab row.
+// current one strong over a 2px rule, the pinned fit line, and the buttons: an ActionBar pinned at the bottom on phone,
+// and on desktop the primary at the end of the pinned tab row.
 
 import { useId } from 'react';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { useApp } from '../../app/store';
 import { ActionBar, PinnedBar } from './Bars';
 import { Button } from './Button';
+import './parts.css';
 
 export interface FlowStep {
   id: string;
   label: string;
-  /** What's left to do on the step, as Meta after its name. */
-  count?: number;
+  /** What's left on the step: the number, as Meta after its name, and what it counts, for its name: '4 to place'. */
+  count?: { n: number; said: string };
 }
 
 export function FlowFrame(props: {
@@ -37,6 +38,16 @@ export function FlowFrame(props: {
   const { layout } = useApp();
   const phone = layout === 'phone';
   const id = useId();
+  // One tab stop: the arrows, Home and End go to a step and open it.
+  const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const at = props.steps.findIndex((s) => s.id === props.step);
+    const last = props.steps.length - 1;
+    const to = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last }[event.key];
+    if (to === undefined || to === at) return;
+    event.preventDefault();
+    event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[to]?.focus();
+    props.onStep(props.steps[to]!.id);
+  };
   return (
     <div className="flowframe">
       <PinnedBar edge="top" className="frametop">
@@ -46,10 +57,10 @@ export function FlowFrame(props: {
             {props.title}
             {props.dates && <span className="flowdates">{props.dates}</span>}
           </h1>
-          {props.add && <Button icon="plus" label={props.add.label} variant="icon" className="flowadd" onClick={props.add.run} />}
+          {props.add && <Button icon="plus" label={props.add.label} variant="icon" outlined type="button" onClick={props.add.run} />}
         </div>
         <div className="flowtabrow">
-          <div className="flowtabs" role="tablist" aria-label="Steps">
+          <div className="flowtabs" role="tablist" aria-label="Steps" onKeyDown={onKey}>
             {props.steps.map((s) => (
               <button
                 key={s.id}
@@ -60,10 +71,10 @@ export function FlowFrame(props: {
                 aria-controls={`${id}-panel`}
                 tabIndex={s.id === props.step ? 0 : -1}
                 onClick={() => props.onStep(s.id)}
-                aria-label={s.count ? `${s.label}, ${s.count} to do` : s.label}
+                aria-label={s.count ? `${s.label}, ${s.count.said}` : undefined}
               >
                 {s.label}
-                {!!s.count && <span className="flowcount">{s.count}</span>}
+                {s.count && <span className="flowcount">{s.count.n}</span>}
               </button>
             ))}
           </div>

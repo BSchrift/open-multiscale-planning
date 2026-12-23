@@ -316,7 +316,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
   };
 
   const addButtons = (goal: string | null, withProject: boolean, backlogGoal?: Objective) => (
-    <div className="row">
+    <div className="row goaladds">
       {/* On desktop Add task lives inside the backlog; on phone the backlog is a page away, so the card keeps Add task. */}
       {phone && backlogGoal && (
         <Button variant="quiet" icon="plus" type="button" aria-label={`Add task to ${backlogFor(backlogGoal)}`} onClick={() => setAddingTo(backlogGoal)}>

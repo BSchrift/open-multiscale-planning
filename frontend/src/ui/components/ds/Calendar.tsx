@@ -3,6 +3,7 @@
 
 import type { ReactNode } from 'react';
 import { Button } from './Button';
+import './parts.css';
 
 /**
  * A calendar page: a compact sticky head, then the grid filling the window, a named region that scrolls (tabindex 0)

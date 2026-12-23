@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, opensOutside, test } from './platform';
 import { expectTapTarget, go, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
 
@@ -38,9 +38,7 @@ test('a task’s links: added, opened outside the app, and removed with Undo', a
   await expect(section.getByRole('link', { name: 'Q3 numbers' })).toBeVisible();
   await expect(add).toBeFocused();
   await page.screenshot({ path: info.outputPath(`links-${info.project.name}.png`) });
-  const opened = page.waitForEvent('popup');
-  await section.getByRole('link', { name: 'Q3 numbers' }).click();
-  await (await opened).close();
+  await (await opensOutside(page, section.getByRole('link', { name: 'Q3 numbers' })))?.close();
 
   await section.getByRole('button', { name: 'Remove Hinges' }).click();
   await expect(page.getByText('Removed Hinges.')).toBeVisible();

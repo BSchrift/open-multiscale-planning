@@ -334,7 +334,7 @@ describe('the blocks to answer sheet', () => {
     // On today the count opens Plan today, which starts with them.
     await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Plan today' })).findByRole('button', { name: /^Answer/ }));
     const dialog = await sheet(4);
-    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog).toHaveAttribute('data-layer');
     expect(within(dialog).getByRole('button', { name: 'Later' })).toBeVisible();
   });
 

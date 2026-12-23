@@ -19,12 +19,12 @@ import type { Sql } from '../../../core/db';
 import { applyPlanChange } from '../../../core/plan';
 import { tidyTitle } from '../../../core/linkOffers';
 import { taskAttachments } from '../../../core/queries';
-import { getRecord, getSettings, listRecords } from '../../../core/records';
+import { getRecord, getSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { isRepeating, onceWhen } from '../../../core/schedule';
 import { colourOf, setTags, tagsOf } from '../../../core/tags';
 import type { TagChange } from '../../../core/tags';
-import { closeTask } from '../../../core/tasks';
+import { closeTask, taskHomes } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
 import type { Fields, LocalDate, Settings, Task, TaskCompletion } from '../../../core/types';
 import type { ScreenProps } from '../../app/registry';
@@ -80,12 +80,12 @@ function dateOf(task: Task): string {
 async function loadTask(sql: Sql, id: string, zone: string) {
   const task = await getRecord(sql, 'task', id);
   if (!task) return { task, places: [], lastDone: null, attached: false, settings: null };
-  const projects = (await listRecords(sql, 'project')).filter((p) => !isBacklog(p) && (p.state === 'active' || p.state === 'paused' || p.id === task.project_id));
-  const goals = (await listRecords(sql, 'objective')).filter((g) => g.state !== 'archived' || placeOf(task) === `b:${g.id}`);
-  goals.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : 1));
-  const milestones = (await listRecords(sql, 'milestone'))
-    .filter((m) => (!m.met_at && !m.dropped_at) || m.id === task.milestone_id)
-    .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.title.localeCompare(b.title));
+  const here = placeOf(task);
+  const { goals, projects, milestones } = await taskHomes(sql, {
+    goal: here.startsWith('b:') ? here.slice(2) : undefined,
+    project: task.project_id,
+    milestone: task.milestone_id,
+  });
   const places: Place[] = [
     { value: INBOX, label: 'Inbox' },
     { value: ONE_OFFS, label: 'One offs' },

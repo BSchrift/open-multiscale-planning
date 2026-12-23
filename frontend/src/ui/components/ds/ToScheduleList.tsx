@@ -6,6 +6,7 @@ import type { DragEvent, PointerEvent, ReactNode } from 'react';
 import { Empty, ListRow } from './Layout';
 import { KindMark } from './Kinds';
 import type { Kind } from './Kinds';
+import './parts.css';
 
 export interface ToScheduleItem {
   id: string;

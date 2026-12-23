@@ -10,7 +10,7 @@ import { ToastProvider, useToast } from '../components/Toast';
 import { useNativeAppearance } from './appearance';
 import { FlowFrame, NavProvider, PaneShown, useNav, useOverlay } from './nav';
 import type { Route } from './nav';
-import { AREAS, FLOW_TABS, tabLabel } from './registry';
+import { AREAS, FLOW_TABS, MORE_ROWS, tabLabel } from './registry';
 import { useKeyboardInset } from './keyboard';
 import { useLargeText } from './largeText';
 import { useReminders } from './reminders';
@@ -318,8 +318,10 @@ function DesktopNav() {
       <div className="nav">
         {nav.tabs.map((tab) => {
           const on = tab === lit;
+          // The phone's two tiers: its tabs, then what its More lists, a little apart.
+          const tier = tab === nav.tabs.find((t) => MORE_ROWS.includes(t as AreaId));
           return (
-            <button key={tab} type="button" className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} onClick={(e) => selectTab(nav, tab, e)}>
+            <button key={tab} type="button" className={`${on ? 'on' : ''}${tier ? ' tier' : ''}`} aria-current={on ? 'page' : undefined} onClick={(e) => selectTab(nav, tab, e)}>
               <span>{tabLabel(tab)}</span>
               {tab === 'inbox' && count > 0 && <span className="navcount">{count}</span>}
             </button>

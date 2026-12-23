@@ -1,12 +1,13 @@
 // Notifications from the open tab: Settings' Turn on, the only thing that asks the browser, and with this site allowed,
 // a heads-up and the reminders firing from the tab, each opening the app when clicked (platform/web-notifications.ts).
 
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
+test.skip(onMac, 'Notifications from a browser tab: the Mac app notifies from its main process, which electron/e2e/desktop.spec.ts checks.');
 
 const NOW = new Date('2026-11-02T20:00:00Z'); // Monday 2pm in Chicago.
 const records: Seed[] = [

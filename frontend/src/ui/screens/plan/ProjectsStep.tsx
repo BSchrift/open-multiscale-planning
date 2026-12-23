@@ -35,7 +35,8 @@ import { status, withStatusLine } from '../../../core/status';
 import { closeProject, isOpenTask, scheduledWork } from '../../../core/tasks';
 import type { Fields, LocalDate, Milestone, Objective, Task } from '../../../core/types';
 import { useApp } from '../../app/store';
-import { CloseQuestion, DateForm, ProjectAdd, UNSAVED, useLeave } from '../../components/editors';
+import { CloseDialog, CloseQuestion, DateForm, ProjectAdd, UNSAVED, useLeave } from '../../components/editors';
+import type { Closing } from '../../components/editors';
 import { OneOffDateForm } from '../../components/oneoff';
 import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';
@@ -217,10 +218,17 @@ function ProjectRow(props: RowProps) {
     setMenu(false);
     void act(p.key, p.text, (w) => applyPlanChange(w, p.change));
   };
-  const close = (state: 'finished' | 'dropped') => {
+  const menuRef = useRef<HTMLButtonElement>(null);
+  // With open tasks, Mark done and Drop ask in the close dialog, in the menu's place.
+  const tasksOpen = plan.tasks.some(isOpenTask);
+  const askClose = (state: 'finished' | 'dropped') => {
+    if (tasksOpen) setMenu(false);
+    setAsking(state);
+  };
+  const close = (state: 'finished' | 'dropped', closing?: Closing) => {
     setMenu(false);
     setAsking(null);
-    void act(`proj-${project.id}`, state === 'finished' ? `Marked ${project.title} done.` : `Dropped ${project.title}.`, (w) => closeProject(w, project.id, state, clock));
+    void act(`proj-${project.id}`, closing?.said ?? (state === 'finished' ? `Marked ${project.title} done.` : `Dropped ${project.title}.`), (w) => closeProject(w, project.id, state, clock, closing));
   };
   const startTo = (day: LocalDate) => {
     if (day === project.start || day >= project.end) return;
@@ -410,10 +418,13 @@ function ProjectRow(props: RowProps) {
     </Track>
   );
 
+  const closeDialog = asking && tasksOpen && (
+    <CloseDialog plan={plan} state={asking} onYes={(closing) => close(asking, closing)} onNo={() => setAsking(null)} back={() => menuRef.current} />
+  );
   const menuSheet = menu && (
     <Popover label={project.title} onClose={leave}>
       {phone && <h2>{project.title}</h2>}
-      {asking ? (
+      {asking && !tasksOpen ? (
         <CloseQuestion state={asking} name={project.title} left={stat.leftMin} onYes={() => close(asking)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
       ) : (
         <>
@@ -421,10 +432,10 @@ function ProjectRow(props: RowProps) {
             <Button size="compact" type="button" onClick={pause}>
               {project.state === 'paused' ? 'Resume' : 'Pause'}
             </Button>
-            <Button ref={finishRef} size="compact" type="button" onClick={() => setAsking('finished')}>
+            <Button ref={finishRef} size="compact" type="button" onClick={() => askClose('finished')}>
               Mark done
             </Button>
-            <Button ref={dropRef} variant="destructive" size="compact" type="button" onClick={() => setAsking('dropped')}>
+            <Button ref={dropRef} variant="destructive" size="compact" type="button" onClick={() => askClose('dropped')}>
               Drop
             </Button>
           </div>
@@ -549,7 +560,7 @@ function ProjectRow(props: RowProps) {
     </Button>
   );
   const menuButton = (
-    <button className="qbtn" type="button" aria-haspopup="dialog" aria-expanded={menu} aria-label={`${project.title}: Pause, Mark done, Drop`} onClick={() => {
+    <button ref={menuRef} className="qbtn" type="button" aria-haspopup="dialog" aria-expanded={menu} aria-label={`${project.title}: Pause, Mark done, Drop`} onClick={() => {
         setStartDraft(null);
         setMenuError('');
         setMenu(true);
@@ -603,6 +614,7 @@ function ProjectRow(props: RowProps) {
         </div>
         {addForm || addButton}
         {menuSheet}
+        {closeDialog}
         {dateForm}
       </div>
     );
@@ -615,6 +627,7 @@ function ProjectRow(props: RowProps) {
           {pill}
           <span className="small quiet">{hoursText}</span>
           {menuSheet}
+          {closeDialog}
           <div className="editrow">
             {goalButton}
             {goalPicker}
@@ -659,10 +672,15 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
     leaving();
     void act(p.key, p.text, (w) => applyPlanChange(w, p.change));
   };
-  const close = (state: 'finished' | 'dropped') => {
+  const tasksOpen = plan.tasks.some(isOpenTask);
+  const close = (state: 'finished' | 'dropped', closing?: Closing) => {
     setAsking(null);
     leaving();
-    void act(`proj-${plan.project.id}`, state === 'finished' ? `Marked ${plan.project.title} done.` : `Dropped ${plan.project.title}.`, (w) => closeProject(w, plan.project.id, state, clock));
+    void act(
+      `proj-${plan.project.id}`,
+      closing?.said ?? (state === 'finished' ? `Marked ${plan.project.title} done.` : `Dropped ${plan.project.title}.`),
+      (w) => closeProject(w, plan.project.id, state, clock, closing),
+    );
   };
   // A project past its end is extended to the end of this plan; an overdue milestone is kept in with a date in this
   // stretch. Only edits on two devices that crossed in sync can leave a milestone dated later than that end.
@@ -709,7 +727,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
         </div>
         <div className="small quiet">{call.sub}</div>
       </div>
-      {asking ? (
+      {asking && !tasksOpen ? (
         <CloseQuestion state={asking} name={plan.project.title} left={call.leftMin} onYes={() => close(asking)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
       ) : m ? (
         <div className="row">
@@ -736,6 +754,9 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
             Mark project done
           </Button>
         </div>
+      )}
+      {asking && tasksOpen && (
+        <CloseDialog plan={plan} state={asking} onYes={(closing) => close(asking, closing)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
       )}
       {m && keeping && (
         <DateForm

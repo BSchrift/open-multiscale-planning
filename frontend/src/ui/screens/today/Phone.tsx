@@ -17,6 +17,7 @@ import { notesForDay } from '../../../core/queries';
 import { useDrawnMark } from '../../app/drawn';
 import { PaneShown, useNav } from '../../app/nav';
 import { useApp, useQuery, useStickyState, useToday } from '../../app/store';
+import { isSignedIn, syncStatus } from '../../../core/sync';
 import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
 import { sincePlanned } from '../../../core/queue';
@@ -102,6 +103,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const [toSchedule, setToSchedule] = useState(props.screen.params.open === 'to-schedule');
   const [startUntil, setStartUntil] = useState<string | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
+  // Read on its own, for the sync's status changes no record and Today's own read isn't made again for one.
+  const signedIn = useQuery(async (sql) => isSignedIn(await syncStatus(sql)), [], { status: true }).data ?? false;
   // At the accessibility text sizes the day is a list, where a row grows with its words and a calendar's fixed hours
   // can't; the calendar is still a choice from the menu, kept for those sizes on its own.
   const big = useLargeText();
@@ -222,7 +225,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
 
   // Connecting needs a sign-in. Skipped, it asks again the next week.
   const week = thisWeek(clock);
-  const connect = !!sync && data.signedIn && !data.connected && skippedCalendar !== week;
+  const connect = !!sync && signedIn && !data.connected && skippedCalendar !== week;
 
   // The evening of a planned day: nothing left on it, so what got done leads. An unplanned day offers free time instead.
   const evening = !unplanned && !cur && !next && data.blocks.some((b) => b.task_kind !== 'planning');

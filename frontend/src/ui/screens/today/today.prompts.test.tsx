@@ -262,7 +262,7 @@ describe('the end-of-block prompt', () => {
     await open(ended, { layout: 'phone' });
     await userEvent.click(within(await raisedCard()).getByRole('button', { name: 'How did it go?' }));
     await userEvent.click(within(await raisedCard()).getByRole('button', { name: 'Partly' }));
-    expect(await dialog('How much is left?')).toHaveAttribute('aria-modal', 'true');
+    expect(await dialog('How much is left?')).toHaveAttribute('data-layer');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     act(() => requestPrompt('b1'));

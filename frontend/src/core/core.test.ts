@@ -26,7 +26,7 @@ import {
   weekStart,
 } from './dates';
 import { createDb, getMeta, INDEXES, META, MIGRATIONS, openDb, RECORD_FIELDS, setMeta, toPositional } from './db';
-import { QUERY_INDEX } from './queries';
+import { cachedTagList, QUERY_INDEX } from './queries';
 import type { Db, DbChange, Migration, SqlDriver } from './db';
 import {
   applyRemote,
@@ -512,6 +512,46 @@ describe('db', () => {
       'SELECT 2',
       'SELECT 3',
     ]);
+  });
+
+  it("runs none of a stopped read's statements still waiting, answering them as an empty database would", async () => {
+    // A screen's read that a change has made stale is thrown away, and its statements still waiting held up every
+    // screen's read of that change: on the five-year journey an Undo showed seconds late (e2e/stack/history-journey.spec.ts).
+    const inner = nodeSqliteDriver();
+    const log: string[] = [];
+    let begun!: () => void;
+    const reading = new Promise<void>((r) => (begun = r));
+    let letGo!: () => void;
+    const held = new Promise<void>((r) => (letGo = r));
+    const all = async (sql: string, values: Parameters<typeof inner.all>[1]) => {
+      log.push(sql);
+      if (sql === 'SELECT 1') {
+        begun();
+        await held;
+      }
+      return inner.all(sql, values);
+    };
+    const db = createDb({ ...inner, all });
+    const stopping = new AbortController();
+    const stale = db.reading(stopping.signal);
+    const first = stale.all('SELECT 1');
+    await reading;
+    const waiting = [stale.all('SELECT 2'), stale.get('SELECT 3')];
+    const next = db.reading(new AbortController().signal).all('SELECT 4');
+    stopping.abort();
+    letGo();
+    await expect(first).resolves.toEqual([{ 1: 1 }]);
+    expect(await Promise.all(waiting)).toEqual([[], undefined]);
+    await expect(next).resolves.toEqual([{ 4: 4 }]);
+    expect(log).toEqual(['SELECT 1', 'SELECT 4']);
+  });
+
+  it("shares the tag list between screens' reads, so stopping one stops no other", async () => {
+    const db = await openTestDb();
+    const stopping = new AbortController();
+    const one = cachedTagList(db.reading(stopping.signal));
+    expect(cachedTagList(db.reading(new AbortController().signal))).toBe(one);
+    expect(cachedTagList(db)).toBe(one);
   });
 });
 

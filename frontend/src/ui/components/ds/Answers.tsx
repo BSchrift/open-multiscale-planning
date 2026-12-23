@@ -4,18 +4,13 @@
 
 import { useId } from 'react';
 import type { ReactNode, Ref } from 'react';
+import { answerWord } from '../../../core/answered';
 import type { BlockAnswer } from '../../../core/answered';
 import { Button } from './Button';
 import type { IconName } from './Icon';
+import './parts.css';
 
-const WORDS: Record<'task' | 'practice', Record<BlockAnswer, string>> = {
-  task: { done: 'Done', partly: 'Partly', notdone: 'Not done' },
-  practice: { done: 'Did it', partly: 'Some', notdone: 'Skipped' },
-};
 const ICONS: Record<BlockAnswer, IconName> = { done: 'done', partly: 'partly', notdone: 'not-done' };
-
-/** The answer words for a block: Done, Partly, Not done; for a practice, Did it, Some, Skipped. */
-export const answerWord = (answer: BlockAnswer, practice = false) => WORDS[practice ? 'practice' : 'task'][answer];
 
 /**
  * Icon-and-word buttons, each named word first with the block, "Done: Write the report". `filled` is the one that
@@ -82,29 +77,29 @@ export function Stepper(props: {
   const atMax = up === undefined || up > max;
   return (
     <div ref={props.ref} className="numstepper" role="group" aria-label={props.label} aria-labelledby={props.labelledBy} tabIndex={-1}>
-      <Button variant="icon" icon="minus" type="button" label={`${props.less}${of}`} aria-disabled={atMin || undefined} autoFocus={props.autoFocus} onClick={() => !atMin && props.onChange(down!)} />
+      <Button variant="icon" outlined icon="minus" type="button" label={`${props.less}${of}`} aria-disabled={atMin || undefined} autoFocus={props.autoFocus} onClick={() => !atMin && props.onChange(down!)} />
       <span className="stepvalue">
         <span aria-hidden="true">{props.shown(value)}</span>
         <span className="sr" role="status">
           {props.said(value)}
         </span>
       </span>
-      <Button variant="icon" icon="plus" type="button" label={`${props.more}${of}`} aria-disabled={atMax || undefined} onClick={() => !atMax && props.onChange(up!)} />
+      <Button variant="icon" outlined icon="plus" type="button" label={`${props.more}${of}`} aria-disabled={atMax || undefined} onClick={() => !atMax && props.onChange(up!)} />
     </div>
   );
 }
 
 /**
  * The strip at the top of desktop's Today, Week and Done that holds every block question and block to answer there,
- * titled in the owner's words for them. It hides with nothing in it.
+ * titled Needs you unless told otherwise. It hides with nothing in it.
  */
-export function AnswerStrip(props: { title: string; count: number; children: ReactNode }) {
+export function AnswerStrip(props: { title?: string; count: number; children: ReactNode }) {
   const id = useId();
   if (!props.count) return null;
   return (
     <section className="answerstrip" aria-labelledby={id}>
       <h2 id={id}>
-        {props.title} <span className="answerstripcount">{props.count}</span>
+        {props.title ?? 'Needs you'} <span className="answerstripcount">{props.count}</span>
       </h2>
       <div className="answerstriprows">{props.children}</div>
     </section>

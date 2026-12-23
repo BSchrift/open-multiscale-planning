@@ -194,7 +194,7 @@ export function CardBody(props: CardProps) {
         <ActionBar
           className="rcacts"
           primary={
-            <Button variant="primary" type="button" className="grow" disabled={actions.pending} onClick={() => void actions.startEarly(block)}>
+            <Button type="button" className="grow" disabled={actions.pending} onClick={() => void actions.startEarly(block)}>
               Start early
             </Button>
           }
@@ -277,7 +277,7 @@ export function InLane(props: CardProps) {
     return (
       <div className="rcline">
         {title}
-        <button className={`${mini} go`} type="button" disabled={actions.pending} onClick={() => void actions.startEarly(block)}>
+        <button className={mini} type="button" disabled={actions.pending} onClick={() => void actions.startEarly(block)}>
           Start early
         </button>
       </div>
@@ -359,7 +359,7 @@ function NowBody(props: Parts) {
         <ActionBar
           className="rcacts"
           primary={
-            <Button variant="primary" type="button" className="grow" disabled={actions.pending} onClick={() => void actions.start(block)}>
+            <Button type="button" className="grow" disabled={actions.pending} onClick={() => void actions.start(block)}>
               Start
             </Button>
           }

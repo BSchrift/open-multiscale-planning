@@ -151,8 +151,13 @@ p {
   inset: 0;
   overflow-y: auto;
   padding: var(--space-6) var(--space-8) calc(var(--space-16) + var(--space-8));
-  /* With the corner card up (BlockPrompts.tsx sets --prompt), room at the foot for it and the gap under it. */
-  padding-bottom: max(calc(var(--space-16) + var(--space-8)), calc(var(--prompt, 0px) + var(--space-6) + var(--space-4)));
+}
+
+/* While a block's question is open its expected answer is the one filled button, so the page's own primary is outlined. */
+[data-layout='desktop']:has(.askq) :is(.pane, .flowpane) .btn.pri:not(.danger, .askq *, [data-layer] *, [aria-disabled='true']) {
+  border-color: var(--line);
+  background: var(--card);
+  color: var(--ink);
 }
 
 [data-layout='desktop'] .flowpane {

@@ -59,32 +59,29 @@ export function spoken(minutes: number): string {
 const meterKind = (block: BlockRow) => (block.practice_id ? 'practice' : block.task_kind === 'one_off' || block.task_kind === 'inbox' ? 'oneoff' : 'project');
 
 /**
- * The time worked on the block in progress, of the time worked and left: one Meter, named Time worked, with its value in
- * full words and '22m of 1h' beside it. Not a control: Pause is the button beside Mark done now.
+ * The time worked on the block in progress, of the time worked and left: 'Time worked 25m' over a bar that fills toward
+ * the end. Not a control: Pause is the button beside Mark done now.
  */
 export function WorkedMeter(props: { block: BlockRow; now: number }) {
   const { block, now } = props;
   const worked = Math.floor(timeSpentMs(block, now) / MINUTE_MS);
   const whole = worked + Math.max(0, Math.ceil(timeLeftMs(block, now) / MINUTE_MS));
   return (
-    <Meter
-      className="workedmeter"
-      label="Time worked"
-      value={worked}
-      max={whole}
-      valueText={`${spoken(worked)} worked of ${spoken(whole)} planned`}
-      kind={meterKind(block)}
-      line={`${formatMinutes(worked)} of ${formatMinutes(whole)}`}
-    />
+    <div className="workedmeter">
+      <div className="small quiet" aria-hidden="true">
+        Time worked {formatMinutes(worked)}
+      </div>
+      <Meter label="Time worked" value={worked} total={whole} valueWord="worked" totalWord="planned" kind={meterKind(block)} bare />
+    </div>
   );
 }
 
-/** Pause or Resume, in words, beside Mark done now: P on desktop does the same. */
+/** Pause or Resume, with its icon, beside Mark done now: P on desktop does the same. */
 export function PauseButton(props: { block: BlockRow; phone: boolean; onToggle(): void }) {
   const [keysOn] = useProcessKeys();
   const paused = isPaused(props.block);
   return (
-    <Button type="button" size="compact" className={props.phone ? 'grow' : undefined} aria-keyshortcuts={props.phone ? undefined : keyshortcuts('P', keysOn)} onClick={props.onToggle}>
+    <Button type="button" icon={paused ? 'play' : 'pause'} className={props.phone ? 'grow' : undefined} aria-keyshortcuts={props.phone ? undefined : keyshortcuts('P', keysOn)} onClick={props.onToggle}>
       {paused ? 'Resume' : 'Pause'}
     </Button>
   );

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, touchDrag } from './seed';
 import type { Seed } from './seed';
@@ -52,7 +52,7 @@ async function open(page: Page) {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
-  await page.getByRole('region', { name: /^To answer/ }).getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('region', { name: /^Needs you/ }).getByRole('button', { name: 'Answer' }).click();
   return errors;
 }
 
@@ -118,7 +118,7 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   await expect(dialog.getByText('2h left')).toBeVisible();
   await dialog.getByRole('button', { name: 'More time left: Draft chapter five' }).click();
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Draft chapter five: partly, 2h 30m left.')).toBeVisible();
+  await expect(page.getByText('Answered Draft chapter five with Partly, 2h 30m left.')).toBeVisible();
   await expect(sheet(page, 5)).toBeVisible();
 
   // S, Space, arrows and A in Select mode, then 3 answers every ticked row, with one Undo.
@@ -166,7 +166,7 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   }
 
   await dialog.getByRole('button', { name: 'Not done: Email the editor' }).click();
-  await expect(page.getByText("Email the editor: not done. It's in To schedule.")).toBeVisible();
+  await expect(page.getByText('Answered Email the editor with Not done and moved it to To schedule.')).toBeVisible();
   const four = sheet(page, 4);
   await expect(four.getByRole('group')).toHaveCount(4);
 
@@ -235,6 +235,8 @@ test('screenshots of each state, for comparing with the design', async ({ page }
   // The list scrolls inside a dialog held to 70% of the window.
   expect((await box(dialog)).height).toBeLessThanOrEqual(640 * 0.7 + 1);
   expect(await dialog.locator('.misslist').evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+  // The Mac app's window is never narrower than 900.
+  if (onMac) return;
   await page.setViewportSize({ width: 700, height: 800 });
   await dialog.getByRole('button', { name: 'Partly', exact: true }).click();
   await expect(Math.round((await box(dialog)).width)).toBe(440);

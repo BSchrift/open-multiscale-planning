@@ -8,7 +8,7 @@
 // form's own place first; Esc closes it before the form. Picking a task opens its popup over the form, which stays, with
 // the page behind inert; when the popup closes, focus is back in Title, the text kept and the new task lit again.
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, MutableRefObject } from 'react';
 import { openTasks } from '../../../core/queries';
 import { listRecords } from '../../../core/records';
@@ -315,20 +315,6 @@ function useFormSearch(o: { text: string; group: string; place: string; newWords
     chip: o.chip,
   });
 
-  // While the popup is up, what's behind it is inert, as VoiceOver doesn't reliably keep to aria-modal: the page and
-  // the form's own sheet. Undone as the popup goes, before its focus handling gives focus back to Title.
-  useLayoutEffect(() => {
-    const sheet = ref.current?.closest('.sheet');
-    if (!up) return;
-    const behind = [
-      ...document.querySelectorAll<HTMLElement>('[data-layout] > .mainarea, [data-layout] > .tabs, [data-layout] > .fab'),
-      ...(sheet ? [sheet, ...(sheet.previousElementSibling?.matches('.scrim') ? [sheet.previousElementSibling] : [])] : []),
-    ];
-    for (const element of behind) element.setAttribute('inert', '');
-    return () => {
-      for (const element of behind) element.removeAttribute('inert');
-    };
-  }, [up]);
   // The popup closed: back in Title with the caret at the end, so typing goes on, the new task lit, so Enter adds, and
   // the task's row in view. Unless focus went elsewhere, such as to a toast's Undo.
   useEffect(() => {

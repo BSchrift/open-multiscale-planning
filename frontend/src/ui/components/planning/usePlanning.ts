@@ -66,12 +66,7 @@ export const shortTime = (s: Slot) => `${formatWeekday(s.date)} ${formatTimeOfDa
 export const longTime = (s: Slot) => `${formatDayLong(s.date)} at ${formatTimeOfDay(s.start)}`;
 
 /** '30 minutes', '1 hour 15 minutes': what a screen reader says for '1h 15m'. */
-export function spokenMinutes(minutes: Minutes): string {
-  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return [h ? unit(h, 'hour') : '', m || !h ? unit(m, 'minute') : ''].filter(Boolean).join(' ');
-}
+export { minutesSaid as spokenMinutes } from '../../../core/dayWords';
 
 async function loadInput(sql: Sql, clock: Clock, p: PlanningFor) {
   const current = thisWeek(clock);

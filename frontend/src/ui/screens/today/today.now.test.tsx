@@ -5,7 +5,7 @@ import { getRecord, outcomeId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderApp } from '../../app/testing';
 import type { Harness } from '../../app/testing';
-import { ZONE, DAY, at, NOW, planned, task, block, open, dialog, slideTo, raisedCard } from './today-testing';
+import { ZONE, DAY, at, NOW, planned, task, block, open, dialog, raisedCard } from './today-testing';
 
 afterEach(cleanup);
 
@@ -117,9 +117,9 @@ describe('the Now card', () => {
       expect(meter).toHaveAttribute('aria-valuetext', '1 hour worked of 2 hours planned');
       expect(meter).toHaveAttribute('aria-valuenow', '60');
       expect(meter).toHaveAttribute('aria-valuemax', '120');
-      expect(meter).toHaveTextContent('1h of 2h');
+      expect(within(now).getByText('Time worked 1h')).toBeVisible();
       expect(within(now).getByRole('timer').compareDocumentPosition(meter) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      // Pause is a compact button in words beside Mark done now and Stop for now.
+      // Pause is a button with its icon beside Mark done now and Stop for now.
       const pause = within(now).getByRole('button', { name: 'Pause' });
       expect(within(now).getAllByRole('button').map((b) => b.textContent)).toEqual(['Write the report', 'Mark done now', 'Stop for now', 'Pause']);
       await userEvent.click(pause);
@@ -254,7 +254,7 @@ describe('the Now card', () => {
         editable.setAttribute('contenteditable', 'true');
         const dialog = document.createElement('div');
         dialog.setAttribute('role', 'dialog');
-        dialog.setAttribute('aria-modal', 'true');
+        dialog.setAttribute('data-layer', '1');
         dialog.append(document.createElement('button'));
         for (const [holder, field] of [
           [document.createElement('input'), null],
@@ -419,13 +419,12 @@ describe('the Now card', () => {
       await userEvent.click(within(now).getByRole('button', { name: 'Stop for now' }));
       const prompt = await dialog('How much is left?');
       // 3h estimated, 1h spent.
-      const slider = within(prompt).getByRole('slider', { name: 'Time left' });
-      expect(slider).toHaveAttribute('aria-valuetext', '2h');
+      expect(within(prompt).getByText('2 hours left')).toBeInTheDocument();
       expect(within(prompt).getByRole('button', { name: 'Not done' })).toBeVisible();
       // Nothing has changed until it's answered.
       expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBeFalsy();
-      slideTo(slider, 90);
-      await userEvent.click(within(prompt).getByRole('button', { name: 'Save' }));
+      await userEvent.click(within(prompt).getByRole('button', { name: '5 minutes less' }));
+      await userEvent.click(within(prompt).getByRole('button', { name: 'Save 1 hour 55 minutes left' }));
 
       expect(await screen.findByText('Stopped after 1h. Added to To schedule.')).toBeVisible();
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -433,9 +432,9 @@ describe('the Now card', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus());
       expect(await within(now).findByText('Free until 4pm')).toBeVisible();
       expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBe(NOW);
-      expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toMatchObject({ result: 'partly', remaining_min: 90 });
+      expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toMatchObject({ result: 'partly', remaining_min: 115 });
       const task = await getRecord(t.db, 'task', 't1');
-      expect(task?.remaining_min).toBe(90);
+      expect(task?.remaining_min).toBe(115);
       expect(task?.done_at).toBeFalsy();
 
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -450,7 +449,7 @@ describe('the Now card', () => {
       const now = await screen.findByRole('region', { name: 'Current block' });
       await userEvent.click(within(now).getByRole('button', { name: 'Stop for now' }));
       const prompt = await dialog('How much is left?');
-      expect(within(prompt).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h 20m');
+      expect(within(prompt).getByText('2 hours 20 minutes left')).toBeInTheDocument();
       await userEvent.click(within(prompt).getByRole('button', { name: 'Not done' }));
       expect(await screen.findByText('Stopped after 40m. Added to To schedule.')).toBeVisible();
       expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ ended_at: NOW, paused_at: null, paused_min: 20 });

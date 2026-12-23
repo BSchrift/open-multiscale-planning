@@ -1,9 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { formatClock } from '../src/core/clock';
 import { expectTapTarget, grabMouse, openSeeded, overNowLine, planCard, saved, settled, skipPlanningOnToday, touchDrag, wobblyClick } from './seed';
 import type { Seed } from './seed';
-import { askOnBlock, nowCard, openBlock, phoneView, question, showNow, todayRead, waitingSheet } from './today';
+import { askOnBlock, nowCard, openBlock, phoneView, question, showNow, todayRead, waitingSheet, stepTo } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -207,7 +207,7 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   await expect(prompt.getByText('Write the report')).toBeVisible();
   // Each answer is its word after its icon, a whole tap target on phone.
   for (const name of ['Done', 'Partly', 'Not done']) {
-    const answer = prompt.getByRole('button', { name, exact: true });
+    const answer = prompt.getByRole('button', { name: new RegExp(`^${name}($|:)`) });
     await expect(answer.locator('svg')).toBeVisible();
     if (phone) await expectTapTarget(answer);
   }
@@ -215,8 +215,8 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   await prompt.getByRole('button', { name: 'Partly' }).click();
 
   const asking = question(page, 'How much is left?');
-  const left = asking.getByRole('slider', { name: 'Time left' });
-  await expect(left).toHaveAttribute('aria-valuetext', '2h');
+  const left = asking.getByText('2h left', { exact: true });
+  await expect(left).toBeVisible();
   // The block's name opens its task's popup, as in the other steps. Closed, the question is still there, unanswered.
   const named = asking.getByRole('button', { name: 'Write the report', exact: true });
   if (phone) await expectTapTarget(named);
@@ -226,15 +226,11 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   await expect(popup.getByRole('button', { name: 'Delete task' })).toBeVisible();
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toBeHidden();
-  await expect(left).toHaveAttribute('aria-valuetext', '2h');
-  await left.focus();
-  // Five minutes a step, each checked before the next.
-  for (const text of ['1h 55m', '1h 50m', '1h 45m', '1h 40m', '1h 35m', '1h 30m']) {
-    await page.keyboard.press('ArrowLeft');
-    await expect(left).toHaveAttribute('aria-valuetext', text);
-  }
-  await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Added to To schedule.')).toBeVisible();
+  await expect(left).toBeVisible();
+  // Five minutes a step.
+  await stepTo(asking, 'less', ['1h 55m left', '1h 50m left', '1h 45m left', '1h 40m left', '1h 35m left', '1h 30m left']);
+  await asking.getByRole('button', { name: /^Save / }).click();
+  await expect(page.getByText('Answered Write the report with Partly, 1h 30m left.')).toBeVisible();
 
   // It waits in To schedule, saying why: on phone in the sheet behind the waiting row. Opened, it offers times.
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });

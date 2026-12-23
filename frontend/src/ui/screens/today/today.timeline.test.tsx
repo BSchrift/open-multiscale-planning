@@ -100,11 +100,11 @@ describe('the timeline', () => {
       expect(within(prompt).getByText('1h spent.')).toBeVisible();
       // It was stopped, so it isn't still going.
       expect(within(prompt).queryByRole('button', { name: /Still going/ })).toBeNull();
-      await userEvent.click(within(prompt).getByRole('button', { name: 'Partly' }));
+      await userEvent.click(within(prompt).getByRole('button', { name: 'Partly: Paint the fence' }));
       // 3h estimated, 1h spent.
-      expect(within(await dialog('How much is left?')).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h');
-      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Added to To schedule.')).toBeVisible();
+      expect(within(await dialog('How much is left?')).getByText('2 hours left')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Save 2 hours left' }));
+      expect(await screen.findByText('Answered Paint the fence with Partly, 2h left.')).toBeVisible();
       expect(await getRecord(t.db, 'block_outcome', outcomeId('b0'))).toMatchObject({ result: 'partly', remaining_min: 120 });
     });
   });
@@ -128,7 +128,7 @@ describe('the timeline', () => {
     expect(within(asks).getByText('2h left')).toBeVisible();
     await userEvent.click(within(asks).getByRole('button', { name: 'More time left: Write the report' }));
     await userEvent.click(within(asks).getByRole('button', { name: 'Save Partly' }));
-    expect(await screen.findByText('Write the report: partly, 2h 30m left.')).toBeVisible();
+    expect(await screen.findByText('Answered Write the report with Partly, 2h 30m left.')).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b0')))?.result).toBe('partly'));
     expect((await getRecord(t.db, 'task', 't1'))?.remaining_min).toBe(150);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));

@@ -303,7 +303,7 @@ describe('when the week is not planned', () => {
     expect(await screen.findByText('Nov 2 to 8 not planned')).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     // Still there to answer, from the day's Review row.
-    await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Answer' }));
     expect(await dialog('Block ended')).toBeVisible();
   });
 

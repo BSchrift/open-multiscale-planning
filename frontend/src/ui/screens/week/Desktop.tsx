@@ -15,6 +15,7 @@ import type { Slot, Work } from '../../../core/slots';
 import { onceWhen } from '../../../core/schedule';
 import type { Minutes } from '../../../core/types';
 import { useNav } from '../../app/nav';
+import { StripSlot } from '../../app/stripSlot';
 import { useApp, useQuery } from '../../app/store';
 import { opensPopup, popFor } from '../../components/blocks/BlockName';
 import type { PopFor } from '../../components/blocks/BlockName';
@@ -420,6 +421,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
           {!placing && <ResetWeek data={data} offset={offset} asking={{ open: resetAsking, set: setResetAsking }} menu={moreBtn} />}
         </div>
       </div>
+      <StripSlot />
       {card && <PlanCard card={card} />}
       {planningFor && <PlanningTimes for={planningFor} name={planningFor === model.current ? 'this week' : 'next week'} onClose={() => setPlanningFor(null)} />}
       {offset < 0 && <p className="small quiet">Past weeks can be viewed but not changed.</p>}

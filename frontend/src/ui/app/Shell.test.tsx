@@ -5,7 +5,7 @@ import { answerBlock } from '../../core/blocks';
 import { listRecords, outcomeId, updateSettings, weekPlanId } from '../../core/records';
 import type { Writer } from '../../core/records';
 import { setAppearance } from './appearance';
-import { AREAS, DESKTOP_TABS, PHONE_TABS, tabForArea } from './registry';
+import { AREAS, DESKTOP_TABS, MORE_ROWS, PHONE_TABS, tabForArea } from './registry';
 import type { AreaId } from './registry';
 import { fakeUpdater, renderApp, renderScreen } from './testing';
 import type { AppSync } from '../../core/syncRunner';
@@ -194,7 +194,7 @@ describe('block prompts', () => {
     await userEvent.click(tab('Week'));
     await showsPane('Week');
     await blockEnds(t);
-    expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
+    expect(await screen.findByRole('group', { name: 'Block ended' })).toBeVisible();
   });
 
   // Screens out of sight don't read changes, but Today's prompts show on every tab, so what they ask from is read.
@@ -205,7 +205,7 @@ describe('block prompts', () => {
     await showsPane('Week');
     await act(() => t.write(running));
     await blockEnds(t);
-    expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
+    expect(await screen.findByRole('group', { name: 'Block ended' })).toBeVisible();
   });
 
   it("on phone, a block that ends asks on itself on Today's day, with no sheet over another tab", async () => {
@@ -244,13 +244,37 @@ describe('block prompts', () => {
     expect(prompt.contains(document.activeElement)).toBe(false);
   });
 
+  it("on desktop, the Needs you strip holds it on Today, Week and Done, said once between them, and no other page shows it", async () => {
+    const t = await renderApp({ layout: 'desktop', seed: running });
+    await screen.findByRole('region', { name: 'Current block' });
+    await blockEnds(t);
+    const strip = () => screen.findByRole('region', { name: 'Needs you 1' });
+    expect(within(await strip()).getByRole('group', { name: 'Block ended' })).toBeVisible();
+    expect(await screen.findByText('Block ended: Write the report', { selector: '[role=status]' })).toBeInTheDocument();
+    for (const page of ['Week', 'Done']) {
+      await userEvent.click(tab(page));
+      await showsPane(page);
+      expect(within(await strip()).getByRole('group', { name: 'Block ended' })).toBeVisible();
+      expect(screen.queryByText('Block ended: Write the report', { selector: '[role=status]' })).toBeNull();
+    }
+    await userEvent.click(tab('Goals'));
+    await showsPane('Goals');
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Block ended' })).toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.click(tab('Week'));
+    await showsPane('Week');
+    await userEvent.click(within(await strip()).getByRole('button', { name: 'Done: Write the report' }));
+    expect(await screen.findByText('Answered Write the report with Done.')).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole('region', { name: /^Needs you/ })).toBeNull());
+  });
+
   it('leaves focus where it is when another device answers an open prompt', async () => {
     const t = await renderApp({ seed: running });
     await screen.findByRole('region', { name: 'Current block' });
     await userEvent.click(tab('Week'));
     await showsPane('Week');
     await blockEnds(t);
-    expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
+    expect(await screen.findByRole('group', { name: 'Block ended' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: /^Capture/ }));
     const field = await screen.findByRole('combobox', { name: /^Capture to/ });
     await userEvent.type(field, 'Buy milk');
@@ -359,6 +383,13 @@ describe('navigation', () => {
   it('has a tab for every page on desktop, and on phone only five', () => {
     expect(PHONE_TABS).toHaveLength(5);
     for (const tabId of DESKTOP_TABS) if (tabId !== 'more') expect(AREAS[tabId]).toBeDefined();
+  });
+
+  it("ends the sidebar with what the phone's More lists, in More's order, set a little apart", async () => {
+    expect(DESKTOP_TABS.slice(-MORE_ROWS.length)).toEqual(MORE_ROWS);
+    await renderApp();
+    await showsPane('Today');
+    expect([...main().querySelectorAll('.tier')].map((b) => b.textContent)).toEqual([AREAS[MORE_ROWS[0]!].label]);
   });
 });
 

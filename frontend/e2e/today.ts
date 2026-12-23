@@ -21,6 +21,14 @@ export async function todayRead(page: Page, phone?: boolean): Promise<void> {
   else await expect(page.getByRole('region', { name: 'To schedule' }).getByText(/^(Everything this week is on the calendar\.|Nothing waiting for today\.|\d+ · )/)).toBeVisible();
 }
 
+/** Sets a question's amount with its minus or plus, a press at a time, each value checked before the next. */
+export async function stepTo(asking: Locator, way: 'less' | 'more', values: readonly string[]): Promise<void> {
+  for (const value of values) {
+    await asking.getByRole('button', { name: `5 minutes ${way}` }).click();
+    await expect(asking.getByText(value, { exact: true })).toBeVisible();
+  }
+}
+
 /** The block under way, or the next: desktop's Now card, or on phone the block raised on the day. */
 export function nowCard(page: Page, phone: boolean): Locator {
   return phone ? page.locator('.cev.raised:not(.settling)') : page.getByRole('region', { name: 'Current block' });

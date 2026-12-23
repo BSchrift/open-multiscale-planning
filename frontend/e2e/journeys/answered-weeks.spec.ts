@@ -45,7 +45,7 @@ async function answer(page: Page, phone: boolean, title: string, result: 'Done' 
   }
   const prompt = question(page, 'Block ended');
   await expect(prompt.getByText(title)).toBeVisible();
-  await prompt.getByRole('button', { name: result, exact: true }).click();
+  await prompt.getByRole('button', { name: `${result}: ${title}`, exact: true }).click();
   await expect(prompt).toHaveCount(0);
 }
 

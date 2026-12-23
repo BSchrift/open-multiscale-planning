@@ -119,3 +119,14 @@ body {
   position: static;
   transform: none;
 }
+
+/* The toast and a sheet, drawn in place rather than over the page. */
+.refpage .toast {
+  position: static;
+  transform: none;
+}
+
+/* Nothing opens on the page as it loads. */
+.refpage .sheet {
+  animation: none;
+}

@@ -1,7 +1,7 @@
 // Week: on desktop its grid, and on phone the week Today draws over its day, with the strip's days and the day shown,
 // and placing as Week did on phone before Today drew the week.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, overNowLine, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';

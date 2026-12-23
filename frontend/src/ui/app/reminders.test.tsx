@@ -397,7 +397,7 @@ describe('reminders', () => {
     await respond(t, REMINDER_ACTION.done);
     // On desktop's Today, in the answer strip.
     const prompt = await screen.findByRole('group', { name: 'Block ended' });
-    expect(within(prompt).getByRole('button', { name: 'Done' })).toBeVisible();
+    expect(within(prompt).getByRole('button', { name: /^Done: / })).toBeVisible();
     await act(() => t.write(async () => {}));
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy();
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toBeUndefined();
@@ -435,7 +435,7 @@ describe('reminders', () => {
     await respond(t, REMINDER_ACTION.partly);
     const prompt = await screen.findByRole('group', { name: 'How much is left?' });
     expect(prompt).toHaveFocus();
-    expect(within(prompt).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '1h');
+    expect(within(prompt).getByText('1 hour left')).toBeInTheDocument();
   });
 
   it("Do next block instead trades this block's work with the next block's, and each keeps its time", async () => {

@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, textSize } from './seed';
+import { expectTapTarget, openSeeded, still, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -87,10 +87,10 @@ test("This week's missed blocks open Today's To schedule, where they wait to be 
   // Today lands on its To schedule card, and the missed blocks wait behind the answer strip's Review.
   const card = page.getByRole('region', { name: 'To schedule' });
   await expect(card).toBeFocused();
-  const strip = page.getByRole('region', { name: /^To answer/ });
-  await expect(strip.getByText('Check in on 2 missed blocks')).toBeVisible();
+  const strip = page.getByRole('region', { name: /^Needs you/ });
+  await expect(strip.getByText('2 blocks to answer')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await strip.getByRole('button', { name: 'Review' }).click();
+  await strip.getByRole('button', { name: 'Answer' }).click();
   await expect(page.getByRole('dialog', { name: '2 missed blocks' })).toBeVisible();
 });
 
@@ -360,6 +360,7 @@ test('Add opens over the pinned Does it fit line, so every kind can be picked wh
   await page.getByRole('button', phone ? { name: 'Add a goal, practice, project or Inbox task' } : { name: 'Add', exact: true }).click();
   const kinds = page.getByRole('dialog', { name: 'Add' }).locator('.addmenu').getByRole('button');
   await expect(kinds).toHaveText(['Goal', 'Task to Inbox', 'Project', 'Practice']);
+  await still(page);
   // What's drawn at each button's centre is that button, not the pinned line over it, so a click there picks it.
   for (const kind of await kinds.all()) {
     const hit = await kind.evaluate((el) => {

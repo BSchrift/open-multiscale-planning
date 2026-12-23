@@ -35,8 +35,8 @@ const open = (layout: Layout = 'desktop') => renderScreen('today', { now: at(14)
 const sheet = async (count = 5) => {
   const name = `${count} missed blocks`;
   if (!screen.queryByRole('dialog', { name }) && document.querySelector('[data-layout="desktop"]')) {
-    const strip = await screen.findByRole('region', { name: /^To answer/ });
-    await userEvent.click(await within(strip).findByRole('button', { name: 'Review' }));
+    const strip = await screen.findByRole('region', { name: /^Needs you/ });
+    await userEvent.click(await within(strip).findByRole('button', { name: 'Answer' }));
   }
   return screen.findByRole('dialog', { name });
 };
@@ -101,7 +101,7 @@ describe('the missed blocks sheet', () => {
   it('Done saves at once with Undo, and the task takes its later missed block with it', async () => {
     const t = await open();
     await userEvent.click(within(await sheet()).getAllByRole('button', { name: 'Done: Draft chapter five' })[0]!);
-    expect(await screen.findByText('Draft chapter five: done, and 1 later block.')).toBeVisible();
+    expect(await screen.findByText('Answered Draft chapter five with Done and removed 1 later block.')).toBeVisible();
     const dialog = await sheet(3);
     expect(rows(dialog)).toEqual(['Email the editor', 'Piano', 'Pay the water bill']);
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(at(10));
@@ -117,13 +117,13 @@ describe('the missed blocks sheet', () => {
   it('Not done and Skipped save at once, each with its own words', async () => {
     const t = await open();
     await userEvent.click(within(await sheet()).getByRole('button', { name: 'Not done: Email the editor' }));
-    expect(await screen.findByText("Email the editor: not done. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText('Answered Email the editor with Not done and moved it to To schedule.')).toBeVisible();
     await userEvent.click(within(await sheet(4)).getByRole('button', { name: 'Skipped: Piano' }));
-    expect(await screen.findByText('Piano: skipped.')).toBeVisible();
+    expect(await screen.findByText('Answered Piano with Skipped.')).toBeVisible();
     expect(await outcome(t, 'b2')).toMatchObject({ result: 'not' });
     expect(await outcome(t, 'pb')).toMatchObject({ result: 'not', logged_min: 0 });
     await userEvent.click(within(await sheet(3)).getByRole('button', { name: 'Done: Pay the water bill' }));
-    expect(await screen.findByText('Pay the water bill: done.')).toBeVisible();
+    expect(await screen.findByText('Answered Pay the water bill with Done.')).toBeVisible();
   });
 
   it("the top row's Done is filled, as the end-of-block prompt's is, and the row under takes it once that one is answered", async () => {
@@ -156,7 +156,7 @@ describe('the missed blocks sheet', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'More time left: Draft chapter five' }));
     expect(within(dialog).getByText('2h 30m left')).toBeVisible();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Draft chapter five: partly, 2h 30m left.')).toBeVisible();
+    expect(await screen.findByText('Answered Draft chapter five with Partly, 2h 30m left.')).toBeVisible();
     expect(await outcome(t, 'b1')).toMatchObject({ result: 'partly', remaining_min: 150 });
     // The task is still open, so its later block stays to be answered.
     dialog = await sheet(4);
@@ -185,7 +185,7 @@ describe('the missed blocks sheet', () => {
     expect(within(dialog).getByText('15m done')).toBeVisible();
     await userEvent.click(within(dialog).getByRole('button', { name: 'More time done: Piano' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Piano: logged 20m.')).toBeVisible();
+    expect(await screen.findByText('Answered Piano with Some, 20m worked.')).toBeVisible();
     expect(await outcome(t, 'pb')).toMatchObject({ result: 'done', logged_min: 20 });
   });
 
@@ -291,7 +291,7 @@ describe('the missed blocks sheet', () => {
     await userEvent.keyboard('{ArrowDown}');
     expect(focusedRow()).toBe('Email the editor');
     await userEvent.keyboard('3');
-    expect(await screen.findByText("Email the editor: not done. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText('Answered Email the editor with Not done and moved it to To schedule.')).toBeVisible();
     await waitFor(() => expect(focusedRow()).toBe('Piano'));
 
     await userEvent.keyboard('i');
@@ -325,7 +325,7 @@ describe('the missed blocks sheet', () => {
     await open();
     await userEvent.click(within(await sheet()).getByRole('button', { name: 'Later' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Answer' }));
     expect(await sheet()).toBeVisible();
   });
 
@@ -340,7 +340,7 @@ describe('the missed blocks sheet', () => {
     // On today the count opens Plan today, which starts with them.
     await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Plan today' })).findByRole('button', { name: 'Review' }));
     const dialog = await sheet(4);
-    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog).toHaveAttribute('data-layer');
     expect(within(dialog).getByRole('button', { name: 'Later' })).toBeVisible();
   });
 

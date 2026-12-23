@@ -74,7 +74,7 @@ describe("a practice's popup", () => {
       // On phone the first tap selects it, and the second opens it.
       if (layout === 'phone') await userEvent.click(session);
       const popup = await popupOf('Piano practice');
-      expect(popup).toHaveAttribute('aria-modal', 'true');
+      expect(popup).toHaveAttribute('data-layer');
       await waitFor(() => expect(within(popup).getByRole('heading', { name: 'Piano practice' })).toHaveFocus());
       expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
       expect(buttonsIn(sectionOf(popup))).toEqual(['Start now', 'Mark done', 'Move…', 'Remove from calendar', 'Change its set times']);
@@ -206,7 +206,7 @@ describe("a practice's popup", () => {
     await userEvent.click(within(popup).getByRole('button', { name: 'Log 15m' }));
     // A practice logs the time it got, as the prompt's Partly does.
     await waitFor(async () => expect(await getRecord(t.db, 'block_outcome', outcomeId('bg'))).toMatchObject({ result: 'done', logged_min: 15 }));
-    expect(await screen.findByText('Piano practice: logged 15m.')).toBeVisible();
+    expect(await screen.findByText('Answered Piano practice with Some, 15m worked.')).toBeVisible();
   });
 
   it('saves its name, goal and schedule together, with Undo, and Cancel drops them', async () => {

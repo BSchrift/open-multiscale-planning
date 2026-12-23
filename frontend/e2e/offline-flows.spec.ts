@@ -1,11 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { BrowserContext, Page } from '@playwright/test';
 import { deleteFromProcess, goals, tab } from './journeys/journey';
 import { everyScreenLoaded, expectSaved, goOffline, reloadOnline, SCREEN_URLS } from './offline';
 import type { Offline } from './offline';
 import { grabMouse, openSeeded, pane, planPrompt, planStretch, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
 import type { Seed } from './seed';
-import { askOnBlock, openStrip, question, showNow } from './today';
+import { askOnBlock, openStrip, question, showNow, stepTo } from './today';
 
 // Each main flow done with no connection, start to finish, by a signed-out app: everything it does is on this device,
 // so offline it should work as it does online, ask for nothing over the network, and keep the work through a reload.
@@ -55,7 +55,8 @@ test('every main screen opens offline for the first time, once the app has loade
   await expect(pane(page, 'Today').getByRole('heading').first()).toBeVisible();
   // The app loads each screen's code by itself once it has opened, then whatever that code imports. Soft, so a screen
   // that never loaded still goes on to show what opening it offline does.
-  await expect.soft.poll(() => SCREEN_URLS.filter((url) => !requested.has(url)), { timeout: 15_000 }).toEqual([]);
+  // The Mac app carries every screen's code, and loads each from it as it opens.
+  if (!onMac) await expect.soft.poll(() => SCREEN_URLS.filter((url) => !requested.has(url)), { timeout: 15_000 }).toEqual([]);
   // Then until that loading has finished with all it imports: a page once quiet doesn't wait for quiet again.
   await settled(page);
 
@@ -316,17 +317,14 @@ test('answers time blocks on Today offline: how the last one went, then Start an
   const prompt = phone ? await askOnBlock(page, /^Write the report, 12pm to 1pm/) : question(page, 'Block ended');
   await expect(prompt.getByText('Write the report')).toBeVisible();
   await prompt.getByRole('button', { name: 'Partly' }).click();
-  const left = question(page, 'How much is left?').getByRole('slider', { name: 'Time left' });
-  // It starts at the estimate's time left once the task has loaded; before that, the arrow keys have nothing to move.
-  await expect(left).toHaveAttribute('aria-valuetext', '2h');
-  await left.focus();
-  // Five minutes a step, each checked before the next.
-  for (const text of ['1h 55m', '1h 50m', '1h 45m', '1h 40m', '1h 35m', '1h 30m']) {
-    await page.keyboard.press('ArrowLeft');
-    await expect(left).toHaveAttribute('aria-valuetext', text);
-  }
-  await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Added to To schedule.')).toBeVisible();
+  const asking = question(page, 'How much is left?');
+  // It starts at the estimate's time left once the task has loaded.
+  const left = asking.getByText('2h left', { exact: true });
+  await expect(left).toBeVisible();
+  // Five minutes a step.
+  await stepTo(asking, 'less', ['1h 55m left', '1h 50m left', '1h 45m left', '1h 40m left', '1h 35m left', '1h 30m left']);
+  await asking.getByRole('button', { name: /^Save / }).click();
+  await expect(page.getByText('Answered Write the report with Partly, 1h 30m left.')).toBeVisible();
   expect(await readRecord(page, 'block_outcome', 'outcome:b1')).toMatchObject({ result: 'partly', remaining_min: 90 });
 
   // The one under way: Start, then Mark done now, and Undo puts it back. On phone, the answer handed the selection back

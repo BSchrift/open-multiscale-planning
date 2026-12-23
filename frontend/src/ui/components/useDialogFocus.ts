@@ -1,48 +1,89 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
+import { FlowFrame, PaneShown } from '../app/nav';
 
 // WebKit doesn't focus a button you tap, so the opener is the last button pressed, until a key is used instead.
 let pressed: HTMLElement | null = null;
 document.addEventListener('pointerdown', (event) => void (pressed = (event.target as Element).closest?.<HTMLElement>('button,a[href]') ?? null), true);
 document.addEventListener('keydown', () => void (pressed = null), true);
 
-// The one layer stack. Every modal layer takes the next number as data-layer, in the order they opened, so the newest
-// is the one with the highest; only it answers Esc.
+// The one layer stack. Every layer over the page (a sheet, a dialog, a popover, a menu, Process, Capture, Search) joins
+// it as it opens, numbered in data-layer. While one is open everything beside the top one is inert, the layers under it
+// too, so nothing behind can be reached by any means, but for live regions, so a toast's Undo stays in reach. The top is
+// the newest, but for a page's own sheet drawn again under a task's popup, as its card comes back with an Undo: a layer
+// in an overlay is over one in a flow, and that's over one on a page.
+interface Layer {
+  el: HTMLElement;
+  n: number;
+  level: number;
+}
 let opened = 0;
+const stack: Layer[] = [];
+/** What the top layer has made inert. */
+let around: HTMLElement[] = [];
 
-/** The newest open layer. */
-export const topLayer = () =>
-  [...document.querySelectorAll<HTMLElement>('[data-layer]')].reduce<HTMLElement | null>((top, el) => (!top || Number(el.dataset.layer) > Number(top.dataset.layer) ? el : top), null);
+const isOver = (a: Layer, b: Layer) => b.el.contains(a.el) || (!a.el.contains(b.el) && (a.level - b.level || a.n - b.n) > 0);
+
+/** The layer on top, of those in sight. */
+export const topLayer = () => stack.reduce<Layer | null>((top, layer) => (!top || isOver(layer, top) ? layer : top), null)?.el ?? null;
 
 /** What stays live beside an open layer: its own scrim, and live regions such as the toast's. */
-const SPARED = '.scrim, [data-live]';
+const SPARED = '.scrim, .menucatch, [data-live]';
 
 /**
- * Makes everything beside the layer inert, walking up from it to the layout's root: at each level its siblings go inert,
- * sparing its scrim and live regions. Returns what it set, so closing lifts only that: a sheet over a sheet leaves the
- * lower one's set in place. Anything opened later as a layer of its own, such as a menu, is a new sibling outside the
- * set, so it stays live.
+ * Makes everything beside the top layer inert, walking up from it to the layout's root: at each level its siblings go
+ * inert, sparing its scrim and live regions. Done afresh as each layer comes or goes, and lifts only what it set.
  */
-function inertAround(element: HTMLElement): HTMLElement[] {
-  const set: HTMLElement[] = [];
-  const root = element.closest<HTMLElement>('[data-layout]');
-  for (let node: HTMLElement | null = element; node && node !== root && node.parentElement; node = node.parentElement) {
+function settle() {
+  for (const el of around) el.removeAttribute('inert');
+  around = [];
+  const top = topLayer();
+  const root = top?.closest<HTMLElement>('[data-layout]');
+  for (let node = top; node && node !== root && node.parentElement; node = node.parentElement) {
     for (const sibling of node.parentElement.children) {
-      if (sibling === node || !(sibling instanceof HTMLElement) || sibling.inert || sibling.matches(SPARED)) continue;
-      sibling.inert = true;
-      set.push(sibling);
+      if (sibling === node || !(sibling instanceof HTMLElement) || sibling.hasAttribute('inert') || sibling.matches(SPARED)) continue;
+      sibling.setAttribute('inert', '');
+      around.push(sibling);
     }
-    if (node.parentElement === root) break;
   }
-  return set;
+}
+
+/**
+ * Joins the layer stack, unless `modal` is false, and out of it while `inert` is false or its pane is out of sight, which
+ * leaves the page live. Returns what takes it out at once, for a layer whose closing puts focus back before it has gone.
+ */
+export function useLayer(ref: RefObject<HTMLElement | null>, { modal = true, inert = true } = {}): () => void {
+  const shown = useContext(PaneShown);
+  const flow = useContext(FlowFrame);
+  const level = shown !== null ? 0 : flow ? 1 : 2;
+  const leave = useRef(() => {});
+  const joins = modal && inert && shown !== false;
+  useEffect(() => {
+    if (modal && ref.current) ref.current.dataset.layer = String(++opened);
+  }, [ref, modal]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !joins) return;
+    const layer = { el, n: Number(el.dataset.layer), level };
+    stack.push(layer);
+    settle();
+    leave.current = () => {
+      const at = stack.indexOf(layer);
+      if (at < 0) return;
+      stack.splice(at, 1);
+      settle();
+    };
+    return () => leave.current();
+  }, [ref, joins, level]);
+  return useCallback(() => leave.current(), []);
 }
 
 /**
  * Traps Tab inside a dialog, but for a toast's Undo, closes on Esc, and returns focus to where it was on close. A
  * dialog that isn't modal, such as desktop's corner prompt, passes `modal: false`: Tab goes in and out of it as the
  * page's order has it, and it takes focus only with `focus`, when the person asked for it. A modal one joins the layer
- * stack (data-layer) and answers only keys whose innermost layer is its own. `inert`, for sheets and full dialogs such
- * as Process, Capture and Search, makes the rest of the screen inert while it's open, so nothing behind it can be
- * reached by any means; inert lifts before focus goes back.
+ * stack and answers only keys whose innermost layer is its own. `inert: false` leaves the page live for a while, as a
+ * sheet stepped aside for a drag onto the page does. Inert lifts before focus goes back.
  */
 export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts: { modal?: boolean; focus?: boolean; inert?: boolean } = {}) {
   const modal = opts.modal ?? true;
@@ -53,17 +94,8 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
   // Read while rendering, before an autoFocus field inside can take focus. A menu's item goes as it's chosen, so a
   // dialog it opens goes back to where the menu's opener put focus instead.
   const [returnTo] = useState(() => (pressed?.isConnected && !pressed.closest('[role="menu"]') ? pressed : (document.activeElement as HTMLElement | null)));
-  // Before the effect below, so on close inert lifts before focus goes back. It follows `inert` as it changes: a sheet
-  // out of sight with its pane, or stepped aside for a drag onto the page, leaves the page live.
-  const inert = modal && !!opts.inert;
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || !inert) return;
-    const set = inertAround(element);
-    return () => {
-      for (const el of set) el.inert = false;
-    };
-  }, [inert]);
+  // Before the effect below, so on close inert lifts before focus goes back.
+  useLayer(ref, { modal, inert: opts.inert ?? true });
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
@@ -71,7 +103,6 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
       Array.from(
         element.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'),
       );
-    if (modal) element.dataset.layer = String(++opened);
     // The dialog itself takes focus unless something inside asked for it with autoFocus, so Enter can't fire a button.
     if (focus && !element.contains(document.activeElement)) element.focus();
     const onKey = (event: KeyboardEvent) => {
@@ -108,7 +139,7 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
         if (returnTo?.isConnected) returnTo.focus?.();
         // What opened it can be gone, such as a card drawn again, or take no focus: focus then stays in the dialog
         // under this one, if there is one.
-        if (!document.activeElement || document.activeElement === document.body) [...document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')].at(-1)?.focus();
+        if (!document.activeElement || document.activeElement === document.body) topLayer()?.focus();
       }
     };
   }, []);

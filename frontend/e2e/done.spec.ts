@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
@@ -98,7 +98,7 @@ test('from Today’s line to Done, where a block not marked yet is marked finish
   await mark.click();
   const sheet = page.getByRole('dialog', { name: '1 missed block' });
   await sheet.getByRole('button', { name: 'Done: Fix the login redirect', exact: true }).click();
-  await expect(page.getByText('Fix the login redirect: done.')).toBeVisible();
+  await expect(page.getByText('Answered Fix the login redirect with Done.')).toBeVisible();
   await expect(sheet).toHaveCount(0);
   await expect(group(page, 'Not marked yet')).toHaveCount(0);
   await expect(group(page, 'Done').getByRole('listitem').last()).toHaveText(/^4:52pmWater the plants/);

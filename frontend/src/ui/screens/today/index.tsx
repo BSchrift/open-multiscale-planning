@@ -8,7 +8,9 @@ import { formatDayLong, instantMs, thisWeek } from '../../../core/dates';
 import { perf } from '../../../core/perf';
 import { useDrawn, useDrawnMark } from '../../app/drawn';
 import type { ScreenProps } from '../../app/registry';
+import { StripSlot } from '../../app/stripSlot';
 import { useApp, useMutation, useNow, useQuery, useStickyState, useToday } from '../../app/store';
+import { isSignedIn, syncStatus } from '../../../core/sync';
 import { PlanCard } from '../../components/planning/PlanCard';
 import { StretchRow } from '../../components/planning/StretchRow';
 import { useFocusLanding } from '../../components/useFocusLanding';
@@ -31,7 +33,6 @@ import type { PutAway } from './usePrompts';
 import { NextUp } from './Views';
 import { firstControl, PhoneToday } from './Phone';
 import './today.css';
-import { AnswerStrip } from '../../components/ds/Answers';
 import { PageLayout } from '../../components/ds/Layout';
 import { Button } from '../../components/ds/Button';
 
@@ -110,7 +111,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   const { clock, layout, sync } = useApp();
   const land = useFocusLanding();
   useDrawnMark('today', true, data);
-  const { prompt, missed, strip } = usePrompts(data, props.putAway, { quiet: props.toSchedule });
+  const { prompt, missed } = usePrompts(data, props.putAway, { quiet: props.toSchedule });
   const { call } = useCalendarCall();
   const [panel, setPanel] = useState<'shift' | 'plan' | null>(null);
   // The times Plan today offers, which the day draws dashed beside it.
@@ -118,6 +119,8 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   // A row of Plan today's placed by hand, on the day the block drags on in place of the timeline.
   const [placing, setPlacing] = useState<DayPlacing | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
+  // Read on its own, for the sync's status changes no record and Today's own read isn't made again for one.
+  const signedIn = useQuery(async (sql) => isSignedIn(await syncStatus(sql)), [], { status: true }).data ?? false;
 
   const [shift, dismissShift, dismissRef] = useConflict(data);
   const clash = shift && `${shift.conflict.block.title} conflicts with ${'event' in shift.conflict ? shift.conflict.event.title : shift.conflict.running.title}.`;
@@ -132,7 +135,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   }
   // Connecting needs a sign-in. Skipped, it asks again the next week.
   const week = thisWeek(clock);
-  if (sync && data.signedIn && !data.connected && skippedCalendar !== week) {
+  if (sync && signedIn && !data.connected && skippedCalendar !== week) {
     alerts.push({
       key: 'calendar',
       title: 'Connect Google Calendar',
@@ -174,11 +177,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   return (
     <div className="wrap stack24 today">
       <Head date={data.date} title="Today" action={planButton} />
-      {strip && (
-        <AnswerStrip title="To answer" count={strip.count}>
-          {strip.content}
-        </AnswerStrip>
-      )}
+      <StripSlot />
       {/* The aside's section names itself, For today or Plan today, so the aside takes no name of its own. */}
       <PageLayout className="todaypage" aside={aside}>
         {shown && <PlanCard card={shown} />}

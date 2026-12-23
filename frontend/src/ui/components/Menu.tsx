@@ -5,11 +5,12 @@
 // focus back. The Mac app draws the same items as macOS's own menu instead (nativeMenu). A choice with a key shows it in
 // a column of keycaps, as macOS's menu shows a key equivalent; the screen handles the key itself.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { NativeMenuItem } from '../../platform/types';
 import { useApp } from '../app/store';
+import { useLayer } from './useDialogFocus';
 import { Icon } from './ds/Icon';
 import type { IconName } from './ds/Icon';
 import './menu.css';
@@ -53,10 +54,21 @@ const EDGE = 8;
 const BACK = 'menu:back';
 
 export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: { x: number; y: number }; onChoose(id: string): void; onClose(): void }) {
-  const { label, entries, at, onChoose, onClose } = props;
+  const { label, entries, at } = props;
   const { layout } = useApp();
   const phone = layout === 'phone';
   const main = useRef<HTMLDivElement>(null);
+  // The page behind is inert while it's open, but live again before whoever opened it puts focus back.
+  const lift = useLayer(main);
+  const { onClose: close, onChoose: chose } = props;
+  const onClose = useCallback(() => {
+    lift();
+    close();
+  }, [lift, close]);
+  const onChoose = (id: string) => {
+    lift();
+    chose(id);
+  };
   const side = useRef<HTMLDivElement>(null);
   /** The item whose submenu is open, and whether focus goes into it. */
   const [open, setOpen] = useState<{ id: string; focus: boolean } | null>(null);

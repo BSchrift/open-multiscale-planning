@@ -41,9 +41,9 @@ export async function open(seed: (w: Writer) => Promise<unknown>, options: Param
 export async function dialog(name: string | RegExp): Promise<HTMLElement> {
   const found = () => screen.queryByRole('dialog', { name }) ?? screen.queryByRole('group', { name });
   await waitFor(() => {
-    const strip = found() ? null : screen.queryByRole('region', { name: /^To answer/ });
-    const review = strip && within(strip).queryByRole('button', { name: 'Review' });
-    if (review && /missed block/.test(String(name))) fireEvent.click(review);
+    const strip = found() ? null : screen.queryByRole('region', { name: /^Needs you/ });
+    const review = strip && within(strip).queryByRole('button', { name: 'Answer' });
+    if (review && /missed block|to answer/.test(String(name))) fireEvent.click(review);
     expect(found()).not.toBeNull();
   });
   return found()!;

@@ -18,7 +18,7 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
     // one in the dialog it's in, such as Process's card, is.
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element;
-      const above = target.closest?.('[role="dialog"][aria-modal="true"]');
+      const above = target.closest?.('[data-layer]');
       if (!ref.current?.contains(target) && !(above && !above.contains(ref.current)) && !target.closest?.('.toast')) onClose();
     };
     document.addEventListener('pointerdown', onPointerDown);
@@ -52,11 +52,12 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
   );
 }
 
-export function Popover(props: { label: string; onClose(): void; children: ReactNode }) {
+/** `titled` gives its sheet on phone a head with the label and Close, for one whose content has no heading of its own. */
+export function Popover(props: { label: string; titled?: boolean; onClose(): void; children: ReactNode }) {
   const { layout } = useApp();
   if (layout === 'phone') {
     return (
-      <Sheet label={props.label} onClose={props.onClose}>
+      <Sheet label={props.label} {...(props.titled ? { title: props.label } : {})} onClose={props.onClose}>
         {props.children}
       </Sheet>
     );

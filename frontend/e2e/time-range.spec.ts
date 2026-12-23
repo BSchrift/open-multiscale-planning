@@ -1,7 +1,7 @@
 // A time range on the timelines: a rail across its hours with its row at the top, on Today's day on phone and desktop,
 // and in its day's column on Week. Blocks across it keep clear of the rail; missed, it reads Overdue.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, readRecord } from './seed';
 import type { Seed } from './seed';

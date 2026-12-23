@@ -1,7 +1,7 @@
 // What waits on Today besides the day's blocks: one offs dated today, work that didn't get done, the week's count of what's to
 // schedule, and after time away the card to plan's count of what was missed.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, planCard, readRecord } from './seed';
 import { openStrip, waitingSheet } from './today';
@@ -140,9 +140,9 @@ test("on a planned week, what changed since it was planned leads the phone's To 
     await expect(page.getByText('Call the plumber')).toBeVisible();
   } else {
     // Two missed blocks wait together behind the answer strip's Review; put off, the line keeps a way back.
-    const strip = page.getByRole('region', { name: /^To answer/ });
-    await expect(strip.getByText('Check in on 2 missed blocks')).toBeVisible();
-    await strip.getByRole('button', { name: 'Review' }).click();
+    const strip = page.getByRole('region', { name: /^Needs you/ });
+    await expect(strip.getByText('2 blocks to answer')).toBeVisible();
+    await strip.getByRole('button', { name: 'Answer' }).click();
     const asking = page.getByRole('dialog', { name: '2 missed blocks' });
     await expect(asking).toBeVisible();
     await page.keyboard.press('Escape');

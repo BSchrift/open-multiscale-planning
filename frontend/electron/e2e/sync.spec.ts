@@ -9,7 +9,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron as electron, expect, test } from '@playwright/test';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
+import { captureLoaded } from '../../e2e/platform';
 import { account, go, grabMouse, oneOffRow, pane, setDate, syncNow } from '../../e2e/seed';
+import { question } from '../../e2e/today';
 import { addDays, formatDate, formatTimeOfDay, formatWeekday, localDate, localToInstant, localToMs, toInstant, weekStart } from '../../src/core/dates';
 import { outcomeId, weekPlanId } from '../../src/core/records';
 import type { ElectronBridge } from '../bridge';
@@ -61,6 +63,7 @@ async function launch(dir = mkdtempSync(join(tmpdir(), 'multiscale-sync-'))): Pr
     globalThis.browserUrls = [];
     shell.openExternal = async (url: string) => void globalThis.browserUrls.push(url);
   });
+  await captureLoaded(app);
   const device = { app, page, dir, errors };
   running.push(device);
   return device;
@@ -284,19 +287,19 @@ test('dragging and resizing a block moved by hand on the Week grid moves it on t
   await block.scrollIntoViewIfNeeded();
   const box = (await block.boundingBox())!;
   const column = (await a.page.locator('.colbody').first().boundingBox())!;
-  // One column right, and 47px down at 40px an hour: 70.5 minutes, which the grid makes 75.
+  // One column right, and 56px down at 48px an hour: 70 minutes, which the grid makes 75.
   const [x, y] = [box.x + box.width / 2, box.y + 8];
   await grabMouse(a.page, { x, y });
   await a.page.mouse.move(x + column.width / 2, y + 20, { steps: 4 });
-  await a.page.mouse.move(x + column.width + 2, y + 47, { steps: 4 });
+  await a.page.mouse.move(x + column.width + 2, y + 56, { steps: 4 });
   await a.page.mouse.up();
   const said = (date: string, start: number, end: number) => `${title}, ${formatWeekday(date)} ${formatDate(date)}, ${formatTimeOfDay(start)} to ${formatTimeOfDay(end)}, One off.`;
   await expect(a.page.getByRole('group', { name: said(thursday, 11 * 60 + 15, 12 * 60 + 15), exact: false })).toBeVisible();
 
-  // 22px off the bottom edge is 33 minutes, which the grid makes 30.
+  // 26px off the bottom edge is 32.5 minutes, which the grid makes 30.
   const edge = (await block.locator('.evh').boundingBox())!;
   await grabMouse(a.page, { x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 });
-  await a.page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2 + 22, { steps: 4 });
+  await a.page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2 + 26, { steps: 4 });
   await a.page.mouse.up();
   await expect(a.page.getByRole('group', { name: said(thursday, 11 * 60 + 15, 12 * 60 + 45), exact: false })).toBeVisible();
   await a.page.getByRole('button', { name: 'Move here' }).click();
@@ -353,7 +356,7 @@ test("a reminder for a block near now is scheduled, and its Not done writes what
   await expect.poll(async () => (await scheduled()).map((r) => `${r.block_id} ${r.kind} ${r.at}`)).toContain(`${ending.block} block_end ${endsAt}`);
 
   await go(a.page, 'Today', /./);
-  const prompt = a.page.getByRole('dialog', { name: 'Block ended' });
+  const prompt = question(a.page, 'Block ended');
   await expect(prompt.getByText(`Sweep the porch ${run}`)).toBeVisible();
   await prompt.getByRole('button', { name: 'Not done', exact: true }).click();
   await expect.poll(() => record(a, outcomeId(ended.block))).toMatchObject({ result: 'not' });

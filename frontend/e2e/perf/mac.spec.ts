@@ -63,10 +63,20 @@ const resume: Action = async (page) => {
   await keep(page);
 };
 
-/** Still going, answered from a notification, as the main process hands it to the page: notify.action. */
+/**
+ * Still going, answered from a notification, as the main process hands it to the page: notify.action. Its block goes back
+ * to an hour first, so it's as the notification says, as the app checks, and doesn't grow with each answer.
+ */
 const answer = (apps: ReadonlyMap<Page, ElectronApplication>): Action =>
   async function answer(page) {
-    const response = { reminder_id: 'perf', block_id: ANSWER_BLOCK, action_id: 'still_going' };
+    const reminder_id = await page.evaluate(async (id) => {
+      const { db } = window.multiscaleElectron as ElectronBridge;
+      const [block] = await db.all('SELECT start, task_id FROM time_block WHERE id = ?', [id]);
+      const end = new Date(Date.parse(String(block!.start)) + 3_600_000).toISOString();
+      await db.run('UPDATE time_block SET "end" = ? WHERE id = ?', [end, id]);
+      return [id, 'block_end', block!.start, end, block!.task_id].join(' ');
+    }, ANSWER_BLOCK);
+    const response = { reminder_id, block_id: ANSWER_BLOCK, action_id: 'still_going' };
     await apps.get(page)!.evaluate(({ BrowserWindow }, r) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('notification:response', r)), response);
     await waitForMeasure(page, 'notify.action');
     await keep(page);

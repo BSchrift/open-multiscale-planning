@@ -23,7 +23,7 @@ import { toInstant } from '../../src/core/dates';
 import { emptyAccount, historyChanges, keptHistory } from '../../src/core/history-testing';
 import type { RecordChange } from '../../src/core/types';
 import { inTurn, untilDone } from '../../scripts/perf-stats';
-import { grabMouse, openWithHistory, pane, readRecord } from '../seed';
+import { grabMouse, openWithHistory, pane, readRecord, screenStill } from '../seed';
 
 const num = (name: string, fallback: number) => (process.env[name] ? Number(process.env[name]) : fallback);
 export const SAMPLES = num('PERF_SAMPLES', 100);
@@ -247,6 +247,7 @@ export const processStep: Action = async (page) => {
 /** Drags the block on Today's timeline an hour later, and back the next time: drag.frame for each move drawn, and drag.drop. */
 export const drag: Action = async (page, phone) => {
   await tab(page, 'Today').click();
+  await screenStill(page);
   const block = pane(page, 'Today').getByRole(phone ? 'slider' : 'button', { name: new RegExp(`^${BLOCK_TASK}, `) });
   await block.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const box = (await block.boundingBox())!;

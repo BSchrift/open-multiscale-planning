@@ -2,7 +2,7 @@ import { expect, test } from './platform';
 import type { Page, TestInfo } from '@playwright/test';
 import { openSeeded, pane, readRecord, saved, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
-import { openBlock, openStrip, waitingSheet } from './today';
+import { openBlock, openStrip, waitingSheet, rowOf } from './today';
 
 // Practices at their set times: on opening, the app places each set day at its time, this week and next once its
 // planning has appeared, and says so once with Undo. A day whose time is taken waits, saying why, on Week and in
@@ -83,7 +83,7 @@ test('Week shows them as planned, and the day whose time is taken waits above it
     const card = page.getByRole('dialog', { name: 'To schedule next week' }).getByRole('region', { name: /^Waiting for Thursday/ }).getByRole('button', { name: 'Morning run' });
     await expect(card).toBeVisible();
     // The row's meta, beside its name.
-    await expect(page.locator('.tsrow', { has: card }).getByText('Thu · 7am is taken')).toBeVisible();
+    await expect(rowOf(card).getByText('Thu · 7am is taken')).toBeVisible();
   } else {
     await expect(week.getByRole('button', { name: /^Morning run, Mon Nov 30, 7am to 7:30am/ })).toBeVisible();
     await expect(week.getByRole('button', { name: /^Piano practice, Fri Dec 4, 6pm to 6:45pm/ })).toBeVisible();
@@ -150,7 +150,7 @@ test('Today shows the session at its set time, and Remove from calendar puts it 
   // On phone, To schedule is in the sheet behind the count in Today's strip footer.
   const lane = info.project.name === 'phone' ? await waitingSheet(page) : today.getByRole('region', { name: 'To schedule' });
   const card = (info.project.name === 'phone' ? lane.getByRole('region', { name: 'Waiting for today' }) : lane).getByRole('button', { name: 'Morning run' });
-  await expect(page.locator('.tsrow', { has: card }).getByText('30m · usually 7am')).toBeVisible();
+  await expect(rowOf(card).getByText('30m · usually 7am')).toBeVisible();
   await card.click();
   // Its set time first, in its popup's To schedule section: today's, so its start alone.
   const times = page.getByRole('dialog', { name: 'Morning run' }).getByRole('group', { name: 'Suggested times for Morning run' });

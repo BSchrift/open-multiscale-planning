@@ -370,11 +370,11 @@ test('a practice session that ended offers Did it, Some or Skipped, logs less wh
   }
   await some.click();
   const amount = prompt.getByRole('group', { name: 'How much did you do?' });
-  await expect(amount.getByRole('status')).toHaveText('15 minutes done');
+  await expect(amount.getByRole('status')).toHaveText('15 minutes worked');
   await expect(amount).toBeFocused();
   const more = amount.getByRole('button', { name: /^More time worked/ });
   if (phone) await expectTapTarget(more);
-  for (const text of ['20 minutes done', '25 minutes done']) {
+  for (const text of ['20 minutes worked', '25 minutes worked']) {
     await more.click();
     await expect(amount.getByRole('status')).toHaveText(text);
   }

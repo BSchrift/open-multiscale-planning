@@ -5,7 +5,7 @@ import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, overNowLine, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
-import { isPhone, nowCard, openBlock, openStrip, todayRead, waitingSheet } from './today';
+import { isPhone, nowCard, openBlock, openStrip, todayRead, waitingSheet, rowOf } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -633,17 +633,18 @@ test('to schedule: picked work waits above the week, a suggestion places it, Und
   await expect(lane.getByText('7 · 5h')).toBeVisible();
   const card = lane.getByRole('button', { name: phone ? 'Draft the summary' : 'Draft the summary, 2h of 3h left, Project, to schedule', exact: true });
   // On phone a row, whose whole height opens it.
-  if (phone) await expectTapTarget(lane.locator('.tsrow', { has: card }));
+  if (phone) await expectTapTarget(rowOf(card));
   await page.screenshot({ path: info.outputPath(`to-schedule-${info.project.name}.png`) });
 
   await card.click();
   // It opens its popup, its To schedule section first.
   const popup = page.getByRole('dialog', { name: 'Draft the summary' });
-  const first = popup.getByRole('group', { name: 'Suggested times' }).getByRole('button').first();
+  const first = popup.getByRole('group', { name: /^Suggested times/ }).getByRole('button').first();
   await expect(first).toHaveText(/^(\w+, )?\d[\d:]*[ap]m$/);
   await first.click();
+  // Placed, its popup closes.
+  await expect(popup).toHaveCount(0);
   await expect(card).toHaveCount(0);
-  await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(lane.getByText('6 · 3h')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(card).toBeVisible();
@@ -670,7 +671,7 @@ test("desktop: a toast that takes another's place under the resting mouse is hel
   const errors = await openWeek(page, [...records, ...picks]);
   const lane = page.getByRole('region', { name: 'To schedule' });
   await lane.getByRole('button', { name: /^Draft the summary, / }).click();
-  await page.getByRole('group', { name: 'Draft the summary' }).getByRole('group', { name: 'Suggested times' }).getByRole('button').first().click();
+  await page.getByRole('dialog', { name: 'Draft the summary' }).getByRole('group', { name: /^Suggested times/ }).getByRole('button').first().click();
   const toast = page.locator('.toast');
   await expect(toast).toContainText('Placed Draft the summary');
   await toast.getByRole('button', { name: 'Undo' }).hover();
@@ -678,7 +679,7 @@ test("desktop: a toast that takes another's place under the resting mouse is hel
   // Another change, from the keyboard, so the mouse stays where it is: its toast takes the first one's place under it.
   await lane.getByRole('button', { name: /^Paint the fence, / }).focus();
   await page.keyboard.press('Enter');
-  await page.getByRole('group', { name: 'Paint the fence' }).getByRole('button', { name: 'Remove from this week' }).focus();
+  await page.getByRole('dialog', { name: 'Paint the fence' }).getByRole('button', { name: 'Remove from this week' }).focus();
   await page.keyboard.press('Enter');
   await expect(toast).toContainText('Removed Paint the fence from this week');
   await expect.poll(() => toast.evaluate((el) => el.matches(':hover'))).toBe(true);
@@ -765,7 +766,6 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   await expect(page.getByText('Placed Morning run on Fri Nov 6, 9:30am.')).toBeVisible();
   await expect(friday).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await popup.getByRole('button', { name: 'Cancel' }).click();
   // On phone the sheet of what's waiting is still open under the popup.
   await expect(friday).toBeVisible();
   if (phone) return expect(errors).toEqual([]);
@@ -773,7 +773,6 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   // Tuesday's at 7am, then moved to 8:30, kept for Tuesdays only.
   await page.getByRole('button', { name: 'Morning run, Practice, 30 minutes on Tuesday around 7 AM, to schedule' }).click();
   await popup.getByRole('button', { name: 'Tomorrow, 7am: Morning run' }).click();
-  await popup.getByRole('button', { name: 'Cancel' }).click();
   await moveByHand(page, page.getByRole('button', { name: /^Morning run, Tue Nov 3, 7am/ }), 'Morning run');
   // Each press moves it a quarter hour, keeping focus, and Enter saves it.
   for (const time of ['7:15', '7:30', '7:45', '8', '8:15', '8:30']) {

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { formatClock } from '../src/core/clock';
 import { expectTapTarget, grabMouse, openSeeded, overNowLine, planCard, saved, settled, skipPlanningOnToday, touchDrag, wobblyClick } from './seed';
 import type { Seed } from './seed';
-import { askOnBlock, nowCard, openBlock, phoneView, showNow, todayRead, waitingSheet } from './today';
+import { askOnBlock, nowCard, openBlock, phoneView, showNow, todayRead, waitingSheet, rowOf } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -242,7 +242,7 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });
   const card = lane.getByRole('button', { name: 'Write the report', exact: true });
   await expect(lane.getByText('Partly done today, 1h 30m left')).toBeVisible();
-  if (phone) await expectTapTarget(lane.locator('.tsrow', { has: card }));
+  if (phone) await expectTapTarget(rowOf(card));
   await card.click();
   const opened = page.getByRole('dialog', { name: 'Write the report' });
   await expect(opened.getByRole('button', { name: 'Delete task' })).toBeVisible();
@@ -731,7 +731,7 @@ test("to schedule sits just above the day, or on phone in the waiting row's shee
     await settled(page);
     const day = page.locator('[data-drop-date="2026-11-02"]');
     const card = (await waitingSheet(page)).getByRole('button', { name: 'Paint the fence', exact: true });
-    await expectTapTarget(page.locator('.tsrow', { has: card }));
+    await expectTapTarget(rowOf(card));
     await page.screenshot({ path: info.outputPath(`today-to-schedule-${info.project.name}.png`) });
     // 3pm brought up to the middle of the screen, above the sheet and away from the bottom edge, where a held card
     // scrolls the day on. The day is measured once the page, and the strip folding as it scrolls, have come to rest.

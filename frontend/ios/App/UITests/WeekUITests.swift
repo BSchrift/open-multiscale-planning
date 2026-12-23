@@ -79,14 +79,13 @@ final class WeekUITests: ShellTestCase {
         let card = app.webButton("Mix the dough")
         app.openToSchedule(waiting)
 
-        // The card opens its popup, whose suggested times, as "Wed, 5pm", place it at once: it goes from the sheet, once
-        // the popup is closed. The sheets hide the toast from the tree, so its Undo is read on the drawer's placing below.
+        // The card opens its popup, whose suggested times, as "Wed, 5pm", place it at once: the popup closes and it
+        // goes from the sheet. The sheets hide the toast from the tree, so its Undo is read on the drawer's placing below.
         let suggestion = app.page.descendants(matching: .any)
             .matching(NSPredicate(format: "label ENDSWITH 'm: Mix the dough' OR label ENDSWITH 'today: Mix the dough'")).firstMatch
         app.tap(card, until: suggestion)
         app.tap(suggestion)
         gone(suggestion)
-        app.tapWeb("Cancel")
         gone(card)
 
         // The sheet's Add a task closes it and opens what can be added to the week. Each offer reads its day and time, as

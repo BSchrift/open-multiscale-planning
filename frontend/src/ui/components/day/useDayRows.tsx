@@ -39,12 +39,12 @@ export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: 
       next.delete(id);
       return next;
     });
-  const circle = (title: string) => list.current?.querySelector<HTMLElement>(`input[aria-label="${CSS.escape(`${title} done`)}"]`);
+  const circle = (id: string) => list.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"] input`);
   const toggle = (row: DayListRow) => {
     if (row.done) return void ticks.untick(row);
     const at = listed.findIndex((r) => r.task.id === row.task.id);
     const after = open[open.indexOf(row) + 1] ?? open[open.indexOf(row) - 1];
-    land(() => (after ? circle(after.task.title) : head.current));
+    land(() => (after ? circle(after.task.id) : head.current));
     setLeaving((m) => new Map(m).set(row.task.id, { at, row }));
     const timer = window.setTimeout(() => {
       timers.current.delete(timer);
@@ -54,7 +54,7 @@ export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: 
     void ticks
       .tick(row, () => {
         left(row.task.id);
-        land(() => circle(row.task.title));
+        land(() => circle(row.task.id));
       })
       .then((ok) => ok || left(row.task.id));
   };
@@ -65,8 +65,8 @@ export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: 
     fading: listed.filter((r) => leaving.has(r.task.id)).length,
     /** The rows ticked on the day. */
     done: rows.filter((r) => r.done && !leaving.has(r.task.id)),
-    /** Focuses a row's circle, by its task's title. */
-    focus: (title: string) => land(() => circle(title)),
+    /** Focuses a row's circle, by its task's id. */
+    focus: (id: string) => land(() => circle(id)),
     draw: (row: DayListRow) => <DayRow key={row.task.id} row={row} today={today} leaving={leaving.has(row.task.id)} onToggle={toggle} onLeft={() => left(row.task.id)} actions={row.done ? actions && { end: actions.end } : actions} />,
   };
 }

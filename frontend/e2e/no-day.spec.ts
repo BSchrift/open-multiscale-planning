@@ -177,6 +177,8 @@ test.describe('desktop', () => {
     await expect(noDay(column)).toHaveAttribute('aria-expanded', 'false');
     await page.screenshot({ path: shots('no-day-closed-desktop-light') });
     await noDay(column).click();
+    // Open and at rest: while it opens, what hangs out of it is cut off.
+    await expect(page.locator('.foldbox[data-moving]')).toHaveCount(0);
     await page.screenshot({ path: shots('no-day-open-desktop-light') });
     await button(column, 'Today, add day: Fix the gate').click();
     await expect(page.getByText('Moved Fix the gate to today, no set time')).toBeVisible();
@@ -196,7 +198,7 @@ test.describe('desktop', () => {
     const column = list(page);
     await expect(noDay(column)).toHaveAccessibleName('No day yet, 15 tasks this week');
     await noDay(column).click();
-    const last = column.getByRole('checkbox').last();
+    const last = button(column, 'Show 3 more');
     await expect(last).not.toBeInViewport();
     const over = await column.evaluate((el) => el.getBoundingClientRect().bottom - innerHeight);
     await column.hover();
@@ -221,27 +223,28 @@ test.describe('desktop', () => {
 });
 
 test('a row dragged onto the day is placed there, and a press held on its day button moves nothing', async ({ page }, info) => {
-  // At 8am, so the day's next hours are on the screen under the open list on phone.
-  await open(page, [...DAY, ...WAITING], '08:00');
+  // At 7am, so the day's next hours are on the screen under the open list on phone, clear of its foot, where a held row
+  // scrolls the day.
+  await open(page, [...DAY, ...WAITING], '07:00');
   const box = list(page);
   await noDay(box).click();
   const row = box.locator('.dlrow', { hasText: 'Fix the gate' });
   await expect(row).toHaveClass(/\bdldrag\b/);
   const day = page.locator('[data-drop-date="2026-12-09"]');
-  const tenAm = async () => {
+  const eightAm = async () => {
     const r = (await day.boundingBox())!;
     const [from, to] = await day.evaluate((el) => [Number((el as HTMLElement).dataset.dropFrom), Number((el as HTMLElement).dataset.dropTo)]);
-    return { x: r.x + r.width / 2, y: r.y + ((10 * 60 - from!) / (to! - from!)) * r.height + 2 };
+    return { x: r.x + r.width / 2, y: r.y + ((8 * 60 - from!) / (to! - from!)) * r.height + 2 };
   };
   const phone = info.project.name === 'phone';
   const today = button(box, 'Today, add day: Fix the gate');
   if (phone) {
     await expect(row).toBeInViewport();
-    await touchDrag(page, today, await tenAm(), 600, 300);
+    await touchDrag(page, today, await eightAm(), 600);
     await expect(page.locator('.cardghost')).toHaveCount(0);
     expect(await readRecord(page, 'task', 'n-gate')).toBeTruthy();
     await expect(row).toBeVisible();
-    await touchDrag(page, row.locator('.dlname'), await tenAm(), 600, 300);
+    await touchDrag(page, row.locator('.dlname'), await eightAm(), 600);
   } else {
     const middle = async (of: Locator) => {
       const r = (await of.boundingBox())!;
@@ -250,15 +253,14 @@ test('a row dragged onto the day is placed there, and a press held on its day bu
     const from = await middle(today);
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
-    await page.mouse.move((await tenAm()).x, (await tenAm()).y, { steps: 8 });
+    await page.mouse.move((await eightAm()).x, (await eightAm()).y, { steps: 8 });
     await expect(page.locator('.cardghost')).toHaveCount(0);
     await page.mouse.up();
     await expect(row).toBeVisible();
     await grabMouse(page, await middle(row.locator('.dlname')));
-    await page.mouse.move((await tenAm()).x, (await tenAm()).y, { steps: 8 });
+    await page.mouse.move((await eightAm()).x, (await eightAm()).y, { steps: 8 });
     await page.mouse.up();
   }
-  // Held near the bottom of a phone's screen, the day scrolls under the finger, so the time it lands at isn't 10am there.
-  await expect(page.getByText(/^Placed Fix the gate, /)).toBeVisible();
+  await expect(page.getByText(/^Placed Fix the gate, .*8am/)).toBeVisible();
   await expect(row).toHaveCount(0);
 });

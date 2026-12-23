@@ -153,6 +153,23 @@ describe.each(['phone', 'desktop'] as const)("No day yet on today's list, on %s"
     expect((await listRecords(t.db, 'task')).filter((x) => x.done_at)).toEqual([]);
   });
 
+  it('shows twelve, then the rest by Show more, focus on the first of them', async () => {
+    await open(
+      async (w) => {
+        for (let n = 1; n <= 14; n++) await pick(w, `n${String(n).padStart(2, '0')}`, `Errand ${n}`, 30);
+      },
+      { layout },
+    );
+    const list = await region();
+    const turn = await noDay(list, 'No day yet, 14 tasks this week');
+    await userEvent.click(turn);
+    expect(names(rowsOf(turn))).toHaveLength(12);
+    await press(list, 'Show 2 more');
+    expect(names(rowsOf(turn))).toHaveLength(14);
+    await waitFor(() => expect(document.activeElement).toBe(within(rowsOf(turn)).getAllByRole('checkbox')[12]));
+    expect(within(list).queryByRole('button', { name: /^Show/ })).toBeNull();
+  });
+
   it("goes once nothing is left in it, focus going to the list's heading", async () => {
     await open(async (w) => pick(w, 'gate', 'Fix the gate', 30), { layout });
     const list = await region();

@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getRecord } from '../../../core/records';
@@ -56,7 +56,8 @@ describe('GiveDay', () => {
     expect(given).toHaveFocus();
     expect((await getRecord(t.db, 'task', 't1'))?.schedule).toEqual({ type: 'once', from: '2026-11-05', to: null });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(await screen.findByRole('button', { name: 'Add day: Fix the gate' })).toBeVisible();
+    const back = await screen.findByRole('button', { name: 'Add day: Fix the gate' });
+    await waitFor(() => expect(back).toHaveFocus());
   });
 
   it("doesn't offer the days gone by, and the arrows move over the rest without choosing", async () => {
@@ -71,6 +72,39 @@ describe('GiveDay', () => {
     expect((await getRecord(t.db, 'task', 't1'))?.schedule ?? null).toBeNull();
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByRole('button', { name: 'Thu, change day: Fix the gate' })).toBeVisible();
+  });
+
+  // Focus goes on to another row's Add day as a day is given, so a held key would otherwise go down the list giving days.
+  it('takes no notice of Enter held down', async () => {
+    await row();
+    const cal = await open('Add day: Fix the gate');
+    expect(fireEvent.keyDown(within(cal).getByRole('radio', { current: 'date' }), { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(within(cal).getByRole('radio', { current: 'date' }), { key: 'Enter' })).toBe(true);
+  });
+
+  it('starts on today when its day is in another week, and takes that day off by name', async () => {
+    await row(on('2026-10-30'));
+    const cal = await open('Fri Oct 30, change day: Fix the gate');
+    expect(within(cal).getByRole('radio', { current: 'date' })).toHaveFocus();
+    expect(within(cal).queryByRole('radio', { checked: true })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove from Friday' }));
+    expect(await screen.findByText('Removed Fix the gate from Friday')).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Add day: Fix the gate' })).toHaveFocus();
+  });
+
+  it('keeps Tab inside, on the day the arrows reached', async () => {
+    await row();
+    const cal = await open('Add day: Fix the gate');
+    expect(screen.queryByRole('button', { name: /^Remove from/ })).toBeNull();
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+    const friday = within(cal).getByRole('radio', { name: 'Friday, November 6' });
+    expect(friday).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await userEvent.tab();
+    expect(friday).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
   });
 
   it('takes the day off when its own day is pressed again, one gone by too', async () => {

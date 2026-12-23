@@ -48,6 +48,7 @@ export function DayRow(props: {
   return (
     <li
       className={`${cls}${props.actions?.press ? ' dldrag' : ''}`}
+      data-row={task.id}
       onAnimationEnd={props.leaving ? props.onLeft : undefined}
       onPointerDown={props.actions?.press && ((e) => own(e) && props.actions!.press!(e, row))}
       onContextMenu={props.actions?.menu && ((e) => own(e) && props.actions!.menu!(e, row))}

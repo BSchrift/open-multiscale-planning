@@ -136,12 +136,16 @@
   margin-left: 0;
 }
 
-/* A control at the row's end, in a column of its own, so the meta before it lines up from row to row. */
+/* A control at the row's end, in a column of its own. */
 .dlend {
   flex: none;
   display: flex;
   justify-content: flex-end;
-  min-width: calc(2 * var(--tap));
+}
+
+/* On a row just ticked it's out of use, and keeps its room while the row fades. */
+.dlend[inert] {
+  visibility: hidden;
 }
 
 /* At the accessibility text sizes it goes under the meta, the kind's edge running down past it. */
@@ -210,7 +214,6 @@
 
 .dlnodaylist .dlend {
   align-items: center;
-  min-width: 0;
 }
 
 [data-layout] .dlnodaylist .dlgive {
@@ -230,6 +233,10 @@
 
 [data-layout='desktop'] .dlnodaylist .giveday > .btn-icon {
   margin-inline-end: calc((var(--icon-md) - var(--tap-compact)) / 2);
+}
+
+.dlnodaymore {
+  margin-block: var(--space-2);
 }
 
 /* On phone, where its button is on Add task's line, a hairline parts it from the day's own tasks. */

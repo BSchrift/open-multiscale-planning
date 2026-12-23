@@ -155,7 +155,7 @@ export function DayListBand(props: {
               onClick={() => {
                 const first = listed.find((r) => !shown.includes(r));
                 setAll(true);
-                if (first) focus(first.task.title);
+                if (first) focus(first.task.id);
               }}
             >
               {more} more

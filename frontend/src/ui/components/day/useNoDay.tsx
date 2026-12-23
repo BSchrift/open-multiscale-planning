@@ -19,6 +19,8 @@ import type { RowActions } from './DayRow';
 import { GiveDay } from './GiveDay';
 import { useDayRows } from './useDayRows';
 
+/** How many rows show before Show more, as in Review's Unscheduled. */
+const SHOWN_ROWS = 12;
 /** How soon after a press gives a task the day another there is taken as the same one, pressed twice. */
 const TWICE_MS = 400;
 
@@ -46,6 +48,7 @@ export function useNoDay(props: {
   const [open, setOpen] = useStickyState('today.noDayOpen', false);
   // Opened by a press here, rather than as it was kept.
   const [pressed, setPressed] = useState(false);
+  const [all, setAll] = useState(false);
   const rows = day < today ? [] : props.rows;
   const words = dayWords(day, today);
   const said = words.said.charAt(0).toUpperCase() + words.said.slice(1);
@@ -101,10 +104,12 @@ export function useNoDay(props: {
         )}
       </>
     );
-  const { listed, draw } = useDayRows(rows, today, list, head, { ...props.actions, end });
+  const { listed, fading, focus, draw } = useDayRows(rows, today, list, head, { ...props.actions, end });
 
   // A row just ticked is still here as it fades.
   if (!listed.length) return { turn: null, list: null, open: false, opened: false };
+  const shown = all ? listed : listed.slice(0, SHOWN_ROWS + fading);
+  const more = listed.length - shown.length;
   return {
     turn: (
       <h3 className="dlnoday">
@@ -121,6 +126,7 @@ export function useNoDay(props: {
             if (twice()) return;
             setOpen(!open);
             setPressed(!open);
+            setAll(false);
           }}
         >
           <span>
@@ -133,8 +139,21 @@ export function useNoDay(props: {
       // Keyed, so another fold drawn in its place as it goes isn't taken for it.
       <Fold key="no-day" open={open} id={listId}>
         <ul ref={list} role="list" aria-label="No day yet" className="dllist dlnodaylist">
-          {listed.map(draw)}
+          {shown.map(draw)}
         </ul>
+        {more > 0 && (
+          <Button
+            className="dlnodaymore"
+            size="compact"
+            type="button"
+            onClick={() => {
+              setAll(true);
+              focus(listed[shown.length]!.task.id);
+            }}
+          >
+            {`Show ${more} more`}
+          </Button>
+        )}
       </Fold>
     ),
     open,

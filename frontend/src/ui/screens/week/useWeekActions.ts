@@ -90,7 +90,7 @@ export function useWeekActions() {
     /**
      * A task given a day with no time, dropped on that day's band: a card from To schedule, or a block, which comes off
      * the calendar. A deadline or a time range keeps to the new day. Also a row's own day control (GiveDay), where null
-     * takes its day off, and its deadline or time range with it.
+     * takes its day off, and its deadline or time range with it. undone: once Undo has put it back.
      */
     giveDay: (task: Task, date: LocalDate | null, blockId?: string, undone?: () => void) =>
       withUndo(

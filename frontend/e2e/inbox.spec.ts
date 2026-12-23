@@ -248,18 +248,18 @@ test('an empty Inbox shows its quiet check and Inbox clear, centred in what is v
     }, name);
   await expect(clear.locator('.doneck circle')).toHaveCSS('stroke', await role('--ink-3'));
   await expect(clear.locator('.doneck path')).toHaveCSS('stroke', await role('--ok'));
-  // Between what's above it, the title, and the foot of what's visible: on phone the top of the Capture button, on
+  // Between what's above it, the title, and the foot of what's visible: on phone the top of the tab bar, on
   // desktop the window's foot. In the page column on desktop.
   const words = (await clear.locator('p').boundingBox())!;
   const above = (await inboxPane(page).locator('h1').boundingBox())!;
-  const foot = phone ? (await inboxPane(page).getByRole('button', { name: 'Capture', exact: true }).boundingBox())!.y : page.viewportSize()!.height;
+  const foot = phone ? (await nav(page).boundingBox())!.y : page.viewportSize()!.height;
   expect(Math.abs((mark.y + words.y + words.height) / 2 - (above.y + above.height + foot) / 2)).toBeLessThanOrEqual(12);
   if (!phone) expect(Math.abs(centre(mark).x - centre(above).x - (760 - above.width) / 2)).toBeLessThanOrEqual(1);
   // Nothing to scroll.
   expect(await inboxPane(page).evaluate((p) => p.scrollHeight - p.clientHeight)).toBeLessThanOrEqual(0);
 });
 
-test('phone at the largest text: the check grows to 96 points and Inbox clear stays clear of the Capture button', async ({ page }, info) => {
+test('phone at the largest text: the check grows to 96 points and Inbox clear stays clear of Capture and the tab bar', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'text size is a phone setting');
   await page.clock.install({ time: NOW });
   await openSeeded(page, []);
@@ -269,7 +269,9 @@ test('phone at the largest text: the check grows to 96 points and Inbox clear st
   await expect(clear).toHaveText('Inbox clear');
   expect((await clear.locator('.doneck').boundingBox())!.width).toBe(96);
   const words = (await clear.locator('p').boundingBox())!;
-  expect(words.y + words.height).toBeLessThanOrEqual((await inboxPane(page).getByRole('button', { name: 'Capture', exact: true }).boundingBox())!.y);
+  const capture = (await inboxPane(page).getByRole('button', { name: 'Capture', exact: true }).boundingBox())!;
+  expect((await clear.locator('.doneck').boundingBox())!.y).toBeGreaterThanOrEqual(capture.y + capture.height);
+  expect(words.y + words.height).toBeLessThanOrEqual((await nav(page).boundingBox())!.y);
 });
 
 // The Inbox clear card lands on the page's quiet check, which waits hidden under it and shows as the card fades.

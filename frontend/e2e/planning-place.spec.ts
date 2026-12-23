@@ -4,7 +4,7 @@ import { expectTapTarget, grabMouse, openSeeded, pane, planCard } from './seed';
 import type { Seed } from './seed';
 import { openStrip, todayRead } from './today';
 
-// When will you plan next week, opened from the card to plan's Choose a time, on Week or on phone on Today: the sheet
+// When will you plan next week, opened from Today's card to plan, with Choose a time: the sheet
 // shows whole, over the tab bar and the + button, and Choose another time places the planning block on the calendar,
 // beside what's busy, by hand.
 
@@ -38,9 +38,7 @@ async function openSheet(page: Page, phone: boolean) {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
-  // The phone has no Week: the card to plan is on Today.
   if (phone) await todayRead(page, true);
-  else await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();
   await planCard(page).getByRole('button', { name: 'Choose a time to plan next week' }).click();
   return { errors, sheet: page.getByRole('dialog', { name: 'When will you plan next week?' }) };
 }
@@ -124,9 +122,11 @@ test('Choose another time: the block waits on the calendar to drag beside what i
   // On phone, Today shows Saturday, where the block went, and its row saying when is today's. Today is pressed from
   // the keyboard, since a press with the pointer puts the toast and its Undo away.
   if (phone) await page.locator('.tdhead').getByRole('button', { name: 'Today' }).press('Enter');
+  // On desktop it was placed on Week, and the card is on Today.
+  else await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Today' }).press('Enter');
   await expect(page.getByRole('region', { name: `Planning is set for ${said(when)}.` })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   // The card asks again.
-  await expect(week(page, phone).getByRole('region', { name: 'Plan Nov 9 to 15' })).toBeVisible();
+  await expect(pane(page, 'Today').getByRole('region', { name: 'Plan Nov 9 to 15' })).toBeVisible();
   expect(errors).toEqual([]);
 });

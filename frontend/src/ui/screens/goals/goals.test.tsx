@@ -592,7 +592,7 @@ describe('Goals', () => {
     expect(headings[1]).toHaveAccessibleName('Milestone: Make a starter, 1 of 2 done, due Oct 25');
     expect(headings[4]).toHaveAccessibleName('Project end, due Dec 15');
     const after = (el: Element) => expect(groups.at(-1)!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    after(screen.getByRole('img', { name: /Project end, due Dec 15/ }));
+    after(screen.getByRole('img', { name: /Project end, due Tue Dec 15/ }));
     after(screen.getByRole('group', { name: 'Make a starter was due Oct 25' }));
   };
 
@@ -625,7 +625,7 @@ describe('Goals', () => {
     await userEvent.click(within(done).getByRole('button', { name: 'Project end tasks' }));
     expect(within(done).getByText('Clean the oven')).toBeVisible();
     expect(screen.queryByText('Tasks with no milestone')).toBeNull();
-    expect(screen.getByRole('img', { name: /Milestone Share a loaf, due Dec 10, in the plan\. Project end, due Dec 15, in the plan\.$/ })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Milestone Share a loaf, due Thu Dec 10, in the plan\. Project end, due Tue Dec 15, in the plan\.$/ })).toBeInTheDocument();
     // The diamond says milestone, so the timeline's labels are the names alone, and Project end is never a milestone.
     const labels = [...document.querySelectorAll('.gantt .glabel > span:first-child')].map((l) => l.textContent);
     expect(labels.at(-1)).toBe('Project end');

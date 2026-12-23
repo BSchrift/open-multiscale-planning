@@ -109,6 +109,8 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .timekey span{display:inline-flex;align-items:center}
 .timekey .msdia{margin-left:0}
 .timekey .msdia.done{margin-left:1px}
+.timekey .msdia + .msdia{margin-left:var(--space-1)}
+.timekey .msdia.done + .msdia{margin-left:var(--space-2)}
 .timekey i{width:2px;height:1em;margin-right:var(--space-2);background:var(--ink)}
 
 /* Finish or Drop's box that moves open tasks to the goal's backlog: the whole label is the target. */

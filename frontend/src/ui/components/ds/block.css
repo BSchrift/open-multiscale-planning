@@ -52,10 +52,11 @@
 }
 
 /* Another calendar's event: grey stripes with a line-coloured edge. Information only: a dashed outline. */
+/* On the card, so the now line passes behind its words too. */
 .blk.k-event {
   border: 0;
   border-left: 3px solid var(--line);
-  background: repeating-linear-gradient(135deg, var(--wash) 0 6px, var(--pressed) 6px 12px);
+  background: repeating-linear-gradient(135deg, var(--wash) 0 6px, var(--pressed) 6px 12px), var(--card);
   color: var(--ink-2);
 }
 

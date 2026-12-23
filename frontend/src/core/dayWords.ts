@@ -11,6 +11,9 @@ export function dayListTitle(day: LocalDate, today: LocalDate): string {
   return day === today ? 'For today' : day === addDays(today, 1) ? 'For tomorrow' : `For ${formatWeekday(day)}`;
 }
 
+/** What Add task on a day's list is called: 'Add task for today', 'Add task for tomorrow', 'Add task for Friday'. */
+export const addTaskFor = (day: LocalDate, today: LocalDate): string => `Add task for ${dayWords(day, today).said}`;
+
 /** '15 minutes', '1 hour', '2 hours 30 minutes'. */
 export function minutesSaid(minutes: Minutes): string {
   const h = Math.floor(minutes / 60);
@@ -71,9 +74,10 @@ export function rowWords(row: DayListRow, today: LocalDate): RowWords {
 
 /**
  * The heading's count of the open rows and the time they add up to: '6 · 1h', with a plus when some have no estimate,
- * said '6 tasks, 1 hour, 2 not estimated'. With every row ticked, '3 done'.
+ * said '6 tasks, 1 hour, 2 not estimated'. With every row ticked, '3 done'. With no rows, nothing shown, said 'no tasks'.
  */
 export function listCount(rows: readonly DayListRow[]): { shown: string; said: string } {
+  if (!rows.length) return { shown: '', said: 'no tasks' };
   const open = rows.filter((r) => !r.done);
   if (!open.length) {
     const done = `${rows.length} done`;

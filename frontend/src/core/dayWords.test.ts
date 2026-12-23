@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DayListRow } from './dayList';
-import { dayListTitle, listCount, minutesSaid, rowWords, whenWords } from './dayWords';
+import { addTaskFor, dayListTitle, listCount, minutesSaid, rowWords, whenWords } from './dayWords';
 import type { Task } from './types';
 
 const WED = '2026-12-09';
@@ -17,6 +17,12 @@ describe('dayListTitle', () => {
     expect(dayListTitle(WED, WED)).toBe('For today');
     expect(dayListTitle('2026-12-10', WED)).toBe('For tomorrow');
     expect(dayListTitle('2026-12-11', WED)).toBe('For Fri');
+  });
+
+  it("names its Add task by the day, said in full", () => {
+    expect(addTaskFor(WED, WED)).toBe('Add task for today');
+    expect(addTaskFor('2026-12-10', WED)).toBe('Add task for tomorrow');
+    expect(addTaskFor('2026-12-11', WED)).toBe('Add task for Friday');
   });
 });
 
@@ -60,6 +66,7 @@ describe('listCount', () => {
     expect(listCount([row({}, { estimate_min: 15 })])).toEqual({ shown: '1 · 15m', said: '1 task, 15 minutes' });
     expect(listCount([row()])).toEqual({ shown: '1', said: '1 task, not estimated' });
     expect(listCount([row({ done: true })])).toEqual({ shown: '1 done', said: '1 done' });
+    expect(listCount([])).toEqual({ shown: '', said: 'no tasks' });
   });
 
   it('counts the time left on a task worked on, rather than its estimate', () => {

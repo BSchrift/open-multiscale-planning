@@ -169,7 +169,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
     </Button>
   );
   return (
-    <div className={`wrap stack24 today${listRows.length || before.length || planning ? ' dlgrid' : ''}`}>
+    <div className="wrap stack24 today dlgrid">
       <Head date={data.date} title="Today" action={planButton} />
       {planning ? (
         <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />

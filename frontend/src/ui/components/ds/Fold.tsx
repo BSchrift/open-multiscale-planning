@@ -27,9 +27,13 @@ function gapBeside(fold: HTMLElement): number {
   return column ? parseFloat(style.rowGap) || 0 : 0;
 }
 
-/** The button that opens and shuts it: the one naming it in aria-controls, else the nearest before it that says it's shut. */
+/** The button naming it in aria-controls. */
+const naming = (fold: HTMLElement) =>
+  (fold.id && [...document.querySelectorAll<HTMLElement>('[aria-controls]')].find((b) => b.getAttribute('aria-controls')!.split(/\s+/).includes(fold.id))) || null;
+
+/** The button that opens and shuts it: the one naming it, else the nearest before it that says it's shut. */
 function control(fold: HTMLElement): HTMLElement | null {
-  const named = fold.id && [...document.querySelectorAll<HTMLElement>('[aria-controls]')].find((b) => b.getAttribute('aria-controls')!.split(/\s+/).includes(fold.id));
+  const named = naming(fold);
   if (named) return named;
   for (let box = fold.parentElement; box; box = box.parentElement) {
     const before = [...box.querySelectorAll<HTMLElement>('[aria-expanded="false"]')].filter((b) => b.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -48,6 +52,9 @@ export function Fold(props: { open: boolean; children: ReactNode; id?: string; c
   const [phase, setPhase] = useState<Phase>(open ? 'open' : 'closed');
   // Focus inside as it starts to close, as on a Cancel in it, goes to its button rather than with what goes.
   const refocus = useRef(false);
+  // Whether a button named it while it was open. One that goes with what the fold held, as "1 done" does with the last row
+  // unticked, leaves focus to whatever shut it, rather than to some other section's button.
+  const named = useRef(false);
   // A tap while it moves turns it around from where it is.
   const now: Phase = open ? (phase === 'closed' ? 'start' : phase === 'closing' ? 'opening' : phase) : phase === 'closed' ? phase : 'closing';
   if (now !== phase) {
@@ -62,8 +69,12 @@ export function Fold(props: { open: boolean; children: ReactNode; id?: string; c
   useLayoutEffect(() => {
     const el = ref.current;
     const turn = ++settled.current;
+    if (el && phase !== 'closing' && phase !== 'closed') named.current = !!naming(el);
     if (!el || phase === 'open' || phase === 'closed') return;
-    if (phase === 'closing' && refocus.current) control(el)?.focus();
+    if (phase === 'closing' && refocus.current) {
+      if (named.current && !naming(el)) (document.activeElement as HTMLElement | null)?.blur();
+      else control(el)?.focus();
+    }
     refocus.current = false;
     const end = phase === 'closing' ? 'closed' : 'open';
     if (still()) return setPhase(end);

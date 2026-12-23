@@ -268,7 +268,7 @@ test('an unplanned week has the card to plan over the day; skipping leaves one l
   // The skip is saved on the week's plan now, and phone WebKit's database saves 200ms after a change (platform/web.ts).
   await page.waitForTimeout(600);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -709,7 +709,7 @@ test('a clash dismissed never shows again, not for a frame: as the toast comes i
   // On phone the notice's space stays put, on every frame, until the next tap.
   if (phone) expect((await watch.read()).tops).toHaveLength(1);
 
-  await (phone ? page.getByRole('heading', { name: 'Today' }).tap() : page.getByRole('heading', { name: 'Today' }).click());
+  await (phone ? page.getByRole('heading', { name: 'Today', level: 1 }).tap() : page.getByRole('heading', { name: 'Today', level: 1 }).click());
   await expect(toast).toHaveCount(0);
   await watch.frames(60);
 

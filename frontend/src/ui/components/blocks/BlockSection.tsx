@@ -9,11 +9,11 @@
 // asks first if it lands on another block, and Remove from calendar. Each saves at once with Undo, as the popup's
 // attachments do, rather than on Save.
 
-import { createContext, useContext, useId, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { halfOfPractice, isPaused, nextBlock, partlyLeft, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
-import { dayRange, formatDayLong, formatMinutes, formatTimeOfDay, instantMs, localDate, weekday } from '../../../core/dates';
+import { dayRange, formatWeekdayLong, formatTimeOfDay, instantMs, localDate, weekday } from '../../../core/dates';
 import { planningWeekOf } from '../../../core/planning';
 import { blocksInRange } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
@@ -27,7 +27,7 @@ import { Menu } from '../Menu';
 import { useFocusLanding } from '../useFocusLanding';
 import { BlockDetailBody } from './BlockDetail';
 import { dayName, formatRange } from './describe';
-import { CHOICES, Stepper, WORDS } from './MissedSheet';
+import { BlockStepper, CHOICES, WORDS } from './MissedSheet';
 import { useBlockCommands } from './useBlockCommands';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
@@ -38,7 +38,7 @@ import { Icon } from '../ds/Icon';
  */
 function takenOffLine(date: LocalDate, today: boolean, p: Practice | undefined): string {
   const day = weekday(date);
-  const name = formatDayLong(date).split(',')[0]!;
+  const name = formatWeekdayLong(date);
   const when = today ? 'today' : `on ${name}`;
   const time = p && p.per === 'day' && practiceDays(p).includes(day) ? practiceTime(p, day) : null;
   return `Taken off, it waits in To schedule for another time ${when}.${time === null ? '' : ` Next ${name} it's back at ${formatTimeOfDay(time)}.`}`;
@@ -63,6 +63,9 @@ export const LeavePopup = createContext<(() => boolean) | null>(null);
 /** Whether the popup around the section has a filled Save, so the section's own buttons are outlined beside it. */
 export const PopupSaves = createContext(false);
 
+/** Hands the popup's fill to a step inside it, as Partly's Save answer, and back. */
+export const HoldPopupSave = createContext<((held: boolean) => void) | null>(null);
+
 export function BlockSection(props: {
   block: BlockRow;
   /** Where the calendar it opened from can move it: the week's time, for the next free time, and Choose a time…. */
@@ -81,6 +84,10 @@ export function BlockSection(props: {
   const land = useFocusLanding();
   const ref = useRef<HTMLElement>(null);
   const askId = useId();
+  const stepId = useId();
+  const saves = useContext(PopupSaves);
+  const hold = useContext(HoldPopupSave);
+  const stepper = useRef<HTMLDivElement>(null);
   const task = useQuery((sql) => (block.task_id ? getRecord(sql, 'task', block.task_id) : Promise.resolve(undefined)), [block.task_id]).data;
   // A practice's session says what taking it off does, and when it's back, from the practice's own time that day.
   const owner = useQuery((sql) => (block.practice_id ? getRecord(sql, 'practice', block.practice_id) : Promise.resolve(undefined)), [block.practice_id]).data;
@@ -113,6 +120,13 @@ export function BlockSection(props: {
     land(() => ref.current);
     void actions.startNow(block);
   };
+  // While Partly or Some asks for the minutes, its Save answer takes the popup's fill, and focus goes to its stepper.
+  const stepping = left !== null;
+  useEffect(() => {
+    hold?.(stepping);
+    if (stepping) stepper.current?.focus();
+    return () => hold?.(false);
+  }, [stepping, hold]);
   const answer = (choice: BlockAnswer['result'], minutes = 0) => {
     land(() => ref.current);
     void actions.answer(block, choice, minutes).then((saved) => saved && setLeft(null));
@@ -177,14 +191,19 @@ export function BlockSection(props: {
               ))}
             </div>
           ) : (
-            <div className="row blocksecacts">
-              <Stepper block={block} value={left} onChange={setLeft} />
-              <Button variant={loud} size="compact" type="button" disabled={actions.pending} onClick={() => answer('partly', left)}>
-                {practice ? `Log ${formatMinutes(left)}` : 'Save Partly'}
-              </Button>
-              <Button size="compact" type="button" onClick={() => setLeft(null)}>
-                Back
-              </Button>
+            <div className="stack8">
+              <div id={stepId} className="strong">
+                {practice ? 'How much did you do?' : 'How much is left?'}
+              </div>
+              <BlockStepper block={block} value={left} labelledBy={stepId} focusRef={stepper} onChange={setLeft} />
+              <div className="row blocksecacts">
+                <Button variant="primary" size="compact" type="button" disabled={actions.pending} onClick={() => answer('partly', left)}>
+                  {saves ? 'Save answer' : 'Save'}
+                </Button>
+                <Button size="compact" type="button" onClick={() => setLeft(null)}>
+                  Back
+                </Button>
+              </div>
             </div>
           )}
         </div>

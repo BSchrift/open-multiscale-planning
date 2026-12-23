@@ -1,6 +1,6 @@
 // A menu of what can be done to one thing, as a right-click opens. On desktop it hangs at the pointer in the popover
-// look, and a submenu opens beside its item; on phone it sits by what was held, and a submenu takes its place with
-// Back at the top. Focus starts on the first item: the arrow keys move it, Home and End jump, Enter or Space chooses,
+// look, and a submenu opens beside its item; on phone it's a sheet of 44pt rows at the foot of the screen, named in a
+// sheet's head, at every text size, and a submenu takes its place with Back at the top. Focus starts on the first item: the arrow keys move it, Home and End jump, Enter or Space chooses,
 // Right and Left open and close a submenu, and Esc, Tab or a press outside closes it, for whoever opened it to put
 // focus back. The Mac app draws the same items as macOS's own menu instead (nativeMenu). A choice with a key shows it in
 // a column of keycaps, as macOS's menu shows a key equivalent; the screen handles the key itself.
@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom';
 import type { NativeMenuItem } from '../../platform/types';
 import { useApp } from '../app/store';
 import { useLayer } from './useDialogFocus';
+import { Button } from './ds/Button';
 import { Icon } from './ds/Icon';
 import type { IconName } from './ds/Icon';
 import './menu.css';
@@ -59,7 +60,8 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
   const phone = layout === 'phone';
   const main = useRef<HTMLDivElement>(null);
   // The page behind is inert while it's open, but live again before whoever opened it puts focus back.
-  const lift = useLayer(main);
+  const sheet = useRef<HTMLDivElement>(null);
+  const lift = useLayer(phone ? sheet : main);
   const { onClose: close, onChoose: chose } = props;
   const onClose = useCallback(() => {
     lift();
@@ -85,7 +87,8 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
   // Kept inside the window: moved left or above where it would run off, and a submenu to the other side of its item.
   useLayoutEffect(() => {
     const panel = main.current;
-    if (!panel) return;
+    // On phone it's a sheet at the foot of the screen, wherever it opened.
+    if (!panel || phone) return;
     const box = panel.getBoundingClientRect();
     const [w, h] = [window.innerWidth, window.innerHeight];
     panel.style.left = `${Math.max(EDGE, Math.min(at.x, w - box.width - EDGE))}px`;
@@ -110,8 +113,10 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
     from.current = null;
   }, [open, phone]);
   // Anchored where it opened, it goes when the page under it moves. Only from the next frame: the browser reports a
-  // scroll in the frame after it, so one just before it opened, such as bringing its block into view, would close it.
+  // scroll in the frame after it, so one just before it opened, such as bringing its block into view, would close it. The
+  // phone's is a sheet of its own, which hangs from nothing and scrolls itself at the larger text sizes.
   useEffect(() => {
+    if (phone) return;
     const away = (e: Event) => {
       if (!(e.target instanceof Node && (main.current?.contains(e.target) || side.current?.contains(e.target)))) onClose();
     };
@@ -122,7 +127,7 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
       cancelAnimationFrame(frame);
       document.removeEventListener('scroll', away, true);
     };
-  }, [onClose]);
+  }, [onClose, phone]);
 
   const closeSub = () => {
     from.current = open?.id ?? null;
@@ -211,9 +216,23 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
           onClose();
         }}
       />
-      <div ref={main} className={cls} role="menu" aria-label={phone && parent ? parent.label : label} style={{ left: at.x, top: at.y }} onKeyDown={onKey(false)}>
-        {draw(shown)}
-      </div>
+      {phone ? (
+        <div ref={sheet} className={cls}>
+          <div className="sheethead phone">
+            <h2>{parent ? parent.label : label}</h2>
+            <Button variant="quiet" type="button" className="sheetclose" tabIndex={-1} onClick={onClose}>
+              Close
+            </Button>
+          </div>
+          <div ref={main} role="menu" aria-label={parent ? parent.label : label} onKeyDown={onKey(false)}>
+            {draw(shown)}
+          </div>
+        </div>
+      ) : (
+        <div ref={main} className={cls} role="menu" aria-label={label} style={{ left: at.x, top: at.y }} onKeyDown={onKey(false)}>
+          {draw(shown)}
+        </div>
+      )}
       {!phone && parent?.submenu && (
         <div ref={side} className={cls} role="menu" aria-label={parent.label} onKeyDown={onKey(true)}>
           {draw(parent.submenu)}

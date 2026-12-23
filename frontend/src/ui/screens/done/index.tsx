@@ -1,6 +1,6 @@
 // Done: one day's list of what was done and the time worked, any day up to today, stepped a day at a time as Week
 // steps weeks. Totals first, then Done, Time worked, and the blocks that ended with no answer, each in the order it
-// happened. Mark how it went asks such a block the missed blocks question, whose answer moves it into the list, with
+// happened. Answer opens the blocks to answer sheet for such a block, whose answer moves it into the list, with
 // Undo. Nothing here is stored: it's all read from the records (core/done.ts). Add something you did, under Done,
 // writes a done one off to the day shown (AddDone). Params: day, to open on that day, as Today's line and Week's day
 // headings do. The tag filter's slot after the title shows only what has the chosen tags in Done and Time worked,
@@ -151,7 +151,7 @@ export default function DoneScreen(props: ScreenProps) {
   const land = useFocusLanding();
   const root = useRef<HTMLDivElement>(null);
   const asked = marking ? done?.unmarked.find((u) => u.block.id === marking) : undefined;
-  // Once answered, the block has left Not marked yet: focus follows it into the list, or else to the day's heading.
+  // Once answered, the block has left To answer: focus follows it into the list, or else to the day's heading.
   useEffect(() => {
     if (!marking || !done || asked) return;
     setMarking(null);
@@ -283,7 +283,7 @@ export default function DoneScreen(props: ScreenProps) {
       </Group>
       {done.worked.length > 0 && <Group title="Time worked">{done.worked.map(work)}</Group>}
       {done.unmarked.length > 0 && (
-        <Group title="Not marked yet">
+        <Group title="To answer">
           {done.unmarked.map((u) => (
             <li key={u.block.id} className="donerow unmarked" data-block={u.block.id} tabIndex={-1}>
               <span className="donetime">{formatTime(u.block.start, u.zone)}</span>
@@ -296,8 +296,8 @@ export default function DoneScreen(props: ScreenProps) {
                   {where(u)}, {phone ? `until ${formatTime(u.block.end, u.zone)}` : range(u)}
                 </span>
               </span>
-              <Button size="compact" type="button" aria-label={`Mark how it went: ${u.block.title ?? 'this block'}`} onClick={() => setMarking(u.block.id)}>
-                Mark how it went
+              <Button variant="quiet" size="compact" type="button" aria-label={`Answer: ${u.block.title ?? 'this block'}`} onClick={() => setMarking(u.block.id)}>
+                Answer
               </Button>
             </li>
           ))}

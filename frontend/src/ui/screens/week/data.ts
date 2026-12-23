@@ -107,16 +107,20 @@ export interface LaneItem {
   left: Minutes;
   /** A new block's length: up to 2h of a task, or one session of a practice. */
   length: Minutes;
-  /** '2h of 3h left', '30m · 7am', '2 more this week · 1h each' */
+  /** '2h of 3h left', '30m · 7am', '2 sessions left · 1h each' */
   line: string;
   /** A one off's dates, or a set day's session's day: it waits above those days. */
   dates?: { from: LocalDate; to: LocalDate };
+  /** A practice's set days still waiting, when To schedule shows them as one row, which stands for the first of them. */
+  days?: LocalDate[];
   /** A practice's sessions still to place, which To schedule's count counts. Anything else is one. */
   sessions?: number;
   /** Why the first suggested time isn't the usual one: '9:30am is taken by Dentist, so 10am'. */
   note?: string;
   /** A set day's session whose set time can't be used, and why: the card warns 'Thu · 7am is taken'. */
   why?: SetTimeWhy;
+  /** The day `why` is about, when it isn't the first of `days`. */
+  whyOn?: LocalDate;
   task?: Task;
   practice?: Practice;
   /** Picked for this week, so it can be taken out again. */
@@ -131,7 +135,36 @@ export interface LaneItem {
 }
 
 /** What can be put on the calendar: a task, or a practice's session. */
-export type Placeable = Pick<LaneItem, 'id' | 'title' | 'kind' | 'work' | 'task' | 'practice' | 'dates'>;
+export type Placeable = Pick<LaneItem, 'id' | 'title' | 'kind' | 'work' | 'task' | 'practice' | 'dates' | 'days'>;
+
+/** The set day a session placed on `date` is for: that day while it waits for one, else the item's own. */
+export const sessionFor = (item: Pick<Placeable, 'dates' | 'days'>, date: LocalDate) => (item.days?.includes(date) ? date : item.dates?.from);
+
+/** '3 sessions left', then its length. */
+const sessionsLeft = (n: number, missed: number | undefined, length: Minutes) =>
+  `${n} ${n === 1 ? 'session' : 'sessions'} left${missed ? `, ${missed} won't fit` : ''} · ${formatMinutes(length)}${n === 1 ? '' : ' each'}`;
+
+/** To schedule's rows: a practice's set days are one row, on the first of them, with its sessions left and a time on each. */
+function onePerPractice(items: readonly LaneItem[]): LaneItem[] {
+  return items.flatMap((x) => {
+    if (!x.practice || !x.dates) return [x];
+    const own = items.filter((y) => y.practice?.id === x.practice!.id && y.dates);
+    if (own[0] !== x) return [];
+    if (own.length === 1) return [x];
+    const warned = own.find((y) => y.why);
+    return [
+      {
+        ...x,
+        ...(warned ? { why: warned.why!, whyOn: warned.dates!.from } : {}),
+        left: own.reduce((sum, y) => sum + y.left, 0),
+        line: sessionsLeft(own.length, 0, x.length),
+        days: own.map((y) => y.dates!.from),
+        sessions: own.length,
+        offers: own.flatMap((y) => y.offers.slice(0, 1)).slice(0, 3),
+      },
+    ];
+  });
+}
 
 export const rowItem = (r: AddRow): Placeable => ({ id: r.task.id, title: r.task.title, kind: r.work.kind === 'one_off' ? 'one_off' : 'project', work: r.work, task: r.task });
 
@@ -278,8 +311,7 @@ export function weekModel(d: WeekData, device: Clock) {
         });
       }
       const offers = practiceSlots(p, ctx, skippedSessions).slice(0, 3);
-      const line = `${x.sessions} more this week${x.missed ? `, ${x.missed} missed` : ''} · ${formatMinutes(x.length)} each`;
-      return [{ ...each, id: p.id, left: x.minutes, line, sessions: x.sessions, offers, note: offers[0]?.note }];
+      return [{ ...each, id: p.id, left: x.minutes, line: sessionsLeft(x.sessions, x.missed, x.length), sessions: x.sessions, offers, note: offers[0]?.note }];
     }),
   ].sort((a, b) => (a.dates?.from ?? '~').localeCompare(b.dates?.from ?? '~'));
 
@@ -354,8 +386,8 @@ export function weekModel(d: WeekData, device: Clock) {
     unscheduled: [...planning, ...leftover, ...unscheduled],
     /** To schedule's cards: planning's, then work that didn't get done, then the week's work with no day. */
     cards: [...planning, ...leftover, ...cards],
-    /** To schedule's cards on Today: the week's cards but planning's. */
-    waiting: [...leftover, ...cards],
+    /** To schedule's rows on Today: the week's cards but planning's, a practice's set days as one. */
+    waiting: onePerPractice([...leftover, ...cards]),
     toSchedule: toSchedule([...leftover, ...cards], queue),
     /** Each day's band of tasks given that day with no time. */
     days,

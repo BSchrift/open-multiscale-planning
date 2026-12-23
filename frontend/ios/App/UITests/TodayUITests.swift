@@ -6,9 +6,9 @@ final class TodayUITests: ShellTestCase {
         // Work dropped on today lands no earlier than now and ends by 11pm, which the seeded app's morning clock leaves
         // room for at any hour.
         let app = launchApp(seed: "Seed to schedule")
-        // To schedule waits in the sheet behind the strip footer's count of what's waiting for a time.
-        // A button that opens a sheet, which iOS types as a pop-up button: matched by its label alone.
-        let waiting = app.webElement(startingWith: "This week: 1 to schedule")
+        // To schedule waits in the sheet behind the strip footer's count of what's waiting for a time, which on today
+        // opens Plan today first, with a link to it.
+        let waiting = app.waitingThisWeek(1)
         exists(waiting)
         // Today opens scrolled down its day, the footer gone up under the folded strip: back at the top, it's in reach.
         scrollTodayToTop(app)
@@ -17,9 +17,10 @@ final class TodayUITests: ShellTestCase {
         // Where the drop goes, read while the day can still be found: under the sheet's scrim, iOS leaves the day out of
         // what the test can query.
         let dayFrame = day.frame
-        // Its own label, since the block it becomes is a button too once it's under way.
-        let card = app.page.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mix the dough, ' AND label ENDSWITH ', to schedule'")).firstMatch
-        app.tapWeb(anyStartingWith: "This week: 1 to schedule", until: card)
+        // Its title alone, where the block it becomes says its time too.
+        let card = app.webButton("Mix the dough")
+        app.openToSchedule(waiting)
+        exists(card)
 
         // Held past the lift, the sheet steps aside, and it's let go on the day once the drag has caught up. Wherever
         // it's let go, it lands no earlier than now.
@@ -212,25 +213,22 @@ final class TodayUITests: ShellTestCase {
         app.tapWeb("Yes, started", until: app.startedNow("Shape the dough"))
 
         // A tap on the block that ended selects it: raised out of its lane as a card, it asks how it went. Any kind of
-        // element, as iOS types a block by whether it opens a popup. Partly opens the slider at the time left.
-        let left = app.page.sliders["Time left"]
+        // element, as iOS types a block by whether it opens a popup. Partly steps down from the time left, 5 minutes a press.
+        let less = app.webButton("Less time left: Feed the starter")
         app.tapWeb(anyStartingWith: "Feed the starter, ", until: app.webButton("Partly"))
-        app.tapWeb("Partly", until: left)
-        XCTAssertEqual(left.value as? String, "1h")
-        // XCUITest can't set a web slider's value, so the thumb is dragged. The slider's steps are EstimateSlider.tsx's
-        // EST_STEPS: none, then every 5 minutes to 2h, then 11 longer ones, 36 in all, so 1h is step 12 of 35. It's
-        // dragged toward step 9, 45m, and may land a step or two either side.
-        let thumb = left.coordinate(withNormalizedOffset: CGVector(dx: 12.0 / 35, dy: 0.5))
-        thumb.press(forDuration: 0.2, thenDragTo: left.coordinate(withNormalizedOffset: CGVector(dx: 9.0 / 35, dy: 0.5)))
-        let set = try XCTUnwrap(left.value as? String)
-        XCTAssertTrue(["30m", "35m", "40m", "45m", "50m", "55m"].contains(set), "the slider reads \(set)")
+        app.tapWeb("Partly", until: less)
+        exists(app.labeled(startingWith: "1 hour left"))
+        for left in ["55 minutes left", "50 minutes left", "45 minutes left"] {
+            app.tap(less, until: app.labeled(startingWith: left))
+        }
         app.tapWeb("Save")
 
         // The rest of it waits as a card in To schedule, in the sheet behind the strip footer's count, at the top of the
-        // page. The card's name says why: its line is part of the name, not text of its own.
+        // page, through Plan today's link. Its line says why, beside its title.
         scrollTodayToTop(app)
-        app.tapWeb(anyStartingWith: "This week: 1 to schedule")
-        exists(app.webButton(startingWith: "Feed the starter, Partly done today, \(set) left, "))
+        app.openToSchedule(app.waitingThisWeek(1))
+        exists(app.webButton("Feed the starter"))
+        exists(app.labeled(startingWith: "Partly done today, 45 minutes left"))
     }
 
     func testATapOnTodaysDaySelectsABlockAndASecondOpensIt() throws {
@@ -340,8 +338,8 @@ final class TodayUITests: ShellTestCase {
         }
     }
 
-    /// The day's tasks with no time are a list pinned under the day row, three rows then "1 more": it stays there as the
-    /// day scrolls, VoiceOver reads each row by its task and kind, its controls are 44pt, and a tick says so with Undo.
+    /// The day's tasks with no time are a list pinned under the day row, three rows then "1 more": its heading stays there
+    /// as the day scrolls, and a tap opens it again, VoiceOver reads each row by its task and kind, its controls are 44pt, and a tick says so with Undo.
     func testTodaysListIsPinnedUnderTheDayRowAndTicksInPlace() throws {
         let app = launchApp(seed: "Seed day list")
         let slim = app.page.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH '. Show the week'")).firstMatch
@@ -360,6 +358,9 @@ final class TodayUITests: ShellTestCase {
         let margin = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.8))
         margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: -300)), withVelocity: .slow, thenHoldForDuration: 0.3)
         XCTAssertEqual(heading.frame.minY, top, accuracy: 2, "the list scrolled away with the day")
+        // It's its heading alone as the day scrolls, and a tap opens it again.
+        gone(app.webElement("Buy flour done"))
+        app.tap(heading, until: app.webElement("Buy flour done"))
         // A tick in place says so, with Undo.
         app.webElement("Buy flour done").tap()
         exists(app.webElement(startingWith: "Marked Buy flour done"))

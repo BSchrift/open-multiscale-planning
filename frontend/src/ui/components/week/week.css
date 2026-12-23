@@ -339,15 +339,27 @@
   vertical-align: text-bottom;
 }
 
+/* What waits, as a ListRow: To schedule over its counts, wrapping as they grow, its chevron in the row's trailing column
+   at any text size, and the words' button stretched over the whole row. */
+[data-layout='phone'] .sfrow { position: relative; flex: 1 1 100%; padding: 0; }
+:root[data-text='large'] [data-layout='phone'] .sfrow { grid-template-columns: minmax(0, 1fr) auto; }
+[data-layout='phone'] .sfrow .lrowtrail { display: flex; color: var(--ink-2); }
 [data-layout='phone'] .sfwait {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+  display: block;
+  width: 100%;
   min-height: var(--tap);
-  color: var(--accent);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
   font-weight: var(--fw-strong);
-  text-decoration: none;
+  text-align: start;
 }
+[data-layout='phone'] .sfwait::after { content: ''; position: absolute; inset: 0; }
+[data-layout='phone'] .sfwait .sfcounts { display: block; color: var(--ink-2); font-weight: var(--fw-regular); }
+/* A line breaks between counts, never inside one that fits it. */
+[data-layout='phone'] .sfwait .sfcounts > span { display: inline-block; }
 
 @media (prefers-reduced-motion: reduce) {
   [data-layout='phone'] .sfdot,

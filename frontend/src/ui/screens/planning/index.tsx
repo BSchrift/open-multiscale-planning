@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { addWeeks, formatMinutes, formatTime, formatWeekRange, formatWeekday, localDate, weekStart } from '../../../core/dates';
 import { autoPickedOneOffs, minutesLeft } from '../../../core/plan';
-import { addPlanningMinutes, finishWeek, schedulePlanning, stopPlanning, weekPlanningId } from '../../../core/planning';
+import { addPlanningMinutes, finishWeek, schedulePlanning, stopPlanning, weekPlanningId, PLANNING_STEPS } from '../../../core/planning';
 import { inboxCount } from '../../../core/queries';
 import { slotInstants } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
@@ -39,7 +39,7 @@ import './planning.css';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 
-const STEPS = ['1. Inbox', '2. Pick tasks', '3. Schedule', '4. Review'] as const;
+const STEPS = PLANNING_STEPS.map((name, i) => `${i + 1}. ${name}`);
 const PHONE_STEPS = ['Inbox', 'Pick', 'Schedule', 'Review'] as const;
 const NEXT = ['Continue to picking tasks', 'Continue to scheduling', 'Continue to review', 'Finish plan'] as const;
 

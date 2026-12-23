@@ -1,9 +1,9 @@
-// Choose a time: when to plan a week, as a sheet on phone and a centred dialog on desktop. Now (when a block fits from
-// this minute), then the times offered, each one button that says what it does. Choose another time takes the block to
+// Schedule…: when to plan a week, as a sheet on phone and a centred dialog on desktop. Now (when a block fits from
+// this minute), then the times offered, each a button in words as To schedule's are. Choose a time takes the block to
 // Week, to place by hand beside what's busy; Change length sets this block's length only.
 
 import { useId, useState } from 'react';
-import { formatMinutes, formatTime } from '../../../core/dates';
+import { formatMinutes, formatTime, today } from '../../../core/dates';
 import { GRID } from '../../../core/slots';
 import { SLIDER_STEP } from '../EstimateSlider';
 import type { Slot } from '../../../core/slots';
@@ -14,9 +14,10 @@ import { useNav } from '../../app/nav';
 import { useApp } from '../../app/store';
 import { Sheet } from '../Sheet';
 import { About } from './About';
-import { estimateSource, longTime, placePlanningParams, shortTime, usePlanningActions, usePlanningTimes } from './usePlanning';
+import { estimateSource, longTime, offerWords, placePlanningParams, usePlanningActions, usePlanningTimes } from './usePlanning';
 import './planning.css';
 import { Button } from '../ds/Button';
+import { TimeOffers } from '../ds/Calendar';
 
 /** The longest planning block, the same cap a first block and Start have. */
 const LONGEST_MIN = 120;
@@ -27,7 +28,7 @@ export function PlanningTimes(props: {
   name: string;
   /** Both plans in one block: the week the stretch's block covers, their combined length, and parting them. */
   both?: { week: LocalDate; minutes: number; onSeparate(): void };
-  /** The week of the planning flow this opened in, which Week comes back to after Choose another time. */
+  /** The week of the planning flow this opened in, which Week comes back to after Choose a time. */
   flow?: LocalDate;
   onClose(): void;
 }) {
@@ -35,6 +36,7 @@ export function PlanningTimes(props: {
   const { clock } = useApp();
   const nav = useNav();
   const planning = usePlanningTimes(week);
+  const on = today(clock);
   const act = usePlanningActions();
   const [length, setLength] = useState<number | null>(null);
   const [changing, setChanging] = useState(false);
@@ -66,59 +68,39 @@ export function PlanningTimes(props: {
   };
 
   return (
-    <Sheet label={title} onClose={onClose}>
-      <h2>{title}</h2>
+    <Sheet label={title} title={title} onClose={onClose}>
       <p className="quiet">
         <About minutes={estimate.minutes} after={estimateSource(estimate)} />
       </p>
-      <div className="stack8" role="group" aria-label="Times">
-        {now && (
-          // Focus lands on the first time, the one most people take.
-          <button
-            className="offer first"
-            type="button"
-            aria-label="Start planning now"
-            autoFocus
-            onClick={() => {
-              onClose();
-              void (both ? act.startBoth(both.s, both.week, minutes) : act.start(week, minutes));
-            }}
-          >
-            <span>Now, until {formatTime(now.end, clock.zone())}</span>
-            <span className="small">Start</span>
-          </button>
-        )}
-        {times.map((s, i) => (
-          <button
-            key={`${s.date}${s.start}`}
-            className={`offer${!now && i === 0 ? ' first' : ''}`}
-            type="button"
-            aria-label={`Schedule planning for ${longTime(s)}${s.usual ? ', your usual time' : ''}`}
-            autoFocus={!now && i === 0}
-            onClick={() => done(s)}
-          >
-            <span>
-              {shortTime(s)}
-              {s.usual && ', your usual time'}
-            </span>
-            <span className="small">Schedule</span>
-          </button>
-        ))}
-        {!now && times.length === 0 && <p className="small">No free time fits. Choose another time.</p>}
-      </div>
-      <Button type="button" onClick={another}>
-        Choose another time
-      </Button>
-      {changing ? (
-        <Length minutes={minutes} onChange={setLength} />
-      ) : (
-        <Button type="button" onClick={() => setChanging(true)}>
-          Change length
-        </Button>
+      <TimeOffers
+        label="Suggested times"
+        autoFocus
+        offers={[
+          ...(now ? [{ id: 'now', short: `Now, until ${formatTime(now.end, clock.zone())}`, said: `Now, until ${formatTime(now.end, clock.zone())}: start planning` }] : []),
+          ...times.map((s) => {
+            const words = `${offerWords(s, on)}${s.usual ? ', your usual time' : ''}`;
+            return { id: `${s.date}T${s.start}`, short: words, said: `${words}: schedule planning for ${longTime(s)}` };
+          }),
+        ]}
+        onPick={(id) => {
+          const slot = times.find((s) => `${s.date}T${s.start}` === id);
+          if (slot) return done(slot);
+          onClose();
+          void (both ? act.startBoth(both.s, both.week, minutes) : act.start(week, minutes));
+        }}
+        more={{ label: 'Choose a time', run: another }}
+      />
+      {!now && times.length === 0 && <p className="small">No open time fits it.</p>}
+      {!changing && (
+        <div className="row tsacts">
+          <Button variant="quiet" size="compact" type="button" onClick={() => setChanging(true)}>
+            Change length
+          </Button>
+        </div>
       )}
+      {changing && <Length minutes={minutes} onChange={setLength} />}
       {both && (
         <Button
-         
           type="button"
           onClick={() => {
             onClose();
@@ -128,9 +110,6 @@ export function PlanningTimes(props: {
           Plan them at separate times
         </Button>
       )}
-      <Button type="button" onClick={onClose}>
-        Close
-      </Button>
     </Sheet>
   );
 }

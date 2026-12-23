@@ -37,7 +37,7 @@ const clockOf = (minutes: number) => `${String(Math.floor(minutes / 60)).padStar
 /** Opens Plan today: on phone from the strip footer's count, on desktop from Today's header. */
 async function plan(layout: 'phone' | 'desktop') {
   if (layout === 'phone') {
-    await userEvent.click(await screen.findByRole('button', { name: /^(This|Next) week: \d+ to schedule/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /\d+ (this|next) week/ }));
     return dialog('Plan today');
   }
   // Today's header has it, as does To schedule above the day.
@@ -133,9 +133,10 @@ describe('Plan today', () => {
     const sheet = await plan('phone');
     const choices = () =>
       [timeOf(sheet, 'Buy rye flour'), within(sheet).getByRole('button', { name: 'Any time: Buy rye flour' }), within(sheet).getByRole('button', { name: 'Choose a time: Buy rye flour' })];
-    // The design system's button, the same variant and size on each; a row's own classes only place it.
+    // The design system's button, the same size on each; a row's own classes only place it. The one-press choices are
+    // outlined and Choose a time, which leads on to placing by hand, is quiet.
     const looks = choices().map((b) => b.className.replace(/\bpt\w+/g, '').trim());
-    expect(new Set(looks)).toEqual(new Set(['btn sm']));
+    expect(looks).toEqual(['btn sm', 'btn sm', 'btn plain sm']);
     expect(choices().map((b) => b.querySelector('[data-icon]'))).toEqual([null, null, null]);
     const row = choices()[0]!.closest('li')!;
     expect(within(row).getByText('Learn to bake bread · 15m')).toBeVisible();
@@ -149,7 +150,7 @@ describe('Plan today', () => {
     expect(choices().map((b) => b.querySelector('[data-icon]'))).toEqual([null, null, null]);
   });
 
-  it('asks Still want this? on the line under its name, with only Keep and Drop below it, each named for the task', async () => {
+  it("asks Still want this? as the design system's row question under its name, Keep and Drop each named for the task", async () => {
     await open(
       async (w) => {
         await morning(w);
@@ -159,17 +160,21 @@ describe('Plan today', () => {
       { layout: 'phone' },
     );
     const sheet = await plan('phone');
-    const question = within(list(sheet, 'To schedule')).getByText('One offs · 45m · Still want this?');
-    const row = question.closest('li')!;
-    // The question is the row's own line; the line of buttons holds only buttons.
-    expect(question.closest('.ptname')).not.toBeNull();
-    expect(row.querySelector('.ptacts')!.children).toHaveLength(2);
-    expect([...row.querySelector('.ptacts')!.children].every((c) => c.tagName === 'BUTTON')).toBe(true);
-    expect(within(row).getByRole('button', { name: 'Keep Renew the passport' })).toHaveTextContent(/^Keep$/);
-    expect(within(row).getByRole('button', { name: 'Drop Renew the passport' })).toHaveTextContent(/^Drop$/);
+    const row = within(list(sheet, 'To schedule')).getByText('One offs · 45m').closest('li')!;
+    // The question is the row question's own words, so the row's line doesn't say it again, and no times are offered.
+    const asks = within(row).getByRole('group', { name: 'Still want this? Renew the passport' });
+    expect(asks).toHaveClass('rowq');
+    expect(within(asks).getByText('Still want this?')).toBeVisible();
+    expect(row.querySelector('.ptacts')).toBeNull();
+    expect(within(asks).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep', 'Drop']);
+    expect(within(row).getByRole('button', { name: 'Keep: Renew the passport' })).toHaveTextContent(/^Keep$/);
+    // Neither filled: Keep outlined, Drop in danger.
+    expect(within(row).getByRole('button', { name: 'Keep: Renew the passport' })).not.toHaveClass('pri');
+    expect(within(row).getByRole('button', { name: 'Drop: Renew the passport' })).toHaveClass('danger');
+    expect(within(row).getByRole('button', { name: 'Drop: Renew the passport' })).toHaveTextContent(/^Drop$/);
   });
 
-  it("a row's name opens the task's popup", async () => {
+  it("a row's name opens the task's popup, over the sheet", async () => {
     await open(morning, { layout: 'phone' });
     const sheet = await plan('phone');
     await userEvent.click(within(list(sheet, 'For today')).getByRole('button', { name: 'Buy stamps' }));
@@ -187,7 +192,7 @@ describe('Plan today', () => {
         await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Plan today' })).toBeNull());
         expect(await screen.findByText('Placing Renew the passport, 45m')).toBeVisible();
       } else {
-        expect(await screen.findByRole('group', { name: 'Placing Renew the passport' })).toBeVisible();
+        expect(await screen.findByRole('region', { name: 'Placing Renew the passport' })).toBeVisible();
       }
       const handle = await screen.findByRole('slider', { name: /^Time for Renew the passport, being placed/ });
       expect(handle).toHaveFocus();
@@ -270,15 +275,15 @@ describe('Plan today', () => {
   it("on phone, the footer's row waits on today while the card to plan the week is full size, shows on the other days, and on today once it's skipped", async () => {
     await renderScreen('today', { now: NOW, zone: ZONE, layout: 'phone', seed: morning });
     expect(await screen.findByRole('button', { name: 'Start planning' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /^(This|Next) week: \d+ to schedule/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /\d+ (this|next) week/ })).toBeNull();
     // The card is only on today, so another day's footer keeps its way to the week's To schedule.
     const strip = await screen.findByRole('group', { name: 'Choose a day' });
     await userEvent.click(within(strip).getByRole('button', { name: /^Tue Nov 3/ }));
-    expect(await screen.findByRole('button', { name: /^This week: \d+ to schedule/ })).toBeVisible();
+    expect(await screen.findByRole('button', { name: /\d+ this week/ })).toBeVisible();
     await userEvent.click(within(strip).getByRole('button', { name: /^Mon Nov 2/ }));
     expect(await screen.findByRole('button', { name: 'Start planning' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /^(This|Next) week: \d+ to schedule/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /\d+ (this|next) week/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
-    expect(await screen.findByRole('button', { name: /^(This|Next) week: \d+ to schedule/ })).toBeVisible();
+    expect(await screen.findByRole('button', { name: /\d+ (this|next) week/ })).toBeVisible();
   });
 });

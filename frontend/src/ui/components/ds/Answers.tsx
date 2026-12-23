@@ -3,7 +3,7 @@
 // still to answer.
 
 import { useId } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { answerWord } from '../../../core/answered';
 import type { BlockAnswer } from '../../../core/answered';
 import { Button } from './Button';
@@ -14,11 +14,12 @@ const ICONS: Record<BlockAnswer, IconName> = { done: 'done', partly: 'partly', n
 
 /**
  * Icon-and-word buttons, each named word first with the block, "Done: Write the report". `filled` is the one that
- * takes the view's fill, when this set holds it, such as the top row of the blocks-to-answer sheet.
+ * takes the view's fill, when this set holds it, such as the top row of the blocks-to-answer sheet. With no name they
+ * answer several blocks at once, each named by its word alone.
  */
-export function AnswerButtons(props: { name: string; practice?: boolean; onAnswer(answer: BlockAnswer): void; filled?: BlockAnswer; compact?: boolean }) {
+export function AnswerButtons(props: { name?: string; practice?: boolean; onAnswer(answer: BlockAnswer): void; filled?: BlockAnswer; compact?: boolean; disabled?: boolean }) {
   return (
-    <div className="answerbtns" role="group" aria-label={`Answer ${props.name}`}>
+    <div className="answerbtns" role="group" aria-label={props.name ? `Answer ${props.name}` : 'Answer'}>
       {(['done', 'partly', 'notdone'] as const).map((a) => {
         const word = answerWord(a, props.practice);
         return (
@@ -27,7 +28,10 @@ export function AnswerButtons(props: { name: string; practice?: boolean; onAnswe
             variant={props.filled === a ? 'primary' : 'secondary'}
             size={props.compact ? 'compact' : 'default'}
             icon={ICONS[a]}
-            aria-label={`${word}: ${props.name}`}
+            aria-label={props.name && `${word}: ${props.name}`}
+            data-answer={a}
+            type="button"
+            disabled={props.disabled}
             onClick={() => props.onAnswer(a)}
           >
             {word}
@@ -63,21 +67,27 @@ export function Stepper(props: {
   label?: string;
   labelledBy?: string;
   autoFocus?: boolean;
+  /** Uneven steps, such as an estimate's, in place of `step`'s even ones. */
+  steps?: readonly number[];
+  /** The group, which takes focus (tabindex -1) when a step opens on it. */
+  ref?: Ref<HTMLDivElement>;
 }) {
   const { value, step, min, max } = props;
   const of = props.name ? `: ${props.name}` : '';
-  const atMin = value - step < min;
-  const atMax = value + step > max;
+  const down = props.steps ? props.steps.filter((m) => m < value).at(-1) : value - step;
+  const up = props.steps ? props.steps.find((m) => m > value) : value + step;
+  const atMin = down === undefined || down < min;
+  const atMax = up === undefined || up > max;
   return (
-    <div className="numstepper" role="group" aria-label={props.label} aria-labelledby={props.labelledBy}>
-      <Button variant="icon" outlined icon="minus" label={`${props.less}${of}`} aria-disabled={atMin || undefined} autoFocus={props.autoFocus} onClick={() => !atMin && props.onChange(value - step)} />
+    <div ref={props.ref} className="numstepper" role="group" aria-label={props.label} aria-labelledby={props.labelledBy} tabIndex={-1}>
+      <Button variant="icon" outlined icon="minus" type="button" label={`${props.less}${of}`} aria-disabled={atMin || undefined} autoFocus={props.autoFocus} onClick={() => !atMin && props.onChange(down!)} />
       <span className="stepvalue">
         <span aria-hidden="true">{props.shown(value)}</span>
         <span className="sr" role="status">
           {props.said(value)}
         </span>
       </span>
-      <Button variant="icon" outlined icon="plus" label={`${props.more}${of}`} aria-disabled={atMax || undefined} onClick={() => !atMax && props.onChange(value + step)} />
+      <Button variant="icon" outlined icon="plus" type="button" label={`${props.more}${of}`} aria-disabled={atMax || undefined} onClick={() => !atMax && props.onChange(up!)} />
     </div>
   );
 }

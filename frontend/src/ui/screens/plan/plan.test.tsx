@@ -364,10 +364,10 @@ describe('This week on Plan', () => {
   it('on phone, a This week row says the week, what is due and what was missed, and opens Today with To schedule', async () => {
     const t = await page('phone', { seed: week });
     const row = await screen.findByRole('button', { name: /^This week, / });
-    expect(row).toHaveAccessibleName('This week, Nov 2 to 8, Planned. Due: Bake a test loaf, Fri Nov 6. 1 missed block. Today, with To schedule');
+    expect(row).toHaveAccessibleName('This week, Nov 2 to 8, Planned. Due: Bake a test loaf, Fri Nov 6. 1 block to answer. Today, with To schedule');
     expect(row).toHaveTextContent('Nov 2 to 8 · Planned');
     expect(row).toHaveTextContent('Due: Bake a test loaf, Fri Nov 6');
-    expect(row).toHaveTextContent('1 missed block');
+    expect(row).toHaveTextContent('1 block to answer');
     // Under the stretch card, before the projects.
     const card = screen.getByRole('region', { name: 'This stretch' });
     expect(card.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -399,7 +399,7 @@ describe('This week on Plan', () => {
     expect(meter.querySelector('.stdone')).not.toBeNull();
     expect(meter.querySelector('.stplanned')).not.toBeNull();
     expect(meter.querySelector('.stmtick')).not.toBeNull();
-    await userEvent.click(within(card).getByRole('button', { name: '1 missed block' }));
+    await userEvent.click(within(card).getByRole('button', { name: '1 block to answer' }));
     expect(t.nav().route).toMatchObject({ area: 'today', params: { open: 'to-schedule' } });
   });
 

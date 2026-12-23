@@ -84,7 +84,7 @@ async function start(page: Page, scheme: 'light' | 'dark', phone: boolean, keepM
   const nav = page.getByRole('navigation', { name: 'Main' });
   await expect(nav.getByRole('button', { name: 'Today', exact: true })).toHaveAttribute('aria-current', 'page');
   if (!phone && !keepMissed) {
-    await expect(page.getByRole('dialog', { name: '2 missed blocks' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: '2 blocks to answer' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
@@ -101,13 +101,13 @@ for (const scheme of ['light', 'dark'] as const) {
     // what's waiting.
     if (phone) {
       // On today the row opens Plan today, which starts with them.
-      await dialog(page, 'Plan today', () => page.getByRole('button', { name: '2 missed blocks to check in on' }).click());
-      await page.getByRole('button', { name: '2 missed blocks to check in on' }).click();
-      await dialog(page, '2 missed blocks', () => page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: 'Review' }).click());
+      await dialog(page, 'Plan today', () => page.getByRole('button', { name: /2 (blocks )?to answer/ }).click());
+      await page.getByRole('button', { name: /2 (blocks )?to answer/ }).click();
+      await dialog(page, '2 blocks to answer', () => page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: /^Answer/ }).click());
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
     } else {
-      await dialog(page, '2 missed blocks', () => Promise.resolve());
+      await dialog(page, '2 blocks to answer', () => Promise.resolve());
     }
     await check(page, 'Today');
     expect(errors).toEqual([]);

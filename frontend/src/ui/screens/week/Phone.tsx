@@ -17,6 +17,7 @@ import { SLIDER_STEP } from '../../components/EstimateSlider';
 import type { Slot, SlotContext, Work } from '../../../core/slots';
 import type { LocalDate, Minutes } from '../../../core/types';
 import { useNav } from '../../app/nav';
+import { useLargeText } from '../../app/largeText';
 import { useApp, useQuery } from '../../app/store';
 import { usePlanningActions } from '../../components/planning/usePlanning';
 import { DayPager } from '../../components/week/DayPager';
@@ -44,6 +45,7 @@ import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
 import type { Shortened } from '../../components/editors/SplitAsk';
 import { useWeekActions } from './useWeekActions';
 import { BlockPopup } from '../practice';
+import { ActionBar } from '../../components/ds/Bars';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 
@@ -131,6 +133,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
   const act = useWeekActions();
   const planning = usePlanningActions();
   const isThis = offset === 0;
+  const big = useLargeText();
   const now = clock.now();
   const day0 = today(clock);
   const nowMin = localMinutes(now, clock.zone());
@@ -191,9 +194,9 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
   /** Choose a time on a card: its block waits at its first suggested time, ready to drag. */
   const chooseTime = (item: LaneItem) => startPlacing({ mode: 'place', item, length: item.length, fromDrawer: false }, item.offers[0] ? { ...item.offers[0] } : null);
 
-  // Find a time or Place on calendar from Today: the task's block waits at its best time, ready to drag; Choose a time
-  // on a card with no task row, such as a practice's session, places that card. Choose another time for planning: its
-  // block waits at the time it was given or carried to, on today if that day has gone, and focus goes to it.
+  // Choose a time on work waiting in To schedule: its block waits at its first suggested time and own length, ready to
+  // drag. Find a time or Place on calendar from Today: the task's block waits at its best time. Choose a time for
+  // planning: its block waits at the time it was given or carried to, on today if that day has gone. Focus goes to it.
   const focusBlock = useRef(false);
   useEffect(() => {
     if (!props.place) return;
@@ -206,13 +209,24 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       focusBlock.current = true;
       return;
     }
-    const row = model.addGroups.flatMap((g) => g.rows).find((r) => r.task.id === props.place);
     const waiting = model.unscheduled.find((x) => x.id === props.place);
-    if (row) startPlacing({ mode: 'place', item: rowItem(row), length: Math.min(row.left, FIRST_BLOCK_MIN), fromDrawer: false }, null);
-    else if (waiting) chooseTime(waiting);
+    const row = model.addGroups.flatMap((g) => g.rows).find((r) => r.task.id === props.place);
+    if (waiting) chooseTime(waiting);
+    else if (row) startPlacing({ mode: 'place', item: rowItem(row), length: Math.min(row.left, FIRST_BLOCK_MIN), fromDrawer: false }, null);
+    // Focused, its block scrolls into view.
+    focusBlock.current = !!(waiting || row);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.place]);
   const root = useRef<HTMLDivElement>(null);
+  // The page keeps room for the placing bar as tall as its words make it, so the block focused stops clear of it.
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = bar.current;
+    const pane = el?.closest<HTMLElement>('.pane');
+    if (!el || !pane) return;
+    pane.style.setProperty('--placebar', `${pane.getBoundingClientRect().bottom - el.getBoundingClientRect().top}px`);
+    return () => void pane.style.removeProperty('--placebar');
+  }, [placing, big]);
   useEffect(() => {
     const block = focusBlock.current && root.current?.querySelector<HTMLElement>('.dragblock.draft');
     if (!block) return;
@@ -353,6 +367,8 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
           {nextFit ? `. Next: ${formatWeekday(nextFit)}` : ' or any other day.'}
         </button>
       )}
+      {/* At the largest text the bar keeps to the time, so the day shows over it, and what's being placed is said here. */}
+      {big && <p className="strong wkhint" aria-hidden="true">{placingText}</p>}
       <p className="small quiet wkhint holdhint">Hold the block, then drag it to any time, or pick another day above. Hold its bottom edge and drag to change its length.</p>
       <div className="card wkdaycard">
         <DragDay
@@ -376,20 +392,24 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
     </div>
   );
   const placingTray = placing && at && (
-    <div className="tray dragbar">
+    <div ref={bar} className="tray dragbar">
       <div role="status">
         <div className="strong">{`${dayName(at.date)}, ${slotRange(at)}`}</div>
-        <div className="small">{placingText}</div>
+        <div className={big ? 'sr' : 'small'}>{placingText}</div>
         {placingNote && <div className="small">{placingNote}</div>}
       </div>
-      <div className="row">
-        <Button variant="primary" size="compact" className="grow" type="button" disabled={locked} onClick={() => void finishPlacing()}>
-          {placing.mode === 'move' ? 'Move here' : 'Place here'}
-        </Button>
-        <Button size="compact" type="button" onClick={cancelPlacing}>
-          Cancel
-        </Button>
-      </div>
+      <ActionBar
+        secondary={
+          <Button type="button" onClick={cancelPlacing}>
+            Cancel
+          </Button>
+        }
+        primary={
+          <Button variant="primary" type="button" disabled={locked} onClick={() => void finishPlacing()}>
+            {placing.mode === 'move' ? 'Move here' : 'Place here'}
+          </Button>
+        }
+      />
     </div>
   );
   const sheets = (
@@ -443,7 +463,9 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       heading: words,
       menu: [
         // A planned week changes in planning, on Schedule, which places nothing for planning itself.
-        ...(isThis && model.thisPlanned && !placing ? [{ id: 'week.change', label: "Change this week's plan", icon: 'pen' as const }] : []),
+        ...((isThis || offset === 1) && data.weekPlans.some((p) => p.week_start === data.week && p.finished_at) && !placing
+          ? [{ id: 'week.change', label: `Change ${isThis ? 'this' : 'next'} week's plan`, icon: 'pen' as const }]
+          : []),
         ...(!placing && resetShown(data, offset, now) ? [{ id: 'week.reset', label: `Reset ${offset === 0 ? 'this' : 'next'} week's plan`, icon: 'undo' as const }] : []),
         ...(offset <= 0 ? [{ id: 'week.analytics', label: isThis ? "See this week's analytics" : "See that week's analytics", icon: 'week' as const }] : []),
         // Today's card plans next week from Friday; before then, and until it's planned, it's here.

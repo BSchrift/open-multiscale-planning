@@ -1,0 +1,1 @@
+Rows in To schedule now start with a mark that shows each item's kind.

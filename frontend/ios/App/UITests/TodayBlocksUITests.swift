@@ -73,23 +73,25 @@ final class TodayBlocksUITests: ShellTestCase {
         // The block that ended half an hour ago asks on itself: a tap selects it with its answers, and Not done sends the
         // task to To schedule.
         app.tapWeb(anyStartingWith: "Feed the starter, ", until: app.webButton("Not done"))
-        app.tapWeb("Not done", until: app.webText("Added to To schedule."))
+        app.tapWeb("Not done", until: app.webText("Answered Feed the starter with Not done and moved it to To schedule."))
         // Its name starts with the Not done it shows.
         let answered = app.webElement(startingWith: "Not done, Feed the starter, ")
         exists(answered)
 
-        // To schedule waits in the sheet behind the strip footer's count, at the top of the page. The task is a card there
-        // whose name says why, and it opens to its best times, as "Tue 5pm to 6pm", one of which places it at once. The
-        // sheets hide the toast that says so from the tree, so the card going shows it's placed, and the count with it
-        // once the sheet is closed. The count says first which week it counts.
+        // To schedule waits in the sheet behind the strip footer's count, at the top of the page, through the link at the
+        // end of the Plan today the count opens on today. The task is a row there whose line says why, and it opens its
+        // popup to its best times, as "Tue, 5pm", one of which places it at once. The sheets hide the toast that says so
+        // from the tree, so the row going shows it's placed, and the count with it once the sheet is closed.
         scrollTodayToTop(app)
-        let waiting = app.webElement(startingWith: "This week: 1 to schedule")
-        let card = app.webButton(startingWith: "Feed the starter, 1h, Not done today, ")
-        let best = app.labeled(startingWith: "Suggested times for Feed the starter").descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS ' to '")).firstMatch
-        app.tap(waiting, until: card)
+        let waiting = app.waitingThisWeek(1)
+        let card = app.webButton("Feed the starter")
+        let best = app.page.descendants(matching: .any)
+            .matching(NSPredicate(format: "label ENDSWITH 'm: Feed the starter' OR label ENDSWITH 'today: Feed the starter'")).firstMatch
+        app.openToSchedule(waiting)
+        exists(app.labeled(startingWith: "1 hour, Not done today"))
         app.tap(card, until: best)
         app.tap(best)
+        gone(best)
         gone(card)
         app.tapLabeled("Close")
         gone(waiting)
@@ -163,16 +165,16 @@ final class TodayBlocksUITests: ShellTestCase {
 
     func testMissedBlocksFromAnEarlierDayShareASheetFromTodaysWaitingRowAnsweredByRowOrSelectionThatASwipeDownPutsAway() {
         // Five blocks yesterday went unanswered. On the phone a day's own blocks ask on themselves, so the sheet is for
-        // earlier days', behind the strip footer's row of what's waiting, at the top of the page, and its Review.
+        // earlier days', behind the strip footer's row of what's waiting, at the top of the page, and its Answer.
         let app = launchApp(seed: "Seed missed yesterday", toastsStay: true)
-        let waiting = app.labeled("5 missed blocks to check in on")
+        let waiting = app.labeled("5 blocks to answer")
         exists(waiting)
         scrollTodayToTop(app)
-        let review = app.webButton("Review")
-        app.tap(waiting, until: review)
-        app.tap(review, until: app.labeled("5 missed blocks"))
+        let answer = app.webButton(startingWith: "Answer: ")
+        app.tap(waiting, until: answer)
+        app.tap(answer, until: app.labeled("5 blocks to answer"))
 
-        app.tapLabeled("Not done: Mix the dough", until: app.labeled("4 missed blocks"))
+        app.tapLabeled("Not done: Mix the dough", until: app.labeled("4 blocks to answer"))
         gone(app.labeled("Not done: Mix the dough"))
 
         // Select ticks rows, as switches here, and Partly asks how much is left of each before it saves them together.
@@ -183,35 +185,34 @@ final class TodayBlocksUITests: ShellTestCase {
             reads(tick, "1")
         }
         app.tapLabeled("Partly", until: app.labeled("How much is left?"))
-        app.tapLabeled("Save 2 answers", until: app.labeled("2 missed blocks"))
+        app.tapLabeled("Save 2 answers", until: app.labeled("2 blocks to answer"))
 
-        // A swipe down from the sheet's top strip, above its heading, puts it away, as Later does, and the footer's row,
+        // A swipe down from the sheet's top strip, above its heading, puts it away, as Close does, and the footer's row,
         // which now counts what's to schedule first, brings it back.
-        let sheet = app.labeled(startingWith: "2 missed blocks,")
+        let sheet = app.labeled(startingWith: "2 blocks to answer,")
         exists(sheet)
         let strip = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 8))
         strip.press(forDuration: 0.1, thenDragTo: strip.withOffset(CGVector(dx: 0, dy: 200)))
         gone(sheet)
         // Focus going back as a sheet closes can scroll the page, so the footer is brought back to the top first.
         scrollTodayToTop(app)
-        app.tap(element(app, endingWith: "2 missed blocks to check in on"), until: review)
-        app.tap(review, until: sheet)
+        app.tap(element(app, endingWith: "2 to answer"), until: answer)
+        app.tap(answer, until: sheet)
 
         // Answering the last row closes the sheet, so its toast shows. Undo brings that block back, on its own now, so
         // Review asks it in the end prompt, whose Done answers it.
-        app.tapLabeled("Done: Shape the dough", until: app.labeled("1 missed block"))
-        app.tapLabeled("Done: Proof the loaf", until: app.webText("Proof the loaf: done."))
-        let one = element(app, endingWith: "1 missed block to check in on")
+        app.tapLabeled("Done: Shape the dough", until: app.labeled("1 block to answer"))
+        app.tapLabeled("Done: Proof the loaf", until: app.webText("Answered Proof the loaf with Done."))
+        let one = element(app, endingWith: "1 to answer")
         app.tapLabeled("Undo", until: one)
         let prompt = app.webButton("Answer later")
         scrollTodayToTop(app)
-        app.tap(one, until: review)
-        app.tap(review, until: prompt)
+        app.tap(one, until: answer)
+        app.tap(answer, until: prompt)
         app.tapWeb("Done")
         gone(prompt)
-        // Nothing's left to check in on, and the one not done and the two partly done wait in To schedule. The count says
-        // first which week it counts.
-        exists(app.labeled("This week: 3 to schedule"))
+        // Nothing's left to check in on, and the one not done and the two partly done wait in To schedule.
+        exists(app.waitingThisWeek(3))
     }
 
     func testAnUnplannedDayOffersNextUpAndTheWeeksPlanningSkipsWithUndoAndBothStayAfterARestart() {

@@ -43,6 +43,8 @@ import {
   STATES,
   Stepper,
   TimeNav,
+  ToScheduleList,
+  toScheduleState,
   Timeline,
   Toggle,
   Tooltip,
@@ -613,6 +615,80 @@ describe('answering', () => {
     expect(within(group).getByRole('status')).toHaveTextContent('50 minutes left');
     expect(screen.getByRole('button', { name: '5 minutes more: Write the report' })).toHaveAttribute('aria-disabled', 'true');
   });
+
+  it('Stepper takes uneven steps, as an estimate does, and inside a form its buttons never submit it', async () => {
+    const submit = vi.fn((event: { preventDefault(): void }) => event.preventDefault());
+    function Step() {
+      const [v, setV] = useState(60);
+      return (
+        <form onSubmit={submit}>
+          <Stepper value={v} onChange={setV} step={5} steps={[15, 30, 60, 120]} min={15} max={120} shown={(m) => `${m}m`} said={(m) => `${m} minutes left`} less="Less" more="More" label="Time left" />
+        </form>
+      );
+    }
+    render(<Step />);
+    const group = screen.getByRole('group', { name: 'Time left' });
+    await userEvent.click(within(group).getByRole('button', { name: 'More' }));
+    expect(within(group).getByRole('status')).toHaveTextContent('120 minutes left');
+    expect(within(group).getByRole('button', { name: 'More' })).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(within(group).getByRole('button', { name: 'Less' }));
+    await userEvent.click(within(group).getByRole('button', { name: 'Less' }));
+    expect(within(group).getByRole('status')).toHaveTextContent('30 minutes left');
+    expect(submit).not.toHaveBeenCalled();
+  });
+});
+
+describe('RowQuestion', () => {
+  it('in a list of several, names its group and each button for its row', () => {
+    render(<RowQuestion question="Still want this?" name="Renew the passport" keep="Keep" drop="Drop" onKeep={() => undefined} onDrop={() => undefined} />);
+    const asks = screen.getByRole('group', { name: 'Still want this? Renew the passport' });
+    expect(within(asks).getByRole('button', { name: 'Keep: Renew the passport' })).toHaveTextContent(/^Keep$/);
+    expect(within(asks).getByRole('button', { name: 'Drop: Renew the passport' })).toHaveClass('danger');
+  });
+});
+
+describe('ToScheduleList', () => {
+  const rake = { id: 't1', title: 'Rake the leaves', kind: 'oneoff', meta: '1h', metaSaid: '1 hour, One off' } as const;
+  const waiting = { today: 1, week: 3, since: false };
+  const card = (at: Partial<typeof waiting> & { folded?: boolean; kept?: boolean } = {}) =>
+    render(<ToScheduleList as="card" waiting={{ ...waiting, ...at }} onWeek={() => undefined} since={<p>Since you planned</p>} end={<button type="button">Change</button>} groups={[{ label: 'Any day', unheaded: true, items: [rake] }]} />);
+
+  it("opens a row from its title, its meta beside it in full words, with a press for a held drag", async () => {
+    const [press, open] = [vi.fn(), vi.fn()];
+    render(<ToScheduleList groups={[{ label: 'Any day', note: 'Nov 2', items: [rake] }]} onOpen={(x) => open(x.id)} onPress={(x) => press(x.id)} />);
+    const group = screen.getByRole('region', { name: 'Any day' });
+    expect(within(group).getByRole('heading', { name: 'Any day Nov 2' })).toBeVisible();
+    await userEvent.click(within(group).getByRole('button', { name: 'Rake the leaves' }));
+    expect(open).toHaveBeenCalledWith('t1');
+    expect(press).toHaveBeenCalledWith('t1');
+    expect(within(group).getByText('1 hour, One off')).toBeInTheDocument();
+  });
+
+  it("holds desktop Today's four states: its rows, its head line alone, folded beside Plan today, and left out", () => {
+    expect([toScheduleState(waiting), toScheduleState({ ...waiting, today: 0 }), toScheduleState({ ...waiting, folded: true }), toScheduleState({ today: 0, week: 0, since: false })]).toEqual(['full', 'head', 'folded', 'out']);
+    card();
+    const full = screen.getByRole('region', { name: 'To schedule' });
+    expect(within(full).getByRole('listitem')).toBeVisible();
+    expect(full.lastElementChild).toHaveTextContent('Change');
+    cleanup();
+    card({ folded: true });
+    const folded = screen.getByRole('region', { name: 'To schedule' });
+    expect(folded.children).toHaveLength(1);
+    expect(folded).toHaveTextContent('1 today · 3 this week');
+    expect(within(folded).getByRole('button', { name: 'Change' })).toBeVisible();
+    cleanup();
+    card({ today: 0, week: 0 });
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  it("as Week's band holds its title, its count and its cards in one row", async () => {
+    const open = vi.fn();
+    render(<ToScheduleList as="band" count="1 · 1h" empty="Everything this week is on the calendar." groups={[{ items: [{ ...rake, said: 'Rake the leaves, 1h, One off' }] }]} onOpen={(x) => open(x.id)} />);
+    const band = screen.getByRole('region', { name: 'To schedule' });
+    expect([...band.children].map((el) => el.tagName)).toEqual(['H2', 'DIV']);
+    await userEvent.click(within(band).getByRole('button', { name: 'Rake the leaves, 1h, One off' }));
+    expect(open).toHaveBeenCalledWith('t1');
+  });
 });
 
 describe('ChoiceField', () => {
@@ -933,7 +1009,9 @@ describe('the layer stack', () => {
       );
       const main = container.querySelector('main')!;
       await userEvent.click(screen.getByRole('button', { name: 'Open' }));
-      const layer = (screen.queryByRole('dialog', { name: 'Layer' }) ?? screen.getByRole('menu', { name: 'Layer' })) as HTMLElement;
+      const opened = (screen.queryByRole('dialog', { name: 'Layer' }) ?? screen.getByRole('menu', { name: 'Layer' })) as HTMLElement;
+      // On phone a menu is in a sheet, with its head.
+      const layer = opened.closest<HTMLElement>('.imenu') ?? opened;
       expect(topLayer()).toBe(layer);
       expect(layer).not.toHaveAttribute('aria-modal');
       expect(main).toHaveAttribute('inert');

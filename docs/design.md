@@ -340,7 +340,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the time as the slider does; a tap outside, VoiceOver's escape or Esc closes it and focus comes back to the value. An
   app installed before the wheel keeps the field.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
-  opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
+  opens. On desktop it hangs at a point in the popover look, on phone it's a sheet of 44pt rows under a sheet's head, at
+  every text size; the Mac app draws the same items as macOS's own menu
   (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
   where it's shown but never registered: the screen handles the key itself. It has no type-to-select and shows labels
   only, so a list to search or one with a second line per row is a `SearchList` in a `Popover` instead. It's drawn at
@@ -443,7 +444,8 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   One that says Couldn't stays until the next action. An `action` other than Undo needs `stay`, and a lasting way to the
   same thing, listed in `TOAST_ACTIONS` (styles/designRules.ts). A toast for a change made with a key, a screen reader or
   a switch stays until the next action, as 5 seconds is too short to reach its Undo.
-- **`TimeOffers`**: every list of suggested times: a group of compact buttons in the order offered, each named in full.
+- **`TimeOffers`**: every list of suggested times: a group of compact buttons in the order offered, each named in full,
+  then Choose a time, quiet, where placing by hand is offered.
 - **`ChoiceField`**: the one way to choose one of several values, replacing the native selects: up to three short ones
   are an inline Segmented on its `--wash` track; options that read as sentences, and every Segmented at large text, the
   stacked form, one 44pt option per line, each with a line of detail under its words where it needs one; more than
@@ -458,8 +460,12 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   offs first, then each goal over its projects, their milestones and its own tasks, with a search over every name and Add
   project and Add practice at its foot. `PlaceList` is the list alone, for select mode's Add to…. Its rows are
   SearchList's options, so focus stays in the search.
-- **`ToScheduleList`**: the work still to place: one row each with its KindMark, grouped, each a drag source with its
-  Schedule… tap path, and one empty line; `variant="card"` for Week's one-row band and the Schedule step.
+- **`ToScheduleList`**: the work still to place, wherever it's listed. As rows, grouped, each led by its KindMark, its title
+  opening its popup, its meta beside it in full words, with one action at its end or controls on a line under it: the
+  phone's sheets, Plan today and the Schedule step. `as="card"` is desktop Today's card in its four states
+  (`toScheduleState`): its rows with Change this week's plan under them, its head line alone when only later work waits,
+  folded beside Plan today, and left out with nothing waiting. `as="band"` is Week's one row: the title, the count and the
+  cards, which scroll sideways when they don't fit.
 - **`CalendarPage`**, **`PlacingBar`** and **`NowMarker`**: one calendar page for desktop Today, Week and the Schedule
   step (a compact sticky head, the grid filling the window as a named region that scrolls, sticky day headings). The
   placing bar is pinned to the bottom of every calendar on both layouts in the floating look (`--raised`, a 1px `--line`

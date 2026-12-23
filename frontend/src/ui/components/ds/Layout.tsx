@@ -2,7 +2,7 @@
 // list row, and what a list shows when it's empty or couldn't load.
 
 import { useId } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import './parts.css';
@@ -26,13 +26,22 @@ export function PageLayout(props: { aside?: ReactNode; asideLabel?: string; chil
 
 /**
  * A section card on the ground, named by its heading at Heading size, with one meta line under it and one trailing
- * action beside it. `actions` is the older name for the trailing slot.
+ * action beside it. `actions` is the older name for the trailing slot. `ref` and `tabIndex` let focus land on it.
  */
-export function Card(props: { title?: string; meta?: ReactNode; action?: ReactNode; actions?: ReactNode; className?: string; children: ReactNode }) {
+export function Card(props: {
+  title?: string;
+  meta?: ReactNode;
+  action?: ReactNode;
+  actions?: ReactNode;
+  className?: string;
+  ref?: Ref<HTMLElement>;
+  tabIndex?: number;
+  children: ReactNode;
+}) {
   const id = useId();
   const action = props.action ?? props.actions;
   return (
-    <section className={`card${props.className ? ` ${props.className}` : ''}`} aria-labelledby={props.title ? id : undefined}>
+    <section ref={props.ref} tabIndex={props.tabIndex} className={`card${props.className ? ` ${props.className}` : ''}`} aria-labelledby={props.title ? id : undefined}>
       {(props.title || action) && (
         <div className="cardhead">
           <div className="cardheadtext">
@@ -90,17 +99,21 @@ export function ListRow(
     /** What the row's marks say, in words: 'has details', 'done', 'dropped'. */
     states?: readonly string[];
     onOpen?(): void;
+    /** Its title opens a popup or dialog. */
+    popup?: boolean;
+    /** The step being done, in a list worked through one by one. */
+    current?: boolean;
     className?: string;
   } & ({ trailing?: ReactNode; goes?: never } | { goes: 'page' | 'list'; trailing?: never }),
 ) {
   const said = props.states?.length ? <span className="sr">{`, ${props.states.join(', ')}`}</span> : null;
   return (
-    <div className={`lrow${props.leading || props.time ? ' lead' : ''}${props.time ? ' timed' : ''}${props.onOpen ? ' opens' : ''}${props.className ? ` ${props.className}` : ''}`}>
+    <div className={`lrow${props.leading || props.time ? ' lead' : ''}${props.time ? ' timed' : ''}${props.onOpen ? ' opens' : ''}${props.current ? ' cur' : ''}${props.className ? ` ${props.className}` : ''}`}>
       {props.time && <span className="lrowtime">{props.time}</span>}
       {props.leading && <span className="lrowlead">{props.leading}</span>}
       <div className="lrowmain">
         {props.onOpen ? (
-          <button type="button" className="lrowtitle" onClick={props.onOpen} aria-haspopup={props.goes === 'list' ? 'dialog' : undefined}>
+          <button type="button" className="lrowtitle" onClick={props.onOpen} aria-current={props.current ? 'step' : undefined} aria-haspopup={props.popup || props.goes === 'list' ? 'dialog' : undefined}>
             {props.title}
             {said}
           </button>

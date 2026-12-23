@@ -8,7 +8,8 @@
 // left, as Partly at the end does. A practice's block has only Mark done now, which already logs just the time spent,
 // and a practice has no time left to place.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
+import { PlacingHolds } from '../../components/ds/fill';
 import { webAddress } from '../../../core/attachments';
 import { currentBlock, isPaused, nextBlock, pauseWords, ringFill, timeLeftMs, timeSpentMs } from '../../../core/blocks';
 import { formatTime, instantMs } from '../../../core/dates';
@@ -178,6 +179,8 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
   const { clock } = useApp();
   const now = useNow(1000);
   const actions = useBlockActions();
+  // While something's placed by hand, Place here holds the view's fill.
+  const held = useContext(PlacingHolds);
   const head = useRef<HTMLHeadingElement>(null);
   // Start, Start early and Do next block instead go once pressed, so focus moves to the card's heading, not the page.
   const thenFocus = (done: Promise<unknown>) => void done.then(() => head.current?.focus());
@@ -278,7 +281,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
           <div className="row">
             {!started && (
               <>
-                <Button variant="primary" className={phone ? ' grow' : ''} type="button" disabled={actions.pending} onClick={() => thenFocus(actions.start(cur))}>
+                <Button variant={held ? 'secondary' : 'primary'} className={phone ? ' grow' : ''} type="button" disabled={actions.pending} onClick={() => thenFocus(actions.start(cur))}>
                   Start
                 </Button>
                 {next && (
@@ -306,7 +309,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
           <BlockName block={next} />
         </h2>
         <div className="row">
-          <Button variant={phone ? 'primary' : 'secondary'} type="button" disabled={actions.pending} onClick={() => thenFocus(actions.startEarly(next))}>
+          <Button variant={phone && !held ? 'primary' : 'secondary'} type="button" disabled={actions.pending} onClick={() => thenFocus(actions.startEarly(next))}>
             Start early
           </Button>
         </div>

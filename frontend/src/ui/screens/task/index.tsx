@@ -42,6 +42,7 @@ import { useToast } from '../../components/Toast';
 import { datesError, datesFields, TaskDates } from './TaskDates';
 import type { DatesFor } from './TaskDates';
 import { TaskActions } from './TaskActions';
+import { PopupSections } from './sections';
 import { PopupShell } from './PopupShell';
 import './task.css';
 import { Button, TagField, useTagList } from '../../components/ds';
@@ -116,14 +117,15 @@ function moveFields(place: Place): Fields<'task'> {
 const datesFor = (place: string): DatesFor => (place === INBOX ? 'inbox' : place === ONE_OFFS ? 'one_off' : place.startsWith('b:') ? 'backlog' : 'project');
 
 export default function Screen(props: ScreenProps) {
-  return <TaskPopupFor id={props.params.task ?? ''} note={props.params.note} here={props.params.here} close={props.close} />;
+  // Opened from To schedule, its To schedule section comes first, in the order every popup shares.
+  return <TaskPopupFor id={props.params.task ?? ''} note={props.params.note} here={props.params.here} close={props.close} schedule={props.params.schedule} week={props.params.week} />;
 }
 
 /**
  * The popup, for a calendar that draws it itself, opened from one of its blocks: block is that block's section, whose
  * actions can reach back into the calendar, such as Move.
  */
-export function TaskPopupFor(props: { id: string; note?: string | undefined; here?: string | undefined; close(): void; block?: ReactNode }) {
+export function TaskPopupFor(props: { id: string; note?: string | undefined; here?: string | undefined; close(): void; block?: ReactNode; schedule?: string | undefined; week?: string | undefined }) {
   const { id, close } = props;
   const data = useQuery((sql, clock) => loadTask(sql, id, clock.zone()), [id]).data;
   // Deleted, here or on another device, it has nothing left to show.
@@ -144,6 +146,8 @@ export function TaskPopupFor(props: { id: string; note?: string | undefined; her
       here={props.here}
       close={close}
       block={props.block}
+      schedule={props.schedule}
+      week={props.week}
     />
   );
 }
@@ -204,6 +208,9 @@ function TaskPopup(props: {
   here?: string | undefined;
   close(): void;
   block?: ReactNode;
+  /** The To schedule item it was opened from, whose section comes first. */
+  schedule?: string | undefined;
+  week?: string | undefined;
 }) {
   const { task, places, close } = props;
   const { layout, clock } = useApp();
@@ -336,7 +343,7 @@ function TaskPopup(props: {
       remove={{ label: 'Delete task', run: deleteTask }}
       save={{ ref: saveRef, submit: save }}
     >
-      {props.block || <TaskActions task={task} />}
+      <PopupSections schedule={props.schedule} week={props.week} block={props.block} actions={<TaskActions task={task} offered={!!props.schedule} />} />
       {attachedFirst && attachments}
       <EstimateSlider label="Time estimate" value={estimate} onChange={setEstimate} />
       <SearchSelect

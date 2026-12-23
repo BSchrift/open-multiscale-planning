@@ -1,0 +1,1 @@
+Each answer to a block now shows its word, and minutes are set with minus and plus.

@@ -221,13 +221,10 @@ test("the Now card, or on phone a selected block's Details, a To schedule card a
 
   // On phone, To schedule is behind the waiting row.
   if (phone) await waitingSheet(page);
-  await page.getByRole('button', { name: /^Check the totals, .*, Project(, .*)?, to schedule$/ }).click();
-  const actions = phone ? page.getByRole('dialog', { name: 'Check the totals' }) : page.getByRole('group', { name: 'Check the totals' });
-  await actions.getByRole('button', { name: 'Check the totals', exact: true }).click();
+  await page.locator('.tsrow').getByRole('button', { name: 'Check the totals', exact: true }).click();
   await expect(popupOf(page, 'Check the totals')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(popupOf(page, 'Check the totals')).toHaveCount(0);
-  await actions.getByRole('button', { name: 'Close' }).click();
 
   // A block on the timeline opens it itself, on the calendar and in the list. On phone a block still to come is a slider.
   if (phone) await closeWaiting(page);

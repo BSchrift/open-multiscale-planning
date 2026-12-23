@@ -18,7 +18,8 @@ export async function isPhone(page: Page): Promise<boolean> {
 export async function todayRead(page: Page, phone?: boolean): Promise<void> {
   await expect(page.getByRole('region', { name: "Today's timeline" })).toBeVisible();
   if (phone ?? (await page.locator('[data-layout="phone"]').count()) > 0) await expect(page.locator('.tdphone')).toHaveAttribute('aria-busy', 'false');
-  else await expect(page.getByRole('region', { name: 'To schedule' }).getByText(/^(Everything this week is on the calendar\.|Nothing waiting for today\.|\d+ · )/)).toBeVisible();
+  // To schedule's card can be left out, with nothing waiting, so Today marks when it has read the week.
+  else await expect(page.locator('.today[data-week-read="true"]')).toBeVisible();
 }
 
 /** The block under way, or the next: desktop's Now card, or on phone the block raised on the day. */
@@ -128,7 +129,7 @@ export async function openStrip(page: Page): Promise<Locator> {
  * among them, and missed blocks. On today the count opens Plan today first, whose link leads there.
  */
 export async function waitingSheet(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: /\d+ to schedule|missed blocks? to check in on|^Connect Google Calendar$/ }).click();
+  await page.getByRole('button', { name: /\d+ (today|this week|next week)|\d+ (blocks? )?to answer|^Connect Google Calendar$/ }).click();
   const plan = page.getByRole('dialog', { name: 'Plan today' });
   const sheet = page.getByRole('dialog', { name: 'To schedule' });
   await expect(plan.or(sheet)).toBeVisible();
@@ -172,3 +173,6 @@ export async function answerLater(page: Page): Promise<void> {
   if ((await page.locator('[data-layout="phone"]').count()) > 0) return todayRead(page, true);
   await page.getByRole('dialog', { name: 'Block ended' }).getByRole('button', { name: 'Answer later' }).click();
 }
+
+/** The To schedule row a title is in, whichever list it's in. */
+export const rowOf = (title: Locator) => title.locator('xpath=ancestor::*[contains(concat(" ", @class, " "), " tsrow ")]');

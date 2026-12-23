@@ -1,22 +1,25 @@
-// To schedule on Today, just above the day: this week's work waiting for a time, either dated today or with no day
-// of its own. A card dragged onto the day (held first on phone) is placed where it's let go; tapped, it opens its
-// suggested times, as on Week, and Choose a time opens Week to place it by hand. On desktop, missed blocks to check in
-// on wait at its top, as they do in phone's To schedule sheet.
+// To schedule on desktop Today, beside the day: a card of this week's work waiting for a time. Its head says how much can
+// go today and how much waits this week, a quiet button that opens Week at its To schedule; under it, Since you planned,
+// then a row for each item that can go today, which drags onto the day or opens its popup with its To schedule section
+// first. Once the week is planned, Change this week's plan ends it, on the head line when only later work waits. With
+// nothing waiting this week and nothing since, it's left out, and Today's title row has that button. While Plan today is
+// open it folds to its head line.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addDays, today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import { useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
-import { Sheet } from '../../components/Sheet';
 import { loadWeek, weekModel } from '../week/data';
-import type { WeekModel } from '../week/data';
-import { LaneActions, LaneCard, laneCount } from '../week/lane';
+import type { LaneItem, WeekModel } from '../week/data';
 import { useWeekActions } from '../week/useWeekActions';
 import { useLanding } from '../week/landing';
-import type { Slot } from '../../../core/slots';
+import { sincePlanned } from '../../../core/queue';
 import { Button } from '../../components/ds/Button';
-import { Icon } from '../../components/ds/Icon';
+import { SinceGroup } from '../../components/planning/SincePlanned';
+import { ToScheduleList } from '../../components/ds/ToScheduleList';
+import type { ToScheduleWaiting } from '../../components/ds/ToScheduleList';
+import { rowsOf, useOpenScheduled, useRowsOf } from './ToScheduleRows';
 
 type Item = WeekModel['unscheduled'][number];
 
@@ -34,7 +37,7 @@ export function byDay(
   const week = weekStart(date);
   // A count's sessions wait on any day from today without one of its sessions; a dated card, on its own days only.
   const fits = (x: Item, d: LocalDate) =>
-    x.dates ? x.dates.from <= d && d <= x.dates.to : d >= today && !(x.practice && blocks.some((b) => b.practice_id === x.practice!.id && b.date === d));
+    x.days ? x.days.includes(d) : x.dates ? x.dates.from <= d && d <= x.dates.to : d >= today && !(x.practice && blocks.some((b) => b.practice_id === x.practice!.id && b.date === d));
   let left = [...cards];
   const days: { date: LocalDate | 'earlier' | null; items: Item[] }[] = [];
   for (const d of [date, ...Array.from({ length: 7 }, (_, k) => addDays(week, k)).filter((d) => d !== date && d >= today)]) {
@@ -68,138 +71,102 @@ export function useToSchedule(date: LocalDate) {
   return { week, data, model, items, days };
 }
 
-/** A card's suggested times and what else can be done with it, as on Week; Choose a time opens Week to place it by hand. */
-export function ToScheduleActions(props: { item: Item; week: LocalDate; onClose(): void }) {
-  const { item, week, onClose } = props;
+export type Lane = NonNullable<ReturnType<typeof useToSchedule>>;
+
+/** A heading's rows: 'any' for work that can go any day, null for work no day left can take. */
+export interface LaneGroup {
+  date: LocalDate | 'earlier' | 'any' | null;
+  items: LaneItem[];
+  /** Whether its rows can go on the day shown. */
+  here: boolean;
+}
+
+/** The week's groups as To schedule heads them: the day shown's own work, what can go any day, then the days left. */
+export function groupsOf(days: Lane['days'], shown: LocalDate): LaneGroup[] {
+  return days.flatMap((g): LaneGroup[] => {
+    if (g.date !== shown) return [{ ...g, here: false }];
+    const dated = g.items.filter((x) => x.dates);
+    const any = g.items.filter((x) => !x.dates);
+    return [...(dated.length ? [{ date: shown, items: dated, here: true }] : []), ...(any.length ? [{ date: 'any' as const, items: any, here: true }] : [])];
+  });
+}
+
+type Missed = { title: string; count: number; review(): void } | null;
+
+const sinceOf = (lane: Lane, missed: Missed) => sincePlanned(lane.data.weekPlans.find((p) => p.week_start === lane.week), missed?.count ?? 0, lane.data.inboxIds);
+
+/** What desktop Today's card has to show, from which it works out whether it's drawn at all (toScheduleState). */
+export function waitingOf(lane: Lane, date: LocalDate, missed: Missed, at: { folded?: boolean | undefined; kept?: boolean | undefined } = {}): ToScheduleWaiting {
+  return {
+    today: lane.days.find((g) => g.date === date)?.items.length ?? 0,
+    week: lane.model.toSchedule.count,
+    since: !!missed || (sinceOf(lane, missed)?.inbox.length ?? 0) > 0,
+    folded: !!at.folded,
+    kept: !!at.kept,
+  };
+}
+
+/** How many of the week's picks and practices still wait for a time, each practice once, as planning's Schedule lists them. */
+export const toPlaceOn = (model: WeekModel) => new Set(model.unscheduled.filter((x) => x.picked || x.practice).map((x) => x.practice?.id ?? x.id)).size;
+
+/** Opens planning on its Schedule step, where a planned week changes. */
+export function ChangePlan(props: { week: LocalDate }) {
   const nav = useNav();
-  const act = useWeekActions();
   return (
-    <LaneActions
-      item={item}
-      canPlace
-      onPlace={(slot) => {
-        onClose();
-        void act.place(item, slot);
-      }}
-      onChoose={() => nav.go('week', { place: item.id })}
-      onSkipDay={() => {
-        onClose();
-        void act.skipDay(item, week);
-      }}
-      onTakeOut={() => {
-        onClose();
-        void act.takeOut(item, week);
-      }}
-      onKeep={() => void act.keep(item.carried!)}
-      onDrop={() => {
-        onClose();
-        void act.drop(item.carried!, item.task);
-      }}
-      onDone={() => {
-        onClose();
-        void act.markDone(item.task!);
-      }}
-      onClose={onClose}
-    />
+    <Button type="button" onClick={() => nav.openFlow('planning', { week: props.week, step: 'schedule' })}>
+      Change this week's plan
+    </Button>
   );
 }
 
 export function ToSchedule(props: {
+  lane: Lane;
   date: LocalDate;
-  /** Opens Plan today, offered while there's work that can go today. */
-  onPlan?(): void;
-  missed?: { title: string; review(): void } | null;
+  missed: Missed;
   /** Opened from Plan for what this week missed: focus lands on the card, which scrolls into view. */
   landing?: boolean;
+  /** Plan today is open: only the head line shows. */
+  folded?: boolean;
 }) {
-  const { layout } = useApp();
+  const { lane } = props;
+  const { model, week } = lane;
   const nav = useNav();
   const act = useWeekActions();
-  const lane = useToSchedule(props.date);
-  const [openId, setOpenId] = useState<string | null>(null);
-  // A card let go on a block asks first: keep both, replace it, or leave it.
-  const { landing, takeOff, asking } = useLanding(lane?.model.blocks ?? [], lane?.week ?? weekStart(props.date));
+  // The list shows where a row can go, a wash and an outline, only while one is dragged.
+  const [dragging, setDragging] = useState(false);
+  // A row let go on a block asks first: keep both, replace it, or leave it.
+  const { landing, takeOff, asking } = useLanding(model.blocks, week);
   const card = useRef<HTMLElement>(null);
-  const drawn = !!lane;
   useEffect(() => {
-    if (props.landing && drawn) card.current?.focus();
-  }, [props.landing, drawn]);
-  if (!lane) return null;
-  const { model, items, week } = lane;
-  const dropCard = async (x: Item, slot: Slot) => {
-    const { go, off } = await landing(x.title, slot);
-    if (go && (await act.place(x, slot))) takeOff(off);
-  };
-  const phone = layout === 'phone';
-  const item = items.find((x) => x.id === openId);
-  const close = () => setOpenId(null);
-  const actions = item && <ToScheduleActions item={item} week={week} onClose={close} />;
-  const planOne = (
-    <Button size="compact" type="button" onClick={() => nav.openFlow('planning', { week, step: 'schedule' })}>
-      Schedule one at a time
-    </Button>
-  );
-
+    if (props.landing) card.current?.focus();
+  }, [props.landing]);
+  const open = useOpenScheduled();
+  const rows = useRowsOf({
+    items: lane.model.waiting,
+    ctx: model.ctx,
+    draggable: () => true,
+    onOpen: open,
+    onDrop: (x, slot) =>
+      void landing(x.title, slot).then(async ({ go, off }) => {
+        if (go && (await act.place(x, slot))) takeOff(off);
+      }),
+    onDragging: setDragging,
+  });
+  const groups = groupsOf(lane.days, props.date).filter((g) => g.here);
   return (
-    <section ref={card} className="card stack8 tosched" aria-label="To schedule" tabIndex={props.landing ? -1 : undefined}>
-      <div className="between">
-        <div className="small">
-          <span className="strong">To schedule</span>{' '}
-          <span className="quiet">{items.length ? laneCount(items) : model.waiting.length ? 'Nothing waiting for today.' : 'Everything this week is on the calendar.'}</span>
-        </div>
-        <div className="row">
-          {!phone && items.length > 0 && props.onPlan && (
-            <Button size="compact" type="button" onClick={props.onPlan}>
-              Plan today
-            </Button>
-          )}
-          {!phone && items.some((x) => !x.carried) && planOne}
-        </div>
-      </div>
-      {props.missed && (
-        <div className="between">
-          <span className="row small">
-            <Icon name="no-answer" size={16} />
-            {props.missed.title}
-          </span>
-          <Button size="compact" type="button" onClick={props.missed.review}>
-            Review
-          </Button>
-        </div>
-      )}
-      {items.length > 0 && (
-        <>
-          <div className="lanerow">
-            {items.map((x) => (
-              <LaneCard
-                key={x.id}
-                item={x}
-                ctx={model.ctx}
-                open={openId === x.id}
-                draggable
-                onToggle={() => setOpenId(openId === x.id ? null : x.id)}
-                onPreview={() => undefined}
-                onDrop={(slot) => void dropCard(x, slot)}
-              />
-            ))}
-          </div>
-          <p className="small quiet">
-            Drag to schedule
-          </p>
-          {phone && items.some((x) => !x.carried) && planOne}
-        </>
-      )}
-      {!phone && item && (
-        <div className="panel stack8" role="group" aria-label={item.title}>
-          {actions}
-        </div>
-      )}
-      {phone && item && (
-        <Sheet label={item.title} onClose={close}>
-          {actions}
-        </Sheet>
-      )}
+    <ToScheduleList
+      as="card"
+      ref={card}
+      {...(props.landing ? { tabIndex: -1 } : {})}
+      waiting={waitingOf(lane, props.date, props.missed, { folded: props.folded, kept: props.landing })}
+      onWeek={() => nav.go('week', { open: 'to-schedule' })}
+      since={<SinceGroup since={sinceOf(lane, props.missed)} missed={props.missed} />}
+      end={lane.model.thisPlanned && <ChangePlan week={week} />}
+      dragging={dragging}
+      groups={groups.map((g) => ({ label: g.date === 'any' ? 'Any day' : 'Today', unheaded: groups.length === 1, items: rowsOf(g.items) }))}
+      {...rows}
+    >
       {asking}
-    </section>
+    </ToScheduleList>
   );
 }

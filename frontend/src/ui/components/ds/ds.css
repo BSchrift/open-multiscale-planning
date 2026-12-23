@@ -125,14 +125,14 @@
 
 /* Can't be used yet, but still in the Tab order: no fill, the disabled words and icon, its own shape. A busy button
    keeps its look, with a spinner in its icon's place. */
-.btn[aria-disabled='true']:not([aria-busy='true']) {
+.btn:is(:disabled, [aria-disabled='true']):not([aria-busy='true']) {
   border-color: var(--disabled-edge);
   background: transparent;
   color: var(--disabled-ink);
   cursor: default;
 }
 
-.btn:is(.plain, .btn-icon:not(.outlined))[aria-disabled='true']:not([aria-busy='true']) {
+.btn:is(.plain, .btn-icon:not(.outlined)):is(:disabled, [aria-disabled='true']):not([aria-busy='true']) {
   border-color: transparent;
 }
 
@@ -179,11 +179,6 @@
   border-color: var(--accent-hover);
   background: var(--accent-hover);
   box-shadow: none;
-}
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 /* A toggle chip that grows with its words, such as a filter: a capsule. On, it takes the chosen look: a 2px ink edge,
@@ -622,7 +617,7 @@
 /* The whole head drags the sheet, so the phone doesn't scroll it instead. */
 .sheethead.phone {
   touch-action: none;
-  grid-template-columns: minmax(var(--tap), 1fr) auto minmax(var(--tap), 1fr);
+  grid-template-columns: minmax(var(--tap), 1fr) minmax(0, auto) minmax(max-content, 1fr);
 }
 
 .sheethead.phone h2 {

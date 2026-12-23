@@ -49,7 +49,7 @@ async function open(page: Page) {
 }
 
 async function planToday(page: Page, phone: boolean) {
-  if (phone) await page.getByRole('button', { name: /^(This|Next) week: \d+ to schedule/ }).click();
+  if (phone) await page.getByRole('button', { name: /\d+ (this|next) week/ }).click();
   else await page.getByRole('button', { name: 'Plan today' }).first().click();
   const plan = phone ? page.getByRole('dialog', { name: 'Plan today' }) : page.getByRole('region', { name: 'Plan today' });
   await expect(plan.getByRole('heading', { name: 'Plan today' })).toBeVisible();
@@ -101,7 +101,15 @@ test('Choose a time lowers Plan today to the day, where the block drags to any t
   let plan = await planToday(page, phone);
   await plan.getByRole('button', { name: 'Choose a time: Buy stamps' }).click();
   if (phone) await expect(page.getByRole('dialog', { name: 'Plan today' })).toHaveCount(0);
-  else await expect(plan.getByRole('group', { name: 'Placing Buy stamps' })).toBeVisible();
+  else {
+    // The placing bar over the day says what's placed, with Place here its one filled button.
+    const bar = page.getByRole('region', { name: 'Placing Buy stamps' });
+    await expect(bar).toBeVisible();
+    // The design system's placing bar: what it is, then the time it's at, said as it moves.
+    await expect(bar.getByText(/^One offs$/)).toBeVisible();
+    await expect(bar.getByRole('status')).toHaveText(/^\d/);
+    await expect(page.locator('.btn.pri')).toHaveText(['Place here']);
+  }
   const block = page.getByRole('slider', { name: /^Time for Buy stamps, being placed/ });
   await expect(block).toBeFocused();
   await block.evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -149,9 +157,9 @@ test('Cancel brings Plan today back with nothing placed', async ({ page }, info)
 /** Each row's buttons in Plan today's lists, as boxes, and whether any button's words wrap past one line. */
 const rowButtons = (plan: Locator) =>
   plan.evaluate((el) =>
-    [...el.querySelectorAll('.ptlist')].map((list) =>
+    [...el.querySelectorAll('.tslist')].map((list) =>
       [...list.querySelectorAll(':scope > li')].map((li) =>
-        [...li.querySelectorAll('button:not(.rowname)')].map((b) => {
+        [...li.querySelectorAll('button:not(.lrowtitle)')].map((b) => {
           const r = b.getBoundingClientRect();
           // The lines its words take, its icon aside.
           const texts = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
@@ -167,12 +175,12 @@ const rowButtons = (plan: Locator) =>
     ),
   );
 
-// Three to a line where they fit; on a 375pt phone, and at the larger text sizes, one under another.
+// Three to a line where they fit, a 375pt phone too; at the larger text sizes, one under another.
 const SIZES = [
   { said: '', stacked: false },
   { said: ', one under another at the largest text', size: 53, stacked: true },
   { said: ', one under another at 23pt text', size: 23, stacked: true },
-  { said: ', one under another on a 375pt phone', width: 375, stacked: true },
+  { said: ', on a 375pt phone', width: 375, stacked: false },
 ];
 for (const { said, size, width, stacked } of SIZES) {
   test(`a row's choices are one size, in columns with one right edge across the rows${said}`, async ({ page }, info) => {

@@ -315,7 +315,7 @@ describe('Week on desktop', () => {
     // Only what's still ahead: Monday's one off and this morning's piano session have gone by.
     expect(within(used).getByRole('meter', { name: 'Planned this week' })).toBeVisible();
     expect(within(used).getByText('Practices 2h').querySelector('.seg-practice')).toBeInTheDocument();
-    expect(used.querySelector('.fitmeter')).toHaveClass('calm');
+    expect(used.querySelector('.fitring')).toHaveClass('calm');
     // Today has only its evening left, so it's packed; Monday was full, but it has gone by.
     expect(within(used).getByText('Wed Nov 4 is packed')).toBeVisible();
     expect(within(used).getByText('30m free of 5h available that day.')).toBeVisible();
@@ -358,12 +358,12 @@ describe('Week on desktop', () => {
     const t = await midweek(open, { seed: (w) => setWeekPick(w, MON, 't1', 42 * 60) });
     const used = await screen.findByRole('region', { name: "How this week's time is used" });
     expect(await within(used).findByText('43h planned')).toBeVisible();
-    expect(used.querySelector('.fitmeter')).toHaveClass('calm');
+    expect(used.querySelector('.fitring')).toHaveClass('calm');
     expect(within(used).queryByText(/Nearly full/)).toBeNull();
     await t.write((w) => setWeekPick(w, MON, 't1', 50 * 60));
     expect(await within(used).findByText('2h over')).toHaveClass('weekover');
     expect(within(used).getByText('2h over').querySelector('[data-icon="warning"]')).not.toBeNull();
-    expect(used.querySelector('.fitmeter')).toHaveClass('over');
+    expect(used.querySelector('.fitring')).toHaveClass('over');
   });
 
   it('a past week has no time card, since none of its time is ahead, and still shows its blocks', async () => {

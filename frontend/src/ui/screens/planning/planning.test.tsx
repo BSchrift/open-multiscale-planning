@@ -226,7 +226,7 @@ describe('Does it fit?', () => {
     await waitFor(() => expect(fit()).toHaveTextContent('101h 30m planned · 3h 30m over'));
     expect(within(fit()).getByText('3h 30m over')).toHaveClass('over');
     expect(within(fit()).getByText('3h 30m over').querySelector('[data-icon="warning"]')).not.toBeNull();
-    expect(fit().querySelector('.fitmeter')).toHaveClass('over');
+    expect(fit().querySelector('.fitring')).toHaveClass('over');
     expect(within(fit()).queryByText(/stays on its project/)).toBeNull();
   });
 
@@ -238,7 +238,7 @@ describe('Does it fit?', () => {
     await openPlanning({ step: 0, seed: near });
     await waitFor(() => expect(fit()).toHaveTextContent('Nearly full · 84h 50m planned · 13h 10m free'));
     expect(within(fit()).getByText(/^Nearly full/)).toHaveClass('weeknearly');
-    expect(fit().querySelector('.fitmeter')).toHaveClass('nearly');
+    expect(fit().querySelector('.fitring')).toHaveClass('nearly');
   });
 
   it('on phone, sits in the top bar, and on every step opens what it is worked out from', async () => {

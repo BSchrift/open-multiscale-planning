@@ -421,7 +421,7 @@ describe("the week's strip and figures on Today", () => {
     // Only what's still ahead: today's block and four piano sessions still to place.
     expect(screen.getByText('6h 30m planned')).toBeVisible();
     expect(screen.getByText('42h 30m free')).toBeVisible();
-    expect(screen.getByText('6h 30m planned').closest('.sfsum')!.querySelector('.fitmeter')).toHaveClass('calm');
+    expect(screen.getByText('6h 30m planned').closest('.sfsum')!.querySelector('.fitring')).toHaveClass('calm');
     // Today has only its evening left, so it's packed. Under each day, its hours planned.
     expect(days[2]).toHaveAttribute('aria-pressed', 'true');
     expect(days[2]).toHaveAccessibleName('Wed Nov 4, W 4, 5h planned, 30m free, packed');

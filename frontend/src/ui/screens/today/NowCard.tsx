@@ -137,7 +137,7 @@ function ClockLabel(props: { block: BlockRow; now: number; phone: boolean }) {
   return (
     <div className="small quiet nowlabel">
       {!paused ? 'In progress, time left' : pausedFor ? `Paused for ${pauseWords(pausedFor)}` : 'Paused'}
-      <InfoTip label="What the ring means" className="nowinfo">
+      <InfoTip label="What the ring means" className="nowinfo" from="button">
         <div className="infokey nowkey">
           <div>
             <svg viewBox="0 0 16 16" aria-hidden="true">

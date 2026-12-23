@@ -267,7 +267,7 @@
 }
 /* The row to connect a calendar (ConnectRow.tsx), stuck under the day's list. */
 [data-layout='phone'] .tdcal {
-  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-4)) 0;
+  margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-1));
   padding: 0 var(--space-4) var(--space-2);
   background: var(--ground);
 }
@@ -285,8 +285,12 @@
 [data-layout='phone'] .tdcal .btn:first-child {
   flex: 1 1 auto;
   justify-content: flex-start;
-  padding-inline: var(--space-3);
+  padding-inline: var(--space-2);
+  font-weight: var(--fw-regular);
   text-align: left;
+}
+[data-layout='phone'] .tdcal .btn:first-child .ico {
+  color: var(--ink-2);
 }
 /* The card's edge is enough: × needs none of its own. */
 [data-layout='phone'] .tdcal .btn-icon {

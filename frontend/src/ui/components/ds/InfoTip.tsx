@@ -1,6 +1,6 @@
 // The ⓘ (docs/design.md): a button that says what something on the screen means, in a small popover over the page, so
-// nothing under it moves. It hangs below its button, or above where there's more room, inside the window's edges, and
-// takes focus, so a screen reader reads it and keeps to it. Esc, a press outside, the button again or a screen reader's
+// nothing under it moves. It hangs below its button's line, or above where there's more room, inside the window's edges,
+// and takes focus, so a screen reader reads it and keeps to it. Esc, a press outside, the button again or a screen reader's
 // Close closes it and gives focus back.
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -17,6 +17,11 @@ export function InfoTip(props: {
   label: string;
   /** Places the button on its line. */
   className?: string;
+  /**
+   * Where the popover starts across: with the line its button ends, so it hides least of what the words are about, or
+   * past the button, where what's under the line's start is worth more.
+   */
+  from?: 'line' | 'button';
   children: ReactNode;
 }) {
   const button = useRef<HTMLButtonElement>(null);
@@ -51,7 +56,7 @@ export function InfoTip(props: {
       </button>
       {host &&
         createPortal(
-          <Tip id={id} label={props.label} button={button.current!} onClose={close}>
+          <Tip id={id} label={props.label} from={props.from ?? 'line'} button={button.current!} onClose={close}>
             {props.children}
           </Tip>,
           host,
@@ -60,10 +65,12 @@ export function InfoTip(props: {
   );
 }
 
-function Tip(props: { id: string; label: string; button: HTMLElement; onClose(back: boolean): void; children: ReactNode }) {
-  const { button, onClose } = props;
+function Tip(props: { id: string; label: string; from: 'line' | 'button'; button: HTMLElement; onClose(back: boolean): void; children: ReactNode }) {
+  const { button, from, onClose } = props;
   const ref = useRef<HTMLDivElement>(null);
   const textId = useId();
+  // Over its button, which could otherwise close it, it draws its Close.
+  const [over, setOver] = useState(false);
   // Kept by its button for as long as it's open, frame by frame, since much can move the button: the keyboard going as
   // focus leaves a field, a sheet that scrolls, or the window's size.
   useLayoutEffect(() => {
@@ -75,18 +82,22 @@ function Tip(props: { id: string; label: string; button: HTMLElement; onClose(ba
       const inset = (side: 'Top' | 'Right' | 'Bottom' | 'Left') => parseFloat(edge[`scrollMargin${side}`]) || 0;
       const right = window.innerWidth - inset('Right');
       const bottom = window.innerHeight - inset('Bottom');
-      const below = bottom - at.bottom - GAP;
-      const above = at.top - GAP - inset('Top');
+      // As if in the window, for a button scrolled out of it.
+      const below = bottom - Math.max(at.bottom, inset('Top')) - GAP;
+      const above = Math.min(at.top, bottom) - GAP - inset('Top');
       const tall = el.scrollHeight + el.offsetHeight - el.clientHeight;
       const up = tall > below && above > below;
       // Too tall for either side, as at the largest text, it takes the window's height, over its button.
-      const room = tall > Math.max(below, above) ? bottom - inset('Top') : up ? above : below;
+      const covers = tall > Math.max(below, above);
+      setOver(covers);
+      const room = covers ? bottom - inset('Top') : up ? above : below;
       const set = (name: 'left' | 'top' | 'maxHeight', value: number) => {
         const px = `${Math.round(value)}px`;
         if (el.style[name] !== px) el.style[name] = px;
       };
       set('maxHeight', Math.max(room, 0));
-      const x = Math.max(inset('Left'), Math.min(at.left, right - el.offsetWidth));
+      const start = from === 'button' ? at.right : button.parentElement!.getBoundingClientRect().left;
+      const x = Math.max(inset('Left'), Math.min(start, right - el.offsetWidth));
       const y = Math.max(inset('Top'), Math.min(up ? at.top - GAP - el.offsetHeight : at.bottom + GAP, bottom - el.offsetHeight));
       // From the corner what's fixed here is placed from, which the layer behind it fills: the window's, or a sheet's own
       // part way through a slide.
@@ -97,7 +108,7 @@ function Tip(props: { id: string; label: string; button: HTMLElement; onClose(ba
     };
     place();
     return () => cancelAnimationFrame(frame);
-  }, [button]);
+  }, [button, from]);
   useEffect(() => {
     const el = ref.current!;
     const home = button.closest<HTMLElement>('[tabindex]');
@@ -133,10 +144,10 @@ function Tip(props: { id: string; label: string; button: HTMLElement; onClose(ba
       {/* Its press leaves focus in the popover till the click, so the popover, and this over the page, stay for it. */}
       <div className="infocatch" aria-hidden="true" onMouseDown={(event) => event.preventDefault()} onClick={() => onClose(true)} />
       <div ref={ref} id={props.id} className="infotip" role="dialog" aria-modal="true" aria-label={props.label} aria-describedby={textId} tabIndex={-1}>
-        <div id={textId}>{props.children}</div>
-        <button type="button" className="sr" tabIndex={-1} onClick={() => onClose(true)}>
-          Close
+        <button type="button" className={over ? 'infobtn infoclose' : 'sr'} aria-label="Close" tabIndex={-1} onClick={() => onClose(true)}>
+          <Icon name="close" />
         </button>
+        <div id={textId}>{props.children}</div>
       </div>
     </div>
   );

@@ -30,9 +30,20 @@ async function open(page: Page, records: Seed[]) {
   await page.clock.setFixedTime(NOW);
 }
 
-const TIPS: Record<string, { on?: 'desktop'; words: RegExp; show(page: Page, phone: boolean): Promise<Locator> }> = {
+/** Checks the popover hides nothing its words are about: no part of `kept` is under it. */
+async function expectClear(tip: Locator, kept: Locator) {
+  const box = (await tip.boundingBox())!;
+  for (const e of await kept.all()) {
+    const k = (await e.boundingBox())!;
+    const apart = k.x >= box.x + box.width || k.x + k.width <= box.x || k.y >= box.y + box.height || k.y + k.height <= box.y;
+    expect(apart, `${await e.evaluate((x) => x.getAttribute('aria-label') ?? x.className)} shows beside it`).toBe(true);
+  }
+}
+
+const TIPS: Record<string, { on?: 'desktop'; words: RegExp; clear?: string; show(page: Page, phone: boolean): Promise<Locator> }> = {
   'What the ring means': {
     on: 'desktop',
+    clear: '.clock, .spentring',
     words: /Tap the ring or press Alt\+P to pause the countdown/,
     show: async (page) => {
       await open(page, [...book, planned, block('b1', '2026-11-03', '14:00', '15:30', { started_at: at('2026-11-03', '14:00') })]);
@@ -48,6 +59,7 @@ const TIPS: Record<string, { on?: 'desktop'; words: RegExp; show(page: Page, pho
     },
   },
   'What the icons mean': {
+    clear: '.missans',
     words: /Partly, some is left/,
     show: async (page, phone) => {
       await open(page, [...book, planned, block('m1', '2026-11-02', '09:00', '10:00'), block('m2', '2026-11-02', '11:00', '12:00')]);
@@ -84,7 +96,7 @@ async function expectInWindow(page: Page, tip: Locator) {
   await expectOnTop(tip);
 }
 
-for (const [name, { on, words, show }] of Object.entries(TIPS)) {
+for (const [name, { on, words, clear, show }] of Object.entries(TIPS)) {
   test(`${name}: over the page, moving nothing, and closed by Esc, a press outside or its button`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';
     test.skip(phone && on === 'desktop', 'the ring and its key are on desktop’s Now card');
@@ -100,6 +112,7 @@ for (const [name, { on, words, show }] of Object.entries(TIPS)) {
     await expect(tip).toContainText(words);
     await expect(tip).toBeFocused();
     await expectInWindow(page, tip);
+    if (clear) await expectClear(tip, scope.locator(clear));
     expect(await places(scope), 'nothing moves').toEqual(before);
     await page.screenshot({ path: info.outputPath(`tip-${info.project.name}.png`) });
 
@@ -133,5 +146,13 @@ for (const [name, { on, words, show }] of Object.entries(TIPS)) {
     await expect(tip).toBeVisible();
     await expectInWindow(page, tip);
     await page.screenshot({ path: info.outputPath('tip-phone-largest.png') });
+    // Over its button, it draws a Close of its own.
+    const [over, under] = [(await tip.boundingBox())!, (await button.boundingBox())!];
+    if (under.y >= over.y + over.height || under.y + under.height <= over.y) return;
+    const close = tip.getByRole('button', { name: 'Close' });
+    await expectTapTarget(close);
+    await close.click();
+    await expect(tip).toHaveCount(0);
+    await expect(button).toBeFocused();
   });
 }

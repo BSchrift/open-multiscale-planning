@@ -7,6 +7,8 @@
   justify-content: center;
   width: var(--tap-compact);
   height: var(--tap-compact);
+  /* Its own room is most of the gap from the words before it. */
+  margin-inline-start: calc(-1 * var(--space-2));
   padding: 0;
   border: 0;
   border-radius: var(--radius-circle);
@@ -45,7 +47,7 @@
   z-index: var(--z-dialog);
   box-sizing: border-box;
   width: max-content;
-  max-width: min(23em, calc(100vw - 2 * var(--space-4)));
+  max-width: min(21em, calc(100vw - 2 * var(--space-4)));
   overflow-y: auto;
   scroll-margin: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right))
     max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
@@ -63,6 +65,20 @@
   animation: infotip-in var(--dur-fast) var(--ease);
   /* It keeps to its button at once, with reduced motion too, which gives everything a transition of a moment. */
   transition: none;
+}
+
+/* On a dialog or a sheet, which is the same raised colour, a hairline is no edge. */
+[role='dialog'] .infotip {
+  border-color: var(--line);
+}
+
+/* Its Close, drawn when it covers the button that opened it: in its corner, however far its words are scrolled. */
+.infoclose {
+  position: sticky;
+  top: 0;
+  float: right;
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) 0 var(--space-2);
+  background: var(--raised);
 }
 
 .infotip:focus {

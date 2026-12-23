@@ -315,7 +315,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
               {!stepping && (
                 <>
                   <InfoTip label="What the icons mean">
-                    <div className="infokey">
+                    <div className="infokey misskey">
                       {CHOICES.map((c) => (
                         <div key={c}>
                           <Icon name={c === 'not' ? 'not-done' : c} size={16} />

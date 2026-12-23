@@ -77,8 +77,9 @@ function consoleErrors(page: Page, errors: string[], name: Bundle) {
   });
 }
 
-// Either bundle's words, where the glossary renamed one: the old bundle's until a release brings the new.
-const either = (old: string, now: string) => new RegExp(`^(?:${[old, now].map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
+// Either bundle's words, where the glossary renamed one: the old bundle's until a release brings the new. Some take
+// more than two, where words changed in more than one release.
+const either = (...words: string[]) => new RegExp(`^(?:${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
 
 /** Ticks a one off, which then waits behind Show done. A failed save shows in the errors. */
 async function tick(page: Page, title: string, errors: string[]) {
@@ -114,14 +115,21 @@ function house(run: string, dates: { start: string; end: string; due: string }) 
 
 type House = ReturnType<typeof house>['titles'];
 
-/** Marks the fence done from its settings, which cancels its open task. */
+/**
+ * Marks the fence done from its settings, which cancels its open task. This app asks in a dialog where the task goes,
+ * and Drop task cancels it, as older apps' question did.
+ */
 async function finishFence(page: Page, h: House) {
   const project = await openProject(page, false, h.goal, h.fence);
   await project.getByRole('button', { name: 'Project settings' }).click();
   const dialog = page.getByRole('dialog', { name: 'Project settings' });
   await dialog.getByRole('button', { name: /^(Finish|Mark done)$/ }).click();
-  await dialog.getByRole('button', { name: /^Yes, (finish|mark done)$/ }).click();
-  await expect(page.getByText(either('Finished. Open tasks cancelled.', `Marked ${h.fence} done. Open tasks dropped.`))).toBeVisible();
+  await page.getByRole('button', { name: /^Yes, (finish|mark done)$/ }).click();
+  const drop = page.getByRole('button', { name: 'Drop task' });
+  const said = page.getByText(either('Finished. Open tasks cancelled.', `Marked ${h.fence} done. Open tasks dropped.`, `Marked ${h.fence} done. Dropped 1 task.`));
+  await expect(drop.or(said)).toBeVisible();
+  if (await drop.isVisible()) await drop.click();
+  await expect(said).toBeVisible();
 }
 
 /** Restores the fence from Archived, and finds the task finishing it cancelled open again. */
@@ -662,7 +670,7 @@ test.describe('one device', () => {
     await context.addCookies([bundle('new')]);
     let page = await launch(context, 'new', errors);
     await openSeeded(page, week);
-    const steps = () => page.getByRole('navigation', { name: 'Planning steps' });
+    const steps = () => page.getByRole('tablist', { name: 'Planning steps' });
     const plan = async () => {
       await go(page, 'Plan');
       await planStretch(page, pane(page, 'Plan'));
@@ -1413,7 +1421,7 @@ test('an old and a new device of one user: planning begun on the new one is no t
 
   // The new device begins planning and shares how far it got, a field the old one doesn't know.
   await plan(newDevice.page);
-  await newDevice.page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Goals/ }).click();
+  await newDevice.page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: /Goals/ }).click();
   await newDevice.page.getByRole('button', { name: /^(Goals look right|Continue without goals)$/ }).click();
   await expect(newDevice.page.getByRole('heading', { name: /^Step \d of \d, Practices\./ })).toBeVisible();
   await newDevice.page.getByRole('button', { name: 'Save and exit' }).click();
@@ -1421,7 +1429,7 @@ test('an old and a new device of one user: planning begun on the new one is no t
 
   // The old device plans and finishes as it always has.
   await plan(oldDevice.page);
-  await oldDevice.page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Finish/ }).click();
+  await oldDevice.page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: /Finish/ }).click();
   await oldDevice.page.getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(oldDevice.page.getByText(/^Your plan for .* is set\.$/)).toBeVisible();
   for (const d of [oldDevice, newDevice]) await syncNow(d.page);

@@ -40,7 +40,7 @@ describe('switching accounts', () => {
       const t = await renderApp({ layout, sync, seed });
       await signedInAsAnother(t, 2);
       const dialog = await ask();
-      expect(dialog).toHaveAttribute('aria-modal', 'true');
+      expect(dialog).toHaveAttribute('data-layer');
       expect(within(dialog).getByText(QUESTION)).toBeVisible();
       expect(within(dialog).getByText("2 changes haven't synced and will be lost.")).toBeVisible();
       // The dialog itself has focus, so Enter can't erase by accident, and the warning is read out with its name.

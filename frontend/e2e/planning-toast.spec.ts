@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import { openSeeded, startPlanningOnToday } from './seed';
 
 // On phone, planning keeps a toast above its bottom bar, and the sheet in Schedule sits on top of it. Any press puts the
@@ -30,7 +30,7 @@ test('phone: a press that puts a toast away still presses the button under it', 
   const toast = page.locator('.toast');
   await toast.hover();
   const steps = page.getByRole('tablist', { name: 'Planning steps' });
-  await steps.getByRole('button', { name: 'Schedule' }).focus();
+  await steps.getByRole('tab', { name: 'Schedule' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'All picked tasks, 0 of 1 placed' })).toBeVisible();
   await expect(toast).toBeVisible();

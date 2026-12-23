@@ -1,0 +1,1 @@
+On phone, change a milestone's date from its row under the timeline in stretch planning.

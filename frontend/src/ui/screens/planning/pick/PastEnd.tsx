@@ -2,6 +2,7 @@
 // done and Drop ask again, since they drop the hours left, and both offer Undo. Its mark and the buttons' words say
 // it's a project, since it sits over a list of tasks and milestones.
 
+import { KindMark } from '../../../components/ds/Kinds';
 import { formatDate, formatMinutes } from '../../../../core/dates';
 import type { PlanContext, ProjectPlan } from '../../../../core/plan';
 import type { ProjectStatus } from '../../../../core/status';
@@ -15,7 +16,7 @@ export function pastEndLine(plan: ProjectPlan, status: ProjectStatus): string {
 
 export function PastEnd(props: { plan: ProjectPlan; status: ProjectStatus; ctx: PlanContext; onSkip(): void; heading?: boolean }) {
   const { plan, status, ctx } = props;
-  const mark = <span className="projmark" aria-hidden="true" />;
+  const mark = <KindMark kind="project" />;
   const skip = (
     <Button variant={props.heading ? 'secondary' : 'link'} size="compact" className={props.heading ? undefined : 'small'} type="button" onClick={props.onSkip}>
       Skip for now

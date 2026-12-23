@@ -5,7 +5,7 @@
 // keyboard and role specs.
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openSeeded, settled } from './seed';
 import type { Seed } from './seed';
@@ -50,6 +50,9 @@ async function check(page: Page, screen: string) {
   await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    // axe finishes its run in a page of its own, which the Mac app can't open, so there it finishes in this one. The app
+    // has no frames from elsewhere, which is all that changes.
+    .setLegacyMode(onMac)
     .analyze();
   const found = violations.flatMap((v) => v.nodes.map((n) => `${v.id} (${v.impact}): ${v.help} at ${n.target.join(' ')}: ${n.html.slice(0, 200)}`));
   // Soft, so one run lists every screen's violations rather than stopping at the first.

@@ -1,10 +1,10 @@
 // Pick tasks, this stretch first, at desktop and phone size: every way a task could go unseen, walked on the proposal's
 // sample week, and the toggle that shows what's outside this stretch in place.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { NOW, SAMPLE } from './pick-sample';
-import { expectOnTop, expectTapTarget, openSeeded, readRecord, startPlanningOnToday } from './seed';
+import { expectOnTop, expectTapTarget, openSeeded, readRecord, startPlanningOnToday, still } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -19,7 +19,7 @@ async function openPick(page: Page, records: readonly Seed[] = SAMPLE, now = NOW
 }
 
 const project = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-const row = (page: Page, title: string) => page.locator('li', { has: page.getByRole('button', { name: `Edit task ${title}`, exact: true }) });
+const row = (page: Page, title: string) => page.locator('li', { has: page.getByRole('button', { name: title, exact: true }) });
 
 test('walks every way a task could go unseen, and the toggle shows the rest in place', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
@@ -28,7 +28,7 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   // 1. Work that needs you from outside this stretch shows, with the reason, first by date.
   const photo = project(page, 'Sort the photo albums');
   await expect(page.locator('.plist > section').first()).toHaveAttribute('aria-label', 'Sort the photo albums');
-  await expect(photo.getByRole('heading', { level: 3 })).toHaveText(phone ? 'Sort the photo albumsOverdue, last stretch, overdue from the last stretch, outside this stretch' : 'Sort the photo albumsOverdue, from last stretch, overdue from the last stretch, outside this stretch');
+  await expect(photo.getByRole('heading', { level: 3 })).toHaveText(phone ? 'Sort the photo albumsOverdue, overdue from the last stretch, outside this stretch' : 'Sort the photo albumsOverdueOutside this stretch, overdue from the last stretch, outside this stretch');
   await expect(photo.getByRole('button', { name: 'Add 1h 30m to this week: Scan the last box, Sort the photo albums, outside this stretch' })).toBeVisible();
 
   // Projects with no aim, nothing suggested and nothing that needs you start closed under Other projects, each a line
@@ -67,10 +67,10 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   await expect(measure).toContainText('Kitchen renovation · Missed Thu Nov 12 · 1h');
   const thisWeek = measure.getByRole('button', { name: 'Add to Nov 16 to 22' });
   await expect(thisWeek).toBeVisible();
-  await expect(measure.getByRole('button', { name: 'Drop Measure the walls' })).toBeVisible();
+  await expect(measure.getByRole('button', { name: 'Drop task: Measure the walls' })).toBeVisible();
   if (phone) {
     await expectTapTarget(thisWeek);
-    await expectTapTarget(measure.getByRole('button', { name: 'Drop Measure the walls' }));
+    await expectTapTarget(measure.getByRole('button', { name: 'Drop task: Measure the walls' }));
   }
   await expect(project(page, 'Kitchen renovation').locator('li[data-task="k3"]')).toHaveCount(0);
 
@@ -190,7 +190,7 @@ test('walk case 3: a milestone added here is tagged to this stretch, reads "by D
 test('on desktop, Need you, Change aims and + Add draw over the sticky Does it fit? bar, header and all', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The bar and these popovers are the desktop layout');
   await openPick(page);
-  const bar = page.locator('.planpin');
+  const bar = page.locator('.framepin');
   await expect(bar).toBeVisible();
 
   // Need you opens centred near the top, where the bar is: each heading in it is what's drawn at its own place.
@@ -216,8 +216,7 @@ test('on desktop, Need you, Change aims and + Add draw over the sticky Does it f
   await expect(aims).toHaveCount(0);
 
   await page.locator('.flowpane').evaluate((el) => el.scrollTo(0, 0));
-  // The header's, first on the page; a task with no estimate has its own.
-  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Add a task, one off, milestone or project' }).click();
   const add = page.getByRole('dialog', { name: 'Add' });
   for (const item of await add.getByRole('button').all()) await expectOnTop(item);
 });
@@ -227,11 +226,12 @@ test('Change aims fits the window, and Save stays in reach while its aims scroll
   await page.setViewportSize({ width: page.viewportSize()!.width, height: info.project.name === 'desktop' ? 1000 : 844 });
   await openPick(page);
   if (info.project.name === 'phone') {
-    await page.getByRole('button', { name: 'More: change aims, select' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Change aims for this week' }).click();
   } else await page.getByRole('button', { name: 'Change aims for this week' }).click();
   const aims = page.getByRole('dialog', { name: 'Aims for this week' });
   await expect(aims.getByRole('slider').first()).toBeVisible();
+  await still(page);
   const box = (await aims.boundingBox())!;
   expect(box.y, 'the popover starts in the window').toBeGreaterThanOrEqual(0);
   expect(box.y + box.height, 'the popover ends in the window').toBeLessThanOrEqual(page.viewportSize()!.height);

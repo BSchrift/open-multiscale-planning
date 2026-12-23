@@ -3,7 +3,7 @@
 // the grid; on phone from Today's strip footer, in a sheet that fits at the largest text with no sideways scroll. The
 // moves themselves are core/shiftDays.test.ts; the panel's words are week/shift.test.tsx.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, readRecord, textSize } from './seed';
 import type { Seed } from './seed';

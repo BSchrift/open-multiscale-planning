@@ -1,7 +1,7 @@
 // What waits on Today besides the day's blocks: one offs dated today, work that didn't get done, the week's count of what's to
 // schedule, and after time away the card to plan's count of what was missed.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, planCard, readRecord } from './seed';
 import { openStrip, waitingSheet } from './today';

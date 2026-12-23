@@ -23,7 +23,7 @@
 // params.stretchStart and stretchEnd are the stretch being planned: its projects come first, new projects end with it,
 // and the week isn't offered, since weekly planning follows.
 
-import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import { addWeeks, formatDate, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
 import { backlogTitle, fileToBacklog } from '../../../core/backlog';
@@ -47,7 +47,7 @@ import { useLater } from '../../app/laterSetting';
 import { useProcessKeys } from '../../app/processKeys';
 import type { ScreenProps } from '../../app/registry';
 import { useCutShares } from '../../app/shareImport';
-import { PaneShown, useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
+import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
 import { undoMessage } from '../../app/undoHistory';
 import type { UndoStep } from '../../app/undoHistory';
 import { HomeForm } from '../../components/editors';
@@ -346,8 +346,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     else if ((addRef.current && document.activeElement === addRef.current) || document.activeElement?.closest('.pkms')) focusPicker();
     else if (isField(document.activeElement)) focusTitle();
     else close();
-    // Not while out of sight with its pane: the page shown then stays live.
-  }, { inert: useContext(PaneShown) !== false });
+  });
   // Focus is passed on explicitly, once what it goes to is drawn: a key that opened a form left it on the card.
   useEffect(() => {
     const to = refocus.current;
@@ -920,9 +919,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       </span>
     </>
   );
+  // Opened from a planning flow, the way out goes back to the step it came from, first in the top row on both layouts.
+  const inFlow = !!stretch || !!planning;
   const exit = (
-    <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" onClick={close}>
-      {stretch ? 'Back to planning' : 'Exit'}
+    <Button variant={phone || inFlow ? 'secondary' : 'link'} className={phone || inFlow ? undefined : 'small'} {...(inFlow && !phone ? { size: 'compact' as const } : {})} type="button" onClick={close}>
+      {inFlow ? 'Back to planning' : 'Exit'}
     </Button>
   );
   // A goal's backlog takes no date, which its chooser says before a goal is picked.
@@ -1177,7 +1178,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       </div>
     );
     return (
-      <div ref={ref} className={big ? 'pxflow big' : 'pxflow'} role="dialog" aria-modal="true" aria-label="Process Inbox" aria-describedby={slotted ? statusId : undefined} tabIndex={-1} onKeyDown={onKeyDown}>
+      <div ref={ref} className={big ? 'pxflow big' : 'pxflow'} role="dialog" aria-label="Process Inbox" aria-describedby={slotted ? statusId : undefined} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className="pxtop">
           {exit}
           {slot}
@@ -1201,7 +1202,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
                 // With Later, its four choices sit two by two.
                 <div className={laterButton ? 'pxacts pxacts4' : 'pxacts'}>
                   {/* Four with icons don't fit a phone's width, so Undo keeps only its icon. */}
-                  <Button variant="icon" label="Undo and go back" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" />
+                  <Button variant="icon" outlined label="Undo and go back" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" />
                   {skipButton}
                   {markDoneButton}
                   {laterButton}
@@ -1263,7 +1264,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         ref={ref}
         className="pxcard"
         role="dialog"
-        aria-modal="true"
+       
         aria-label="Process Inbox"
         aria-describedby={slotted ? statusId : undefined}
         tabIndex={-1}
@@ -1272,6 +1273,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         onFocus={(event) => setInField(isField(event.target))}
       >
         <div className="pxtop">
+          {inFlow && exit}
           <Button size="compact" type="button" label="Undo and go back" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" {...keyed('Z')}>
             Undo
           </Button>
@@ -1281,7 +1283,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
             <span style={{ width: `${pct}%` }} />
           </span>
           {stretch && <span className="small quiet">{`Planning ${formatDate(stretch.start)} to ${formatDate(stretch.end)}`}</span>}
-          {exit}
+          {!inFlow && exit}
         </div>
         {item ? (
           <>

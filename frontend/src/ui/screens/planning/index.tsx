@@ -8,6 +8,7 @@
 // stored, so an item captured later, on any device, brings its step back.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { addWeeks, formatMinutes, formatTime, formatWeekRange, formatWeekday, localDate, weekStart } from '../../../core/dates';
 import { autoPickedOneOffs, minutesLeft } from '../../../core/plan';
 import { addPlanningMinutes, finishWeek, schedulePlanning, stopPlanning, weekPlanningId } from '../../../core/planning';
@@ -22,7 +23,7 @@ import type { AddItem } from '../../components/AddMenu';
 import { useToast } from '../../components/Toast';
 import { TimeNav } from '../../components/ds/TimeNav';
 import { useLater } from '../../app/laterSetting';
-import { useNav } from '../../app/nav';
+import { useLeaveFlow, useNav } from '../../app/nav';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
 import { InboxStep } from './inbox/InboxStep';
@@ -34,15 +35,13 @@ import { scheduleModel } from './schedule/model';
 import { loadPlanning, weekModel } from './model';
 import { usePlanningTime } from './usePlanningTime';
 import { FitContext, WeekFit } from './WeekFit';
-import type { FitPreview, NextName } from './WeekFit';
+import type { FitHooks, FitPreview, NextName } from './WeekFit';
 import './planning.css';
 import { Button } from '../../components/ds/Button';
-import { Icon } from '../../components/ds/Icon';
-import { FlowFrame } from '../../components/ds/FlowFrame';
-import { SheetHead } from '../../components/ds/SheetHead';
-import { Sheet } from '../../components/Sheet';
+import { FlowFrame, FlowSteps } from '../../components/ds/FlowFrame';
+import { WEEK_STEPS } from '../../components/planning/PlanCard';
 
-const STEPS = ['Inbox', 'Pick tasks', 'Schedule', 'Review'] as const;
+const STEPS = WEEK_STEPS;
 const NEXT = ['Continue to picking tasks', 'Continue to scheduling', 'Continue to review', 'Finish plan'] as const;
 
 export default function PlanningScreen(props: ScreenProps) {
@@ -55,15 +54,88 @@ export default function PlanningScreen(props: ScreenProps) {
   useEffect(() => {
     if (!chosen && week) setChosen(week);
   }, [chosen, week]);
+  const nav = useNav();
+  const root = useRef<HTMLDivElement>(null);
+  // What Add offers on the step on view, and whether its menu is open.
+  const [addItems, setAddItems] = useState<readonly AddItem[] | null>(null);
+  const [menu, setMenu] = useState(false);
+  const addRef = useRef<HTMLButtonElement>(null);
+  // What Add does on a step that makes a new task at a time, as Schedule does.
+  const [newTask, setNewTask] = useState<(() => void) | null>(null);
+  const adds = useMemo(() => ({ add: setAddItems, newTask: (open: (() => void) | null) => setNewTask(() => open) }), []);
+  const exit = useRef<() => void>(props.close);
+  // The week just gone to, said once: the arrow pressed keeps focus, and its name doesn't change.
+  const [said, setSaid] = useState('');
   if (!week) return null;
+  const phone = props.layout === 'phone';
   const start = props.params.step === 'schedule' && week === props.params.week ? 2 : props.params.step === 'pick' ? 1 : undefined;
-  return <Flow key={week} week={week} current={current} start={start} onWeek={setChosen} layout={props.layout} close={props.close} />;
+  const onWeek = (to: LocalDate) => {
+    setMenu(false);
+    setChosen(to);
+    setSaid(`Planning ${formatWeekRange(to)}`);
+  };
+  // The menu item that was picked goes with the menu, so focus goes back to Add once its form closes.
+  const menuEl = menu && addItems && (
+    <AddMenu
+      items={addItems.map((item) => ({
+        label: item.label,
+        onPick: () => {
+          setMenu(false);
+          item.onPick();
+        },
+      }))}
+      phone={phone}
+      onClose={() => {
+        setMenu(false);
+        addRef.current?.focus();
+      }}
+    />
+  );
+  // Add: what the step offers, on a step with things to add; New task on one that makes a new task at a time; else it
+  // captures to the Inbox.
+  const add = {
+    label: addItems ? 'Add a task, one off, milestone or project' : newTask ? 'Add task' : 'Capture a task',
+    ref: addRef,
+    popup: !newTask || !!addItems,
+    ...(addItems ? { expanded: menu } : {}),
+    onClick: () => (addItems ? setMenu(!menu) : newTask ? newTask() : nav.openOverlay('capture')),
+    menu: menuEl,
+  };
+  return (
+    <div ref={root} className={phone ? 'planning pflow' : 'wide planning'}>
+      <FlowFrame
+        exit={
+          <Button type="button" onClick={() => exit.current()}>
+            Save and exit
+          </Button>
+        }
+        title="Plan the week"
+        dates={<TimeNav unit="week" at={week} current={current} onGo={onWeek} label={<span className="wkdates">{formatWeekRange(week)}</span>} />}
+        add={add}
+      >
+        {/* The week's own steps, drawn again for another week while the arrows above keep focus. */}
+        <Flow key={week} week={week} start={start} layout={props.layout} close={props.close} root={root} adds={adds} exit={exit} />
+      </FlowFrame>
+      <div className="sr" role="status">
+        {said}
+      </div>
+    </div>
+  );
 }
 
-function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWeek(week: LocalDate): void; layout: Layout; close(): void }) {
-  const { week, layout, close } = props;
+function Flow(props: {
+  week: LocalDate;
+  start?: number;
+  layout: Layout;
+  close(): void;
+  root: RefObject<HTMLDivElement | null>;
+  /** What the step on view tells the frame's Add. */
+  adds: Pick<FitHooks, 'add' | 'newTask'>;
+  /** Set to what Save and exit does. */
+  exit: RefObject<() => void>;
+}) {
+  const { week, layout, close, root, adds } = props;
   const { clock } = useApp();
-  const nav = useNav();
   const toast = useToast();
   const [stored, setStep] = useStickyState<number>(`planning.step.${week}`, 0);
   const step = Math.max(0, Math.min(STEPS.length - 1, Math.trunc(Number(stored)) || 0));
@@ -90,19 +162,10 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   }, [inbox]);
   // Set when Process has filed the last item, so the step moved to takes focus at its heading, which names it.
   const arrived = useRef(false);
-  const root = useRef<HTMLDivElement>(null);
   // What the current step previews on Does it fit.
   const [preview, setPreview] = useState<FitPreview | null>(null);
   // The day Review opened Schedule on, until another step is opened.
   const [scheduleDay, setScheduleDay] = useState<LocalDate | undefined>(undefined);
-  // What Add offers on this step, and whether its menu is open.
-  const [addItems, setAddItems] = useState<readonly AddItem[] | null>(null);
-  const [menu, setMenu] = useState(false);
-  // The week's dates, open to change the week: in place on desktop, in a sheet on phone.
-  const [weekOpen, setWeekOpen] = useState(false);
-  const addRef = useRef<HTMLButtonElement>(null);
-  // What Add does on a step that makes a new task at a time, as Schedule does.
-  const [newTask, setNewTask] = useState<(() => void) | null>(null);
   // Continue, named in full by a step that has more to say, such as Pick's "6 need you", or the step's own primary.
   const [nextName, setNextName] = useState<NextName | null>(null);
   // Phone: Open the day, from a time in Pick's Add suggested, opens Schedule on that day with the time drawn dashed, and
@@ -111,21 +174,24 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   const fitHooks = useMemo(
     () => ({
       preview: setPreview,
-      add: setAddItems,
-      newTask: (open: (() => void) | null) => setNewTask(() => open),
       next: setNextName,
+      ...adds,
     }),
-    [],
+    [adds],
   );
-  // Each step starts at its top. Focus left behind, by the screen underneath or a step's own button that went away,
-  // goes to the current step's tab, which names the step.
+  // Each step starts at its top.
   useEffect(() => {
     root.current?.closest('.flowpane')?.scrollTo?.({ top: 0 });
+  }, [step, opened]);
+  // Focus left behind, by the screen underneath or a step's own button that went away, goes to the current step's tab,
+  // which names the step.
+  const owns = !!nextName?.own;
+  useEffect(() => {
     const heading = arrived.current ? root.current?.querySelector<HTMLElement>('h2[tabindex="-1"]') : null;
     arrived.current = false;
     if (heading) heading.focus({ preventScroll: true });
     else if (!root.current?.contains(document.activeElement)) root.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
-  }, [step, opened]);
+  }, [step, opened, owns]);
   // Drawn, a mark the debug build passes on to XCUITest (BridgeViewController.swift), which waits for it before it
   // reads or taps the flow: the tree can keep a flow it read before it drew. Cleared first, so the page holds one.
   useEffect(() => {
@@ -172,9 +238,11 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
     });
     close();
   };
-  // Save and exit: a planning block under way ends now. Everything else is already saved.
+  // Save and exit, and every other way out: a planning block under way ends now. Everything else is already saved.
   const stop = useMutation((w) => stopPlanning(w, week, clock));
-  const exit = () => void time.flush().then(() => stop.run()).then(close);
+  const save = () => time.flush().then(() => stop.run());
+  props.exit.current = () => void save().then(close);
+  useLeaveFlow(() => void save());
 
   const go = (n: number) => {
     if (n !== 2) setScheduleDay(undefined);
@@ -224,103 +292,47 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
       }
     </FitContext.Provider>
   );
-  const phone = layout === 'phone';
   const fit = <WeekFit week={week} preview={preview} />;
-  // The menu item that was picked goes with the menu, so focus goes back to Add once its form closes.
-  const menuEl = menu && addItems && (
-    <AddMenu
-      items={addItems.map((item) => ({
-        label: item.label,
-        onPick: () => {
-          setMenu(false);
-          item.onPick();
-        },
-      }))}
-      phone={phone}
-      onClose={() => {
-        setMenu(false);
-        addRef.current?.focus();
-      }}
-    />
-  );
   // The Inbox counts its items and Schedule what's left to place; at 0 the tab is quieter, with no count, so 0 never
   // reads as a score.
   const steps = STEPS.map((label, i) => {
     const n = counts[i];
-    const count = n ? (i === 0 ? `${n} ${n === 1 ? 'item' : 'items'}` : `${n} to place`) : undefined;
-    return { key: String(i), label, count, muted: n === 0, note: n === 0 ? 'nothing to decide' : undefined };
+    return { key: i, label, count: n ? `${n} ${i === 0 ? 'to sort' : 'to place'}` : undefined, muted: n === 0, note: n === 0 ? 'nothing to decide' : undefined };
   });
-  // The step's one primary: Continue, named in full by a step with more to say, or a primary of the step's own, such as
-  // Process 2 items, with Continue beside it. While a step's own control takes the fill, as Place here does on
-  // Schedule, Continue steps down.
+  // The step's one filled button: Continue, named in full by a step with more to say, or one of the step's own, such as
+  // Process 2 items, with Continue beside it.
   const own = nextName?.own;
-  const quiet = !!own || !!nextName?.secondary;
-  const continueButton = (
+  const onward = (
     <Button
-      variant={quiet ? 'secondary' : 'primary'}
       type="button"
-      data-continue={quiet ? undefined : true}
-      aria-label={quiet ? undefined : nextName?.label}
-      aria-describedby={quiet ? undefined : nextName?.describedBy}
+      data-continue={own ? undefined : true}
+      aria-label={own ? undefined : nextName?.label}
+      aria-describedby={own ? undefined : nextName?.describedBy}
       onClick={step === STEPS.length - 1 ? onFinish : () => onNext(step)}
     >
       {next(step)}
     </Button>
   );
-  // ActionBar's one-primary rule: Continue is the filled one unless the step's own action, or a task waiting to be
-  // placed, takes that place.
-  const primary = own ? (
-    <Button variant="primary" type="button" data-continue label={own.label} onClick={own.run}>
-      {own.text}
-    </Button>
-  ) : quiet ? undefined : (
-    continueButton
-  );
-  const secondary = quiet ? continueButton : undefined;
-  // Add: what the step offers, on a step with things to add; New task on one that makes a new task at a time; else it
-  // captures to the Inbox.
-  const add = {
-    label: addItems ? 'Add a task, one off, milestone or project' : newTask ? 'New task' : 'Capture a task',
-    ref: addRef,
-    popup: !newTask || !!addItems,
-    ...(addItems ? { expanded: menu } : {}),
-    onClick: () => (addItems ? setMenu(!menu) : newTask ? newTask() : nav.openOverlay('capture')),
-    menu: menuEl,
-  };
-  const range = formatWeekRange(week);
-  const weekArrows = <TimeNav unit="week" at={props.week} current={props.current} onGo={props.onWeek} label={<span className="wkdates">{formatWeekRange(week)}</span>} />;
-  const dates = (
-    <button className="framedates" type="button" aria-expanded={weekOpen} aria-haspopup={phone ? 'dialog' : undefined} onClick={() => setWeekOpen(!weekOpen)}>
-      {range}
-      <Icon name="chevron-down" size={16} />
-    </button>
-  );
   return (
-    <div ref={root} className={phone ? 'planning pflow' : 'wide planning'}>
-      <FlowFrame
-        phone={phone}
-        title="Plan the week"
-        dates={dates}
-        onExit={exit}
-        add={add}
-        under={!phone && weekOpen && <div className="framewk">{weekArrows}</div>}
-        fit={fit}
-        steps={steps}
-        step={String(step)}
-        onStep={(key) => go(Number(key))}
-        onBack={step > 0 ? () => go(step - 1) : null}
-        primary={primary}
-        secondary={secondary}
-        commit={step === STEPS.length - 1}
-      >
-        {body}
-      </FlowFrame>
-      {phone && weekOpen && (
-        <Sheet label="Week to plan" onClose={() => setWeekOpen(false)}>
-          <SheetHead title="Week to plan" onClose={() => setWeekOpen(false)} />
-          {weekArrows}
-        </Sheet>
-      )}
-    </div>
+    <FlowSteps
+      fit={fit}
+      steps={steps}
+      step={step}
+      onStep={go}
+      onBack={step > 0 ? () => go(step - 1) : null}
+      primary={
+        own ? (
+          <Button type="button" data-continue label={own.label} onClick={own.run}>
+            {own.text}
+          </Button>
+        ) : (
+          onward
+        )
+      }
+      secondary={own && onward}
+      commit={step === STEPS.length - 1}
+    >
+      {body}
+    </FlowSteps>
   );
 }

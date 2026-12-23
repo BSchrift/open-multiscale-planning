@@ -180,9 +180,9 @@ describe('fitState', () => {
 
 describe('fitLine', () => {
   const n = (planned: number, free: number, share = 0.1) => ({ planned: { total: planned }, free, share });
-  it('leads with the state, then planned, then what is free or over, and says it in full words', () => {
-    expect(fitLine(n(590, 5290))).toEqual({ text: 'Fits · 9h 50m planned · 88h 10m free', said: 'Fits, 9 hours 50 minutes planned, 88 hours 10 minutes free' });
-    expect(fitLine(n(2400, -180, 1.1))).toEqual({ text: 'Over by 3h · 40h planned', said: 'Over by 3 hours, 40 hours planned' });
-    expect(fitLine(n(4800, 480, 0.9))).toEqual({ text: 'Nearly full · 80h planned · 8h free', said: 'Nearly full, 80 hours planned, 8 hours free' });
+  it('leads with the state, then planned of the open time, and says it in full words', () => {
+    expect(fitLine(n(590, 5290))).toEqual({ state: 'calm', lead: 'Fits', line: '9h 50m planned of 98h', said: 'Fits, 9 hours 50 minutes planned of 98 hours' });
+    expect(fitLine(n(2400, -180, 1.1))).toEqual({ state: 'over', lead: 'Over by 3h', line: '40h planned of 37h', said: 'Over by 3 hours, 40 hours planned of 37 hours' });
+    expect(fitLine(n(4800, 480, 0.9))).toEqual({ state: 'nearly', lead: 'Nearly full', line: '80h planned of 88h', said: 'Nearly full, 80 hours planned of 88 hours' });
   });
 });

@@ -217,11 +217,6 @@
   padding-top: var(--space-2);
   border-top: 0;
 }
-/* The pen and the bin are quiet, as in the row's other actions: icons alone, ink-2. */
-.tagsetacts .btn.btn-icon {
-  border-color: transparent;
-  background: transparent;
-}
 .tagsetmain {
   display: flex;
   flex: 1 1 auto;

@@ -7,6 +7,7 @@ import { formatDate } from '../src/core/dates';
 import { GRAB_PX, HOLD_MS } from '../src/ui/components/weekgrid/holdMs';
 import type { RecordChange } from '../src/core/types';
 import { FILE, STORE } from '../src/platform/web-file';
+import { macApp } from './platform';
 
 export interface Seed {
   type: string;
@@ -46,13 +47,20 @@ export async function openSeeded(page: Page, records: readonly Seed[] = []): Pro
 export const SAVED_TIMEOUT_MS = 15_000;
 
 /**
- * The database file the browser build keeps, as a reload would read it now. On OPFS, as desktop Chromium has here, it is
- * the file in the worker's pool (platform/opfs.worker.ts), on disk as each change commits, with the pool's 4096-byte
- * header taken off. Without OPFS, as in phone's WebKit here, it is the whole file the page saves to IndexedDB 200ms
- * after the last change, and a reload sooner loses it (a shortcut in platform/web.ts). Null before there is one.
+ * The database file the app keeps, as a reload would read it now. On OPFS, as desktop Chromium has here, it is the file
+ * in the worker's pool (platform/opfs.worker.ts), on disk as each change commits, with the pool's 4096-byte header
+ * taken off. Without OPFS, as in phone's WebKit here, it is the whole file the page saves to IndexedDB 200ms after the
+ * last change, and a reload sooner loses it (a shortcut in platform/web.ts). In the Mac app, it is the file its main
+ * process writes as each change commits. Null before there is one.
  */
 export async function savedFile(page: Page): Promise<Buffer | null> {
-  const base64 = await page.evaluate(
+  const app = macApp(page);
+  const fromMac = app?.evaluate(({ app: a }) => {
+    const fs = process.getBuiltinModule('node:fs');
+    const path = `${a.getPath('userData')}/multiscale.sqlite`;
+    return fs.existsSync(path) ? fs.readFileSync(path).toString('base64') : null;
+  });
+  const base64 = fromMac ? await fromMac : await page.evaluate(
     async ({ store, file }) => {
       const encode = (bytes: Uint8Array) => {
         let text = '';
@@ -92,7 +100,7 @@ export async function savedFile(page: Page): Promise<Buffer | null> {
 }
 
 /**
- * Waits until the database file the browser build keeps has this text in it, so a reload keeps it. The app's own writes
+ * Waits until the database file the app keeps has this text in it, so a reload keeps it. The app's own writes
  * after a launch or a sync, such as its planning tasks and the sync that sends them, can keep changing it for several
  * seconds.
  */
@@ -104,17 +112,19 @@ export async function saved(page: Page, text: string): Promise<void> {
  * Waits until the browser build has loaded every screen's code and the app's font, so a page measured next keeps its
  * layout. Once it has drawn, the app loads each screen's code in turn (preloadScreens in app/screenLoad.tsx), and each
  * brings its stylesheet, which can restyle the page already drawn: one moves Today's timeline down a few pixels. This
- * loads them all now, through the app's own registry, which the dev server shares with the page.
+ * loads them all now, through the app's own registry (main.tsx).
  */
 export async function settled(page: Page): Promise<void> {
+  await page.waitForFunction(() => 'multiscaleLoadScreens' in window);
   await page.evaluate(async () => {
-    // A variable, so TypeScript leaves the dev server's path alone.
-    const registry = '/src/ui/app/registry.tsx';
-    const { AREAS } = (await import(registry)) as { AREAS: Record<string, { Screen: { preload?(): Promise<boolean> } }> };
-    const loaded = await Promise.all(Object.values(AREAS).map((a) => a.Screen.preload?.() ?? true));
-    if (loaded.includes(false)) throw new Error("A screen's code didn't load");
+    await (window as unknown as { multiscaleLoadScreens(): Promise<void> }).multiscaleLoadScreens();
     await document.fonts.ready;
   });
+}
+
+/** Waits until nothing on the page is moving, such as a sheet rising, for a check that measures where things are. */
+export async function still(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
 }
 
 /**

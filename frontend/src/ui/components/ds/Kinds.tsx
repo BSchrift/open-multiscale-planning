@@ -1,6 +1,8 @@
 // The kinds of work, marked (docs/design.md): KindMark, a short bar in a kind's edge pattern on its own row or chosen
 // place, and CalendarKey, every key a calendar needs, which its Key button opens.
 
+import './parts.css';
+
 export type Kind = 'project' | 'practice' | 'oneoff' | 'inbox';
 
 /** A short bar in the kind's edge: solid for a project, double for a practice, dotted for a one off, dashed for Inbox. */

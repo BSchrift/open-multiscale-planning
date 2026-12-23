@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { BrowserContext, Page } from '@playwright/test';
 import { deleteFromProcess, goals, tab } from './journeys/journey';
 import { everyScreenLoaded, expectSaved, goOffline, reloadOnline, SCREEN_URLS } from './offline';
@@ -55,7 +55,8 @@ test('every main screen opens offline for the first time, once the app has loade
   await expect(pane(page, 'Today').getByRole('heading').first()).toBeVisible();
   // The app loads each screen's code by itself once it has opened, then whatever that code imports. Soft, so a screen
   // that never loaded still goes on to show what opening it offline does.
-  await expect.soft.poll(() => SCREEN_URLS.filter((url) => !requested.has(url)), { timeout: 15_000 }).toEqual([]);
+  // The Mac app carries every screen's code, and loads each from it as it opens.
+  if (!onMac) await expect.soft.poll(() => SCREEN_URLS.filter((url) => !requested.has(url)), { timeout: 15_000 }).toEqual([]);
   // Then until that loading has finished with all it imports: a page once quiet doesn't wait for quiet again.
   await settled(page);
 
@@ -197,12 +198,12 @@ test('plans the week offline, through each step: Inbox, Pick, Schedule and Revie
   // Schedule: it goes at the time suggested. Place here is pressed from the keyboard: Process's check, then its toast,
   // may still be showing, and a press with the pointer puts them away and moves the phone's sheet under it before the
   // release, so the press is lost (planning-toast.spec.ts). Keys leave them be.
-  await steps(page).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
+  await steps(page).getByRole('tab', { name: 'Schedule' }).click();
   await page.getByRole('button', { name: 'Place here' }).press('Enter');
   await expect(page.getByText('All tasks are placed')).toBeVisible();
 
   // Review, then Finish.
-  await steps(page).getByRole('tab', { name: phone ? 'Review' : '4. Review' }).click();
+  await steps(page).getByRole('tab', { name: 'Review' }).click();
   await page.getByRole('button', { name: 'Finish plan' }).click();
   await expect(steps(page)).toHaveCount(0);
   await expect(page.getByText('Week planned.')).toBeVisible();
@@ -245,10 +246,10 @@ test('schedules the week offline: one task by hand, then the rest, with Undo', a
   ]);
   // Start planning puts planning on the clock from now; its Undo keeps this week's times free for the work below.
   await startPlanningThenUndo(page);
-  await steps(page).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
+  await steps(page).getByRole('tab', { name: 'Schedule' }).click();
   // Does it fit reads the week on its own, so it can draw after the step has, as a line above it that moves the step down.
   // Once it's in, a box measured on the step stays put. On phone it's the line that opens its sheet.
-  await expect(page.getByRole(phone ? 'button' : 'region', { name: /^Does it fit\?/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Does it fit\?$/ })).toBeVisible();
   // Morning stretch's two sessions are at their set times, so they're counted apart: n of the 4 rows placed is 4 - n to place.
   const progress = (n: number) => `${n === 4 ? 'Nothing left' : 4 - n} to place · 2 at their set times`;
   const placed = (n: number) => (phone ? page.getByRole('button', { name: `All picked tasks, ${progress(n)}` }) : page.getByText(progress(n)));
@@ -490,8 +491,8 @@ test('plans the next stretch offline: a milestone in, then Finish', async ({ pag
   await page.getByRole('button', { name: 'Add milestone Share a loaf to this plan' }).click();
   await expect(page.getByRole('button', { name: 'Undo: Added Share a loaf to this plan, by Mar 31.' })).toBeVisible();
   await steps(page).getByRole('tab', { name: /Finish/ }).click();
-  await (phone ? page.locator('.flowdock').getByRole('button', { name: 'Finish' }) : page.getByRole('button', { name: 'Finish', exact: true })).click();
-  await expect(page.getByText('Your plan for Jan 1 to Mar 31 is set.')).toBeVisible();
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect(page.getByText('Planned Jan 1 to Mar 31.')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' })).toContainText('Share a loaf');
   expect(await readRecord(page, 'settings', 'settings')).toMatchObject({ plan_stretch: { last_planned: '2027-01-01' } });
   await expectSaved(page, 'settings', 'settings', { plan_stretch: { last_planned: '2027-01-01' } });

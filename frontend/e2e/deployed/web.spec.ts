@@ -313,10 +313,9 @@ async function clearChecks(page: Page, only?: string) {
   await syncNow(page);
 }
 
-test('stretch planning walks Goals, Practices, Projects, the Inbox and Finish, with Does it fit in view, and saves and exits', async ({}, info) => {
+test('stretch planning walks Goals, Practices, Projects, the Inbox and Finish, with Does it fit in view, and saves and exits', async () => {
   test.skip(beforePublish, "needs: this release's web app, which release-prod checks once it's published");
   // Looking writes nothing to the plan: no Continue, no Finish, and Add is opened and closed.
-  const phone = info.project.name === 'phone';
   // Plan is a tab on both layouts: on phone it took Week's place, since Today draws the week. This test meets only this
   // release's web app, so no step allows for the one before, which kept Plan under More on phone.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
@@ -333,15 +332,15 @@ test('stretch planning walks Goals, Practices, Projects, the Inbox and Finish, w
     ['Inbox', /^Step \d of \d, Inbox\. Give each item a home$/],
   ];
   for (const [step, heading] of shown) {
-    await steps.getByRole('button', { name: new RegExp(`^(\\d\\. )?${step}`) }).click();
+    await steps.getByRole('tab', { name: new RegExp(`^(\\d\\. )?${step}`) }).click();
     await expect(page.getByRole('heading', { name: heading })).toBeVisible(NETWORK);
-    await expect(page.getByRole('region', { name: 'Does it fit?' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Does it fit\?$/ })).toBeVisible();
   }
-  const add = page.getByRole('button', phone ? { name: 'Add a goal, practice, project or Inbox task' } : { name: /^(\+ Add|Add)$/ });
+  const add = page.getByRole('button', { name: 'Add a goal, practice, project or Inbox task' });
   await add.click();
   await expect(page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Task to Inbox' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await steps.getByRole('button', { name: /^(\d\. )?Finish/ }).click();
+  await steps.getByRole('tab', { name: /^(\d\. )?Finish/ }).click();
   await expect(page.getByRole('heading', { name: /^Step \d of \d, Finish\. Ready for / })).toBeVisible();
   await expect(page.getByRole('region', { name: 'What changed' })).toBeVisible();
   await page.getByRole('button', { name: 'Save and exit' }).click();

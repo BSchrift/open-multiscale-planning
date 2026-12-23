@@ -4,7 +4,7 @@
 // order, so a row never jumps while its dates are dragged, and + Add project after them. Every change goes through
 // act, so the pinned Undo line takes them back newest first.
 
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, PointerEvent as ReactPointerEvent, ReactNode, Ref, RefObject } from 'react';
 import { addDays, dayNumber, diffDays, formatDate, formatMinutes, fromDayNumber, isDay, nowInstant, today } from '../../../core/dates';
 import {
@@ -35,7 +35,8 @@ import { status, withStatusLine } from '../../../core/status';
 import { closeProject, isOpenTask, scheduledWork } from '../../../core/tasks';
 import type { Fields, LocalDate, Milestone, Objective, Task } from '../../../core/types';
 import { useApp } from '../../app/store';
-import { CloseQuestion, DateForm, ProjectAdd, UNSAVED, useLeave } from '../../components/editors';
+import { CloseDialog, CloseQuestion, DateForm, ProjectAdd, UNSAVED, useLeave } from '../../components/editors';
+import type { Closing } from '../../components/editors';
 import { OneOffDateForm } from '../../components/oneoff';
 import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';
@@ -53,6 +54,7 @@ import { Diamond } from './PlanPage';
 import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
+import { Tooltip } from '../../components/ds/Tooltip';
 import { Icon } from '../../components/ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
@@ -155,11 +157,39 @@ function useDrag(axis: Axis) {
   return { drag, dragged, grab };
 }
 
-function Track(props: { axis: Axis; st: Stretch; on: LocalDate; phone: boolean; label: string; children: ReactNode }) {
+/** A track's width as it's drawn, 0 until then. */
+function useWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => setWidth(el.clientWidth);
+    read();
+    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read);
+    sized?.observe(el);
+    return () => sized?.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
+
+/** The least room between two diamonds, so each stays a target of its own. */
+const APART = 24;
+
+/** Where each mark goes, in order: its own place, or stepped left of the next, and never off the start. */
+export function apart(xs: readonly number[]): number[] {
+  const out = [...xs];
+  for (let i = out.length - 2; i >= 0; i -= 1) out[i] = Math.min(out[i]!, out[i + 1]! - APART);
+  for (let i = 0; i < out.length; i += 1) out[i] = Math.max(out[i]!, i ? out[i - 1]! + APART : 0);
+  return out;
+}
+
+/** On phone a track is a picture, read whole; on desktop its marks are controls. */
+function Track(props: { axis: Axis; st: Stretch; on: LocalDate; phone: boolean; label: string; ref?: Ref<HTMLDivElement>; children: ReactNode }) {
   const { axis, st } = props;
   const months = axisMonths({ start: fromDayNumber(axis.lo), end: fromDayNumber(axis.hi) });
   return (
-    <div className={props.phone ? 'pltrack' : 'ptrack plantrack'} role="group" aria-label={props.label}>
+    <div ref={props.ref} className={props.phone ? 'pltrack' : 'ptrack plantrack'} role={props.phone ? 'img' : 'group'} aria-label={props.label}>
       <span className="ctband" style={{ left: pct(pos(axis, st.start)), width: pct(pos(axis, st.end) - pos(axis, st.start)) }} />
       {months.map((m) => (
         <span key={m} className="ptick" style={{ left: pct(pos(axis, m)) }} />
@@ -217,10 +247,17 @@ function ProjectRow(props: RowProps) {
     setMenu(false);
     void act(p.key, p.text, (w) => applyPlanChange(w, p.change));
   };
-  const close = (state: 'finished' | 'dropped') => {
+  const menuRef = useRef<HTMLButtonElement>(null);
+  // With open tasks, Mark done and Drop ask in the close dialog, in the menu's place.
+  const tasksOpen = plan.tasks.some(isOpenTask);
+  const askClose = (state: 'finished' | 'dropped') => {
+    if (tasksOpen) setMenu(false);
+    setAsking(state);
+  };
+  const close = (state: 'finished' | 'dropped', closing?: Closing) => {
     setMenu(false);
     setAsking(null);
-    void act(`proj-${project.id}`, state === 'finished' ? `Marked ${project.title} done.` : `Dropped ${project.title}.`, (w) => closeProject(w, project.id, state, clock));
+    void act(`proj-${project.id}`, closing?.said ?? (state === 'finished' ? `Marked ${project.title} done.` : `Dropped ${project.title}.`), (w) => closeProject(w, project.id, state, clock, closing));
   };
   const startTo = (day: LocalDate) => {
     if (day === project.start || day >= project.end) return;
@@ -309,7 +346,8 @@ function ProjectRow(props: RowProps) {
         day,
         cls: dotCls(m),
         fixed: reached,
-        tip: `Milestone: ${m.title}, ${drag?.id === m.id ? whereTip(m, day) : what}`,
+        tip: `Milestone: ${m.title}, ${what}`,
+        moving: drag?.id === m.id && whereTip(m, day),
         grab: grab(m.id, (d) => (d < on ? on : d), (d) => redate(m, droppedAt(plan, m, d, st, ctx))),
         edit: edit(m.id),
       };
@@ -319,16 +357,15 @@ function ProjectRow(props: RowProps) {
       day: dayOf('done', project.end),
       cls: `done${doneOn ? ' on' : ''}${project.end < on ? ' late' : ''}`,
       fixed: false,
-      tip: `Project end, ${formatDate(dayOf('done', project.end))}${doneOn ? ', in this plan' : ', not in this plan'}`,
+      tip: `Project end, ${formatDate(project.end)}${doneOn ? ', in this plan' : ', not in this plan'}`,
+      moving: drag?.id === 'done' && formatDate(drag.day),
       grab: grab('done', (d) => (d < lowest ? lowest : d), (d) => d !== project.end && run(doneTo(plan, d, st, ctx))),
       edit: edit('done'),
     },
   ].sort((a, b) => dayNumber(a.day) - dayNumber(b.day));
-  // Diamonds on nearly the same day step left, so each can still be reached.
-  const nudges = dots.map(() => 0);
-  for (let i = dots.length - 2; i >= 0; i -= 1) {
-    if (pos(axis, dots[i + 1]!.day) - pos(axis, dots[i]!.day) < 1.6) nudges[i] = nudges[i + 1]! - 8;
-  }
+  // Diamonds closer than a pointer can tell apart step along to 24px between them, each its own target.
+  const [trackRef, width] = useWidth();
+  const xs = apart(dots.map((d) => (pos(axis, d.day) / 100) * width));
 
   const items = [
     ...open.map((m) => {
@@ -339,10 +376,9 @@ function ProjectRow(props: RowProps) {
         name: m.title,
         on: inPlan,
         cls: dotCls(m),
-        late: late(m),
         when,
         nameLabel: inPlan ? `Remove milestone ${m.title} from this plan` : `Add milestone ${m.title} to this plan`,
-        dateLabel: `Update date: ${m.title}, ${when}`,
+        dateLabel: `${when}, update date for ${m.title}`,
         toggle: () => {
           hold(m);
           run(toggleMs(plan, m, st, ctx));
@@ -355,10 +391,9 @@ function ProjectRow(props: RowProps) {
       name: 'Project end',
       on: doneOn,
       cls: `done${doneOn ? ' on' : ''}`,
-      late: project.end < on,
       when: formatDate(project.end),
       nameLabel: project.state === 'paused' ? `Resume ${project.title}` : `Project end, ${doneOn ? 'in' : 'not in'} this plan. Update end date`,
-      dateLabel: `Update end date: ${project.title}, ${formatDate(project.end)}`,
+      dateLabel: `${formatDate(project.end)}, update end date for ${project.title}`,
       toggle: project.state === 'paused' ? pause : edit('done'),
       openDate: edit('done'),
     },
@@ -371,49 +406,55 @@ function ProjectRow(props: RowProps) {
   const end = dayOf('done', project.end);
 
   const track = (
-    <Track axis={axis} st={st} on={on} phone={phone} label={alt}>
+    <Track axis={axis} st={st} on={on} phone={phone} label={alt} ref={trackRef}>
       <span className="pspan" style={{ left: pct(pos(axis, start)), width: pct(Math.max(0.5, pos(axis, end) - pos(axis, start))) }} />
       {!phone && (
-        <span
-          className="cthandle"
-          style={{ left: pct(pos(axis, start)) }}
-          title="Drag to change the start date"
-          aria-hidden="true"
-          onPointerDown={grab('start', (d) => (d >= project.end ? addDays(project.end, -1) : d), startTo)}
-        />
+        <Tooltip text="Drag to change the start date" named>
+          <span
+            className="cthandle"
+            style={{ left: pct(pos(axis, start)) }}
+            aria-hidden="true"
+            onPointerDown={grab('start', (d) => (d >= project.end ? addDays(project.end, -1) : d), startTo)}
+          />
+        </Tooltip>
       )}
       {dots.map((d, i) => {
-        const mark = phone ? <i className={`gdia ${d.cls}`.trim()} /> : <span className={`pdot ${d.cls}`.trim()} />;
-        const style = { left: pct(pos(axis, d.day)), transform: nudges[i] ? `translateX(${nudges[i]}px)` : undefined };
+        const style = { left: width && !phone ? `${xs[i]!.toFixed(1)}px` : pct(pos(axis, d.day)) };
+        // On phone they're drawn only: the rows under the track name each one and hold its date.
+        if (phone) return <i key={d.key} className={`gdia ${d.cls}`.trim()} style={style} aria-hidden="true" />;
         if (d.fixed) {
           return (
-            <span key={d.key} className={phone ? 'pldot' : 'cttip'} style={style} role="img" tabIndex={phone ? undefined : 0} aria-label={d.tip} data-tip={d.tip}>
-              {mark}
-            </span>
+            <Tooltip key={d.key} text={d.tip} named>
+              <span className="cttip" style={style} role="img" tabIndex={0} aria-label={d.tip}>
+                <span className={`pdot ${d.cls}`.trim()} />
+              </span>
+            </Tooltip>
           );
         }
         return (
-          <button
-            key={d.key}
-            type="button"
-            className={phone ? 'pldot' : `cttip${drag?.id === d.key ? ' drag' : ''}`}
-            style={style}
-            aria-label={`${d.tip}. Update date`}
-            data-tip={d.tip}
-            onPointerDown={d.grab}
-            onClick={d.edit}
-          >
-            {mark}
-          </button>
+          <Tooltip key={d.key} text={d.tip} named>
+            <button type="button" className={`cttip${drag?.id === d.key ? ' drag' : ''}`} style={style} aria-label={`${d.tip}. Update date`} onPointerDown={d.grab} onClick={d.edit}>
+              <span className={`pdot ${d.cls}`.trim()} />
+              {/* The day it would land on, while it's dragged; the change says it once it's let go. */}
+              {d.moving && (
+                <span className="dragday" aria-hidden="true">
+                  {d.moving}
+                </span>
+              )}
+            </button>
+          </Tooltip>
         );
       })}
     </Track>
   );
 
+  const closeDialog = asking && tasksOpen && (
+    <CloseDialog plan={plan} state={asking} onYes={(closing) => close(asking, closing)} onNo={() => setAsking(null)} back={() => menuRef.current} />
+  );
   const menuSheet = menu && (
     <Popover label={project.title} onClose={leave}>
       {phone && <h2>{project.title}</h2>}
-      {asking ? (
+      {asking && !tasksOpen ? (
         <CloseQuestion state={asking} name={project.title} left={stat.leftMin} onYes={() => close(asking)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
       ) : (
         <>
@@ -421,10 +462,10 @@ function ProjectRow(props: RowProps) {
             <Button size="compact" type="button" onClick={pause}>
               {project.state === 'paused' ? 'Resume' : 'Pause'}
             </Button>
-            <Button ref={finishRef} size="compact" type="button" onClick={() => setAsking('finished')}>
+            <Button ref={finishRef} size="compact" type="button" onClick={() => askClose('finished')}>
               Mark done
             </Button>
-            <Button ref={dropRef} variant="destructive" size="compact" type="button" onClick={() => setAsking('dropped')}>
+            <Button ref={dropRef} variant="destructive" size="compact" type="button" onClick={() => askClose('dropped')}>
               Drop
             </Button>
           </div>
@@ -549,7 +590,7 @@ function ProjectRow(props: RowProps) {
     </Button>
   );
   const menuButton = (
-    <button className="qbtn" type="button" aria-haspopup="dialog" aria-expanded={menu} aria-label={`${project.title}: Pause, Mark done, Drop`} onClick={() => {
+    <button ref={menuRef} className="qbtn" type="button" aria-haspopup="dialog" aria-expanded={menu} aria-label={`${project.title}: Pause, Mark done, Drop`} onClick={() => {
         setStartDraft(null);
         setMenuError('');
         setMenu(true);
@@ -595,14 +636,15 @@ function ProjectRow(props: RowProps) {
                 <Diamond cls={it.cls} phone />
                 <span>{it.name}</span>
               </button>
-              <button className={`pldate${it.late ? ' late' : ''}`} type="button" aria-label={it.dateLabel} onClick={it.openDate}>
+              <Button variant="quiet" size="compact" className="pldate" type="button" label={it.dateLabel} onClick={it.openDate}>
                 {it.when}
-              </button>
+              </Button>
             </div>
           ))}
         </div>
         {addForm || addButton}
         {menuSheet}
+        {closeDialog}
         {dateForm}
       </div>
     );
@@ -615,6 +657,7 @@ function ProjectRow(props: RowProps) {
           {pill}
           <span className="small quiet">{hoursText}</span>
           {menuSheet}
+          {closeDialog}
           <div className="editrow">
             {goalButton}
             {goalPicker}
@@ -629,9 +672,9 @@ function ProjectRow(props: RowProps) {
               <Diamond cls={it.cls} phone={false} />
               {it.name}
             </button>
-            <button className={`plandate${it.late ? ' late' : ''}`} type="button" aria-label={it.dateLabel} onClick={it.openDate}>
+            <Button variant="quiet" size="compact" type="button" label={it.dateLabel} onClick={it.openDate}>
               {it.when}
-            </button>
+            </Button>
           </span>
         ))}
         {addButton}
@@ -659,10 +702,15 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
     leaving();
     void act(p.key, p.text, (w) => applyPlanChange(w, p.change));
   };
-  const close = (state: 'finished' | 'dropped') => {
+  const tasksOpen = plan.tasks.some(isOpenTask);
+  const close = (state: 'finished' | 'dropped', closing?: Closing) => {
     setAsking(null);
     leaving();
-    void act(`proj-${plan.project.id}`, state === 'finished' ? `Marked ${plan.project.title} done.` : `Dropped ${plan.project.title}.`, (w) => closeProject(w, plan.project.id, state, clock));
+    void act(
+      `proj-${plan.project.id}`,
+      closing?.said ?? (state === 'finished' ? `Marked ${plan.project.title} done.` : `Dropped ${plan.project.title}.`),
+      (w) => closeProject(w, plan.project.id, state, clock, closing),
+    );
   };
   // A project past its end is extended to the end of this plan; an overdue milestone is kept in with a date in this
   // stretch. Only edits on two devices that crossed in sync can leave a milestone dated later than that end.
@@ -709,7 +757,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
         </div>
         <div className="small quiet">{call.sub}</div>
       </div>
-      {asking ? (
+      {asking && !tasksOpen ? (
         <CloseQuestion state={asking} name={plan.project.title} left={call.leftMin} onYes={() => close(asking)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
       ) : m ? (
         <div className="row">
@@ -736,6 +784,9 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
             Mark project done
           </Button>
         </div>
+      )}
+      {asking && tasksOpen && (
+        <CloseDialog plan={plan} state={asking} onYes={(closing) => close(asking, closing)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
       )}
       {m && keeping && (
         <DateForm
@@ -799,27 +850,39 @@ function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; 
   const from = drag?.day ?? s.from!;
   const to = s.to ? addDays(from, length) : null;
   const when = onceWhen({ type: 'once', from, to });
-  const tip = `One off: ${task.title}, ${when}`;
+  const tip = `One off: ${task.title}, ${onceWhen(s)}`;
   const commit = (d: LocalDate) => {
     if (d !== s.from) void setDates(act, task, moveOnce(s, d));
   };
   const half = Math.floor(length / 2);
   const dateButton = (
-    <button ref={dateRef} className={phone ? 'link small' : 'plandate'} type="button" aria-label={`Update date for ${task.title}, ${when}`} onClick={() => setEditing(true)}>
+    <Button ref={dateRef} variant="quiet" size="compact" type="button" label={`${when}, update date for ${task.title}`} onClick={() => setEditing(true)}>
       {when}
-    </button>
+    </Button>
   );
+  const place = { left: pct(pos(axis, from)), width: pct(Math.max(0, pos(axis, to ?? from) - pos(axis, from))) };
   const track = (
     <Track axis={axis} st={st} on={on} phone={phone} label={tip}>
-      <button
-        className={`oomark${drag ? ' drag' : ''}`}
-        type="button"
-        style={{ left: pct(pos(axis, from)), width: pct(Math.max(0, pos(axis, to ?? from) - pos(axis, from))) }}
-        aria-label={`${tip}. Update date`}
-        data-tip={tip}
-        onPointerDown={grab('date', (d) => [addDays(d, -half), on].sort().pop()!, commit)}
-        onClick={() => !dragged.current && setEditing(true)}
-      />
+      {phone ? (
+        <span className="oomark" style={place} aria-hidden="true" />
+      ) : (
+        <Tooltip text={tip} named>
+          <button
+            className={`oomark${drag ? ' drag' : ''}`}
+            type="button"
+            style={place}
+            aria-label={`${tip}. Update date`}
+            onPointerDown={grab('date', (d) => [addDays(d, -half), on].sort().pop()!, commit)}
+            onClick={() => !dragged.current && setEditing(true)}
+          >
+            {drag && (
+              <span className="dragday" aria-hidden="true">
+                {when}
+              </span>
+            )}
+          </button>
+        </Tooltip>
+      )}
     </Track>
   );
   return (

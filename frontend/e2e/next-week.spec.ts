@@ -1,7 +1,7 @@
 // Adding to next week from Process, Capture, and in Pick to the week after the one planned, named by its dates: the same
 // week pick dated a week later, so that week's planning opens with the task already picked. At desktop and phone size.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { processTo } from './journeys/journey';
 import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
@@ -66,7 +66,7 @@ test('processes an item to next week, then plans next week and finds it already 
   }
   const steps = page.getByRole('tablist', { name: 'Planning steps' });
   await expect(steps).toBeVisible();
-  await steps.getByRole('button', { name: /Pick/ }).click();
+  await steps.getByRole('tab', { name: /Pick/ }).click();
   await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();
   // Already in the week being planned, with its hour: its time button says so, and offers no Add.
   await expect(page.getByRole('button', { name: /^1h this week: Call the bank/ })).toBeVisible();
@@ -118,7 +118,7 @@ test("in Pick, a task's time popover moves it to the week after, and Select adds
   await expect(page.getByRole('button', { name: /^(?!Add).* this week: Collect the sources$/ })).toBeVisible();
 
   if (phone) {
-    await page.getByRole('button', { name: 'More: change aims, select' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Select', exact: true }).click();
   } else await page.getByRole('button', { name: 'Select', exact: true }).click();
   await page.getByRole('checkbox', { name: /^Select Interview the finance team/ }).click();

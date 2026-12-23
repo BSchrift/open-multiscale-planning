@@ -51,7 +51,7 @@ export function pushbackLately(weekPlans: readonly WeekPlan[], data: AnalyticsDa
   return recentPushback(weeksTime(data, clock, finished).map((t) => ({ planned: t.planned_min, done: t.delivered_min })));
 }
 
-/** The theme's blue to its red, squared so that a half-full ring still looks calm. */
+/** The accent to the theme's red, squared so that a half-full ring still looks calm. */
 export function ringColor(share: number): string {
   const t = Math.max(0, Math.min(1, share)) ** 2;
   return `color-mix(in srgb, var(--danger) ${Math.round(t * 100)}%, var(--accent))`;

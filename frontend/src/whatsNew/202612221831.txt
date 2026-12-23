@@ -1,0 +1,1 @@
+Overdue, Behind, Paused and Done now show an icon beside the word.

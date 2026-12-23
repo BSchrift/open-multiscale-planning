@@ -3,7 +3,7 @@
 // and Skip for its day. Each waits as a block at
 // its best time with other suggested times; it drags anywhere on a 15-minute grid and snaps to a suggestion. Place here
 // puts it on the week, taking any block it lands on off to place again, and a shorter block leaves the rest to place.
-// Desktop places on the week grid beside the list, with the current task pinned above it under Now; phone compares days
+// Desktop places on the week grid beside the list, with the current task pinned above it in the placing bar; phone compares days
 // in a strip over one day, with the current task in a dock. A task can be taken out of this week from the list, and a
 // placed task's block can finish the task, as Done does in Today's block popup. A task's row, block or name opens its
 // popup, and a row or block is chosen behind it; nothing moves until it's dragged or placed. A new task can be made
@@ -53,7 +53,7 @@ import type { GridBlock, GridGhost, PlacedBlock } from '../../../components/week
 import { DayStrip, PackedDay } from '../../../components/week/DayStrip';
 import { DragDay } from '../../week/DragDay';
 import type { PlanningData, WeekModel } from '../model';
-import { ContinueSecondary, useNewTask } from '../WeekFit';
+import { useNewTask } from '../WeekFit';
 import { pickChange } from '../pick/PickStep';
 import type { SuggestedTime } from '../pick/PickStep';
 import { scheduleModel } from './model';
@@ -61,8 +61,7 @@ import type { SchedRow } from './model';
 import './schedule.css';
 import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
 import { Icon } from '../../../components/ds/Icon';
-import { PinnedBar } from '../../../components/ds/Bars';
-import { PlacingBar } from '../../../components/ds/Calendar';
+import { CalendarKey } from '../../../components/ds/Kinds';
 
 interface ScheduleStepProps {
   /** The Monday being planned. */
@@ -108,6 +107,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   // Forgotten on leaving the step, so the guided list starts fresh.
   const [skipped, setSkipped] = useState<readonly string[]>([]);
   const [ask, setAsk] = useState<{ blockId: string; wasMin: Minutes } | null>(null);
+  const [keyOpen, setKeyOpen] = useState(false);
   const both = useBothAsk();
   // A task's block made shorter asks what about the rest, until answered or another block is chosen.
   const [split, setSplit] = useState<Shortened | null>(null);
@@ -130,7 +130,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const nowBox = useRef<HTMLElement>(null);
   const listBox = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
-  // Desktop: a row focused while scrolled under the pinned Now stops clear of it, so focus is never hidden behind it.
+  // Desktop: a row focused while scrolled under the placing bar stops clear of it, so focus is never hidden behind it.
   useLayoutEffect(() => listBox.current?.style.setProperty('--now-h', `${nowBox.current?.offsetHeight ?? 0}px`));
   // The app's toast sits under a phone flow, so phone says it above the dock, as Pick tasks does.
   const [flash, setFlash] = useState<{ text: string; undo?: () => unknown } | null>(null);
@@ -467,7 +467,17 @@ export function ScheduleStep(props: ScheduleStepProps) {
   // A practice's other sessions this week, as Place the rest would put them.
   const also = cur?.practice && !editB && usual && usual.length > 1 ? usual.filter((x) => !same(x, usual[0]!)) : [];
   const alsoText = also.length ? `Also this week: ${new Intl.ListFormat('en-GB').format(also.map((x) => `${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}`))}.` : '';
-  const oneOffCls = (cur?.oneOff ?? editB?.kind === 'one_off') ? 'mhead' : '';
+  // The step's one key, folded on both layouts: the kinds, and on phone the strip's states too.
+  const key = (
+    <div className="schkey">
+      <Button variant="quiet" size="compact" type="button" aria-expanded={keyOpen} onClick={() => setKeyOpen(!keyOpen)}>
+        Key
+        <Icon name={keyOpen ? 'chevron-up' : 'chevron-down'} size={16} />
+      </Button>
+      {keyOpen && <CalendarKey strip={phone} />}
+    </div>
+  );
+  const oneOffCls = (cur?.oneOff ?? editB?.kind === 'one_off') ? 'schoneoff' : '';
   const curKind = cur?.practice ? 'practice' : cur?.oneOff ? 'one_off' : 'project';
 
   const rowParts = (r: SchedRow, i: number) => {
@@ -477,7 +487,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     const sub = isSkipped ? 'Skipped' : last ? `${formatWeekday(last.date)} ${formatTimeOfDay(last.start)}${r.blocks.length > 1 ? `, and ${r.blocks.length - 1} more` : ''}` : '';
     // A day whose set time is taken says so, under the warning, even while it's the one being placed.
     if (r.why && !isSkipped) return { on, sub: `${dayName(r.why.date)} · ${whySaid(r.why.why, false)}`, mark: <Icon name="warning" size={16} /> };
-    return { on, sub: on ? '' : sub, mark: on ? '▸' : r.toPlace <= 0 ? '✓' : isSkipped ? '–' : r.practice ? '↻' : String(i + 1) };
+    return { on, sub: on ? '' : sub, mark: r.toPlace <= 0 ? <Icon name="done" size={16} /> : isSkipped ? <Icon name="not-done" size={16} /> : r.practice ? null : String(i + 1) };
   };
   // Practices are up first, then tasks, each a list of its own. Tasks are numbered in the order they come up.
   const groups = [
@@ -535,7 +545,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
       </div>
       <ul className={phone ? 'schsheet' : 'schedlist'} aria-labelledby={`${groupId}set`}>
         {s.setTimes.map((g) => (
-          <li key={g.id} className="schedrow setrow">
+          <li key={g.id} className="schedrow setrow is-practice">
             <span className={phone ? 'small schmark setmark' : 'schedmark setmark'} aria-hidden="true">
               <Icon name="done" size={16} />
             </span>
@@ -570,36 +580,38 @@ export function ScheduleStep(props: ScheduleStepProps) {
     </div>
   );
 
+  // On desktop the placing bar's buttons are compact, so the bar stays one band over the list.
+  const size = phone ? {} : ({ size: 'compact' } as const);
   const buttons = (cls: string) =>
     editB ? (
       <div className="row schacts">
         {/* Not Done: that marks a task done wherever else a block offers it, and this only stops changing the block. */}
-        <Button variant="primary" className={cls} type="button" onClick={done}>
+        <Button variant="primary" className={cls} {...size} type="button" onClick={done}>
           Done editing
         </Button>
         {editB.task_id && isTaskBlock(editB.kind) && !editB.ended && (
-          <Button className={cls} type="button" onClick={() => void markDone(editB)}>
+          <Button className={cls} {...size} type="button" onClick={() => void markDone(editB)}>
             <Icon name="done" size={16} />
             Mark done
           </Button>
         )}
-        <Button className={cls} type="button" onClick={() => void remove(editB)}>
+        <Button className={cls} {...size} type="button" onClick={() => void remove(editB)}>
           Remove from calendar
         </Button>
       </div>
     ) : (
       <div className="row">
         {draftSlot && (
-          <Button variant="primary" className={cls} type="button" onClick={() => void place()}>
+          <Button variant="primary" className={cls} {...size} type="button" onClick={() => void place()}>
             Place here
           </Button>
         )}
         {skipDay ? (
-          <Button className={cls} type="button" onClick={() => void skipThatDay()}>
+          <Button className={cls} {...size} type="button" onClick={() => void skipThatDay()}>
             Skip {DAY_NAMES[weekday(skipDay)]}
           </Button>
         ) : (
-          <Button className={cls} type="button" onClick={skip}>
+          <Button className={cls} {...size} type="button" onClick={skip}>
             Skip for now
           </Button>
         )}
@@ -631,10 +643,11 @@ export function ScheduleStep(props: ScheduleStepProps) {
     const ghosts: GridGhost[] = others.map((o) => ({ ...o, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => moveTo(o) }));
     return (
       <>
-        {/* While a task waits, or a placed block is open, its bar's button is the one filled. */}
-        <ContinueSecondary on={!!b} />
         {/* The slot takes the step's width, above the list and the week, so its pills have room. */}
-        {slot}
+        <div className="tagtitle">
+          <h2>Schedule</h2>
+          {slot}
+        </div>
         <div className="planlay">
           <div className="planleft stack">
             {keepAsk}
@@ -642,9 +655,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
             {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
             {none && (
               <div className="stack8">
-                <h2 ref={noneRef} tabIndex={-1}>
+                <h3 ref={noneRef} tabIndex={-1}>
                   {noneTitle}
-                </h2>
+                </h3>
                 {noneText && <p className="small quiet">{noneText}</p>}
               </div>
             )}
@@ -655,7 +668,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
               {cur && (
                 <section key={cur.id} ref={nowBox} className={`schednow card${kindCls(cur)}`} aria-labelledby={`${groupId}now`}>
                   <h3 id={`${groupId}now`} className="schedgh">
-                    Now
+                    Placing
                   </h3>
                   <div className="scheddetail stack8">
                     <h4 ref={nowRef} className="schedtitle" tabIndex={-1}>
@@ -664,8 +677,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                     <div className="small quiet">{context}</div>
                     {b && <div className="strong">{when}</div>}
                     {said}
-                    {/* Placing, its buttons are in the placing bar at the foot of the week; editing a block, they're here. */}
-                    {editB && buttons('sm')}
+                    {buttons('sm')}
                     <p className="small quiet holdhint">Hold the block, then drag it anywhere, or click a suggested time. Hold its bottom edge and drag to change the time.</p>
                   </div>
                 </section>
@@ -737,6 +749,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             )}
           </div>
           <div className="planright card">
+            {key}
             <HoldWeekGrid
               ctx={ctx}
               blocks={gridBlocks}
@@ -763,19 +776,6 @@ export function ScheduleStep(props: ScheduleStepProps) {
                 else if (x) selectBlock(x);
               }}
             />
-            {cur && !editB && (
-              <PinnedBar edge="bottom" className="schedplacing">
-                <PlacingBar
-                  name={cur.title}
-                  meta={context}
-                  status={b ? when : "There's no free time left this week."}
-                  place="Place here"
-                  canPlace={!!draftSlot}
-                  onPlace={() => void place()}
-                  cancel={skipDay ? { label: `Skip ${DAY_NAMES[weekday(skipDay)]}`, run: () => void skipThatDay() } : { label: 'Skip for now', run: skip }}
-                />
-              </PinnedBar>
-            )}
           </div>
         </div>
       </>
@@ -816,28 +816,13 @@ export function ScheduleStep(props: ScheduleStepProps) {
 
   return (
     <>
-      <ContinueSecondary on={!!b} />
       <div className="scroll">
         <div className="stack8">
+          <h2>Schedule</h2>
           {slot}
           <div className="weektop">
             <div className="card stack8">
-              {/* Each key keeps its words together when the legend wraps. */}
-              <div className="small wkkeys" aria-hidden="true">
-                {[
-                  ['free', 'free'],
-                  ['planned', 'planned'],
-                  ['busy', 'busy'],
-                  ['closed', 'unavailable'],
-                  ['draft', 'this task'],
-                  ['sug', 'suggested'],
-                ].map(([look, words]) => (
-                  <span key={look} className="keyitem">
-                    <span className={`skey ${look}`} />
-                    {words}
-                  </span>
-                ))}
-              </div>
+              {key}
               <DayStrip
                 week={week}
                 label="Compare days"

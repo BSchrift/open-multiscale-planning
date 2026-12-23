@@ -100,12 +100,12 @@ export interface PickGroup {
   counts: string;
 }
 
-/** Why a project outside this stretch shows: a tag on its heading, shorter on phone, and the words a screen reader hears. */
+/** Why a project outside this stretch shows: a pill on its heading, a state's own where it's one, and the words a screen reader hears. */
 export interface PickReason {
-  long: string;
-  short: string;
+  word: string;
+  /** Says it's outside this stretch too, in a pill of its own where there's room. */
+  outside: boolean;
   sr: string;
-  tone: 'red' | 'blue' | 'new' | '';
 }
 
 export interface PickProject {
@@ -362,19 +362,19 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
 
   /** The first reason that applies, most pressing first. */
   function reasonFor(s: ProjectStatus, whole: boolean, rows: PickTask[], groups: PickGroup[]): PickReason {
-    const tag = (short: string, tone: PickReason['tone'] = '', sr = short.toLowerCase()) => ({ long: `${short}, outside this stretch`, short, sr: `${sr}, outside this stretch`, tone });
+    const tag = (word: string, sr = word.toLowerCase()) => ({ word, outside: true, sr: `${sr}, outside this stretch` });
     const inWeek = rows.filter((r) => r.c.picked || r.c.placed).length;
     const after = addDays(input.weekStart, 7);
-    if (s.late) return { long: 'Overdue, from last stretch', short: 'Overdue, last stretch', sr: 'overdue from the last stretch, outside this stretch', tone: 'red' };
-    if (whole) return { long: 'New since you planned this stretch', short: 'New', sr: 'new since you planned this stretch', tone: 'new' };
-    if (rows.some((r) => r.dueDay != null)) return tag(`Due by ${formatWeekday(after)}, ${formatDate(after)}`, 'red', `due by ${formatWeekday(after)}, ${formatDate(after)}`);
-    if (inWeek) return tag('In this week', 'blue', `${plural(inWeek, 'task')} in this week`);
-    if (rows.some((r) => r.hint)) return tag('Suggested', 'blue');
-    if (s.pill === 'Past end date') return tag('Past end date', 'red');
+    if (s.late) return tag('Overdue', 'overdue from the last stretch');
+    if (whole) return { word: 'New', outside: false, sr: 'new since you planned this stretch' };
+    if (rows.some((r) => r.dueDay != null)) return tag(`Due by ${formatWeekday(after)}, ${formatDate(after)}`, `due by ${formatWeekday(after)}, ${formatDate(after)}`);
+    if (inWeek) return tag('In this week', `${plural(inWeek, 'task')} in this week`);
+    if (rows.some((r) => r.hint)) return tag('Suggested');
+    if (s.pill === 'Past end date') return tag('Past end date');
     if (s.pill === 'No tasks') return tag('No tasks');
-    if (s.pill === 'Behind') return tag('Behind pace');
-    if (groups.some((g) => fresh(g.milestone))) return tag('New milestone', 'new');
-    return { long: 'Outside this stretch', short: 'Outside this stretch', sr: 'outside this stretch', tone: '' };
+    if (s.pill === 'Behind') return tag('Behind');
+    if (groups.some((g) => fresh(g.milestone))) return tag('New milestone');
+    return { word: 'Outside this stretch', outside: false, sr: 'outside this stretch' };
   }
 
   // Those due this week come first, as oneOffCandidates puts them, each part in the tasks' own order.

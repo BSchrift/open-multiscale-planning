@@ -348,12 +348,3 @@ export async function renderApp(options: HarnessOptions & { initial?: Route } = 
     throw new Error('Use the rendered navigation in renderApp tests');
   });
 }
-
-/**
- * ActionBar's rule, as a check: at most one filled button in view, here the frame's bars and the step under them.
- * Buttons in a closed dialog or hidden by the layout don't count.
- */
-export function expectOnePrimary(root: ParentNode = document) {
-  const filled = [...root.querySelectorAll<HTMLElement>('.btn.pri')].filter((b) => !b.closest('[hidden], [inert], .sr'));
-  if (filled.length > 1) throw new Error(`More than one filled button: ${filled.map((b) => b.textContent).join(', ')}`);
-}

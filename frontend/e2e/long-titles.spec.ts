@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openSeeded, startPlanningThenUndo } from './seed';
 import type { Seed } from './seed';
@@ -134,7 +134,7 @@ test('a 200-character title with nowhere to break stays inside its card', async 
 
   await tab('Today');
   await startPlanningThenUndo(page);
-  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Schedule' }).click();
   await expectContained(page, 'Schedule');
   await page.screenshot({ path: info.outputPath('schedule.png'), fullPage: true });
 

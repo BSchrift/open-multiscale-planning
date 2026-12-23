@@ -61,7 +61,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   if (phone) {
     const sheet = page.getByRole('region', { name: 'Finish the first draft' });
     for (const t of picks) await sheet.getByRole('button', { name: new RegExp(`^Add .*to this week: ${t}$`) }).click();
-    await expect(page.locator('.flowtop .fitline .fdelta')).toBeVisible();
+    await expect(page.locator('.framepin .fitline .fdelta')).toBeVisible();
   } else {
     // One project, so its card starts open.
     for (const t of picks) await page.getByRole('button', { name: new RegExp(`^Add .*to this week: ${t}$`) }).click();
@@ -69,7 +69,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   }
   await expect(added).toHaveCount(0);
 
-  await steps.getByRole('button', { name: /Schedule/ }).click();
+  await steps.getByRole('tab', { name: /Schedule/ }).click();
   if (phone) {
     await page.getByRole('button', { name: 'Place here' }).click();
     await expect(page.getByRole('button', { name: 'All picked tasks, 1 of 3 placed' })).toBeVisible();
@@ -93,7 +93,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
     await expect(page.getByText('3 of 3 placed')).toBeVisible();
   }
 
-  await steps.getByRole('button', { name: /Review/ }).click();
+  await steps.getByRole('tab', { name: /Review/ }).click();
   await page.getByRole('button', { name: 'Finish plan' }).click();
   await expect(steps).toHaveCount(0);
   await expect(page.getByText('Week planned.')).toBeVisible();

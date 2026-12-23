@@ -1,6 +1,6 @@
 // A task in Pick, the same at both sizes: a circle that finishes it, its title and why, and one time button. The
 // button adds the suggested part, or all that's left, at once; once the task is in the week it opens This week and the
-// estimate. A picked row is tinted, blue, or purple for a one off. A ticked one is struck through where it is.
+// estimate. A picked row is tinted, purple for a one off. A ticked one is struck through where it is.
 
 import { useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
@@ -15,6 +15,7 @@ import type { PickProps } from './PickStep';
 import type { Selection } from './Select';
 import { TimePopover } from './TimePopover';
 import { Icon } from '../../../components/ds/Icon';
+import { ListRow } from '../../../components/ds/Layout';
 import { TagPills } from '../../../components/ds/TagPill';
 import '../../../components/later/later.css';
 
@@ -138,45 +139,55 @@ export function PickRow(props: PickProps & { row: PickTask; phone: boolean; sele
       // Shown by a fold or the toggle: focus can move here, without making it a tab stop.
       {...(props.revealed ? { tabIndex: -1, 'data-revealed': true } : {})}
     >
-      {selecting ? (
-        <span className="ckt">
-          {!done && (
-            <input
-              className="selbox"
-              type="checkbox"
-              aria-label={`Select ${r.title}${source}${r.c.picked ? ', in this week' : ''}`}
-              aria-describedby={props.describedBy}
-              checked={chosen}
-              onChange={() => props.select!.toggle(r)}
-            />
-          )}
-        </span>
-      ) : (
-      /* The tooltip says what the circle's name says, so Voice Control's "Click Mark done" matches it. */
-      <span
-        className={`ckt${tipOff ? ' tipoff' : ''}`}
-        onKeyDown={(event: KeyboardEvent) => event.key === 'Escape' && setTipOff(true)}
-        onBlur={() => setTipOff(false)}
-        onPointerLeave={() => setTipOff(false)}
-      >
-        <CheckCircle checked={done} label={`Mark done: ${r.title}`} onChange={(on) => (on ? props.markDone(r) : props.undoDone(r))} />
-        <span className="tip" aria-hidden="true">
-          Mark done
-        </span>
-      </span>
-      )}
-      <span className="tkw">
-        <button className="tt" type="button" aria-haspopup="dialog" aria-label={`Edit task ${r.title}${done ? ', done' : ''}`} onClick={() => openTask(r.c.task.id, r.note)}>
-          {r.title}
-          {r.c.task.notes && <NoteMark />}
-        </button>
-        <Why row={r} selecting={selecting} pills={pills} />
-      </span>
-      {done || (selecting && r.c.picked) ? (
-        <span />
-      ) : selecting ? (
-        <span className="tq">{r.adds ? formatMinutes(r.adds) : time.full ? time.text : 'No estimate'}</span>
-      ) : time.full ? <span className="tq">{time.text}</span> : <span className="tpw">{pill}</span>}
+      <ListRow
+        leading={
+          selecting ? (
+            <span className="ckt">
+              {!done && (
+                <input
+                  className="selbox"
+                  type="checkbox"
+                  aria-label={`Select ${r.title}${source}${r.c.picked ? ', in this week' : ''}`}
+                  aria-describedby={props.describedBy}
+                  checked={chosen}
+                  onChange={() => props.select!.toggle(r)}
+                />
+              )}
+            </span>
+          ) : (
+            /* The tooltip says what the circle's name says, so Voice Control's "Click Mark done" matches it. */
+            <span
+              className={`ckt${tipOff ? ' tipoff' : ''}`}
+              onKeyDown={(event: KeyboardEvent) => event.key === 'Escape' && setTipOff(true)}
+              onBlur={() => setTipOff(false)}
+              onPointerLeave={() => setTipOff(false)}
+            >
+              <CheckCircle checked={done} label={`Mark done: ${r.title}`} onChange={(on) => (on ? props.markDone(r) : props.undoDone(r))} />
+              <span className="tip" aria-hidden="true">
+                Mark done
+              </span>
+            </span>
+          )
+        }
+        title={
+          <>
+            {r.title}
+            {r.c.task.notes && <NoteMark />}
+          </>
+        }
+        states={done ? ['done'] : []}
+        meta={<Why row={r} selecting={selecting} pills={pills} />}
+        onOpen={() => openTask(r.c.task.id, r.note)}
+        trailing={
+          done || (selecting && r.c.picked) ? null : selecting ? (
+            <span className="tq">{r.adds ? formatMinutes(r.adds) : time.full ? time.text : 'No estimate'}</span>
+          ) : time.full ? (
+            <span className="tq">{time.text}</span>
+          ) : (
+            pill
+          )
+        }
+      />
       {open && !done && (
         <TimePopover
           row={r}

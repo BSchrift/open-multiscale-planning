@@ -1,0 +1,1 @@
+Planning's steps and day strip stay readable at the largest text sizes.

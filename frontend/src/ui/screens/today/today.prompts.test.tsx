@@ -29,6 +29,21 @@ describe('the end-of-block prompt', () => {
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(at('13:00'));
   });
 
+  it('waits as a pill while a planning flow is open, and Answer opens it with focus', async () => {
+    const t = await open(ended);
+    await dialog('Block ended');
+    act(() => t.nav().openFlow('planning'));
+    const pill = await screen.findByRole('button', { name: 'Answer: Block ended' });
+    expect(pill).toHaveTextContent('Block ended · Answer');
+    expect(pill).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
+    await userEvent.click(pill);
+    const prompt = await dialog('Block ended');
+    await waitFor(() => expect(prompt.contains(document.activeElement)).toBe(true));
+    await userEvent.click(within(prompt).getByRole('button', { name: 'Done' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(at('13:00')));
+  });
+
   it('says the time spent and the pauses on a block that was started', async () => {
     await open(async (w) => {
       await task(w, 't1', 'Write the report');
@@ -256,7 +271,7 @@ describe('the end-of-block prompt', () => {
     await open(ended, { layout: 'phone' });
     await userEvent.click(within(await raisedCard()).getByRole('button', { name: 'How did it go?' }));
     await userEvent.click(within(await raisedCard()).getByRole('button', { name: 'Partly' }));
-    expect(await dialog('How much is left?')).toHaveAttribute('aria-modal', 'true');
+    expect(await dialog('How much is left?')).toHaveAttribute('data-layer');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     act(() => requestPrompt('b1'));

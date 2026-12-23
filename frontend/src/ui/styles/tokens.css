@@ -1,14 +1,14 @@
 /* Design tokens: every raw colour, size, space, radius, shadow, layer and duration lives here and nowhere else.
    docs/design.md explains the roles and scales; the checks in designRules.test.ts keep raw values out of the rest.
    Colour says what kind of work a block is: blue projects, teal practices, purple one offs, and orange for the block
-   being placed. State is said by shape, icon and word, never colour alone.
+   being placed. The app's own actions are ink, so nothing you press reads as a kind of work. State is said by shape, icon and word, never colour alone.
    Every colour has a dark value below under the same name. --ink turns light in dark, so a toast stays the reverse
    of the page. */
 
 :root {
   color-scheme: light;
 
-  /* Colour roles: 27, the same names in light and dark. docs/design.md says what each is for. */
+  /* Colour roles: 26, the same names in light and dark. docs/design.md says what each is for. */
   /* Surfaces */
   --ground: #efefea;
   --card: #fff;
@@ -19,11 +19,10 @@
   --ink-3: #5e646e;
   /* Lines */
   --line: #85877f;
-  /* Action */
-  --accent: #1f5f8b;
+  /* Action: ink, never a kind's colour. The focus ring keeps a blue of its own, so it shows on an ink button. */
+  --accent: #1e2126;
   --on-accent: #fff;
-  --accent-text: #1f5f8b;
-  --accent-tint: #e8f0f6;
+  --accent-text: #1e2126;
   --focus: #1f5f8b;
   /* Kinds */
   --project: #1f5f8b;
@@ -68,8 +67,10 @@
   --wash: #1e212612;
   /* Ink at 13%: pressed, and the second stripe of another calendar's event. */
   --pressed: #1e212621;
-  /* The accent with 18% ink: a hovered primary. */
-  --accent-hover: #1f5479;
+  /* Ink at 8% on the card, and opaque: a drop target, or the row lit in a list. A chosen value takes no tint. */
+  --accent-tint: #ededee;
+  /* The accent with 18% card: a hovered primary. */
+  --accent-hover: #47494d;
   /* Danger at 14%: the Overdue pill. */
   --danger-tint: #b3261e24;
   /* Warn at 14%: the Behind pill. */
@@ -79,12 +80,16 @@
   /* Placing at 16%: the block being placed. */
   --placing-tint: #c2410c29;
 
-  /* Named by their job, each a role under another name, so a chosen or disabled control never picks its own colour.
-     Set once here: they follow the theme with the roles they name. tokens.test.ts checks each names a role. */
-  /* A chosen chip, segment, toggle or answer: the accent's tint, an accent edge and accent words. */
-  --chosen-fill: var(--accent-tint);
-  --chosen-edge: var(--accent-text);
+  /* Named by their job, each a role under another name, so a chosen, current or disabled control never picks its own
+     colour. Set once here: they follow the theme with the roles they name. tokens.test.ts checks each names a role. */
+  /* A value being picked, in a chip, a segment, a toggle or a list: a 2px edge, strong words and a done icon on the
+     card, with no tint. */
+  --chosen-fill: var(--card);
+  --chosen-edge: var(--accent);
   --chosen-ink: var(--accent-text);
+  /* Where you are, in the tab bar, the sidebar, a flow's steps or the day strip: strong words over a 2px rule, no fill. */
+  --current-ink: var(--ink);
+  --current-rule: var(--ink);
   /* A control that can't be used yet: no fill, these words and icon, and this edge only where it draws one at rest. */
   --disabled-ink: var(--ink-3);
   --disabled-edge: var(--hairline);
@@ -108,9 +113,9 @@
   /* Every size is in points, --pt, so one setting scales them all: a pixel at the default, more at a larger Text
      size on desktop and the Mac, and on the iPhone app a seventeenth of the Body size the phone chose. Titles grow
      on the iPhone's curve, slower than Body once the text is large, as Apple's Title 1 does. */
-  /* Display: the clock and free-time totals, with tabular numerals. */
-  --fs-display: calc(40 * var(--pt));
-  --lh-display: calc(44 * var(--pt));
+  /* Display: the clock and free-time totals, with tabular numerals, on the title's curve. */
+  --fs-display: min(calc(25 * var(--pt) + 15px), calc(20 * var(--pt) + 20px));
+  --lh-display: min(calc(25 * var(--pt) + 19px), calc(20 * var(--pt) + 24px));
   /* Title: page titles. */
   --fs-title: min(calc(15 * var(--pt) + 9px), calc(12 * var(--pt) + 12px));
   --lh-title: min(calc(15 * var(--pt) + 15px), calc(12 * var(--pt) + 18px));
@@ -139,11 +144,11 @@
   --space-8: 32px;
   --space-12: 48px;
   --space-16: 64px;
-  /* Spacing by job, from the steps: a card's padding, the gap between a page's sections, and between the items of a
-     stack. designRules.test.ts requires them where those are set, so every page spaces alike. */
+  /* Spacing by job, from the steps: a card's padding, the gap between a page's sections, and the gap between a stack's
+     items, which is also the gap between a form's fields. */
   --pad-card: var(--space-4);
   --gap-section: var(--space-6);
-  --gap-stack: var(--space-2);
+  --gap-stack: var(--space-3);
 
   /* Shape: a radius per role, plus the pill and the circle. Borders: a hairline, an emphasis and the kind edge. */
   --radius-block: 6px;
@@ -173,6 +178,9 @@
   --hour-rest: 40px;
   --hour-edit: 48px;
 
+  /* A list row's trailing column, one width so controls and chevrons line up row to row. */
+  --trail: 44px;
+
   /* Layers, lowest first. */
   --z-raised: 1;
   --z-sticky: 10;
@@ -196,7 +204,7 @@
   :root:not([data-theme='light']) {
     color-scheme: dark;
 
-    /* Colour roles: 27, the same names in light and dark. docs/design.md says what each is for. */
+    /* Colour roles: 26, the same names in light and dark. docs/design.md says what each is for. */
     /* Surfaces */
     --ground: #0d0e10;
     --card: #1d1f22;
@@ -204,14 +212,13 @@
     /* Text */
     --ink: #e4e5e1;
     --ink-2: #c3c6c9;
-    --ink-3: #a6abb2;
+    --ink-3: #a7acb3;
     /* Lines */
     --line: #787d84;
     /* Action */
-    --accent: #72b3e3;
+    --accent: #e4e5e1;
     --on-accent: #1d1f22;
-    --accent-text: #72b3e3;
-    --accent-tint: #1b2d3c;
+    --accent-text: #e4e5e1;
     --focus: #72b3e3;
     /* Kinds */
     --project: #72b3e3;
@@ -256,8 +263,10 @@
     --wash: #e4e5e112;
     /* Ink at 13%: pressed, and the second stripe of another calendar's event. */
     --pressed: #e4e5e121;
-    /* The accent with 18% ink: a hovered primary. */
-    --accent-hover: #87bce3;
+    /* Ink at 8% on the card, and opaque: a drop target, or the row lit in a list. A chosen value takes no tint. */
+    --accent-tint: #2d2f31;
+    /* The accent with 18% card: a hovered primary. */
+    --accent-hover: #c0c1bf;
     /* Danger at 14%: the Overdue pill. */
     --danger-tint: #f3999024;
     /* Warn at 14%: the Behind pill. */
@@ -284,7 +293,7 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  /* Colour roles: 27, the same names in light and dark. docs/design.md says what each is for. */
+  /* Colour roles: 26, the same names in light and dark. docs/design.md says what each is for. */
   /* Surfaces */
   --ground: #0d0e10;
   --card: #1d1f22;
@@ -292,14 +301,13 @@
   /* Text */
   --ink: #e4e5e1;
   --ink-2: #c3c6c9;
-  --ink-3: #a6abb2;
+  --ink-3: #a7acb3;
   /* Lines */
   --line: #787d84;
   /* Action */
-  --accent: #72b3e3;
+  --accent: #e4e5e1;
   --on-accent: #1d1f22;
-  --accent-text: #72b3e3;
-  --accent-tint: #1b2d3c;
+  --accent-text: #e4e5e1;
   --focus: #72b3e3;
   /* Kinds */
   --project: #72b3e3;
@@ -344,8 +352,10 @@
   --wash: #e4e5e112;
   /* Ink at 13%: pressed, and the second stripe of another calendar's event. */
   --pressed: #e4e5e121;
-  /* The accent with 18% ink: a hovered primary. */
-  --accent-hover: #87bce3;
+  /* Ink at 8% on the card, and opaque: a drop target, or the row lit in a list. A chosen value takes no tint. */
+  --accent-tint: #2d2f31;
+  /* The accent with 18% card: a hovered primary. */
+  --accent-hover: #c0c1bf;
   /* Danger at 14%: the Overdue pill. */
   --danger-tint: #f3999024;
   /* Warn at 14%: the Behind pill. */
@@ -399,7 +409,7 @@
 /* Bars of fixed columns, the tab bar and the days of Today's week strip, take Caption only as far as its size at the
    largest of the usual text sizes (23pt Body), as iOS's own bars do: at the accessibility sizes their words would run
    into each other. Each control's name says its words in full. */
-[data-layout='phone'] :is(.tabs, .sfdays) {
+[data-layout='phone'] :is(.tabs, .sfdays, .fixedcols, .wstrip, .flowsteps) {
   --fs-caption: min(calc(12 * var(--pt)), calc(12px * 23 / 17));
   --lh-caption: min(calc(16 * var(--pt)), calc(16px * 23 / 17));
   --icon-sm: 16px;

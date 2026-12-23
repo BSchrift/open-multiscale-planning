@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cssViolations, tsxViolations } from './designRules';
+import { cssViolations, partViolations, tsxViolations } from './designRules';
 import type { Violation } from './designRules';
+import left from './designRules.left.json';
 
 const rules = (found: Violation[]) => found.map((v) => `${v.rule}: ${v.text}`);
 
@@ -111,6 +112,44 @@ describe('the component rules', () => {
   });
 });
 
+describe('the parts', () => {
+  const found = (tsx: string) => rules(partViolations('screens/a.tsx', `export const A = () => <>${tsx}</>;`));
+
+  it('report what a screen builds by hand though a part draws it', () => {
+    expect(found('<h1>Week</h1>')).toEqual(['head: <h1>']);
+    expect(found('<label htmlFor={id}>Title</label>')).toEqual(['label: <label htmlFor>']);
+    expect(found('<Sheet label="Move to" onClose={close}><p>x</p></Sheet>')).toEqual(['sheethead: <Sheet> with no title']);
+    expect(found('<li className="taskrow on">x</li>')).toEqual(['row: <li className="taskrow on">']);
+    expect(found('<div className="row"><Button>Cancel</Button><Button>Save</Button></div>')).toEqual(['buttonrow: <div className="row">']);
+    expect(found('<Button filled>Yes, delete</Button>')).toEqual(['confirm: <Button>Yes, …']);
+    expect(found('<select><option>x</option></select>')).toEqual(['select: <select>']);
+  });
+
+  it("report a browser's or a stylesheet's tooltip, and a button that loses focus while it works", () => {
+    expect(found('<div title={alt} />')).toEqual(['tip: <div title>']);
+    // A component's title is its heading.
+    expect(found('<Card title="Today">x</Card>')).toEqual([]);
+    expect(rules(partViolations('screens/a.css', '.x::after { content: attr(data-tip); }'))).toEqual(['tip: attr(data-tip)']);
+    expect(found('<Button disabled={busy}>Save</Button><Button disabled={!!error || act.pending}>Go</Button>')).toEqual(['busy: <Button disabled={…}>', 'busy: <Button disabled={…}>']);
+    expect(found('<Button busy={busy}>Save</Button><Button disabled={!title}>Go</Button>')).toEqual([]);
+  });
+
+  it("report a kind's colour anywhere but the parts that draw work, and the accent's tint", () => {
+    expect(rules(partViolations('screens/a.css', '.x { color: var(--project); background: var(--accent-tint); }'))).toEqual(['kind: var(--project)', 'tint: var(--accent-tint)']);
+    expect(partViolations('components/ds/block.css', '.x { color: var(--project-ink); }')).toEqual([]);
+  });
+
+  it('report a toast action with no lasting way to the same thing listed', () => {
+    const show = (label: string) => found(`{run(() => toast.show('Saved.', { action: { label: '${label}', run: go }, stay: true }))}`);
+    expect(show('Connect')).toEqual([]);
+    expect(show('Open')).toEqual(['toastaction: Open']);
+  });
+
+  it('pass the parts themselves', () => {
+    expect(partViolations('components/ds/PageHead.tsx', 'export const A = () => <h1>x</h1>;')).toEqual([]);
+  });
+});
+
 // Nothing in the app breaks them: a raw value, a glyph icon, a hand-built button or an untied field error fails here,
 // saying where it is.
 describe('the app', () => {
@@ -124,5 +163,16 @@ describe('the app', () => {
       return [];
     });
     expect(found.map((v) => `${v.file}:${v.line} ${v.rule}: ${v.text}`)).toEqual([]);
+  });
+
+  // What the screens built by hand before the parts, by rule and file. A new one fails: use the part. One fewer fails too,
+  // until its count here goes down with it, so it can't come back.
+  it('builds nothing more by hand that a part draws', () => {
+    const now: Record<string, Record<string, number>> = {};
+    for (const file of [...files].sort()) {
+      if (!/\.(css|tsx)$/.test(file)) continue;
+      for (const v of partViolations(file, readFileSync(join(ui, file), 'utf8'))) (now[v.rule] ??= {})[file] = (now[v.rule]![file] ?? 0) + 1;
+    }
+    expect(now).toEqual(left);
   });
 });

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page, TestInfo } from '@playwright/test';
 import { openSeeded, pane, planStretch } from './seed';
 import type { Seed } from './seed';
@@ -239,7 +239,7 @@ test('the planning flows of a lived-in week render cleanly', async ({ page }, in
   const steps = page.getByRole('tablist', { name: 'Planning steps' });
   await expect(steps).toBeVisible();
   for (const step of ['Inbox', 'Pick', 'Schedule', 'Review']) {
-    await steps.getByRole('button', { name: new RegExp(step) }).click();
+    await steps.getByRole('tab', { name: new RegExp(step) }).click();
     await look(page, info, `planning-${step.toLowerCase().replace(' ', '')}`);
   }
   await page.getByRole('button', { name: 'Save and exit' }).click();

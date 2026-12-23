@@ -18,6 +18,8 @@ import { NeedYou } from './NeedYou';
 import type { PickProps } from './PickStep';
 import { SuggestPreview } from './Suggest';
 import { TimePopover } from './TimePopover';
+import { KindMark } from '../../../components/ds/Kinds';
+import { ListRow } from '../../../components/ds/Layout';
 import { Button } from '../../../components/ds/Button';
 import { Icon } from '../../../components/ds/Icon';
 
@@ -28,7 +30,7 @@ export function AimMeter(props: { aim: AimRow }) {
   return (
     <>
       <span className="mmeter" role="img" aria-label={w.alt}>
-        {/* Short of its aim, or past it, is calm blue, never amber or red, which say how full the week is. Green is met. */}
+        {/* Short of its aim, or past it, is the calm accent, never amber or red, which say how full the week is. Green is met. */}
         <span className={`mfill ${props.aim.got > props.aim.aim && !props.aim.skipped ? 'calm' : w.cls || 'calm'}`} style={{ width: `${props.aim.pct}%` }} />
         <span className="mtick" style={{ left: `${props.aim.tickPct}%` }} />
       </span>
@@ -74,15 +76,9 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
       <div className="wsrows">
         {/* A project hidden outside this stretch, with nothing in the week or to aim for, has nothing to show here. */}
         {view.projects.filter((p) => p.shown || p.planned > 0 || p.aim).map((p) => (
-          <div key={p.plan.project.id} className="wsr">
-            <span className="wn">{p.plan.project.title}</span>
-            {p.aim ? <AimMeter aim={p.aim} /> : <><span /><span className="wv">{formatMinutes(p.planned)}, no aim</span></>}
-          </div>
+          <ListRow key={p.plan.project.id} className="wsr" leading={<KindMark kind="project" />} title={p.plan.project.title} trailing={p.aim ? <AimMeter aim={p.aim} /> : p.planned ? formatMinutes(p.planned) : null} />
         ))}
-        <div className="wsr oo">
-          <span className="wn">One offs</span>
-          {view.oneOffs.aim ? <AimMeter aim={view.oneOffs.aim} /> : <><span /><span className="wv">{formatMinutes(oo)}, no aim</span></>}
-        </div>
+        <ListRow className="wsr" leading={<KindMark kind="oneoff" />} title="One offs" trailing={view.oneOffs.aim ? <AimMeter aim={view.oneOffs.aim} /> : oo ? formatMinutes(oo) : null} />
       </div>
       {!phone && (
         <>

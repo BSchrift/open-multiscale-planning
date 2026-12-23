@@ -19,14 +19,16 @@ import type { PickGroup, PickProject, PickTask } from './model';
 import { LaterGroup } from './LaterGroup';
 import { CardAdder, OneOffAdder } from './Adders';
 import type { AddingState } from './Adders';
-import { MilestoneLine } from './Overdue';
+import { LateHead, MilestoneLine } from './Overdue';
 import { foldKey } from './Outside';
 import type { Outside } from './Outside';
 import { PickRow } from './PickRow';
 import { AimMeter } from './WeekShape';
 import type { PickProps } from './PickStep';
 import type { Selection } from './Select';
+import { Button } from '../../../components/ds/Button';
 import { Icon } from '../../../components/ds/Icon';
+import { KindMark } from '../../../components/ds/Kinds';
 import { plural } from '../../../../core/words';
 
 export interface ListProps extends PickProps {
@@ -106,9 +108,16 @@ function Group(props: ListProps & { s: PickProject; group: PickGroup; head: stri
       Hide {tasks}
     </button>
   );
-  const head = (
-    <h4 className={`gh${g.late ? ' late' : ''}`} aria-label={`${g.isMs ? 'Milestone: ' : ''}${g.head}`}>
-      {g.isMs && <MilestoneDiamond {...(g.state ? { state: g.state } : {})} />}
+  const head = g.late && g.milestone ? (
+    <LateHead group={g} />
+  ) : (
+    <h4 className="gh">
+      {g.isMs && (
+        <>
+          <MilestoneDiamond {...(g.state ? { state: g.state } : {})} />
+          <span className="sr">Milestone:</span>{' '}
+        </>
+      )}
       {g.head}
     </h4>
   );
@@ -117,7 +126,7 @@ function Group(props: ListProps & { s: PickProject; group: PickGroup; head: stri
       {ask && props.view.overdue.length < 2 ? (
         <MilestoneLine {...props} plan={s.plan} milestone={g.milestone!} group={g} outside={!s.inStretch} />
       ) : ask ? (
-        // Asked about by the line over the list, so here it's its name and date in red, which Need you can go to.
+        // Asked about by the line over the list, so here it's its name and state, which Need you can go to.
         <div className="msl" data-ask={g.milestone!.id} tabIndex={-1}>
           {head}
         </div>
@@ -155,13 +164,14 @@ export function ProjectSection(props: ListProps & { s: PickProject }) {
       <h3 className="pph">
         {/* Its rows are described by its name alone, not the aim's figures. */}
         <span className="pn" id={head}>
-          <span className="projmark" aria-hidden="true" />
+          <KindMark kind="project" />
           {project.title}
         </span>
         {s.reason && (
           <>
-            <span className={`rtag ${s.reason.tone}`.trim()} aria-hidden="true">
-              {phone ? s.reason.short : s.reason.long}
+            <span className="reasons" aria-hidden="true">
+              <Pill>{s.reason.word}</Pill>
+              {!phone && s.reason.outside && <Pill>Outside this stretch</Pill>}
             </span>
             <span className="sr">, {s.reason.sr}</span>
           </>
@@ -185,12 +195,12 @@ export function ProjectSection(props: ListProps & { s: PickProject }) {
 /** One offs, never folded: those this week, then the rest, and what's still in the Inbox, with a way back to it. */
 export function OneOffsSection(props: ListProps) {
   const { view } = props;
+  const nav = useNav();
   const n = view.inbox;
   return (
     <section className="pproj oo" aria-label="One offs">
       <h3 className="pph">
         <span className="pn">One offs</span>
-        <span className="ppr small">Not part of a project or goal</span>
       </h3>
       {view.oneOffs.groups.map((g) =>
         g.later ? (
@@ -205,10 +215,10 @@ export function OneOffsSection(props: ListProps) {
       {!view.oneOffs.groups.some((g) => !g.later) && !props.tags.filter && <p className="small quiet emptyline">Nothing due this week.</p>}
       {n > 0 && (
         <p className="pinbox small">
-          {n} still in your Inbox. Sort them to pick them here.{' '}
-          <button className="link small" type="button" onClick={props.onInbox}>
-            Go to Inbox
-          </button>
+          {n} to sort in Inbox{' '}
+          <Button variant="quiet" size="compact" type="button" aria-haspopup="dialog" onClick={() => nav.openOverlay('process', { planning: props.week })}>
+            Process {n} {n === 1 ? 'item' : 'items'}
+          </Button>
         </p>
       )}
       {!props.select.on && <OneOffAdder {...props} />}
@@ -231,7 +241,7 @@ export function OtherProjects(props: ListProps) {
   useEffect(() => {
     const to = opened.current;
     opened.current = null;
-    if (to) document.querySelector<HTMLElement>(`.pproj[data-project="${to}"] .tt`)?.focus();
+    if (to) document.querySelector<HTMLElement>(`.pproj[data-project="${to}"] .lrowtitle`)?.focus();
   });
   if (!quiet.length) return null;
   return (
@@ -256,7 +266,7 @@ export function OtherProjects(props: ListProps) {
             }}
           >
             <span className="pn">
-              <span className="projmark" aria-hidden="true" />
+              <KindMark kind="project" />
               {project.title}
             </span>
             <span className="ppr small">{tasks}</span>
@@ -273,7 +283,7 @@ export function OtherLine(props: { title: string; pill: ReactNode; sum: string }
   return (
     <section className="pother" aria-label={props.title}>
       <span className="pn">
-        <span className="projmark" aria-hidden="true" />
+        <KindMark kind="project" />
         {props.title}
       </span>
       {props.pill}
